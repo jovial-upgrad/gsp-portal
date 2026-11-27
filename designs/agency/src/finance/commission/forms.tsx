@@ -925,6 +925,10 @@ export function TermsForm({ open, uni: editUni, preset, me, extra, onClose, onSa
         <Field id="cut-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP’s invoice.">
           <TextInput id="cut-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) })} />
         </Field>
+        {/* R202 (Jovial, 27 Nov): GST is set per university, by default its country's rate from Settings */}
+        <Field id="cut-gst" label="GST on GSP’s invoices (%)" optional hint={`Empty: ${u ? `${u.country}’s rate in Settings (${s.settings.gst?.[u.country as keyof typeof s.settings.gst] ?? 0}%)` : 'the country’s rate in Settings'}. It sets the tax type in the Xero export.`}>
+          <TextInput id="cut-gst" inputMode="decimal" value={numText(v.gst ?? null)} onChange={(e) => set({ gst: numOf(e.target.value) })} />
+        </Field>
         <Field id="cut-claim" label="GSP can invoice for (months)" optional hint="After the study period ends, as the contract says. Lines not invoiced by then are flagged for Finance; nothing closes. Empty: no limit.">
           <TextInput id="cut-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
         </Field>

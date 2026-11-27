@@ -1,0 +1,152 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Button } from '../../components/Button';
+import { Sheet } from '../../components/Sheet';
+import { Field, SelectInput } from '../../components/forms';
+import { downloadCsv } from '../../institution/records/parts';
+import { todayIso } from '../../institution/data/records';
+import type { Application } from '../../data/applications';
+import type { Student } from '../../data/students';
+import type { Result } from './engine';
+import { recordExport, useComm } from './store';
+import { monthOf, xeroRows, xeroSettings, type XeroRow } from './xero';
+import { money } from './model';
+
+const monthText = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+/**
+ * Export for Xero (R202, Jovial and Suman, 27 Nov): once a month Finance picks the month and downloads two files in its
+ * own Xero import formats, Sales (invoices and credit notes, credit notes as minus lines; write-offs as credit notes)
+ * and Bills (approved RP invoices; recoveries as bill credits). Lines with a gap are listed to fix and left out. Each
+ * line goes out once: once both files are downloaded, the lines are marked Exported in {month}.
+ */
+export function XeroExportSheet({ open, res, apps, students, by, onClose, say }: { open: boolean; res: Result; apps: Application[]; students: Student[]; by: string; onClose: () => void; say: (m: string) => void }) {
+  const s = useComm();
+  const X = xeroSettings(s);
+  // the months with something invoiced, credited, written off or approved, newest first, and this month
+  const months = useMemo(() => {
+    const ms = new Set<string>([monthOf(todayIso())]);
+    s.invoices.forEach((i) => ms.add(monthOf(i.date)));
+    return [...ms].sort().reverse();
+  }, [s.invoices]);
+  const [month, setMonth] = useState('');
+  useEffect(() => setMonth(months[0] ?? ''), [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => (open && month ? xeroRows(res, s, apps, students, month) : []), [open, month, res, s, apps, students]);
+  const ok = rows.filter((r) => !r.problems.length);
+  const gaps = rows.filter((r) => r.problems.length);
+  const sales = ok.filter((r) => r.file === 'sales');
+  const bills = ok.filter((r) => r.file === 'bills');
+  const past = (s.exports ?? []).slice().reverse();
+  const file = (rs: XeroRow[], cols: string[]) => [cols, ...rs.map((r) => cols.map((c) => r.cells[c] ?? ''))];
+  const go = () => {
+    if (!ok.length) return;
+    if (sales.length) downloadCsv(`xero-sales-${month}.csv`, file(sales, X.salesColumns));
+    if (bills.length) downloadCsv(`xero-bills-${month}.csv`, file(bills, X.billColumns));
+    recordExport(month, sales.map((r) => r.key), bills.map((r) => r.key), by);
+    say(`Exported ${monthText(month)} for Xero: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} bill ${bills.length === 1 ? 'line' : 'lines'}. Import both files in Xero.`);
+    onClose();
+  };
+  const total = (rs: XeroRow[]) =>
+    Object.entries(rs.reduce<Record<string, number>>((m, r) => ((m[String(r.cells.Currency)] = (m[String(r.cells.Currency)] ?? 0) + Number(r.cells['*UnitAmount'])), m), {}))
+      .map(([c, n]) => money(n, c))
+      .join(', ') || '—';
+  if (!open) return null;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      center
+      expandable
+      className="iform"
+      title="Export for Xero"
+      sub="Once a month: two files in Finance’s Xero import formats. Each line goes out once."
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={go} disabled={!ok.length}>
+              Download and mark exported
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="iform__grid">
+        <Field id="cxe-month" label="Month" required hint="Everything invoiced, credited, written off or approved up to the month’s end, not in an earlier export.">
+          <SelectInput id="cxe-month" value={month} onChange={(e) => setMonth(e.target.value)}>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthText(m)}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <div className="iform__wide cxe__sum" role="status">
+          <p>
+            <strong>Sales file</strong>: {sales.length} {sales.length === 1 ? 'line' : 'lines'} ({total(sales)}): invoices, and credit notes as minus lines.
+          </p>
+          <p>
+            <strong>Bills file</strong>: {bills.length} {bills.length === 1 ? 'line' : 'lines'} ({total(bills)}): RP invoices Finance approved. The RP’s cost reaches the books here.
+          </p>
+          <p className="cmuted">
+            Each line carries its reference ({'{student}/{application}/C{course}/{transaction}/{study period}'}, a difference /ADJ{'{n}'}), account, tax type and tracking ({X.tracking.join(', ')}). Pay RPs with the bill numbers in the Airwallex reference.
+          </p>
+        </div>
+        {gaps.length > 0 && (
+          <div className="iform__wide">
+            <p>
+              <strong>
+                {gaps.length} {gaps.length === 1 ? 'line is' : 'lines are'} left out until fixed
+              </strong>
+            </p>
+            <ul className="cxe__gaps">
+              {gaps.map((r) => (
+                <li key={r.key}>
+                  {r.tx?.id} · {r.tx?.student} ({r.file === 'sales' ? r.cells.Reference : String(r.cells['*InvoiceNumber'])}): {r.problems.join('; ')}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {ok.length > 0 && (
+          <div className="iform__wide ctable-wrap">
+            <table className="ctable">
+              <thead>
+                <tr>
+                  <th>File</th>
+                  <th>Number</th>
+                  <th>Reference</th>
+                  <th>Account</th>
+                  <th>Tax</th>
+                  <th>Tracking</th>
+                  <th className="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ok.map((r) => (
+                  <tr key={r.key}>
+                    <td>{r.file === 'sales' ? 'Sales' : 'Bills'}</td>
+                    <td>{r.cells['*InvoiceNumber'] && String(r.cells['*InvoiceNumber']).split('/')[0]}</td>
+                    <td>{r.file === 'sales' ? r.cells.Reference : String(r.cells['*InvoiceNumber']).split('/').slice(1).join('/')}</td>
+                    <td>{r.cells['*AccountCode']}</td>
+                    <td>{r.cells['*TaxType']}</td>
+                    <td>
+                      {r.cells.TrackingOption1} · {r.cells.TrackingOption2}
+                    </td>
+                    <td className="num">{money(Number(r.cells['*UnitAmount']), String(r.cells.Currency))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {past.length > 0 && (
+          <p className="iform__wide cmuted">
+            Earlier exports: {past.map((e) => `${monthText(e.month)} (${e.sales.length + e.bills.length} lines, ${e.by})`).join('; ')}.
+          </p>
+        )}
+      </div>
+    </Sheet>
+  );
+}

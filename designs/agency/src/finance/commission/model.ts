@@ -86,6 +86,32 @@ export type Settings = {
    * to Finance (and the university's contact) from a University → GSP line's due date while it isn't paid. No escalation.
    */
   reminders: { rpInvoice: number[]; uniPayment: number[]; rpPayment: number[] };
+  /** R202 (Jovial and Suman, 27 Nov): how each line goes to Xero in the monthly export. */
+  xero?: XeroSettings;
+};
+/**
+ * R202: an account rule. The first rule that matches a line's side, type (a difference, credit note, clawback or recovery
+ * counts as the line it changes; no types: any) and enrolment year (`earlier`: the enrolment started in an earlier financial
+ * year, Suman's annuity) gives its account code and name, as Xero has it.
+ */
+export type AccountRule = { side: Side; types: string[]; earlier?: boolean; account: string };
+/** A bank account money comes into (R202): its Xero account code and currency. */
+export type BankAccount = { name: string; code: string; currency: string };
+export type XeroSettings = {
+  accountRules: AccountRule[];
+  /** Won't be collected (R202): the credit note's account. */
+  badDebtAccount: string;
+  /** Xero's tax types: a university with GST and one without; an RP with an ABN and one without. */
+  tax: { income: string; freeIncome: string; expense: string; freeExpense: string };
+  /** The two tracking categories and Dest Country's two options. */
+  tracking: [string, string];
+  onshore: [string, string];
+  banks: BankAccount[];
+  /** Write off the rest: why it isn't coming. The first is a credit note against revenue, the second bad debt. */
+  writeOffKinds: [string, string];
+  /** Finance's import file headings (Suman's own templates). */
+  salesColumns: string[];
+  billColumns: string[];
 };
 /**
  * What an RP is shown of its commission (Jovial, 11 Nov): which kinds of line, and which study periods. GSP sees every
@@ -309,6 +335,8 @@ export type TermsBody = {
   payUnit: PayUnit;
   charge: Charge;
   payDays: number;
+  /** R202 (Jovial, 27 Nov): GST on GSP's invoices to this university, in %; empty: Settings' rate for its country. */
+  gst?: number | null;
   /** The most commission per student in the first year, on the course and Tier bonus lines (additional commission isn't capped). */
   cap: number | null;
   bands: Band[];
@@ -484,17 +512,19 @@ export type Exc = { app: string; type: ExceptionType; text: string; hold: boolea
 /* ---------- what people do (records the statuses are worked out from) ---------- */
 
 /** GSP's invoice to a university, raised on Commission lines. */
-export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; sent?: { from: string; to: string; by: string; at: number } };
+export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; sent?: { from: string; to: string; by: string; at: number } };
 /**
  * A payment received from a university (Jovial, 10 Nov, Q44): what came in for each line it covers (`paid`), and for a
  * line paid short, why (`short`, one of Settings' part-payment reasons). A line is Paid once what came in for it,
  * over all receipts, reaches its amount, or the rest is written off.
  */
-export type Receipt = { id: string; uni: string; txs: string[]; amount: number | null; paid: Record<string, number>; short: Record<string, string>; date: string; by: string; at: number };
+export type Receipt = { id: string; uni: string; txs: string[]; amount: number | null; paid: Record<string, number>; short: Record<string, string>; date: string; by: string; at: number; /** R202: the bank account it landed in, and what landed, in that account's currency. */ bank?: string; got?: { amount: number; currency: string } };
 /** The rest of a line paid short, written off by Finance (the same person may do it): the line counts as Paid. */
 /** A note on an unpaid university invoice (18 Nov): the latest per invoice counts. */
 export type FollowUp = { invoice: string; expected: string; comment: string; escalate: boolean; by: string; at: number };
-export type WriteOff = { id: string; tx: string; amount: number; reason: string; by: string; at: number };
+export type WriteOff = { id: string; tx: string; amount: number; reason: string; by: string; at: number; /** R202: Settings' write-off kinds (Not owed, Won't be collected). */ kind?: string };
+/** R202: a month's Export for Xero: the lines in its Sales file (transaction IDs; a write-off as wo:{id}) and its Bills file. */
+export type XeroExport = { id: string; month: string; sales: string[]; bills: string[]; by: string; at: number };
 /**
  * A university takes back commission it paid GSP on a line (the commissions team, 11 Nov, R106): GSP recovers the
  * RP's share of it (what was shared with the RP), set against the RP's next payments. No time limit.
@@ -573,6 +603,8 @@ export type CommState = {
   debitNotes?: DebitNote[];
   rpPayments: RpPayment[];
   writeOffs: WriteOff[];
+  /** R202: the monthly exports to Xero. */
+  exports?: XeroExport[];
   /** 18 Nov (Jovial, AR ageing): the team's notes while chasing an unpaid invoice: when the university says it'll pay, a comment, and whether to escalate. */
   followUps?: FollowUp[];
   clawbacks?: Clawback[];
