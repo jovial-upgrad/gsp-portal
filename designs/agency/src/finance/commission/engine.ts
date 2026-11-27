@@ -873,7 +873,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const holdWhy = exc.find((x) => x.hold)?.text;
     // due dates and statuses
     const payDays = T?.payDays ?? 0;
-    const gstPct = S.gst?.[u.country] ?? 0;
+    // R202 (Jovial, 27 Nov): a university's own GST, else Settings' rate for its country
+    const gstPct = (tr?.gst ?? S.gst?.[u.country]) ?? 0;
     uniTxs.forEach((t) => {
       const fr = state.frozen[t.id];
       const inv = invoiceOf.get(t.id) ?? reissueOf(t.key);
@@ -896,7 +897,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // no continuity check (17 Nov): a later study period is invoiced on its date; the university says if the student left
       const held = !!holdWhy;
       if (held) t.heldWhy = holdWhy;
-      t.status = t.credited ? 'Credited' : uniStatus(t, { withdrawn: e.withdrawn, paid: fullyPaid.has(t.id) || !!off || (got > 0 && got >= t.amount - 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold || held, today });
+      t.status = t.credited ? 'Credited' : uniStatus(t, { withdrawn: e.withdrawn, paid: fullyPaid.has(t.id) || !!off || (got > 0 && got >= t.amount - 0.005) || (t.amount < 0 && got < 0 && got <= t.amount + 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold || held, today });
       byHand(t);
       // not enrolled yet (17 Nov): a forecast, never ready to invoice
       if (e.estimate) {

@@ -8,7 +8,8 @@ import { numOf, numText } from './parts';
 import { FeeRows } from './AppFees';
 import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
-import { addLines, commState, creditAndReinvoice, studentWithdrew } from './store';
+import { addLines, changeAmounts, commState, studentWithdrew } from './store';
+import type { Enrolment } from './model';
 import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
@@ -55,7 +56,12 @@ export function readStatement(text: string): { rows: StatementRow[]; error?: str
  * lines GSP has invoiced, and the month is closed in Xero. GSP never edits the invoice: a credit note reverses the lines
  * in full, and a new invoice carries the revised amounts. Finance uploads the statement or types the amounts.
  */
-export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial, why }: { txs: Tx[] | null; res: Result; by: string; taken: string[]; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; initial?: Record<string, number>; why?: string }) {
+/**
+ * R202 (Jovial and Suman, 27 Nov): Change amount replaces Credit and re-invoice. Only the difference is posted: an
+ * Adjustment line with the original's reference plus /ADJ{n}; the differences that are more go on a new invoice (its
+ * number typed by Finance), those that are less on CN-{invoice}. The original line, its invoice and its month don't change.
+ */
+export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial, why, extra = [] }: { txs: Tx[] | null; res: Result; by: string; taken: string[]; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; initial?: Record<string, number>; why?: string; extra?: Enrolment[] }) {
   const [amt, setAmt] = useState<Record<string, number | null>>({});
   const [fee, setFee] = useState<Record<string, number | null>>({});
   const [reason, setReason] = useState('');
@@ -63,13 +69,17 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
-    setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, initial?.[t.id] ?? t.amount])));
+    setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, initial?.[t.id] ?? nowOf(t)])));
     setFee({});
     setReason(why ?? '');
     setXero('');
     setNote('');
     setTried(false);
   }, [txs]);
+  // the line as it stands: the kept amount and its differences so far
+  function nowOf(t: Tx) {
+    return roundMoney(t.amount + res.txs.filter((x) => x.adjusts === t.id && !x.credited).reduce((n, x) => n + x.amount, 0), t.currency);
+  }
   const cur = txs?.[0]?.currency ?? '';
   const invoices = useMemo(() => [...new Set((txs ?? []).map((t) => t.invoice!))], [txs]);
   if (!txs) return null;
@@ -92,27 +102,38 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
     setNote(`${f.name}: ${hit} of ${rows.length} ${rows.length === 1 ? 'row matches' : 'rows match'} the ticked lines${rows.length - hit ? `; ${rows.length - hit} didn’t (another student or study period)` : ''}.`);
   };
   const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || amt[t.id]! < 0 ? 'Enter the new amount (0 or more).' : null);
-  const err = { lines: txs.some(lineErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why (for example, the university’s statement of 12 Nov).', xero: !xero.trim() ? 'Enter the new invoice’s number from Xero.' : taken.includes(withPrefix(xero, commState().settings.invPrefix)) ? 'That number is already used.' : null };
-  const was = roundMoney(txs.reduce((n, t) => n + t.amount, 0), cur);
+  const diffOf = (t: Tx) => roundMoney((amt[t.id] ?? 0) - nowOf(t), t.currency);
+  const ups = txs.filter((t) => diffOf(t) >= 0.01);
+  const downs = txs.filter((t) => diffOf(t) <= -0.01);
+  const err = {
+    lines: txs.some(lineErr) ? 'Check each line.' : !ups.length && !downs.length ? 'No amount has changed.' : null,
+    reason: reason.trim() ? null : 'Say why (for example, the university’s statement of 12 Nov).',
+    xero: !ups.length ? null : !xero.trim() ? 'Enter the new invoice’s number.' : taken.includes(withPrefix(xero, commState().settings.invPrefix)) ? 'That number is already used.' : null,
+  };
+  const was = roundMoney(txs.reduce((n, t) => n + nowOf(t), 0), cur);
   const now = roundMoney(txs.reduce((n, t) => n + (amt[t.id] ?? 0), 0), cur);
+  const upSum = roundMoney(ups.reduce((n, t) => n + diffOf(t), 0), cur);
+  const downSum = roundMoney(downs.reduce((n, t) => n + diffOf(t), 0), cur);
   const go = () => {
     setTried(true);
     if (err.lines || err.reason || err.xero) return;
+    const cn = [...new Set(downs.map((t) => `CN-${t.invoice}`))];
     ask(
-      `Credit ${invoices.join(', ')} and invoice ${money(now, cur)}?`,
-      'Credit and re-invoice',
+      `Post the difference: ${money(was, cur)} → ${money(now, cur)}?`,
+      'Change amount',
       <p>
-        {invoices.map((i) => `CN-${i}`).join(', ')} {invoices.length === 1 ? 'reverses' : 'reverse'} {txs.length} {txs.length === 1 ? 'line' : 'lines'} ({money(was, cur)}). A new invoice to {txs[0].uniName}, dated {dayText(todayIso())}, carries {money(now, cur)}. The RP lines follow the new amounts.
+        Only the difference is posted; the invoiced lines don’t change.{ups.length ? ` ${ups.length} ${ups.length === 1 ? 'difference' : 'differences'} of more (${money(upSum, cur)}) go on invoice ${withPrefix(xero, commState().settings.invPrefix)}.` : ''}
+        {downs.length ? ` ${downs.length} ${downs.length === 1 ? 'difference' : 'differences'} of less (${money(downSum, cur)}) go on ${cn.join(', ')}.` : ''} Each is its own line, its reference the original’s plus /ADJ, and goes to Xero in the month’s export. The RP lines follow.
       </p>,
       () => {
-        const made = creditAndReinvoice(
-          txs.map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, amount: amt[t.id] === t.amount ? undefined : amt[t.id]!, also: adjustmentsOf(res, t) })),
+        const out = changeAmounts(
+          [...ups, ...downs].map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, amount: amt[t.id]! })),
           reason.trim(),
           by,
-          true,
-          withPrefix(xero, commState().settings.invPrefix),
+          ups.length ? withPrefix(xero, commState().settings.invPrefix) : undefined,
+          extra,
         );
-        onDone(`${made.length ? made.join(', ') : 'Credit note'} issued; the new amounts are invoiced.`);
+        onDone([out.invoice ? `${out.up.length} ${out.up.length === 1 ? 'difference' : 'differences'} invoiced on ${out.invoice}` : '', out.credits.length ? `${out.down.length} credited on ${out.credits.join(', ')}` : ''].filter(Boolean).join('; ') + '. The original lines don’t change.');
       },
     );
   };
@@ -123,15 +144,15 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
       center
       expandable
       className="iform"
-      title="Credit and re-invoice"
-      sub={`${txs.length} ${txs.length === 1 ? 'line' : 'lines'} on ${invoices.join(', ')} to ${txs[0].uniName}: ${money(was, cur)} → ${money(now, cur)}`}
+      title="Change amount"
+      sub={`${txs.length} ${txs.length === 1 ? 'line' : 'lines'} on ${invoices.join(', ')} to ${txs[0].uniName}: ${money(was, cur)} → ${money(now, cur)}. Only the difference is posted.`}
       footer={
         <div className="asf">
           <div className="asf__acts">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={go}>Credit and re-invoice</Button>
+            <Button onClick={go}>Post the difference</Button>
           </div>
         </div>
       }
@@ -147,14 +168,21 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
         )}
         {txs.map((t) => (
           <div key={t.id} className="iform__wide cpay__line">
-            <Field id={`ccn-${t.id}`} label={`${t.id} · ${t.student}${t.period ? `, study period ${t.period}` : ''}: new amount (${t.currency})`} required error={tried ? lineErr(t) : null} hint={`Invoiced at ${money(t.amount, t.currency)}${feeOf(res, t) ? ` on a fee of ${money(feeOf(res, t)!, t.currency)} a year` : ''}`}>
+            <Field id={`ccn-${t.id}`} label={`${t.id} · ${t.student}${t.period ? `, study period ${t.period}` : ''}: new amount (${t.currency})`} required error={tried ? lineErr(t) : null} hint={`Now ${money(nowOf(t), t.currency)}${feeOf(res, t) ? ` on a fee of ${money(feeOf(res, t)!, t.currency)} a year` : ''}${Math.abs(diffOf(t)) >= 0.01 ? `; difference ${diffOf(t) > 0 ? '+' : ''}${money(diffOf(t), t.currency)}` : ''}`}>
               <TextInput id={`ccn-${t.id}`} inputMode="decimal" value={numText(amt[t.id] ?? null)} invalid={tried && !!lineErr(t)} onChange={(e) => setAmt((x) => ({ ...x, [t.id]: numOf(e.target.value) }))} />
             </Field>
           </div>
         ))}
-        <Field id="ccn-xero" label="New invoice number (from Xero)" required error={tried ? err.xero : null} hint="Raise the new invoice in Xero, then enter its number.">
-          <TextInput id="ccn-xero" value={xero} invalid={tried && !!err.xero} onChange={(e) => setXero(e.target.value)} />
-        </Field>
+        {ups.length > 0 && (
+          <Field id="ccn-xero" label="New invoice number" required error={tried ? err.xero : null} hint="For the differences that are more. It goes to Xero in the month’s export.">
+            <TextInput id="ccn-xero" value={xero} invalid={tried && !!err.xero} onChange={(e) => setXero(e.target.value)} />
+          </Field>
+        )}
+        {tried && err.lines && (
+          <p className="iform__wide cerr" role="alert">
+            {err.lines}
+          </p>
+        )}
         <Field id="ccn-why" label="Why" required className="iform__wide" error={tried ? err.reason : null}>
           <TextInput id="ccn-why" value={reason} invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
         </Field>

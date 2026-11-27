@@ -401,9 +401,60 @@ export function sendUniInvoice(number: string, by: string, again = false) {
  * A payment from a university, line by line (Q44): what came in for each line, and why where it's less than the line.
  * `amount` is the total, for the log.
  */
-export function recordPayment(uni: string, txs: string[], amount: number, cur: string, date: string, by: string, paid: Record<string, number> = {}, short: Record<string, string> = {}) {
+export function recordPayment(uni: string, txs: string[], amount: number, cur: string, date: string, by: string, paid: Record<string, number> = {}, short: Record<string, string> = {}, bank?: { name: string; got: { amount: number; currency: string } }) {
   const shortTxt = Object.keys(short).length ? `; paid short: ${Object.entries(short).map(([t, why]) => `${t} (${why})`).join(', ')}` : '';
-  setComm((s) => withLog({ ...s, receipts: [...s.receipts, { id: id('rc'), uni, txs, amount, paid, short, date, by, at: Date.now() }] }, lineLog(by, `${by} recorded ${money(amount, cur)} received from ${uniName(uni)} on ${date}${shortTxt}`, txs, { uni })));
+  // R202: the bank account it landed in and what landed there, in that account's currency (the exchange difference stays in Xero)
+  const bankTxt = bank ? ` into ${bank.name} (${money(bank.got.amount, bank.got.currency)} landed)` : '';
+  setComm((s) => withLog({ ...s, receipts: [...s.receipts, { id: id('rc'), uni, txs, amount, paid, short, date, by, at: Date.now(), ...(bank ? { bank: bank.name, got: bank.got } : {}) }] }, lineLog(by, `${by} recorded ${money(amount, cur)} received from ${uniName(uni)} on ${date}${bankTxt}${shortTxt}`, txs, { uni })));
+}
+/**
+ * R202 (Jovial and Suman, 27 Nov): Change amount posts only the difference. Each kept line takes an override at its new
+ * amount, which the engine turns into an Adjustment for the difference (the kept line never changes). The differences
+ * that are more go on one new invoice, its number typed by Finance; those that are less on a credit note per original
+ * invoice, CN-{invoice}. Nothing is credited and invoiced again. `extra`: the portal's enrolments, so the new lines get IDs.
+ */
+export function changeAmounts(items: { tx: string; invoice: string; uni: string; amount: number }[], reason: string, by: string, number: string | undefined, extra: Enrolment[] = []) {
+  const day = todayIso();
+  const out = { invoice: '', credits: [] as string[], up: [] as string[], down: [] as string[] };
+  setComm((s0) => {
+    const at = Date.now();
+    let s = { ...s0, overrides: [...s0.overrides, ...items.map((x) => ({ id: id('ov'), tx: x.tx, amount: x.amount, due: null, hold: false, reason: `Change amount: ${reason}`, by, at }))] };
+    s = settleAll(s, ctxOf(), extra);
+    const res = compute(s, ctxOf(), extra);
+    const adj = (tx: string) => res.txs.find((t) => t.side === 'uni' && t.adjusts === tx && !t.frozen && !t.invoice);
+    const ups: string[] = [];
+    const downs = new Map<string, string[]>();
+    items.forEach((x) => {
+      const a = adj(x.tx);
+      if (!a) return;
+      if (a.amount > 0) ups.push(a.id);
+      else downs.set(x.invoice, [...(downs.get(x.invoice) ?? []), a.id]);
+    });
+    let invoices = s.invoices;
+    const uni = items[0]?.uni ?? '';
+    if (ups.length && number) {
+      invoices = [...invoices, { number, uni, date: day, txs: ups, by, at }];
+      out.invoice = number;
+    }
+    downs.forEach((txs, inv) => {
+      const n = invoices.filter((i) => i.credit && i.number.startsWith(`CN-${inv}`)).length + (s.credits ?? []).filter((c) => c.invoice === inv).length;
+      const cn = `CN-${inv}${n ? `-${n + 1}` : ''}`;
+      invoices = [...invoices, { number: cn, uni, date: day, txs, by, at, credit: true }];
+      out.credits.push(cn);
+    });
+    out.up = ups;
+    out.down = [...downs.values()].flat();
+    const what = [out.invoice ? `invoiced the differences that are more on ${out.invoice}` : '', out.credits.length ? `credited the differences that are less on ${out.credits.join(', ')}` : ''].filter(Boolean).join(' and ');
+    return withLog({ ...s, invoices }, lineLog(by, `${by} changed the amount on ${items.map((x) => x.tx).join(', ')}: only the difference is posted${what ? `; ${what}` : ''}. ${reason}`, [...items.map((x) => x.tx), ...out.up, ...out.down], { uni }));
+  });
+  return out;
+}
+/**
+ * R202 (Jovial and Suman, 27 Nov): the monthly Export for Xero. Each line goes out once: what was in an earlier export
+ * isn't sent again (a change after that is a difference line of its own).
+ */
+export function recordExport(month: string, sales: string[], bills: string[], by: string) {
+  setComm((s) => withLog({ ...s, exports: [...(s.exports ?? []), { id: id('xe'), month, sales, bills, by, at: Date.now() }] }, lineLog(by, `${by} exported ${month} for Xero: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} ${bills.length === 1 ? 'bill line' : 'bill lines'}`, [...sales, ...bills].filter((x) => !x.startsWith('wo:')))));
 }
 /** Writes off the rest of a line paid short (Q44): the same Finance person may do it; the line counts as Paid. */
 /** A university's clawback on a line it paid (R106): the RP's share becomes a recovery line, set against its next payment. */
@@ -479,8 +530,8 @@ export function followUniLine(tx: string, uni: string, reason: string, by: strin
 export function saveFollowUp(f: Omit<FollowUp, 'by' | 'at'>, txs: string[], by: string) {
   setComm((s) => withLog({ ...s, followUps: [...(s.followUps ?? []), { ...f, by, at: Date.now() }] }, lineLog(by, `${by} followed up invoice ${f.invoice}${f.expected ? `: expected ${f.expected}` : ''}${f.escalate ? ', escalated' : ''}${f.comment ? `. ${f.comment}` : ''}`, txs)));
 }
-export function writeOff(tx: string, amount: number, cur: string, reason: string, by: string) {
-  setComm((s) => withLog({ ...s, writeOffs: [...(s.writeOffs ?? []), { id: id('wo'), tx, amount, reason, by, at: Date.now() }] }, lineLog(by, `${by} wrote off ${money(amount, cur)} on ${tx}: ${reason}`, [tx])));
+export function writeOff(tx: string, amount: number, cur: string, reason: string, by: string, kind?: string) {
+  setComm((s) => withLog({ ...s, writeOffs: [...(s.writeOffs ?? []), { id: id('wo'), tx, amount, reason, by, at: Date.now(), ...(kind ? { kind } : {}) }] }, lineLog(by, `${by} wrote off ${money(amount, cur)} on ${tx}${kind ? ` (${kind})` : ''}: ${reason}`, [tx])));
 }
 export function requestInvoice(rp: string, txs: string[], by: string) {
   setComm((s) => withLog({ ...s, requests: [...s.requests, { id: id('rq'), rp, txs, date: todayIso(), by, at: Date.now() }] }, lineLog(by, `${by} requested ${rpName(rp)}’s invoice`, txs, { rp })));
