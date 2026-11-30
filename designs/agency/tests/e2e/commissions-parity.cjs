@@ -66,7 +66,7 @@ const openApp = async (p, nav, id) => {
     await p.locator('main [role=tab]', { hasText: /^Settings/ }).click();
     await wait(600);
     const st = await main();
-    ok(st.includes('Census fallback') && st.includes('RP share after year 1') && st.includes('GST on invoices to universities') && st.includes('Region groups'), 'Setup › Settings: fallback weeks, annuity, GST, region groups');
+    ok(st.includes('Census fallback') && st.includes('GST on invoices to universities') && st.includes('Region groups'), 'Setup › Settings: fallback weeks, GST, region groups (R196: the RP share after year 1 is fixed in the product)');
     await p.getByRole('button', { name: 'Edit settings' }).click();
     await wait(600);
     ok((await p.getByText('Edit Commission settings').count()) > 0, 'Edit settings opens its form');
@@ -82,7 +82,7 @@ const openApp = async (p, nav, id) => {
     await p.getByRole('button', { name: 'Add band' }).first().click();
     await wait(300);
     const tierForm = await p.locator('body').innerText();
-    for (const f of ['Band bonuses', 'Counted per source country', 'Levels in the tier']) ok(tierForm.includes(f), `University terms form, with a band: ${f}`);
+    for (const f of ['Band bonuses', 'Counted per student nationality', 'Levels in the tier']) ok(tierForm.includes(f), `University terms form, with a band: ${f}`);
     await p.keyboard.press('Escape');
     await wait(300);
     await p.locator('main [role=tab]', { hasText: /^RP records/ }).click();

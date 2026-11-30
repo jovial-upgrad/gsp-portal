@@ -41,7 +41,7 @@ type Who = { name: string; email: string; role: string; region: string };
  * Finance's to-do (Jovial, 10 Nov, D1): worklist tiles (Ready to invoice, Overdue, Part paid, Invoices to check, Approved
  * to pay, To confirm) that filter the lines; **Exceptions** (lines that can't be priced safely, held, each a T82 task);
  * **Students to confirm** (D19; no button to close a tier period, Jovial 16 Nov); (no lump sums: Jovial, 13 Nov, a university's one-off payment is a Record payment on its lines or goes in Xero);
- * and GSP's invoice raised and sent in Xero, its number recorded here (17 Nov; replaces D17).
+ * and GSP's invoice recorded here with the number Finance types; the monthly Export for Xero takes it to Xero (R202).
  */
 export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string }) {
   const s = useComm();
@@ -147,7 +147,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
       sub: `${ids.length} ${ids.length === 1 ? 'line' : 'lines'}${new Set(lines.map((t) => t.uni)).size > 1 ? ` at ${new Set(lines.map((t) => t.uni)).size} universities` : ''}`,
       body: (
         <>
-          <p>{totalsText(sumBy(lines))}{lines.some((t) => t.gst) ? ', plus GST' : ''}{credits.length ? `, after ${credits.length} ${credits.length === 1 ? 'credit' : 'credits'} (${totalsText(sumBy(credits))}) that ${credits.length === 1 ? 'goes' : 'go'} on this invoice` : ''}. Xero sends the invoice (Jovial, 17 Nov): raise it there, then enter its number here so the lines are Invoiced.</p>
+          <p>{totalsText(sumBy(lines))}{lines.some((t) => t.gst) ? ', plus GST' : ''}{credits.length ? `, after ${credits.length} ${credits.length === 1 ? 'credit' : 'credits'} (${totalsText(sumBy(credits))}) that ${credits.length === 1 ? 'goes' : 'go'} on this invoice` : ''}. Enter the invoice number: the lines are Invoiced, and the month’s Export for Xero takes the invoice to Xero, which sends it (R202).</p>
           {fees.length > 0 && (
             <ul className="cline">
               {fees.map(([id, f]) => (

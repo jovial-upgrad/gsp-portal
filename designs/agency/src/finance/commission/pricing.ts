@@ -176,6 +176,10 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
   const missing: string[] = [];
   const warn: string[] = [];
   let stepMonths = 0;
+  // a leave of absence on Key details (rule 3.11): no period runs inside it; the periods from it on move by its length
+  const lv = f.leave?.from && f.leave?.to && f.leave.to > f.leave.from ? f.leave : null;
+  const leaveMonths = lv ? Math.max(1, Math.ceil(monthsBetween(lv.from, lv.to))) : 0;
+  const afterLeave = (d: string) => !!lv && d >= lv.from;
   /** A study period's trigger date: the date the application holds, else the fallback (estimated). */
   const dateFor = (k: number, periodStart: string): { date: string; estimated: boolean; why: string } => {
     if (T.trigger === 'Withdrawal deadline') {
@@ -200,14 +204,19 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
     if (trig.field === 'census') return { date: plusDays(periodStart, 7 * fb), estimated: true, why: `no census date on the application: the period’s start ${dayText(periodStart)} + ${fb} weeks = ${dayText(plusDays(periodStart, 7 * fb))} (estimated)` };
     return { date: '', estimated: false, why: `waiting for the ${trig.date.toLowerCase()} for study period ${k}` };
   };
+  const dateHeld = (k: number) => !!f[trig.field]?.[k - 1];
   if (pay.per) {
     const per = pay.per;
     stepMonths = 12 / per;
     const total = Math.max(1, Math.ceil((months / 12) * per - 1e-9));
     for (let k = 1; k <= total; k++) {
       const y = Math.ceil(k / per), p = ((k - 1) % per) + 1;
-      const pStart = plusMonths(start, ((k - 1) * 12) / per);
-      const d = dateFor(k, pStart);
+      const pStart0 = plusMonths(start, ((k - 1) * 12) / per);
+      const moved = afterLeave(pStart0);
+      const pStart = moved ? plusMonths(pStart0, leaveMonths) : pStart0;
+      const d0 = dateFor(k, pStart);
+      // a date the application doesn't hold moves with the leave too (one it holds is the university's own)
+      const d = moved && d0.estimated && d0.date < plusMonths(pStart0, leaveMonths) && !dateHeld(k) ? { ...d0, date: plusMonths(d0.date, leaveMonths), why: `${d0.why}, moved ${leaveMonths} months by the leave of absence (${dayText(lv!.from)} to ${dayText(lv!.to)})` } : moved && d0.estimated ? { ...d0, why: `${d0.why}, after the leave of absence (${dayText(lv!.from)} to ${dayText(lv!.to)})` } : d0;
       const yearFee = f.yearFees?.[y - 1];
       const gross = yearFee != null ? yearFee : (f.tuition ?? 0);
       const fee = roundMoney(net(gross) / per);

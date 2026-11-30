@@ -316,7 +316,12 @@ const SEEDS: Record<string, Seed[]> = {
       from: { name: 'Coventry University Partnerships', email: 'partnerships@coventry.ac.uk' },
       subject: 'Invoice INV-2026-0418: query on two students',
       other: true,
-      body: 'Hello,\n\nTwo students on invoice INV-2026-0418 withdrew before the census date. Could you send a corrected invoice without them?\n\nThanks,\nPartnerships Finance\nCoventry University',
+      body: 'Hello Nandini,\n\nThanks. Could you also confirm the new total before you send it?\n\nThanks,\nPartnerships Finance\nCoventry University',
+      // R157 (18 Nov): a thread someone at GSP answered; this new mail on it makes T94 for the person who last replied
+      thread: [
+        { ago: 4 * DAY, from: { name: 'Coventry University Partnerships', email: 'partnerships@coventry.ac.uk' }, to: ['commission@gsp.upgrad.com'], body: 'Hello,\n\nTwo students on invoice INV-2026-0418 withdrew before the census date. Could you send a corrected invoice without them?\n\nThanks,\nPartnerships Finance\nCoventry University' },
+        { ago: 3 * DAY, from: { name: 'Nandini Sharma', email: 'nandini.sharma@gsp.upgrad.com' }, to: ['partnerships@coventry.ac.uk'], body: 'Hello,\n\nThanks for letting us know. We are crediting the two students and will send the corrected invoice this week.\n\nRegards,\nNandini Sharma\nGSP Commission' },
+      ],
       read: true,
     },
   ],

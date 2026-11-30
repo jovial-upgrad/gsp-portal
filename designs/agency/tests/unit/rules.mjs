@@ -14,7 +14,8 @@ try {
   const mw = await vite.ssrLoadModule('/src/admin/data/mywork.ts');
   const config = await vite.ssrLoadModule('/src/admin/data/config.ts');
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, T86–T92 (R134)
-  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92'];
+  // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
+  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95'];
   const KEPT = ['T5', 'T54', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', ...COMM];
   const cfg = sampleCfg();
   ok('the task rules are exactly the kept ones', cfg.taskRules.map((r) => r.code).join() === KEPT.join(), cfg.taskRules.map((r) => r.code).join());
@@ -32,9 +33,15 @@ try {
   ok('every task is in the queue its rule sends it to', wrongQ.length === 0, wrongQ.map((t) => t.id).join());
   const outside = cfg.tasks.filter((t) => {
     const q = cfg.queues.find((x) => x.id === t.queue);
-    return !config.peopleOf(q, cfg.queues).map((id) => cfg.users.find((u) => u.id === id)?.name).includes(t.assignee);
+    // a task left in the queue for a member to take (Commissions: Mail) has no assignee yet
+    return t.assignee !== '' && !config.peopleOf(q, cfg.queues).map((id) => cfg.users.find((u) => u.id === id)?.name).includes(t.assignee);
   });
   ok('every assignee is in the task’s queue (or a queue under it, 18 Nov)', outside.length === 0, outside.map((t) => `${t.id} ${t.assignee}`).join());
+  // 30 Nov (the Finance checklist, CM-126, CM-132): commission mail and escalated invoices make their tasks
+  const t93 = cfg.tasks.filter((t) => t.rule === 'T93'), t94 = cfg.tasks.filter((t) => t.rule === 'T94'), t95 = cfg.tasks.filter((t) => t.rule === 'T95');
+  ok('T93: a new commission mail thread waits in Commissions: Mail for a member to take', t93.length > 0 && t93.every((t) => t.queue === 'q-comm-mail' && t.assignee === '' && t.title.startsWith('Answer a mail: ')), t93.map((t) => `${t.title} ${t.assignee}`).join('; '));
+  ok('T94: a new mail on a thread GSP answered goes to the person who last replied', t94.length === 1 && t94[0].assignee === 'Nandini Sharma' && t94[0].title.startsWith('Reply to '), t94.map((t) => `${t.title} ${t.assignee}`).join('; '));
+  ok('T95: an escalated invoice goes to the lead of Commissions: IP lines', t95.length === 1 && t95[0].assignee === 'Suman Verma' && t95[0].title.includes('GSP-WAIK-2026-001'), t95.map((t) => `${t.title} ${t.assignee}`).join('; '));
   const titles = cfg.tasks.filter((t) => /\{\w+\}/.test(t.title));
   ok('every title is its rule’s task, filled in', titles.length === 0, titles.map((t) => t.title).join('; '));
   for (const role of ['gsp', 'globalops', 'institution', 'instops', 'recruitment', 'rpops', 'finance']) {
@@ -47,7 +54,7 @@ try {
   const fin = await vite.ssrLoadModule('/src/finance/work/data.ts');
   // 9 Nov (Commissions): T80 and T81 send Finance a task for each accepted RP with no commission record, and each university with no terms
   const fts = fin.sampleIwTasks();
-  ok('Finance gets only commission tasks (T80, T81, and T86–T92 since 17 Nov)', fts.length > 0 && fts.every((t) => ['T80', 'T81', ...COMM].includes(t.rule)), fts.map((t) => t.title).join('; '));
+  ok('Finance gets only commission tasks (T80, T81, T86–T95)', fts.length > 0 && fts.every((t) => ['T80', 'T81', ...COMM].includes(t.rule)), fts.map((t) => t.title).join('; '));
   // 17 Nov: IP work in Commissions: IP lines, RP work in Commissions: RP lines; the same person keeps an IP or an RP
   const ipQ = fts.filter((t) => ['T86', 'T87', 'T88'].includes(t.rule));
   const rpQ = fts.filter((t) => ['T89', 'T90', 'T91', 'T92'].includes(t.rule));

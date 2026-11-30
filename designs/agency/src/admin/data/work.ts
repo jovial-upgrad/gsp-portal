@@ -215,4 +215,8 @@ export const sampleRules = (): TaskRule[] => [
   r('T90', 'Commission', 'RP', 'Invoice to check', 'The RP uploaded an invoice', 'Check {RP}’s invoice', 'q-comm-rp', d(2), 'keeper', 'The invoice is accepted or sent back'),
   r('T91', 'Commission', 'RP', 'To pay', 'Lines of the RP’s are Approved or Overdue to pay', 'Pay {RP} ({lines})', 'q-comm-rp', d(3), 'keeper', 'No line for the RP is Approved or Overdue to pay'),
   r('T92', 'Commission', 'RP', 'To recover', 'A recovery from the RP is To recover', 'Recover from {RP} ({lines})', 'q-comm-rp', d(10), 'keeper', 'No recovery from the RP is left'),
+  // R160, R157 (Jovial, 18 Nov; built 30 Nov after the Finance checklist found them missing): commission mail and escalations
+  r('T93', 'Email', 'Email', 'Commission mail', 'A new mail thread comes into the GSP Commission mailbox', 'Answer a mail: {subject}', 'q-comm-mail', d(1), 'pool', 'Done: the person marks it done'),
+  r('T94', 'Email', 'Email', 'Commission reply', 'A new mail arrives on a thread someone at GSP answered', 'Reply to {sender}: {subject}', 'q-comm-mail', d(1), 'owner', 'Done: the person marks it done'),
+  r('T95', 'Commission', 'Institution partner', 'Escalated invoice', 'Finance marks an invoice Escalate (Receivables ageing › Follow up)', 'Escalated: {IP} invoice {invoice}', 'q-comm-ip', d(2), 'leader', 'The lead clears the escalation, or the invoice is paid'),
 ];
