@@ -417,8 +417,8 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
 }
 
 /**
- * Raise invoice (Jovial, 17 Nov): Xero gives the invoice number. Finance raises it in Xero and enters the number here;
- * the lines go on it and it's sent from the portal as before.
+ * Raise invoice: Finance types the invoice number (Suman, 27 Nov, R202); the lines go on it and the month's Export for
+ * Xero takes it to Xero, which sends it.
  */
 export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open: boolean; title: string; sub?: string; body: ReactNode; taken: string[]; go: (number: string) => void; onClose: () => void }) {
   const [n, setN] = useState('');
@@ -428,9 +428,9 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
     setTried(false);
   }, [open]);
   if (!open) return null;
-  // Suman, 18 Nov: the invoice prefix (a Commission setting) goes before the number from Xero
+  // Suman, 18 Nov: the invoice prefix (a Commission setting) goes before the number Finance types
   const full = withPrefix(n, commState().settings.invPrefix);
-  const err = !n.trim() ? 'Enter the invoice number from Xero.' : taken.includes(full) ? 'That number is already used.' : null;
+  const err = !n.trim() ? 'Enter the invoice number.' : taken.includes(full) ? 'That number is already used.' : null;
   const submit = () => {
     setTried(true);
     if (!err) go(full);
@@ -456,7 +456,7 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
     >
       <div className="iform__grid">
         <div className="iform__wide">{body}</div>
-        <Field id="cxero-no" label="Invoice number (from Xero)" required error={tried ? err : null} hint={`Raise the invoice in Xero, then enter its number here.${commState().settings.invPrefix ? ` It’s saved as ${full || `${commState().settings.invPrefix}…`}.` : ''}`}>
+        <Field id="cxero-no" label="Invoice number" required error={tried ? err : null} hint={`Finance’s number for this invoice. It goes to Xero in the month’s export.${commState().settings.invPrefix ? ` It’s saved as ${full || `${commState().settings.invPrefix}…`}.` : ''}`}>
           <TextInput id="cxero-no" value={n} invalid={tried && !!err} onChange={(e) => setN(e.target.value)} />
         </Field>
       </div>

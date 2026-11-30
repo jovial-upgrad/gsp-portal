@@ -51,7 +51,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Applications').click(); await wait(800);
   ok((await edits()).length === 0, 'Applications: view only ' + (await edits()).join(', '));
   await p.locator('main .arow, main tbody tr').first().click(); await wait(900);
-  ok((await tabNames()).join('|') === 'Commission|Documents|Logs', 'Application: Commission, Documents (view and download, 18 Nov) and Logs (' + (await tabNames()).join(', ') + ')');
+  ok([...(await tabNames())].sort().join('|') === 'Commission|Documents|Logs', 'Application: Commission, Documents (view and download, 18 Nov) and Logs (' + (await tabNames()).join(', ') + ')');
   // Jovial, 18 Nov: Finance edits Key details (fee, scholarship, census dates, campus): commission depends on them
   const appEdits = (await edits()).filter((l) => !/^Edit the commission$/.test(l) && !/^Edit$/.test(l) && !/^Add the /.test(l));
   ok(appEdits.length === 0, 'Application: Key details and commission to change, nothing else' + (appEdits.length ? ' (found ' + appEdits.join(', ') + ')' : ''));

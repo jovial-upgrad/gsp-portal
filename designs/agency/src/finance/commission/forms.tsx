@@ -1189,7 +1189,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       <Field id="cst-rpgst" label="GST on RP invoices (%)" error={show('rpGst')} hint="Added to a GST-registered Australian RP's filled-in invoice (R158).">
         <TextInput id="cst-rpgst" inputMode="decimal" value={t.rpGst} invalid={!!show('rpGst')} onChange={up('rpGst')} />
       </Field>
-      <Field id="cst-invpre" label="Invoice number prefix" optional hint="Shown before the number Finance types from Xero (Suman, 18 Nov).">
+      <Field id="cst-invpre" label="Invoice number prefix" optional hint="Shown before the invoice number Finance types (Suman, 18 Nov).">
         <TextInput id="cst-invpre" value={t.invPrefix} onChange={up('invPrefix')} />
       </Field>
       <Field id="cst-billpre" label="Bill number prefix (RP lines)" optional hint="An RP line's bill number: this, then the number of the university invoice it follows. Finance only.">

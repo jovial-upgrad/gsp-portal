@@ -558,6 +558,8 @@ export const sampleComm = (): CommState => {
   rpPayments,
   writeOffs: [],
   clawbacks: [],
+  // R156 (Lav, 18 Nov): Finance chased Waikato's overdue invoice and escalated it (T95 to the lead of Commissions: IP lines)
+  followUps: [{ invoice: 'GSP-WAIK-2026-001', expected: '2026-12-15', comment: 'Waikato finance says the payment run is on 15 Dec; escalating as it is past 60 days.', escalate: true, by: JOANA, at: at('2026-11-25') }],
   overrides,
   notPayable: [],
   confirms: sampleConfirms(),

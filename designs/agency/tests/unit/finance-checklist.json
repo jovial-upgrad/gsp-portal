@@ -1,0 +1,242 @@
+[
+ {
+  "ids": "CM-008, CM-020",
+  "name": "enrolled: one course commission line per semester of the course (4 for 24 months)",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-008",
+  "name": "and a matching GSP → RP line for each",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-012",
+  "name": "applications at earlier stages have no lines (8 checked)",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-004",
+  "name": "no terms for the university: exception No terms, no priced lines",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-005",
+  "name": "no RP commission record: university lines, but no GSP → RP lines",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-014",
+  "name": "no rate for the level: Rate missing, held, never priced at 0",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-018",
+  "name": "held lines stay held when their date passes (5)",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-026",
+  "name": "each university line is due Pay within (30) days after its trigger",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-025",
+  "name": "a leave of absence moves the later periods",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-027",
+  "name": "gross (before scholarship) earns more than net on a scholarship student",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-028",
+  "name": "year 2 with no fee repeats year 1’s; with its own fee, uses it",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-030",
+  "name": "equal rows 15% and 18%: priced at 18%, no exception",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-033",
+  "name": "cap 500 per student in year 1: course and tier bonus lines add up to at most 500 (500)",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-040, CM-046",
+  "name": "tier bonus, bonus and IP lines are GSP’s own (3): no RP line points at one",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-051",
+  "name": "the RP’s share in year 2 is year 1’s",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-057",
+  "name": "RP bonus lines of withdrawn students are Not payable (1)",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-058",
+  "name": "Expected before the trigger, Ready to invoice after it, Invoiced until due, Overdue after",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-060",
+  "name": "RP bonus lines Ready to request (4) all have a paid first university line",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-063",
+  "name": "a fee change before invoicing re-prices the line; no Adjustment",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-061",
+  "name": "clawbacks, recoveries and credit notes are minus amounts",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-089",
+  "name": "withdrew 1 Jun: the 3 later periods are Not payable, the first stays",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-091",
+  "name": "the RP’s matching later lines are Not payable too",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-090",
+  "name": "a Not payable line says why",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-093",
+  "name": "Mark not payable: the line and the RP’s matching line are Not payable",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-093",
+  "name": "Lift: it’s back",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-125",
+  "name": "every Overdue line is invoiced and past due",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-109",
+  "name": "every Overdue to pay RP line is approved and past due",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-013",
+  "name": "an intake before the change uses the earlier terms; one after, the new",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-065",
+  "name": "Raise invoice puts 20 lines on INV-88001",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-075, CM-070",
+  "name": "one receipt pays 20 lines of Flinders University: each Paid",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-070",
+  "name": "their RP lines move on (20): none waits for the university any more",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-102",
+  "name": "Request invoice: 34 lines Invoice requested",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-104",
+  "name": "RP uploads: Invoice in review",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-106, CM-107",
+  "name": "Send back with ABN: Sent back",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-105",
+  "name": "Accept: Approved",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-108",
+  "name": "Mark paid: Paid",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-148",
+  "name": "a hand-added line appears, and is gone once deleted",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-123",
+  "name": "Export for Xero is logged: who, the month and the counts",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-134",
+  "name": "a terms edit makes N24 for Finance",
+  "pass": true,
+  "more": ""
+ },
+ {
+  "ids": "CM-056",
+  "name": "a milestone notice makes its RP line once GSP is paid for the count (1 in the seed)",
+  "pass": true,
+  "more": ""
+ }
+]
