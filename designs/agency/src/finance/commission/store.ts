@@ -266,7 +266,7 @@ export function saveNotice(nt: Omit<Notice, 'created' | 'updated'>, by: string) 
     const removed = [...(was?.removed ?? nt.removed ?? []).filter((r) => !nt.rps.includes(r.rp) && !off.includes(r.rp)), ...off.map((rp) => ({ rp, on }))];
     // a new notice waits for RP Ops (BAP) to issue it (R103); an edit keeps whether it's issued
     const next: Notice = was ? { ...was, ...nt, removed, issued: was.issued, updated: stamp(by) } : { ...nt, removed: [], issued: null, created: stamp(by), updated: stamp(by) };
-    return withLog({ ...s, notices: was ? s.notices.map((x) => (x.id === nt.id ? next : x)) : [...s.notices, next] }, log('notices', by, `${by} saved notice ${nt.name}: ${benefitText(nt)}, ${nt.rps.length} ${nt.rps.length === 1 ? 'RP' : 'RPs'}`));
+    return withLog({ ...s, notices: was ? s.notices.map((x) => (x.id === nt.id ? next : x)) : [...s.notices, next] }, log('notices', by, `${by} saved notice ${nt.name}: ${benefitText(nt, uniName)}, ${nt.rps.length} ${nt.rps.length === 1 ? 'RP' : 'RPs'}`));
   });
 }
 export function addNoticeRps(ntId: string, add: string[], by: string) {

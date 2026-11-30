@@ -11,7 +11,7 @@ import { HOME_RP } from '../../gsp/rps';
 import { ESTIMATE, FilePick, InvoiceSheet, TxTable } from './parts';
 import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStanding, type Tx } from './engine';
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
-import { ctxOf, ctxRps, enrolmentsOf, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
+import { ctxOf, ctxRps, enrolmentsOf, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
 import { benefitText, GROUPS, RECOVERED, IN_REVIEW, dayText, groupOf, money, pct, type FileRef } from './model';
 import '../../institution/work/work.css';
 
@@ -196,7 +196,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
               <li key={n.id}>
                 <span className="iw-strong">Notice: {n.name}</span>
                 <span>
-                  {benefitText(n)}, {dayText(n.starts)} to {dayText(n.ends)}
+                  {benefitText(n, uniName)}, {dayText(n.starts)} to {dayText(n.ends)}
                 </span>
               </li>
             ))}

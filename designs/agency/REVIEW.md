@@ -544,6 +544,8 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
   - Open, with Suman: how bad debt is recorded today (we proposed a credit note coded to 250105); the 12,661 receivables gap in October (currency revaluation or another bank account).
   - Chosen in the build, for Jovial to confirm: the reference uses the prototype's IDs (student S-…, application GSP-…, the course ID for C{CID}, the transaction T…); the Xero contact is the IP's name; Recruitment Country is the RP's country (not yet its branch's); Onshore when the student lives in the university's country. Lines whose application has no university student ID wait in the export until Admissions fills it.
 
+- [x] Jovial, 30 Nov: **% of tuition per university on a notice**: an RP on a flat 70% agreement can get a notice paying a % of tuition at selected universities, a different % at each. What the RP gets has a % box per chosen university (empty: the notice's %, asked for the rest); the line uses the university's own %; Notices, the Commission tabs and Earnings read each university's %. Seeded: UK tuition offer, January 2027. REGRESSION R203. (30 Nov, commit “Notices: % of tuition per university”, branch notice-tuition-per-uni)
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).

@@ -313,7 +313,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                         {dayText(n.starts)} to {dayText(n.ends)}
                       </td>
                       <td>{appliesText(n)}</td>
-                      <td>{benefitText(n)}</td>
+                      <td>{benefitText(n, uniName)}</td>
                       <td className="num">{n.rps.length || (n.regions ?? []).join(', ')}</td>
                       <td>
                         <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>

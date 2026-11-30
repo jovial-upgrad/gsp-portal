@@ -320,6 +320,35 @@ const seededNotices = (): Notice[] => [
     created: by(LAV, '2026-06-15'),
     updated: by(LAV, '2026-06-15'),
   },
+  // Jovial, 30 Nov: % of tuition set per university. In place of the RP's own share (counted separately) at three UK
+  // universities, each at its own %; Leeds has none of its own, so the notice's 6% applies there
+  {
+    id: 'nt-uk-tuition-2027',
+    name: 'UK tuition offer, January 2027',
+    docType: 'Notice',
+    doc: file('GSP-Notice-UK-tuition-offer-Jan-2027.pdf', 210),
+    starts: '2027-01-01',
+    ends: '2027-03-31',
+    dests: ['UK'],
+    unis: ['coventry', 'herts', 'leeds'],
+    levels: [],
+    benefit: '% of tuition',
+    combine: SEPARATE,
+    tuitionPct: 6,
+    tuitionByUni: [
+      { uni: 'coventry', pct: 10 },
+      { uni: 'herts', pct: 8 },
+    ],
+    amount: null,
+    share: null,
+    bands: [],
+    retro: false,
+    rps: ['rp-horizon', 'rp-pokhara'],
+    regions: [],
+    removed: [],
+    created: by(LAV, '2026-11-30'),
+    updated: by(LAV, '2026-11-30'),
+  },
 ];
 export const sampleNotices = (): Notice[] => seededNotices().map((n) => ({ ...n, issued: 'issued' in n ? n.issued : { by: GARIMA, at: n.created.at } }));
 

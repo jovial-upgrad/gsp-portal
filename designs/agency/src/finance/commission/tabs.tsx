@@ -6,7 +6,7 @@ import { EditOnly, useViewOnly } from '../../proto/viewOnly';
 import { Lines } from './Lines';
 import { Facts, Pill, Section } from '../../institution/records/parts';
 import { DocButtons } from '../../components/DocView';
-import { rpName } from './store';
+import { rpName, uniName } from './store';
 import { CURRENCY } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
@@ -80,7 +80,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
                   items={[
                     ['Period', `${dayText(n.starts)} to ${dayText(n.ends)}`],
                     ['Applies to', appliesText(n)],
-                    ['Benefit', benefitText(n)],
+                    ['Benefit', benefitText(n, uniName)],
                     ['Notice document', <DocLine key="d" file={n.doc} label={n.name} />, 'wide'],
                   ]}
                 />

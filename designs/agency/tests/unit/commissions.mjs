@@ -150,6 +150,17 @@ try {
   ok('Tiers to unlock: bands still to reach say what they are worth', res.unlocks.filter((u) => u.kind === 'Tier').every((u) => u.bands.filter((b) => b.more > 0 && !b.now && u.bands.indexOf(b) > u.bands.findIndex((x) => x.now)).every((b) => /more →/.test(b.worth ?? ''))));
   const retroCard = res.unlocks.find((u) => u.kind === 'Tier' && u.retro && u.count > 0 && u.bands.some((b) => b.worth));
   ok('Tiers to unlock: a retrospective tier prices the top-up on the counted students', !retroCard || retroCard.bands.some((b) => /retrospective top-up/.test(b.worth ?? '')), retroCard?.bands.map((b) => b.worth).join(' | '));
+  {
+    // Jovial, 30 Nov: % of tuition per university. The Waikato notice given Waikato's own 5% (its own 2% stays for others)
+    const tl = (st) => engine.compute(st, store.ctxOf(TODAY), extra).txs.filter((t) => t.side === 'rp' && t.key.includes('|rp|tp:nt-waikato-tuition'));
+    const base = tl(state);
+    const per = { ...state, notices: state.notices.map((n) => (n.id === 'nt-waikato-tuition' ? { ...n, tuitionByUni: [{ uni: 'waikato', pct: 5 }] } : n)) };
+    const own = tl(per);
+    ok('% of tuition by university: the university’s own % is used in place of the notice’s', base.length > 0 && own.length === base.length && own.every((t, i) => Math.abs(t.amount - base[i].amount * 2.5) < 0.02 && /5% of the tuition fee/.test(t.what)), own.map((t) => `${t.amount} ${t.what}`).join(' | '));
+    ok('% of tuition by university: the notice reads each university’s %', model.benefitText({ benefit: '% of tuition', tuitionPct: 6, tuitionByUni: [{ uni: 'coventry', pct: 10 }] }, store.uniName) === 'Coventry University 10% of the tuition fee; 6% at every other university');
+    const seeded = state.notices.find((n) => n.id === 'nt-uk-tuition-2027');
+    ok('% of tuition by university: seeded as a record, upcoming, so it makes no line yet', !!seeded && seeded.tuitionByUni.length === 2 && !res.txs.some((t) => t.notice === 'nt-uk-tuition-2027'));
+  }
   // the statuses seen in the seed, for a look
   const tally = {};
   res.txs.forEach((t) => (tally[`${t.side} ${t.status}`] = (tally[`${t.side} ${t.status}`] ?? 0) + 1));
