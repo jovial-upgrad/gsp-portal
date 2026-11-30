@@ -1,5 +1,5 @@
 /* picks several from a list (MultiPick): the field and the list in the overlay layer */
-.imp { position: relative; }
+.imp { position: relative; min-width: 0; max-width: 100%; }
 .imp__btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 48px; padding: 0 var(--sp-12) 0 var(--sp-16); text-align: left; cursor: pointer; font: inherit; }
 .imp__btn > svg { flex: none; color: var(--text-3); }
 .imp__v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-label); color: var(--text); }

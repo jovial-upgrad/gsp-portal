@@ -464,7 +464,7 @@ export function RpPicker({ id, value, onChange }: { id: string; value: string[];
 /* ---------- Notice ---------- */
 
 type NtDraft = Omit<Notice, 'created' | 'updated' | 'doc' | 'benefit'> & { doc: FileRef | null; benefit: Benefit | '' };
-const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, docType: '', starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, rps: [], regions: [], removed: [] });
+const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, docType: '', starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], regions: [], removed: [] });
 /** Which fields a benefit uses. */
 const USES: Record<Benefit, { amount?: boolean; share?: boolean; bands?: boolean; milestones?: boolean; tuition?: boolean; combine?: boolean }> = {
   'Bonus per enrolment': { amount: true },
@@ -491,6 +491,11 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   const set = (p: Partial<NtDraft>) => setV((x) => ({ ...x, ...p }));
   const unis = ctxUnis();
   const use = v.benefit ? USES[v.benefit] : {};
+  // Jovial, 30 Nov: a % of tuition per chosen university; the notice's own % covers every university without one
+  const uniRates = (v.tuitionByUni ?? []).filter((r) => v.unis.includes(r.uni));
+  const rateOf = (id: string) => uniRates.find((r) => r.uni === id)?.pct ?? null;
+  const allOwn = v.unis.length > 0 && v.unis.every((id) => rateOf(id) !== null);
+  const setRate = (id: string, n: number | null) => set({ tuitionByUni: [...(v.tuitionByUni ?? []).filter((r) => r.uni !== id), ...(n === null ? [] : [{ uni: id, pct: n }])] });
   const err = {
     name: !v.name.trim() ? 'Name the notice.' : s.notices.some((n) => n.id !== v.id && n.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already a notice with this name.' : null,
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the notice.' : null,
@@ -501,7 +506,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     share: use.share && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
     bands: use.bands ? bandsError(v.bands) : null,
     milestones: use.milestones ? (!(v.milestones ?? []).length ? 'Add at least one milestone.' : (v.milestones ?? []).map(milestoneBad).find(Boolean) ?? null) : null,
-    tuition: use.tuition && pctBad(v.tuitionPct ?? null, true) ? 'A number from 0 to 100.' : null,
+    tuition: use.tuition && !allOwn && pctBad(v.tuitionPct ?? null, true) ? (uniRates.length ? 'A number from 0 to 100, for the universities without their own %.' : 'A number from 0 to 100.') : null,
+    tuitionUni: use.tuition && uniRates.some((r) => pctBad(r.pct, true)) ? 'Each university’s % is a number from 0 to 100.' : null,
     who: !v.rps.length ? 'List the RPs it’s for.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -523,7 +529,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         share: u.share ? v.share : null,
         bands: u.bands ? v.bands : [],
         milestones: u.milestones ? [...(v.milestones ?? [])].sort((a, b) => a.count - b.count) : [],
-        tuitionPct: u.tuition ? v.tuitionPct : null,
+        tuitionPct: u.tuition && !allOwn ? v.tuitionPct : null,
+        tuitionByUni: u.tuition ? [...uniRates].sort((a, b) => v.unis.indexOf(a.uni) - v.unis.indexOf(b.uni)) : [],
         combine: u.combine ? v.combine : undefined,
         retro: u.bands ? v.retro : false,
       },
@@ -609,8 +616,23 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           <TextInput id="cnt-share" inputMode="decimal" value={numText(v.share)} invalid={!!show('share')} onChange={(e) => set({ share: numOf(e.target.value) })} />
         </Field>
       )}
-      {use.tuition && (
-        <Field id="cnt-tuition" label="% of the tuition fee" required error={show('tuition')} hint="Of the student’s first-year tuition fee.">
+      {use.tuition && v.unis.length > 0 && (
+        <div className="cform__wide">
+          <p className="cform__label">% of the tuition fee, by university</p>
+          <p className="cform__hint">Of the student’s first-year tuition fee. Give a university its own %, or leave it empty for the notice’s %.</p>
+          <div className="ctuni" role="group" aria-label="% of the tuition fee, by university">
+            {v.unis.map((id) => (
+              <label key={id} className="ctuni__row" htmlFor={`cnt-tu-${id}`}>
+                <span className="ctuni__name">{uniLabel(id)}</span>
+                <TextInput id={`cnt-tu-${id}`} inputMode="decimal" value={numText(rateOf(id))} invalid={!!show('tuitionUni') && pctBad(rateOf(id), false)} placeholder={v.tuitionPct != null && !Number.isNaN(v.tuitionPct) ? `${v.tuitionPct}` : '%'} onChange={(e) => setRate(id, numOf(e.target.value))} />
+              </label>
+            ))}
+          </div>
+          {show('tuitionUni') && <ErrorText>{show('tuitionUni')}</ErrorText>}
+        </div>
+      )}
+      {use.tuition && !allOwn && (
+        <Field id="cnt-tuition" label={uniRates.length ? '% of the tuition fee, other universities' : '% of the tuition fee'} required error={show('tuition')} hint={uniRates.length ? 'For the chosen universities without their own %.' : 'Of the student’s first-year tuition fee.'}>
           <TextInput id="cnt-tuition" inputMode="decimal" value={numText(v.tuitionPct ?? null)} invalid={!!show('tuition')} onChange={(e) => set({ tuitionPct: numOf(e.target.value) })} />
         </Field>
       )}

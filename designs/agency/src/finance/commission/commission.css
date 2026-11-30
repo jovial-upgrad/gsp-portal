@@ -39,6 +39,11 @@
 .cgr-all { margin-top: 6px; align-self: flex-start; }
 .cform__wide > .cform__hint { margin: 0; }
 
+/* % of tuition by university (Jovial, 30 Nov): one row a chosen university, its % beside it */
+.ctuni { display: grid; gap: var(--sp-8); }
+.ctuni__row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--sp-12); align-items: center; }
+.ctuni__name { font-size: var(--t-body, 15px); color: var(--text); overflow-wrap: anywhere; }
+
 /* rates by program level: one row a level, rate and fixed amount side by side */
 .clevels { grid-column: 1 / -1; display: grid; gap: var(--sp-8); }
 .clevels__head, .clevels__row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8) var(--sp-12); align-items: center; }

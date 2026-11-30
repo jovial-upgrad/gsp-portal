@@ -6,7 +6,7 @@ import { todayIso } from '../../institution/data/records';
 import { DocLine } from './parts';
 import { appliesText } from './tabs';
 import { noticeStatus } from './engine';
-import { issueNotice, rpName, useComm } from './store';
+import { issueNotice, rpName, uniName, useComm } from './store';
 import { benefitText, dayText } from './model';
 
 /**
@@ -58,7 +58,7 @@ export function Notices({ me }: { me: string }) {
                     </td>
                     <td>{who}</td>
                     <td>{appliesText(n)}</td>
-                    <td>{benefitText(n)}</td>
+                    <td>{benefitText(n, uniName)}</td>
                     <td>
                       <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
                       {n.issued && (

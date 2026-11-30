@@ -235,8 +235,10 @@ export type Notice = {
   retro: boolean;
   combine?: Combine;
   milestones?: Milestone[];
-  /** % of tuition: the share of the student's first-year tuition fee. */
+  /** % of tuition: the share of the student's first-year tuition fee (with per-university rates: every other university's). */
   tuitionPct?: number | null;
+  /** % of tuition per university (Jovial, 30 Nov): a chosen university's own %, in place of `tuitionPct`. */
+  tuitionByUni?: { uni: string; pct: number }[];
   /** The RPs (by id) that may use it; none listed: every RP in `regions` (sales regions). */
   rps: string[];
   regions?: string[];
@@ -655,7 +657,15 @@ export const pct = (n: number) => `${n.toLocaleString('en-GB', { maximumFraction
 export const bandsText = (b: Band[], unit = '%') => b.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${x.pct}${unit}`).join(', ');
 export const shareText = (t: Pick<AgreementTerms, 'shareType' | 'share' | 'bands'>) =>
   t.shareType === 'Flat' ? `${pct(t.share ?? 0)} flat` : t.bands.length ? `${pct(Math.min(...t.bands.map((b) => b.pct)))} to ${pct(Math.max(...t.bands.map((b) => b.pct)))}, by enrolments` : 'No bands yet';
-export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'combine' | 'currency'>) =>
+/** "Abertay University 10%, University of Leeds 8%; 5% elsewhere": a % of tuition notice's rates (Jovial, 30 Nov). */
+export const tuitionText = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, nameOf: (id: string) => string = (id) => id) => {
+  const own = n.tuitionByUni ?? [];
+  if (!own.length) return `${pct(n.tuitionPct ?? 0)} of the tuition fee`;
+  return `${own.map((r) => `${nameOf(r.uni)} ${pct(r.pct)}`).join(', ')} of the tuition fee${n.tuitionPct != null ? `; ${pct(n.tuitionPct)} at every other university` : ''}`;
+};
+/** The % of tuition a notice gives at a university: its own rate, else the notice's (null: none). */
+export const tuitionPctAt = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, uni: string) => (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
+export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'tuitionByUni' | 'combine' | 'currency'>, nameOf?: (id: string) => string) =>
   (n.benefit === 'Bonus per enrolment'
     ? `${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} bonus per enrolment${n.currency ? '' : ', in each university’s currency'}`
     : n.benefit === 'Tiered share'
@@ -663,7 +673,7 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
       : n.benefit === 'Milestone'
         ? `Milestones: ${(n.milestones ?? []).map((m) => `${m.count} enrolments → ${n.currency ? `${n.currency} ` : ''}${m.amount.toLocaleString('en-GB')}`).join(', ')}`
         : n.benefit === '% of tuition'
-          ? `${pct(n.tuitionPct ?? 0)} of the tuition fee`
+          ? tuitionText(n, nameOf)
           : n.benefit === 'Share plus amount per enrolment'
             ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment`
             : `Share ${pct(n.share ?? 0)}`) + (n.combine && n.combine !== HIGHER && ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit) ? ` (${n.combine.toLowerCase()})` : '');
