@@ -265,6 +265,28 @@ const add = (c) => C.push(c);
     ] });
 }
 {
+  // 30 Nov (Jovial, the Finance checklist CM-045): Navitas pays each college's own rates, plus a cash amount per student by
+  // band across its colleges (Lav, 18 Nov; the PRD's worked example IP20). Retrospective: the band the group reaches pays
+  // every student counted in the year (the engine's default for a bonus scheme; Finance to confirm)
+  const L = [
+    ...[1, 2, 3, 4].map((k) => app('ip20-a' + k, { uni: 'SC-20A', rp: 'SC-R80', intake: '2026-02-23', enrolled: '2026-02-2' + k })),
+    ...[1, 2, 3].map((k) => app('ip20-b' + k, { uni: 'SC-20B', rp: 'SC-R80', intake: '2026-03-02', enrolled: '2026-03-0' + (k + 2) })),
+  ];
+  add({ id: 'IP20', tab: 'IP', sheetNo: 'Worked example IP20', title: 'Navitas: own college rates plus a band bonus per student', sheet: 'Navitas pays each college’s own rates, plus AUD 150 a student for 1–5 students, 200 for 6–10, 300 for 11–40, 400 for 41–50, 500 for 51–75 and 600 for 76–100, counted across its colleges (Lav, 18 Nov).',
+    terms: ['Institution partner “Navitas group (sample)” with two colleges: College A pays UG 15%, College B pays UG 12% (each its own terms).', 'IP band bonus, GSP’s own: per student AUD 150 (1–5), 200 (6–10), 300 (11–40), 400 (41–50), 500 (51–75), 600 (76–100), calendar year, counted across both colleges, retrospective.', 'Seven students: four at A (Feb 2026), three at B (Mar 2026); tuition 30,000 each.'],
+    today: '2026-05-01', focus: 'ip20-a1',
+    cfg: world({ unis: [uni('SC-20A', { name: 'Navitas College A (sample)', levels: { UG: 15 } }), uni('SC-20B', { name: 'Navitas College B (sample)', levels: { UG: 12 } })], groups: [{ id: 'SC-NAV', name: 'Navitas group (sample)', members: ['SC-20A', 'SC-20B'], tier: null, bonuses: [{ id: 'NB1', name: 'Navitas band bonus', kind: 'fixed', v: 0, per: 'band', window: 'CY', bands: [[1, 5, 150, 'fixed'], [6, 10, 200, 'fixed'], [11, 40, 300, 'fixed'], [41, 50, 400, 'fixed'], [51, 75, 500, 'fixed'], [76, 100, 600, 'fixed']] }] }], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
+    apps: byId(L),
+    checks: [
+      { what: 'College A keeps its own rate', calc: '30,000 × 15% = 4,500', exp: 4500, got: G.ip('ip20-a1', 'ip1') },
+      { what: 'College B keeps its own rate', calc: '30,000 × 12% = 3,600', exp: 3600, got: G.ip('ip20-b1', 'ip1') },
+      { what: 'Students count across both colleges: the 7th (at College B) is in the 6–10 band', calc: '4 at A + 3 at B = 7', exp: 200, got: G.ip('ip20-b3', 'gbo-NB1') },
+      { what: 'One band bonus line per student', calc: '1 bonus line', exp: 1, got: G.ipCount('ip20-a2', 'bonus') },
+      { what: 'Retrospective: the first student moves to the 6–10 band too', calc: 'AUD 200, not 150', exp: 200, got: G.ip('ip20-a1', 'gbo-NB1') },
+      { what: 'The RP gets no share of the band bonus', calc: 'standard line only', exp: 1, got: G.rpCount('ip20-a1') },
+    ] });
+}
+{
   const L = [app('ip13-g', { uni: 'SC-13G', rp: 'SC-R80', tuition: 25000, scholarship: 5000 }), app('ip13-n', { uni: 'SC-13N', rp: 'SC-R80', tuition: 25000, scholarship: 5000 })];
   add({ id: 'IP13', tab: 'IP', sheetNo: 'Scenario 13', title: 'Gross/Net', sheet: 'Defines whether commission is calculated on Gross Tuition Fees or Net Tuition Fees.',
     terms: ['Gross university: “Commission on gross fee”, UG 15%.', 'Net university: UG 15% on the final tuition fee.', 'Both students: final tuition fee 25,000 (after a 5,000 scholarship, as on the CoE); scholarship 5,000 on the application.'],
