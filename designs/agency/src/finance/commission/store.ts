@@ -182,7 +182,7 @@ export function enrolmentsOf(apps: Application[], students: Pick<Student, 'id' |
     .map((a) => {
       const s = students.find((x) => x.id === a.studentId);
       const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
-      return { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: (s as Student | undefined)?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), fees: a.fees, ...(a.status === 'enrolled' ? {} : { estimate: true }) };
+      return { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: (s as Student | undefined)?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), uniRef: a.uniRef, fees: a.fees, ...(a.status === 'enrolled' ? {} : { estimate: true }) };
     });
 }
 

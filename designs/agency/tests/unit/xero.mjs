@@ -36,6 +36,10 @@ try {
   ok('1. tax types and tracking come from Settings', rows.every((x) => Object.values(X.tax).includes(x.cells['*TaxType']) && x.cells.TrackingName1 === X.tracking[0] && X.onshore.includes(x.cells.TrackingOption2)));
   ok('1. a GST line is GST on Income, the rest GST Free Income', sales.every((x) => x.cells['*TaxType'] === (x.tx.gst ? X.tax.income : X.tax.freeIncome)));
   ok('1. a line with no university student ID is flagged, not sent quietly', rows.filter((x) => x.problems.includes('No university student ID on the application')).every((x) => !apps.find((a) => a.id === x.tx.app)?.uniRef));
+  // 30 Nov: the commission records' own enrolments carry the university's student ID too, so their lines go out
+  const seedRef = new Map(store.commState().enrolments.map((e) => [e.app, e.uniRef]));
+  ok('1. an enrolment kept by commissions gives its line its university student ID', sales.filter((x) => seedRef.get(x.tx.app)).every((x) => !x.problems.length && String(x.cells['*Description']).includes(`Student ID ${seedRef.get(x.tx.app)} `)) && sales.some((x) => seedRef.get(x.tx.app)));
+  ok('1. an enrolment with no university student ID is left out to fix', sales.filter((x) => seedRef.has(x.tx.app) && !seedRef.get(x.tx.app)).every((x) => x.problems.includes('No university student ID on the application')));
   const csv = xero.xeroCsv(sales, X.salesColumns);
   ok('1. the file has Finance’s own Sales columns, in order', csv.split('\n')[0] === X.salesColumns.join(','));
 

@@ -66,18 +66,21 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
     const a = apps.find((x) => x.id === t.app);
     const st = a ? students.find((x) => x.id === a.studentId) : undefined;
     const u = unis.get(t.uni);
+    // the university's student ID: on the portal's application, or on the commission record's own enrolment
+    const en = s.enrolments.find((e) => e.app === t.app);
+    const uniRef = a?.uniRef || en?.uniRef || '';
     const root = rootOf(t, byId);
-    const start = a?.fees?.start || t.intake || '';
+    const start = a?.fees?.start || s.enrolments.find((e) => e.app === t.app)?.fees?.start || t.intake || '';
     const earlier = !!start && fyOf(start, S.fyStart) < fyOf(date, S.fyStart);
-    const fee = fees.get(root.id) ?? a?.fees?.tuition ?? 0;
+    const fee = fees.get(root.id) || a?.fees?.tuition || en?.fees?.tuition || 0;
     const onshore = !!st && !!u && st.country === u.country;
     const period = root.period ?? 1;
     // a difference carries the reference of the line it changes, plus /ADJ{n} (R202)
     const ref = `${a?.studentId ?? t.student}/${t.app}/C${a?.courseId ?? t.course}/${t.type === 'Adjustment' ? root.id : t.id}${adjSuffix(t)}`;
     const problems: string[] = [];
-    if (!a?.uniRef) problems.push('No university student ID on the application');
+    if (!uniRef) problems.push('No university student ID on the application');
     if (!fee) problems.push('The fee is 0');
-    return { a, root, earlier, fee, onshore, period, ref, problems, rpCountry: rps.get(t.rp)?.country ?? '', start };
+    return { a, uniRef, root, earlier, fee, onshore, period, ref, problems, rpCountry: rps.get(t.rp)?.country ?? '', start };
   };
   const tracking = (rpCountry: string, onshore: boolean) => ({ TrackingName1: X.tracking[0], TrackingOption1: rpCountry, TrackingName2: X.tracking[1], TrackingOption2: onshore ? X.onshore[0] : X.onshore[1] });
   const startText = (d: string) => (d ? `${d.slice(0, 4)} ${Number(d.slice(5, 7))}` : '');
@@ -102,7 +105,7 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
           Reference: `${c.ref}/${c.period}`,
           '*InvoiceDate': xDate(inv.date),
           '*DueDate': xDate(t.due || inv.date),
-          '*Description': `Commission Education Student ID ${c.a?.uniRef || 0} Student Name: ${t.student} Course Name: ${t.course} Course fee ${c.fee} Course start:${startText(c.start)}`,
+          '*Description': `Commission Education Student ID ${c.uniRef || 0} Student Name: ${t.student} Course Name: ${t.course} Course fee ${c.fee} Course start:${startText(c.start)}`,
           '*Quantity': 1,
           '*UnitAmount': roundMoney(t.amount, t.currency),
           '*AccountCode': accountOf(X, 'uni', c.root.type, c.earlier),
@@ -132,7 +135,7 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
           Reference: `${c.ref}/WO`,
           '*InvoiceDate': xDate(day),
           '*DueDate': xDate(day),
-          '*Description': `${w.kind ?? 'Write-off'}: ${w.reason}. Student ID ${c.a?.uniRef || 0} Student Name: ${t.student}`,
+          '*Description': `${w.kind ?? 'Write-off'}: ${w.reason}. Student ID ${c.uniRef || 0} Student Name: ${t.student}`,
           '*Quantity': 1,
           '*UnitAmount': -roundMoney(w.amount, t.currency),
           '*AccountCode': bad ? X.badDebtAccount : accountOf(X, 'uni', c.root.type, c.earlier),
@@ -163,7 +166,7 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
           '*InvoiceNumber': `${minus ? bill.replace(/^([A-Z]+)-/, '$1CN-') : bill}/${c.ref}/${minus ? '-' : ''}${c.period}`,
           '*InvoiceDate': xDate(day),
           '*DueDate': xDate(t.due || day),
-          Description: `Agent Commission Student ID ${c.a?.uniRef || 0} Student Name: ${t.student} Course Name: ${t.course} Course fee ${c.fee} Course start:${startText(c.start)}`,
+          Description: `Agent Commission Student ID ${c.uniRef || 0} Student Name: ${t.student} Course Name: ${t.course} Course fee ${c.fee} Course start:${startText(c.start)}`,
           '*Quantity': 1,
           '*UnitAmount': roundMoney(t.amount, t.currency),
           '*AccountCode': accountOf(X, 'rp', c.root.type, c.earlier).split(' - ')[0],
