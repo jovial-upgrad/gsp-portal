@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const FORMS = [
   ['RP records', 'Add RP record', ['The RP and its agreement']],
-  ['Agreements', 'Add Agreement', ['The agreement', 'The RP’s share', 'Payment', 'Bonus']],
+  ['Agreements', 'Add Agreement', ['The agreement', 'The RP’s share', 'Payment']],
   ['Notices', 'Add Notice', ['The notice', 'Who it’s for', 'Which enrolments', 'What the RP gets']],
   ['University terms', 'Add University terms', ['The university and its contract', 'What GSP earns', 'How and when it pays', 'Tier', 'Promotions and additional commission', 'GSP’s own bonus schemes']],
   ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'IP bonus schemes']],

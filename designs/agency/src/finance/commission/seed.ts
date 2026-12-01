@@ -7,7 +7,7 @@
  */
 import { idText, lineKey } from './engine';
 import { ADDS, HIGHER, SEPARATE } from './model';
-import type { Addl, Agreement, AgreementBonus, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms } from './model';
+import type { Addl, Agreement, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms } from './model';
 
 const at = (iso: string, time = '10:30') => new Date(`${iso}T${time}`).getTime();
 const by = (who: string, iso: string): Stamp => ({ by: who, at: at(iso) });
@@ -77,7 +77,6 @@ export const sampleSettings = (): Settings => ({
 /* ---------- agreements ---------- */
 
 const terms = (t: Partial<AgreementTerms>): AgreementTerms => ({ shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, details: '', doc: null, ...t });
-const agBonus = (id: string, desc: string, amount: number, nth: number | null): AgreementBonus => ({ id, desc, amount, when: nth === null ? 'Every enrolment' : 'At an enrolment number', nth });
 const band = (from: number, to: number | null, pct: number): Band => ({ from, to, pct });
 export const sampleAgreements = (): Agreement[] => [
   {
@@ -93,17 +92,17 @@ export const sampleAgreements = (): Agreement[] => [
     id: 'ag-std-2026',
     name: 'Standard agreement 2026',
     status: 'Active',
-    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, bonuses: [agBonus('ab-std26-10', 'Milestone bonus', 1000, 10)], details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year. A milestone bonus on the 10th enrolment of the year.', doc: file('GSP-Partner-Agreement-v3-Nov-2026.pdf', 1025) }),
+    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Partner-Agreement-v3-Nov-2026.pdf', 1025) }),
     created: by(LAV, '2026-06-02'),
     updated: by(RHYTHM, '2026-06-20'),
     // edited on 20 Jun: the top band was 82% before
-    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, bonuses: [agBonus('ab-std26-10', 'Milestone bonus', 1000, 10)], details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Partner-Agreement-v3-draft.pdf', 1002) }), until: '2026-06-20' }],
+    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Partner-Agreement-v3-draft.pdf', 1002) }), until: '2026-06-20' }],
   },
   {
     id: 'ag-vietnam',
     name: 'Vietnam partner agreement',
     status: 'Active',
-    ...terms({ share: 75, addl: 75, payDays: 21, bonuses: [agBonus('ab-vn-each', 'Enrolment bonus', 100, null)], details: 'An enrolment bonus on every enrolment.', doc: file('GSP-Vietnam-Partner-Agreement-2025.pdf', 870) }),
+    ...terms({ share: 75, payDays: 21, details: 'Pays within 21 days.', doc: file('GSP-Vietnam-Partner-Agreement-2025.pdf', 870) }),
     created: by(LAV, '2024-12-10'),
     updated: by(LAV, '2024-12-10'),
     earlier: [],

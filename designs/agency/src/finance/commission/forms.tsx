@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
@@ -16,7 +15,6 @@ import { COUNTRIES } from '../../data/partners';
 import { AddlEditor, RuleCard, RuleList, BandBonusEditor, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, milestoneBad, promoBad, rateRowBad, schemeBad } from './editors';
 import { acceptedOn, acceptedRps, saveRpView, ctxRps, ctxUnis, levelsOf, newAgreementId, newGroupId, newNoticeId, ipName, saveAgreement, saveGroup, saveNotice, saveRecord, saveSettings, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
-  AB_WHEN,
   EARN_KINDS,
   RP_VIEW_KINDS,
   RP_VIEW_PERIODS,
@@ -37,7 +35,6 @@ import {
   dayText,
   money,
   type Agreement,
-  type AgreementBonus,
   type AgreementTerms,
   type Band,
   type Benefit,
@@ -128,19 +125,16 @@ export function AgreementForm({ open, edit, me, onClose, onSaved }: { open: bool
     name: !v.name.trim() ? 'Name the agreement.' : s.agreements.some((a) => a.id !== v.id && a.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already an agreement with this name.' : null,
     share: flat && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
     bands: !flat ? bandsError(v.bands) : null,
-    addl: pctBad(v.addl, false) ? 'A number from 0 to 100.' : null,
-    bonuses: v.bonuses.some((b) => !b.desc.trim() || !(b.amount > 0) || (b.when !== AB_WHEN[0] && !wholeIn(b.nth, 1, 999))) ? 'Give each bonus a description, an amount and, for an enrolment number, the number.' : null,
     payDays: !wholeIn(v.payDays, 1, 90) ? 'A whole number from 1 to 90.' : null,
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the agreement.' : null,
     from: edit && (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from <= lastFrom) ? (lastFrom ? `A date after ${lastFrom}, the last edit’s.` : 'Pick the date the new terms start.') : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
-  const upBonus = (i: number, p: Partial<AgreementBonus>) => set({ bonuses: v.bonuses.map((b, j) => (j === i ? { ...b, ...p } : b)) });
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
     const name = v.name.trim();
-    saveAgreement({ ...v, name, id: v.id || newAgreementId(), share: flat ? v.share : null, bands: flat ? [] : v.bands, retro: flat ? false : v.retro, retroTop: flat ? false : v.retroTop, status: edit?.status ?? 'Active' }, me, from);
+    saveAgreement({ ...v, addl: null, bonuses: [], name, id: v.id || newAgreementId(), share: flat ? v.share : null, bands: flat ? [] : v.bands, retro: flat ? false : v.retro, retroTop: flat ? false : v.retroTop, status: edit?.status ?? 'Active' }, me, from);
     onSaved(name);
   };
   return (
@@ -170,7 +164,7 @@ export function AgreementForm({ open, edit, me, onClose, onSaved }: { open: bool
         </Field>
       )}
       {/* Jovial, 18 Nov: a flat share counts nothing, so no Retrospective; Counted per only for a bonus at an enrolment number */}
-      {(!flat || v.bonuses.some((b) => b.when !== AB_WHEN[0])) && (
+      {!flat && (
         <Field id="cag-counted" label="Counted per" required hint={v.countedPer === 'Financial year' ? `GSP’s financial year: 1 ${MONTH_NAMES[s.settings.fyStart - 1]} to the end of ${MONTH_NAMES[(s.settings.fyStart + 10) % 12]}.` : undefined}>
           <SelectInput id="cag-counted" value={v.countedPer} onChange={(e) => set({ countedPer: e.target.value as AgDraft['countedPer'] })}>
             {options(COUNTED_PER)}
@@ -214,40 +208,7 @@ export function AgreementForm({ open, edit, me, onClose, onSaved }: { open: bool
       <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it the line stays and Finance adjusts the books; the RP isn’t told.`}>
         <TextInput id="cag-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
       </Field>
-      <Field id="cag-addl" label="Additional commission passed on (%)" optional error={show('addl')} hint="Share of any additional commission the university pays. Empty: the same as the share above.">
-        <TextInput id="cag-addl" inputMode="decimal" value={numText(v.addl)} invalid={!!show('addl')} onChange={(e) => set({ addl: numOf(e.target.value) })} />
-      </Field>
-      <FormSec title="Bonus" note="The RP’s own bonus, paid whether or not GSP meets a university’s bonus tier. No RP gets a share of a bonus a university pays GSP. Each bonus is paid in its currency; none: each enrolment’s university currency." />
-      <div className="cform__list">
-        {v.bonuses.map((b, i) => (
-          <div key={b.id} className="cform__row cform__row--agbonus">
-            <TextInput id={`cag-bn-d-${i}`} aria-label={`Bonus ${i + 1}: description`} placeholder="Like: Milestone bonus" value={b.desc} onChange={(e) => upBonus(i, { desc: e.target.value })} />
-            <SelectInput id={`cag-bn-c-${i}`} aria-label={`Bonus ${i + 1}: currency`} value={b.currency ?? ''} placeholder="University’s" allowEmpty onChange={(e) => upBonus(i, { currency: e.target.value || undefined })}>
-              {fxCodes().map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </SelectInput>
-            <TextInput id={`cag-bn-a-${i}`} aria-label={`Bonus ${i + 1}: amount`} placeholder="Amount" inputMode="decimal" value={numText(b.amount)} onChange={(e) => upBonus(i, { amount: numOf(e.target.value) ?? NaN })} />
-            <SelectInput id={`cag-bn-w-${i}`} aria-label={`Bonus ${i + 1}: when`} value={b.when} onChange={(e) => upBonus(i, { when: e.target.value as AgreementBonus['when'], nth: e.target.value === AB_WHEN[0] ? null : b.nth })}>
-              {options(AB_WHEN)}
-            </SelectInput>
-            {b.when === AB_WHEN[0] ? (
-              <span aria-hidden="true" />
-            ) : (
-              <TextInput id={`cag-bn-n-${i}`} aria-label={`Bonus ${i + 1}: the enrolment number, counted per ${v.countedPer.toLowerCase()}`} placeholder="Enrolment no." inputMode="numeric" value={numText(b.nth)} onChange={(e) => upBonus(i, { nth: numOf(e.target.value) })} />
-            )}
-            <button type="button" className="icon-btn" aria-label={`Remove bonus ${i + 1}`} onClick={() => set({ bonuses: v.bonuses.filter((_, j) => j !== i) })}>
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-        ))}
-        {show('bonuses') && <ErrorText id="cag-bn-err">{show('bonuses')}</ErrorText>}
-        <button type="button" className="btn btn--secondary btn--sm iadd" style={{ justifySelf: 'start' }} onClick={() => set({ bonuses: [...v.bonuses, { id: `ab-${Date.now().toString(36)}-${++rid}`, desc: '', amount: NaN, when: AB_WHEN[0], nth: null }] })}>
-          <Icon name="plus" size={16} /> Add bonus
-        </button>
-      </div>
+      {/* 1 Dec (Finance): no additional commission or bonus on an agreement; notices cover both */}
     </FormSheet>
   );
 }
@@ -688,7 +649,6 @@ const blankTerms = (uni = ''): TermsDraft => ({
   contract: null,
   notes: '',
 });
-let rid = 0;
 /** January to December, as the locale names them (for an academic year's start). */
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }));
 const chargeNeedsN = (u: ChargeUnit) => u !== CHARGE_UNITS[0].label;
