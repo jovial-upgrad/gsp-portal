@@ -11,6 +11,16 @@ let ready: Promise<Downloads | null> | null = null;
 const host = () => (window as unknown as { claude?: ClaudeHost }).claude;
 const downloads = () => (ready ??= host()?.use ? host()!.use!('downloads').catch(() => null) : Promise.resolve(null));
 
+// Finance, 1 Dec ("CSV is not working"): reading a file back with fetch(blob:) is refused by the published page's
+// content rules, so the file was never handed over. Keep each file the pages make, and hand over the file itself.
+const made = new Map<string, Blob>();
+const create = URL.createObjectURL.bind(URL);
+URL.createObjectURL = (obj: Blob | MediaSource) => {
+  const url = create(obj);
+  if (obj instanceof Blob) made.set(url, obj);
+  return url;
+};
+
 const click = HTMLAnchorElement.prototype.click;
 HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
   const name = this.getAttribute('download');
@@ -20,7 +30,7 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
     const d = await downloads();
     if (!d) return click.call(this);
     try {
-      const blob = await (await fetch(href)).blob();
+      const blob = made.get(href) ?? (await (await fetch(href)).blob());
       await d.save({ filename: name || 'download', data: blob });
     } catch {
       // the viewer declined, or saves aren't possible in this view: nothing else to do
@@ -30,4 +40,8 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
 
 // the pages free a file's link as soon as they've clicked it; give the capability time to read it first
 const revoke = URL.revokeObjectURL.bind(URL);
-URL.revokeObjectURL = (url: string) => void setTimeout(() => revoke(url), 60_000);
+URL.revokeObjectURL = (url: string) =>
+  void setTimeout(() => {
+    made.delete(url);
+    revoke(url);
+  }, 60_000);

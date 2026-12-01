@@ -172,6 +172,25 @@ try {
     const fresh = r1.txs.filter((t) => t.invoice === 'SPTEST-1');
     ok('paid less: the original is credited in full on CN-{invoice}', !!was?.credited && out.credits[0] === `CN-${t0.invoice}`, `${was?.status} ${was?.credited} ${out.credits}`);
     ok('paid less: a new invoice for what came in, recorded Paid', fresh.length === 1 && Math.abs(fresh[0].amount - got) < 0.01 && fresh[0].status === 'Paid', fresh.map((t) => `${t.id} ${t.amount} ${t.status}`).join());
+    // Finance, 1 Dec: calculation ID, promotion, transaction date and GST on every line, and in the CSV
+    const uniL = res.txs.filter((t) => t.side === 'uni'), rpL = res.txs.filter((t) => t.side === 'rp');
+    ok('1 Dec every line has a calculation ID (C-…)', res.txs.every((t) => /^C-[0-9A-Z]{7}$/.test(t.calc ?? '')), res.txs.filter((t) => !t.calc).map((t) => t.id).slice(0, 5).join());
+    ok('1 Dec an RP line carries its university line’s calculation ID', rpL.filter((t) => t.matches).every((t) => t.calc === res.byId.get(t.matches).calc));
+    const again = engine.compute(state, store.ctxOf(TODAY), extra);
+    ok('1 Dec the calculation ID is the same each time the engine runs', again.txs.every((t) => res.byId.get(t.id)?.calc === t.calc));
+    const promoLines = res.txs.filter((t) => t.promo);
+    ok('1 Dec lines worked out on a promotion, additional commission or notice name it', promoLines.length > 0 && res.txs.filter((t) => ['Promotion', 'Additional commission'].includes(t.type) || t.notice).every((t) => !!t.promo), [...new Set(promoLines.map((t) => t.promo))].join(' | '));
+    const pick = lines.promoOptions(res.txs, 'uni')[0] ?? lines.promoOptions(res.txs, 'rp')[0];
+    const side = lines.promoOptions(res.txs, 'uni').length ? 'uni' : 'rp';
+    const byPromo = lines.filterLines(res.txs, { ...lines.blankView(side), promos: [pick] });
+    ok('1 Dec the Promotion filter shows only that promotion’s lines', byPromo.length > 0 && byPromo.every((t) => t.promo === pick), `${pick}: ${byPromo.length}`);
+    const csv = lines.csvRows(uniL, state);
+    const h = csv[0];
+    const inv = uniL.find((t) => t.invoice && !t.reverses);
+    const row = csv.find((r) => r[0] === inv?.id);
+    ok('1 Dec the CSV has Calculation ID, Promotion, Course, Transaction date and GST', ['Calculation ID', 'Promotion', 'Course', 'Transaction date', 'GST'].every((c) => h.includes(c)) && !!row && row[h.indexOf('Transaction date')] === state.invoices.find((i) => i.number === inv.invoice)?.date && row[h.indexOf('Calculation ID')] === inv.calc);
+    const aud = uniL.find((t) => t.currency === 'AUD' && t.gst), other = uniL.find((t) => t.currency !== 'AUD');
+    ok('1 Dec GST is its own figure on AUD lines, blank on others', !!aud && lines.gstOf(aud) === aud.gst && (!other || lines.gstOf(other) === ''), `${aud?.id} ${aud?.gst}`);
   }
   // the statuses seen in the seed, for a look
   const tally = {};
