@@ -12,7 +12,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home'); await wait(1500);
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side', { timeout: 240000 }); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1000);
   await p.locator('main .itile', { hasText: /Overdue/ }).first().click(); await wait(800);
   const rows = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) });
@@ -35,9 +35,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const t = await p.locator('main tbody').innerText(); if (process.env.DBG) console.log(t);
   ok(/Adjustment/.test(t) && /INV-90001/.test(t), `the difference is an Adjustment on INV-90001 (${id})`);
   ok(!/Credited/.test(t) && !/Credit note/.test(t), 'nothing is credited and invoiced again');
-  // 2. Record payment for less, for good: the bank account, then Write off the rest
+  // 2. Record payment for less, for good (Suman, 1 Dec): the bank account, then credit the invoice in full and invoice what came in
   await p.fill('#clines-q', id2); await wait(500);
   const r2 = p.locator('main tbody tr').filter({ hasText: id2 }).first();
+  const inv2 = ((await r2.innerText()).match(/GSP-[A-Z]+-\d{4}-\d{3}/) || [''])[0];
   await r2.locator('button[aria-label^="More for"]').click(); await wait(300);
   await p.getByRole('menuitem', { name: 'Record payment' }).click(); await wait(500);
   const owed = Number((await p.inputValue(`#cpay-${id2}`)).replace(/,/g, ''));
@@ -49,21 +50,26 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.fill('#cpay-got', String(Math.round(owed / 2)));
   await p.getByRole('dialog').getByRole('button', { name: 'Record payment' }).last().click(); await wait(400);
   await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click(); await wait(900);
-  ok(await p.locator('#cwo-kind').count() === 1, 'Write off the rest opens next, asking Not owed or Won’t be collected');
-  const kinds = await p.locator('#cwo-kind option').allInnerTexts();
-  await p.selectOption('#cwo-kind', { label: kinds.find((k) => /collected/.test(k)) });
-  await p.selectOption('#cwo-why', { index: 1 });
-  await p.getByRole('dialog').getByRole('button', { name: 'Write off' }).last().click(); await wait(400);
-  await p.getByRole('alertdialog').getByRole('button', { name: 'Write off' }).click(); await wait(900);
-  const t2 = await p.locator('main tbody').innerText();
-  ok(/Paid/.test(t2), `${id2} is Paid after the write-off`);
+  ok(await p.locator('#cspay-no').count() === 1 && await p.locator('#cwo-kind').count() === 0, 'paid less: Credit and re-invoice opens next (not Write off the rest)');
+  const sheetTxt = await p.getByRole('dialog').innerText();
+  ok(new RegExp(`CN-${inv2}`).test(sheetTxt), `it shows the full credit note CN-${inv2}`);
+  await p.getByRole('dialog').getByRole('button', { name: 'Credit and re-invoice' }).click(); await wait(300);
+  ok(/Enter the new invoice number/.test(await p.getByRole('dialog').innerText()), 'the new invoice number is required');
+  await p.fill('#cspay-no', '90002');
+  await p.fill('#cspay-why', 'Paid on the lower fee in their statement');
+  await p.getByRole('dialog').getByRole('button', { name: 'Credit and re-invoice' }).click(); await wait(400);
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Credit and re-invoice' }).click(); await wait(1200);
+  await p.fill('#clines-q', ''); await wait(300);
+  await p.fill('#clines-q', 'INV-90002'); await wait(600);
+  const t2 = await p.locator('main tbody').innerText(); if (process.env.DBG) console.log(t2);
+  ok(/INV-90002/.test(t2) && /Paid/.test(t2), 'the new invoice INV-90002 is Paid at what came in');
   // 3. Export for Xero
   await p.fill('#clines-q', ''); await wait(300);
   await p.getByRole('button', { name: 'Export for Xero' }).click(); await wait(800);
   const sheet = await p.getByRole('dialog').innerText(); if (process.env.DBG) console.log(sheet);
   ok(/Sales file/.test(sheet) && /Bills file/.test(sheet), 'the export shows the Sales and Bills files');
   ok(/ADJ1\//.test(sheet), 'the difference goes out with /ADJ1 on the original’s reference');
-  ok(/250105/.test(sheet), 'the write-off goes out coded to bad debt (250105)');
+  ok(new RegExp(`CN-${inv2}`).test(sheet) && /INV-90002/.test(sheet), 'the full credit note and the new invoice go out');
   ok(/240101|240109/.test(sheet) && /(GST on Income|GST Free Income)/.test(sheet), 'each line shows its account and tax type');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download and mark exported' }).click()]);
   ok(/^xero-sales-\d{4}-\d{2}\.csv$/.test(dl.suggestedFilename()), `downloads ${dl.suggestedFilename()}`);

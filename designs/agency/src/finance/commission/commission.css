@@ -276,3 +276,8 @@
 .crec .cdl__row dt { color: var(--text-2); flex: none; max-width: 45%; }
 .crec .cdl__row dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 @media (max-width: 600px) { .crec .cdl__row { flex-direction: column; gap: 2px; } .crec .cdl__row dt { max-width: none; } .crec .cdl__row dd { text-align: left; } }
+/* Paid less: credit and re-invoice (Suman, 1 Dec) */
+.spay__wrap { overflow-x: auto; }
+.spay { width: 100%; border-collapse: collapse; }
+.spay th, .spay td { padding: var(--sp-8); border-bottom: 1px solid var(--line, #dfe3ec); text-align: left; }
+.spay .ctab__num { text-align: right; }
