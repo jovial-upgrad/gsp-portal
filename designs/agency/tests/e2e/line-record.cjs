@@ -73,7 +73,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(400); await search(p, app);
     const cnRow = p.locator('main tbody tr').filter({ hasText: /CN-/ }).first();
     ok(await cnRow.count() === 1, 'the credit note line is there');
-    ok((await cnRow.locator('td').nth(5).innerText()).trim() === '—', 'a credit note line has no due date');
+    ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim() === '—', 'a credit note line has no due date');
     // Finance, 1 Dec: Record payment shows each line's invoice number
     // Change status: from the ⋯ menu, Why required, kept
     await search(p, idR2); await menu(p, idR2, 'Change status');
