@@ -43,6 +43,19 @@ export type WorkTask = {
   done?: boolean;
   /** Why it was completed before its condition cleared (Q36). */
   note?: string;
+  /** The record it's about, to open from the task (Finance, 1 Dec): an application, university, partner or RP. */
+  link?: TaskLink;
+};
+/** What a task opens (Finance, 1 Dec: "we need the link to the particular application or transaction from the case"). */
+export type TaskLink = { kind: 'application' | 'university' | 'ip' | 'rp' | 'course'; id: string; label: string };
+/** The record a rule's hit opens, by the rule's record type: commission IP and RP work opens the partner or RP it's for. */
+const linkOf = (record: RecordType, hit: { key: string; keep?: string; ref: string; about: string; link?: TaskLink }): TaskLink | undefined => {
+  if (hit.link) return hit.link;
+  if (hit.keep?.startsWith('ip:')) return hit.keep.startsWith('ip:uni:') ? { kind: 'university', id: hit.keep.slice(7), label: hit.about } : { kind: 'ip', id: hit.keep.slice(3), label: hit.about };
+  if (hit.keep?.startsWith('rp:')) return { kind: 'rp', id: hit.keep.slice(3), label: hit.about };
+  const kinds: Partial<Record<RecordType, TaskLink['kind']>> = { Application: 'application', University: 'university', 'Institution partner': 'ip', RP: 'rp', Course: 'course' };
+  const kind = kinds[record];
+  return kind ? { kind, id: hit.key, label: hit.ref } : undefined;
 };
 export type Wait = { id: string; student: string; ref: string; uni: string; status: string; on: 'RP' | 'University'; what: string; since: number; left: number | null };
 
@@ -103,7 +116,7 @@ export function sampleRecords(me: { name: string; email: string } = { name: '', 
 }
 
 /** A record a rule's condition holds for: when it started holding, its region, and the words its task fills in. */
-type Hit = { key: string; since: number; region: string; ref: string; about: string; owner?: string; vars: Record<string, string>; keep?: string; officer?: string };
+type Hit = { key: string; since: number; region: string; ref: string; about: string; owner?: string; vars: Record<string, string>; keep?: string; officer?: string; link?: TaskLink };
 const at = (iso: string) => new Date(`${iso}T09:30`).getTime();
 const activityAt = (rp: RecruitmentPartner, what: RegExp) => {
   const a = rp.activity.find((x) => what.test(x.what));
@@ -182,6 +195,14 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T81':
       // a university with no commission terms: from the day it was added
       return unisWithoutTerms(rec.comm, rec.unis).map((u) => ({ key: u.id, since: Math.max(at(u.added), liveOf(rec)), region: 'Global', ref: u.name, about: u.name, vars: { university: u.name } }));
+    case 'T99':
+    case 'T100': {
+      // Finance, 1 Dec: a university added on the portal (since commissions went live) makes Finance's set-up cases
+      // with T81. T99 closes once its terms carry its GST; T100 when the person marks it done
+      const fresh = rec.unis.filter((u) => at(u.added) >= liveOf(rec));
+      const todo = rule.code === 'T99' ? fresh.filter((u) => !rec.comm.terms.some((t) => t.uni === u.id && t.gst != null)) : fresh;
+      return todo.map((u) => ({ key: u.id, since: at(u.added), region: 'Global', ref: u.name, about: u.name, vars: { university: u.name, partner: ipOf(u)?.name ?? 'its institution partner' } }));
+    }
     case 'T86':
     case 'T87':
     case 'T88':
@@ -340,6 +361,7 @@ export function runRules(rules: TaskRule[], rec: WorkRecords, queues: Queue[], r
         waited: held - wait,
         sla: spanHours(rule.sla),
         canComplete: rule.done,
+        link: linkOf(rule.record, hit),
       });
     }
   }

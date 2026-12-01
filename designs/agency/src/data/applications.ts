@@ -300,6 +300,8 @@ export type CommissionStatus = (typeof COMMISSION_STATUSES)[number];
 export type AppFees = {
   tuition: number | null;
   scholarship: number | null;
+  /** Finance, 1 Dec: the course's material fee a year (0: none), entered by Admissions; not part of the commission fee. */
+  material?: number | null;
   start: string;
   census: string[];
   confirmed: string[];

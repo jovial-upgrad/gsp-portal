@@ -4,8 +4,9 @@
  * admin/data/mywork.ts): its title is the rule's task, its ID is shown under it, and a late task is simply Breached.
  * A queue no rule sends work to has no tasks. Times are working hours (9 a working day).
  */
-import { queueWork } from '../../admin/data/mywork';
-export type IwTask = { id: string; title: string; rule: string; rp: string; region: string; queue: string; assignee: string; waited: number; sla: number; canComplete: boolean; done?: boolean; note?: string };
+import { queueWork, type TaskLink } from '../../admin/data/mywork';
+export type { TaskLink };
+export type IwTask = { id: string; title: string; rule: string; rp: string; region: string; queue: string; assignee: string; waited: number; sla: number; canComplete: boolean; done?: boolean; note?: string; link?: TaskLink };
 
 /**
  * The queues as GSP · Admin seeds them (9 Nov), and the tasks their task rules make from the seeded records. 17 Nov
@@ -46,4 +47,4 @@ export const dueDate = (left: number) => {
 };
 
 export const sampleIwTasks = (): IwTask[] =>
-  WORKS.flatMap((w) => w.tasks.map((t) => ({ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: w.queue, assignee: t.assignee, waited: t.waited, sla: t.sla, canComplete: t.canComplete })));
+  WORKS.flatMap((w) => w.tasks.map((t) => ({ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: w.queue, assignee: t.assignee, waited: t.waited, sla: t.sla, canComplete: t.canComplete, link: t.link })));

@@ -12,6 +12,7 @@ import { MyWork } from '../work/MyWork';
 import { COMM_RULES, TASK_STATUSES, commHits, commRuleOf } from '../commission/work';
 import type { LinesStart } from '../commission/Overview';
 import type { IwTask } from '../work/data';
+import type { TaskLink } from '../work/data';
 import { samplePerms } from '../../admin/data/config';
 /** 17 Nov: Finance edits commission Key details when GSP · Admin's permissions give Commissions & Finance View and Edit on them. */
 const KEYS_EDIT = samplePerms()['Commission Key details']?.['Commissions & Finance'] === 'E';
@@ -236,6 +237,12 @@ export function Portal({
     setIfocus({ ...t, key: Date.now() });
     scrollTop();
   };
+  // Finance, 1 Dec: a task opens the record it's about
+  const openLink = (l: TaskLink) => {
+    if (l.kind === 'application') jumpTo({ section: 'applications', app: { open: l.id } });
+    else if (l.kind === 'rp') openRecord({ section: 'rps', id: l.id });
+    else openInst({ section: l.kind === 'ip' ? 'ips' : l.kind === 'course' ? 'courses' : 'universities', id: l.id } as Target);
+  };
   /** Link an RP to a Master Partner, or unlink it (null): the RP's Logs and both Master Partners' Logs say so. */
   const link = (rpId: string, mpId: string | null) => {
     const r = rps.find((x) => x.id === rpId);
@@ -346,7 +353,7 @@ export function Portal({
       <TeamHome first={GSP_USER.first} db={db} open={openInst} me={GSP_USER.name} />
     ) : section === 'work' ? (
       // a T80 or T81 task closes once its record is saved in Setup
-      <MyWork onOpen={openTask} stillOpen={(t) => (commRuleOf(t.rule) ? commOpen.has(t.id) : t.rule === 'T80' ? !comm.records.some((r) => t.id === `T80-${r.rp}`) : t.rule === 'T81' ? !comm.terms.some((x) => t.id === `T81-${x.uni}`) : t.rule === 'T84' ? !comm.confirms.some((c) => t.id === `T84-${c.app}-${c.period}`) : t.rule === 'T82' ? openExc.some((x) => t.id === `T82-${x.app}-${x.type.replace(/\W+/g, '-').toLowerCase()}`) : true)} />
+      <MyWork onOpen={openTask} onOpenLink={openLink} stillOpen={(t) => (commRuleOf(t.rule) ? commOpen.has(t.id) : t.rule === 'T80' ? !comm.records.some((r) => t.id === `T80-${r.rp}`) : t.rule === 'T81' ? !comm.terms.some((x) => t.id === `T81-${x.uni}`) : t.rule === 'T99' ? !comm.terms.some((x) => t.id === `T99-${x.uni}` && x.gst != null) : t.rule === 'T84' ? !comm.confirms.some((c) => t.id === `T84-${c.app}-${c.period}`) : t.rule === 'T82' ? openExc.some((x) => t.id === `T82-${x.app}-${x.type.replace(/\W+/g, '-').toLowerCase()}`) : true)} />
     ) : section === 'lines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'setup' ? (

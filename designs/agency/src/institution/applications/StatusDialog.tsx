@@ -39,7 +39,7 @@ const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB`
  * received, the letter (PDF, JPG or PNG, up to 20 MB), which goes into Documents; Visa lodgement pending, who
  * lodges the visa (the RP unless GSP is picked); Visa granted, the visa grant, when GSP lodged it.
  */
-export function StatusDialog({ open, a, onCancel, onConfirm }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void }) {
+export function StatusDialog({ open, a, onCancel, onConfirm, onFees }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
   const d = destOf(a);
   const c = courseOf(a);
   const [stage, setStage] = useState<number>(stageOf(a));
@@ -167,6 +167,11 @@ export function StatusDialog({ open, a, onCancel, onConfirm }: { open: boolean; 
               }}
             />
           </Field>
+          {enrolErr && onFees && /Key details/.test(enrolErr) && (
+            <button type="button" className="btn btn--link gstat-fees" onClick={onFees}>
+              Go to the fees in Key details
+            </button>
+          )}
 
           {need?.reference && okStatus && (
             <div className="gstat__more">

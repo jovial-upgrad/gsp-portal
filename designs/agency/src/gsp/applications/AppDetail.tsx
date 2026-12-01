@@ -648,7 +648,22 @@ export function AppDetail({
         </aside>
       </div>
 
-      <StatusDialog open={changing} a={a} onCancel={() => setChanging(false)} onConfirm={changeStatus} />
+      <StatusDialog
+        open={changing}
+        a={a}
+        onCancel={() => setChanging(false)}
+        onConfirm={changeStatus}
+        onFees={() => {
+          // Finance, 1 Dec: the gate's link to the fee rows in Key details
+          setChanging(false);
+          window.setTimeout(() => {
+            const rows = [...document.querySelectorAll<HTMLElement>('[id^="gfee-row-"]')];
+            const row = rows.find((r) => /Not added yet/.test(r.textContent ?? '')) ?? rows[0];
+            row?.scrollIntoView({ block: 'center' });
+            row?.querySelector('button')?.focus();
+          }, 60);
+        }}
+      />
       <CondDialog v={cond ? condViews(a).find((v) => v.id === cond) ?? null : null} s={s} onClose={() => setCond(null)} />
       <ReviewDialog
         r={revR}

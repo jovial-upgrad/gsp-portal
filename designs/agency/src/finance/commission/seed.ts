@@ -38,6 +38,9 @@ export const sampleSettings = (): Settings => ({
   studentTypes: ['New', 'Progression', 'Transfer'],
   studentTypeCountries: ['Australia'],
   forecastFrom: 'acceptrec',
+  // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
+  feeGateFrom: 'enrolconf',
+  feeGateFields: ['tuition fee', 'material fee', 'scholarship'],
   liveFrom: '2026-11-02',
   // Jovial, 10 Nov (Q44): why a university paid less than a line
   partReasons: ['Part payment', 'Rate dispute', 'Student not recognised', 'Bank charges', 'Exchange difference'],
