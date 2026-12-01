@@ -15,7 +15,7 @@ import { agreementsOf, regionOf, sampleOps, type OpsRp } from '../../rpops/recor
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, TX_TYPES, benefitText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type Settings, type UniGroup, type UniTerms } from './model';
+import { COMM_LEVELS, TX_TYPES, benefitText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type Settings, type UniGroup, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -585,6 +585,14 @@ export function correctLine(tx: string, amount: number, reason: string, old: str
       },
       lineLog(by, `${by} corrected ${tx}, entered by hand: ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
     );
+  });
+}
+/** Finance, 1 Dec (Change status): a line's status set by hand, with why, logged; the line's other overrides are kept. */
+export function setLineStatus(tx: string, status: TxStatus, was: string, reason: string, by: string) {
+  setComm((s) => {
+    const last = [...s.overrides].filter((o) => o.tx === tx).sort((a, b) => b.at - a.at)[0];
+    const o = { id: id('ov'), tx, amount: last?.amount ?? null, due: last?.due ?? null, hold: last?.hold ?? false, reason, by, at: Date.now(), status };
+    return withLog({ ...s, overrides: [...s.overrides, o] }, lineLog(by, `${by} changed the status of ${tx}: ${was} → ${status}. ${reason}`, [tx]));
   });
 }
 export function overrideLine(tx: string, o: { amount: number | null; due: string | null; hold: boolean; reason: string }, old: string, now: string, by: string) {

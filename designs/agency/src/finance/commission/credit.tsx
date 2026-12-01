@@ -61,7 +61,7 @@ export function readStatement(text: string): { rows: StatementRow[]; error?: str
  * Adjustment line with the original's reference plus /ADJ{n}; the differences that are more go on a new invoice (its
  * number typed by Finance), those that are less on CN-{invoice}. The original line, its invoice and its month don't change.
  */
-export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial, why, extra = [] }: { txs: Tx[] | null; res: Result; by: string; taken: string[]; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; initial?: Record<string, number>; why?: string; extra?: Enrolment[] }) {
+export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial, why, extra = [], creditNote = false }: { txs: Tx[] | null; res: Result; by: string; taken: string[]; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; initial?: Record<string, number>; why?: string; extra?: Enrolment[]; creditNote?: boolean }) {
   const [amt, setAmt] = useState<Record<string, number | null>>({});
   const [fee, setFee] = useState<Record<string, number | null>>({});
   const [reason, setReason] = useState('');
@@ -101,7 +101,8 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
     setFee(fe);
     setNote(`${f.name}: ${hit} of ${rows.length} ${rows.length === 1 ? 'row matches' : 'rows match'} the ticked lines${rows.length - hit ? `; ${rows.length - hit} didn’t (another student or study period)` : ''}.`);
   };
-  const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || amt[t.id]! < 0 ? 'Enter the new amount (0 or more).' : null);
+  // Finance, 1 Dec: Credit note on its own: the line credited (0 by default), never more, so no new invoice
+  const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || amt[t.id]! < 0 ? 'Enter the new amount (0 or more).' : creditNote && amt[t.id]! > nowOf(t) + 0.005 ? `A credit note only takes it down: ${money(nowOf(t), t.currency)} or less.` : null);
   const diffOf = (t: Tx) => roundMoney((amt[t.id] ?? 0) - nowOf(t), t.currency);
   const ups = txs.filter((t) => diffOf(t) >= 0.01);
   const downs = txs.filter((t) => diffOf(t) <= -0.01);
@@ -119,8 +120,8 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
     if (err.lines || err.reason || err.xero) return;
     const cn = [...new Set(downs.map((t) => `CN-${t.invoice}`))];
     ask(
-      `Post the difference: ${money(was, cur)} → ${money(now, cur)}?`,
-      'Change amount',
+      creditNote ? `Raise a credit note: ${money(was, cur)} → ${money(now, cur)}?` : `Post the difference: ${money(was, cur)} → ${money(now, cur)}?`,
+      creditNote ? 'Raise credit note' : 'Change amount',
       <p>
         Only the difference is posted; the invoiced lines don’t change.{ups.length ? ` ${ups.length} ${ups.length === 1 ? 'difference' : 'differences'} of more (${money(upSum, cur)}) go on invoice ${withPrefix(xero, commState().settings.invPrefix)}.` : ''}
         {downs.length ? ` ${downs.length} ${downs.length === 1 ? 'difference' : 'differences'} of less (${money(downSum, cur)}) go on ${cn.join(', ')}.` : ''} Each is its own line, its reference the original’s plus /ADJ, and goes to Xero in the month’s export. The RP lines follow.
@@ -144,15 +145,15 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
       center
       expandable
       className="iform"
-      title="Change amount"
-      sub={`${txs.length} ${txs.length === 1 ? 'line' : 'lines'} on ${invoices.join(', ')} to ${txs[0].uniName}: ${money(was, cur)} → ${money(now, cur)}. Only the difference is posted.`}
+      title={creditNote ? 'Credit note' : 'Change amount'}
+      sub={creditNote ? `${txs.length} ${txs.length === 1 ? 'line' : 'lines'} on ${invoices.join(', ')} to ${txs[0].uniName}: ${money(was, cur)} → ${money(now, cur)}. The difference goes on a credit note; no new invoice.` : `${txs.length} ${txs.length === 1 ? 'line' : 'lines'} on ${invoices.join(', ')} to ${txs[0].uniName}: ${money(was, cur)} → ${money(now, cur)}. Only the difference is posted.`}
       footer={
         <div className="asf">
           <div className="asf__acts">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={go}>Post the difference</Button>
+            <Button onClick={go}>{creditNote ? 'Raise credit note' : 'Post the difference'}</Button>
           </div>
         </div>
       }
