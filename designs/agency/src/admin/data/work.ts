@@ -206,6 +206,9 @@ export const sampleRules = (): TaskRule[] => [
   // 11 Nov (Jovial): T80 and T81 are the only commission task rules; exceptions, tier periods, continuing students and
   // notices to issue are worked from Commission lines and RP Ops › Notices, with no task
   r('T81', 'Commission', 'University', 'Commission terms', 'A university is added', 'Enter commission terms for {university}', 'q-comm-ip', d(5), 'fewest', 'The university’s terms are saved'),
+  // Finance, 1 Dec: a new university makes Finance's set-up cases on its own (with T81), each opening the university
+  r('T96', 'Commission', 'University', 'GST and invoicing', 'A university is added on the portal', 'Set GST and invoicing details for {university}', 'q-comm-ip', d(5), 'fewest', 'The university’s terms are saved with its GST'),
+  r('T97', 'Commission', 'University', 'IP agreement', 'A university is added on the portal', 'Check {partner}’s agreement covers {university}', 'q-comm-ip', d(5), 'fewest', 'Done: the person marks it done'),
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, Fewest open, and the same person keeps an
   // IP or an RP. Replaces 11 Nov's "no commission tasks but T80 and T81" (R134)
   r('T86', 'Commission', 'Institution partner', 'Ready to invoice', 'Lines for the IP’s universities are Ready to invoice', 'Raise invoices for {IP} ({lines})', 'q-comm-ip', d(2), 'keeper', 'No line for the IP is Ready to invoice'),

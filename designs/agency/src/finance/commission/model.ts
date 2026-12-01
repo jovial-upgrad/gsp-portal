@@ -68,6 +68,12 @@ export type Settings = {
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
+  /**
+   * Finance, 1 Dec: the gate on Admissions' fee details. From this status on (the first past the visa stage), the
+   * application can't move until these Key details are in (0 counts: entered as none).
+   */
+  feeGateFrom: string;
+  feeGateFields: FeeGateField[];
   /** The day commissions went live on the portal (17 Nov: old commissions stay in the old portal): no task's clock starts before it. */
   liveFrom: string;
   /** Why a university paid less than a line's amount (Jovial, 10 Nov, Q44): the reasons Record payment offers. */
@@ -192,6 +198,9 @@ export type Agreement = AgreementTerms & { id: string; name: string; status: Agr
  * flat share instead of the agreement's (the sandbox's "own flat %"); `annuityPct`: its own share after the first year.
  * No tax line (Jovial, 10 Nov, D8: Phase 2) and no payment details (Q45).
  */
+/** The fee details the gate can ask for (Finance, 1 Dec), as Key details names them. */
+export const FEE_GATE_FIELDS = ['tuition fee', 'material fee', 'scholarship'] as const;
+export type FeeGateField = (typeof FEE_GATE_FIELDS)[number];
 export type RpRecord = { rp: string; agreement: string; from: string; /** Jovial, 13 Nov: the last day the agreement applies (empty: open-ended). */ to?: string; /** R158 (Lav, 18 Nov): an Australian-registered RP's ABN, when it's registered for GST (its filled-in invoice adds GST). */ abn?: string; ownFlat?: number | null; annuityPct?: number | null; view?: RpView | null; moves: { agreement: string; from: string }[]; created: Stamp; updated: Stamp };
 
 /* ---------- notices ---------- */

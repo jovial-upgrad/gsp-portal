@@ -16,7 +16,8 @@ try {
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, T86–T92 (R134)
   // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
   const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95'];
-  const KEPT = ['T5', 'T54', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', ...COMM];
+  // 1 Dec (Finance): a new university also makes T96 (GST and invoicing) and T97 (the IP agreement)
+  const KEPT = ['T5', 'T54', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', 'T96', 'T97', ...COMM];
   const cfg = sampleCfg();
   ok('the task rules are exactly the kept ones', cfg.taskRules.map((r) => r.code).join() === KEPT.join(), cfg.taskRules.map((r) => r.code).join());
   ok('no kinds of work, reminders or requests in the settings', !('kinds' in cfg) && !('ladder' in cfg) && !('requests' in cfg));
@@ -54,7 +55,7 @@ try {
   const fin = await vite.ssrLoadModule('/src/finance/work/data.ts');
   // 9 Nov (Commissions): T80 and T81 send Finance a task for each accepted RP with no commission record, and each university with no terms
   const fts = fin.sampleIwTasks();
-  ok('Finance gets only commission tasks (T80, T81, T86–T95)', fts.length > 0 && fts.every((t) => ['T80', 'T81', ...COMM].includes(t.rule)), fts.map((t) => t.title).join('; '));
+  ok('Finance gets only commission tasks (T80, T81, T96, T97, T86–T95)', fts.length > 0 && fts.every((t) => ['T80', 'T81', 'T96', 'T97', ...COMM].includes(t.rule)), fts.map((t) => t.title).join('; '));
   // 17 Nov: IP work in Commissions: IP lines, RP work in Commissions: RP lines; the same person keeps an IP or an RP
   const ipQ = fts.filter((t) => ['T86', 'T87', 'T88'].includes(t.rule));
   const rpQ = fts.filter((t) => ['T89', 'T90', 'T91', 'T92'].includes(t.rule));
