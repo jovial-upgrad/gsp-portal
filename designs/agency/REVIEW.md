@@ -546,6 +546,9 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 
 - [x] Jovial, 30 Nov: **% of tuition per university on a notice**: an RP on a flat 70% agreement can get a notice paying a % of tuition at selected universities, a different % at each. What the RP gets has a % box per chosen university (empty: the notice's %, asked for the rest); the line uses the university's own %; Notices, the Commission tabs and Earnings read each university's %. Seeded: UK tuition offer, January 2027. REGRESSION R203. (30 Nov, commit “Notices: % of tuition per university”, branch notice-tuition-per-uni)
 
+- [x] Finance working session, 1 Dec: Review tab; Course, Transaction date, Calculation ID, GST and Total incl. GST columns; Promotion tag and filter; Export CSV fixed; every line opens as a record; Record payment early and with invoice numbers, no Airwallex; paid less → full credit note and new invoice; Credit note on its own; Change status; Override message; To do overview; commission tasks in My work linked to their records; cases for a new university; fee gate; agreements without additional commission or bonus. R204–R207. (1 Dec, merges of commission-review, line-record, short-payment, commission-work, cases-feegate, lines-columns, agreement-no-bonus, no-airwallex-banks)
+- [ ] Open from 1 Dec: the 14 questions for the business in the demo walkthrough doc (claim window, what RPs see, one word "Commission" for RPs, reminders, who changes status, Review required, agreement bonuses moved to notices, small short payments, RP share on short payment, recoveries, second approver, GST on RP bills, exchange rates, calculation ID to RPs).
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).
