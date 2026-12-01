@@ -1,0 +1,59 @@
+/**
+ * Where everything is (1 Dec, Jovial with the commissions team): the supervisor's view on Commission lines' To do,
+ * one row per side with a tile per stage: how many lines, and how much by currency. Every count is read from the lines
+ * as the engine works them out (and the RP invoices to check from the store); a tile opens All lines on that stage.
+ */
+import { ACTION_FROM, CHASE, TO_PAY, type Side } from './model';
+import { sumBy, totalsText, type Result, type Tx } from './engine';
+
+/** What a My work task opens on Commission lines: All lines filtered, or To do's worklists. */
+export type LinesStart = { side: Side; who: string[]; statuses: string[]; todo?: boolean; key: number };
+
+type Stage = { key: string; label: string; side: Side; statuses: readonly string[]; n?: number; tone: 'you' | 'bad' | 'uni' | 'gsp' };
+
+/** The stages each side's work passes through, from the model's status lists. */
+const STAGES: Stage[] = [
+  { key: 'u-ready', label: 'Ready to invoice', side: 'uni', statuses: ACTION_FROM.raise, tone: 'you' },
+  { key: 'u-invoiced', label: 'Invoiced, not paid yet', side: 'uni', statuses: ACTION_FROM.record.filter((s) => !CHASE.includes(s)), tone: 'uni' },
+  { key: 'u-chase', label: 'Overdue or part paid', side: 'uni', statuses: CHASE, tone: 'bad' },
+  { key: 'r-request', label: 'RP invoices to request', side: 'rp', statuses: ACTION_FROM.request, tone: 'you' },
+  { key: 'r-check', label: 'RP invoices to approve', side: 'rp', statuses: ['Invoice in review'], tone: 'you' },
+  { key: 'r-pay', label: 'RP payments due', side: 'rp', statuses: TO_PAY, tone: 'gsp' },
+];
+
+export function CommOverview({ res, toCheck, onOpen }: { res: Result; toCheck: number; onOpen: (side: Side, statuses: string[]) => void }) {
+  const of = (st: Stage) => res.txs.filter((t: Tx) => t.side === st.side && st.statuses.includes(t.status) && t.amount >= 0);
+  const row = (side: Side, title: string) => (
+    <div className="cov__row">
+      <h3 className="cov__side">{title}</h3>
+      <div className="atiles itiles" role="group" aria-label={title}>
+        {STAGES.filter((st) => st.side === side).map((st) => {
+          const xs = of(st);
+          // RP invoices to approve: the invoices, not their lines
+          const n = st.key === 'r-check' ? toCheck : xs.length;
+          return (
+            <button key={st.key} type="button" className={`atile itile itile--${n ? st.tone : 'grey'}`} onClick={() => onOpen(st.side, [...st.statuses])}>
+              <span className="atile__n num">{n.toLocaleString('en-GB')}</span>
+              <span className="atile__label">{st.label}</span>
+              <span className="itile__sub">{xs.length ? totalsText(sumBy(xs)) : 'Nothing'}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  return (
+    <section className="card irsec cov" aria-labelledby="cov-h">
+      <div className="irsec__head">
+        <div className="irsec__t">
+          <h2 className="irsec__title" id="cov-h">
+            Where everything is
+          </h2>
+          <p className="irsec__note">Every line by stage, both sides. Click a stage to see its lines.</p>
+        </div>
+      </div>
+      {row('uni', 'Universities → GSP')}
+      {row('rp', 'GSP → RPs')}
+    </section>
+  );
+}

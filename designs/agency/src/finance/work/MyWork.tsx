@@ -30,7 +30,7 @@ const slaLine = (t: IwTask) => {
  * others**, with a Queues filter. A task's record is the university or partner and its region. Tick tasks to assign
  * them together; Mark as completed on your own.
  */
-export function MyWork({ stillOpen = () => true }: { stillOpen?: (t: IwTask) => boolean } = {}) {
+export function MyWork({ stillOpen = () => true, onOpen }: { stillOpen?: (t: IwTask) => boolean; /** 1 Dec: a task opens the lines or record it's about (null: nothing to open). */ onOpen?: (t: IwTask) => (() => void) | null } = {}) {
   // view only (6 Nov): the tasks to look at; no ticking, assigning or completing
   const viewOnly = useViewOnly();
   const [toast, setToast] = useState<ToastMsg | null>(null);
@@ -199,7 +199,13 @@ export function MyWork({ stillOpen = () => true }: { stillOpen?: (t: IwTask) => 
                         )}
                       </td>}
                       <td>
-                        <span className="iw-strong">{t.title}</span>
+                        {onOpen?.(t) ? (
+                          <button type="button" className="btn btn--link iw-strong iw-open" onClick={onOpen(t)!}>
+                            {t.title}
+                          </button>
+                        ) : (
+                          <span className="iw-strong">{t.title}</span>
+                        )}
                         <span className="iw-sub">
                           {t.rule}
                         </span>

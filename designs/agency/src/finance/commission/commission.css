@@ -281,3 +281,6 @@
 .spay { width: 100%; border-collapse: collapse; }
 .spay th, .spay td { padding: var(--sp-8); border-bottom: 1px solid var(--line, #dfe3ec); text-align: left; }
 .spay .ctab__num { text-align: right; }
+/* Where everything is (1 Dec): the supervisor's stages, one row a side */
+.cov__row + .cov__row { margin-top: var(--sp-16); }
+.cov__side { font-size: var(--t-label); font-weight: 600; color: var(--text-2); margin: 0 0 var(--sp-8); }

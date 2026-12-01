@@ -191,6 +191,38 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T92':
       // 17 Nov: commission work, from the lines as the engine works them out (finance/commission/work.ts)
       return commRuleOf(rule.code) ? commHits(rule.code, rec.comm, rec.apps, rec.students).map((h) => ({ ...h, region: 'Global' })) : [];
+    case 'T96': {
+      // 1 Dec: an IP's agreement ends within the rule's days, and some of its universities have commission terms
+      const withTerms = new Set(rec.comm.terms.map((x) => x.uni));
+      return rec.ips
+        .filter((p) => !isClosed(p.status) && rec.unis.some((u) => u.ip === p.id && withTerms.has(u.id)))
+        .flatMap((p): Hit[] => {
+          const a = agreementOf(p);
+          if (!a) return [];
+          const since = Math.max(at(a.end) - (rule.param?.n ?? 0) * 24 * HOUR, liveOf(rec));
+          return since <= now ? [{ key: p.id, since, region: 'Global', ref: p.name, about: p.name, keep: `ip:${p.id}`, vars: { IP: p.name, date: new Date(`${a.end}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } }] : [];
+        });
+    }
+    case 'T97': {
+      // 1 Dec: RP Ops accepted an agreement after the RP's commission record was last saved, or the record's last day is near
+      return rec.comm.records.flatMap((cr): Hit[] => {
+        const r = rec.ops.find((o) => o.id === cr.rp);
+        if (!r) return [];
+        const newer = r.agreements.filter((a) => a.status === 'accepted' && (a.decision?.at ?? 0) > cr.updated.at).sort((x, y) => (x.decision?.at ?? 0) - (y.decision?.at ?? 0))[0];
+        const ending = cr.to ? at(cr.to) - (rule.param?.n ?? 0) * 24 * HOUR : null;
+        const since = newer ? newer.decision!.at : ending !== null && ending <= now ? ending : null;
+        if (since === null) return [];
+        const why = newer ? `new agreement ${newer.version}` : `its record ends ${new Date(`${cr.to}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+        return [{ key: r.id, since: Math.max(since, liveOf(rec)), region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name, why } }];
+      });
+    }
+    case 'T98': {
+      // 1 Dec: a notice Finance created that RP Ops hasn't issued yet, while it hasn't ended
+      const today = new Date(now).toISOString().slice(0, 10);
+      return rec.comm.notices
+        .filter((n) => !n.issued && (!n.ends || n.ends >= today))
+        .map((n) => ({ key: n.id, since: Math.max(n.created.at, liveOf(rec)), region: 'Global', ref: n.name, about: n.name, vars: { notice: n.name } }));
+    }
     case 'T93':
     case 'T94': {
       // a commission mail thread: answered by someone at GSP (a message from a GSP address in its thread) and written to
