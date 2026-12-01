@@ -20,6 +20,7 @@ import { enrolmentsOf, correctLine, deleteManualLine, isHandEntered, liftNotPaya
 import { followUniLine, recordClawback, acceptRpInvoice, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, recordRepayment, requestInvoice, rpName, sendDebitNote, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
 import { recordClass, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
 import { Unlocks } from './Unlocks';
+import { Review, reviewCount } from './Review';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
 import type { BankAccount } from './model';
@@ -89,7 +90,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
   const [tile, setTile] = useState<TileKey | ''>('');
   // Jovial, 12 Nov: two tabs, To do (the tiles and worklists) and All lines (the table)
-  const [page0, setPage] = useState<'todo' | 'lines' | 'unlocks'>('todo');
+  const [page0, setPage] = useState<'todo' | 'lines' | 'unlocks' | 'review'>('todo');
   const page = onlyApp ? 'lines' : page0;
   const nav = useCommNav();
   const { ask, dialog } = useAsk();
@@ -119,7 +120,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   // Jovial, 13 Nov: a credit (a negative line) is never invoiced on its own: it goes on GSP's next invoice to that
   // university as a minus line, so an invoice needs at least one line that isn't a credit
   const raise = all(ACTION_FROM.raise) && onePayer() && sel.some((t) => t.amount > 0);
-  const creditsOf = (uni: string) => res.txs.filter((t) => t.side === 'uni' && payerOf(t.uni) === payerOf(uni) && t.currency === sel[0]?.currency && t.status === READY_UNI && t.amount < 0);
+  const creditsOf = (uni: string, cur = sel[0]?.currency) => res.txs.filter((t) => t.side === 'uni' && payerOf(t.uni) === payerOf(uni) && t.currency === cur && t.status === READY_UNI && t.amount < 0);
   const record = all(ACTION_FROM.record) && onePayer();
   const pay = all(ACTION_FROM.pay) && onlyOne('rp');
   // R112: lines of a kind the RP isn't shown ("What the RP sees") can't be asked for
@@ -135,10 +136,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
     logDownload({ who: who.name, email: who.email, role: who.role, region: who.region, filters: viewText(v, (id) => (side === 'uni' ? uniName(id) : rpName(id))), records: shown.length });
     say(`commission-lines.csv downloaded: ${shown.length} ${shown.length === 1 ? 'line' : 'lines'}.`);
   };
-  const doRaise = () => {
-    const uni = sel[0].uni;
-    const credits = creditsOf(uni).filter((t) => !sel.some((x) => x.id === t.id));
-    const lines = [...sel, ...credits];
+  // 1 Dec: Commission review raises the invoice for one application's lines
+  const doRaise = (pick: Tx[] = sel) => {
+    const uni = pick[0].uni;
+    const credits = creditsOf(uni, pick[0].currency).filter((t) => !pick.some((x) => x.id === t.id));
+    const lines = [...pick, ...credits];
     const ids = lines.map((t) => t.id);
     // D7: who entered each fee, and when, as the line's working says it
     const fees = lines.map((t) => [t.id, t.trace?.find((x) => x.h === 'Fee basis')?.t ?? ''] as const).filter(([, f]) => f);
@@ -201,6 +203,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
     setV({ ...blankView(TILE[k].side), statuses: TILE[k].statuses, lapsed: TILE[k].lapsed });
     setPage('lines');
   };
+  const reviewN = useMemo(() => reviewCount(apps, students, s, res), [apps, students, s, res]);
   const todoN = (Object.keys(TILE) as TileKey[]).reduce((n, k) => n + TILE[k].n, 0) + res.exceptions.length;
   // R106, R112: the RP's recoveries not yet asked for go with its next invoice request, by themselves
   const recoveriesOf = (rp: string) => res.txs.filter((t) => t.side === 'rp' && t.rp === rp && t.status === TO_RECOVER && !t.requested);
@@ -265,6 +268,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
         tabs={[
           { key: 'todo', label: 'To do', n: todoN },
           { key: 'lines', label: 'All lines', n: res.txs.length },
+          // Jovial with Finance, 1 Dec: every application past the visa stage, checked in one place
+          { key: 'review', label: 'Review', n: reviewN },
           // Jovial, 13 Nov: what the next enrolments unlock, per university, with its splits
           { key: 'unlocks', label: 'Tiers to unlock', n: res.unlocks.filter((u) => u.bands.some((b) => b.more > 0)).length },
         ]}
@@ -472,6 +477,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
       )}
 
       {page === 'unlocks' && <Unlocks res={res} />}
+      {page === 'review' && <Review apps={apps} students={students} res={res} who={who} say={say} onRaise={(l) => doRaise(l)} />}
 
       {page === 'lines' && (
         <>
@@ -531,7 +537,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
             </span>
             {side === 'uni' ? (
               <>
-                <Button size="sm" disabled={!raise} onClick={doRaise}>
+                <Button size="sm" disabled={!raise} onClick={() => doRaise()}>
                   Raise invoice
                 </Button>
                 <Button size="sm" variant="secondary" disabled={!record} onClick={() => setPaying(sel)}>
