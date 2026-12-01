@@ -22,6 +22,8 @@ import { recordClass, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI
 import { Unlocks } from './Unlocks';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
+import { ShortPaymentSheet, type ShortItem } from './ShortPayment';
+import { shortPayment } from './store';
 import type { BankAccount } from './model';
 import { AddLinesSheet, BulkWithdrawSheet, CreditSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCredit } from './credit';
 import '../../institution/work/work.css';
@@ -58,6 +60,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   const [writing0, setWriting] = useState<Tx | null>(null);
   // R202: lines paid less for good, written off one after another
   const [woQueue, setWoQueue] = useState<Tx[]>([]);
+  const [short, setShort] = useState<{ items: ShortItem[]; date: string; bank?: { name: string; got: { amount: number; currency: string } } } | null>(null);
   const writing = writing0 ?? woQueue[0] ?? null;
   const [correcting, setCorrecting] = useState<Tx | null>(null);
   const [addSide, setAddSide] = useState<'uni' | 'rp' | undefined>(undefined);
@@ -740,17 +743,34 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
         banks={xeroSettings(s).banks}
         onDone={(paid, less, date, instal, bank) => {
           const t = paying![0];
-          const ids = Object.keys(paid);
           const lessIds = Object.keys(less);
+          // Suman, 1 Dec: a line paid less for good isn't paid on its invoice: it's credited in full and invoiced again at what came in
+          const ids = Object.keys(paid).filter((x) => !lessIds.includes(x));
+          // what landed in the bank, split between the lines paid on their invoice and those invoiced again
+          const all = Object.values(paid).reduce((n, x) => n + x, 0);
+          const part = (sum: number) => ({ name: bank.name, got: { amount: roundMoney(all ? (bank.got.amount * sum) / all : 0, bank.got.currency), currency: bank.got.currency } });
           if (ids.length) {
-            const amount = roundMoney(Object.values(paid).reduce((n, x) => n + x, 0), t.currency);
-            recordPayment(t.uni, ids, amount, t.currency, date, who.name, paid, Object.fromEntries([...instal, ...lessIds].map((x) => [x, s.settings.partReasons[0] ?? ''])), bank);
-            say(`${money(amount, t.currency)} from ${t.uniName} recorded into ${bank.name}: ${ids.length - instal.length - lessIds.length} Paid${instal.length ? `, ${instal.length} Part paid (the rest is coming later)` : ''}${lessIds.length ? `, ${lessIds.length} paid less (write off the rest next)` : ''}.`);
+            const amount = roundMoney(ids.reduce((n, x) => n + (paid[x] ?? 0), 0), t.currency);
+            recordPayment(t.uni, ids, amount, t.currency, date, who.name, Object.fromEntries(ids.map((x) => [x, paid[x]])), Object.fromEntries(instal.map((x) => [x, s.settings.partReasons[0] ?? ''])), lessIds.length ? part(amount) : bank);
+            say(`${money(amount, t.currency)} from ${t.uniName} recorded into ${bank.name}: ${ids.length - instal.length} Paid${instal.length ? `, ${instal.length} Part paid (the rest is coming later)` : ''}${lessIds.length ? `; ${lessIds.length} paid less: credit and re-invoice next` : ''}.`);
           }
           setPaying(null);
           setTicked([]);
-          // R202: a line paid less for good: Write off the rest, one line after another
-          if (lessIds.length) setWoQueue(paying!.filter((x) => lessIds.includes(x.id)).map((x) => ({ ...x, received: (x.received ?? 0) + (paid[x.id] ?? 0), status: PART_PAID })));
+          if (lessIds.length) setShort({ items: paying!.filter((x) => lessIds.includes(x.id)).map((x) => ({ t: x, paid: paid[x.id] ?? 0 })), date, bank: part(lessIds.reduce((n, x) => n + (paid[x] ?? 0), 0)) });
+        }}
+      />
+      <ShortPaymentSheet
+        items={short?.items ?? null}
+        taken={takenNos}
+        ask={ask}
+        onClose={() => setShort(null)}
+        onDone={(number, why) => {
+          const sp = short!;
+          const cur = sp.items[0].t.currency;
+          const got = roundMoney(sp.items.reduce((n, x) => n + x.paid, 0), cur);
+          const out = shortPayment(sp.items.map((x) => ({ tx: x.t.id, invoice: x.t.invoice!, uni: x.t.uni, paid: x.paid })), number, why, sp.date, who.name, cur, sp.bank, extra);
+          say(`${out.credits.join(', ')} credits the original in full; ${number} invoices ${money(got, cur)}, recorded Paid.`);
+          setShort(null);
         }}
       />
       <XeroSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} body={raising?.body} taken={takenNos} go={(n) => raising?.go(n)} onClose={() => setRaising(null)} />

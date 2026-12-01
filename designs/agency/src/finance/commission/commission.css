@@ -253,3 +253,9 @@
 .clines--app td.num { white-space: nowrap; }
 .clines--app tbody td:nth-child(3) { min-width: 220px; }
 .cuni__acts { display: inline-flex; gap: var(--sp-8); flex-wrap: wrap; }
+
+/* Paid less: credit and re-invoice (Suman, 1 Dec) */
+.spay__wrap { overflow-x: auto; }
+.spay { width: 100%; border-collapse: collapse; }
+.spay th, .spay td { padding: var(--sp-8); border-bottom: 1px solid var(--line, #dfe3ec); text-align: left; }
+.spay .ctab__num { text-align: right; }

@@ -15,7 +15,7 @@ import { agreementsOf, regionOf, sampleOps, type OpsRp } from '../../rpops/recor
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, TX_TYPES, benefitText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type Settings, type UniGroup, type UniTerms } from './model';
+import { COMM_LEVELS, TX_TYPES, benefitText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type Settings, type UniGroup, type UniTerms } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -497,6 +497,25 @@ export function creditAndReinvoice(items: { tx: string; invoice: string; uni: st
     return next;
   });
   return made;
+}
+/**
+ * Suman, 1 Dec (replaces R199's paid less for good and R202's difference-only rule for this case): a university paid
+ * less than invoiced and no more is coming. Each line's invoice is credited in full (CN-{invoice}), the lines are
+ * invoiced again at what was actually received on a new invoice (its number typed by Finance), and that payment is
+ * recorded on the new invoice, so it's Paid. `extra`: the portal's enrolments, so the new lines get IDs.
+ */
+export function shortPayment(items: { tx: string; invoice: string; uni: string; paid: number; also?: string[] }[], number: string, reason: string, date: string, by: string, cur: string, bank?: { name: string; got: { amount: number; currency: string } }, extra: Enrolment[] = []) {
+  if (!items.length) return { credits: [] as string[], invoice: '', paid: [] as string[] };
+  const credits = creditAndReinvoice(items.map((x) => ({ tx: x.tx, invoice: x.invoice, uni: x.uni, amount: x.paid, also: x.also })), `Paid less: ${reason}`, by, true, number);
+  setComm((s) => settleAll(s, ctxOf(), extra));
+  const s1 = commState();
+  const res = compute(s1, ctxOf(), extra);
+  const inv = number.trim();
+  const fresh = res.txs.filter((t) => t.side === 'uni' && t.invoice === inv && !t.credited);
+  const paid = Object.fromEntries(fresh.map((t) => [t.id, t.amount]));
+  const amount = roundMoney(fresh.reduce((n, t) => n + t.amount, 0), cur);
+  if (fresh.length) recordPayment(items[0].uni, fresh.map((t) => t.id), amount, cur, date, by, paid, {}, bank);
+  return { credits, invoice: inv, paid: fresh.map((t) => t.id) };
 }
 /**
  * Finance records that a student withdrew (17 Nov): the university said so. The application's stage stays. Lines

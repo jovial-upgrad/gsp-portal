@@ -161,6 +161,18 @@ try {
     const seeded = state.notices.find((n) => n.id === 'nt-uk-tuition-2027');
     ok('% of tuition by university: seeded as a record, upcoming, so it makes no line yet', !!seeded && seeded.tuitionByUni.length === 2 && !res.txs.some((t) => t.notice === 'nt-uk-tuition-2027'));
   }
+  {
+    // Suman, 1 Dec: paid less, no more coming: the invoice is credited in full and the line invoiced again at what came in, Paid
+    const r0 = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
+    const t0 = r0.txs.find((t) => t.side === 'uni' && t.invoice && ['Invoiced', 'Overdue'].includes(t.status) && !t.adjusts);
+    const got = Math.round(t0.amount * 60) / 100;
+    const out = store.shortPayment([{ tx: t0.id, invoice: t0.invoice, uni: t0.uni, paid: got }], 'SPTEST-1', 'Paid on the university’s lower fee', '2026-12-01', 'Tester', t0.currency, undefined, extra);
+    const r1 = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
+    const was = r1.byId.get(t0.id);
+    const fresh = r1.txs.filter((t) => t.invoice === 'SPTEST-1');
+    ok('paid less: the original is credited in full on CN-{invoice}', !!was?.credited && out.credits[0] === `CN-${t0.invoice}`, `${was?.status} ${was?.credited} ${out.credits}`);
+    ok('paid less: a new invoice for what came in, recorded Paid', fresh.length === 1 && Math.abs(fresh[0].amount - got) < 0.01 && fresh[0].status === 'Paid', fresh.map((t) => `${t.id} ${t.amount} ${t.status}`).join());
+  }
   // the statuses seen in the seed, for a look
   const tally = {};
   res.txs.forEach((t) => (tally[`${t.side} ${t.status}`] = (tally[`${t.side} ${t.status}`] ?? 0) + 1));
