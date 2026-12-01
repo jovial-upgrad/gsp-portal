@@ -457,6 +457,8 @@ export const recordClass = (s: TxStatus) => (s === NOT_PAYABLE ? 'is-void' : s =
 /** University → GSP lines Finance can invoice, and those past due. */
 export const READY_UNI: UniStatus = 'Ready to invoice';
 export const OVERDUE_UNI: UniStatus = 'Overdue';
+/** Finance, 1 Dec: a university line can be paid early (before it's invoiced) from these statuses: Record payment raises its invoice first. */
+export const PAY_EARLY_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice'];
 /** GSP → RP lines GSP has approved and owes (D24: past Pay within, Overdue to pay). */
 export const TO_PAY: readonly RpStatus[] = ['Approved', 'Overdue to pay'];
 /** GSP → RP lines whose amount can still change until GSP is paid (D21). */
@@ -565,7 +567,8 @@ export type DebitNote = { id: string; number: string; rp: string; txs: string[];
 /** An override on one line: its amount, due date and hold, and why. The latest for a line counts. */
 /** A line Finance marked Not payable by hand (17 Nov, the Finance demo): the university said so, say. Lifted by `lifted`. */
 export type NotPayable = { id: string; tx: string; reason: string; by: string; at: number; lifted?: { by: string; at: number } };
-export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number };
+/** `status`: Finance set the line's status by hand (1 Dec, Change status), honoured by the engine over the worked-out one. */
+export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number; status?: TxStatus | null };
 /** Finance confirmed the student is still studying, so a study period after the first can be invoiced (Jovial, 10 Nov, D19). */
 export type Confirm = { app: string; period: number; by: string; at: number };
 /** A tier period Finance closed (Q68): the tier (university or group name) and its window, recounted at the period end. */

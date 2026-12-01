@@ -16,14 +16,15 @@ import { blankView, csvRows, filterLines, viewText, type LineView } from './line
 import { debitNote, uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
-import { enrolmentsOf, correctLine, deleteManualLine, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
-import { followUniLine, recordClawback, acceptRpInvoice, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, recordRepayment, requestInvoice, rpName, sendDebitNote, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
-import { recordClass, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
+import { commState, enrolmentsOf, correctLine, deleteManualLine, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
+import { setLineStatus, followUniLine, recordClawback, acceptRpInvoice, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, recordRepayment, requestInvoice, rpName, sendDebitNote, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
+import { recordClass, PAY_EARLY_FROM, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
 import { Unlocks } from './Unlocks';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
 import type { BankAccount } from './model';
-import { AddLinesSheet, BulkWithdrawSheet, CreditSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCredit } from './credit';
+import { AddLinesSheet, BulkWithdrawSheet, CreditSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCredit, withPrefix } from './credit';
+import { LineRecord } from './LineRecord';
 import '../../institution/work/work.css';
 
 type Who = { name: string; email: string; role: string; region: string };
@@ -78,6 +79,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   const [raising, setRaising] = useState<{ title: string; sub: string; body: ReactNode; go: (xero: string) => void } | null>(null);
   const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
   const [history, setHistory] = useState<Tx | null>(null);
+  // Finance, 1 Dec: every transaction opens as a record
+  const [openTx, setOpenTx] = useState<string | null>(null);
+  // Finance, 1 Dec: a line's status set by hand
+  const [statusOf, setStatusOf] = useState<Tx | null>(null);
   // 17 Nov: Finance marks a line Not payable by hand, with a reason
   const [noPay, setNoPay] = useState<Tx | null>(null);
   const manual = useMemo(() => manualNotPayable(s), [s]);
@@ -240,6 +245,44 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   };
   const fixIn = (type: string): SetupTab | null => (EXCEPTIONS.find((x) => x.type === type)?.fix as SetupTab | undefined) ?? null;
 
+  /** One line's actions: its ⋯ menu, and the same in its record (Finance, 1 Dec). */
+  const menuOf = (t: Tx) => {
+    const canOpen = !!onOpenApp && apps.some((a) => a.id === t.app);
+    return [
+                            { id: 'open', label: 'Open', icon: 'eye' as const, onPick: () => setOpenTx(t.id) },
+                            // a Paid line never changes (9 Nov): no override
+                            ...(groupOf(t.side, t.status) === 'paid' || !canTick(t) || t.reverses ? [] : [{ id: 'override', label: 'Override', icon: 'edit' as const, onPick: () => setOver(t) }]),
+                            // Suman, 18 Nov: one line's own actions, here and on the application
+                            ...(t.side === 'uni' && ((ACTION_FROM.record as readonly string[]).includes(t.status) || canPayEarly(t)) ? [{ id: 'pay1', label: canPayEarly(t) ? 'Record payment (paid early)' : 'Record payment', icon: 'check' as const, onPick: () => setPaying([t]) }] : []),
+                            ...(canCredit([t], payerOf) ? [{ id: 'credit1', label: 'Change amount', icon: 'refresh' as const, onPick: () => setCrediting([t]) }] : []),
+                            ...(canCredit([t], payerOf) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: () => setCreditFor({ txs: [t], amounts: { [t.id]: 0 }, why: '' }) }] : []),
+                            ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: () => setFollowing(t) }] : []),
+                            // 19 Nov: a line Finance entered by hand, corrected until a payment is recorded on it
+                            ...(isHandEntered(t) && !t.received && groupOf(t.side, t.status) !== 'paid' && t.status !== PART_PAID && !t.reverses ? [{ id: 'correct', label: 'Correct amount', icon: 'edit' as const, onPick: () => setCorrecting(t) }] : []),
+                            ...(t.status === PART_PAID ? [{ id: 'writeoff', label: 'Write off the rest', icon: 'minus' as const, onPick: () => setWriting(t) }] : []),
+                            // R106: a university takes back commission it paid on this line
+                            // Q132 (Jovial, 13 Nov): the invoice a line is on, to look at again or send again (same number, same due date)
+                            ...(t.side === 'uni' && t.invoice ? [{ id: 'view-inv', label: 'View invoice', icon: 'eye' as const, onPick: () => viewInvoice(t.invoice!) }] : []),
+                            ...(t.side === 'uni' && t.type !== 'Clawback' && (groupOf(t.side, t.status) === 'paid' || t.status === PART_PAID) ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: () => setClawing(t) }] : []),
+                            ...(t.side === 'uni' && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: () => setLeaving(t.app) }] : []),
+                            ...(manual.has(t.id) ? [{ id: 'lift-np', label: 'Lift Not payable', icon: 'refresh' as const, onPick: () => (liftNotPayable(t.id, who.name), say(`${t.id}: Not payable lifted.`)) }] : groupOf(t.side, t.status) === 'paid' || !canTick(t) ? [] : [{ id: 'not-payable', label: 'Mark not payable', icon: 'minus' as const, onPick: () => setNoPay(t) }]),
+                            // Suman, 18 Nov: the RP's invoice for this line, to look at again or download
+                            ...rpInvoiceOf(t).flatMap((i) => [
+                              { id: `rpi-v-${i.id}`, label: 'View RP invoice', icon: 'eye' as const, onPick: () => setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name }) },
+                              { id: `rpi-d-${i.id}`, label: 'Download RP invoice', icon: 'download' as const, onPick: () => downloadDoc({ name: `${rpName(i.rp)}: invoice`, file: i.file.name }) },
+                            ]),
+                            // Suman, 18 Nov (Jovial: aligned): only a line added by hand, while it isn't kept
+                            ...(manualIdOf(t) && !t.frozen
+                              ? [{ id: 'delete', label: 'Delete line', icon: 'trash' as const, onPick: () => ask(`Delete ${t.id}?`, 'Delete', <p>It was added by hand and isn’t invoiced or requested yet. Deleting it is logged.</p>, () => (deleteManualLine(manualIdOf(t)!, t.id, who.name), say(`${t.id} deleted.`))) }]
+                              : []),
+                            ...(t.reverses ? [] : [{ id: 'status', label: 'Change status', icon: 'edit' as const, onPick: () => setStatusOf(t) }]),
+                            { id: 'keys', label: 'Key details', icon: 'eye', onPick: () => setKeysOf(t.app) },
+                            { id: 'add-lines', label: 'Add lines', icon: 'plus', onPick: () => (setAddSide(t.side), setAddTo(t.app)) },
+                            { id: 'history', label: 'History', icon: 'clock', onPick: () => setHistory(t) },
+                            ...(canOpen ? [{ id: 'app', label: 'Open application', icon: 'external' as const, onPick: () => onOpenApp!(t.app) }] : []),
+    ];
+  };
+  const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
   return (
     <div className={onlyApp ? 'clines clines--app' : 'ipage clines'}>
       {!onlyApp && (
@@ -613,7 +656,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                         )}
                       </td>
                       <td>
-                        <span className="iw-strong num">{t.id}</span>
+                        <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>{t.id}</button>
                         <span className="iw-sub">{t.type}</span>
                       </td>
                       <td>
@@ -652,7 +695,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                         </span>
                       </td>
                       )}
-                      <td className="num iw-nowrap">{dayText(t.due)}</td>
+                      <td className="num iw-nowrap">{isCreditLine(t) ? <span className="cmuted">—</span> : dayText(t.due)}</td>
                       <td className="num ctab__num">
                         {money(t.amount, t.currency)}
                         {!!t.gst && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
@@ -661,6 +704,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                         <StatusPill s={t.status} />
                         {t.heldWhy && <span className="iw-sub">{t.heldWhy}</span>}
                         {t.nopayWhy && <span className="iw-sub">{t.nopayWhy}</span>}
+                        {t.statusWhy && <span className="iw-sub">{t.statusWhy}</span>}
                         {/* 19 Nov (Suman): where a recovery is going */}
                         {t.status === TO_RECOVER && !t.requested && <span className="iw-sub">{`Taken off ${rpName(t.rp)}’s next invoice request with a ${t.currency} line; after ${s.settings.recoveryChaseDays} days with none, Recoveries to chase (debit note).`}</span>}
                         {t.credited && !t.reverses && <span className="iw-sub">Reversed by credit note {t.credited}; a new line takes its place</span>}
@@ -677,36 +721,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                         <MoreMenu
                           id={`clines-m-${t.id}`}
                           label={`More for ${t.id}`}
-                          items={[
-                            // a Paid line never changes (9 Nov): no override
-                            ...(groupOf(t.side, t.status) === 'paid' || !canTick(t) || t.reverses ? [] : [{ id: 'override', label: 'Override', icon: 'edit' as const, onPick: () => setOver(t) }]),
-                            // Suman, 18 Nov: one line's own actions, here and on the application
-                            ...(t.side === 'uni' && (ACTION_FROM.record as readonly string[]).includes(t.status) ? [{ id: 'pay1', label: 'Record payment', icon: 'check' as const, onPick: () => setPaying([t]) }] : []),
-                            ...(canCredit([t], payerOf) ? [{ id: 'credit1', label: 'Change amount', icon: 'refresh' as const, onPick: () => setCrediting([t]) }] : []),
-                            ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: () => setFollowing(t) }] : []),
-                            // 19 Nov: a line Finance entered by hand, corrected until a payment is recorded on it
-                            ...(isHandEntered(t) && !t.received && groupOf(t.side, t.status) !== 'paid' && t.status !== PART_PAID && !t.reverses ? [{ id: 'correct', label: 'Correct amount', icon: 'edit' as const, onPick: () => setCorrecting(t) }] : []),
-                            ...(t.status === PART_PAID ? [{ id: 'writeoff', label: 'Write off the rest', icon: 'minus' as const, onPick: () => setWriting(t) }] : []),
-                            // R106: a university takes back commission it paid on this line
-                            // Q132 (Jovial, 13 Nov): the invoice a line is on, to look at again or send again (same number, same due date)
-                            ...(t.side === 'uni' && t.invoice ? [{ id: 'view-inv', label: 'View invoice', icon: 'eye' as const, onPick: () => viewInvoice(t.invoice!) }] : []),
-                            ...(t.side === 'uni' && t.type !== 'Clawback' && (groupOf(t.side, t.status) === 'paid' || t.status === PART_PAID) ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: () => setClawing(t) }] : []),
-                            ...(t.side === 'uni' && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: () => setLeaving(t.app) }] : []),
-                            ...(manual.has(t.id) ? [{ id: 'lift-np', label: 'Lift Not payable', icon: 'refresh' as const, onPick: () => (liftNotPayable(t.id, who.name), say(`${t.id}: Not payable lifted.`)) }] : groupOf(t.side, t.status) === 'paid' || !canTick(t) ? [] : [{ id: 'not-payable', label: 'Mark not payable', icon: 'minus' as const, onPick: () => setNoPay(t) }]),
-                            // Suman, 18 Nov: the RP's invoice for this line, to look at again or download
-                            ...rpInvoiceOf(t).flatMap((i) => [
-                              { id: `rpi-v-${i.id}`, label: 'View RP invoice', icon: 'eye' as const, onPick: () => setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name }) },
-                              { id: `rpi-d-${i.id}`, label: 'Download RP invoice', icon: 'download' as const, onPick: () => downloadDoc({ name: `${rpName(i.rp)}: invoice`, file: i.file.name }) },
-                            ]),
-                            // Suman, 18 Nov (Jovial: aligned): only a line added by hand, while it isn't kept
-                            ...(manualIdOf(t) && !t.frozen
-                              ? [{ id: 'delete', label: 'Delete line', icon: 'trash' as const, onPick: () => ask(`Delete ${t.id}?`, 'Delete', <p>It was added by hand and isn’t invoiced or requested yet. Deleting it is logged.</p>, () => (deleteManualLine(manualIdOf(t)!, t.id, who.name), say(`${t.id} deleted.`))) }]
-                              : []),
-                            { id: 'keys', label: 'Key details', icon: 'eye', onPick: () => setKeysOf(t.app) },
-                            { id: 'add-lines', label: 'Add lines', icon: 'plus', onPick: () => (setAddSide(t.side), setAddTo(t.app)) },
-                            { id: 'history', label: 'History', icon: 'clock', onPick: () => setHistory(t) },
-                            ...(canOpen ? [{ id: 'app', label: 'Open application', icon: 'external' as const, onPick: () => onOpenApp!(t.app) }] : []),
-                          ]}
+                          items={menuOf(t)}
                         />
                       </td>
                     </tr>
@@ -738,14 +753,17 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
         onClose={() => setPaying(null)}
         ask={ask}
         banks={xeroSettings(s).banks}
-        onDone={(paid, less, date, instal, bank) => {
+        taken={takenNos}
+        onDone={(paid, less, date, instal, bank, invoice) => {
           const t = paying![0];
           const ids = Object.keys(paid);
           const lessIds = Object.keys(less);
+          // Finance, 1 Dec: paid early, so the invoice is raised with Finance's number first
+          if (invoice) raiseInvoice(t.uni, paying!.filter((x) => !x.invoice).map((x) => x.id), who.name, invoice);
           if (ids.length) {
             const amount = roundMoney(Object.values(paid).reduce((n, x) => n + x, 0), t.currency);
             recordPayment(t.uni, ids, amount, t.currency, date, who.name, paid, Object.fromEntries([...instal, ...lessIds].map((x) => [x, s.settings.partReasons[0] ?? ''])), bank);
-            say(`${money(amount, t.currency)} from ${t.uniName} recorded into ${bank.name}: ${ids.length - instal.length - lessIds.length} Paid${instal.length ? `, ${instal.length} Part paid (the rest is coming later)` : ''}${lessIds.length ? `, ${lessIds.length} paid less (write off the rest next)` : ''}.`);
+            say(`${invoice ? `Invoice ${invoice} raised; ` : ''}${money(amount, t.currency)} from ${t.uniName} recorded into ${bank.name}: ${ids.length - instal.length - lessIds.length} Paid${instal.length ? `, ${instal.length} Part paid (the rest is coming later)` : ''}${lessIds.length ? `, ${lessIds.length} paid less (write off the rest next)` : ''}.`);
           }
           setPaying(null);
           setTicked([]);
@@ -758,6 +776,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
         txs={crediting ?? creditFor?.txs ?? null}
         initial={creditFor?.amounts}
         why={creditFor?.why}
+        creditNote={!!creditFor}
         res={res}
         taken={takenNos}
         by={who.name}
@@ -866,12 +885,16 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
         }}
       />
       <HistorySheet t={history} onClose={() => setHistory(null)} />
+      <StatusSheet t={statusOf} options={statusOf ? STATUSES_OF[statusOf.side] : []} onClose={() => setStatusOf(null)} onSave={(status, why) => { const t = statusOf!; setLineStatus(t.id, status, t.status, why, who.name); say(`${t.id}: status set to ${status}.`); setStatusOf(null); }} />
+      <LineRecord id={openTx} res={res0} onClose={() => setOpenTx(null)} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} actions={(t) => menuOf(t).filter((x) => x.id !== 'open').map((x) => ({ ...x, onPick: () => (setOpenTx(null), x.onPick()) }))} />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}
       {dialog}
     </div>
   );
 }
 
+/** Finance, 1 Dec: a university line paid before it was invoiced (Expected or Ready to invoice, the student enrolled). */
+const canPayEarly = (t: Tx) => t.side === 'uni' && !t.invoice && !t.forecast && t.amount > 0 && !t.adjusts && (PAY_EARLY_FROM as readonly string[]).includes(t.status);
 type TileKey = 'ready' | 'overdue' | 'part' | 'request' | 'check' | 'chase' | 'approved' | 'recover' | 'lapsed';
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
@@ -893,8 +916,10 @@ function Foot({ onClose, label, onGo }: { onClose: () => void; label: string; on
  * then asked. A line paid less needs a reason from Settings' list; it becomes Part paid, and its RP line is ready for
  * its share of what came in.
  */
-function PaymentSheet({ txs, onClose, onDone, ask, banks }: { txs: Tx[] | null; onClose: () => void; onDone: (paid: Record<string, number>, less: Record<string, number>, date: string, instal: string[], bank: { name: string; got: { amount: number; currency: string } }) => void; ask: AskFn; banks: BankAccount[] }) {
+function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] | null; onClose: () => void; onDone: (paid: Record<string, number>, less: Record<string, number>, date: string, instal: string[], bank: { name: string; got: { amount: number; currency: string } }, invoice?: string) => void; ask: AskFn; banks: BankAccount[]; taken: string[] }) {
   const [paid, setPaid] = useState<Record<string, number | null>>({});
+  // Finance, 1 Dec: an early payment (the line Expected or Ready to invoice) still needs its invoice number for Xero
+  const [invNo, setInvNo] = useState('');
   // R202 (27 Nov): the bank account it landed in, and what landed there in that account's currency
   const [bank, setBank] = useState('');
   const [got, setGot] = useState<number | null>(null);
@@ -911,7 +936,10 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks }: { txs: Tx[] | null; 
     const c0 = txs?.[0]?.currency;
     setBank(banks.find((b) => b.currency === c0)?.name ?? '');
     setGot(null);
+    setInvNo('');
   }, [txs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const early = (txs ?? []).filter((t) => !t.invoice);
+  const invFull = withPrefix(invNo, commState().settings.invPrefix);
   const cur = txs?.[0]?.currency ?? '';
   const bk = banks.find((b) => b.name === bank);
   const landed = got ?? (bk && bk.currency === cur ? roundMoney((txs ?? []).reduce((n, t) => n + (paid[t.id] ?? 0), 0), cur) : null);
@@ -926,10 +954,10 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks }: { txs: Tx[] | null; 
     if (v > owed(t) + 0.005) return `More than the ${money(owed(t), t.currency)} still owed.`;
     return null;
   };
-  const err = { lines: (txs ?? []).some(lineErr) ? 'Check each line.' : null, date: !date ? 'Choose the date.' : date > todayIso() ? 'It can’t be in the future.' : null, bank: !bk ? 'Choose the bank account it landed in.' : null, got: landed === null || Number.isNaN(landed) || landed <= 0 ? `Enter what landed, in ${bk?.currency ?? 'its currency'}.` : null };
+  const err = { lines: (txs ?? []).some(lineErr) ? 'Check each line.' : null, date: !date ? 'Choose the date.' : date > todayIso() ? 'It can’t be in the future.' : null, bank: !bk ? 'Choose the bank account it landed in.' : null, inv: !early.length ? null : !invNo.trim() ? 'Enter the invoice number.' : taken.includes(invFull) ? 'That number is already used.' : null, got: landed === null || Number.isNaN(landed) || landed <= 0 ? `Enter what landed, in ${bk?.currency ?? 'its currency'}.` : null };
   const go = () => {
     setTried(true);
-    if (err.lines || err.date || err.bank || err.got || !txs) return;
+    if (err.lines || err.date || err.bank || err.got || err.inv || !txs) return;
     const instal = txs.filter((t) => isLess(t) && later[t.id]);
     const less = txs.filter((t) => isLess(t) && !later[t.id]);
     // R202: a line paid less for good keeps what came in, and the rest is written off (Not owed or Won't be collected)
@@ -939,10 +967,11 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks }: { txs: Tx[] | null; 
         {full.length - instal.length ? `${full.length - instal.length} ${full.length - instal.length === 1 ? 'line becomes' : 'lines become'} Paid, and the matching RP lines Ready to request.` : ''}
         {instal.length ? ` ${instal.length} ${instal.length === 1 ? 'line stays' : 'lines stay'} Part paid, open for the rest (chased when overdue).` : ''}
         {less.length ? ` ${less.length} paid less for good: Write off the rest opens next, to say whether the rest is not owed or won’t be collected.` : ''} Into {bank} ({money(landed ?? 0, bk?.currency ?? cur)} landed).
+        {early.length ? ` Paid early: invoice ${invFull} is raised for ${early.length === 1 ? 'it' : `these ${early.length} lines`} first, and goes to Xero in the month’s export.` : ''}
       </p>
     );
     ask(`Record ${money(roundMoney(full.reduce((n, t) => n + (paid[t.id] ?? 0), 0), cur), cur)} received from ${txs[0].uniName} on ${dayText(date)}?`, 'Record payment', body, () =>
-      onDone(Object.fromEntries(full.map((t) => [t.id, roundMoney(paid[t.id] ?? 0, cur)])), Object.fromEntries(less.map((t) => [t.id, roundMoney(owed(t) - (paid[t.id] ?? 0), cur)])), date, instal.map((t) => t.id), { name: bank, got: { amount: roundMoney(landed ?? 0, bk?.currency ?? cur), currency: bk?.currency ?? cur } }),
+      onDone(Object.fromEntries(full.map((t) => [t.id, roundMoney(paid[t.id] ?? 0, cur)])), Object.fromEntries(less.map((t) => [t.id, roundMoney(owed(t) - (paid[t.id] ?? 0), cur)])), date, instal.map((t) => t.id), { name: bank, got: { amount: roundMoney(landed ?? 0, bk?.currency ?? cur), currency: bk?.currency ?? cur } }, early.length ? invFull : undefined),
     );
   };
   return (
@@ -950,7 +979,7 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks }: { txs: Tx[] | null; 
       <div className="iform__grid">
         {(txs ?? []).map((t) => (
           <div key={t.id} className="iform__wide cpay__line">
-            <Field id={`cpay-${t.id}`} label={`${t.id} · ${t.student}: received (${t.currency})`} required error={tried ? lineErr(t) : null} hint={isLess(t) ? (later[t.id] ? 'The rest is coming later: the line stays Part paid, open for the rest.' : 'Paid less for good: the rest is written off next (not owed, or won’t be collected).') : `Still owed: ${money(owed(t), t.currency)}`}>
+            <Field id={`cpay-${t.id}`} label={`${t.id} · ${t.student}${t.invoice ? ` · invoice ${t.invoice}` : ''}: received (${t.currency})`} required error={tried ? lineErr(t) : null} hint={isLess(t) ? (later[t.id] ? 'The rest is coming later: the line stays Part paid, open for the rest.' : 'Paid less for good: the rest is written off next (not owed, or won’t be collected).') : `Still owed: ${money(owed(t), t.currency)}`}>
               <TextInput id={`cpay-${t.id}`} inputMode="decimal" value={numText(paid[t.id] ?? null)} invalid={tried && !!lineErr(t)} onChange={(e) => setPaid((x) => ({ ...x, [t.id]: numOf(e.target.value) }))} />
             </Field>
             {isLess(t) && (
@@ -960,6 +989,11 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks }: { txs: Tx[] | null; 
             )}
           </div>
         ))}
+        {early.length > 0 && (
+          <Field id="cpay-inv" label="Invoice number" required error={tried ? err.inv : null} className="iform__wide" hint={`Paid early: ${early.map((t) => t.id).join(', ')} ${early.length === 1 ? 'isn’t' : 'aren’t'} invoiced yet. Finance’s number for the invoice; it’s raised first and goes to Xero in the month’s export.`}>
+            <TextInput id="cpay-inv" value={invNo} invalid={tried && !!err.inv} onChange={(e) => setInvNo(e.target.value)} />
+          </Field>
+        )}
         <Field id="cpay-date" label="Date received" required error={tried ? err.date : null}>
           <TextInput id="cpay-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -1179,6 +1213,43 @@ function PaidSheet({ txs, onClose, onDone, ask }: { txs: Tx[] | null; onClose: (
   );
 }
 
+/** Finance, 1 Dec: Change status: a status the line's side allows, and why (required); kept as an override, logged. */
+function StatusSheet({ t, options, onClose, onSave }: { t: Tx | null; options: readonly TxStatus[]; onClose: () => void; onSave: (status: TxStatus, why: string) => void }) {
+  const [status, setStatus] = useState('');
+  const [why, setWhy] = useState('');
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setStatus('');
+    setWhy('');
+    setTried(false);
+  }, [t]);
+  if (!t) return null;
+  const err = { status: !status ? 'Choose the status.' : null, why: !why.trim() ? 'Say why.' : null };
+  const go = () => {
+    setTried(true);
+    if (err.status || err.why) return;
+    onSave(status as TxStatus, why.trim());
+  };
+  return (
+    <Sheet open onClose={onClose} center className="iform" title={`Change the status of ${t.id}`} sub={`${SIDES[t.side]} · now ${t.status}`} footer={<Foot onClose={onClose} label="Change status" onGo={go} />}>
+      <div className="iform__grid">
+        <Field id="cst-status" label="New status" required error={tried ? err.status : null} hint="It stays until it’s changed again: the worked-out status no longer moves it.">
+          <SelectInput id="cst-status" value={status} placeholder="Choose the status" invalid={tried && !!err.status} onChange={(e) => setStatus(e.target.value)}>
+            {options.filter((x) => x !== t.status).map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <Field id="cst-why" label="Why" required error={tried ? err.why : null} className="iform__wide">
+          <TextInput id="cst-why" value={why} invalid={tried && !!err.why} onChange={(e) => setWhy(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
 /** Override one line: amount, due date, hold, and why (required). */
 function OverrideSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => void; onSave: (o: { amount: number | null; due: string | null; hold: boolean; reason: string }, was: string, now: string) => void }) {
   const [amount, setAmount] = useState<number | null>(null);
@@ -1195,18 +1266,20 @@ function OverrideSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => vo
     setTried(false);
   }, [t]);
   if (!t) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
-  const err = { amount: !(amount !== null && amount >= 0) ? 'Enter the amount.' : null, due: !due ? 'Choose the date.' : null, reason: !reason.trim() ? 'Say why.' : null };
+  // Finance, 1 Dec: an invoiced (or requested) line never changes (R202): its amount isn't overridden here, Change amount posts the difference
+  const locked = !!t.invoice || !!t.bill || !!t.requested;
+  const err = { amount: !locked && !(amount !== null && amount >= 0) ? 'Enter the amount.' : null, due: !due ? 'Choose the date.' : null, reason: !reason.trim() ? 'Say why.' : null };
   const desc = (a: number, d: string, h: boolean) => `${money(a, t.currency)}, due ${dayText(d)}${h ? ', held' : ''}`;
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    onSave({ amount: amount === t.base.amount ? null : amount, due: due === t.base.due ? null : due, hold, reason: reason.trim() }, desc(t.amount, t.due, !!t.override?.hold), desc(amount!, due, hold));
+    onSave({ amount: locked || amount === t.base.amount ? null : amount, due: due === t.base.due ? null : due, hold, reason: reason.trim() }, desc(t.amount, t.due, !!t.override?.hold), desc(locked ? t.amount : amount!, due, hold));
   };
   return (
     <Sheet open onClose={onClose} center className="iform" title={`Override ${t.id}`} sub={`${SIDES[t.side]} · ${t.what}`} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
       <div className="iform__grid">
-        <Field id="cov-amount" label={`Amount (${t.currency})`} required error={tried ? err.amount : null} hint={`Worked out: ${money(t.base.amount, t.currency)}`}>
-          <TextInput id="cov-amount" inputMode="decimal" value={numText(amount)} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
+        <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here.${t.side === 'uni' && t.invoice ? ' Use Change amount or Credit note: only the difference is posted.' : ''}` : `Worked out: ${money(t.base.amount, t.currency)}`}>
+          <TextInput id="cov-amount" inputMode="decimal" value={numText(locked ? t.amount : amount)} disabled={locked} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
         </Field>
         <Field id="cov-due" label="Due date" required error={tried ? err.due : null} hint={`Worked out: ${dayText(t.base.due)}`}>
           <TextInput id="cov-due" type="date" value={due} invalid={tried && !!err.due} onChange={(e) => setDue(e.target.value)} />

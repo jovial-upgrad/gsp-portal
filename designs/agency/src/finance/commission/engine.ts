@@ -151,6 +151,8 @@ export type Tx = {
   claws?: string;
   /** GSP → RP: the RP is shown this line (its record's view, or Settings'; Jovial, 11 Nov). GSP sees every line. */
   rpSees?: boolean;
+  /** Finance, 1 Dec: the status was set by hand (Change status): by whom, when and why. */
+  statusWhy?: string;
   /** GSP → RP: a kind of line the RP is shown (whatever the study period): one it can be asked to invoice. */
   rpKind?: boolean;
 };
@@ -318,7 +320,16 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   // lines Finance marked Not payable by hand, with why (17 Nov); a lifted one is payable again
   const markedNP = new Map<string, { reason: string; by: string; at: number }>();
   [...(state.notPayable ?? [])].sort((a, b) => a.at - b.at).forEach((n) => (n.lifted ? markedNP.delete(n.tx) : markedNP.set(n.tx, { reason: n.reason, by: n.by, at: n.at })));
+  // Finance, 1 Dec (Change status): a status set by hand, the latest one, over the worked-out one
+  const statusSet = new Map<string, Override>();
+  [...state.overrides].sort((a, b) => a.at - b.at).forEach((o) => (o.status ? statusSet.set(o.tx, o) : o.status === null && statusSet.delete(o.tx)));
   const byHand = (t: Tx) => {
+    const ss = statusSet.get(t.id);
+    if (ss?.status) {
+      t.status = ss.status;
+      t.statusWhy = `Status set to ${ss.status} by ${ss.by}, ${dayText(iso(ss.at))}: ${ss.reason}`;
+      return;
+    }
     const np = markedNP.get(t.id);
     if (!np || t.status === 'Paid' || t.credited) return;
     t.status = 'Not payable';
