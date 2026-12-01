@@ -126,6 +126,13 @@ export type Tx = {
   matches?: string;
   /** A notice bonus: the notice. */
   notice?: string;
+  /**
+   * Finance, 1 Dec: the calculation the engine ran for it, as an ID (C-…): a fingerprint of the terms, the promotion and
+   * the working that produced the number. A GSP → RP line carries its university line's.
+   */
+  calc?: string;
+  /** Finance, 1 Dec: the promotion, additional commission or notice it was worked out on, by name. */
+  promo?: string;
   /** An Adjustment: the line it adjusts. */
   adjusts?: string;
   /** Invoiced, requested or paid: its amount and what it's for are kept as they were. */
@@ -1181,7 +1188,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       summary,
     });
   }
-  return { txs: out, apps, byId: new Map(out.map((t) => [t.id, t])), byApp: new Map(apps.map((a) => [a.app, a])), needIds: [...new Set(needIds)].sort(), exceptions, unlocks };
+  const byId = new Map(out.map((t) => [t.id, t]));
+  const byApp = new Map(apps.map((a) => [a.app, a]));
+  stampCalc(out, byId, byApp, state);
+  return { txs: out, apps, byId, byApp, needIds: [...new Set(needIds)].sort(), exceptions, unlocks };
 }
 const bandsTxt = (b: Band[]) => b.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${pct(x.pct)}`).join(', ');
 
@@ -1523,4 +1533,34 @@ export function billOf(invoice: string, S: Pick<CommState['settings'], 'invPrefi
   const ip = S.invPrefix ?? '';
   const bp = S.billPrefix ?? '';
   return `${bp}${ip && invoice.startsWith(ip) ? invoice.slice(ip.length) : invoice}`;
+}
+
+/** A short stable fingerprint (FNV-1a, 32 bit), as C-XXXXXXX. */
+const fingerprint = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return `C-${h.toString(36).toUpperCase().padStart(7, '0')}`;
+};
+/**
+ * Finance, 1 Dec (the auditor's view): each line's promotion (a university promotion or additional commission, or a
+ * notice) and its calculation ID, from what the engine ran: the terms version, the promotion and the working. A GSP → RP
+ * line takes its university line's ID, so the two link up.
+ */
+function stampCalc(out: Tx[], byId: Map<string, Tx>, byApp: Map<string, AppLines>, state: CommState) {
+  const noticeName = (id: string) => state.notices.find((n) => n.id === id)?.name ?? id;
+  const promoOf = (t: Tx): string | undefined => {
+    if (t.notice) return noticeName(t.notice);
+    const base = t.matches ? byId.get(t.matches) : t.adjusts ? byId.get(t.adjusts) : t.reverses ? byId.get(t.reverses) : t;
+    if (base && base !== t && (base.type === 'Promotion' || base.type === 'Additional commission')) return base.rpWhat;
+    if (t.type === 'Promotion' || t.type === 'Additional commission') return t.rpWhat;
+    if (t.side === 'rp') {
+      const rpTerms = byApp.get(t.app)?.summary.rpTerms ?? '';
+      if (rpTerms.startsWith('Notice: ')) return rpTerms.slice("Notice: ".length);
+    }
+    return undefined;
+  };
+  const own = (t: Tx) => fingerprint(JSON.stringify([t.side, t.type, byApp.get(t.app)?.terms ?? '', t.promo ?? '', t.what, t.trace ?? []]));
+  for (const t of out) t.promo = promoOf(t);
+  for (const t of out) if (t.side === 'uni') t.calc = own(t);
+  for (const t of out) if (t.side === 'rp') t.calc = (t.matches && byId.get(t.matches)?.calc) || own(t);
 }

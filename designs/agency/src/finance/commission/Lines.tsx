@@ -12,7 +12,7 @@ import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, useCommNav, type SetupTab } from './parts';
 import { addDays, setOff, sumBy, totalsText, type Tx } from './engine';
-import { blankView, csvRows, filterLines, viewText, type LineView } from './lines';
+import { blankView, csvRows, filterLines, gstOf, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
 import { debitNote, uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -50,6 +50,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   const res = useMemo(() => (onlyApp ? { ...res0, txs: res0.txs.filter((t) => t.app === onlyApp) } : res0), [res0, onlyApp]);
   const [v, setV] = useState<LineView>(() => blankView('uni'));
   const [ticked, setTicked] = useState<string[]>([]);
+  /** Finance, 1 Dec: a line whose application isn't in Applications (a commission record only) opens its own record here. */
+  const [peekApp, setPeekApp] = useState<string | null>(null);
   const [inv, setInv] = useState<InvoiceDoc | null>(null);
   const [paying, setPaying] = useState<Tx[] | null>(null);
   const [paidOut, setPaidOut] = useState<Tx[] | null>(null);
@@ -107,7 +109,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
   const canTick = (t: Tx) => groupOf(t.side, t.status) !== 'none';
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
-  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
+  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
   const onlyOne = (k: 'uni' | 'rp') => new Set(sel.map((t) => t[k])).size === 1;
   // GSP invoices the IP in all cases (Jovial, 17 Nov): one invoice per IP and currency can cover several of its universities
@@ -131,7 +133,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   const toCheck = s.rpInvoices.filter((i) => i.state === 'To check');
 
   const exportCsv = () => {
-    downloadCsv('commission-lines.csv', csvRows(shown));
+    downloadCsv('commission-lines.csv', csvRows(shown, s));
     logDownload({ who: who.name, email: who.email, role: who.role, region: who.region, filters: viewText(v, (id) => (side === 'uni' ? uniName(id) : rpName(id))), records: shown.length });
     say(`commission-lines.csv downloaded: ${shown.length} ${shown.length === 1 ? 'line' : 'lines'}.`);
   };
@@ -506,6 +508,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
             <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
             <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
             <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
+            {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
             {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
             <div className="clines__dates" role="group" aria-label="Due between">
               <TextInput id="clines-from" type="date" aria-label="Due from" value={v.from} onChange={(e) => set({ from: e.target.value })} />
@@ -589,11 +592,24 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                   <th scope="col">Transaction</th>
                   <th scope="col">{onlyApp ? 'How it’s worked out' : 'Commission item'}</th>
                   {!onlyApp && <th scope="col">Application</th>}
+                  {!onlyApp && <th scope="col">Course</th>}
                   <th scope="col">{onlyApp ? (side === 'uni' ? 'Invoice' : 'Bill') : side === 'uni' ? 'University' : 'RP'}</th>
+                  <th scope="col">Transaction date</th>
                   <th scope="col">Due</th>
                   <th scope="col" className="ctab__num">
                     Amount
                   </th>
+                  {side === 'uni' && (
+                    <th scope="col" className="ctab__num">
+                      GST (AUD)
+                    </th>
+                  )}
+                  {side === 'uni' && (
+                    <th scope="col" className="ctab__num">
+                      Total incl. GST
+                    </th>
+                  )}
+                  <th scope="col">Calculation ID</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
@@ -619,6 +635,13 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                       <td>
                         {onlyApp ? t.what : SIDES[t.side]}
                         {!onlyApp && <span className="iw-sub">{t.what}</span>}
+                        {t.promo && (
+                          <span className="iw-sub">
+                            <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
+                              {t.promo}
+                            </span>
+                          </span>
+                        )}
                         <span className="iw-sub">
                           Terms applied: {applied.get(t.id)}
                           {fees.has(t.id) ? ` · worked out on a fee of ${money(fees.get(t.id)!, t.currency)}` : ''}
@@ -627,8 +650,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                       </td>
                       {!onlyApp && (
                       <td>
-                        {canOpen ? (
-                          <button type="button" className="btn btn--link num" onClick={() => onOpenApp!(t.app)}>
+                        {canOpen || t.app ? (
+                          <button type="button" className="btn btn--link num" onClick={() => (canOpen ? onOpenApp!(t.app) : setPeekApp(t.app))}>
                             {t.app}
                           </button>
                         ) : (
@@ -641,6 +664,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                         {invoicedFee.has(t.app) && <span className="iw-sub">Fee invoiced so far: {money(invoicedFee.get(t.app)!, t.currency)}</span>}
                       </td>
                       )}
+                      {!onlyApp && <td>{t.course || <span className="cmuted">—</span>}</td>}
                       {onlyApp ? (
                         <td className="num">{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">—</span>}</td>
                       ) : (
@@ -652,11 +676,15 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                         </span>
                       </td>
                       )}
+                      <td className="num iw-nowrap">{txDateOf(t, s) ? dayText(txDateOf(t, s)) : <span className="cmuted">—</span>}</td>
                       <td className="num iw-nowrap">{dayText(t.due)}</td>
                       <td className="num ctab__num">
                         {money(t.amount, t.currency)}
-                        {!!t.gst && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
+                        {!!t.gst && t.currency !== 'AUD' && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
                       </td>
+                      {side === 'uni' && <td className="num ctab__num">{gstOf(t) === '' ? <span className="cmuted">—</span> : money(gstOf(t) as number, t.currency)}</td>}
+                      {side === 'uni' && <td className="num ctab__num">{totalOf(t) === '' ? <span className="cmuted">—</span> : money(totalOf(t) as number, t.currency)}</td>}
+                      <td className="num iw-nowrap">{t.calc ?? <span className="cmuted">—</span>}</td>
                       <td>
                         <StatusPill s={t.status} />
                         {t.heldWhy && <span className="iw-sub">{t.heldWhy}</span>}
@@ -705,7 +733,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
                             { id: 'keys', label: 'Key details', icon: 'eye', onPick: () => setKeysOf(t.app) },
                             { id: 'add-lines', label: 'Add lines', icon: 'plus', onPick: () => (setAddSide(t.side), setAddTo(t.app)) },
                             { id: 'history', label: 'History', icon: 'clock', onPick: () => setHistory(t) },
-                            ...(canOpen ? [{ id: 'app', label: 'Open application', icon: 'external' as const, onPick: () => onOpenApp!(t.app) }] : []),
+                            ...(canOpen ? [{ id: 'app', label: 'Open application', icon: 'external' as const, onPick: () => onOpenApp!(t.app) }] : t.app && !onlyApp ? [{ id: 'app', label: 'Open application', icon: 'external' as const, onPick: () => setPeekApp(t.app) }] : []),
                           ]}
                         />
                       </td>
@@ -867,6 +895,15 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
       />
       <HistorySheet t={history} onClose={() => setHistory(null)} />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}
+      {peekApp && (() => {
+        const first = res.txs.find((x) => x.app === peekApp);
+        return (
+          <Sheet open onClose={() => setPeekApp(null)} center expandable className="iform" title={`${peekApp}${first ? ` · ${first.student}` : ''}`} sub={first ? `${first.uniName} · ${first.course}${first.intake ? ` · ${first.intake}` : ''} · ${first.rpName}` : undefined}>
+            <p className="cmuted">This application’s commission record: every line on it, University → GSP and GSP → RP, with how each is worked out.</p>
+            <Lines apps={apps} students={students} who={who} say={say} onlyApp={peekApp} />
+          </Sheet>
+        );
+      })()}
       {dialog}
     </div>
   );
