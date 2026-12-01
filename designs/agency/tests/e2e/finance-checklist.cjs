@@ -78,7 +78,7 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
       const t = await dialog().innerText();
       ok('CM-076', /can’t be in the future/.test(t), 'a date in the future: “It can’t be in the future.”');
       const opts = (await p.locator('#cpay-bank option').allInnerTexts()).filter((o) => /\(\d{6}, [A-Z]{3}\)/.test(o));
-      ok('CM-071', opts.length >= 4 && opts.some((o) => /Westpac/.test(o)) && opts.some((o) => /Airwallex/.test(o)), `bank accounts from Settings (${opts.length}: Westpac, Airwallex…)`);
+      ok('CM-071', opts.length >= 2 && opts.some((o) => /Westpac/.test(o)) && !opts.some((o) => /Airwallex/.test(o)), `bank accounts from Settings (${opts.length}: Westpac, HSBC; no Airwallex, Finance 1 Dec)`);
       await close();
     } else ok('CM-071, CM-076', false, 'Record payment in the line’s menu');
 

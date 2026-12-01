@@ -65,12 +65,6 @@ export const sampleSettings = (): Settings => ({
     onshore: ['Onshore', 'Offshore'],
     banks: [
       { name: 'GSP - Business One Low (Westpac)', code: '215101', currency: 'AUD' },
-      { name: 'Airwallex', code: '215201', currency: 'AUD' },
-      { name: 'Airwallex EUR', code: '215202', currency: 'EUR' },
-      { name: 'Airwallex GBP', code: '215203', currency: 'GBP' },
-      { name: 'Airwallex USD', code: '215205', currency: 'USD' },
-      { name: 'Airwallex CAD', code: '215206', currency: 'CAD' },
-      { name: 'Airwallex SGD', code: '215204', currency: 'SGD' },
       { name: 'GSP HSBC', code: '215207', currency: 'AUD' },
     ],
     writeOffKinds: ['Not owed', 'Won’t be collected'],
