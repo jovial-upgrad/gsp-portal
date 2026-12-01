@@ -575,6 +575,8 @@ export type AmountChange = { tx: string; at: number; from: number; to: number };
 /** The Logs at each Setup tab's foot, and each line's history: who did what, when. */
 export const LOG_AREAS = ['rps', 'agreements', 'notices', 'terms', 'groups', 'settings', 'lines'] as const;
 export type LogArea = (typeof LOG_AREAS)[number];
+/** Commission review (1 Dec): Finance checked an application's COI, lines, terms and promotions, and marked it verified. */
+export type Review = { app: string; note: string; by: string; at: number };
 export type Log = { id: string; at: number; by: string; area: LogArea; text: string; txs?: string[]; rp?: string; uni?: string };
 /** A download, for Admin › Logs. */
 export type Download = { id: string; at: number; who: string; email: string; role: string; region: string; area: string; text: string; filters: string; records: number; format: string };
@@ -607,6 +609,8 @@ export type CommState = {
   writeOffs: WriteOff[];
   /** R202: the monthly exports to Xero. */
   exports?: XeroExport[];
+  /** Commission review (Jovial with Finance, 1 Dec): applications past the visa stage that someone in Finance checked, with who, when and a note. */
+  reviews?: Review[];
   /** 18 Nov (Jovial, AR ageing): the team's notes while chasing an unpaid invoice: when the university says it'll pay, a comment, and whether to escalate. */
   followUps?: FollowUp[];
   clawbacks?: Clawback[];

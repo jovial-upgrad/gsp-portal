@@ -610,3 +610,12 @@ export function manualNotPayable(s: Pick<CommState, 'notPayable'>): Map<string, 
 export function logDownload(d: { who: string; email: string; role: string; region: string; filters: string; records: number }) {
   setComm((s) => ({ ...s, downloads: [{ id: id('dl'), at: Date.now(), area: 'Commission lines', text: 'commission-lines.csv', format: 'CSV', ...d }, ...s.downloads] }));
 }
+
+/** Commission review (Jovial with Finance, 1 Dec): anyone in Finance marks an application verified, with an optional note, logged. */
+export function markReviewed(app: string, by: string, note: string, txs: string[]) {
+  setComm((s) => withLog({ ...s, reviews: [...(s.reviews ?? []).filter((r) => r.app !== app), { app, note, by, at: Date.now() }] }, lineLog(by, `${by} reviewed ${app} and marked it verified${note ? `: ${note}` : ''}`, txs)));
+}
+/** Undo a review: the application goes back to To review, logged. */
+export function unmarkReviewed(app: string, by: string, txs: string[]) {
+  setComm((s) => withLog({ ...s, reviews: (s.reviews ?? []).filter((r) => r.app !== app) }, lineLog(by, `${by} sent ${app} back to To review`, txs)));
+}

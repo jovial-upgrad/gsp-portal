@@ -253,3 +253,18 @@
 .clines--app td.num { white-space: nowrap; }
 .clines--app tbody td:nth-child(3) { min-width: 220px; }
 .cuni__acts { display: inline-flex; gap: var(--sp-8); flex-wrap: wrap; }
+
+/* Commission review (1 Dec): the COI beside the lines, then terms and promotions */
+.crev__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--sp-24); margin-bottom: var(--sp-16); }
+@media (max-width: 760px) { .crev__grid { grid-template-columns: minmax(0, 1fr); } }
+.crev__doc .dpaper { max-width: 100%; }
+.crev__paper { display: grid; gap: var(--sp-8); margin-bottom: var(--sp-16); min-width: 0; }
+.crev__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }
+.crev__list li { display: flex; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-8) 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.crev__l { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.crev__r { display: flex; align-items: center; gap: var(--sp-8); flex: none; }
+.crev__dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-8) var(--sp-16); margin: 0 0 var(--sp-16); }
+.crev__dl dt { color: var(--text-3); }
+.crev__dl dd { margin: 0; overflow-wrap: anywhere; }
+.crev__foot { display: flex; gap: var(--sp-12); justify-content: flex-end; flex-wrap: wrap; }
+.crev__none { padding: var(--sp-16); }
