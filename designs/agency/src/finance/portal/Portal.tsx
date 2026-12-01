@@ -9,7 +9,9 @@ import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { EDIT, HIDE, NAV, SHOW, TABS, type NavItem, type Section } from './model';
 import { MyWork } from '../work/MyWork';
-import { COMM_RULES, commHits, commRuleOf } from '../commission/work';
+import { COMM_RULES, TASK_STATUSES, commHits, commRuleOf } from '../commission/work';
+import type { LinesStart } from '../commission/Overview';
+import type { IwTask } from '../work/data';
 import { samplePerms } from '../../admin/data/config';
 /** 17 Nov: Finance edits commission Key details when GSP · Admin's permissions give Commissions & Finance View and Edit on them. */
 const KEYS_EDIT = samplePerms()['Commission Key details']?.['Commissions & Finance'] === 'E';
@@ -137,6 +139,11 @@ export function Portal({
   const say = (text: string) => setMsg({ text, key: Date.now() });
   // Setup, opened on a tab (and a record's form) from a Commission tab's Edit in Setup
   const [setupStart, setSetupStart] = useState<SetupStart | undefined>();
+  // 1 Dec: a My work task opens Commission lines on its lines
+  const [linesStart, setLinesStart] = useState<LinesStart | undefined>();
+  useEffect(() => {
+    if (section !== 'lines') setLinesStart(undefined);
+  }, [section]);
   const comm = useComm();
   const lines = useLines(apps, students);
   // N17: an RP sent an invoice, to the Finance queue's members (bell)
@@ -316,14 +323,32 @@ export function Portal({
     });
     return m;
   }, [apps, db.courses]);
+  // 1 Dec (Jovial with the commissions team): each commission task opens the lines or the record it's about
+  const openTask = (t: IwTask): (() => void) | null => {
+    const k = commRuleOf(t.rule);
+    if (k) {
+      const hit = commHits(t.rule, comm, apps, students).find((h) => `${t.rule}-${h.key}` === t.id);
+      if (!hit) return null;
+      const [kind, ...rest] = hit.keep.split(':');
+      const id = rest.join(':');
+      const who = kind === 'rp' ? [id] : id.startsWith('uni:') ? [id.slice(4)] : ctxUnis().filter((u) => u.ip === id).map((u) => u.id);
+      const statuses = TASK_STATUSES[k];
+      return () => (setLinesStart({ side: kind === 'rp' ? 'rp' : 'uni', who, statuses: statuses ? [...statuses] : [], todo: !statuses, key: Date.now() }), go('lines'));
+    }
+    const rest = t.id.slice(t.rule.length + 1);
+    if (t.rule === 'T80' || t.rule === 'T97') return () => openRecord({ section: 'rps', id: rest, tab: 'commission' });
+    if (t.rule === 'T81') return () => (setSetupStart({ tab: 'terms', open: rest, key: Date.now() }), go('setup'));
+    if (t.rule === 'T96') return () => (setSetupStart({ tab: 'terms', key: Date.now() }), go('setup'));
+    return null;
+  };
   const content =
     section === 'home' ? (
       <TeamHome first={GSP_USER.first} db={db} open={openInst} me={GSP_USER.name} />
     ) : section === 'work' ? (
       // a T80 or T81 task closes once its record is saved in Setup
-      <MyWork stillOpen={(t) => (commRuleOf(t.rule) ? commOpen.has(t.id) : t.rule === 'T80' ? !comm.records.some((r) => t.id === `T80-${r.rp}`) : t.rule === 'T81' ? !comm.terms.some((x) => t.id === `T81-${x.uni}`) : t.rule === 'T84' ? !comm.confirms.some((c) => t.id === `T84-${c.app}-${c.period}`) : t.rule === 'T82' ? openExc.some((x) => t.id === `T82-${x.app}-${x.type.replace(/\W+/g, '-').toLowerCase()}`) : true)} />
+      <MyWork onOpen={openTask} stillOpen={(t) => (commRuleOf(t.rule) ? commOpen.has(t.id) : t.rule === 'T80' ? !comm.records.some((r) => t.id === `T80-${r.rp}`) : t.rule === 'T81' ? !comm.terms.some((x) => t.id === `T81-${x.uni}`) : t.rule === 'T84' ? !comm.confirms.some((c) => t.id === `T84-${c.app}-${c.period}`) : t.rule === 'T82' ? openExc.some((x) => t.id === `T82-${x.app}-${x.type.replace(/\W+/g, '-').toLowerCase()}`) : true)} />
     ) : section === 'lines' ? (
-      <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
+      <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'setup' ? (
       <Setup me={GSP_USER.name} say={say} start={setupStart} apps={apps} students={students} openRp={(id) => openRecord({ section: 'rps', id, tab: 'commission' })} />
     ) : section === 'inbox' ? (

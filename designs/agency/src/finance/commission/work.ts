@@ -16,6 +16,9 @@ export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T8
 export type CommRuleKey = keyof typeof COMM_RULES;
 export const commRuleOf = (code: string) => (Object.keys(COMM_RULES) as CommRuleKey[]).find((k) => COMM_RULES[k] === code);
 
+/** 1 Dec: the line statuses each rule's task opens Commission lines on (none: To do's worklists, for exceptions and RP invoices to check). */
+export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER] };
+
 export type CommHit = { key: string; since: number; ref: string; about: string; keep: string; vars: Record<string, string> };
 
 const at0 = (iso: string) => new Date(`${(iso || '').slice(0, 10) || '2026-01-01'}T09:30`).getTime();

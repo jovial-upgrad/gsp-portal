@@ -10,6 +10,7 @@ import { todayIso } from '../../institution/data/records';
 import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
+import { CommOverview, type LinesStart } from './Overview';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, useCommNav, type SetupTab } from './parts';
 import { addDays, setOff, sumBy, totalsText, type Tx } from './engine';
 import { blankView, csvRows, filterLines, viewText, type LineView } from './lines';
@@ -43,7 +44,7 @@ type Who = { name: string; email: string; role: string; region: string };
  * **Students to confirm** (D19; no button to close a tier period, Jovial 16 Nov); (no lump sums: Jovial, 13 Nov, a university's one-off payment is a Record payment on its lines or goes in Xero);
  * and GSP's invoice recorded here with the number Finance types; the monthly Export for Xero takes it to Xero (R202).
  */
-export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string }) {
+export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, start }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string; /** 1 Dec: opened from a My work task, on its lines. */ start?: LinesStart }) {
   const s = useComm();
   const res0 = useLines(apps, students);
   // Suman, 18 Nov: an application's Commission tab works its lines with the same menus (one application's lines)
@@ -92,6 +93,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
   const [page0, setPage] = useState<'todo' | 'lines' | 'unlocks'>('todo');
   const page = onlyApp ? 'lines' : page0;
   const nav = useCommNav();
+  // 1 Dec: a My work task opens its lines (All lines, filtered) or To do's worklist
+  useEffect(() => {
+    if (!start) return;
+    setTile('');
+    if (start.todo) return setPage('todo');
+    setV({ ...blankView(start.side), who: start.who, statuses: start.statuses });
+    setPage('lines');
+  }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ask, dialog } = useAsk();
   const set = (p: Partial<LineView>) => setV((x) => ({ ...x, ...p }));
   const side = v.side;
@@ -273,6 +282,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp }:
 
       {page === 'todo' && (
         <>
+      <CommOverview res={res} toCheck={toCheck.length} onOpen={(sd, st) => (setTile(''), setV({ ...blankView(sd), statuses: st }), setPage('lines'))} />
       <Tiles label="To do" value={tile} onPick={pickTile} items={(Object.keys(TILE) as TileKey[]).map((k) => ({ key: k, n: TILE[k].n, label: TILE[k].label, tone: TILE[k].n ? TILE[k].tone : 'grey' }))} />
 
 

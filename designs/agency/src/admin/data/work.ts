@@ -134,7 +134,7 @@ export const RULE_SHARINGS = Object.keys(RULE_SHARING) as RuleSharing[];
 export const RULE_CATS = ['Applications', 'RPs', 'Institution partners, universities, courses', 'Email', 'Commission'] as const;
 export type RuleCat = (typeof RULE_CATS)[number];
 /** The record a rule's task is about. */
-export type RecordType = 'Application' | 'RP' | 'Institution partner' | 'University' | 'Course' | 'Email';
+export type RecordType = 'Application' | 'RP' | 'Institution partner' | 'University' | 'Course' | 'Email' | 'Notice';
 
 /**
  * A task rule (9 Nov: the only task rules; commission rules come separately). **When**, the **task** and **closes**
@@ -219,4 +219,8 @@ export const sampleRules = (): TaskRule[] => [
   r('T93', 'Email', 'Email', 'Commission mail', 'A new mail thread comes into the GSP Commission mailbox', 'Answer a mail: {subject}', 'q-comm-mail', d(1), 'pool', 'Done: the person marks it done'),
   r('T94', 'Email', 'Email', 'Commission reply', 'A new mail arrives on a thread someone at GSP answered', 'Reply to {sender}: {subject}', 'q-comm-mail', d(1), 'owner', 'Done: the person marks it done'),
   r('T95', 'Commission', 'Institution partner', 'Escalated invoice', 'Finance marks an invoice Escalate (Receivables ageing › Follow up)', 'Escalated: {IP} invoice {invoice}', 'q-comm-ip', d(2), 'leader', 'The lead clears the escalation, or the invoice is paid'),
+  // 1 Dec (Jovial with the commissions team): everything commission-related comes to My work, renewals and notices too
+  r('T96', 'Commission', 'Institution partner', 'Contract ends', '{days} days before the agreement of an IP whose universities have commission terms ends', 'Renew commission terms for {IP} (agreement ends {date})', 'q-comm-ip', d(5), 'keeper', 'A new agreement is uploaded for the IP', { param: { label: 'Days before the agreement ends', n: 60 } }),
+  r('T97', 'Commission', 'RP', 'Agreement changed or ends', 'RP Ops accepted a new agreement after the RP’s commission record was saved, or the record’s last day is within {days} days', 'Update {RP}’s commission record ({why})', 'q-comm-rp', d(3), 'keeper', 'The RP’s commission record is saved again', { param: { label: 'Days before the record’s last day', n: 30 } }),
+  r('T98', 'Commission', 'Notice', 'Notice to issue', 'Finance created a notice and it isn’t issued to RPs yet (and hasn’t ended)', 'Issue the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'The notice is issued, or it ends'),
 ];
