@@ -58,8 +58,6 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
             ['Retrospective', ag.retro ? (ag.retroTop ? 'Yes, once the top band is reached' : 'Yes') : 'No'],
             ...(rec.abn ? ([['GST', `Registered, ABN ${rec.abn}`]] as [string, string][]) : []),
             ...(rec.ownFlat != null ? ([['Own flat share', `${pct(rec.ownFlat)} of GSP’s commission, instead of the agreement’s`]] as [string, string][]) : []),
-            ['Additional commission passed on', ag.addl === null ? 'The same as the share' : pct(ag.addl)],
-            ['Bonus', ag.bonuses.length ? ag.bonuses.map((b) => `${b.desc}: ${b.currency ? `${b.currency} ` : ''}${b.amount.toLocaleString('en-GB')}${b.currency ? '' : ' in the university’s currency'}, ${b.when === 'Every enrolment' ? 'on every enrolment' : `on enrolment ${b.nth}, counted per ${ag.countedPer.toLowerCase()}`}`).join('; ') : 'None', 'wide'],
             ['Pay within', `${ag.payDays} days of GSP receiving the accepted invoice`],
             ['Can claim for', `${ag.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${ag.claimMonths == null ? ' (Settings)' : ''}`],
             ['Agreement document', <DocLine key="d" file={ag.doc} label={ag.name} />, 'wide'],

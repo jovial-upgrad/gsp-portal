@@ -37,7 +37,7 @@
  },
  {
   "ids": "CM-018",
-  "name": "held lines stay held when their date passes (5)",
+  "name": "held lines stay held when their date passes (4)",
   "pass": true,
   "more": ""
  },
@@ -103,7 +103,7 @@
  },
  {
   "ids": "CM-060",
-  "name": "RP bonus lines Ready to request (4) all have a paid first university line",
+  "name": "RP bonus lines Ready to request (3) all have a paid first university line",
   "pass": true,
   "more": ""
  },
@@ -187,7 +187,7 @@
  },
  {
   "ids": "CM-102",
-  "name": "Request invoice: 34 lines Invoice requested",
+  "name": "Request invoice: 33 lines Invoice requested",
   "pass": true,
   "more": ""
  },

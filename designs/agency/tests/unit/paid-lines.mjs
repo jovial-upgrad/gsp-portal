@@ -197,8 +197,8 @@ try {
     const uniBonus = r.txs.filter((t) => t.side === 'uni' && t.type === 'Bonus');
     ok('G25: the seed has a university bonus to GSP', uniBonus.length > 0);
     ok('G25: no RP line matches a university bonus', !r.txs.some((t) => t.side === 'rp' && uniBonus.some((b) => b.id === t.matches)));
-    const vn = r.txs.filter((t) => t.side === 'rp' && t.rp === 'rp-saigon' && t.key.includes('|rp|ab:ab-vn-each'));
-    ok('G25: the Vietnam agreement’s own bonus is on every Saigon Bridge enrolment', vn.length === r.apps.filter((a) => a.rp === 'rp-saigon').length && vn.length > 0);
+    // 1 Dec (Finance): an agreement has no bonus of its own any more; notices cover bonuses
+    ok('1 Dec: no agreement bonus lines', !r.txs.some((t) => t.key.includes('|rp|ab:')));
   }
 } finally {
   await vite.close();
