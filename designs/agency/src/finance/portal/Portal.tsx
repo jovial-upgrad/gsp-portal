@@ -10,9 +10,11 @@ import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { EDIT, HIDE, NAV, SHOW, TABS, type NavItem, type Section } from './model';
 import { MyWork } from '../work/MyWork';
-import { COMM_RULES, TASK_STATUSES, commHits, commRuleOf } from '../commission/work';
+import { TASK_STATUSES, commHits, commRuleOf } from '../commission/work';
 import type { LinesStart } from '../commission/Overview';
-import type { IwTask } from '../work/data';
+import { liveIwTasks, type IwTask } from '../work/data';
+import { panelFor } from '../work/panels';
+import { CommOverview } from '../commission/Overview';
 import type { TaskLink } from '../work/data';
 import { samplePerms } from '../../admin/data/config';
 /** 17 Nov: Finance edits commission Key details when GSP · Admin's permissions give Commissions & Finance View and Edit on them. */
@@ -58,7 +60,7 @@ import { Setup, type SetupStart } from '../commission/Setup';
 import { Lines } from '../commission/Lines';
 import { CommNavProvider, type CommNav } from '../commission/parts';
 import { commNotes } from '../commission/engine';
-import { commWork, ctxUnis, rpName as commRpName, useComm, useLines, whoIs } from '../commission/store';
+import { ctxUnis, rpName as commRpName, useComm, useLines, whoIs } from '../commission/store';
 import type { Note } from '../../data/inbox';
 import '../../screens/signup/signup.css';
 import '../../screens/portal/portal.css';
@@ -151,10 +153,6 @@ export function Portal({
   const comm = useComm();
   const lines = useLines(apps, students);
   // N17: an RP sent an invoice, to the Finance queue's members (bell)
-  // T82 tasks stay open while their exception still holds
-  const openExc = useMemo(() => commWork(comm).exceptions, [comm]);
-  // 17 Nov: a commission task (T86–T92) stays open while its rule's condition still holds on the lines as they are now
-  const commOpen = useMemo(() => new Set(Object.values(COMM_RULES).flatMap((code) => commHits(code, comm, apps, students).map((h) => `${code}-${h.key}`))), [comm, apps, students]);
   const commExtra = useMemo<Note[]>(() => commNotes(comm, lines, commRpName, undefined, ctxUnis()).filter((n) => n.to === 'finance').map((n) => ({ id: n.id, kind: 'system', title: n.title, text: n.text, at: n.at, read: n.at < Date.now() - 2 * 86_400_000 })), [comm, lines]);
 
   // the bell and the megaphone, as in every role
@@ -338,6 +336,22 @@ export function Portal({
     });
     return m;
   }, [apps, db.courses]);
+  // Jovial with the commissions team, 2 Dec: My work's tasks come from the rules over the page's own records, live
+  const liveTasks = useMemo(() => liveIwTasks(apps, students, comm), [apps, students, comm]);
+  const panelCtx = {
+    comm,
+    apps,
+    students,
+    res: lines,
+    who: whoIs(GSP_USER.name, GSP_USER.email),
+    say,
+    openLines: (side: 'uni' | 'rp', who: string[], statuses: string[]) => (setLinesStart({ side, who, statuses, key: Date.now() }), go('lines')),
+    openApp: (id: string, tab?: 'chat' | 'commission') => jumpTo({ section: 'applications', app: { open: id, tab } }),
+    openUniIp: (uni: string) => {
+      const ip = ctxUnis().find((u) => u.id === uni)?.ip;
+      if (ip) openInst({ section: 'ips', id: ip });
+    },
+  };
   // 1 Dec (Jovial with the commissions team): each commission task opens the lines or the record it's about
   const openTask = (t: IwTask): (() => void) | null => {
     const k = commRuleOf(t.rule);
@@ -348,7 +362,9 @@ export function Portal({
       const id = rest.join(':');
       const who = kind === 'rp' ? [id] : id.startsWith('uni:') ? [id.slice(4)] : ctxUnis().filter((u) => u.ip === id).map((u) => u.id);
       const statuses = TASK_STATUSES[k];
-      return () => (setLinesStart({ side: kind === 'rp' ? 'rp' : 'uni', who, statuses: statuses ? [...statuses] : [], todo: !statuses, key: Date.now() }), go('lines'));
+      // work with no stage of its own (setup to fix, invoices to check…) is done in the task's panel
+      if (!statuses) return null;
+      return () => (setLinesStart({ side: kind === 'rp' ? 'rp' : 'uni', who, statuses: [...statuses], key: Date.now() }), go('lines'));
     }
     const rest = t.id.slice(t.rule.length + 1);
     if (t.rule === 'T80' || t.rule === 'T97') return () => openRecord({ section: 'rps', id: rest, tab: 'commission' });
@@ -361,7 +377,13 @@ export function Portal({
       <TeamHome first={GSP_USER.first} db={db} open={openInst} me={GSP_USER.name} />
     ) : section === 'work' ? (
       // a T80 or T81 task closes once its record is saved in Setup
-      <MyWork onOpen={openTask} onOpenLink={openLink} stillOpen={(t) => (commRuleOf(t.rule) ? commOpen.has(t.id) : t.rule === 'T80' ? !comm.records.some((r) => t.id === `T80-${r.rp}`) : t.rule === 'T81' ? !comm.terms.some((x) => t.id === `T81-${x.uni}`) : t.rule === 'T99' ? !comm.terms.some((x) => t.id === `T99-${x.uni}` && x.gst != null) : t.rule === 'T84' ? !comm.confirms.some((c) => t.id === `T84-${c.app}-${c.period}`) : t.rule === 'T82' ? openExc.some((x) => t.id === `T82-${x.app}-${x.type.replace(/\W+/g, '-').toLowerCase()}`) : true)} />
+      <MyWork
+        tasks={liveTasks}
+        top={<CommOverview res={lines} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={(sd, st) => (setLinesStart({ side: sd, who: [], statuses: st, key: Date.now() }), go('lines'))} />}
+        panelOf={(t) => panelFor(t, panelCtx)}
+        onOpen={openTask}
+        onOpenLink={openLink}
+      />
     ) : section === 'lines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'setup' ? (

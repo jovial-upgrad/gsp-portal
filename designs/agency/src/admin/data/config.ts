@@ -314,7 +314,8 @@ export const sampleQueues = (users: User[]): Queue[] => {
     q('q-finance', 'Finance', 'Suman Verma', ['Rhythm Jain', 'Joana Cabrera', 'Arcelin Landayan', 'Lav Likhi', 'Pallavi Thakur', 'Nandini Sharma'], 'fewest'),
     // 17 Nov (Jovial, after the Finance demo): commission work in queues, Fewest open, one person keeping each IP or RP
     // 18 Nov (Lav's answers, R159): Suman leads all three; Commissions: Mail (R157) leaves each mail for a member to take
-    q('q-comm-ip', 'Commissions: IP lines', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna'], 'fewest'),
+    // 2 Dec (F45): the commission queues are pools anyone in them picks from; Rhythm works both sides, as she did on Commission lines › To do
+    q('q-comm-ip', 'Commissions: IP lines', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna', 'Rhythm Jain'], 'fewest'),
     q('q-comm-rp', 'Commissions: RP lines', 'Suman Verma', ['Monika Shukla', 'Rhythm Jain'], 'fewest'),
     q('q-comm-mail', 'Commissions: Mail', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna', 'Monika Shukla', 'Rhythm Jain'], 'pool'),
     q('q-admin', 'Admin', 'Jovial Lejo', [], 'fewest'),

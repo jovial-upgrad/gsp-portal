@@ -38,17 +38,28 @@ const openApp = async (p, nav, id) => {
   /* ---------- GSP · Finance ---------- */
   {
     const { ctx, p, errs, nav, main } = await role(b, 'gsp-finance');
+    // 2 Dec (F44, F47): Commission lines' To do moved to My work: the stages on top, setup problems as tasks
+    await nav('My work').click();
+    await wait(1200);
+    let t = await main();
+    for (let i = 0; i < 20; i++) {
+      const nx = p.getByRole('button', { name: 'Next page' }).first();
+      if (!(await nx.count()) || (await nx.isDisabled())) break;
+      await nx.click(); await wait(300); t += await main();
+    }
+    for (const k of ['Ready to invoice', 'Overdue or part paid', 'RP invoices to approve', 'RP payments due']) ok(t.includes(k), `Finance › My work: the ${k} stage`);
+    ok(/commission setup: contract ended/.test(t) && /commission setup: rate missing/.test(t), 'My work: setup problems are tasks, Contract ended and Rate missing (held)');
     await nav('Commission lines').click();
     await wait(1200);
-    const t = await main();
-    for (const k of ['Ready to invoice', 'Overdue', 'Part paid', 'Invoices to check', 'Approved to pay']) ok(t.includes(k), `Finance › Commission lines: the ${k} tile`);
-    ok(/Exceptions/.test(t) && t.includes('Contract ended') && t.includes('Rate missing'), 'Commission lines: Exceptions lists Contract ended and Rate missing (held)');
-    ok(!t.includes('Tier periods to close') && !(await p.getByRole('button', { name: /^Close period/ }).count()), 'Commission lines: no tier periods to close (Jovial, 16 Nov)');
+    const cl = await main();
+    ok(!cl.includes('Tier periods to close') && !(await p.getByRole('button', { name: /^Close period/ }).count()), 'Commission lines: no tier periods to close (Jovial, 16 Nov)');
     // 17 Nov (after the Finance demo): no continuity check, so no To confirm tile or Students to confirm
-    ok(!t.includes('To confirm') && !t.includes('Students to confirm'), 'Commission lines: no Students to confirm (17 Nov)');
-    await p.locator('main .itile', { hasText: 'Ready to invoice' }).first().click();
-    await wait(600);
-    ok((await p.locator('main tbody tr').count()) > 0, 'The Ready to invoice tile filters the lines');
+    ok(!cl.includes('To confirm') && !cl.includes('Students to confirm'), 'Commission lines: no Students to confirm (17 Nov)');
+    await nav('My work').click();
+    await wait(1200);
+    await p.locator('main .cov .itile', { hasText: 'Ready to invoice' }).first().click();
+    await wait(1000);
+    ok((await p.locator('main tbody tr').count()) > 0, 'The Ready to invoice stage opens its lines');
     // Jovial, 13 Nov: no lump sums (a one-off payment is a Record payment on its lines, or goes in Xero)
     ok((await p.getByRole('button', { name: 'Record lump sum' }).count()) === 0, 'No Record lump sum');
     await p.locator('#clines-type').click().catch(() => {});

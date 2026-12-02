@@ -10,7 +10,7 @@ import { DAY_HOURS, REGIONAL, REGION_ADMISSIONS, sampleCalendars, sampleRules, s
 import { STATUS, courseOf, intakeStart, sampleApplications, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
 import { intakeState } from '../../data/courses';
-import { mailsFor, categoryOf, type BoxMail } from '../../data/mailbox';
+import { mailsFor, type BoxMail } from '../../data/mailbox';
 import { sampleDb } from '../../institution/data/store';
 import { agreementOf, checkedAt, isClosed, type InstitutionPartner, type RecruitmentPartner } from '../../institution/data/records';
 import type { CourseRec, UniRec } from '../../institution/data/catalogue';
@@ -47,6 +47,9 @@ export type WorkTask = {
   note?: string;
   /** The record it's about, to open from the task (Finance, 1 Dec): an application, university, partner or RP. */
   link?: TaskLink;
+  /** 2 Dec: the rule's name and what closes it, for the task's panel. */
+  ruleName?: string;
+  closes?: string;
 };
 /** What a task opens (Finance, 1 Dec: "we need the link to the particular application or transaction from the case"). */
 export type TaskLink = { kind: 'application' | 'university' | 'ip' | 'rp' | 'course'; id: string; label: string };
@@ -212,8 +215,30 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T90':
     case 'T91':
     case 'T92':
+    case 'T103':
+    case 'T105':
       // 17 Nov: commission work, from the lines as the engine works them out (finance/commission/work.ts)
-      return commRuleOf(rule.code) ? commHits(rule.code, rec.comm, rec.apps, rec.students).map((h) => ({ ...h, region: 'Global' })) : [];
+      return commRuleOf(rule.code) ? commHits(rule.code, rec.comm, rec.apps, rec.students, undefined, rule.param?.n).map((h) => ({ ...h, region: 'Global' })) : [];
+    case 'T102':
+      // Jovial with the commissions team, 2 Dec: at Student enrolled, one task per application to check its lines (from
+      // the day commissions went live)
+      return rec.apps
+        .filter((a) => a.status === 'enrolled' && a.since >= liveOf(rec))
+        .map((a) => {
+          const uni = courseOf(a).uni.name;
+          return { key: a.id, since: a.since, region: 'Global', ref: a.id, about: uni, vars: { student: student(a), app: a.id, university: uni }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } };
+        });
+    case 'T104': {
+      // 2 Dec: a university's message in an application's chat that names any of the rule's words (from when commissions went live)
+      const words = (rule.words ?? []).map((w) => w.toLowerCase());
+      if (!words.length) return [];
+      return rec.apps.flatMap((a): Hit[] => {
+        const uni = courseOf(a).uni.name;
+        return a.chat
+          .filter((m) => m.from === 'uni' && m.at >= liveOf(rec) && words.some((w) => m.text.toLowerCase().includes(w)))
+          .map((m) => ({ key: `${a.id}-${m.id}`, since: m.at, region: 'Global', ref: a.id, about: uni, vars: { university: uni, student: student(a) }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } }));
+      });
+    }
     case 'T96': {
       // 1 Dec: an IP's agreement ends within the rule's days, and some of its universities have commission terms
       const withTerms = new Set(rec.comm.terms.map((x) => x.uni));
@@ -279,8 +304,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           const ip = u ? ipOf(u) : undefined;
           return { key: f.invoice, since: f.at, region: 'Global', ref: f.invoice, about: ip?.name ?? u?.name ?? '', vars: { IP: ip?.name ?? u?.name ?? '', invoice: f.invoice } };
         });
-    case 'T27':
-      return rec.mails.filter((m) => m.folder === 'inbox' && categoryOf(m) === 'unlinked').map((m) => ({ key: m.id, since: m.at, region: 'Global', ref: m.subject, about: m.from.name, vars: {} }));
+    // 2 Dec (Jovial, Q14): emails never make tasks, so an unlinked mail (T27) stays in the Inbox, with no task
     default:
       return [];
   }
@@ -374,6 +398,8 @@ export function runRules(rules: TaskRule[], rec: WorkRecords, queues: Queue[], r
         sla: spanHours(rule.sla),
         canComplete: rule.done,
         link: linkOf(rule.record, hit),
+        ruleName: rule.name,
+        closes: rule.closes,
       });
     }
   }
@@ -402,6 +428,15 @@ export const tasksFor = (apps: Application[]) => {
   RUNS.set(apps, out);
   return out;
 };
+
+/**
+ * Jovial with the commissions team, 2 Dec: Finance's My work reads the page's own records (its applications and the
+ * commission store as Finance works it), so a task appears or closes the moment its rule's condition changes.
+ */
+export function liveWork(apps: Application[], students: Student[], comm: CommState, now = Date.now()): WorkTask[] {
+  const b = base();
+  return runRules(sampleRules(), { ...b.rec, apps, students, comm }, b.queues, b.regions, b.users, b.cals, now);
+}
 
 /**
  * Who an application is allocated to at GSP (Jovial, 19 Nov): the queue its open tasks are in and who has them. With no
