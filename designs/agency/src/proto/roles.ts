@@ -9,7 +9,7 @@
  * nothing to change but Course search (see proto/viewOnly.tsx). GSP · Finance (6 Nov, src/finance) is GSP · Institution's
  * pages with RP Ops' partners: Inbox, My work, Students and Course search to use, commission to change, the rest to look at.
  */
-export type Role = 'rp-admin' | 'rp-admin-backup' | 'rp-branch' | 'rp-counsellor' | 'gsp-team' | 'institution-partner' | 'gsp-admin' | 'rp-ops' | 'gsp-view' | 'gsp-finance' | 'gsp-globalops' | 'gsp-recruitment' | 'gsp-instops';
+export type Role = 'rp-admin' | 'rp-admin-backup' | 'rp-branch' | 'rp-counsellor' | 'gsp-team' | 'institution-partner' | 'gsp-admin' | 'rp-ops' | 'gsp-view' | 'gsp-finance' | 'gsp-globalops' | 'gsp-recruitment' | 'gsp-instops' | 'master-partner';
 
 /** 4 Nov: GSP Team shows as "GSP · Admissions" and RP Ops as "GSP · RP Ops" in the prototype; the keys stay. */
 export const ROLES: { key: Role; label: string; note: string }[] = [
@@ -27,6 +27,8 @@ export const ROLES: { key: Role; label: string; note: string }[] = [
   { key: 'gsp-globalops', label: 'GSP · Global Ops', note: 'GSP’s Global Ops team: applications, universities and announcements; partners to look at.' },
   { key: 'gsp-recruitment', label: 'GSP · Recruitment', note: 'GSP’s Recruitment team: recruitment partners, branches and teams; applications to look at, with their chat.' },
   { key: 'gsp-instops', label: 'GSP · Institution Ops', note: 'GSP’s Institution Ops team: universities, courses and announcements; institution partners to look at.' },
+  // Jovial, 2 Dec: a Master Partner's own login (its RPs and its commission)
+  { key: 'master-partner', label: 'Master Partner', note: 'A Master Partner’s user: its linked RPs and its commission; no students or applications.' },
   { key: 'gsp-view', label: 'GSP · View Only', note: 'GSP · Institution’s pages to look at: only Course search can be used.' },
 ];
 
@@ -34,4 +36,4 @@ export const ROLES: { key: Role; label: string; note: string }[] = [
 export const PAIR: Role[] = ['rp-admin', 'gsp-team'];
 export const roleLabel = (r: Role) => ROLES.find((x) => x.key === r)!.label;
 
-export const roleOf = (v: string | null): Role => (v === 'gsp-team' || v === 'institution-partner' || v === 'gsp-admin' || v === 'rp-ops' || v === 'gsp-view' || v === 'gsp-finance' || v === 'gsp-globalops' || v === 'gsp-recruitment' || v === 'gsp-instops' || v === 'rp-admin-backup' || v === 'rp-branch' || v === 'rp-counsellor' ? v : 'rp-admin');
+export const roleOf = (v: string | null): Role => (v === 'gsp-team' || v === 'institution-partner' || v === 'gsp-admin' || v === 'rp-ops' || v === 'gsp-view' || v === 'gsp-finance' || v === 'gsp-globalops' || v === 'gsp-recruitment' || v === 'gsp-instops' || v === 'rp-admin-backup' || v === 'rp-branch' || v === 'rp-counsellor' || v === 'master-partner' ? v : 'rp-admin');

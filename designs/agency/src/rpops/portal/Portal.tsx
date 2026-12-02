@@ -207,7 +207,8 @@ export function Portal({
   // Jovial, 13 Nov: RP Ops sees no commission details, not even to look at (an RP's, a Master Partner's, an
   // institution partner's or a university's); what an RP is shown is Finance's alone
   const HIDE: Feature[] = ['courses.commission', 'app.mail', 'app.submission', 'app.base-commission', 'uni.commission', 'ip.commission', 'mp.commission'];
-  const SHOW: Feature[] = [];
+  // Jovial, 2 Dec: RP Ops adds a Master Partner's users
+  const SHOW: Feature[] = ['mp.users.add'];
   /** Link an RP to a Master Partner, or unlink it (null): the RP's Logs and both Master Partners' Logs say so. */
   const link = (rpId: string, mpId: string | null) => {
     const r = rps.find((x) => x.id === rpId);

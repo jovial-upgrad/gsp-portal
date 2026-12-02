@@ -465,7 +465,7 @@ export function Portal({
           transition={{ duration: 0.22, ease }}
         >
           {/* 6 Nov (Nesil): GSP · Admin marks a student's primary application */}
-          <AccessProvider show={['app.primary', 'app.commission']}>{content}</AccessProvider>
+          <AccessProvider show={['app.primary', 'app.commission', 'mp.users.add']}>{content}</AccessProvider>
         </motion.div>
       </AnimatePresence>
       <Toast msg={msg} />

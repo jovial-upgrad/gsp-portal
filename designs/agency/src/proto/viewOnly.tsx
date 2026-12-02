@@ -49,6 +49,8 @@ export type Feature =
   | 'rp.team'
   | 'rp.commission-email'
   | 'mp.documents'
+  // Jovial, 2 Dec: only the GSP team's RP Ops and GSP · Admin add a Master Partner's users
+  | 'mp.users.add'
   | 'mp.commission'
   | 'ip.commission'
   | 'uni.qs-update'
