@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useViewOnly } from '../../proto/viewOnly';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -10,8 +10,9 @@ import { Field } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { Pager, usePaged } from '../../admin/config/parts';
-import { QUEUES, STANDING, TEAM, TEAM_OF, dueDate, editTask, onTaskEdits, sampleIwTasks, standingOf, taskEdits, whShort, whText, type IwTask, type Standing } from './data';
+import { QUEUES, STANDING, TEAM, TEAM_OF, leadsQueue, slaLine, editTask, onTaskEdits, sampleIwTasks, standingOf, taskEdits, whShort, type IwTask, type Standing } from './data';
 import { GSP_USER } from '../../institution/user';
+import type { WorkStart } from './Home';
 import '../../institution/work/work.css';
 import './mywork.css';
 
@@ -20,13 +21,6 @@ type View = 'open' | 'free' | 'mine' | 'done';
 
 const Pill = ({ s }: { s: Standing }) => <span className={`iw-pill iw-pill--${s}`}>{STANDING[s]}</span>;
 
-/** The line under a task's SLA pill. */
-const slaLine = (t: IwTask) => {
-  const left = t.sla - t.waited;
-  if (t.done) return left < 0 ? `Done ${whText(left)} late` : 'Done in time';
-  if (left < 0) return `Late by ${whText(left)}`;
-  return left < 9 ? `Due in ${whText(left)}` : `Due ${dueDate(left)}`;
-};
 
 /** A narrow window (a phone): tasks as cards, not a table. */
 function useNarrow(q = '(max-width: 760px)') {
@@ -57,6 +51,7 @@ export function MyWork({
   stillOpen = () => true,
   onOpen,
   onOpenLink,
+  start,
 }: {
   /** The tasks the rules make now (2 Dec: live from the page's records); none: the seeded run. */
   tasks?: IwTask[];
@@ -69,6 +64,8 @@ export function MyWork({
   onOpen?: (t: IwTask) => (() => void) | null;
   /** Finance, 1 Dec: open the record a task is about. */
   onOpenLink?: (l: NonNullable<IwTask['link']>) => void;
+  /** QA round 3 (S13): Home opens My work on a queue, a view, an SLA status or one task's panel. */
+  start?: WorkStart;
 } = {}) {
   const viewOnly = useViewOnly();
   const narrow = useNarrow();
@@ -86,12 +83,22 @@ export function MyWork({
   /** The queues I'm in (the leader or a member), and whether I can take a task from one. */
   const inQueue = (q: string) => !!TEAM_OF[q] && (TEAM_OF[q].leader === ME || TEAM_OF[q].team.includes(ME));
   const myQueues = QUEUES.filter(inQueue);
-  const [queue, setQueue] = useState<string>('');
-  const [view, setView] = useState<View>('open');
+  const [queue, setQueue] = useState<string>(() => (start?.queue && QUEUES.includes(start.queue) ? start.queue : ''));
+  const [view, setView] = useState<View>(start?.view ?? 'open');
   const [rules, setRules] = useState<string[]>([]);
-  const [sts, setSts] = useState<string[]>([]);
+  const [sts, setSts] = useState<string[]>(start?.standing ? [STANDING[start.standing]] : []);
   const [assigning, setAssigning] = useState<IwTask[] | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(start?.open ?? null);
+  const seen = useRef(start?.key);
+  useEffect(() => {
+    if (!start || start.key === seen.current) return;
+    seen.current = start.key;
+    setQueue(start.queue && QUEUES.includes(start.queue) ? start.queue : '');
+    setView(start.view ?? 'open');
+    setRules([]);
+    setSts(start.standing ? [STANDING[start.standing]] : []);
+    setOpenId(start.open ?? null);
+  }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const inScope = all.filter((t) => (queue ? t.queue === queue : !myQueues.length || myQueues.includes(t.queue)));
   const open = inScope.filter((t) => !t.done);
   const free = open.filter((t) => !t.assignee);
@@ -99,7 +106,8 @@ export function MyWork({
   const late = open.filter((t) => standingOf(t) === 'late');
   const ruleLabel = (t: IwTask) => t.ruleName ?? t.rule;
   const ruleOptions = [...new Set(inScope.map(ruleLabel))].sort();
-  const left = (t: IwTask) => t.sla - t.waited;
+  /** Soonest due first (a breached task is past due). */
+  const left = (t: IwTask) => t.due;
   const byView = view === 'free' ? free : view === 'mine' ? mine : view === 'done' ? inScope.filter((t) => t.done) : open;
   const list = byView
     .filter((t) => !rules.length || rules.includes(ruleLabel(t)))
@@ -124,7 +132,8 @@ export function MyWork({
   /** A task's title: its panel where it has one, else the page it's about. */
   const openTask = (t: IwTask) => (panelOf?.(t) ? () => setOpenId(t.id) : (onOpen?.(t) ?? null));
   const menuOf = (t: IwTask) => [
-    ...(!t.done && !viewOnly ? [{ id: `as-${t.id}`, label: t.assignee ? 'Reassign' : 'Assign to someone', icon: 'user' as const, onPick: () => setAssigning([t]) }] : []),
+    // QA round 3 (S7): the queue's lead assigns; everyone else picks up (the row's Pick up)
+    ...(!t.done && !viewOnly && leadsQueue(t.queue, ME) ? [{ id: `as-${t.id}`, label: t.assignee ? 'Reassign' : 'Assign to someone', icon: 'user' as const, onPick: () => setAssigning([t]) }] : []),
     ...(!t.done && !viewOnly && t.assignee === ME ? [{ id: `dn-${t.id}`, label: 'Mark as completed', icon: 'check' as const, onPick: () => completer.start(t) }] : []),
     ...(t.link && onOpenLink ? [{ id: `rec-${t.id}`, label: `Open ${t.link.kind === 'ip' ? 'the institution partner' : t.link.kind === 'rp' ? 'the RP' : `the ${t.link.kind}`}`, icon: 'external' as const, onPick: () => onOpenLink(t.link!) }] : []),
   ];
@@ -257,7 +266,9 @@ export function MyWork({
                     <th scope="col">Task</th>
                     <th scope="col">About</th>
                     <th scope="col">Assigned to</th>
-                    <th scope="col">Waiting</th>
+                    <th scope="col">
+                      Waiting<span className="th-unit">working time</span>
+                    </th>
                     <th scope="col">SLA</th>
                     <th scope="col">
                       <span className="vh">More</span>

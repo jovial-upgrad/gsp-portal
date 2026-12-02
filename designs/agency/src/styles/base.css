@@ -40,6 +40,8 @@ img, svg { display: block; max-width: 100%; }
 }
 
 .num { font-variant-numeric: tabular-nums; }
+/* a table header's unit, under its name (My work's Waiting: working time) */
+.th-unit { display: block; font-size: var(--t-caption); font-weight: 400; color: var(--text-3); white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .vh {
   position: absolute !important;
   width: 1px; height: 1px;

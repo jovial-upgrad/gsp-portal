@@ -16,6 +16,39 @@ import { addDays, sumBy, totalsText, type Result, type Tx } from './engine';
 import { debitNote, type InvoiceDoc } from './invoice';
 import { acceptRpInvoice, ctxRps, recordRepayment, rpName, sendBackRpInvoice, sendDebitNote, useComm } from './store';
 import { EXCEPTIONS, TO_RECOVER, dayText, money, roundMoney, type Exc } from './model';
+import { lineHref, setLineLink } from './lineLink';
+
+/**
+ * A line's ID as a link to its window (QA round 3, S9): `#line/<ID>`, the address every line has. Clicking it opens
+ * Commission lines with that line's window on top; a new tab or a copied link opens the same.
+ */
+export function LineIdLink({ id }: { id: string }) {
+  return (
+    <a
+      className="num wl-line"
+      href={typeof window === 'undefined' ? `#line/${id}` : lineHref(id)}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        setLineLink(id);
+      }}
+    >
+      {id}
+      <span className="vh"> (open the line)</span>
+    </a>
+  );
+}
+/** Several line IDs, each a link, comma separated. */
+export const LineIdLinks = ({ ids }: { ids: string[] }) => (
+  <>
+    {ids.map((id, i) => (
+      <span key={id}>
+        {i > 0 && ', '}
+        <LineIdLink id={id} />
+      </span>
+    ))}
+  </>
+);
 
 type Who = { name: string };
 const fixIn = (type: string): SetupTab | null => (EXCEPTIONS.find((x) => x.type === type)?.fix as SetupTab | undefined) ?? null;
@@ -81,7 +114,7 @@ export function InvoicesToCheck({ res, rp, who, say, onOpenApp, canOpenApp }: { 
                 <span className="cinv__t">
                   <span className="iw-strong">{i.file.name}</span>
                   <span className="iw-sub">
-                    {rpName(i.rp)} · {txs.map((t) => t.id).join(', ')} · {totalsText(sumBy(txs))} · sent {dayText(new Date(i.at).toISOString())}
+                    {rpName(i.rp)} · <LineIdLinks ids={txs.map((t) => t.id)} /> · {totalsText(sumBy(txs))} · sent {dayText(new Date(i.at).toISOString())}
                   </span>
                 </span>
                 <span className="cinv__acts">
@@ -172,7 +205,14 @@ export function RecoveriesToChase({ res, rp, who, say }: { res: Result; rp?: str
                 <span className="cinv__t">
                   <span className="iw-strong">{rpName(id)}</span>
                   <span className="iw-sub">
-                    {txs.map((t) => `${t.id}${t.debitNote ? ` (debit note ${t.debitNote})` : ''}`).join(', ')} · {totalsText(left)} to recover
+                    {txs.map((t, n) => (
+                      <span key={t.id}>
+                        {n > 0 && ', '}
+                        <LineIdLink id={t.id} />
+                        {t.debitNote ? ` (debit note ${t.debitNote})` : ''}
+                      </span>
+                    ))}{' '}
+                    · {totalsText(left)} to recover
                   </span>
                 </span>
                 <span className="cinv__acts">
@@ -241,7 +281,7 @@ export function LineList({ txs, empty = 'No lines.' }: { txs: Tx[]; empty?: stri
         <li key={t.id} className="wpl__row">
           <span className="wpl__main">
             <span className="iw-strong">
-              <span className="num">{t.id}</span> · {t.type}
+              <LineIdLink id={t.id} /> · {t.type}
             </span>
             <span className="iw-sub">
               {t.side === 'uni' ? t.uniName : t.rpName} · {t.student} · {t.app}

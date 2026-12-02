@@ -8,7 +8,7 @@ import { Checkbox, Field } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { Pager, usePaged } from '../../admin/config/parts';
-import { LEADER, QUEUE, STANDING, TEAM, dueDate, sampleIwTasks, standingOf, whShort, whText, type IwTask, type Standing } from './data';
+import { LEADER, QUEUE, STANDING, TEAM, slaLine, sampleIwTasks, standingOf, whShort, type IwTask, type Standing } from './data';
 import { GSP_USER } from '../../institution/user';
 import '../../institution/work/work.css';
 
@@ -16,13 +16,6 @@ type View = 'mine' | 'team' | 'waiting';
 
 const Pill = ({ s }: { s: Standing }) => <span className={`iw-pill iw-pill--${s}`}>{STANDING[s]}</span>;
 
-/** The line under a task's SLA pill. */
-const slaLine = (t: IwTask) => {
-  const left = t.sla - t.waited;
-  if (t.done) return left < 0 ? `Done ${whText(left)} late` : 'Done in time';
-  if (left < 0) return `Late by ${whText(left)}`;
-  return left < 9 ? `Due in ${whText(left)}` : `Due ${dueDate(left)}`;
-};
 
 /**
  * My work, GSP · Global Ops (Nesil, 6 Nov): GSP · Institution's My work, this role's own copy, with the Global Ops
@@ -52,7 +45,8 @@ export function MyWork() {
   const NOONE = 'Not assigned';
   const open = tasks.filter((t) => !t.done);
   const mine = open.filter((t) => t.assignee === ME);
-  const left = (t: IwTask) => t.sla - t.waited;
+  /** Soonest due first (a breached task is past due). */
+  const left = (t: IwTask) => t.due;
   const base = view === 'mine' ? tasks.filter((t) => t.assignee === ME) : tasks;
   const list = base
     .filter((t) => (sts.length ? sts.includes(STANDING[standingOf(t)]) : !t.done))
@@ -176,7 +170,9 @@ export function MyWork() {
                     <th scope="col">Record</th>
                     <th scope="col">Queue</th>
                     <th scope="col">Assigned to</th>
-                    <th scope="col">Waiting</th>
+                    <th scope="col">
+                      Waiting<span className="th-unit">working time</span>
+                    </th>
                     <th scope="col">SLA</th>
                     {!viewOnly && (
                       <th scope="col">

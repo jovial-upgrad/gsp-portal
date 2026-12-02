@@ -7,7 +7,7 @@ import { Checkbox, Field } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { Pager, usePaged } from '../../admin/config/parts';
-import { LEADER, QUEUE, STANDING, TEAM, dueDate, sampleRwTasks, standingOf, whShort, whText, type RwTask, type Standing } from './data';
+import { LEADER, QUEUE, STANDING, TEAM, slaLine, sampleRwTasks, standingOf, whShort, type RwTask, type Standing } from './data';
 import { GSP_USER } from '../user';
 import './work.css';
 
@@ -15,13 +15,6 @@ type View = 'mine' | 'team' | 'waiting';
 
 const Pill = ({ s }: { s: Standing }) => <span className={`rw-pill rw-pill--${s}`}>{STANDING[s]}</span>;
 
-/** The line under a task's SLA pill. */
-const slaLine = (t: RwTask) => {
-  const left = t.sla - t.waited;
-  if (t.done) return left < 0 ? `Done ${whText(left)} late` : 'Done in time';
-  if (left < 0) return `Late by ${whText(left)}`;
-  return left < 9 ? `Due in ${whText(left)}` : `Due ${dueDate(left)}`;
-};
 
 /**
  * My work, GSP · RP Ops (Nesil, 5 Nov; after the reference): GSP · Admissions' My work, this role's own copy. The RP
@@ -49,7 +42,8 @@ export function MyWork() {
   const NOONE = 'Not assigned';
   const open = tasks.filter((t) => !t.done);
   const mine = open.filter((t) => t.assignee === ME);
-  const left = (t: RwTask) => t.sla - t.waited;
+  /** Soonest due first (a breached task is past due). */
+  const left = (t: RwTask) => t.due;
   const base = view === 'mine' ? tasks.filter((t) => t.assignee === ME) : tasks;
   const list = base
     .filter((t) => (sts.length ? sts.includes(STANDING[standingOf(t)]) : !t.done))
@@ -171,7 +165,9 @@ export function MyWork() {
                     <th scope="col">Record</th>
                     <th scope="col">Queue</th>
                     <th scope="col">Assigned to</th>
-                    <th scope="col">Waiting</th>
+                    <th scope="col">
+                      Waiting<span className="th-unit">working time</span>
+                    </th>
                     <th scope="col">SLA</th>
                     <th scope="col">
                       <span className="vh">Actions</span>

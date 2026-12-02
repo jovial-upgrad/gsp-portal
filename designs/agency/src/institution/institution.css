@@ -136,6 +136,12 @@
 .iacct__t { flex: 1 1 200px; display: grid; gap: 2px; }
 .iacct__name { font-size: var(--t-subtitle); font-weight: var(--fw-semi); }
 .iacct__org, .iacct__mail { font-size: var(--t-label); color: var(--text-2); }
+.iacct__qs { max-width: 620px; margin-top: var(--sp-16); display: grid; gap: var(--sp-8); }
+.iacct__qh { margin: 0; font-size: var(--t-body); font-weight: var(--fw-semi); }
+.iacct__ql { margin: 0; padding: 0; list-style: none; }
+.iacct__ql li { display: flex; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-10, 10px) 0; border-top: 1px solid var(--line); font-size: var(--t-label); }
+.iacct__ql li:first-child { border-top: 0; }
+.iacct__qr { color: var(--text-3); }
 
 /* ==========================================================================
    29 Oct (2nd round), after the PM prototype's IP team: records as pages with one row of tabs, the queue,
@@ -570,7 +576,7 @@ input[type='date'].icell { min-width: 150px; }
 .ipg__wrap { display: inline-flex; align-items: center; gap: 4px; }
 .ipg { min-width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0 var(--sp-8); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); cursor: pointer; transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
 .ipg:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
-.ipg[aria-current='page'] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.ipg[aria-current='page'], .ipg[aria-current='page']:hover:not(:disabled) { border-color: var(--primary); background: var(--primary); color: var(--on-primary); cursor: default; }
 .ipg:disabled { opacity: 0.4; cursor: not-allowed; }
 .ipg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ipg__gap { color: var(--text-3); padding: 0 2px; }

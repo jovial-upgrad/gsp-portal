@@ -20,7 +20,8 @@ import { sampleComm } from '../../finance/commission/seed';
 import { mpOver, rpsWithoutRecord, unisWithoutTerms } from '../../finance/commission/engine';
 import { sampleMps } from '../../rpops/records/masters';
 const mpNameOf = (id: string) => sampleMps().find((m) => m.id === id)?.name ?? id;
-import { commHits, commRuleOf } from '../../finance/commission/work';
+import { commHits, commLines, commRuleOf } from '../../finance/commission/work';
+import { ACTION_FROM } from '../../finance/commission/model';
 import type { CommState } from '../../finance/commission/model';
 
 export type { RecordType };
@@ -40,6 +41,10 @@ export type WorkTask = {
   assignee: string;
   waited: number;
   sla: number;
+  /** When its SLA runs out (ms): its start, plus the rule's wait and SLA in working hours on the record's calendar. */
+  due: number;
+  /** The working calendar it's timed on. */
+  cal?: string;
   /** Its rule closes on Done, so its assignee can mark it completed. */
   canComplete: boolean;
   done?: boolean;
@@ -64,19 +69,49 @@ const linkOf = (record: RecordType, hit: { key: string; keep?: string; ref: stri
 };
 export type Wait = { id: string; student: string; ref: string; uni: string; status: string; on: 'RP' | 'University'; what: string; since: number; left: number | null };
 
-/** How a task stands against its SLA: left is working hours to go (below 0: late). */
+/**
+ * How a task stands against its SLA (QA round 3, B7): from when its SLA runs out (`due`) and the time now, on the record's
+ * calendar. Breached once now is past due; Due soon when less than a working day is left; On track otherwise.
+ */
 export type Standing = 'track' | 'soon' | 'late' | 'done';
 export const STANDING: Record<Standing, string> = { track: 'On track', soon: 'Due soon', late: 'Breached', done: 'Completed' };
-export const standing = (left: number): Standing => (left < 0 ? 'late' : left <= DAY_HOURS ? 'soon' : 'track');
-export const taskStanding = (t: WorkTask): Standing => (t.done ? 'done' : standing(t.sla - t.waited));
-/** "5 working hours", "3 working days". */
+/** What the SLA reads from a task: its clock, and when it runs out. */
+export type Clocked = { sla: number; waited: number; due: number; done?: boolean; /** Its calendar's ID (else the first). */ cal?: string };
+/** Working hours left (below 0: late), from when the task's SLA runs out. */
+export const hoursLeft = (t: Clocked, now = Date.now(), cal: Calendar = calById(t.cal)) => (now >= t.due ? -workingHoursExact(t.due, now, cal) : workingHoursExact(now, t.due, cal));
+export const standing = (left: number): Standing => (left < 0 ? 'late' : left < DAY_HOURS ? 'soon' : 'track');
+export const taskStanding = (t: Clocked, now = Date.now()): Standing => (t.done ? 'done' : now >= t.due ? 'late' : standing(hoursLeft(t, now)));
+/** "5 working hours", "3 working days"; under an hour reads "less than a working hour". */
 export const whText = (wh: number) => {
   const n = Math.abs(wh);
-  if (n < DAY_HOURS) return `${n} working ${n === 1 ? 'hour' : 'hours'}`;
+  if (n < 1) return 'less than a working hour';
+  if (n < DAY_HOURS) {
+    const h = Math.floor(n);
+    return `${h} working ${h === 1 ? 'hour' : 'hours'}`;
+  }
   const d = Math.round(n / DAY_HOURS);
   return `${d} working ${d === 1 ? 'day' : 'days'}`;
 };
-export const whShort = (wh: number) => (wh < DAY_HOURS ? `${wh} wh` : `${Math.round(wh / DAY_HOURS)} wd`);
+/** The Waiting column: "5 days", "3 hours" (working time, said in the column's header). */
+export const whShort = (wh: number) => (wh < 1 ? 'Under 1 hour' : wh < DAY_HOURS ? `${Math.floor(wh)} ${Math.floor(wh) === 1 ? 'hour' : 'hours'}` : `${Math.round(wh / DAY_HOURS)} ${Math.round(wh / DAY_HOURS) === 1 ? 'day' : 'days'}`);
+const dayKey = (ms: number) => isoDay(new Date(ms));
+/** "today, 4:30 pm", "tomorrow, 10:00 am", "Fri 4 Dec": when a task's SLA runs out, from now. */
+export const whenText = (due: number, now = Date.now()) => {
+  const time = new Date(due).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s/g, ' ');
+  if (dayKey(due) === dayKey(now)) return `today, ${time}`;
+  const next = new Date(now);
+  next.setDate(next.getDate() + 1);
+  if (dayKey(due) === dayKey(next.getTime())) return `tomorrow, ${time}`;
+  const d = new Date(due);
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
+};
+/** The line under a task's SLA pill: "Due today, 4:30 pm", "Due Fri 4 Dec", "Late by 3 working days", "Done in time". */
+export const slaLine = (t: Clocked, now = Date.now()) => {
+  if (t.done) return t.waited > t.sla ? `Done ${whText(t.waited - t.sla)} late` : 'Done in time';
+  const left = hoursLeft(t, now);
+  if (now >= t.due) return `Late by ${whText(left)}`;
+  return `Due ${whenText(t.due, now)}`;
+};
 
 /* ---------- working time, on a calendar ---------- */
 
@@ -107,6 +142,65 @@ export function workingHours(from: number, to: number, cal: Calendar): number {
   }
   return Math.floor(total);
 }
+
+/** Working hours between two times, to the minute (workingHours rounds down to whole hours). */
+export function workingHoursExact(from: number, to: number, cal: Calendar): number {
+  if (to <= from) return 0;
+  const day = new Date(from);
+  day.setHours(0, 0, 0, 0);
+  day.setDate(day.getDate() - 1);
+  let total = 0;
+  const stop = Math.max(from, to - 3 * 365 * 24 * HOUR);
+  while (day.getTime() <= to) {
+    const wd = (day.getDay() + 6) % 7;
+    if (cal.days[wd] && !cal.holidays.some((h) => h.date === isoDay(day))) {
+      const s = day.getTime() + mins(cal.from) * 60_000;
+      let e = day.getTime() + mins(cal.to) * 60_000;
+      if (e <= s) e += 24 * HOUR;
+      const a = Math.max(s, stop);
+      const b = Math.min(e, to);
+      if (b > a) total += (b - a) / HOUR;
+    }
+    if (day.getTime() < stop - 2 * 24 * HOUR) day.setTime(stop - 2 * 24 * HOUR);
+    day.setDate(day.getDate() + 1);
+  }
+  return total;
+}
+
+/**
+ * The moment `hours` working hours after `from` run out, on a calendar (QA round 3, B7): a task's due time. Counting
+ * starts at the next working moment, skips days off and holidays, and ends inside a working day.
+ */
+export function addWorkingHours(from: number, hours: number, cal: Calendar): number {
+  if (!cal.days.some(Boolean)) return from + hours * HOUR;
+  let rest = hours * HOUR;
+  const day = new Date(from);
+  day.setHours(0, 0, 0, 0);
+  day.setDate(day.getDate() - 1); // a day running past midnight can start the day before
+  for (let i = 0; i < 3 * 366; i++) {
+    const wd = (day.getDay() + 6) % 7;
+    if (cal.days[wd] && !cal.holidays.some((h) => h.date === isoDay(day))) {
+      const s = day.getTime() + mins(cal.from) * 60_000;
+      let e = day.getTime() + mins(cal.to) * 60_000;
+      if (e <= s) e += 24 * HOUR;
+      const a = Math.max(s, from);
+      if (e > a) {
+        if (rest <= 0) return a;
+        if (a + rest <= e) return a + rest;
+        rest -= e - a;
+      }
+    }
+    day.setDate(day.getDate() + 1);
+  }
+  return from + hours * HOUR;
+}
+
+/** The calendar a task is timed on when the page doesn't say: the first seeded one (GSP · Admin's Working calendars). */
+let CALS: Calendar[] | null = null;
+const calById = (id?: string) => {
+  CALS ??= sampleCalendars(sampleRegions(sampleQueues(sampleUsers())).map((r) => r.name));
+  return CALS.find((c) => c.id === id) ?? CALS[0];
+};
 
 /* ---------- the records the rules read ---------- */
 
@@ -229,13 +323,14 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           return { key: a.id, since: a.since, region: 'Global', ref: a.id, about: uni, vars: { student: student(a), app: a.id, university: uni }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } };
         });
     case 'T104': {
-      // 2 Dec: a university's message in an application's chat that names any of the rule's words (from when commissions went live)
+      // 2 Dec: a university's message in an application's chat that names any of the rule's words (from when commissions went
+      // live). QA round 3 (S8): written in the chat, not an email placed there (emails make no tasks)
       const words = (rule.words ?? []).map((w) => w.toLowerCase());
       if (!words.length) return [];
       return rec.apps.flatMap((a): Hit[] => {
         const uni = courseOf(a).uni.name;
         return a.chat
-          .filter((m) => m.from === 'uni' && m.at >= liveOf(rec) && words.some((w) => m.text.toLowerCase().includes(w)))
+          .filter((m) => m.from === 'uni' && m.via !== 'email' && m.at >= liveOf(rec) && words.some((w) => m.text.toLowerCase().includes(w)))
           .map((m) => ({ key: `${a.id}-${m.id}`, since: m.at, region: 'Global', ref: a.id, about: uni, vars: { university: uni, student: student(a) }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } }));
       });
     }
@@ -296,8 +391,9 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     }
     case 'T95':
       // R156/R160: an unpaid invoice Finance escalated on Receivables ageing, to the lead of Commissions: IP lines
-      return (rec.comm.followUps ?? [])
-        .filter((f) => f.escalate && rec.comm.invoices.some((i) => i.number === f.invoice))
+      // QA round 3 (S6): the latest follow-up on an invoice counts (the lead clears it with one that isn't escalated), and
+      // the task closes once none of the invoice's lines is still owed
+      return escalatedInvoices(rec)
         .map((f) => {
           const inv = rec.comm.invoices.find((i) => i.number === f.invoice)!;
           const u = rec.unis.find((x) => x.id === inv.uni);
@@ -308,6 +404,19 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     default:
       return [];
   }
+}
+
+/**
+ * The invoices escalated now (T95): each invoice's latest follow-up says Escalate, and some of its lines are still owed
+ * (Invoiced, Overdue or Part paid), read from the lines as the engine works them out.
+ */
+export function escalatedInvoices(rec: Pick<WorkRecords, 'comm' | 'apps' | 'students'>) {
+  const latest = new Map<string, NonNullable<CommState['followUps']>[number]>();
+  (rec.comm.followUps ?? []).forEach((f) => latest.set(f.invoice, f));
+  const fs = [...latest.values()].filter((f) => f.escalate && rec.comm.invoices.some((i) => i.number === f.invoice));
+  if (!fs.length) return [];
+  const res = commLines(rec.comm, rec.apps, rec.students);
+  return fs.filter((f) => res.txs.some((t) => t.invoice === f.invoice && (ACTION_FROM.record as readonly string[]).includes(t.status)));
 }
 
 /** The rule's task text, with the record's words in it. */
@@ -396,6 +505,8 @@ export function runRules(rules: TaskRule[], rec: WorkRecords, queues: Queue[], r
         assignee: who,
         waited: held - wait,
         sla: spanHours(rule.sla),
+        due: addWorkingHours(start, wait + spanHours(rule.sla), cal),
+        cal: cal?.id,
         canComplete: rule.done,
         link: linkOf(rule.record, hit),
         ruleName: rule.name,
@@ -476,6 +587,16 @@ export function queueWork(name: string) {
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? '';
   const tasks = q ? runRules(sampleRules(), sampleRecords(), queues, regions, users, sampleCalendars(regions.map((r) => r.name))).filter((t) => t.queue === q.id) : [];
   return { id: q?.id ?? '', queue: name, leader: q ? nameOf(q.lead) : '', team: q ? peopleOf(q, queues).map(nameOf).filter(Boolean) : [], tasks };
+}
+
+/**
+ * Who may assign a queue's tasks (Jovial with the commissions team, 2 Dec: "anyone picks up, the lead assigns"; QA round
+ * 3, S7): the queue's lead as the queue settings name it, while active. Everyone else in the queue picks up.
+ */
+export function canAssign(queue: string, me: string, queues: Queue[] = base().queues, users: User[] = base().users): boolean {
+  const q = queues.find((x) => x.id === queue || x.name === queue);
+  const lead = q ? users.find((u) => u.id === q.lead) : undefined;
+  return !!lead && lead.status !== 'Deactivated' && lead.name === me;
 }
 
 /**

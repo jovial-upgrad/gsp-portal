@@ -6,7 +6,7 @@ import { Checkbox, Field, SelectInput } from '../../components/forms';
 import { PageHead } from '../../institution/records/parts';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { MultiPick } from '../../components/MultiPick';
-import { STANDING, standing, taskStanding, whShort, whText, type Standing, type WorkTask } from '../data/mywork';
+import { STANDING, slaLine, standing, taskStanding, whShort, whText, type Standing, type WorkTask } from '../data/mywork';
 import { peopleOf } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
 import { Pager, usePaged } from './parts';
@@ -36,8 +36,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
   const [ticked, setTicked] = useState<string[]>([]);
   const [bulk, setBulk] = useState(false);
   const qName = (id: string) => cfg.queues.find((q) => q.id === id)?.name ?? 'Admin';
-  const left = (t: WorkTask) => t.sla - t.waited;
-  const byDue = (a: WorkTask, b: WorkTask) => left(a) - left(b);
+  const byDue = (a: WorkTask, b: WorkTask) => a.due - b.due;
   const open = cfg.tasks.filter((t) => !t.done);
   const mine = open.filter((t) => t.assignee === me);
   const NOONE = 'Not assigned';
@@ -56,8 +55,8 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
   const allTicked = tickable.length > 0 && tickable.every((id) => ticked.includes(id));
   const tick = (id: string, on: boolean) => setTicked((x) => (on ? [...x, id] : x.filter((y) => y !== id)));
   const wpg = usePaged(waits, [view]);
-  const late = mine.filter((t) => left(t) < 0).length;
-  const soon = mine.filter((t) => standing(left(t)) === 'soon').length;
+  const late = mine.filter((t) => taskStanding(t) === 'late').length;
+  const soon = mine.filter((t) => taskStanding(t) === 'soon').length;
   const tiles: [number, string, string, string][] = [
     [mine.length, 'Assigned to me', late ? `${late} breached` : 'None breached', ''],
     [soon, 'Due soon', 'Yours, within a working day', ''],
@@ -199,7 +198,9 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                     <th scope="col">Record</th>
                     <th scope="col">Queue</th>
                     <th scope="col">Assigned to</th>
-                    <th scope="col">Waiting</th>
+                    <th scope="col">
+                      Waiting<span className="th-unit">working time</span>
+                    </th>
                     <th scope="col">SLA</th>
                     <th scope="col">
                       <span className="vh">Actions</span>
@@ -208,7 +209,6 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                 </thead>
                 <tbody>
                   {pg.rows.map((t) => {
-                    const l = left(t);
                     const s = taskStanding(t);
                     return (
                       <tr key={t.id} className={ticked.includes(t.id) ? 'is-ticked' : ''}>
@@ -234,7 +234,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                         <td className="num">{whShort(t.waited)}</td>
                         <td>
                           <Pill s={s} />
-                          <span className="cfg__sub">{t.done ? (l < 0 ? `Done ${whText(l)} late` : 'Done in time') : l < 0 ? `Late by ${whText(l)}` : `Due in ${whText(l)}`}</span>
+                          <span className="cfg__sub">{slaLine(t)}</span>
                         </td>
                         <td className="cfg__acts mw-acts">
                           {!t.done && (

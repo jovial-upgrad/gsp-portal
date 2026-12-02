@@ -31,11 +31,14 @@ export const NAV: NavItem[] = [
   { key: 'setup', label: 'Setup', short: 'Setup', icon: 'sliders' },
 ];
 
-/** On phones the tab bar has room for five. */
-export const TABS: Section[] = ['home', 'inbox', 'work', 'lines', 'setup'];
+/**
+ * On phones the tab bar has room for five: four pages and More (QA round 3, S14), which holds every other page of the
+ * menu, so each one is reachable on a phone.
+ */
+export const TABS: Section[] = ['home', 'inbox', 'work', 'lines'];
 
 /** The pages Finance can use; every other page is to look at (with its commission still changeable). */
-export const EDIT: Section[] = ['inbox', 'work', 'students', 'courses', 'lines', 'setup', 'profile'];
+export const EDIT: Section[] = ['home', 'inbox', 'work', 'students', 'courses', 'lines', 'setup', 'profile'];
 
 /**
  * What Finance leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). Finance, 2 Dec: every
