@@ -16,7 +16,7 @@ import { sampleMps } from '../../rpops/records/masters';
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, TX_TYPES, benefitText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type UniTerms, type TxStatus } from './model';
+import { COMM_LEVELS, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -180,6 +180,34 @@ export const uniName = (id: string) => ctxUnis().find((u) => u.id === id)?.name 
 /** The portal's own applications at Student enrolled, as the engine reads them (their RP: the one on it, else the prototype's agency). */
 /** At or after Acceptance letter received in the journey, and not closed (17 Nov): commission is forecast from here. */
 export const pastAcceptance = (status: string) => status !== 'closed' && STATUS_ORDER.indexOf(status as never) >= STATUS_ORDER.indexOf(state.settings.forecastFrom as never);
+/**
+ * Jovial, 2 Dec: an estimate needs only the tuition fee. What the calculation also needs and Admissions fills in later
+ * (scholarship, course start date, student type) is assumed until then, and the estimate says so; the fee gate requires
+ * the real values before Enrolment confirmation pending, so a real line never rests on an assumption.
+ */
+function estimateOf(a: Application): Pick<Enrolment, 'fees' | 'estimate' | 'assumed'> {
+  const f = { ...(a.fees ?? {}) } as NonNullable<Application['fees']>;
+  const assumed: string[] = [];
+  if (f.scholarship == null) {
+    f.scholarship = 0;
+    assumed.push('no scholarship');
+  }
+  if (!f.start) {
+    const d = new Date(`1 ${a.intake}`);
+    if (!Number.isNaN(d.getTime())) {
+      f.start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+      assumed.push(`course start ${dayText(f.start)}`);
+    }
+  }
+  const types = state.settings.studentTypes ?? [];
+  const ctx = ctxOf();
+  const uni = ctx.unis.find((u) => u.id === ctx.course(a.courseId)?.uni);
+  if (!f.studentType && types.length && !!uni && (state.settings.studentTypeCountries ?? []).includes(uni.country)) {
+    f.studentType = types[0];
+    assumed.push(`student type ${types[0]}`);
+  }
+  return { fees: f, estimate: true, assumed };
+}
 export function enrolmentsOf(apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[]): Enrolment[] {
   // a scenario's world has only its own enrolments
   if (world) return [];
@@ -189,7 +217,7 @@ export function enrolmentsOf(apps: Application[], students: Pick<Student, 'id' |
     .map((a) => {
       const s = students.find((x) => x.id === a.studentId);
       const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
-      return { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: (s as Student | undefined)?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), uniRef: a.uniRef, fees: a.fees, ...(a.status === 'enrolled' ? {} : { estimate: true }) };
+      return { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: (s as Student | undefined)?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), uniRef: a.uniRef, ...(a.status === 'enrolled' ? { fees: a.fees } : estimateOf(a)) };
     });
 }
 
