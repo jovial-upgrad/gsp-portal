@@ -1,52 +1,155 @@
-// Finance, 1 Dec (the commissions working session): every transaction opens as a record, in a pop-up. Everything
-// about one line in one place: who and what it's for, its amount and status, the invoice or bill it's on, how it was
-// worked out and on which terms, what was done to it (overrides, adjustments, payments) and its log; with its actions.
+// Every commission line as one window (Finance, 1 Dec; Suman with Jovial, 2 Dec, replacing the Review tab): what the
+// line is and where it stands at the top, then tabs for everything Finance used to open in other pages and PDFs: the
+// application's GSP documents, the university's terms as used, the RP's agreement and notices, the application's
+// details, the working and the log. Each window has its own link (#line/<ID>). Everything is read from the stores and
+// the engine's result.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { Button } from '../../components/Button';
-import type { Result, Tx } from './engine';
-import { termsApplied } from './applied';
-import { HowWorked, StatusPill } from './parts';
-import { rpName, uniName, useComm } from './store';
-import { SIDES, dayText, money } from './model';
+import { Icon } from '../../components/Icon';
+import { DocButtons, Paper } from '../../components/DocView';
+import { RecordTabs } from '../../institution/records/parts';
+import { STATUS, courseOf, statusText, type Application } from '../../data/applications';
+import type { Student } from '../../data/students';
+import { agreementOn, noticeStatus, startOf, termsAt, type Result, type Tx } from './engine';
+import { lineFees, termsApplied } from './applied';
+import { StatusPill } from './parts';
+import { markReviewed, rpName, uniName, unmarkReviewed, useComm } from './store';
+import { lineHref } from './lineLink';
+import { workingOf, txDateOf } from './lines';
+import { CREDITED, QUICK, SIDES, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type TermsBody, type UniTerms } from './model';
 
-const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
-  <div className="cdl__row crec__row">
+const TABS = [
+  { key: 'line', label: 'Line' },
+  { key: 'docs', label: 'Documents' },
+  { key: 'uni', label: 'University terms' },
+  { key: 'rp', label: 'RP terms' },
+  { key: 'app', label: 'Application' },
+  { key: 'working', label: 'Working' },
+  { key: 'log', label: 'Log' },
+] as const;
+type TabKey = (typeof TABS)[number]['key'];
+
+const Row = ({ k, children }: { k: string; children: ReactNode }) => (
+  <div className="lw-row">
     <dt>{k}</dt>
     <dd>{children}</dd>
   </div>
 );
 const at = (ms: number) => dayText(new Date(ms).toISOString().slice(0, 10));
+const none = <span className="cmuted">—</span>;
+/** "AUD 1,750.00" as display type: the currency small, the decimals quiet. */
+function Amount({ v, cur }: { v: number; cur: string }) {
+  const m = /^(\D*?)\s?(-?[\d,]+)(\.\d+)?$/.exec(money(v, cur));
+  if (!m) return <span className="lw-num">{money(v, cur)}</span>;
+  return (
+    <span className="lw-num">
+      <span className="lw-num__cur">{m[1] || cur}</span>
+      {m[2]}
+      {m[3] && <span className="lw-num__dec">{m[3]}</span>}
+    </span>
+  );
+}
+function Card({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <section className="lw-card">
+      <div className="lw-card__head">
+        <h3 className="lw-card__t">{title}</h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-export function LineRecord({ id, res, onClose, onOpenApp, actions }: { id: string | null; res: Result; onClose: () => void; onOpenApp?: (app: string) => void; actions: (t: Tx) => MenuItem[] }) {
+export function LineRecord({
+  id,
+  res,
+  apps = [],
+  students = [],
+  who,
+  say,
+  onClose,
+  onOpenApp,
+  actions,
+}: {
+  id: string | null;
+  res: Result;
+  apps?: Application[];
+  students?: Student[];
+  who?: { name: string };
+  say?: (m: string) => void;
+  onClose: () => void;
+  onOpenApp?: (app: string) => void;
+  actions: (t: Tx) => MenuItem[];
+}) {
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;
+  const [tab, setTab] = useState<TabKey>('line');
+  const [copied, setCopied] = useState(false);
+  // a new line opens on its first tab
+  useEffect(() => {
+    setTab('line');
+    setCopied(false);
+  }, [id]);
   if (!t) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
-  const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
-  const matched = t.matches ? res.byId.get(t.matches) : undefined;
-  const follows = res.txs.filter((x) => x.matches === t.id);
-  const adjs = res.txs.filter((x) => x.adjusts === t.id || x.reverses === t.id || x.claws === t.id);
-  const overrides = s.overrides.filter((o) => o.tx === t.id).sort((a, b) => b.at - a.at);
-  const receipts = s.receipts.filter((r) => r.txs.includes(t.id));
-  const rpPays = s.rpPayments.filter((p) => p.txs.includes(t.id));
+  const a = apps.find((x) => x.id === t.app);
+  const en = s.enrolments.find((e) => e.app === t.app);
+  const review = (s.reviews ?? []).find((r) => r.app === t.app);
+  const docs = (a?.files ?? []).filter((f) => f.from === 'gsp');
   const logs = s.logs.filter((l) => l.txs?.includes(t.id));
-  const terms = termsApplied(t, s, res);
-  const link = (x: Tx) => <span className="num">{x.id}</span>;
+  const appLines = res.txs.filter((x) => x.app === t.app);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(lineHref(t.id));
+      setCopied(true);
+      say?.(`Link to ${t.id} copied.`);
+    } catch {
+      say?.(`Copy this link: ${lineHref(t.id)}`);
+    }
+  };
+  const verify = () => {
+    if (!who) return;
+    if (review) {
+      unmarkReviewed(t.app, who.name, appLines.map((x) => x.id));
+      say?.(`${t.app} is back to To review.`);
+    } else {
+      markReviewed(t.app, who.name, '', appLines.map((x) => x.id));
+      say?.(`${t.app} marked verified: all ${appLines.length} of its lines.`);
+    }
+  };
+  const counts: Partial<Record<TabKey, number>> = { docs: docs.length, log: logs.length };
   return (
     <Sheet
       open
       onClose={onClose}
       center
       expandable
-      className="iform crec"
+      className="iform crec lw"
       title={`${t.id} · ${t.type}`}
       sub={`${SIDES[t.side]} · ${t.student} · ${t.side === 'uni' ? t.uniName : t.rpName}`}
       footer={
-        <div className="asf">
-          <div className="asf__acts">
+        <div className="lw-foot">
+          <div className="lw-foot__left">
+            <Button variant="secondary" size="sm" iconLeft={<Icon name={copied ? 'check' : 'copy'} size={16} />} onClick={copy} aria-label={copied ? 'Link copied' : `Copy the link to ${t.id}`}>
+              {copied ? 'Link copied' : 'Copy link'}
+            </Button>
+            {review && (
+              <span className="lw-verified">
+                <Icon name="check" size={14} /> Verified by {review.by}, {at(review.at)}
+              </span>
+            )}
+          </div>
+          <div className="lw-foot__acts">
             {onOpenApp && (
-              <Button variant="secondary" onClick={() => onOpenApp(t.app)}>
+              <Button variant="secondary" className="lw-wide-only" onClick={() => onOpenApp(t.app)}>
                 Open application
+              </Button>
+            )}
+            {who && (
+              <Button variant="secondary" onClick={verify}>
+                {review ? 'Back to To review' : 'Mark verified'}
               </Button>
             )}
             <MoreMenu id={`crec-m-${t.id}`} label={`Actions for ${t.id}`} text="Actions" items={actions(t)} />
@@ -54,79 +157,418 @@ export function LineRecord({ id, res, onClose, onOpenApp, actions }: { id: strin
         </div>
       }
     >
-      <div className="crec__body">
-        <p className="crec__amt">
-          <span className="num">{money(t.amount, t.currency)}</span>
-          {!!t.gst && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
+      <Hero t={t} s={s} />
+      <div className="lw-tabs">
+        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.key === 'rp' && t.mp ? 'Master partner terms' : x.label, n: counts[x.key] || undefined }))} />
+      </div>
+      <div className="lw-panel" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
+        {tab === 'line' && <LineTab t={t} s={s} res={res} />}
+        {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
+        {tab === 'uni' && <UniTab t={t} s={s} res={res} a={a} en={en} />}
+        {tab === 'rp' && <RpTab t={t} s={s} res={res} />}
+        {tab === 'app' && <AppTab t={t} a={a} en={en} res={res} />}
+        {tab === 'working' && <WorkingTab t={t} s={s} res={res} apps={apps} />}
+        {tab === 'log' && <LogTab t={t} logs={logs} />}
+      </div>
+    </Sheet>
+  );
+}
+
+/** The top of the window: the amount as the biggest thing, its status and where it is on its way, then its key facts. */
+function Hero({ t, s }: { t: Tx; s: CommState }) {
+  const steps = QUICK.map((q) => (t.side === 'uni' ? q.label : q.rpLabel));
+  const here = QUICK.findIndex((q) => q.key === quickOf(t.side, t.status));
+  const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
+  const txDate = txDateOf(t, s);
+  const facts: [string, ReactNode][] = [
+    ['Application', <><span className="num">{t.app}</span> <span className="lw-quiet">{t.student}</span></>],
+    [t.side === 'uni' ? 'University' : t.mp ? 'Master partner' : 'RP', t.side === 'uni' ? t.uniName : <>{t.rpName}{t.viaRpName ? <span className="lw-quiet"> via {t.viaRpName}</span> : null}</>],
+    ['Course', t.course || none],
+    ['Earned on', t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="lw-quiet"> estimated</span> : null}</> : 'Not filled in yet'],
+    ['Due', t.reverses || inv?.credit ? none : t.due ? dayText(t.due) : 'Not filled in yet'],
+    [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
+    ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
+  ];
+  return (
+    <div className="lw-hero">
+      <div className="lw-hero__top">
+        <div className="lw-hero__money">
+          <Amount v={t.amount} cur={t.currency} />
+          {!!t.gst && (
+            <span className="lw-quiet">
+              + GST {money(t.gst, t.currency)} · total {money(t.amount + t.gst, t.currency)}
+            </span>
+          )}
+          {t.base.amount !== t.amount && <span className="lw-quiet">Worked out {money(t.base.amount, t.currency)}, changed by hand</span>}
+        </div>
+        <div className="lw-hero__status">
           <StatusPill s={t.status} />
-        </p>
-        <h3 className="crec__h">The line</h3>
-        <dl className="cdl">
-          <Row k="Transaction ID"><span className="num">{t.id}</span></Row>
-          <Row k="Side">{SIDES[t.side]}</Row>
-          <Row k="Type">{t.type}</Row>
+          {t.forecast && <span className="lw-tag">Estimate</span>}
+          {t.promo && <span className="lw-tag">{t.promo}</span>}
+        </div>
+      </div>
+      {here >= 0 ? (
+        <ol className="lw-path" aria-label="Where the line is">
+          {steps.map((label, i) => (
+            <li key={label} className={i < here ? 'is-done' : i === here ? 'is-here' : ''} aria-current={i === here ? 'step' : undefined}>
+              <span className="lw-path__dot" aria-hidden="true">
+                {i < here && <Icon name="check" size={12} strokeWidth={3} />}
+              </span>
+              <span className="lw-path__t">{label}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="lw-path-off">{t.nopayWhy ?? t.statusWhy ?? (t.status === CREDITED ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`)}</p>
+      )}
+      <dl className="lw-facts">
+        {facts.map(([k, v]) => (
+          <div key={k} className="lw-fact">
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
+  const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
+  const matched = t.matches ? res.byId.get(t.matches) : undefined;
+  const follows = res.txs.filter((x) => x.matches === t.id);
+  const adjs = res.txs.filter((x) => x.adjusts === t.id || x.reverses === t.id || x.claws === t.id);
+  const overrides = s.overrides.filter((o) => o.tx === t.id).sort((a, b) => b.at - a.at);
+  const receipts = s.receipts.filter((r) => r.txs.includes(t.id));
+  const rpPays = s.rpPayments.filter((p) => p.txs.includes(t.id));
+  const related = [...(matched ? [matched] : []), ...follows, ...adjs];
+  return (
+    <div className="lw-grid">
+      <Card title="What it is">
+        <dl className="lw-dl">
           <Row k="What it’s for">{t.what}</Row>
-          <Row k="Application"><span className="num">{t.app}</span> · {t.student}</Row>
-          <Row k="University">{t.uniName}</Row>
-          {t.side === 'rp' && <Row k="RP">{t.rpName}{t.region ? ` · ${t.region}` : ''}</Row>}
-          <Row k="Course">{t.course}</Row>
-          <Row k="Intake">{t.intake || '—'}</Row>
+          <Row k="Type">{t.type}</Row>
+          <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
+          {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
           {t.period != null && <Row k="Study period">{t.period}{t.year != null ? ` (year ${t.year})` : ''}</Row>}
-          <Row k="Earned on">{t.trigger ? dayText(t.trigger) : 'Not filled in yet'}{t.estimated ? ' (estimated)' : ''}</Row>
+          {t.side === 'rp' && <Row k="Sales region">{t.region || none}</Row>}
           {t.statusWhy && <Row k="Status set by hand">{t.statusWhy}</Row>}
-          <Row k="Due">{t.reverses || inv?.credit ? '—' : t.due ? dayText(t.due) : 'Not filled in yet'}</Row>
-          {t.base.amount !== t.amount && <Row k="Worked out">{money(t.base.amount, t.currency)}</Row>}
+          {t.heldWhy && <Row k="Held">{t.heldWhy}</Row>}
         </dl>
-        <h3 className="crec__h">Invoice and payment</h3>
-        <dl className="cdl">
-          <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="num">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)} by ${inv.by}` : ''}</> : 'Not invoiced'}</Row>
+      </Card>
+      <Card title={t.side === 'uni' ? 'Invoice and payment' : 'RP invoice and payment'}>
+        <dl className="lw-dl">
+          <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="num">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>
           {t.bill && <Row k="Bill">{t.bill}</Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
-          {t.received != null && <Row k="Received so far">{money(t.received, t.currency)}</Row>}
+          {!!t.received && <Row k="Received so far">{money(t.received, t.currency)}</Row>}
           {!!t.writtenOff && <Row k="Written off">{money(t.writtenOff, t.currency)}</Row>}
           {receipts.map((r) => (
-            <Row key={r.id} k={`Payment, ${dayText(r.date)}`}>{money(r.paid?.[t.id] ?? r.amount, t.currency)} from {uniName(r.uni)}{r.bank ? ` into ${r.bank}` : ''} · {r.by}</Row>
+            <Row key={r.id} k={`Paid ${dayText(r.date)}`}>{money(r.paid?.[t.id] ?? r.amount, t.currency)} from {uniName(r.uni)}{r.bank ? `, into ${r.bank}` : ''}</Row>
           ))}
           {rpPays.map((p, i) => (
-            <Row key={i} k={`Paid to the RP, ${dayText(p.date)}`}>{rpName(p.rp)} · {p.by}</Row>
+            <Row key={i} k={`Paid to RP ${dayText(p.date)}`}>{rpName(p.rp)}, {p.by}</Row>
           ))}
+          {!receipts.length && !rpPays.length && !t.received && <Row k="Payments">None yet</Row>}
         </dl>
-        <h3 className="crec__h">How it was worked out</h3>
-        <dl className="cdl">
-          <Row k="Terms applied">{terms || '—'}</Row>
-          {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
-          {matched && <Row k="Follows">{link(matched)} · {money(matched.amount, matched.currency)}{t.followsWhy ? ` (moved: ${t.followsWhy})` : ''}</Row>}
-          {follows.map((x) => (
-            <Row key={x.id} k="RP line">{link(x)} · {x.rpName} · {money(x.amount, x.currency)} · {x.status}</Row>
-          ))}
+      </Card>
+      {related.length > 0 && (
+        <Card title="Linked lines">
+          <ul className="lw-list">
+            {related.map((x) => (
+              <li key={x.id}>
+                <span>
+                  <span className="num iw-strong">{x.id}</span> <span className="lw-quiet">{x === matched ? `University line it follows${t.followsWhy ? ` (${t.followsWhy})` : ''}` : x.matches === t.id ? `${x.mp ? 'Master partner' : 'RP'} line · ${x.rpName}` : x.type}</span>
+                </span>
+                <span className="lw-list__r">
+                  <span className="num">{money(x.amount, x.currency)}</span>
+                  <StatusPill s={x.status} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {overrides.length > 0 && (
+        <Card title="Changed by hand">
+          <ul className="lw-list">
+            {overrides.map((o) => (
+              <li key={o.id}>
+                <span>
+                  {o.amount != null ? money(o.amount, t.currency) : ''}
+                  {o.due ? ` due ${dayText(o.due)}` : ''}
+                  {o.hold ? ' held' : ''} <span className="lw-quiet">{o.reason}</span>
+                </span>
+                <span className="lw-quiet">{o.by}, {at(o.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** The application's documents GSP uploaded (any of them may hold what Finance checks), one shown large. */
+function DocsTab({ t, a, docs, students }: { t: Tx; a?: Application; docs: Application['files']; students: Student[] }) {
+  const [pick, setPick] = useState(0);
+  const st = a ? students.find((x) => x.id === a.studentId) : undefined;
+  if (!a) return <Empty icon="doc" title="No application in the portal" text={`${t.app} was entered as a commission record only, so there are no documents to show.`} />;
+  if (!docs.length) return <Empty icon="doc" title="No GSP documents yet" text={`GSP hasn’t uploaded a document to ${t.app} yet. The offer, acceptance letter, COE and others appear here once uploaded.`} />;
+  const cur = docs[Math.min(pick, docs.length - 1)];
+  return (
+    <div className="lw-docs">
+      <ul className="lw-docs__list" role="listbox" aria-label="GSP documents">
+        {docs.map((f, i) => (
+          <li key={f.file + i}>
+            <button type="button" role="option" aria-selected={i === pick} className={`lw-doc ${i === pick ? 'is-on' : ''}`} onClick={() => setPick(i)}>
+              <Icon name="file" size={18} />
+              <span className="lw-doc__t">
+                <span className="lw-doc__n">{f.name}</span>
+                <span className="lw-quiet">{at(f.at)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <figure className="lw-docs__view">
+        <div className="lw-docs__bar">
+          <span className="lw-doc__n">{cur.name}</span>
+          <DocButtons d={{ name: cur.name, file: cur.file }} s={st} />
+        </div>
+        <Paper d={{ name: cur.name, file: cur.file }} s={st} />
+      </figure>
+    </div>
+  );
+}
+
+/** The university's terms as this line used them: the version in force for the student, then its rules. */
+function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Application; en?: Enrolment }) {
+  const appRes = res.byApp.get(t.app);
+  const uni = appRes?.uni ?? t.uni;
+  const rec = s.terms.find((x) => x.uni === uni) as UniTerms | undefined;
+  if (!rec) return <Empty icon="building" title="No terms for this university" text={`${uniName(uni)} has no commission terms yet. Finance adds them in Setup › University terms.`} />;
+  const day = startOf({ fees: a?.fees ?? en?.fees, intake: appRes?.intake ?? t.intake, enrolled: appRes?.enrolled ?? '' });
+  const T = termsAt<TermsBody>(rec, day);
+  const versions = [...rec.earlier].sort((x, y) => x.until.localeCompare(y.until));
+  const idx = versions.findIndex((v) => day < v.until);
+  const n = versions.length + 1;
+  const which = idx < 0 ? n : idx + 1;
+  const fromDay = which === 1 ? '' : versions[which - 2]?.until;
+  const untilDay = idx < 0 ? '' : versions[idx].until;
+  const cur = T.currency ?? t.currency;
+  const sum = appRes?.summary;
+  return (
+    <div className="lw-grid">
+      <Card title="As used for this student" aside={<span className="lw-tag">Version {which} of {n}</span>}>
+        <p className="lw-lead">
+          Terms in force on {dayText(day)}
+          {fromDay ? `, from ${dayText(fromDay)}` : ''}
+          {untilDay ? ` until ${dayText(untilDay)}` : ', the current version'}.
+        </p>
+        <dl className="lw-dl">
+          {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
+          {sum?.fee != null && <Row k="Fee a year">{money(sum.fee, sum.currency)}{sum.scholarship ? <span className="lw-quiet"> · scholarship {money(sum.scholarship, sum.currency)}</span> : null}</Row>}
+          {sum?.trigger && <Row k="Earned">{sum.trigger}</Row>}
+          {sum?.payUnit && <Row k="Paid per">{sum.payUnit}{sum.periods ? <span className="lw-quiet"> · {sum.periods} study periods</span> : null}</Row>}
+          {sum?.chargeable && <Row k="Chargeable for">{sum.chargeable}</Row>}
         </dl>
-        <HowWorked steps={t.trace} id={`crec-how-${t.id}`} />
-        {(overrides.length > 0 || adjs.length > 0) && (
-          <>
-            <h3 className="crec__h">Changes</h3>
-            <dl className="cdl">
-              {overrides.map((o) => (
-                <Row key={o.id} k={`Override, ${at(o.at)}`}>{o.amount != null ? `${money(o.amount, t.currency)} · ` : ''}{o.due ? `due ${dayText(o.due)} · ` : ''}{o.hold ? 'held · ' : ''}{o.by}: {o.reason}</Row>
-              ))}
-              {adjs.map((x) => (
-                <Row key={x.id} k={x.type}>{link(x)} · {money(x.amount, x.currency)} · {x.status}{x.invoice ? ` · ${x.invoice}` : ''}</Row>
-              ))}
-            </dl>
-          </>
+      </Card>
+      <Card title="How and when it pays">
+        <dl className="lw-dl">
+          <Row k="Rates by level">{ratesText(T, cur) || none}</Row>
+          <Row k="Fee basis">{T.feeBasis}</Row>
+          <Row k="When earned">{T.trigger}{T.trigger === 'Withdrawal deadline' && T.triggerWeeks != null ? `, ${T.triggerWeeks} weeks after the start` : ''}</Row>
+          <Row k="Paid per">{T.payUnit}</Row>
+          <Row k="Chargeable for">{T.charge.unit}{T.charge.n != null ? `: ${T.charge.n}` : ''}</Row>
+          <Row k="Pays within">{T.payDays} days</Row>
+          {T.claimMonths != null && <Row k="Invoice window">{T.claimMonths} months after the study period</Row>}
+          {T.gst != null && <Row k="GST">{pct(T.gst)}</Row>}
+          {T.cap != null && <Row k="Cap per student">{money(T.cap, cur)}</Row>}
+        </dl>
+      </Card>
+      {(T.bands.length > 0 || T.promos.length > 0 || T.addl.length > 0 || T.bonus.length > 0) && (
+        <Card title="Tiers, promotions and extras">
+          <dl className="lw-dl">
+            {T.bands.length > 0 && <Row k="Tier bands">{bandsText(T.bands)}<span className="lw-quiet"> · counted per {T.countedPer.toLowerCase()}{T.tierRetro ? ', retrospective' : ''}</span></Row>}
+            {T.promos.map((p) => (
+              <Row key={p.id} k={p.name}>{p.pct != null ? pct(p.pct) : p.amt != null ? money(p.amt, cur) : ''}<span className="lw-quiet"> · {p.combine.toLowerCase()}{p.cond.from || p.cond.to ? `, ${p.cond.from ? dayText(p.cond.from) : '…'} to ${p.cond.to ? dayText(p.cond.to) : '…'}` : ''}</span></Row>
+            ))}
+            {T.addl.map((x) => (
+              <Row key={x.id} k={x.desc}>{x.kind === '%' ? pct(x.value) : money(x.value, cur)}<span className="lw-quiet"> · {x.when.toLowerCase()}</span></Row>
+            ))}
+            {T.bonus.map((b) => (
+              <Row key={b.id} k={b.name}>{b.kind === '%' ? pct(b.value) : money(b.value, cur)}<span className="lw-quiet"> · {b.per.toLowerCase()}{b.threshold ? ` ${b.threshold}` : ''}</span></Row>
+            ))}
+          </dl>
+        </Card>
+      )}
+      {T.notes && (
+        <Card title="Notes">
+          <p className="lw-lead">{T.notes}</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** The RP's agreement and the notices that reach it (or a master partner's terms), with their actual fields. */
+function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
+  const appRes = res.byApp.get(t.app);
+  const rp = t.side === 'rp' ? t.viaRp ?? t.rp : appRes?.rp ?? t.rp;
+  const day = appRes?.enrolled ?? new Date().toISOString().slice(0, 10);
+  const rec = s.records.find((r) => r.rp === rp);
+  const ag = agreementOn(s, rp, day);
+  const A = ag ? termsAt<AgreementTerms>(ag, day) : undefined;
+  const mpT = t.mp ? (s.mpTerms ?? []).find((m) => m.mp === t.mp) : undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  const region = res.txs.find((x) => x.app === t.app && x.side === 'rp')?.region ?? t.region;
+  const notices = s.notices
+    .filter((n) => n.rps.includes(rp) || (!!region && (n.regions ?? []).includes(region)) || (!!t.mp && (n.mps ?? []).includes(t.mp)))
+    .map((n) => ({ n, st: noticeStatus(n, today) }))
+    .filter((x) => x.st !== 'Ended' || x.n.id === t.notice)
+    .sort((x, y) => Number(y.n.id === t.notice) - Number(x.n.id === t.notice) || x.n.starts.localeCompare(y.n.starts));
+  return (
+    <div className="lw-grid">
+      {mpT && (
+        <Card title={`Master partner terms · ${rpName(mpT.mp)}`}>
+          <dl className="lw-dl">
+            <Row k="How GSP pays">{mpT.model}</Row>
+            <Row k="Share">{pct(mpT.share)} of what GSP earns{mpT.fromRp ? ', taken from the RP’s share' : ''}</Row>
+            {mpT.addl != null && <Row k="Additional commission passed on">{pct(mpT.addl)}</Row>}
+            <Row k="From">{dayText(mpT.from)}</Row>
+          </dl>
+        </Card>
+      )}
+      <Card title={`Agreement · ${rpName(rp)}`} aside={ag ? <span className="lw-tag">{ag.name}</span> : undefined}>
+        {A ? (
+          <dl className="lw-dl">
+            <Row k="Share">{rec?.ownFlat != null ? `${pct(rec.ownFlat)}, the RP’s own flat share` : shareText(A)}</Row>
+            {A.shareType !== 'Flat' && <Row k="Bands counted per">{A.countedPer}{A.retro ? `, retrospective${A.retroTop ? ' at the top band' : ''}` : ''}</Row>}
+            {rec?.annuityPct != null && <Row k="After year 1">{pct(rec.annuityPct)}</Row>}
+            <Row k="Pays within">{A.payDays} days</Row>
+            {A.claimMonths != null && <Row k="Invoice window">{A.claimMonths} months</Row>}
+            {rec?.from && <Row k="On this agreement since">{dayText(rec.from)}{rec.to ? ` until ${dayText(rec.to)}` : ''}</Row>}
+            {A.details && <Row k="Details">{A.details}</Row>}
+          </dl>
+        ) : (
+          <p className="lw-lead cmuted">No agreement on file for this RP on {dayText(day)}.</p>
         )}
-        <h3 className="crec__h">Log</h3>
-        {logs.length ? (
-          <ol className="clogs">
-            {logs.map((l) => (
-              <li key={l.id}>
-                {at(l.at)}: {l.text}
+      </Card>
+      <Card title="Notices">
+        {notices.length ? (
+          <ul className="lw-notices">
+            {notices.map(({ n, st }) => (
+              <li key={n.id} className={n.id === t.notice ? 'is-used' : ''}>
+                <div className="lw-notice__head">
+                  <span className="iw-strong">{n.name}</span>
+                  <span className="lw-notice__tags">
+                    {n.id === t.notice && <span className="lw-tag lw-tag--on">Used on this line</span>}
+                    <span className="lw-tag">{st}</span>
+                  </span>
+                </div>
+                <p className="lw-quiet">
+                  {benefitText(n, uniName)}{n.combine ? ` · ${n.combine.toLowerCase()}` : ''} · {dayText(n.starts)} to {dayText(n.ends)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="lw-lead cmuted">No active notice reaches this RP.</p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function AppTab({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolment; res: Result }) {
+  const appRes = res.byApp.get(t.app);
+  const f = a?.fees ?? en?.fees;
+  const cur = appRes?.summary.currency ?? t.currency;
+  const c = a ? courseOf(a) : undefined;
+  return (
+    <div className="lw-grid">
+      <Card title="The application">
+        <dl className="lw-dl">
+          <Row k="Status">{a ? statusText(a) : appRes?.withdrawn ? `Withdrew ${dayText(appRes.withdrawn)}` : 'Enrolled (commission record)'}</Row>
+          <Row k="Student">{t.student}</Row>
+          <Row k="University">{t.uniName}</Row>
+          <Row k="Course">{t.course || none}{c ? <span className="lw-quiet"> · {c.level}</span> : null}</Row>
+          <Row k="Intake">{appRes?.intake ?? t.intake ?? none}</Row>
+          {appRes?.enrolled && <Row k={a && a.status !== 'enrolled' ? 'Estimate from' : 'Enrolled'}>{dayText(appRes.enrolled)}</Row>}
+          <Row k="RP">{rpName(appRes?.rp ?? t.rp)}</Row>
+          {a && STATUS[a.status] && a.uniRef && <Row k="University’s student ID">{a.uniRef}</Row>}
+        </dl>
+      </Card>
+      <Card title="Fees and dates">
+        {f ? (
+          <dl className="lw-dl">
+            <Row k="Tuition fee a year">{f.tuition != null ? money(f.tuition, cur) : 'Not entered'}</Row>
+            <Row k="Scholarship">{f.scholarship != null ? money(f.scholarship, cur) : 'Not entered'}</Row>
+            {'material' in f && <Row k="Material fee">{(f as { material?: number | null }).material != null ? money((f as { material: number }).material, cur) : 'Not entered'}</Row>}
+            <Row k="Course start">{f.start ? dayText(f.start) : 'Not entered'}</Row>
+            {f.census?.length ? <Row k="Census dates">{f.census.map(dayText).join(', ')}</Row> : null}
+            {f.studentType && <Row k="Student type">{f.studentType}</Row>}
+            {f.campus && <Row k="Campus">{f.campus}</Row>}
+          </dl>
+        ) : (
+          <p className="lw-lead cmuted">No fees entered on the application yet.</p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function WorkingTab({ t, s, res, apps }: { t: Tx; s: CommState; res: Result; apps: Application[] }) {
+  const fee = useMemo(() => lineFees(res, s, apps).get(t.id), [res, s, apps, t.id]);
+  const steps = t.trace ?? [];
+  return (
+    <div className="lw-grid lw-grid--one">
+      <Card title="How the amount was worked out" aside={t.calc ? <span className="lw-tag num">{t.calc}</span> : undefined}>
+        <dl className="lw-dl">
+          <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
+          {fee != null && <Row k="Fee it was worked out on">{money(fee, t.currency)}</Row>}
+          <Row k="Amount">{money(t.base.amount, t.currency)}{t.base.amount !== t.amount ? <span className="lw-quiet"> · now {money(t.amount, t.currency)}</span> : null}</Row>
+        </dl>
+        {steps.length ? (
+          <ol className="lw-steps">
+            {steps.map((x, i) => (
+              <li key={i}>
+                <span className="lw-steps__h">{x.h}</span>
+                <span className="lw-steps__t">{x.t}</span>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="cmuted">Nothing done to this line yet: its status comes from {t.side === 'uni' ? 'its trigger date' : 'its university line'}.</p>
+          <p className="lw-lead cmuted">{workingOf(t) || 'Entered by hand: no working.'}</p>
         )}
-      </div>
-    </Sheet>
+      </Card>
+    </div>
+  );
+}
+
+function LogTab({ t, logs }: { t: Tx; logs: CommState['logs'] }) {
+  if (!logs.length) return <Empty icon="clock" title="Nothing done to this line yet" text={`Its status comes from ${t.side === 'uni' ? 'its earned date' : 'its university line'}.`} />;
+  return (
+    <ol className="lw-log">
+      {[...logs].sort((x, y) => y.at - x.at).map((l) => (
+        <li key={l.id}>
+          <span className="lw-log__at">{at(l.at)}</span>
+          <span>{l.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; title: string; text: string }) {
+  return (
+    <div className="lw-empty">
+      <span className="lw-empty__icon" aria-hidden="true">
+        <Icon name={icon} size={20} />
+      </span>
+      <p className="iw-strong">{title}</p>
+      <p className="lw-quiet">{text}</p>
+    </div>
   );
 }

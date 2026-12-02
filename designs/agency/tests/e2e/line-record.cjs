@@ -31,10 +31,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const r0 = p.locator('main tbody tr').first(); const id0 = await idOf(r0);
     await r0.getByRole('button', { name: `Open ${id0}` }).click(); await wait(600);
     const rec = await p.getByRole('dialog').innerText();
-    ok(rec.includes(id0) && /The line/.test(rec) && /Invoice and payment/.test(rec) && /How it was worked out/.test(rec) && /Terms applied/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
+    ok(rec.includes(id0) && /What it is/.test(rec) && /Invoice and payment/.test(rec) && /Documents/.test(rec) && /University terms/.test(rec) && /Working/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
     ok(await p.getByRole('dialog').getByRole('button', { name: /^Actions/ }).count() === 1, 'the record has the line’s actions');
     await p.keyboard.press('Escape'); await wait(400);
-    ok(await menu(p, id0, /^Open$/) && /The line/.test(await p.getByRole('dialog').innerText()), 'Open in the ⋯ menu opens it too');
+    ok(await menu(p, id0, /^Open$/) && /What it is/.test(await p.getByRole('dialog').innerText()), 'Open in the ⋯ menu opens it too');
     await p.keyboard.press('Escape'); await wait(400);
     // 4. Override changes a Ready to invoice line's amount
     const ready = rowOf(p, 'Ready to invoice');
@@ -94,8 +94,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const { ctx, p, errs } = await open(390);
     const r0 = p.locator('main tbody tr').first(); const id0 = await idOf(r0);
     await r0.getByRole('button', { name: `Open ${id0}` }).click(); await wait(700);
-    const ov = await p.evaluate(() => { const s = document.querySelector('.sheet'); const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(' | '); });
-    ok(!ov, `390px: the record fits ${ov}`);
+    const ov = await p.evaluate(() => { const s = document.querySelector('.sheet'); const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1 && !(e.closest('[role=tablist]') && e.closest('[role=tablist]') !== e); }).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(' | '); });
+    ok(!ov, `390px: the record fits (its tab strip scrolls sideways) ${ov}`);
     ok(!errs.length, `390px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }

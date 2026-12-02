@@ -19,9 +19,9 @@ import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
 import { setLineStatus, followUniLine, recordClawback, acceptRpInvoice, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, recordRepayment, requestInvoice, rpName, sendDebitNote, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
-import { recordClass, PAY_EARLY_FROM, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
+import { REVIEW_STATES, recordClass, PAY_EARLY_FROM, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
 import { Unlocks } from './Unlocks';
-import { Review, reviewCount } from './Review';
+import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
 import { ShortPaymentSheet, type ShortItem } from './ShortPayment';
@@ -87,7 +87,18 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
   const [history, setHistory] = useState<Tx | null>(null);
   // Finance, 1 Dec: every transaction opens as a record
-  const [openTx, setOpenTx] = useState<string | null>(null);
+  // Suman, 2 Dec: every line has its own link (#line/<ID>): the window opens from the address, and opening a line shows it there
+  const linked = useLineLink();
+  const [openTx, setOpenTx0] = useState<string | null>(() => (onlyApp ? null : lineInHash()));
+  const setOpenTx = (id: string | null) => {
+    setOpenTx0(id);
+    if (!onlyApp) setLineLink(id);
+  };
+  useEffect(() => {
+    if (onlyApp || !linked || linked === openTx) return;
+    setOpenTx0(linked);
+    setPage('lines');
+  }, [linked]); // eslint-disable-line react-hooks/exhaustive-deps
   // Finance, 1 Dec: a line's status set by hand
   const [statusOf, setStatusOf] = useState<Tx | null>(null);
   // 17 Nov: Finance marks a line Not payable by hand, with a reason
@@ -101,7 +112,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
   const [tile, setTile] = useState<TileKey | ''>('');
   // Jovial, 12 Nov: two tabs, To do (the tiles and worklists) and All lines (the table)
-  const [page0, setPage] = useState<'todo' | 'lines' | 'unlocks' | 'review'>('todo');
+  const [page0, setPage] = useState<'todo' | 'lines' | 'unlocks'>(() => (lineInHash() ? 'lines' : 'todo'));
   const page = onlyApp ? 'lines' : page0;
   const nav = useCommNav();
   // 1 Dec: a My work task opens its lines (All lines, filtered) or To do's worklist
@@ -120,14 +131,17 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const fees = useMemo(() => lineFees(res, s, apps), [res, s, apps]);
   const invoicedFee = useMemo(() => feeInvoiced(res, fees), [res, fees]);
   const appliedOf = (t: Tx) => applied.get(t.id) ?? '';
-  const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf), [res, v, applied]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf).length;
+  // Jovial, 2 Dec: the Review tab became the line's window; whether an application is verified is a filter here
+  const verifiedApps = useMemo(() => new Set((s.reviews ?? []).map((r) => r.app)), [s.reviews]);
+  const verified = (app: string) => verifiedApps.has(app);
+  const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf, verified), [res, v, applied, verifiedApps]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf, verified).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
   useEffect(() => setTicked([]), [JSON.stringify(v)]); // eslint-disable-line react-hooks/exhaustive-deps
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
   const canTick = (t: Tx) => groupOf(t.side, t.status) !== 'none';
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
-  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
+  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
   const onlyOne = (k: 'uni' | 'rp') => new Set(sel.map((t) => t[k])).size === 1;
   // GSP invoices the IP in all cases (Jovial, 17 Nov): one invoice per IP and currency can cover several of its universities
@@ -222,7 +236,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setV({ ...blankView(TILE[k].side), statuses: TILE[k].statuses, lapsed: TILE[k].lapsed });
     setPage('lines');
   };
-  const reviewN = useMemo(() => reviewCount(apps, students, s, res), [apps, students, s, res]);
   const todoN = (Object.keys(TILE) as TileKey[]).reduce((n, k) => n + TILE[k].n, 0) + res.exceptions.length;
   // R106, R112: the RP's recoveries not yet asked for go with its next invoice request, by themselves
   const recoveriesOf = (rp: string) => res.txs.filter((t) => t.side === 'rp' && t.rp === rp && t.status === TO_RECOVER && !t.requested);
@@ -325,8 +338,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         tabs={[
           { key: 'todo', label: 'To do', n: todoN },
           { key: 'lines', label: 'All lines', n: res.txs.length },
-          // Jovial with Finance, 1 Dec: every application past the visa stage, checked in one place
-          { key: 'review', label: 'Review', n: reviewN },
           // Jovial, 13 Nov: what the next enrolments unlock, per university, with its splits
           { key: 'unlocks', label: 'Tiers to unlock', n: res.unlocks.filter((u) => u.bands.some((b) => b.more > 0)).length },
         ]}
@@ -535,7 +546,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {page === 'unlocks' && <Unlocks res={res} />}
-      {page === 'review' && <Review apps={apps} students={students} res={res} who={who} say={say} onRaise={(l) => doRaise(l)} />}
 
       {page === 'lines' && (
         <>
@@ -551,7 +561,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       <div className="clines__switch" role="group" aria-label="Status">
         {LINE_TABS.map((t) => (
           <button key={t.key} type="button" className="ichip" aria-pressed={v.tab === t.key} onClick={() => set({ tab: t.key })}>
-            {t.label} <span className="num">{tabCount(t.key)}</span>
+            {side === 'uni' ? t.label : t.rpLabel} <span className="num">{tabCount(t.key)}</span>
           </button>
         ))}
       </div>
@@ -572,6 +582,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
             {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
+            <Filter id="clines-review" label="Review" all="Verified or not" value={v.review ?? []} options={[...REVIEW_STATES]} onChange={(x) => set({ review: x })} />
             {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
             <div className="clines__dates" role="group" aria-label="Due between">
               <TextInput id="clines-from" type="date" aria-label="Due from" value={v.from} onChange={(e) => set({ from: e.target.value })} />
@@ -952,7 +963,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       />
       <HistorySheet t={history} onClose={() => setHistory(null)} />
       <StatusSheet t={statusOf} options={statusOf ? STATUSES_OF[statusOf.side] : []} onClose={() => setStatusOf(null)} onSave={(status, why) => { const t = statusOf!; setLineStatus(t.id, status, t.status, why, who.name); say(`${t.id}: status set to ${status}.`); setStatusOf(null); }} />
-      <LineRecord id={openTx} res={res0} onClose={() => setOpenTx(null)} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} actions={(t) => menuOf(t).filter((x) => x.id !== 'open').map((x) => ({ ...x, onPick: () => (setOpenTx(null), x.onPick()) }))} />
+      <LineRecord id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={() => setOpenTx(null)} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} actions={(t) => menuOf(t).filter((x) => x.id !== 'open').map((x) => ({ ...x, onPick: () => (setOpenTx(null), x.onPick()) }))} />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}
       {peekApp && (() => {
         const first = res.txs.find((x) => x.app === peekApp);

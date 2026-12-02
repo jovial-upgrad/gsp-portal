@@ -472,8 +472,23 @@ export const GROUPS = [
 ] as const satisfies readonly { key: string; label: string; uni: readonly UniStatus[]; rp: readonly RpStatus[]; tab: boolean }[];
 export type GroupKey = (typeof GROUPS)[number]['key'];
 export const groupOf = (side: Side, s: TxStatus): GroupKey | undefined => GROUPS.find((g) => (g[side] as readonly string[]).includes(s))?.key;
-/** The Commission lines page's status tabs: All, then each group that's a tab. */
-export const LINE_TABS: { key: GroupKey | 'all'; label: string }[] = [{ key: 'all', label: 'All' }, ...GROUPS.filter((g) => g.tab).map((g) => ({ key: g.key, label: g.label }))];
+/**
+ * Commission lines' quick filters (Suman with Jovial, 2 Dec): Not ready yet (Expected only), Ready to invoice, Invoiced
+ * (accounts receivable: invoiced and not paid yet), Paid, then All. On the RPs side the same steps of the RP's invoice:
+ * ready to request, requested and not paid yet, paid. Lines that count toward nothing show only in All.
+ */
+export const QUICK = [
+  { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected'], rp: ['Expected', 'Waiting for university'] },
+  { key: 'ready', label: 'Ready to invoice', rpLabel: 'Ready to request', uni: ['Ready to invoice'], rp: ['Ready to request'] },
+  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue', 'Part paid', 'Held'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'On hold', 'To recover'] },
+  { key: 'paid', label: 'Paid', rpLabel: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'] },
+] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
+export type QuickKey = (typeof QUICK)[number]['key'];
+export const quickOf = (side: Side, s: TxStatus): QuickKey | undefined => QUICK.find((g) => (g[side] as readonly string[]).includes(s))?.key;
+/** The Commission lines page's status tabs: the quick filters, then All. */
+export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string }[] = [...QUICK.map((g) => ({ key: g.key, label: g.label, rpLabel: g.rpLabel })), { key: 'all', label: 'All', rpLabel: 'All' }];
+/** Whether Finance has verified an application's lines (the Review filter on Commission lines, 2 Dec). */
+export const REVIEW_STATES = ['To review', 'Verified'] as const;
 
 /** Which lines each Commission lines action takes (the PRD's Actions table). */
 export const ACTION_FROM = {
