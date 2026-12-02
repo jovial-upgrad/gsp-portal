@@ -549,6 +549,8 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 - [x] Finance working session, 1 Dec: Review tab; Course, Transaction date, Calculation ID, GST and Total incl. GST columns; Promotion tag and filter; Export CSV fixed; every line opens as a record; Record payment early and with invoice numbers, no Airwallex; paid less → full credit note and new invoice; Credit note on its own; Change status; Override message; To do overview; commission tasks in My work linked to their records; cases for a new university; fee gate; agreements without additional commission or bonus. R204–R207. (1 Dec, merges of commission-review, line-record, short-payment, commission-work, cases-feegate, lines-columns, agreement-no-bonus, no-airwallex-banks)
 - [ ] Open from 1 Dec: the 14 questions for the business in the demo walkthrough doc (claim window, what RPs see, one word "Commission" for RPs, reminders, who changes status, Review required, agreement bonuses moved to notices, small short payments, RP share on short payment, recoveries, second approver, GST on RP bills, exchange rates, calculation ID to RPs).
 
+- [x] Jovial, 2 Dec: **Master partner terms** (Setup tab; models All through the MP and MP on top), MP lines, notices to MPs, and a **Master Partner login** (first user by RP Ops or Admin, more by the MP, deactivate/reactivate; Home, Recruitment partners, Earnings, Users, Profile). R208. (2 Dec, merges of mp-terms, mp-login, mp-users-home)
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).
