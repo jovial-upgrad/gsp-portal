@@ -9,7 +9,11 @@ import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
 import { appliesText } from './tabs';
+import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
 import { noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
+import { ctxOf, mpName } from './store';
+import { rpsBlockedByMp } from './mp';
+import { ErrorText } from '../../institution/records/parts';
 import { issueNotice, acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
 import { benefitText, bonusText, dayText, pct, ratesText, shareText, bandsText, type Notice } from './model';
 import { Facts } from '../../institution/records/parts';
@@ -22,6 +26,8 @@ const TABS: { key: SetupTab; label: string }[] = [
   { key: 'notices', label: 'Notices' },
   { key: 'terms', label: 'University terms' },
   { key: 'groups', label: 'Institution partners' },
+  // Jovial, 2 Dec
+  { key: 'mps', label: 'Master partner terms' },
   { key: 'settings', label: 'Settings' },
 ];
 export type SetupStart = { tab: SetupTab; open?: string; key: number };
@@ -70,6 +76,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   const [tmForm, setTmForm] = useState<{ uni: string | null; preset?: string } | null>(null);
   const [grForm, setGrForm] = useState<{ id: string | null } | null>(null);
   const [stForm, setStForm] = useState(false);
+  const [mpForm, setMpForm] = useState<MpForm>(null);
   const { ask, dialog } = useAsk();
   const seen = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -84,6 +91,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
     const id = o.replace(/^new:/, '');
     if (start.tab === 'rps') setRecForm(isNew ? { rp: null, preset: id } : { rp: id });
     if (start.tab === 'terms') setTmForm(isNew ? { uni: null, preset: id } : { uni: id });
+    if (start.tab === 'mps') setMpForm({ mp: id });
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (k: SetupTab) => {
     setTab(k);
@@ -92,7 +100,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   };
   const today = todayIso();
   const logs = (area: string) => s.logs.filter((l) => l.area === area);
-  const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, settings: undefined };
+  const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, mps: (s.mpTerms ?? []).length, settings: undefined };
 
   /* RP records */
   const rpRows = useMemo(() => {
@@ -505,6 +513,17 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
     </>
   );
 
+  // Jovial, 2 Dec: how GSP pays each master partner for its RPs' students
+  const mpTab = (
+    <>
+      <p className="cline">How GSP pays each master partner for its RPs’ students: all through the MP (its RPs get nothing from GSP), or the MP on top of each RP. A flat %, of what GSP earns; it changes from a day and never ends.</p>
+      <Card count={`${(s.mpTerms ?? []).length} with terms`} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />}>
+        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ("")} />
+      </Card>
+      <LogsFold id="cset-mp-logs" logs={logs('mps')} />
+    </>
+  );
+
   const S = s.settings;
   const days = (d: number[]) => (d.length ? `${d.join(', ')} days` : 'None');
   const stTab = (
@@ -558,6 +577,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
     notices: ['Add Notice', () => setNtForm({ id: null }), 'plus'],
     terms: ['Add University terms', () => setTmForm({ uni: null }), 'plus'],
     groups: ['Add IP terms', () => setGrForm({ id: null }), 'plus'],
+    mps: ['Add MP terms', () => setMpForm({ mp: null }), 'plus'],
     settings: ['Edit settings', () => setStForm(true), 'edit'],
   };
   const notice = ntRps ? s.notices.find((n) => n.id === ntRps) ?? null : null;
@@ -571,7 +591,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
       {/* Jovial, 18 Nov: RP Ops sets up RP records and agreements (a part of what Finance edits) */}
       <RecordTabs id="csetup" label="Setup" tab={tab} setTab={pick} tabs={TABS.filter((t) => !only || only.includes(t.key)).map((t) => ({ ...t, n: counts[t.key] }))} />
       <TabPanel id="csetup" tab={tab}>
-        {{ rps: rpsTab, agreements: agTab, notices: ntTab, terms: tmTab, groups: grTab, settings: stTab }[tab]}
+        {{ rps: rpsTab, agreements: agTab, notices: ntTab, terms: tmTab, groups: grTab, mps: mpTab, settings: stTab }[tab]}
       </TabPanel>
 
       <RecordForm
@@ -643,6 +663,15 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
           say('Commission settings saved.');
         }}
       />
+      <MpTermsForm
+        form={mpForm}
+        me={me}
+        onClose={() => setMpForm(null)}
+        onSaved={(name) => {
+          setMpForm(null);
+          say(`${name}: master partner terms saved.`);
+        }}
+      />
       <NoticeRps notice={notice} me={me} onClose={() => setNtRps(null)} say={say} ask={ask} />
       {dialog}
     </div>
@@ -654,6 +683,8 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
   const [adding, setAdding] = useState<string[]>([]);
   useEffect(() => setAdding([]), [notice?.id]);
   const rps = ctxRps();
+  // Jovial, 2 Dec: an RP whose master partner takes all its commission can't be on a notice
+  const blocked = rpsBlockedByMp(useComm(), ctxOf(), adding);
   return (
     <Sheet
       open={!!notice}
@@ -669,7 +700,7 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
               Close
             </Button>
             <Button
-              disabled={!adding.filter((r) => !notice?.rps.includes(r)).length}
+              disabled={!adding.filter((r) => !notice?.rps.includes(r)).length || blocked.length > 0}
               onClick={() => {
                 if (!notice) return;
                 const fresh = adding.filter((r) => !notice.rps.includes(r));
@@ -723,6 +754,7 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
           )}
           <p className="cform__sec">Add RPs</p>
           <RpPicker id="cnt-add" value={adding} onChange={setAdding} />
+          {blocked.length > 0 && <ErrorText>{`${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.`}</ErrorText>}
         </>
       )}
     </Sheet>

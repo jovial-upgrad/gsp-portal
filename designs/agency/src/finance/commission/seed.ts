@@ -7,7 +7,7 @@
  */
 import { idText, lineKey } from './engine';
 import { ADDS, HIGHER, SEPARATE } from './model';
-import type { Addl, Agreement, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms } from './model';
+import type { Addl, Agreement, MpTerms, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms } from './model';
 
 const at = (iso: string, time = '10:30') => new Date(`${iso}T${time}`).getTime();
 const by = (who: string, iso: string): Stamp => ({ by: who, at: at(iso) });
@@ -562,6 +562,17 @@ export const sampleOverrides = (): Override[] => [
 ];
 
 /** Everything seeded, as the store starts. Logs start empty: every Setup log line is written by an action. */
+/**
+ * Master partner terms (Jovial, 2 Dec), as records: Himalaya Partner Network takes all commission on its RPs' students
+ * (Pokhara Global Education gets no lines from GSP), from 1 Jan 2026; South Asia Study Alliance gets 10% on top of its RPs'
+ * own share (Horizon Overseas), from 1 Jan 2026.
+ */
+export function sampleMpTerms(): MpTerms[] {
+  return [
+    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: 'AUD', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2026-01-08'), updated: by(LAV, '2026-01-08') },
+    { id: 'mpt-1002', mp: 'mp-1002', model: 'MP on top', share: 10, addl: null, fromRp: false, currency: 'INR', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2026-10-21'), updated: by(LAV, '2026-10-21') },
+  ];
+}
 export const sampleComm = (): CommState => {
   const invoices = sampleInvoices();
   const receipts = sampleReceipts();
@@ -575,6 +586,7 @@ export const sampleComm = (): CommState => {
   records: sampleRecords(),
   notices: sampleNotices(),
   terms: sampleTerms(),
+  mpTerms: sampleMpTerms(),
   groups: sampleGroups(),
   enrolments: sampleEnrolments(),
   invoices,

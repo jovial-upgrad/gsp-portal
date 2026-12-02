@@ -12,10 +12,11 @@ import { sampleCourseRecs, sampleUniRecs } from '../../institution/data/catalogu
 import { samplePartners, subscribeClock, todayIso } from '../../institution/data/records';
 import { HOME_RP } from '../../gsp/rps';
 import { agreementsOf, regionOf, sampleOps, type OpsRp } from '../../rpops/records/data';
+import { sampleMps } from '../../rpops/records/masters';
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, TX_TYPES, benefitText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type Settings, type UniGroup, type UniTerms, type TxStatus } from './model';
+import { COMM_LEVELS, TX_TYPES, benefitText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -118,7 +119,13 @@ const course = (id: string): CtxCourse | undefined => {
   // no fee: commission is worked out from the student's own fee on the application (9 Nov)
   return c && { id: c.id, name: c.name, level: c.level, months: c.months, currency: c.currency, uni: c.uni.id };
 };
-export const ctxOf = (today = todayIso()): Ctx => ({ unis: ctxUnis(), rps: ctxRps(), course, today });
+/** Master partners (Jovial, 2 Dec): RP Ops' records, as the engine reads them. */
+let mps: { id: string; name: string; code: string; status: string }[] | null = null;
+export const ctxMps = () => (mps ??= sampleMps().map((m) => ({ id: m.id, name: m.name, code: m.code, status: m.status })));
+export const mpName = (id: string) => ctxMps().find((m) => m.id === id)?.name ?? id;
+/** The RPs linked to a master partner (RP Ops' link on the RP: one MP at most). */
+export const rpsOfMp = (mp: string) => ctxRps().filter((r) => (r as { mp?: string }).mp === mp);
+export const ctxOf = (today = todayIso()): Ctx => ({ unis: ctxUnis(), rps: ctxRps(), course, today, mps: ctxMps() });
 export const uniCurrency = (uni: string) => {
   const u = ctxUnis().find((x) => x.id === uni);
   return u ? CURRENCY[u.country] : '';
@@ -167,7 +174,7 @@ export const levelsOf = (uni: string) => {
 let ips: { id: string; name: string }[] | null = null;
 /** Institution partners' names, for University terms' list. */
 export const ipName = (id?: string) => (ips ??= samplePartners().map((p) => ({ id: p.id, name: p.name }))).find((p) => p.id === id)?.name ?? '';
-export const rpName = (id: string) => ctxRps().find((r) => r.id === id)?.name ?? id;
+export const rpName = (id: string) => ctxRps().find((r) => r.id === id)?.name ?? ctxMps().find((m) => m.id === id)?.name ?? id;
 export const uniName = (id: string) => ctxUnis().find((u) => u.id === id)?.name ?? id;
 
 /** The portal's own applications at Student enrolled, as the engine reads them (their RP: the one on it, else the prototype's agency). */
@@ -220,6 +227,19 @@ export function saveAgreement(a: Omit<Agreement, 'created' | 'updated' | 'earlie
       ? { ...was, ...a, updated: stamp(by), earlier: [...was.earlier, { shareType: was.shareType, share: was.share, bands: was.bands, countedPer: was.countedPer, retro: was.retro, addl: was.addl, bonuses: was.bonuses, payDays: was.payDays, claimMonths: was.claimMonths, details: was.details, doc: was.doc, until: today }] }
       : { ...a, created: stamp(by), updated: stamp(by), earlier: [] };
     return withLog({ ...s, agreements: was ? s.agreements.map((x) => (x.id === a.id ? next : x)) : [...s.agreements, next] }, log('agreements', by, `${by} saved agreement ${a.name}: ${shareText(a)}${was ? `, effective from ${from}` : ''}`));
+  });
+}
+/**
+ * Jovial, 2 Dec: an MP's terms, saved from a day: a change keeps the earlier version until that day (no back-dating:
+ * the From of a change is today or later). An MP agreement never ends.
+ */
+export function saveMpTerms(t: Omit<MpTerms, 'id' | 'created' | 'updated' | 'earlier'>, by: string) {
+  setComm((s) => {
+    const list = s.mpTerms ?? [];
+    const was = list.find((x) => x.mp === t.mp);
+    const body = (x: MpTerms) => ({ model: x.model, share: x.share, addl: x.addl, fromRp: x.fromRp, currency: x.currency, gst: x.gst, payDays: x.payDays, from: x.from });
+    const next: MpTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body(was), until: t.from }] } : { ...t, id: id('mpt'), earlier: [], created: stamp(by), updated: stamp(by) };
+    return withLog({ ...s, mpTerms: was ? list.map((x) => (x.mp === t.mp ? next : x)) : [...list, next] }, log('mps', by, `${by} saved ${mpName(t.mp)}’s master partner terms: ${t.model}, ${t.share}% from ${t.from}`));
   });
 }
 export const newAgreementId = () => id('ag');

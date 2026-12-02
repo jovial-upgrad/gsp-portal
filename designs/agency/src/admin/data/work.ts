@@ -225,5 +225,7 @@ export const sampleRules = (): TaskRule[] => [
   // 1 Dec (Jovial with the commissions team): everything commission-related comes to My work, renewals and notices too
   r('T96', 'Commission', 'Institution partner', 'Contract ends', '{days} days before the agreement of an IP whose universities have commission terms ends', 'Renew commission terms for {IP} (agreement ends {date})', 'q-comm-ip', d(5), 'keeper', 'A new agreement is uploaded for the IP', { param: { label: 'Days before the agreement ends', n: 60 } }),
   r('T97', 'Commission', 'RP', 'Agreement changed or ends', 'RP Ops accepted a new agreement after the RP’s commission record was saved, or the record’s last day is within {days} days', 'Update {RP}’s commission record ({why})', 'q-comm-rp', d(3), 'keeper', 'The RP’s commission record is saved again', { param: { label: 'Days before the record’s last day', n: 30 } }),
+  // Jovial, 2 Dec: an RP's own share plus its master partner's % (on top) is over 100% of what GSP earns
+  r('T101', 'Commission', 'RP', 'Share over 100%', 'An RP’s share plus its master partner’s % (on top of it) comes to more than 100% of what GSP earns', 'Settle {RP}’s share with {MP} ({total} of what GSP earns)', 'q-comm-rp', d(3), 'keeper', 'The RP’s share or the MP’s terms are changed so they fit'),
   r('T98', 'Commission', 'Notice', 'Notice to issue', 'Finance created a notice and it isn’t issued to RPs yet (and hasn’t ended)', 'Issue the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'The notice is issued, or it ends'),
 ];

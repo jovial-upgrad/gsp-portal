@@ -86,7 +86,8 @@ export function sampleOps(): OpsRp[] {
   const extra: Record<string, Partial<OpsRp>> = {
     'rp-brightpath': { state: 'Karnataka', owner: 'Asha Menon', cemail: 'accounts@brightpathoverseas.com' },
     'rp-eduvista': { state: 'Telangana' },
-    'rp-horizon': { state: 'Maharashtra', owner: 'Ananya Rao', cemail: 'accounts@horizonoverseas.in' },
+    // Jovial, 2 Dec: under South Asia Study Alliance (Maharashtra), which GSP pays on top of the RP (masters.ts)
+    'rp-horizon': { state: 'Maharashtra', owner: 'Ananya Rao', cemail: 'accounts@horizonoverseas.in', mp: 'mp-1002', mpSince: '2026-01-01' },
     'rp-delhi': { state: 'Delhi', owner: 'Manish Gupta', cemail: 'finance@capitalcareerabroad.in' },
     'rp-kathmandu': { state: 'Bagmati Zone', owner: 'Bikash Thapa' },
     'rp-saigon': { state: 'Hồ Chí Minh' },

@@ -13,7 +13,7 @@
  *
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
-import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, Notice, Override, RpInvoice, RpStatus, RpView, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
+import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { ADDS, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
 import { bandIndex, bonusAmount, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -23,10 +23,12 @@ import { bandIndex, bonusAmount, keepMonth, bonusWindow, condTest, periodsOf, pi
 /** A university, with its institution partner's agreement dates (earliest start to latest end of its agreement documents). */
 export type CtxUni = { id: string; name: string; country: Destination; ip?: string; agreement?: { start: string; end: string } | null };
 /** An RP: its sales region, and its status (a Suspended RP's commission is held: D23). */
-export type CtxRp = { id: string; name: string; code: string; country: string; region: string; status?: string };
+export type CtxRp = { id: string; name: string; code: string; country: string; region: string; status?: string; /** its master partner (Jovial, 2 Dec): one at most. */ mp?: string };
+/** A master partner, as the engine reads it (Jovial, 2 Dec). */
+export type CtxMp = { id: string; name: string; code?: string };
 /** A course as the engine reads it: no fee (the application holds the student's own). */
 export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string };
-export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string };
+export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[] };
 
 /* ---------- dates (yyyy-mm-dd, counted in UTC so time zones never move a day) ---------- */
 
@@ -124,6 +126,10 @@ export type Tx = {
   estimated?: boolean;
   /** GSP → RP: the University → GSP transaction it matches (none for a bonus). */
   matches?: string;
+  /** Jovial, 2 Dec: a line GSP pays a master partner: `rp` and `rpName` are then the MP's; `viaRp` is the RP the student came through. */
+  mp?: string;
+  viaRp?: string;
+  viaRpName?: string;
   /** A notice bonus: the notice. */
   notice?: string;
   /**
@@ -277,6 +283,39 @@ export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level,
   const month = startOf(e).slice(0, 7);
   return who && e.enrolled >= n.starts && e.enrolled <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
+/** Jovial, 2 Dec: a notice issued to a master partner covers its RPs' enrolments (dates, intakes, destinations, universities, levels as for an RP). */
+export const noticeCoversMp = (n: Notice, e: Enrolment, uni: CtxUni, level: Level, mp: string) => {
+  if (!n.issued || !(n.mps ?? []).includes(mp)) return false;
+  const month = startOf(e).slice(0, 7);
+  return e.enrolled >= n.starts && e.enrolled <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+};
+/** Jovial, 2 Dec: the master partner an RP is linked to and its terms on a day (none before its terms' first From). */
+export function mpTermsOn(state: Pick<CommState, 'mpTerms'>, rp: Pick<CtxRp, 'mp'> | undefined, day: string): { mp: string; T: MpTermsBody; rec: MpTerms } | undefined {
+  if (!rp?.mp) return undefined;
+  const rec = (state.mpTerms ?? []).find((m) => m.mp === rp.mp);
+  if (!rec) return undefined;
+  const first = [...rec.earlier.map((x) => x.from), rec.from].sort()[0];
+  if (day < first) return undefined;
+  return { mp: rp.mp, T: termsAt<MpTermsBody>(rec, day), rec };
+}
+/** The RP's own share as its terms stand on a day (its own flat share, a flat agreement's, else its top band): for the over-100% check. */
+export function rpShareOn(state: CommState, rp: string, day: string): number | null {
+  const rec = state.records.find((x) => x.rp === rp);
+  const ag = agreementOn(state, rp, day);
+  if (!rec || !ag) return null;
+  if (rec.ownFlat != null) return rec.ownFlat;
+  const A = termsAt<AgreementTerms>(ag, day);
+  return A.shareType === 'Flat' ? A.share ?? 0 : Math.max(0, ...A.bands.map((b) => b.pct));
+}
+/** Jovial, 2 Dec: RPs under an MP "on top" whose share plus the MP's comes to more than 100% of what GSP earns. */
+export function mpOver(state: CommState, ctx: { rps: { id: string; mp?: string }[] }, day: string): { mp: string; rp: string; rpShare: number; mpShare: number }[] {
+  return ctx.rps.flatMap((r) => {
+    const on = mpTermsOn(state, r, day);
+    if (!on || on.T.model !== 'MP on top' || on.T.fromRp) return [];
+    const rs = rpShareOn(state, r.id, day);
+    return rs != null && rs + on.T.share > 100 ? [{ mp: on.mp, rp: r.id, rpShare: rs, mpShare: on.T.share }] : [];
+  });
+}
 /** What the application still needs from Admissions before commission can be worked out (empty: nothing). */
 export function feesMissing(e: Pick<Enrolment, 'fees'>, terms?: Pick<TermsBody, 'trigger' | 'payUnit' | 'charge'>, uni?: { country?: string; studentTypes?: readonly string[]; typeCountries?: readonly string[] }): string[] {
   const f = e.fees;
@@ -299,7 +338,7 @@ export function feesMissing(e: Pick<Enrolment, 'fees'>, terms?: Pick<TermsBody, 
 
 /* ---------- the engine ---------- */
 
-type Draft = { slot: string; type: TxType; what: string; rpWhat: string; amount: number; trigger: string; due?: string; period?: number; year?: number; matches?: string; notice?: string; currency?: string; trace?: Step[]; estimated?: boolean; credit?: string };
+type Draft = { slot: string; type: TxType; what: string; rpWhat: string; amount: number; trigger: string; due?: string; period?: number; year?: number; matches?: string; notice?: string; currency?: string; trace?: Step[]; estimated?: boolean; credit?: string; mp?: string };
 const HOLDS = new Set<string>(EXCEPTIONS.filter((x) => x.hold).map((x) => x.type));
 
 /**
@@ -318,6 +357,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     .sort((a, b) => a.enrolled.localeCompare(b.enrolled) || a.app.localeCompare(b.app));
   const uniOf = new Map(ctx.unis.map((u) => [u.id, u]));
   const rpOf = new Map(ctx.rps.map((r) => [r.id, r]));
+  // RP lines Finance already acted on (requested, invoiced by the RP, paid): they stay the RP's (Jovial, 2 Dec)
+  const rpActed = new Set([...state.requests.flatMap((r) => r.txs), ...state.rpInvoices.flatMap((r) => r.txs), ...state.rpPayments.flatMap((r) => r.txs), ...state.overrides.map((o) => o.tx)]);
+  const mpNameOf = (id: string) => (ctx.mps ?? []).find((m) => m.id === id)?.name ?? id;
   const invoiceOf = new Map<string, { number: string; date: string }>();
   state.invoices.forEach((i) => i.txs.forEach((t) => invoiceOf.set(t, i)));
   // credit notes (17 Nov): the head line each one reverses, and the new invoice its new lines go on
@@ -640,11 +682,13 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         frozen: !!f,
         trace: f?.trace ?? x.trace,
         estimated: x.estimated,
+        // Jovial, 2 Dec: a master partner's line: it pays the MP; the RP the student came through stays on it
+        ...(x.mp ? { rp: x.mp, rpName: mpNameOf(x.mp), mp: x.mp, viaRp: e.rp, viaRpName: base.rpName } : {}),
         _base: f ? f.base : round2(x.amount, x.currency ?? cur),
       });
       if (!fr) return d ? [mk(key, id, d)] : [];
       const fromFrozen = (f: Frozen, k: string, tid: string) => {
-        const t = mk(k, tid, { type: f.type, what: f.what, rpWhat: f.rpWhat, amount: f.amount, trigger: f.trigger, due: f.due, period: f.period, matches: f.matches, notice: f.notice, currency: f.currency }, f);
+        const t = mk(k, tid, { type: f.type, what: f.what, rpWhat: f.rpWhat, amount: f.amount, trigger: f.trigger, due: f.due, period: f.period, matches: f.matches, notice: f.notice, currency: f.currency, mp: f.mp }, f);
         return Object.assign(t, { adjusts: f.key === key ? undefined : id });
       };
       const lines = [fromFrozen(fr, key, id)];
@@ -935,13 +979,19 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
     });
 
+    // Jovial, 2 Dec: the RP's master partner, its terms when the student starts. "All through the MP": GSP pays only the
+    // MP and the RP gets no lines from GSP, unless an RP line on this student was already earned (it never moves).
+    const mpOn = mpTermsOn(state, rp, startOf(e));
+    const rpKept = Object.values(state.frozen).some((f) => f.app === e.app && f.side === 'rp' && !f.mp) || Object.entries(state.ids).some(([k, id]) => k.startsWith(`${e.app}|rp|`) && !/\|rp\|mp/.test(k) && rpActed.has(id));
+    const viaMp = mpOn?.T.model === 'All through the MP' && !rpKept;
     // GSP → RP
     const rec = state.records.find((x) => x.rp === e.rp);
     const rpView = rec?.view ?? state.settings.rpView;
     const ag = agreementOn(state, e.rp, startOf(e));
     const rpDone = new Set<string>();
     let rpHold: string | undefined = rp?.status === 'Suspended' ? `${rp.name} is suspended: its commission is held until it’s reactivated (D23).` : undefined;
-    if (!ag || !rec) rpNote = `No commission record for ${rp?.name ?? e.rp} yet.`;
+    if (viaMp) rpNote = `Commission is paid through ${mpNameOf(mpOn!.mp)}.`;
+    else if (!ag || !rec) rpNote = `No commission record for ${rp?.name ?? e.rp} yet.`;
     else if ([...rec.moves.map((m) => m.from), rec.from].every((d) => d > startOf(e))) {
       addExc('RP terms not in force', `${rp?.name ?? e.rp}’s commission record starts ${dayText([...rec.moves.map((m) => m.from), rec.from].sort()[0])}, after this intake (${dayText(startOf(e))}). Add the terms that applied then.`);
       rpNote = `${rp?.name ?? e.rp}’s terms aren’t in force for this intake.`;
@@ -1070,14 +1120,101 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       (A.bonuses ?? []).forEach((b) => {
         if (b.when === 'Every enrolment' || n === b.nth) drafts.push({ slot: `ab:${b.id}`, type: 'Bonus', what: `${b.desc} (${ag.name})${b.when === 'Every enrolment' ? '' : `: enrolment ${b.nth}`}`, rpWhat: `Bonus: ${b.desc}`, amount: b.amount, trigger: firstT?.trigger ?? e.enrolled, currency: b.currency || undefined, trace: [step('Agreement bonus', `${b.desc}: ${money(b.amount, b.currency || cur)}${b.when === 'Every enrolment' ? ' on every enrolment' : `, on the ${b.nth}th enrolment GSP is paid for in the window`}.`)] });
       });
+      // Jovial, 2 Dec: an MP "on top", taken from the RP's share: the RP's line drops by the MP's %
+      if (mpOn?.T.model === 'MP on top' && mpOn.T.fromRp)
+        drafts.forEach((d) => {
+          const L = d.matches ? uniTxs.find((x) => x.id === d.matches) : undefined;
+          if (!L || d.type === 'Recovery' || d.slot.startsWith('rt:')) return;
+          const kindL = L.type === 'Adjustment' ? uniTxs.find((x) => x.id === L.adjusts)?.type : L.type;
+          const m = kindL === 'Additional commission' ? mpOn.T.addl ?? mpOn.T.share : mpOn.T.share;
+          const base0 = (L.status === 'Part paid' || L.writtenOff) && L.amount > 0 ? L.received ?? 0 : L.amount;
+          const cut = Math.min(d.amount, (base0 * m) / 100);
+          d.amount -= cut;
+          d.trace = [...(d.trace ?? []), step('Master partner', `${mpNameOf(mpOn.mp)}’s ${pct(m)} comes out of the RP’s share: ${money(round2(cut, cur), cur)} less.`)];
+        });
       drafts.forEach((d) => {
+        rpDone.add(lineKey(e.app, 'rp', d.slot));
+        rpTxs.push(...chain('rp', d.slot, d));
+      });
+    }
+    // Jovial, 2 Dec: the master partner's own lines (model A in place of the RP's, model B beside them)
+    if (mpOn && (viaMp || mpOn.T.model === 'MP on top')) {
+      const M = mpOn.T;
+      const mpId = mpOn.mp;
+      const mpName = mpNameOf(mpId);
+      const underMp = (x: Enrolment) => rpOf.get(x.rp)?.mp === mpId;
+      const mpCovering = state.notices.filter((nt) => noticeCoversMp(nt, e, u, c.level, mpId));
+      const isShareN = (nt: Notice) => nt.benefit === 'Share' || nt.benefit === 'Tiered share' || nt.benefit === 'Share plus amount per enrolment';
+      const ntM = mpCovering.filter(isShareN).sort((x, y) => (y.share ?? y.bands[0]?.pct ?? 0) - (x.share ?? x.bands[0]?.pct ?? 0))[0];
+      let msh = M.share;
+      const mSteps: Step[] = [step('Master partner', `${mpName}: ${M.model === 'All through the MP' ? `all commission on its RPs’ students goes to the MP (${rp?.name ?? e.rp} gets no lines from GSP)` : 'its own line, on top of the RP’s'}, ${pct(M.share)} flat of what GSP earns.`)];
+      if (ntM) {
+        // a tiered notice to an MP counts the enrolments of all its RPs
+        const covered = (x: Enrolment) => {
+          const cx = courseOf(x);
+          const ux = cx && uniOf.get(cx.uni);
+          return underMp(x) && !!ux && noticeCoversMp(ntM, x, ux, cx.level, mpId);
+        };
+        const count = ntM.retro ? all.filter((x) => covered(x) && payable(x) && x.enrolled <= today).length : ordinal(e, covered);
+        const sN = ntM.benefit === 'Tiered share' ? bandFor(ntM.bands, count)?.pct ?? 0 : ntM.share ?? 0;
+        const comb = ntM.combine ?? HIGHER;
+        if (comb === ADDS) msh += sN;
+        else if (comb === SEPARATE || sN > msh) msh = sN;
+        mSteps.push(step('Notice', `${ntM.name} (issued to ${mpName}): ${comb === ADDS ? `adds ${pct(sN)}` : `${pct(sN)}`}, so ${pct(msh)}. It raises only the MP’s line.`));
+      }
+      const maddl = M.addl ?? msh;
+      const mpDrafts: Draft[] = [];
+      uniTxs.forEach((t0) => {
+        if (t0.credited) return;
+        const t = (t0.status === 'Part paid' || t0.writtenOff) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
+        const slot = t.key.slice(`${e.app}|uni|`.length);
+        const kind = t.type === 'Adjustment' ? uniTxs.find((x) => x.id === t.adjusts)?.type ?? t.type : t.type;
+        if (kind === 'Course commission' || kind === 'Promotion') {
+          if (msh > 0) mpDrafts.push({ slot: `mp:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${pct(msh)} of GSP’s ${money(t.amount, cur)}${kind === 'Promotion' ? `, ${t.what}` : ''}`, rpWhat: kind === 'Promotion' ? t.rpWhat : `Study period ${t.period} commission`, amount: (t.amount * msh) / 100, trigger: t.trigger, period: t.period, year: t.year, matches: t.id, trace: [...mSteps, step('GSP’s line', `${money(t.amount, cur)} × ${pct(msh)} = ${money(round2((t.amount * msh) / 100, cur), cur)}.`)] });
+        } else if (kind === 'Additional commission' && maddl > 0) {
+          mpDrafts.push({ slot: `mp:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${t.what}, ${pct(maddl)} passed on`, rpWhat: t.rpWhat, amount: (t.amount * maddl) / 100, trigger: t.trigger, period: t.period, year: t.year, matches: t.id, trace: [...mSteps, step('Additional commission', `${money(t.amount, cur)} × ${pct(maddl)} passed on to the MP.`)] });
+        } else if (kind === 'Clawback') {
+          // recover from whoever was paid: the MP its share of the line the university took back
+          const L = uniTxs.find((x) => x.id === t.claws);
+          const lk = L?.type === 'Adjustment' ? uniTxs.find((x) => x.id === L.adjusts)?.type : L?.type;
+          const shL = !L ? 0 : lk === 'Additional commission' ? maddl : lk === 'Course commission' || lk === 'Promotion' ? msh : 0;
+          if (L && shL > 0) mpDrafts.push({ slot: `mprc:${slot}`, mp: mpId, type: 'Recovery', what: `Recovery (MP ${mpName}): ${pct(shL)} of ${L.id}’s clawback, ${money(-t.amount, cur)}`, rpWhat: `Recovery: ${u.name} took back commission on this student`, amount: (t.amount * shL) / 100, trigger: t.trigger, due: t.trigger, period: L.period, year: L.year, matches: t.id, trace: [...mSteps, step('Recovery', `${u.name} clawed back ${money(-t.amount, cur)} of ${L.id}: the MP gives back ${pct(shL)}.`)] });
+        }
+      });
+      const firstM = first();
+      mpCovering
+        .filter((nt) => nt.benefit === 'Bonus per enrolment' || (nt.benefit === 'Share plus amount per enrolment' && nt === ntM))
+        .forEach((nt) => mpDrafts.push({ slot: `mpnt:${nt.id}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstM?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}, issued to ${mpName}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment of its RPs.`)] }));
+      mpCovering
+        .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null)
+        .forEach((nt) => {
+          const tp = tuitionPctAt(nt, u.id) ?? 0;
+          mpDrafts.push({ slot: `mptp:${nt.id}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), ${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: (round2((e.fees?.tuition ?? 0) - (e.fees?.scholarship ?? 0), cur) * tp) / 100, trigger: firstM?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}, issued to ${mpName}: ${pct(tp)} of the student’s final tuition fee.`)] });
+        });
+      // a milestone notice issued to an MP counts the enrolments GSP was paid for across all its RPs
+      state.notices
+        .filter((nt) => nt.benefit === 'Milestone' && noticeCoversMp(nt, e, u, c.level, mpId))
+        .forEach((nt) => {
+          const paidFor = all
+            .filter((x) => {
+              const px = pre.get(x.app);
+              return underMp(x) && !!px && noticeCoversMp(nt, x, px.uni, px.level, mpId) && !!firstPaidOn(x.app);
+            })
+            .sort((x, y) => (firstPaidOn(x.app) + x.app).localeCompare(firstPaidOn(y.app) + y.app));
+          (nt.milestones ?? []).forEach((m) => {
+            if (paidFor.length < m.count) return void progress.push({ name: `${nt.name} milestone (${mpName})`, have: paidFor.length, need: m.count });
+            if (paidFor[m.count - 1].app !== e.app) return;
+            mpDrafts.push({ slot: `mpms:${nt.id}:${m.count}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), ${nt.name}: milestone of ${m.count} paid enrolments across its RPs`, rpWhat: `Milestone: ${nt.name}`, amount: m.amount, trigger: firstPaidOn(e.app), notice: nt.id, currency: nt.currency || undefined, trace: [step('Milestone', `${nt.name}, issued to ${mpName}: ${m.count} enrolments of its RPs GSP has been paid for → ${money(m.amount, nt.currency || cur)}.`)] });
+          });
+        });
+      mpDrafts.forEach((d) => {
         rpDone.add(lineKey(e.app, 'rp', d.slot));
         rpTxs.push(...chain('rp', d.slot, d));
       });
     }
     // milestones (the sandbox's N07): a lump sum on the enrolment that reaches each count GSP has been paid for, even after the notice ends
     state.notices
-      .filter((nt) => nt.benefit === 'Milestone' && rp && noticeCovers(nt, e, u, c.level, rp, S.regionGroups))
+      .filter((nt) => nt.benefit === 'Milestone' && !viaMp && rp && noticeCovers(nt, e, u, c.level, rp, S.regionGroups))
       .forEach((nt) => {
         const paidFor = all
           .filter((x) => {
@@ -1100,7 +1237,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     });
     rpTxs.push(...leftovers('rp', rpDone));
     const rpHeld = rpHold ?? holdWhy;
-    rpTxs.forEach((t) => statusRp(t, ag ? termsAt<AgreementTerms>(ag, startOf(e)).payDays : 0));
+    rpTxs.forEach((t) => statusRp(t, t.mp && mpOn ? mpOn.T.payDays : ag ? termsAt<AgreementTerms>(ag, startOf(e)).payDays : 0));
     function statusRp(t: Tx, payDaysRp: number) {
       const fr = state.frozen[t.id];
       const inv = rpInv.get(t.id);
@@ -1312,7 +1449,7 @@ export function settle(state: CommState, res: Result, at = Date.now()): CommStat
     if (frozen === state.frozen) frozen = { ...state.frozen };
     frozen[t.id] = was
       ? { ...was, amount: t.amount, due: t.due, final: true }
-      : { key: t.key, app: t.app, side: t.side, type: t.type, what: t.what, rpWhat: t.rpWhat, base: t.base.amount, amount: t.amount, currency: t.currency, due: t.due, trigger: t.trigger, period: t.period, matches: t.matches, notice: t.notice, adjusts: t.adjusts, final: paid || undefined, at, trace: t.trace, gst: t.gst };
+      : { key: t.key, app: t.app, side: t.side, type: t.type, what: t.what, rpWhat: t.rpWhat, base: t.base.amount, amount: t.amount, currency: t.currency, due: t.due, trigger: t.trigger, period: t.period, matches: t.matches, notice: t.notice, adjusts: t.adjusts, final: paid || undefined, at, trace: t.trace, gst: t.gst, ...(t.mp ? { mp: t.mp } : {}) };
   });
   // R112 (Jovial, 13 Nov): nothing asks for the RP's invoice by itself any more (R111 is reversed): Finance does, with
   // Request invoice on Commission lines, and only then does the RP see the line.

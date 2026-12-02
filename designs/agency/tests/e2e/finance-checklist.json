@@ -21,7 +21,7 @@
  },
  {
   "ids": "CM-065",
-  "name": "T00492168 is Invoiced",
+  "name": "T00492179 is Invoiced",
   "pass": true
  },
  {
@@ -31,7 +31,7 @@
  },
  {
   "ids": "CM-068",
-  "name": "View invoice shows the invoice with T00492168 and its total",
+  "name": "View invoice shows the invoice with T00492179 and its total",
   "pass": true
  },
  {
@@ -46,7 +46,7 @@
  },
  {
   "ids": "CM-071",
-  "name": "bank accounts from Settings (8: Westpac, Airwallex…)",
+  "name": "bank accounts from Settings (2: Westpac, HSBC; no Airwallex, Finance 1 Dec)",
   "pass": true
  },
  {
@@ -61,7 +61,7 @@
  },
  {
   "ids": "CM-143",
-  "name": "Override: T00492065 shows Overridden",
+  "name": "Override: T00492067 shows Overridden",
   "pass": true
  },
  {

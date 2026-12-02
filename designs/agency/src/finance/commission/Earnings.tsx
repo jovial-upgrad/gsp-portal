@@ -11,7 +11,8 @@ import { HOME_RP } from '../../gsp/rps';
 import { ESTIMATE, FilePick, InvoiceSheet, TxTable } from './parts';
 import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStanding, type Tx } from './engine';
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
-import { ctxOf, ctxRps, enrolmentsOf, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
+import { ctxOf, ctxRps, enrolmentsOf, mpName, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
+import { paidThroughMp } from './mp';
 import { benefitText, GROUPS, RECOVERED, IN_REVIEW, dayText, groupOf, money, pct, type FileRef } from './model';
 import '../../institution/work/work.css';
 
@@ -33,6 +34,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const res = useLines(apps, students);
   const as = useEarnAs();
   const rp = (as && ctxRps().find((r) => r.id === as)) || ctxRps().find((r) => r.name === agency) || ctxRps().find((r) => r.name === HOME_RP) || ctxRps()[0];
+  const viaMp = paidThroughMp(s, ctxOf(), rp.id);
   const mine = useMemo(() => res.txs.filter((t) => t.side === 'rp' && t.rp === rp.id && t.rpSees !== false).sort((a, b) => b.due.localeCompare(a.due)), [res, rp.id]);
   const [upload, setUpload] = useState(false);
   const [doc, setDoc] = useState<InvoiceDoc | null>(null);
@@ -138,6 +140,12 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
           <p className="stu__lead">The commission {rp.name} earns on each enrolled student, and when GSP pays it. In each university’s currency.</p>
         </div>
       </header>
+      {/* Jovial, 2 Dec: an RP whose master partner takes all its commission: no amounts from GSP */}
+      {viaMp && (
+        <p className="cmp-note" role="status">
+          {`Commission on ${rp.name}’s students is paid through ${mpName(viaMp)}. GSP pays ${mpName(viaMp)}, which settles with you.`}
+        </p>
+      )}
 
       <RecordTabs
         id="cearn-page"
@@ -437,7 +445,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
 }
 
 /** Upload invoice: one file (PDF, JPG or PNG), and the requested lines it covers (at least one). */
-function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boolean; lines: Tx[]; maxMb: number; onClose: () => void; onSend: (f: FileRef, txs: string[]) => void }) {
+export function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boolean; lines: Tx[]; maxMb: number; onClose: () => void; onSend: (f: FileRef, txs: string[]) => void }) {
   const [file, setFile] = useState<FileRef | null>(null);
   const [big, setBig] = useState(false);
   const [ticked, setTicked] = useState<string[]>([]);
