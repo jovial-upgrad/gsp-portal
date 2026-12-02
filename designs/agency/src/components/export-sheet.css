@@ -1,0 +1,59 @@
+/* Download CSV with a column picker (2 Dec): columns to tick on the left, the file's first rows on the right */
+.xsheet__body { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--sp-24); align-items: start; }
+.xsheet__pick, .xsheet__prev { min-width: 0; }
+.xsheet__pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-12); margin-bottom: var(--sp-12); }
+.xsheet__h { margin: 0; font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-semi); color: var(--text); }
+.xsheet__note { margin: 0; font-size: var(--t-caption); color: var(--text-3); }
+.xsheet__all { display: flex; gap: var(--sp-16); }
+.xsheet__all .btn--link, .xsheet__gall { font-size: var(--t-caption); min-height: 0; padding: 0; }
+.xsheet__find { display: flex; align-items: center; gap: var(--sp-8); height: 40px; padding: 0 var(--sp-12); margin-bottom: var(--sp-12); border: 1px solid var(--line-input); border-radius: var(--r-ctl); background: var(--surface); color: var(--text-3); }
+.xsheet__find:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.xsheet__find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--t-input); color: var(--text); }
+.xsheet__groups { display: grid; gap: var(--sp-12); }
+.xsheet__group { margin: 0; padding: var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.xsheet__legend { display: flex; align-items: center; gap: var(--sp-8); width: 100%; padding: 0; font-size: var(--t-micro); line-height: var(--lh-micro); font-weight: var(--fw-semi); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); float: left; margin-bottom: var(--sp-8); }
+.xsheet__legend + * { clear: both; }
+.xsheet__count { color: var(--text-3); font-weight: var(--fw-medium); letter-spacing: 0; }
+.xsheet__gall { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: var(--fw-medium); }
+.xsheet__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px var(--sp-4); }
+.xsheet__opt { position: relative; display: flex; align-items: center; gap: var(--sp-10, 10px); min-height: 36px; padding: var(--sp-6) var(--sp-8); border-radius: 8px; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); cursor: pointer; }
+.xsheet__opt:hover { background: var(--surface-2); }
+.xsheet__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.xsheet__box { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1.5px solid var(--line-input); border-radius: 5px; background: var(--surface); color: transparent; transition: background 0.15s var(--ease-out), border-color 0.15s var(--ease-out); }
+.xsheet__opt.is-on { color: var(--text); }
+.xsheet__opt.is-on .xsheet__box { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.xsheet__opt input:focus-visible + .xsheet__box { outline: 2px solid var(--focus); outline-offset: 2px; }
+.xsheet__none { margin: 0; font-size: var(--t-label); color: var(--text-3); }
+
+.xsheet__prev { position: sticky; top: var(--sp-8); }
+.xsheet__scroll { overflow: auto; max-height: min(60vh, 560px); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.xsheet__scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.xsheet__table { border-collapse: separate; border-spacing: 0; font-size: var(--t-caption); line-height: var(--lh-caption); min-width: 100%; }
+.xsheet__table th, .xsheet__table td { padding: var(--sp-8) var(--sp-12); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.xsheet__table th { position: sticky; top: 0; background: var(--surface-2); font-weight: var(--fw-semi); color: var(--text); z-index: 1; }
+.xsheet__table tbody tr:last-child td { border-bottom: 0; }
+.xsheet__table td { color: var(--text-2); max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.xsheet__blank { color: var(--text-3); }
+.xsheet__empty { display: grid; place-items: center; gap: var(--sp-8); min-height: 220px; padding: var(--sp-24); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); color: var(--text-3); text-align: center; font-size: var(--t-label); }
+.xsheet__empty p { margin: 0; }
+
+.xsheet__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); width: 100%; flex-wrap: wrap; }
+.xsheet__sum { margin: 0; font-size: var(--t-label); color: var(--text-3); }
+.xsheet__sum strong { color: var(--text); font-weight: var(--fw-semi); }
+.xsheet__acts { display: flex; gap: var(--sp-12); margin-left: auto; }
+
+@container app (max-width: 900px) {
+  .xsheet__body { grid-template-columns: 1fr; }
+  .xsheet__prev { position: static; order: -1; }
+  .xsheet__scroll { max-height: 260px; }
+}
+@container app (max-width: 480px) {
+  .xsheet__acts { width: 100%; }
+  .xsheet__acts .btn { flex: 1; }
+}
+
+/* the actions stay in reach however long the column list is */
+.xsheet .sheet__foot { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
+.xsheet__file { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-12) 0 0; font-size: var(--t-caption); color: var(--text-3); }
+.xsheet__file svg { flex: none; }
+.xsheet__file strong { color: var(--text-2); font-weight: var(--fw-semi); overflow-wrap: anywhere; }

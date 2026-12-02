@@ -53,6 +53,7 @@ import '../../rpops/records/rpops.css';
 import { AccountPage } from '../../institution/records/Account';
 import { Toast } from '../../institution/records/parts';
 import { MailInbox } from '../../mailbox/MailInbox';
+import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 // 9 Nov (Jovial): Commissions' own pages, and the commission store every role reads
 import { Setup, type SetupStart } from '../commission/Setup';
@@ -411,23 +412,25 @@ export function Portal({
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
     ) : section === 'applications' ? (
-      <Applications
-        apps={apps}
-        setApps={setApps}
-        desks={desks}
-        setDesks={setDesks}
-        students={studentsView}
-        setStudents={setStudents}
-        team={team}
-        me={acc.name}
-        agency={acc.agency}
-        start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
-        navKey={navKey}
-        scrollTop={scrollTop}
-        onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
-        nationality={country}
-        onFindCourses={() => go('courses')}
-      />
+      <MailboxContext.Provider value={mailbox}>
+        <Applications
+          apps={apps}
+          setApps={setApps}
+          desks={desks}
+          setDesks={setDesks}
+          students={studentsView}
+          setStudents={setStudents}
+          team={team}
+          me={acc.name}
+          agency={acc.agency}
+          start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
+          navKey={navKey}
+          scrollTop={scrollTop}
+          onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
+          nationality={country}
+          onFindCourses={() => go('courses')}
+        />
+      </MailboxContext.Provider>
     ) : section === 'courses' ? (
       <FindCourses
         s={search}

@@ -73,8 +73,13 @@ export type BoxMail = {
   files?: Attachment[];
   /** GSP Assist's summary, a line each; read from the text when there's none. */
   summary?: string[];
-  /** The application it's about, to open from the mail. */
+  /** The application it's about, to open from the mail (as GSP's sorting matched it). */
   app?: string;
+  /** Jovial with Finance, 2 Dec: every application it's about, linked by hand (a group invoice covers several). */
+  apps?: string[];
+  /** Its category (a `MailTopic` id), and who set it and when. */
+  topic?: string;
+  topicBy?: { by: string; at: number };
   /** The messages before this one in its thread, oldest first. */
   thread?: ThreadMsg[];
   /** GSP sorted it as miscellaneous: not about an application (training, finance runs, invites, course data). */
@@ -99,14 +104,41 @@ export const CATEGORIES: { key: MailCategory; label: string }[] = [
   { key: 'forwarded', label: 'Forwarded' },
   { key: 'other', label: 'Others' },
 ];
-export const categoryOf = (m: BoxMail): MailCategory => (m.app ? 'linked' : m.forwarded ? 'forwarded' : m.other || m.notNeeded ? 'other' : 'unlinked');
+/** Every application a mail is linked to: the ones linked by hand, else the one GSP matched. */
+export const appsOf = (m: Pick<BoxMail, 'app' | 'apps'>): string[] => (m.apps?.length ? m.apps : m.app ? [m.app] : []);
+export const categoryOf = (m: BoxMail): MailCategory => (appsOf(m).length ? 'linked' : m.forwarded ? 'forwarded' : m.other || m.notNeeded ? 'other' : 'unlinked');
 /** Every message in a mail's thread, oldest first, the mail itself last. */
 export const messagesOf = (m: BoxMail): ThreadMsg[] => [...(m.thread ?? []), { id: m.id, from: m.from, to: m.to, cc: m.cc, body: m.body, at: m.at, files: m.files }];
 /** Who wrote in a thread, in the order they first wrote; GSP's own people as "me" when it's the signed-in person. */
 export const peopleOf = (m: BoxMail, me: string) => [...new Set(messagesOf(m).map((x) => (x.from.name === me ? 'me' : x.from.name)))];
 /** A connected inbox: the group, and the date its mail syncs from. */
 export type Connection = { group: string; since: number };
-export type Mailbox = { connected: Connection[]; mails: BoxMail[] };
+/**
+ * A mail category (Jovial with Finance, 2 Dec): what a mail is about, picked on the mail and filtered by. Kept as a
+ * setting of the mailbox: GSP's own, and the ones its people make in Outlook, which sync in with the mail. `words`:
+ * what in a mail's subject or text suggests the category; GSP Assist offers it, a person picks.
+ */
+export type MailTopic = { id: string; name: string; source: 'Portal' | 'Outlook'; words: string[] };
+export type Mailbox = { connected: Connection[]; mails: BoxMail[]; topics: MailTopic[] };
+
+/** GSP's categories to start with (Jovial, 2 Dec, until Finance and Admissions share theirs); none from Outlook yet. */
+export const sampleTopics = (): MailTopic[] => [
+  { id: 'offer', name: 'Offer', source: 'Portal', words: ['offer letter', 'conditional offer', 'unconditional offer', 'letter of offer'] },
+  { id: 'coe', name: 'COE', source: 'Portal', words: ['coe', 'confirmation of enrolment', 'cas ', 'i-20'] },
+  { id: 'visa', name: 'Visa', source: 'Portal', words: ['visa', 'home affairs', 'grant notice'] },
+  { id: 'enrolment', name: 'Enrolment', source: 'Portal', words: ['enrolled', 'enrolment confirmed', 'commenced', 'census'] },
+  { id: 'defer', name: 'Deferral / withdrawal', source: 'Portal', words: ['defer', 'withdraw', 'withdrawn', 'not proceeding'] },
+  { id: 'comm-q', name: 'Commission inquiry', source: 'Portal', words: ['commission rate', 'commission for', 'when will we receive', 'claim'] },
+  { id: 'invoice', name: 'Invoice / remittance', source: 'Portal', words: ['invoice', 'remittance', 'payment advice', 'statement'] },
+  { id: 'rp-q', name: 'RP inquiry', source: 'Portal', words: [] },
+  { id: 'ip-q', name: 'IP inquiry', source: 'Portal', words: [] },
+  { id: 'other', name: 'Other', source: 'Portal', words: [] },
+];
+/** The category a mail's words suggest, if any (the first whose words appear in its subject or text). */
+export function suggestTopic(m: BoxMail, topics: MailTopic[]): MailTopic | undefined {
+  const text = ` ${[m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase()} `;
+  return topics.find((t) => t.words.some((w) => text.includes(w.toLowerCase())));
+}
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -613,7 +645,7 @@ export function sampleMailbox(role: MailRole, apps: Application[], students: Stu
   const now = Date.now();
   const since = now - 30 * DAY;
   const connected = STARTS[role].map((group) => ({ group, since }));
-  return { connected, mails: connected.flatMap((x) => mailsFor(x.group, since, { apps, students, me, now })) };
+  return { connected, mails: connected.flatMap((x) => mailsFor(x.group, since, { apps, students, me, now })), topics: sampleTopics() };
 }
 
 /** Connects an inbox: its mail from the chosen start comes in. */
@@ -621,13 +653,14 @@ export function connect(box: Mailbox, key: string, days: number, apps: Applicati
   const now = Date.now();
   const since = now - days * DAY;
   return {
+    ...box,
     connected: [...box.connected.filter((x) => x.group !== key), { group: key, since }],
     mails: [...box.mails.filter((m) => m.group !== key), ...mailsFor(key, since, { apps, students, me, now })],
   };
 }
 
 /** Disconnects an inbox: its mail goes from the page (it stays in the mailbox itself). */
-export const disconnect = (box: Mailbox, key: string): Mailbox => ({ connected: box.connected.filter((x) => x.group !== key), mails: box.mails.filter((m) => m.group !== key) });
+export const disconnect = (box: Mailbox, key: string): Mailbox => ({ ...box, connected: box.connected.filter((x) => x.group !== key), mails: box.mails.filter((m) => m.group !== key) });
 
 /** GSP Assist's three lines: the mail's own summary, or its first sentences. */
 export function summaryOf(m: BoxMail): string[] {
