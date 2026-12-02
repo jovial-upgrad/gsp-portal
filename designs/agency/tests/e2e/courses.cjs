@@ -92,6 +92,7 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
     ok('cost legend: amounts line up', rights.length > 1 && rights.every((r) => r === rights[0]), JSON.stringify(rights)); }
   await p.click('#cs-tab-entry'); await p.waitForTimeout(400);
   // 3 Nov: one country's card, open, with no arrow: Grade 10, Grade 12 and the highest degree for India, then English
+  await p.waitForSelector('.ecard .cm-tile dt', { timeout: 30000 }).catch(() => {});
   { const tiles = await p.$$eval('.ecard .cm-tile dt', (e) => e.map((x) => x.textContent));
     const vals = await p.$$eval('.ecard .cm-tile__v', (e) => e.map((x) => x.textContent));
     ok('entry: India’s card: Grade 10, Grade 12, highest degree, English test', tiles.slice(0, 3).join('|') === 'Grade 10|Grade 12|Highest degree' && vals.slice(0, 3).every((v) => /^\d+%\+$/.test(v)) && tiles.includes('English test') && (await p.$$('.ecard button.ecard__head')).length === 0 && (await p.$$('.ecard .cs-doc')).length >= 3, JSON.stringify(tiles)); }

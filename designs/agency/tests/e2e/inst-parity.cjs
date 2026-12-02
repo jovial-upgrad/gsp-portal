@@ -24,7 +24,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
   const buttons = (p, sel = 'main') => p.locator(`${sel} button:visible`).evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim().replace(/\s+/g, ' ')).filter(Boolean));
   const side = async (p) => (await p.locator('.abody__side .cdl').innerText()).replace(/\s+/g, ' ');
   const read = async (p) => {
-    const o = { title: await p.locator('.ahead__title').innerText(), course: await p.locator('.ahead__course').innerText(), st: await p.locator('.ahead__st').innerText(), msgs: (await p.locator('.achat__list > li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')) };
+    const o = { title: await p.locator('.ahead__title').innerText(), course: await p.locator('.ahead__course').innerText(), st: await p.locator('.ahead__st').innerText(), msgs: (await p.locator('.achat__list > li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').replace(/\d{1,2}:\d\d ?[ap]m/g, '')) }; // times are relative to when the page opened
     await p.getByRole('tab', { name: /^Logs/ }).click(); await p.waitForTimeout(500);
     o.logs = (await p.locator('.aact__text').allInnerTexts());
     await p.getByRole('tab', { name: /^Chat/ }).click(); await p.waitForTimeout(400);
