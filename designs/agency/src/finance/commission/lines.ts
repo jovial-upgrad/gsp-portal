@@ -4,11 +4,11 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { SIDES, groupOf, type CommState, type GroupKey, type Side } from './model';
+import { LINE_TABS, SIDES, quickOf, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
-  tab: GroupKey | 'all';
+  tab: QuickKey | 'all';
   /** University ids (Universities) or RP ids (RPs). */
   who: string[];
   regions: string[];
@@ -25,15 +25,17 @@ export type LineView = {
   promos?: string[];
   /** Jovial, 2 Dec: only lines paid to these master partners. */
   mps?: string[];
+  /** Jovial, 2 Dec: only lines whose application Finance has verified, or not (REVIEW_STATES). */
+  review?: string[];
 };
 export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [], regions: [], types: [], statuses: [], from: '', to: '', q: '' });
 
 /** The lines a view shows, soonest due first. */
-export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => ''): Tx[] {
+export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', verified: (app: string) => boolean = () => false): Tx[] {
   const q = v.q.trim().toLowerCase();
   return txs
     .filter((t) => t.side === v.side)
-    .filter((t) => v.tab === 'all' || groupOf(t.side, t.status) === v.tab)
+    .filter((t) => v.tab === 'all' || quickOf(t.side, t.status) === v.tab)
     // Suman, 18 Nov (replaces 16 Nov): lines that count toward nothing (Not payable, Credited, credit notes) show in All,
     // marked, so the record is complete
     .filter((t) => !v.who.length || v.who.includes(v.side === 'uni' ? t.uni : t.rp))
@@ -44,6 +46,7 @@ export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string
     .filter((t) => !v.applied?.length || v.applied.includes(appliedOf(t)))
     .filter((t) => !v.promos?.length || v.promos.includes(t.promo ?? ''))
     .filter((t) => !v.mps?.length || v.mps.includes(t.mp ?? ''))
+    .filter((t) => !v.review?.length || v.review.includes(verified(t.app) ? 'Verified' : 'To review'))
     .filter((t) => (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to))
     .filter((t) => !q || [t.student, t.app, t.id, invoiceNo(t), t.calc ?? ''].some((x) => x.toLowerCase().includes(q)))
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
@@ -53,13 +56,14 @@ export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string
 export const viewText = (v: LineView, names: (id: string) => string) =>
   [
     v.side === 'uni' ? 'Universities' : 'RPs',
-    v.tab === 'all' ? 'All' : v.tab,
+    (LINE_TABS.find((x) => x.key === v.tab) ?? LINE_TABS[0])[v.side === 'uni' ? 'label' : 'rpLabel'],
     v.who.length ? v.who.map(names).join(', ') : '',
     v.regions.join(', '),
     v.types.join(', '),
     v.statuses.join(', '),
     (v.promos ?? []).join(', '),
     (v.mps ?? []).map(names).join(', '),
+    (v.review ?? []).join(', '),
     v.from || v.to ? `Due ${v.from || '…'} to ${v.to || '…'}` : '',
     v.q ? `“${v.q}”` : '',
   ]
@@ -84,10 +88,13 @@ export const mpOptions = (txs: Tx[]) => [...new Set(txs.filter((t) => t.mp).map(
 /** The promotions, additional commissions and notices the lines were worked out on, for the Promotion filter. */
 export const promoOptions = (txs: Tx[], side: Side) => [...new Set(txs.filter((t) => t.side === side && t.promo).map((t) => t.promo!))].sort();
 
+/** Suman, 2 Dec: how a line was worked out, in words, as its own CSV column: each step of its working in order. */
+export const workingOf = (t: Tx) => (t.trace ?? []).map((st) => `${st.h}: ${st.t}`).join(' | ');
+
 /** commission-lines.csv: one row per transaction, with the table's columns (Finance, 1 Dec) and its references. */
 export function csvRows(txs: Tx[], s?: Pick<CommState, 'invoices' | 'rpInvoices'>): (string | number)[][] {
   return [
-    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP'],
-    ...txs.map((t) => [t.id, t.calc ?? '', t.type, SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '']),
+    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP', 'Working'],
+    ...txs.map((t) => [t.id, t.calc ?? '', t.type, SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', workingOf(t)]),
   ];
 }

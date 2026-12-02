@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLineLink } from '../../finance/commission/lineLink';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AppShell } from '../../shell/AppShell';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -206,6 +207,11 @@ export function Portal({
 
   // picking a section in the menu always lands on its first page
   const [navKey, setNavKey] = useState(0);
+  // Jovial, 2 Dec: a link to a commission line (#line/<ID>) opens Commission lines, which opens that line's window
+  const lineLink = useLineLink();
+  useEffect(() => {
+    if (lineLink) setSection('lines');
+  }, [lineLink]);
   const go = (k: Section) => {
     setJump(undefined);
     setSetupStart(undefined);

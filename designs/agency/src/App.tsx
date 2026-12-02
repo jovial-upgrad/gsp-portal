@@ -1,3 +1,4 @@
+import { isLineToken } from './finance/commission/lineLink';
 import { setEstimateRp } from './finance/commission/estimate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -67,7 +68,7 @@ const routeOf = (token: string | null): Route | null =>
         ? 'signup'
         : token in PORTAL_PRESETS || token in COURSE_PRESETS || token in STUDENT_PRESETS || token in APP_PRESETS
           ? 'portal'
-          : token === 'home'
+          : token === 'home' || isLineToken(token)
             ? 'home'
             : null;
 /** "Become a GSP partner" always means a new registration: a draft whose account already exists starts again. */
