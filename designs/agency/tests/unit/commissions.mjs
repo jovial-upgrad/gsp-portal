@@ -107,7 +107,7 @@ try {
     const shown = lines.filterLines(res.txs, v);
     const csv = lines.csvRows(shown);
     const okRows = csv.length === shown.length + 1 && csv.slice(1).every((r, i) => r[0] === shown[i].id);
-    const allMatch = shown.every((t) => t.side === v.side && (v.tab === 'all' || model.quickOf(t.side, t.status) === v.tab) && (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to) && (!v.types.length || v.types.includes(t.type)) && (!v.statuses.length || v.statuses.includes(t.status)) && (!v.who.length || v.who.includes(v.side === 'uni' ? t.uni : t.rp)));
+    const allMatch = shown.every((t) => t.side === v.side && (v.tab === 'all' || lines.quickOfTx(t) === v.tab) && (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to) && (!v.types.length || v.types.includes(lines.typeOf(t))) && (!v.statuses.length || v.statuses.includes(t.status)) && (!v.who.length || v.who.includes(v.side === 'uni' ? t.uni : t.rp)));
     const none = res.txs.filter((t) => !shown.includes(t)).every((t) => lines.filterLines([t], v).length === 0);
     ok(`export respects the view: ${lines.viewText(v, (x) => x)}`, okRows && allMatch && none, `${shown.length} shown, ${csv.length - 1} exported`);
   }

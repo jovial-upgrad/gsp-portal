@@ -171,7 +171,14 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       await p.keyboard.press('Escape'); await wait(200);
       ok(!acts.includes('Record payment') && !acts.includes('Credit note'), `${width}px B5: nothing left to pay or credit (${acts.join(', ')})`);
       if (SHOT) await p.screenshot({ path: `${SHOT}-credited-${width}.png` });
+      const capp = (await p.locator('.lw-hero .lw-applink, .lw-hero .num').first().innerText()).trim();
       await closeAll();
+      // QA r3b (N11): the credit-note line is a Credit note in the table as in its window, and the summary says what the lines are
+      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^All/ }).evaluate((e) => e.click()); await wait(400);
+      await p.fill('#clines-q', capp); await wait(700);
+      const kinds = (await p.locator('main tbody .clines__kind').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+      ok(kinds.some((k) => /^Credit note/.test(k)) && !kinds.some((k) => /^Adjustment/.test(k)), `${width}px N11: the credit-note line reads Credit note in the table, as in its window (${kinds.join(' | ')})`);
+      await p.fill('#clines-q', ''); await wait(400);
     } else ok(false, `${width}px B5: an exported Overdue line to credit`);
 
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);

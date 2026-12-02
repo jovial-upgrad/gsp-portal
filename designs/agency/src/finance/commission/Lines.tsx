@@ -13,7 +13,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText } from './parts';
 import { setOff, sumBy, totalsText, type Tx } from './engine';
-import { blankView, csvRows, filterLines, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
+import { blankView, csvRows, filterLines, isSettled, kindOf, periodOf, settledText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -51,7 +51,7 @@ type Who = { name: string; email: string; role: string; region: string };
  * **Students to confirm** (D19; no button to close a tier period, Jovial 16 Nov); (no lump sums: Jovial, 13 Nov, a university's one-off payment is a Record payment on its lines or goes in Xero);
  * and GSP's invoice recorded here with the number Finance types; the monthly Export for Xero takes it to Xero (R202).
  */
-export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, start }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string; /** 1 Dec: opened from a My work task, on its lines. */ start?: LinesStart }) {
+export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, start, windowOnly }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string; /** 1 Dec: opened from a My work task, on its lines. */ start?: LinesStart; /** QA r3b (N2): only the line's window and its actions' sheets, over the page it was opened from (My work's task panel). */ windowOnly?: boolean }) {
   const s = useComm();
   const res0 = useLines(apps, students);
   // Suman, 18 Nov: an application's Commission tab works its lines with the same menus (one application's lines)
@@ -138,7 +138,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // QA round 3 (S3): To review is an application past the visa stage (Settings' fee gate) not verified yet; a line
   // entered as a commission record only is enrolled, so it's reviewable
   const appStatus = useMemo(() => new Map(apps.map((a) => [a.id, a.status])), [apps]);
-  const reviewOf = (app: string) => (verifiedApps.has(app) ? REVIEW_STATES[1] : !appStatus.has(app) || pastFeeGate(appStatus.get(app)!) ? REVIEW_STATES[0] : '');
+  // QA r3b (S3): a line still To review is also not settled: Paid, Credited and Not payable lines have nothing left to check
+  const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
   const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf, reviewOf), [res, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf, reviewOf).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
@@ -330,10 +331,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.forecast ? 'Estimate: the student isn’t enrolled yet' : '',
       t.override && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}: ${t.override.reason}`) : '',
     ].filter((x): x is string => !!x);
+  /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
+  const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
   return (
-    <div className={onlyApp ? 'clines clines--app' : 'ipage clines'}>
-      {!onlyApp && (
+    <div className={windowOnly ? 'clines-host' : onlyApp ? 'clines clines--app' : 'ipage clines'}>
+      {!onlyApp && !windowOnly && (
       <PageHead title="Commission lines" lead="Every transaction GSP gets from universities and pays to RPs. The work on them is in My work.">
         <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setBulkOut(true)}>
           Students withdrew
@@ -347,7 +350,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       </PageHead>
       )}
 
-      {!onlyApp && (
+      {!onlyApp && !windowOnly && (
       <RecordTabs
         id="clines-page"
         label="Commission lines"
@@ -362,9 +365,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {/* Jovial with the commissions team, 2 Dec: To do moved to My work (its overview, worklists and tasks) */}
-      {page === 'unlocks' && <Unlocks res={res} />}
+      {page === 'unlocks' && !windowOnly && <Unlocks res={res} />}
 
-      {page === 'lines' && (
+      {page === 'lines' && !windowOnly && (
         <>
       <div className="clines__switch" role="group" aria-label="Lines">
         {(['uni', 'rp'] as Side[]).map((k) => (
@@ -400,7 +403,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
             {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
             <div className="ifilter ifilter--one">
-              <SelectInput id="clines-review" aria-label="Review" value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
+              <SelectInput id="clines-review" aria-label="Review" aria-describedby={v.review?.[0] === REVIEW_STATES[0] ? 'clines-review-hint' : undefined} value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
                 <option value="">{REVIEW_ALL}</option>
                 {REVIEW_STATES.map((x) => (
                   <option key={x} value={x}>
@@ -424,8 +427,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           )}
           <p className="stools__count" id="clines-count" role="status">
             <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
-            {shown.some(canTick) ? ` · ${totalsText(sumBy(shown.filter(canTick)))}` : shown.length ? ' · none of them count toward a total' : ''}
+            {shown.some(canTick) ? ` · ${totalsText(sumBy(shown.filter(canTick)))}` : shown.length ? ` · ${statusCounts(shown)} · nothing owed on ${shown.length === 1 ? 'it' : 'them'}` : ''}
           </p>
+          {/* QA r3b (S3): what To review means, said where it's picked */}
+          {!onlyApp && v.review?.[0] === REVIEW_STATES[0] && (
+            <p className="stools__hint" id="clines-review-hint">
+              To review: lines past the visa stage whose application Finance hasn’t verified yet. Lines already {settledText(side)} are left out: there’s nothing left to check on them.
+            </p>
+          )}
         </div>
 
         {sel.length > 0 && (
@@ -484,7 +493,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           // QA round 3 (S2): the table fits 1440 with Status in view: one column per thing, two short lines at most a cell;
           // the rest (what the line is for, terms, working, calculation ID) is in the line's window and the CSV
           <div className="stab-wrap">
-            <table className="itab clines__tab">
+            <table className={`itab clines__tab clines__tab--${side}`}>
               <thead>
                 <tr>
                   <th scope="col" className="iw-tick">
@@ -526,24 +535,26 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                           </Checkbox>
                         )}
                       </td>
-                      <td>
-                        <span className="cl-1 cl-flex">
+                      <td className="td-line">
+                        {/* QA r3b (N3): the line's type, then its study period ("Year 1, S2") on its own line, and the
+                            promotion's pill under them at its full size: nothing in the cell is cut */}
+                        <span className="cl-1">
                           <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>
                             {t.id}
                           </button>
-                          {t.promo && (
-                            <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
-                              {t.promo}
-                            </span>
-                          )}
                         </span>
-                        <span className="cl-2" title={`${t.what}${t.period ? ` (study period ${t.period})` : ''}`}>
-                          {t.type}
-                          {t.period ? ` · period ${t.period}` : ''}
+                        <span className="cl-2 clines__kind" title={`${kindOf(t)}: ${t.what}`}>
+                          {typeOf(t)}
+                          {periodOf(t) && <span className="clines__period"><span className="vh"> · </span>{periodOf(t)}</span>}
                         </span>
+                        {t.promo && (
+                          <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
+                            {t.promo}
+                          </span>
+                        )}
                       </td>
-                      <td>
-                        <span className="cl-1" title={t.student}>
+                      <td className="td-stu">
+                        <span className="cl-1 cl-wrap" title={t.student}>
                           {t.student}
                         </span>
                         <span className="cl-2">
@@ -556,19 +567,19 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                           )}
                         </span>
                       </td>
-                      <td>
-                        <span className="cl-1" title={side === 'uni' ? t.uniName : t.rpName}>
+                      <td className="td-uni">
+                        <span className="cl-1 cl-wrap" title={side === 'uni' ? t.uniName : t.rpName}>
                           {side === 'uni' ? t.uniName : t.rpName}
                         </span>
                         <span className="cl-2" title={t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : t.course}>
                           {t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : t.course || '—'}
                         </span>
                       </td>
-                      <td>
-                        <span className="cl-1 cl-sm" title={(side === 'uni' ? t.invoice : t.bill) ?? undefined}>{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}</span>
+                      <td className="td-inv" data-k={side === 'uni' ? 'Invoice' : 'RP invoice'}>
+                        <span className="cl-1 cl-sm cl-wrap" title={(side === 'uni' ? t.invoice : t.bill) ?? undefined}>{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}</span>
                         {(txDate || sent) && <span className="cl-2" title={sent ? `Sent to ${sent.to}` : undefined}>{txDate ? dayText(txDate) : ''}</span>}
                       </td>
-                      <td className="num iw-nowrap">
+                      <td className="num iw-nowrap td-due" data-k="Due">
                         {isCreditLine(t) || (side === 'uni' && !t.invoice) || !t.due ? (
                           <span className="cmuted" title={side === 'uni' && !t.invoice ? 'Due once it’s invoiced' : undefined}>
                             —
@@ -578,12 +589,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         )}
                         {side === 'uni' && !t.invoice && t.claimEnds && <span className="cl-2">Invoice by {dayText(t.claimEnds)}</span>}
                       </td>
-                      <td className="num ctab__num">
-                        <span className="cl-1">{money(t.amount, t.currency)}</span>
+                      <td className="num ctab__num td-amt">
+                        <span className="cl-1"><Money v={t.amount} cur={t.currency} /></span>
                         {!!t.gst && <span className="cl-2">GST {money(t.gst, t.currency).replace(t.currency, '').trim()}</span>}
                       </td>
-                      {side === 'uni' && <td className="num ctab__num" title={t.gst ? money(roundMoney(t.amount + t.gst, t.currency), t.currency) : 'No GST on this line'}>{t.gst ? money(roundMoney(t.amount + t.gst, t.currency), t.currency).replace(t.currency, '').trim() : <span className="cmuted">—</span>}</td>}
-                      <td className="clines__st">
+                      {side === 'uni' && <td className="num ctab__num td-tot" data-k="Incl. GST" title={t.gst ? undefined : 'No GST on this line'}>{t.gst ? <span className="cl-1"><Money v={roundMoney(t.amount + t.gst, t.currency)} cur={t.currency} /></span> : <span className="cmuted">—</span>}</td>}
+                      <td className="clines__st td-st">
                         <StatusPill s={t.status} />
                         {notes.length > 0 && (
                           <span className="cl-2" title={notes.join('\n')}>
@@ -947,6 +958,19 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
  * place. It leaves out what it already shows: the line itself, its log (History) and its application (a link at the top).
  */
 const WINDOW_HAS = ['open', 'history', 'app'];
+/** QA r3b (N3): an amount with its currency as a quiet unit ("AUD 1,900.80"), so the figure reads first and fits its column. */
+function Money({ v, cur }: { v: number; cur: string }) {
+  const m = money(v, cur);
+  const at = m.indexOf(cur);
+  if (at < 0) return <>{m}</>;
+  return (
+    <>
+      {m.slice(0, at)}
+      <span className="cl-cur">{cur}</span>
+      {m.slice(at + cur.length)}
+    </>
+  );
+}
 /** Finance, 1 Dec: a university line paid before it was invoiced (Expected or Ready to invoice, the student enrolled). */
 /** E33: a line not yet at its earned date (its trigger is still ahead). */
 const beforeEarned = (t: Tx) => t.status !== READY_UNI && (RAISE_FROM as readonly string[]).includes(t.status);

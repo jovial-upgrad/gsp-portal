@@ -13,7 +13,7 @@ import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, uniCurrency, useComm } from './store';
-import { HIGHER, groupOf, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
+import { HIGHER, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
@@ -24,7 +24,7 @@ import { todayIso } from '../../institution/data/records';
 /** Where a notice applies: its destinations, universities and program levels, or every course. */
 export const appliesText = (n: Notice) => {
   const names = n.unis.map((u) => ctxUnis().find((x) => x.id === u)?.name ?? u);
-  const all = [...n.dests, ...names, ...n.levels, ...(n.intakes?.length ? [`intakes ${n.intakes.join(', ')}`] : [])];
+  const all = [...n.dests, ...names, ...n.levels, ...(n.intakes?.length ? [`intakes ${n.intakes.map(intakeText).join(', ')}`] : [])];
   return all.length ? all.join(', ') : 'Every course';
 };
 /** Who a notice is for (Jovial, 2 Dec): its sales regions and listed RPs together, and its master partners. */

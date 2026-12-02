@@ -212,9 +212,13 @@ export function Portal({
   // picking a section in the menu always lands on its first page
   const [navKey, setNavKey] = useState(0);
   // Jovial, 2 Dec: a link to a commission line (#line/<ID>) opens Commission lines, which opens that line's window
+  // QA r3b (N2): only a link the portal opens on goes to Commission lines; a line opened from a page (a My work task's
+  // panel) opens its window over that page, and closing it returns there
   const lineLink = useLineLink();
+  const deepLink = useRef(!!lineLink);
   useEffect(() => {
-    if (lineLink) setSection('lines');
+    if (lineLink && deepLink.current) setSection('lines');
+    deepLink.current = false;
   }, [lineLink]);
   const go = (k: Section) => {
     setJump(undefined);
@@ -383,6 +387,7 @@ export function Portal({
     if (t.rule === 'T96') return () => (setSetupStart({ tab: 'terms', key: Date.now() }), go('setup'));
     return null;
   };
+  const lineHost = lineLink && section !== 'lines' && !deepLink.current ? <Lines windowOnly apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} /> : null;
   const content =
     section === 'home' ? (
       <FinanceHome
@@ -518,6 +523,7 @@ export function Portal({
                 <ViewOnlyNote page>View only: Inbox, My work, Students, Course search, Commission lines and Setup are yours to use.</ViewOnlyNote>
               )}
               {content}
+              {lineHost}
             </ViewOnlyProvider>
             </CommNavProvider>
           </AccessProvider>

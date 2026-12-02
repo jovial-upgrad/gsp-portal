@@ -4,7 +4,7 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { LINE_TABS, SIDES, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
+import { GROUPS, HELD, LINE_TABS, SIDES, groupOf, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
@@ -28,29 +28,54 @@ export type LineView = {
   /**
    * Jovial, 2 Dec: only lines whose application Finance has verified, or not (REVIEW_STATES). QA round 3 (S3): one
    * choice; To review means past the visa stage (Settings' fee gate) and not verified yet, so a line not ready to
-   * review is in neither.
+   * review is in neither. QA r3b (S3): and not settled yet (Paid, Credited, Not payable): a settled line has nothing
+   * left to check.
    */
   review?: string[];
 };
 export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [], regions: [], types: [], statuses: [], from: '', to: '', q: '' });
 
+/**
+ * QA r3b (N11): what a line is, by one name everywhere (the table, its window, the CSV, the Type filter): a minus line on
+ * a credit note, or one reversing a line, is a Credit note, whatever the engine posted it as.
+ */
+export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'>): string => (t.reverses || t.onCreditNote ? 'Credit note' : t.type);
+/** QA r3b (N3): the study period a line is for, as "Year 1, S2" (the year of the course, the period in that year). */
+export const periodOf = (t: Pick<Tx, 'period' | 'year' | 'term'>): string => (t.period == null ? '' : t.year && t.term ? `Year ${t.year}, S${t.term}` : `Study period ${t.period}`);
+/** "Course commission · Year 1, S2". */
+export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'period' | 'year' | 'term'>) => [typeOf(t), periodOf(t)].filter(Boolean).join(' · ');
+/**
+ * QA r3b (N4): a line's quick filter. A held line sits where its invoice does: Invoiced once it's on one (or, for an
+ * RP, once its invoice was asked for), otherwise Not ready yet (it can't be invoiced while held).
+ */
+export const quickOfTx = (t: Pick<Tx, 'side' | 'status' | 'invoice' | 'requested'>): QuickKey | undefined =>
+  (HELD as readonly string[]).includes(t.status) ? ((t.side === 'uni' ? t.invoice : t.requested) ? 'invoiced' : 'estimate') : quickOf(t.side, t.status);
+
+/** QA r3b (S3): a line with nothing left to do on it: Paid (or Recovered), Credited or Not payable. */
+export const isSettled = (t: Pick<Tx, 'side' | 'status'>) => ['paid', 'none'].includes(groupOf(t.side, t.status) ?? '');
+/** The statuses that settle a side's lines, from the status groups: "Paid, Not payable or Credited". */
+export const settledText = (side: Side) => {
+  const xs = GROUPS.filter((g) => g.key === 'paid' || g.key === 'none').flatMap((g) => [...g[side]] as string[]);
+  return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs.join('');
+};
+
 /** The lines a view shows, soonest due first. */
-export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', reviewOf: (app: string) => string = () => ''): Tx[] {
+export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', reviewOf: (t: Tx) => string = () => ''): Tx[] {
   const q = v.q.trim().toLowerCase();
   return txs
     .filter((t) => t.side === v.side)
-    .filter((t) => v.tab === 'all' || quickOf(t.side, t.status) === v.tab)
+    .filter((t) => v.tab === 'all' || quickOfTx(t) === v.tab)
     // Suman, 18 Nov (replaces 16 Nov): lines that count toward nothing (Not payable, Credited, credit notes) show in All,
     // marked, so the record is complete
     .filter((t) => !v.who.length || v.who.includes(v.side === 'uni' ? t.uni : t.rp))
     .filter((t) => !v.regions.length || v.regions.includes(t.region))
-    .filter((t) => !v.types.length || v.types.includes(t.type))
+    .filter((t) => !v.types.length || v.types.includes(typeOf(t)))
     .filter((t) => !v.statuses.length || v.statuses.includes(t.status))
     .filter((t) => !v.lapsed || !!t.claimLapsed)
     .filter((t) => !v.applied?.length || v.applied.includes(appliedOf(t)))
     .filter((t) => !v.promos?.length || v.promos.includes(t.promo ?? ''))
     .filter((t) => !v.mps?.length || v.mps.includes(t.mp ?? ''))
-    .filter((t) => !v.review?.length || v.review.includes(reviewOf(t.app)))
+    .filter((t) => !v.review?.length || v.review.includes(reviewOf(t)))
     .filter((t) => (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to))
     .filter((t) => !q || [t.student, t.app, t.id, invoiceNo(t), t.calc ?? ''].some((x) => x.toLowerCase().includes(q)))
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
@@ -99,7 +124,7 @@ export const workingOf = (t: Tx) => (t.trace ?? []).map((st) => `${st.h}: ${st.t
 export function csvRows(txs: Tx[], s?: Pick<CommState, 'invoices' | 'rpInvoices'>): (string | number)[][] {
   return [
     ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP', 'Working'],
-    ...txs.map((t) => [t.id, t.calc ?? '', t.type, SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', workingOf(t)]),
+    ...txs.map((t) => [t.id, t.calc ?? '', typeOf(t), SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', workingOf(t)]),
   ];
 }
 

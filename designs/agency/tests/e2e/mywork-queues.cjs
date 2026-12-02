@@ -129,8 +129,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const id = (await link.innerText()).replace(/\(open the line\)/, '').trim();
       await link.click(); await wait(2000);
       ok(new RegExp(id).test(await p.getByRole('dialog').last().innerText().catch(() => '')), `390px: a line ID opens that line’s window (${id})`);
+      // QA r3b (N2): the window opens over My work, and closing it goes back to the task's panel
+      ok((await p.locator('.fw-list').count()) > 0, '390px N2: the line window opens over My work (the page stays)');
+      await p.keyboard.press('Escape'); await wait(800);
+      ok(/^Check .+’s invoice/.test((await sheet().innerText().catch(() => '')).trim()) && (await p.locator('.lw').count()) === 0, '390px N2: closing the line window goes back to the task’s panel');
       await p.keyboard.press('Escape'); await wait(500);
-      await nav('My work'); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(500);
+      if (!(await p.locator('.fw-list').count())) { await nav('My work'); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(500); }
     }
     if (width === 1440 && (await chk.count())) {
       const title = (await chk.innerText()).trim();

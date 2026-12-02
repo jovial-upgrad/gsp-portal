@@ -533,9 +533,11 @@ export const groupOf = (side: Side, s: TxStatus): GroupKey | undefined => GROUPS
  * ready to request, requested and not paid yet, paid. Lines that count toward nothing show only in All.
  */
 export const QUICK = [
-  { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected'], rp: ['Expected', 'Waiting for university'] },
+  // QA r3b (N4): a held line can't be invoiced, so it's Not ready yet; once it's on an invoice (or its RP invoice was
+  // asked for) it's Invoiced (lines.ts, quickOfTx)
+  { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected', 'Held'], rp: ['Expected', 'Waiting for university', 'On hold'] },
   { key: 'ready', label: 'Ready to invoice', rpLabel: 'Ready to request', uni: ['Ready to invoice'], rp: ['Ready to request'] },
-  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue', 'Part paid', 'Held'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'On hold', 'To recover'] },
+  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue', 'Part paid'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'To recover'] },
   { key: 'paid', label: 'Paid', rpLabel: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'] },
 ] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
 export type QuickKey = (typeof QUICK)[number]['key'];
@@ -590,7 +592,9 @@ export const ASKED_RP: RpStatus = 'Invoice requested';
  * The status as the RP reads it on Earnings (R112): a line it's shown before its invoice is asked for is its first
  * payment, an Estimate; once asked for, it's To invoice. Every other status reads the same.
  */
-export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Estimate' : s === 'Invoice requested' ? 'To invoice' : s);
+// QA r3b (N1): a line whose university has paid GSP isn't an estimate any more: its amount stands and the invoice
+// request comes next, so the RP reads it as To invoice soon
+export const rpLabel = (s: TxStatus): string => (s === READY_RP ? 'To invoice soon' : (RP_ESTIMATE as readonly string[]).includes(s) ? 'Estimate' : s === 'Invoice requested' ? 'To invoice' : s);
 /** Held lines: In progress, but not ready (Earnings leaves them out of Ready to invoice). */
 export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
 /** Each status's colour (as Pill tones). */
@@ -802,18 +806,19 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
     : n.benefit === 'Tiered share'
       ? `Share ${bandsText(n.bands)}`
       : n.benefit === 'Milestone'
-        ? `Milestones: ${(n.milestones ?? []).map((m) => `${m.count} enrolments → ${n.currency ? `${n.currency} ` : ''}${m.amount.toLocaleString('en-GB')}`).join(', ')}`
+        ? `Milestones: ${(n.milestones ?? []).map((m) => `${m.count} ${m.count === 1 ? 'enrolment' : 'enrolments'} → ${n.currency ? `${n.currency} ` : ''}${m.amount.toLocaleString('en-GB')}`).join(', ')}`
         : n.benefit === '% of tuition'
           ? tuitionText(n, nameOf)
           : n.benefit === 'Share plus amount per enrolment'
             ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment`
-            : `Share ${pct(n.share ?? 0)}`) + (n.combine && n.combine !== HIGHER && ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit) ? ` (${n.combine.charAt(0).toLowerCase()}${n.combine.slice(1)})` : '');
+            : `Share ${pct(n.share ?? 0)}`) + (n.combine && n.combine !== HIGHER && ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit) ? ` (${n.combine.charAt(0).toLowerCase()}${n.combine.slice(1).replace(/\s*\(.*\)$/, '')})` : '');
 /** "3 Nov 2026". */
 export const dayText = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T00:00`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  // QA r3b (P-d): one short month everywhere: "30 Sep 2026", never en-GB's "Sept"
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep');
 };
-export const stampText = (s: Stamp) => `${s.by}, ${new Date(s.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+export const stampText = (s: Stamp) => `${s.by}, ${new Date(s.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')}`;
 export const sizeText = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 /** "UG 15%, PG 17.5%": a university's rates by level, in the levels' order. */
 export const ratesText = (t: Pick<TermsBody, 'rates' | 'fixed'>, cur: string) =>
@@ -825,6 +830,8 @@ export const bonusText = (b: BonusScheme, cur: string) => {
   const v = (kind: AddlKind, value: number) => (kind === '%' ? `${pct(value)} of the first-year fee` : money(value, cur));
   return b.per === 'Per student' ? `${v(b.kind, b.value)} per student` : b.per === 'At a number' ? `${v(b.kind, b.value)} once ${b.threshold} students enrol` : `By count: ${b.bands.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${v(x.kind, x.value)}`).join(', ')}`;
 };
+/** QA r3b (P3): an intake month in words, "Jan 2027" (from "2027-01"); anything else as it is. */
+export const intakeText = (ym: string) => (/^\d{4}-\d{2}$/.test(ym) ? new Date(`${ym}-01T00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : ym);
 /** "students from India, UG, intakes Jan 2027": a condition in words (empty: none). */
 export const condText = (c?: Cond) =>
   !c
@@ -836,8 +843,8 @@ export const condText = (c?: Cond) =>
         c.courseTypes?.length ? `${c.courseTypes.join(', ').toLowerCase()} courses` : '',
         c.courses?.length ? `courses ${c.courses.join(', ')}` : '',
         c.campuses?.length ? `${c.campuses.join(', ')} campus` : '',
-        c.intakes?.length ? `intakes ${c.intakes.join(', ')}` : '',
-        c.from || c.to ? `intakes ${c.from ? `from ${c.from}` : ''}${c.to ? ` to ${c.to}` : ''}` : '',
+        c.intakes?.length ? `intakes ${c.intakes.map(intakeText).join(', ')}` : '',
+        c.from || c.to ? `intakes ${c.from ? `from ${intakeText(c.from)}` : ''}${c.to ? ` to ${intakeText(c.to)}` : ''}` : '',
       ]
         .filter(Boolean)
         .join('; ');

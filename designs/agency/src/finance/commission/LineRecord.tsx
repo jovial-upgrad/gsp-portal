@@ -19,10 +19,10 @@ import { lineFees, termsApplied } from './applied';
 import { StatusPill } from './parts';
 import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
-import { workingOf, txDateOf } from './lines';
+import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { CREDITED, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
+import { CREDITED, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
@@ -134,7 +134,7 @@ export function LineRecord({
       center
       expandable
       className="iform crec lw"
-      title={`${t.id} · ${t.type}`}
+      title={`${t.id} · ${kindOf(t)}`}
       sub={`${SIDES[t.side]} · ${t.student} · ${t.side === 'uni' ? t.uniName : t.rpName}`}
       footer={
         <div className="lw-foot">
@@ -179,7 +179,7 @@ export function LineRecord({
 /** The top of the window: the amount as the biggest thing, its status and where it is on its way, then its key facts. */
 function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) => void }) {
   const steps = QUICK.map((q) => (t.side === 'uni' ? q.label : q.rpLabel));
-  const here = QUICK.findIndex((q) => q.key === quickOf(t.side, t.status));
+  const here = QUICK.findIndex((q) => q.key === quickOfTx(t));
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const txDate = txDateOf(t, s);
   const facts: [string, ReactNode][] = [
@@ -258,10 +258,10 @@ function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
       <Card title="What it is">
         <dl className="lw-dl">
           <Row k="What it’s for">{t.what}</Row>
-          <Row k="Type">{t.type}</Row>
+          <Row k="Type">{typeOf(t)}</Row>
           <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
           {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
-          {t.period != null && <Row k="Study period">{t.period}{t.year != null ? ` (year ${t.year})` : ''}</Row>}
+          {t.period != null && <Row k="Study period">{periodOf(t)}{t.year && t.term ? ` (period ${t.period} of the course)` : ''}</Row>}
           {t.side === 'rp' && <Row k="Sales region">{t.region || none}</Row>}
           {t.statusWhy && <Row k="Status set by hand">{t.statusWhy}</Row>}
           {t.heldWhy && <Row k="Held">{t.heldWhy}</Row>}

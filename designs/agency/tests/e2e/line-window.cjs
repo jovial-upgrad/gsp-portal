@@ -69,6 +69,10 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       const toN = Number((await p.locator('#clines-count .num').innerText()).replace(/,/g, ''));
       const toBody = await p.locator('main tbody').innerText();
       ok(toN > 0 && toN < allN && !/Estimate: the student isn’t enrolled yet/.test(toBody), `To review is lines past the visa stage not verified yet: ${toN} of ${allN}, no estimates`);
+      // QA r3b (S3): and not settled: no Paid, Credited or Not payable line, and the filter says what it means
+      const toSt = await p.locator('main tbody .clines__st .dpill').allInnerTexts();
+      ok(toSt.length > 0 && !toSt.some((x) => /^(Paid|Credited|Not payable)$/.test(x.trim())) && toN < allN, `S3: To review leaves out settled lines (${toN} of ${allN}: ${[...new Set(toSt)].join(', ')})`);
+      ok(/To review: .*Paid.*Credited|To review: .*Credited.*Paid/.test(await p.locator('#clines-review-hint').innerText().catch(() => '')), 'S3: the filter’s hint says what To review means');
       await pickReview('Verified');
       const ids = await p.locator('main tbody tr td .iw-strong.num').allInnerTexts().catch(() => []);
       const body = await p.locator('main tbody').innerText();
@@ -78,6 +82,9 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).click(); await wait(400);
       const st = await p.locator('main tbody .dpill').allInnerTexts();
       ok(st.length > 0 && st.every((x) => /Invoiced|Overdue|Part paid|Held/.test(x)), `Invoiced shows invoiced lines not paid yet (${[...new Set(st)].join(', ')})`);
+      // QA r3b (N4): a held line that isn't on an invoice isn't in Invoiced
+      const invCells = await p.locator('main tbody tr td:nth-child(5)').allInnerTexts();
+      ok(invCells.length > 0 && !invCells.some((x) => /Not invoiced/.test(x)), `N4: every line under Invoiced is on an invoice (${invCells.length})`);
       // the CSV carries each line's working as its own column
       const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.getByRole('button', { name: 'Export CSV' }).first().click()]);
       if (dl) {
@@ -114,6 +121,24 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       await p.locator('main tbody button[aria-label^="Open T"]').first().click(); await wait(600);
       const h = await p.evaluate(() => location.hash);
       ok(/^#line\/T\d+$/.test(h), `opening a line shows its link in the address (${h})`);
+      await p.keyboard.press('Escape'); await wait(500);
+      // QA r3b (N2): a line opened from a My work task opens over My work; closing it goes back to the task's panel
+      await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(800);
+      const task = p.locator('main .iw-open', { hasText: /^Check .+’s invoice/ });
+      for (let i = 0; i < 20 && !(await task.count()); i++) {
+        const nx = p.locator('[aria-label="Next page"]');
+        if (!(await nx.count()) || (await nx.isDisabled())) break;
+        await nx.dispatchEvent('click'); await wait(300);
+      }
+      await task.first().dispatchEvent('click'); await wait(800);
+      const link = p.getByRole('dialog').last().locator('a.wl-line').first();
+      const lid = (await link.innerText().catch(() => '')).replace(/\(open the line\)/, '').trim();
+      await link.click(); await wait(2500);
+      ok((await p.locator('.lw').count()) === 1 && (await p.locator('.lw .sheet__title').innerText()).startsWith(lid) && (await p.locator('.fw-list').count()) === 1, `N2: ${lid} opens over My work`);
+      ok(/My work/.test(await p.locator('.shell__side nav [aria-current], .shell__side nav .is-active').first().innerText().catch(() => 'My work')), 'N2: My work stays the page');
+      await p.locator('.lw button[aria-label="Close"]').first().click().catch(() => p.keyboard.press('Escape')); await wait(800);
+      ok((await p.locator('.lw').count()) === 0 && /^Check .+’s invoice/.test((await p.getByRole('dialog').last().innerText().catch(() => '')).trim()), 'N2: closing the line window goes back to the task’s panel');
+      await p.keyboard.press('Escape'); await wait(400);
     }
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
