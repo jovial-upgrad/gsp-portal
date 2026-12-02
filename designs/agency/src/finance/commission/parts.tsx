@@ -7,7 +7,7 @@ import { downloadInvoice, invoiceHtml, type InvoiceDoc } from './invoice';
 import { TextInput } from '../../components/forms';
 import { Fold, Pill } from '../../institution/records/parts';
 import type { Tx } from './engine';
-import { recordClass, READY_RP, READY_UNI, RP_ESTIMATE, STATUS_TONE, rpLabel, dayText, money, sizeText, type Band, type FileRef, type Log, type Step, type TxStatus } from './model';
+import { recordClass, ASKED_RP, IN_REVIEW, READY_RP, READY_UNI, RP_ESTIMATE, STATUS_TONE, TO_RECOVER, rpLabel, dayText, money, sizeText, type Band, type FileRef, type Log, type Step, type TxStatus } from './model';
 import { useComm } from './store';
 import { todayIso } from '../../institution/data/records';
 import './commission.css';
@@ -220,37 +220,66 @@ export const isEstimate = (t: Tx) => t.side === 'rp' && (RP_ESTIMATE as readonly
 export const ESTIMATE = 'Estimate, can change until GSP is paid';
 
 /**
- * S15 (QA, 2 Dec): an estimate's date, as the RP sees it. GSP pays the RP after the university pays GSP, so an
- * estimate whose date has passed is waiting on the university: it says so, instead of an "about" date in the past.
+ * QA r3b (N1): when the RP's money moves, as the RP reads it, from the line's real status: one story for the student's
+ * card, the Due column and the status pill. A date that has passed is never shown as one to wait for: it says what
+ * happens next instead, with the old date as a note.
+ * - `main`: the Due cell; `sub`: a note under it; `card`: the same in a line of text ("Next: GBP 918.75, send your invoice").
  */
-export function RpEstimateDue({ t }: { t: Pick<Tx, 'due' | 'uniName' | 'status'> }) {
-  if (!t.due) return <span className="muted">Date to come</span>;
-  if (t.status === READY_RP) return <>Soon</>;
-  if (t.due >= todayIso()) return <>About {dayText(t.due)}</>;
+export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, paidOn?: string): { main: string; sub?: string; card: string } {
+  const today = todayIso();
+  const was = t.due ? dayText(t.due) : '';
+  switch (t.status) {
+    case 'Paid':
+    case 'Recovered':
+      return { main: paidOn || t.due ? dayText(paidOn || t.due) : 'Paid', sub: 'Paid', card: 'paid' };
+    case 'Not payable':
+      return { main: '—', card: 'not payable' };
+    case ASKED_RP:
+      return { main: 'Send your invoice', sub: t.requested ? `GSP asked on ${dayText(t.requested)}` : undefined, card: 'send your invoice now' };
+    case 'Sent back':
+      return { main: 'Send your invoice again', sub: 'GSP sent the last one back', card: 'send your invoice again' };
+    case IN_REVIEW:
+      return { main: 'GSP is checking your invoice', card: 'GSP is checking your invoice' };
+    case 'Approved':
+      return t.due && t.due >= today ? { main: `By ${was}`, sub: 'Approved: GSP pays it', card: `GSP pays it by ${was}` } : { main: 'GSP is paying it', card: 'GSP is paying it' };
+    case 'Overdue to pay':
+      return { main: 'GSP is paying it late', sub: was ? `Was due ${was}` : undefined, card: 'GSP is paying it, late' };
+    case 'On hold':
+      return { main: 'On hold at GSP', sub: 'GSP tells you when it moves', card: 'on hold at GSP' };
+    case TO_RECOVER:
+      return { main: 'From your next payment', card: 'comes off your next payment' };
+    case READY_RP:
+      return { main: 'Soon', sub: 'GSP asks you to invoice it next', card: 'GSP asks you to invoice it soon' };
+    default:
+      if (!t.due) return { main: 'Date to come', card: 'date to come' };
+      if (t.due >= today) return { main: `About ${was}`, card: `about ${was}` };
+      return { main: `When ${t.uniName} pays GSP`, sub: `Was expected about ${was}`, card: `once ${t.uniName} pays GSP` };
+  }
+}
+/** The Due cell on the RP's own lines (N1): what happens next, never a past date to wait for. */
+export function RpDue({ t, paidOn }: { t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>; paidOn?: string }) {
+  const w = rpWhen(t, paidOn);
   return (
     <>
-      When {t.uniName} pays GSP
-      <span className="iw-sub">Was expected about {dayText(t.due)}</span>
+      {w.main === '—' ? <span className="muted">—</span> : w.main}
+      {w.sub && <span className="iw-sub">{w.sub}</span>}
     </>
   );
 }
-/** S15: the same, in a line of text (an application's card on Earnings). */
-export const rpDueText = (t: Pick<Tx, 'due' | 'uniName' | 'status'>, paid = false) =>
-  !t.due ? 'date to come' : paid || t.due >= todayIso() ? `due ${dayText(t.due)}` : t.status === READY_RP ? 'GSP asks you to invoice it soon' : `once ${t.uniName} pays GSP`;
 
-export function TxTable({ txs, rp, rpView, amountNote, caption, app }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean }) {
+export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean; /** The RP's view: the day GSP paid each line. */ paidOn?: Map<string, string> }) {
   const { history } = useComm();
   const changes = (id: string) => (history ?? []).filter((h) => h.tx === id);
   return (
     <div className="stab-wrap">
-      <table className="itab ctab">
+      <table className={`itab ctab${rpView ? ' cstack' : ''}`}>
         <caption className="vh">{caption}</caption>
         <thead>
           <tr>
             <th scope="col">Transaction</th>
             {app && <th scope="col">Application</th>}
             <th scope="col">{rpView ? 'What it’s for' : 'How it’s worked out'}</th>
-            <th scope="col">Due</th>
+            <th scope="col">{rpView ? 'When' : 'Due'}</th>
             <th scope="col" className="ctab__num">
               <span className="cinfo">
                 Amount
@@ -271,17 +300,17 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app }: { txs: Tx
         <tbody>
           {txs.map((t) => (
             <tr key={t.id} className={recordClass(t.status) || undefined}>
-              <td className="ctab__id">
+              <td className="ctab__id cstack__half">
                 <span className="num iw-strong">{t.id}</span>
                 <span className="iw-sub">{t.type}</span>
               </td>
               {app && (
-                <td>
+                <td className="cstack__half">
                   <span className="num">{t.app}</span> · {t.student}
                   <span className="iw-sub">{t.uniName}</span>
                 </td>
               )}
-              <td>
+              <td data-k={rpView ? 'What it’s for' : undefined}>
                 {/* the RP's own view: what it's for in plain words, never GSP's rate or amount (9 Nov) */}
                 {rpView ? t.rpWhat : t.what}
                 {/* S15: which year of the course a study period falls in, so the RP can see its first year */}
@@ -296,26 +325,26 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app }: { txs: Tx
                 {!rpView && t.nopayWhy && <span className="iw-sub">{t.nopayWhy}</span>}
                 {!rpView && <HowWorked steps={t.trace} id={`chow-${t.id}`} />}
               </td>
-              <td className="num iw-nowrap">
-                {rpView && rpLabel(t.status) === 'Estimate' ? <RpEstimateDue t={t} /> : t.due ? dayText(t.due) : <span className="muted">Waiting for the date</span>}
-                {t.due && t.estimated && !(rpView && rpLabel(t.status) === 'Estimate') && <span className="iw-sub">Estimated date</span>}
+              <td className="num iw-nowrap cstack__half" data-k={rpView ? 'When' : undefined}>
+                {rpView ? <RpDue t={t} paidOn={paidOn?.get(t.id)} /> : t.due ? dayText(t.due) : <span className="muted">Waiting for the date</span>}
+                {t.due && t.estimated && !rpView && <span className="iw-sub">Estimated date</span>}
               </td>
-              <td className="num ctab__num">
+              <td className="num ctab__num cstack__half" data-k={rpView ? 'Amount' : undefined}>
                 {money(t.amount, t.currency)}
                 {!rpView && !!t.gst && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
                 {isEstimate(t) && <span className="iw-sub">{ESTIMATE}</span>}
                 {/* S15: shown to the RP as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
-                {rpView && t.side === 'rp' && t.status === READY_RP && <span className="iw-sub">GSP has been paid: this amount stands. GSP asks you to invoice it next.</span>}
+                {rpView && t.side === 'rp' && t.status === READY_RP && <span className="iw-sub">GSP has been paid: this amount stands.</span>}
                 {changes(t.id).map((h) => (
                   <span key={h.at} className="iw-sub">
                     Was {money(h.from, t.currency)} until {dayText(new Date(h.at).toISOString())}
                   </span>
                 ))}
               </td>
-              <td>
+              <td className="cstack__half" data-k={rpView ? 'Status' : undefined}>
                 <StatusPill s={t.status} rpView={rpView} />
               </td>
-              {rp && <td>{t.invoice ?? <span className="muted">—</span>}</td>}
+              {rp && <td className="cstack__half" data-k={rpView ? 'Invoice' : undefined}>{t.invoice ?? <span className="muted">—</span>}</td>}
             </tr>
           ))}
         </tbody>

@@ -49,13 +49,35 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const waiting = all.filter((r) => /When .+ pays GSP/.test(r));
     ok(waiting.every((r) => /Was expected about/.test(r)), `${width}px S15: an estimate past its date says it waits for the university to pay GSP (${waiting.length})`);
     const est = all.filter((r) => /\bEstimate\b/.test(r.split('\t').slice(-2).join(' ')));
-    ok(est.every((r) => /Estimate, can change until GSP is paid|GSP has been paid: this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is (${est.length})`);
+    ok(est.every((r) => /Estimate, can change until GSP is paid/.test(r) && !/this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is (${est.length})`);
+    // QA r3b (N1): one story from each line's status. A line whose amount stands isn't an Estimate; a line to invoice
+    // says so; a past date never reads as one to wait for
+    const stands = all.filter((r) => /this amount stands/.test(r));
+    ok(stands.length > 0 && stands.every((r) => /To invoice soon/.test(r)), `${width}px N1: a line GSP has been paid for reads To invoice soon, not Estimate (${stands.length})`);
+    const toInv = all.filter((r) => /\bTo invoice\b(?! soon)/.test(r));
+    ok(toInv.length > 0 && toInv.every((r) => /Send your invoice/.test(r) && !/pays GSP/.test(r)), `${width}px N1: a line to invoice says Send your invoice (${toInv.length})`);
+    const monthIx = (m) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m.slice(0, 3));
+    const dayOf = (t) => { const m = t.match(/(\d{1,2}) (\w{3,4}) (\d{4})/); return m ? new Date(Number(m[3]), monthIx(m[2]), Number(m[1])).getTime() : null; };
+    const pastPlain = all.filter((r) => !/\bPaid\b/.test(r)).filter((r) => { const when = r.split('\t').find((c) => /\d{4}/.test(c) && /About|By |\d{1,2} \w{3} \d{4}/.test(c) && !/Was |asked on/.test(c)); const d = when && dayOf(when); return d && d < today; });
+    ok(!pastPlain.length, `${width}px N1: no unpaid line shows a past date as when it’s due (${pastPlain.slice(0, 2).join(' | ')})`);
+    const cardTexts = await p.locator('.cearn__card').allInnerTexts();
+    const ids = Object.fromEntries(all.map((r) => [r.split(/\s/)[0], r]));
+    const lyingCards = cardTexts.filter((c) => /pays GSP/.test(c) && all.some((r) => r.includes(c.split('\n')[0]) && /\bTo invoice\b(?! soon)/.test(r)) && !/send your invoice/.test(c));
+    ok(!lyingCards.length && cardTexts.some((c) => /send your invoice now/.test(c)), `${width}px N1: a student with a line to invoice is told to send the invoice, not to wait for the university (${lyingCards.length})`);
+    ok(!cardTexts.some((c) => /— of/.test(c)), `${width}px P3: a student with nothing paid yet says so, not "— of"`);
+    ok(!(await p.locator('main').innerText()).includes('Horizon-Overseas'), `${width}px N1: no file named after another agency`);
     ok(/first year’s course commission as estimates/.test(await p.locator('main').innerText()), `${width}px S15: the page says the RP sees its first year before GSP asks for an invoice`);
     const years = all.filter((r) => /Year \d+ of the course/.test(r) && /\bEstimate\b/.test(r));
     ok(years.length > 0 && years.every((r) => /Year 1 of the course/.test(r)), `${width}px S15: each estimate's study period says its year: all year 1 (${years.length})`);
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-earn-lines-${width}.png`, fullPage: width < 900 });
     const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(ov <= 1, `${width}px: nothing wider than the page (${ov}px)`);
+    if (width < 900) {
+      // QA r3b (N6): on a phone the lines are stacked rows, not a table scrolled sideways
+      const tw = await p.evaluate(() => { const w = document.querySelector('main .stab-wrap'); const t = w && w.querySelector('table'); return t ? t.scrollWidth - w.clientWidth : 0; });
+      const labelled = await p.evaluate(() => { const td = document.querySelector('main tbody td[data-k="Amount"]'); return td ? getComputedStyle(td, '::before').content : ''; });
+      ok(tw <= 1 && /Amount/.test(labelled), `${width}px N6: the lines are stacked rows with labels (${tw}px over)`);
+    }
     if (width === 1440) {
       for (const [rp, name, k] of [['rp-delhi', 'Capital Career Abroad', /80%/], ['rp-pokhara', 'Himalayan Study Centre', /Pilot agreement 2023/], ['rp-saigon', 'Saigon Bridge Education', /Notice: /]]) {
         await p.locator('.proto__fab').click(); await wait(300);

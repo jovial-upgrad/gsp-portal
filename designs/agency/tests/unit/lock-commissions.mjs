@@ -69,7 +69,7 @@ try {
     ok('R112 before a request: both of year 1’s study periods can show', shownEarly.some((t) => (t.period ?? 1) > 1) || !rpl.some((t) => (t.year ?? 1) === 1 && (t.period ?? 1) > 1));
     ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
     ok('R112 Ready to request is hidden from the RP but its first year’s estimates', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.year ?? 1) === 1)));
-    ok('R112 the RP reads Ready to request as Estimate, Invoice requested as To invoice', model.rpLabel('Ready to request') === 'Estimate' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
+    ok('R112 (QA r3b N1: Ready to request reads To invoice soon) the RP reads Expected as Estimate, Ready to request as To invoice soon, Invoice requested as To invoice', model.rpLabel('Expected') === 'Estimate' && model.rpLabel('Ready to request') === 'To invoice soon' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
     ok('R112 nothing asks for an invoice by itself', !s0.requests.some((r) => r.by === 'System'));
     // Finance asks: the line becomes Invoice requested and the RP sees it
     const ready = rpl.find((t) => t.status === 'Ready to request' && t.rpKind !== false && (t.type !== 'Course commission' || (t.period ?? 1) > 1));

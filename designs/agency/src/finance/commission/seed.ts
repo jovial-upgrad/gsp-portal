@@ -97,11 +97,11 @@ export const sampleAgreements = (): Agreement[] => [
     id: 'ag-std-2026',
     name: 'Standard agreement 2026',
     status: 'Active',
-    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Partner-Agreement-v3-Nov-2026.pdf', 1025) }),
+    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Standard-Agreement-2026-v2-Jun-2026.pdf', 1025) }),
     created: by(LAV, '2026-06-02'),
     updated: by(RHYTHM, '2026-06-20'),
     // edited on 20 Jun: the top band was 82% before
-    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Partner-Agreement-v3-draft.pdf', 1002) }), until: '2026-06-20' }],
+    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Standard-Agreement-2026-v1-Jun-2026.pdf', 1002) }), until: '2026-06-20' }],
   },
   {
     id: 'ag-vietnam',
@@ -540,7 +540,7 @@ export const sampleRequests = (): InvoiceRequest[] => [
 ];
 
 export const sampleRpInvoices = (): RpInvoice[] => [
-  { id: 'ri-1', rp: 'rp-horizon', file: file('Horizon-Overseas-INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Accepted', decided: by(LAV, '2025-11-25') },
+  { id: 'ri-1', rp: 'rp-horizon', file: file('INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Accepted', decided: by(LAV, '2025-11-25') },
   { id: 'ri-2', rp: 'rp-delhi', file: file('CCA-Invoice-Nov-2025.pdf', 188), txs: [r('GSP-22950', 'p1')], by: 'Manish Gupta', at: at('2025-11-07'), state: 'Accepted', decided: by(LAV, '2025-11-10') },
   { id: 'ri-3', rp: 'rp-delhi', file: file('CCA-Invoice-Oct-2026.pdf', 201), txs: [r('GSP-22950', 'p2'), r('GSP-23577', 'p1')], by: 'Manish Gupta', at: at('2026-11-06', '17:45'), state: 'To check' },
   { id: 'ri-4', rp: 'rp-saigon', file: file('SBE-invoice-May-2026.jpg', 960), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-05'), state: 'Sent back', reason: 'The total doesn’t match the line: it’s in USD. Invoice in AUD, as the line is.', decided: by(JOANA, '2026-05-06') },

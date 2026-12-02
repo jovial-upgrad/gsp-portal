@@ -286,6 +286,28 @@ try {
       ok('E39 write off the rest of a part-paid line: it counts as Paid', pp?.status === 'Part paid' && r.byId.get(e.id)?.status === 'Paid', `${pp?.status} → ${r.byId.get(e.id)?.status}`);
     } else ok('E39 write off: a line to test', false, 'none left');
   }
+  // QA r3b: one meaning per line, from its real state
+  {
+    const L = await vite.ssrLoadModule('/src/finance/commission/lines.ts');
+    const r = run().res;
+    // N3: every line for a study period says its year and its period in that year, kept lines too
+    const noTerm = r.txs.filter((t) => t.period != null && !(t.year && t.term));
+    ok('N3 every study-period line knows its year and its period in the year ("Year 1, S2")', noTerm.length === 0, noTerm.map((t) => t.id).join());
+    const two = r.txs.filter((t) => t.side === 'uni' && t.type === 'Course commission' && t.period != null);
+    ok('N3 two periods of one application read differently', two.every((t) => two.filter((x) => x.app === t.app && L.kindOf(x) === L.kindOf(t)).length === 1), two.map(L.kindOf).slice(0, 4).join(' | '));
+    // N4: a held line not on an invoice is Not ready yet; on an invoice, Invoiced
+    ok('N4 a held university line not invoiced is Not ready yet', L.quickOfTx({ side: 'uni', status: 'Held' }) === 'estimate' && L.quickOfTx({ side: 'uni', status: 'Held', invoice: 'INV-1' }) === 'invoiced');
+    ok('N4 an RP line on hold before its invoice is asked for is Not ready yet', L.quickOfTx({ side: 'rp', status: 'On hold' }) === 'estimate' && L.quickOfTx({ side: 'rp', status: 'On hold', requested: '2026-11-01' }) === 'invoiced');
+    const inv = L.filterLines(r.txs, { ...L.blankView('uni'), tab: 'invoiced' });
+    ok('N4 the Invoiced quick filter has only lines on an invoice', inv.every((t) => !!t.invoice), inv.filter((t) => !t.invoice).map((t) => `${t.id} ${t.status}`).join());
+    // S3: To review leaves out settled lines
+    ok('S3 settled lines (Paid, Credited, Not payable) are settled; Ready to invoice isn’t', ['Paid', 'Credited', 'Not payable'].every((st) => L.isSettled({ side: 'uni', status: st })) && !L.isSettled({ side: 'uni', status: 'Ready to invoice' }));
+    ok('S3 the To review hint names the settling statuses from the groups', /Paid/.test(L.settledText('uni')) && /Not payable/.test(L.settledText('uni')) && /Credited/.test(L.settledText('uni')));
+    // N11: a credit-note line is a Credit note everywhere
+    ok('N11 a line on a credit note, or reversing one, is named Credit note', L.typeOf({ type: 'Adjustment', onCreditNote: true }) === 'Credit note' && L.typeOf({ type: 'Course commission', reverses: 'T1' }) === 'Credit note' && L.typeOf({ type: 'Adjustment' }) === 'Adjustment');
+    const cn = r.txs.filter((t) => t.onCreditNote);
+    ok('N11 the CSV and the Type filter use that name', cn.every((t) => L.csvRows([t])[1][2] === 'Credit note' && L.filterLines(r.txs, { ...L.blankView(t.side), types: ['Credit note'] }).includes(t)), `${cn.length} credit-note lines`);
+  }
 } catch (err) {
   fail++;
   console.log('FAIL threw', err?.stack ?? err);

@@ -8,12 +8,12 @@ import { todayIso } from '../../institution/data/records';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { HOME_RP } from '../../gsp/rps';
-import { ESTIMATE, FilePick, InvoiceSheet, TxTable, rpDueText } from './parts';
+import { ESTIMATE, FilePick, InvoiceSheet, TxTable, rpWhen } from './parts';
 import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStanding, type Tx } from './engine';
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
 import { ctxOf, ctxRps, enrolmentsOf, mpName, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
 import { paidThroughMp } from './mp';
-import { benefitText, GROUPS, RECOVERED, IN_REVIEW, dayText, groupOf, money, pct, type FileRef } from './model';
+import { benefitText, GROUPS, RECOVERED, IN_REVIEW, TO_INVOICE, dayText, groupOf, money, pct, type FileRef } from './model';
 import '../../institution/work/work.css';
 
 /**
@@ -130,7 +130,9 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
     return [...by.entries()]
       .map(([app, txs]) => {
         const paid = txs.filter(isPaid);
-        const next = txs.filter((t) => !isPaid(t) && t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
+        // QA r3b (N1): what's next is what the RP has to do first (an invoice GSP asked for), then the soonest line
+        const open = txs.filter((t) => !isPaid(t));
+        const next = open.filter((t) => (TO_INVOICE as readonly string[]).includes(t.status)).sort((a, b) => a.due.localeCompare(b.due))[0] ?? open.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due))[0] ?? open[0];
         return { app, student: txs[0].student, uni: txs[0].uniName, course: txs[0].course, n: txs.length, paid: paid.length, total: sumBy(txs), got: sumBy(paid), next };
       })
       .sort((a, b) => (a.next?.due ?? '9999').localeCompare(b.next?.due ?? '9999'));
@@ -383,9 +385,9 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                     <span style={{ width: `${(c.paid / Math.max(1, c.n)) * 100}%` }} />
                   </span>
                   <span className="num">
-                    {c.paid} of {c.n} paid · {totalsText(c.got) || '—'} of {totalsText(c.total)}
+                    {c.paid ? `${c.paid} of ${c.n} paid · ${totalsText(c.got)} of ${totalsText(c.total)}` : `${totalsText(c.total)} in all · none paid yet`}
                   </span>
-                  <span className="iw-sub num">{c.next ? `Next: ${money(c.next.amount, c.next.currency)}, ${rpDueText(c.next)}` : 'All paid'}</span>
+                  <span className={`iw-sub num${c.next && (TO_INVOICE as readonly string[]).includes(c.next.status) ? ' cearn__todo' : ''}`}>{c.next ? `Next: ${money(c.next.amount, c.next.currency)}, ${rpWhen(c.next).card}` : 'All paid'}</span>
                 </button>
               </li>
             ))}
@@ -431,7 +433,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
           </div>
         )}
         {shown.length ? (
-          <TxTable txs={shown} rp rpView app caption="Your commission lines" amountNote={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} />
+          <TxTable txs={shown} rp rpView app paidOn={paidOn} caption="Your commission lines" amountNote={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} />
         ) : (
           <p className="iempty">{mine.length ? 'No lines match.' : 'Lines show once one of your students enrols.'}</p>
         )}
@@ -504,7 +506,7 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boo
         <Field id="cup-lines" label="Lines it covers" required error={tried ? err.lines : null} className="iform__wide">
           <div className="cearn__ticks" id="cup-lines">
             {lines.map((t) => (
-              <Checkbox key={t.id} id={`cup-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))} hint={`${t.id} · ${t.uniName} · due ${dayText(t.due)}`}>
+              <Checkbox key={t.id} id={`cup-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))} hint={`${t.id} · ${t.uniName}${t.requested ? ` · GSP asked on ${dayText(t.requested)}` : ''}`}>
                 {t.student}: {money(t.amount, t.currency)}
               </Checkbox>
             ))}

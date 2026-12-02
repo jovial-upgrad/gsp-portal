@@ -16,10 +16,15 @@ const STAGES: Stage[] = [
   { key: 'u-ready', label: 'Ready to invoice', side: 'uni', statuses: ACTION_FROM.raise, tone: 'you' },
   { key: 'u-invoiced', label: 'Invoiced, not paid yet', side: 'uni', statuses: ACTION_FROM.record.filter((s) => !CHASE.includes(s)), tone: 'uni' },
   { key: 'u-chase', label: 'Overdue or part paid', side: 'uni', statuses: CHASE, tone: 'bad' },
-  { key: 'r-request', label: 'RP invoices to request', side: 'rp', statuses: ACTION_FROM.request, tone: 'you' },
+  { key: 'r-request', label: 'Lines to request from RPs', side: 'rp', statuses: ACTION_FROM.request, tone: 'you' },
   { key: 'r-check', label: 'RP invoices to approve', side: 'rp', statuses: ['Invoice in review'], tone: 'you' },
   { key: 'r-pay', label: 'RP payments due', side: 'rp', statuses: TO_PAY, tone: 'gsp' },
 ];
+
+const rpsText = (xs: Tx[]) => {
+  const n = new Set(xs.map((t) => t.rp)).size;
+  return `${n} ${n === 1 ? 'RP' : 'RPs'}`;
+};
 
 export function CommOverview({ res, toCheck, onOpen }: { res: Result; toCheck: number; onOpen: (side: Side, statuses: string[]) => void }) {
   // QA round 3 (B5): a tile counts exactly the lines its list shows (credits and credit notes too), so the two agree
@@ -36,7 +41,8 @@ export function CommOverview({ res, toCheck, onOpen }: { res: Result; toCheck: n
             <button key={st.key} type="button" className={`atile itile itile--${n ? st.tone : 'grey'}`} onClick={() => onOpen(st.side, [...st.statuses])}>
               <span className="atile__n num">{n.toLocaleString('en-GB')}</span>
               <span className="atile__label">{st.label}</span>
-              <span className="itile__sub">{xs.length ? totalsText(sumBy(xs)) : 'Nothing'}</span>
+              {/* QA r3b (N10): a tile that counts lines says how many RPs they're with (My work has one task per RP) */}
+              <span className="itile__sub">{xs.length ? `${st.side === 'rp' && st.key !== 'r-check' ? `${rpsText(xs)} · ` : ''}${totalsText(sumBy(xs))}` : 'Nothing'}</span>
             </button>
           );
         })}

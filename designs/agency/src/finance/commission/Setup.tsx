@@ -311,7 +311,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
       <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />}>
         {ntRows.length ? (
           <div className="stab-wrap">
-            <table className="itab">
+            <table className="itab cstack">
               <thead>
                 <tr>
                   <th scope="col">Notice</th>
@@ -334,13 +334,13 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                         <span className="iw-strong">{n.name}</span>
                         <span className="iw-sub">{n.doc.name}</span>
                       </td>
-                      <td className="num iw-nowrap">
+                      <td className="num iw-nowrap cstack__half" data-k="Applications created">
                         {dayText(n.starts)} to {dayText(n.ends)}
                       </td>
-                      <td>{appliesText(n)}</td>
-                      <td>{benefitText(n, uniName)}</td>
-                      <td>{whoText(n, rpName, mpName)}</td>
-                      <td>
+                      <td data-k="Applies to">{appliesText(n)}</td>
+                      <td data-k="Benefit">{benefitText(n, uniName)}</td>
+                      <td data-k="RPs">{whoText(n, rpName, mpName)}</td>
+                      <td className="cstack__half" data-k="Status">
                         <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
                       </td>
                       <td className="iw-acts">

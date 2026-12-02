@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useNarrow } from '../../components/useNarrow';
 import { useViewOnly } from '../../proto/viewOnly';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -22,17 +23,6 @@ type View = 'open' | 'free' | 'mine' | 'done';
 const Pill = ({ s }: { s: Standing }) => <span className={`iw-pill iw-pill--${s}`}>{STANDING[s]}</span>;
 
 
-/** A narrow window (a phone): tasks as cards, not a table. */
-function useNarrow(q = '(max-width: 760px)') {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const on = () => setM(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [q]);
-  return m;
-}
 
 /** What a task's panel shows, from the role's portal: what it's about and the actions to work it there. */
 export type TaskPanel = { body: ReactNode; /** The page that works it (Commission lines filtered, Setup…), as a secondary action. */ open?: { label: string; go: () => void } };

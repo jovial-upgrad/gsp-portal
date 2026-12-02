@@ -597,7 +597,6 @@
 .clines__tab .cl-2 { margin-top: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .clines__tab .cl-2 .btn--link { font-size: inherit; }
 .clines__tab td.ctab__num .cl-1, .clines__tab td.ctab__num .cl-2 { justify-content: flex-end; margin-left: auto; text-align: right; white-space: nowrap; }
-.clines__tab .clines__promo { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
 .clines__tab .clines__st { min-width: 120px; }
 .clines__tab .clines__st .cl-2 { max-width: 170px; }
 .clines__tab td.iw-acts { width: 1%; }
@@ -607,22 +606,94 @@
 .ifilter--one .control { height: 44px; min-height: 44px; }
 .ifilter--one .control button[role=combobox] { height: 42px; min-height: 0; font-size: var(--t-label); }
 .lw-applink { padding: 0; min-height: 0; font-weight: inherit; }
-/* wide screens: fixed columns so the table always fits its card; each cell cuts to one line with its full text as a title */
+/* wide screens: fixed columns so the table always fits its card. QA r3b (N3): the columns whose content has a fixed
+   size (Due, the amounts, Status) get the room it needs, so a pill or an amount is never cut; the text columns share
+   the rest, cut to one line with the full text as a title. The promotion pill and the line's kind wrap instead. */
 @media (min-width: 1100px) {
   .clines__tab { table-layout: fixed; width: 100%; }
-  .clines .itab.clines__tab th.iw-tick { width: 44px; }
-  .clines .itab.clines__tab th.iw-acts { width: 48px; }
-  .clines__tab th.c-line { width: 12%; }
-  .clines__tab th.c-stu { width: 12%; }
-  .clines__tab th.c-uni { width: 15%; }
-  .clines__tab th.c-inv { width: 15%; }
-  .clines__tab th.c-due { width: 9%; }
-  .clines__tab th.c-amt { width: 11%; }
-  .clines__tab th.c-tot { width: 8%; }
-  .clines__tab th.c-st { width: 12%; }
+  .clines .itab.clines__tab th.iw-tick { width: 40px; }
+  .clines .itab.clines__tab th.iw-acts { width: 56px; }
+  .clines__tab th.c-due { width: 100px; }
+  .clines__tab th.c-amt, .clines__tab th.c-tot { width: 106px; }
+  /* University lines: the longest status is "Ready to invoice"; RP lines have no Total column and longer statuses */
+  .clines__tab--uni th.c-line { width: 13.4%; }
+  .clines__tab--uni th.c-stu { width: 11%; }
+  .clines__tab--uni th.c-uni { width: 12.4%; }
+  .clines__tab--uni th.c-inv { width: 12.4%; }
+  .clines__tab--uni th.c-st { width: 142px; }
+  .clines__tab--rp th.c-line { width: 16%; }
+  .clines__tab--rp th.c-stu { width: 13%; }
+  .clines__tab--rp th.c-uni { width: 15%; }
+  .clines__tab--rp th.c-inv { width: 13.4%; }
+  .clines__tab--rp th.c-st { width: 170px; }
   .clines__tab .cl-1, .clines__tab .cl-2, .clines__tab .clines__st .cl-2 { max-width: 100%; }
   .clines__tab td { overflow: hidden; }
   .clines__tab td.num, .clines__tab td.ctab__num { padding-left: 6px; padding-right: 6px; }
   .clines__tab .clines__st { min-width: 0; }
 }
-.clines__tab th.c-tot { white-space: normal; line-height: 1.2; }
+.clines__tab .clines__promo { display: inline-block; margin-top: 4px; max-width: 100%; height: auto; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; padding-top: 2px; padding-bottom: 2px; border-radius: 10px; }
+.clines__tab .clines__period { display: block; }
+.clines__tab .clines__kind { white-space: normal; overflow: visible; text-overflow: clip; }
+.clines__tab .clines__st .pill, .clines__tab .clines__st .dpill { flex: none; white-space: nowrap; }
+.stools__hint { margin: var(--sp-4) 0 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); max-width: 72ch; }
+.clines__tab thead th { white-space: normal; line-height: 1.2; vertical-align: middle; }
+.clines-host { display: contents; }
+.clines__tab .cl-1.cl-wrap { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.clines__tab .cl-cur { font-size: var(--t-caption); color: var(--text-3); letter-spacing: 0.02em; }
+.clines__tab td.iw-nowrap .cl-2 { white-space: normal; }
+.clines__tab td.iw-acts { padding-left: 4px; }
+.clines__tab td.num, .clines__tab td.ctab__num { font-size: var(--t-label); }
+.cearn__card .cearn__todo { color: var(--you); font-weight: var(--fw-medium); }
+/* QA r3b (N3): the toolbar's pickers are wide enough for "All universities" and "All promotions" */
+.clines .stools__row > .ifilter { flex: 1 1 172px; max-width: 220px; }
+/* QA r3b (N6): Commission lines on a phone: each row is a card (as My work's tasks), not the desktop table scrolled
+   sideways. The line and what it is, then who, the status beside the amount, and the invoice, due date and total under
+   a rule, each with its label. Same rows and cells as the table, laid out by area. */
+@media (max-width: 760px) {
+  .clines__tab thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .clines .stab-wrap:has(> .clines__tab) { overflow: visible; }
+  .clines__tab, .clines__tab tbody { display: block; width: auto; }
+  .clines__tab tbody { display: grid; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16) var(--sp-16); }
+  .clines__tab tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto); grid-template-areas: "tick line line acts" ". stu stu stu" ". uni uni uni" ". st st amt" ". inv due tot"; gap: var(--sp-6) var(--sp-10, 10px); padding: var(--sp-14, 14px) var(--sp-12) var(--sp-14, 14px) var(--sp-10, 10px); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+  .clines__tab--rp tr { grid-template-areas: "tick line line acts" ". stu stu stu" ". uni uni uni" ". st st amt" ". inv due due"; }
+  .clines__tab td { display: block; min-width: 0; padding: 0 !important; border: 0 !important; overflow: visible; font-size: var(--t-label); }
+  .clines__tab td.iw-tick { grid-area: tick; width: auto; padding-top: 2px !important; }
+  .clines__tab td.iw-acts { grid-area: acts; width: auto; margin: -6px -4px 0 0; }
+  .clines__tab .td-line { grid-area: line; }
+  .clines__tab .td-stu { grid-area: stu; }
+  .clines__tab .td-stu .cl-1, .clines__tab .td-stu .cl-2 { display: inline; margin-right: var(--sp-8); }
+  .clines__tab .td-uni { grid-area: uni; }
+  .clines__tab .td-st { grid-area: st; }
+  .clines__tab .td-amt { grid-area: amt; text-align: right; }
+  .clines__tab .td-inv { grid-area: inv; }
+  .clines__tab .td-due { grid-area: due; }
+  .clines__tab .td-tot { grid-area: tot; text-align: right; }
+  .clines__tab .td-inv, .clines__tab .td-due, .clines__tab .td-tot { margin-top: var(--sp-4); padding-top: var(--sp-8) !important; border-top: 1px solid var(--line) !important; }
+  .clines__tab .td-inv::before, .clines__tab .td-due::before, .clines__tab .td-tot::before { content: attr(data-k); display: block; margin-bottom: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+  .clines__tab .cl-1, .clines__tab .cl-2 { max-width: none; }
+  .clines__tab .cl-1.cl-wrap { -webkit-line-clamp: 3; }
+  .clines__tab td.ctab__num .cl-1, .clines__tab td.ctab__num .cl-2 { margin-left: 0; }
+}
+@media (max-width: 760px) {
+  .clines__dates { grid-column: 1 / -1; flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .clines__dates input { width: 100%; min-width: 0; }
+  .clines .stools__row > .ifilter { max-width: none; }
+}
+/* QA r3b (N6): a table read on a phone (Setup › Notices, the RP's Earnings lines): each row a block of labelled values */
+@container app (max-width: 700px) {
+  .cstack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cstack, .cstack tbody { display: block; width: auto; }
+  .cstack tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8) var(--sp-12); padding: var(--sp-14, 14px) var(--sp-16); border-bottom: 1px solid var(--line); }
+  .cstack tbody tr:last-child { border-bottom: 0; }
+  .cstack td { display: block; grid-column: 1 / -1; width: auto; min-width: 0; padding: 0 !important; border: 0 !important; white-space: normal; text-align: left !important; overflow-wrap: anywhere; }
+  .cstack td.cstack__half { grid-column: auto; }
+  .cstack td:first-child { padding-right: var(--sp-40) !important; }
+  .cstack td .iw-sub, .cstack td .iw-strong { white-space: normal; }
+  .cstack td[data-k]::before { content: attr(data-k); display: block; margin-bottom: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+  .cstack td.iw-acts { position: absolute; top: var(--sp-8); right: var(--sp-8); width: auto; }
+  .stab-wrap:has(> .cstack) { overflow: visible; }
+}
+@media (max-width: 760px) {
+  .clines__tab .clines__period { display: inline; }
+  .clines__tab .clines__period::before { content: '· ' / ''; }
+}

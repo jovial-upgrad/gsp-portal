@@ -31,7 +31,25 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         return { over: t.scrollWidth - w.clientWidth, status: st.right <= w.getBoundingClientRect().right + 1, tallest: Math.max(...rows), avg: rows.reduce((a, b) => a + b, 0) / rows.length };
       });
       ok(fit.over <= 1 && fit.status, `1440px: the table fits its card with Status in view (${fit.over}px over)`);
-      ok(fit.tallest <= 80, `1440px: rows are two short lines (tallest ${Math.round(fit.tallest)}px, average ${Math.round(fit.avg)}px)`);
+      ok(fit.tallest <= 112 && fit.avg <= 94, `1440px: rows stay short (tallest ${Math.round(fit.tallest)}px, average ${Math.round(fit.avg)}px)`);
+      // QA r3b (N3): nothing in a cell is cut: pills keep their size, the line says its study period, totals their currency
+      for (const sideName of ['Universities', 'RPs']) {
+        await p.locator('main button', { hasText: new RegExp('^' + sideName) }).first().click(); await wait(800);
+        const cut = await p.evaluate(() => [...document.querySelectorAll('main tbody tr')].flatMap((tr) => [...tr.querySelectorAll('.dpill, .td-due, .td-amt .cl-1, .td-tot .cl-1, .clines__kind')].filter((x) => { const td = x.closest('td').getBoundingClientRect(), r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > td.right + 0.5; }).map((x) => x.textContent.trim())));
+        ok(!cut.length, `1440px ${sideName}: no pill, date, amount or line kind is cut (${cut.slice(0, 4).join(' | ')})`);
+      }
+      await p.locator('main button', { hasText: /^Universities/ }).first().click(); await wait(800);
+      const kinds = await p.locator('main tbody .clines__kind').allInnerTexts();
+      ok(kinds.some((k) => /Course commission[\s·]+Year \d, S\d/.test(k)), `1440px: a line says its study period (${kinds[0]?.replace(/\s+/g, ' ')})`);
+      const tots = (await p.locator('main tbody .td-tot').allInnerTexts()).map((x) => x.trim()).filter((x) => x !== '—');
+      ok(tots.length > 0 && tots.every((x) => /^[A-Z]{3} [\d,.]+$/.test(x)), `1440px: Total incl. GST has its currency (${tots[0]})`);
+    }
+    if (width === 390) {
+      // QA r3b (N6): on a phone each line is a card: nothing scrolls sideways, and its status and amount are in view
+      const cards = await p.evaluate(() => [...document.querySelectorAll('main tbody tr')].map((tr) => { const r = tr.getBoundingClientRect(); const st = tr.querySelector('.td-st').getBoundingClientRect(); const am = tr.querySelector('.td-amt').getBoundingClientRect(); return { grid: getComputedStyle(tr).display === 'grid', fits: r.right <= innerWidth && st.right <= r.right && am.right <= r.right && st.width > 0 && am.width > 0 }; }));
+      ok(cards.length > 0 && cards.every((c) => c.grid && c.fits), `390px: every line is a card with its status and amount in view (${cards.length})`);
+      const wrap = await p.evaluate(() => { const w = document.querySelector('main .stab-wrap'); return w.scrollWidth - w.clientWidth; });
+      ok(wrap <= 1, `390px: the lines don’t scroll sideways (${wrap}px)`);
     }
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(over <= 1, `${width}px nothing wider than the page (${over}px)`);
@@ -59,7 +77,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const rowsN = await p.locator('main tbody tr').count();
       ok(rowsN > 0 && (await links.count()) === rowsN, `RP lines: every application is a link (${await links.count()} of ${rowsN})`);
       await links.first().click(); await wait(1200);
-      const opened = (await p.getByRole('dialog').count()) > 0 || /applications/.test(await p.evaluate(() => location.hash + document.querySelector('main')?.innerText.slice(0, 200)));
+      const opened = (await p.getByRole('dialog').count()) > 0 || /applications/i.test(await p.evaluate(() => location.hash + document.querySelector("main")?.innerText.slice(0, 200)));
       ok(opened, 'an RP line opens its application');
     }
     ok(!errs.length, `${width}px no page errors ${errs.join(' | ')}`);
