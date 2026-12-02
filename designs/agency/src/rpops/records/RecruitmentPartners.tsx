@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { RpCommissionTab } from '../../finance/commission/tabs';
 import { Sheet } from '../../components/Sheet';
@@ -20,7 +20,9 @@ import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { TeamSections } from './Team';
 import { FileDrop, Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
-import { AppCounts } from '../../components/AppCounts';
+import { AppCounts, AppListSheet, groupOf, useAppList } from '../../components/AppCounts';
+import { sampleAppCountGroups } from '../../admin/data/config';
+import type { Application } from '../../data/applications';
 import { HOME_RP } from '../../institution/rps';
 
 const TONE: Record<RpStatus, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
@@ -60,9 +62,12 @@ export function RecruitmentPartners({
   scrollTop,
   say,
   me,
+  onOpenApp,
 }: {
   rps: OpsRp[];
   setRps: SetRps;
+  /** Finance, 2 Dec: an application behind a count opens (the portal's Applications page). */
+  onOpenApp?: (id: string) => void;
   /** The Master Partners an RP can be linked to (Master Partners page). */
   mps: MasterPartner[];
   link: (rpId: string, mpId: string | null) => void;
@@ -87,6 +92,22 @@ export function RecruitmentPartners({
     return true;
   });
   const clear = () => (setQ(''), setStatus([]), setRegions([]), setBdms([]));
+  // Finance, 2 Dec: every RP's applications, all time, by where they are; each count goes through to its applications
+  const apps = useAppList();
+  const groups = useMemo(sampleAppCountGroups, []);
+  const counts = useMemo(() => {
+    const m = new Map<string, Map<string, Application[]>>();
+    apps.forEach((a) => {
+      const g = groupOf(a, groups);
+      if (!g) return;
+      const name = a.rp ?? HOME_RP;
+      const row = m.get(name) ?? new Map<string, Application[]>();
+      row.set(g, [...(row.get(g) ?? []), a]);
+      m.set(name, row);
+    });
+    return m;
+  }, [apps, groups]);
+  const [listed, setListed] = useState<{ rp: string; group: string } | null>(null);
 
   const shown = cur ? rps.find((r) => r.id === cur.id) : undefined;
   if (cur && shown)
@@ -97,6 +118,7 @@ export function RecruitmentPartners({
         tab={cur.tab}
         backLabel={cur.back?.label ?? 'Recruitment partners'}
         onBack={back}
+        onOpenApp={onOpenApp}
         say={say}
         me={me}
         mps={mps}
@@ -113,7 +135,7 @@ export function RecruitmentPartners({
           variant="secondary"
           iconLeft={<Icon name="download" size={18} />}
           onClick={() => {
-            downloadCsv('recruitment-partners.csv', [['Recruitment partner', 'Code', 'City', 'Country', 'Sales region', 'BDM', 'Since', 'Status', 'Contact', 'Email', 'Phone'], ...rows.map((r) => [r.name, r.code, r.city, r.country, regionOf(r.country), r.recruitment, r.since, r.status, r.contact.name, r.contact.email, r.contact.phone])]);
+            downloadCsv('recruitment-partners.csv', [['Recruitment partner', 'Code', 'City', 'Country', 'Sales region', 'BDM', 'Since', 'Status', 'Contact', 'Email', 'Phone', ...groups.map((g) => `Applications: ${g.label}`)], ...rows.map((r) => [r.name, r.code, r.city, r.country, regionOf(r.country), r.recruitment, r.since, r.status, r.contact.name, r.contact.email, r.contact.phone, ...groups.map((g) => counts.get(r.name)?.get(g.label)?.length ?? 0)])]);
             say(`${rows.length} recruitment partners exported.`);
           }}
         >
@@ -148,11 +170,28 @@ export function RecruitmentPartners({
             <table className="itab itab--rp">
               <thead>
                 <tr>
-                  <th scope="col">Recruitment partner</th>
-                  <th scope="col">Sales region</th>
-                  <th scope="col">BDM</th>
-                  <th scope="col">Since</th>
-                  <th scope="col">Status</th>
+                  <th scope="col" rowSpan={2}>
+                    Recruitment partner
+                  </th>
+                  <th scope="col" rowSpan={2}>
+                    Sales region and BDM
+                  </th>
+                  <th scope="col" rowSpan={2}>
+                    Since
+                  </th>
+                  <th scope="col" rowSpan={2}>
+                    Status
+                  </th>
+                  <th scope="colgroup" colSpan={groups.length} className="orp-group">
+                    Applications, all time
+                  </th>
+                </tr>
+                <tr>
+                  {groups.map((g) => (
+                    <th key={g.label} scope="col" className="num orp-n">
+                      {g.label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -166,12 +205,28 @@ export function RecruitmentPartners({
                         {r.city}, {r.country} · {r.code}
                       </span>
                     </td>
-                    <td>{regionOf(r.country)}</td>
-                    <td>{r.recruitment}</td>
+                    <td>
+                      {regionOf(r.country)}
+                      <span className="irow__sub">{r.recruitment}</span>
+                    </td>
                     <td className="num ops-nowrap">{dateText(r.since)}</td>
                     <td>
                       <RpPill s={r.status} />
                     </td>
+                    {groups.map((g) => {
+                      const n = counts.get(r.name)?.get(g.label)?.length ?? 0;
+                      return (
+                        <td key={g.label} className="num orp-n">
+                          {n ? (
+                            <button type="button" className="orp-count" onClick={(e) => (e.stopPropagation(), setListed({ rp: r.name, group: g.label }))} aria-label={`${r.name}: ${n} ${g.label.toLowerCase()}, open them`}>
+                              {n.toLocaleString('en-GB')}
+                            </button>
+                          ) : (
+                            <span className="orp-zero">0</span>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -179,6 +234,7 @@ export function RecruitmentPartners({
           </div>
         )}
       </section>
+      <AppListSheet title={listed ? `${listed.rp}, ${listed.group.toLowerCase()}` : null} apps={listed ? counts.get(listed.rp)?.get(listed.group) ?? [] : []} onClose={() => setListed(null)} onOpenApp={onOpenApp} />
     </div>
   );
 }
@@ -206,8 +262,10 @@ function RpPage({
   link,
   open,
   update,
+  onOpenApp,
 }: {
   r: OpsRp;
+  onOpenApp?: (id: string) => void;
   tab?: string;
   backLabel: string;
   onBack: () => void;
@@ -292,7 +350,7 @@ function RpPage({
       <TabPanel id="orptab" tab={tab}>
         {tab === 'overview' && (
           <>
-            <AppCounts id="orp-apps" match={(a) => (a.rp ?? HOME_RP) === r.name} />
+            <AppCounts id="orp-apps" match={(a) => (a.rp ?? HOME_RP) === r.name} onOpenApp={onOpenApp} />
             <Section
               title="Details"
               id="orp-details"

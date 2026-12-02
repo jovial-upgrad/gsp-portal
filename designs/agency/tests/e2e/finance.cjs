@@ -87,12 +87,13 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   }
 
   // institution partners, universities, courses: view
-  for (const [page, hidden] of [['Institution partners', []], ['Universities', ['Scholarships', 'Territory', 'Submission and contacts']], ['Courses', []]]) {
+  // Finance, 2 Dec: every university tab to look at (Scholarships, Territory, Submission and contacts too)
+  for (const [page, shown] of [['Institution partners', []], ['Universities', ['Scholarships', 'Territory', 'Submission and contacts']], ['Courses', []]]) {
     await nav(page).click(); await wait(800);
     ok((await edits()).length === 0, `${page}: view only ${(await edits()).join(', ')}`);
     await p.locator('main .irow__open').first().click(); await wait(800);
     const names = await tabNames();
-    if (hidden.length) ok(hidden.every((h) => !names.includes(h)), `${page} record: no ${hidden.join(', ')} (${names.join(', ')})`);
+    if (shown.length) ok(shown.every((h) => names.some((n) => n.startsWith(h))), `${page} record: ${shown.join(', ')} to look at (${names.join(', ')})`);
     for (const t of names) {
       await tab(t).click(); await wait(300);
       const e = await edits();

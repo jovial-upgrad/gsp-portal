@@ -33,11 +33,11 @@ export const sampleSettings = (): Settings => ({
   // the commissions team, 11 Nov (R105): an RP can claim for 12 months after the study period ends
   rpClaimMonths: 12,
   recoveryChaseDays: 90,
-  rpView: { kinds: ['Course commission', 'Tier top-up', 'Additional commission', 'Bonus'], periods: 'First study period only' },
-  docTypes: ['Notice', 'Addendum', 'Flyer', 'Email'],
+  rpView: { kinds: ['Course commission', 'Tier top-up', 'Additional commission', 'Bonus'], periods: 'First year' },
   studentTypes: ['New', 'Progression', 'Transfer'],
   studentTypeCountries: ['Australia'],
   forecastFrom: 'acceptrec',
+  lapseDays: 60,
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
   feeGateFields: ['tuition fee', 'material fee', 'scholarship'],
@@ -149,7 +149,6 @@ const seededNotices = (): Notice[] => [
     dests: ['New Zealand'],
     unis: [],
     levels: [],
-    docType: 'Notice',
     benefit: 'Bonus per enrolment',
     amount: 400,
     share: null,
@@ -170,7 +169,6 @@ const seededNotices = (): Notice[] => [
     dests: ['UK'],
     unis: [],
     levels: [],
-    docType: 'Addendum',
     benefit: 'Bonus per enrolment',
     amount: 300,
     share: null,
@@ -190,7 +188,6 @@ const seededNotices = (): Notice[] => [
     dests: ['Australia'],
     unis: [],
     levels: ['Master’s degree', 'Postgraduate diploma'],
-    docType: 'Notice',
     benefit: 'Share',
     combine: HIGHER,
     amount: null,
@@ -211,7 +208,6 @@ const seededNotices = (): Notice[] => [
     dests: ['Australia', 'New Zealand'],
     unis: [],
     levels: [],
-    docType: 'Flyer',
     // only the January and February 2027 intakes
     intakes: ['2027-01', '2027-02'],
     benefit: 'Bonus per enrolment',
@@ -228,7 +224,6 @@ const seededNotices = (): Notice[] => [
   {
     id: 'nt-uk-ug-box',
     name: 'UK undergraduate box 2026',
-    docType: 'Email',
     doc: file('Email-approval-UK-UG-box-2026.pdf', 64),
     starts: '2026-01-01',
     ends: '2026-12-31',
@@ -250,7 +245,6 @@ const seededNotices = (): Notice[] => [
   {
     id: 'nt-vn-milestone',
     name: 'Vietnam milestone 2026',
-    docType: 'Notice',
     doc: file('GSP-Notice-Vietnam-Milestone-2026.pdf', 210),
     starts: '2026-01-01',
     ends: '2026-12-31',
@@ -275,7 +269,6 @@ const seededNotices = (): Notice[] => [
   {
     id: 'nt-waikato-tuition',
     name: 'Waikato tuition promotion',
-    docType: 'Flyer',
     doc: file('Waikato-promotion-flyer-2026.pdf', 520),
     starts: '2026-06-01',
     ends: '2026-09-30',
@@ -298,7 +291,6 @@ const seededNotices = (): Notice[] => [
   {
     id: 'nt-south-asia-bonus',
     name: 'South Asia Australia bonus',
-    docType: 'Notice',
     doc: file('GSP-Notice-South-Asia-Australia-2026.pdf', 180),
     starts: '2026-07-01',
     ends: '2026-12-31',
@@ -321,7 +313,6 @@ const seededNotices = (): Notice[] => [
   {
     id: 'nt-uk-tuition-2027',
     name: 'UK tuition offer, January 2027',
-    docType: 'Notice',
     doc: file('GSP-Notice-UK-tuition-offer-Jan-2027.pdf', 210),
     starts: '2027-01-01',
     ends: '2027-03-31',
@@ -339,7 +330,7 @@ const seededNotices = (): Notice[] => [
     share: null,
     bands: [],
     retro: false,
-    rps: ['rp-horizon', 'rp-pokhara'],
+    rps: ['rp-horizon'],
     regions: [],
     removed: [],
     created: by(LAV, '2026-11-30'),

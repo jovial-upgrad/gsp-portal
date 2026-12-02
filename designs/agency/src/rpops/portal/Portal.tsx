@@ -352,7 +352,7 @@ export function Portal({
     ) : section === 'mps' ? (
       <MasterPartners mps={mps} setMps={setMps} rps={rps} link={link} {...records} />
     ) : (
-      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} />
+      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     );
 
   return (

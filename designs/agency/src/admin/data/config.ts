@@ -372,9 +372,11 @@ export const sampleBdm = (): BdmRow[] => [
  * runs from a status to the one before the next group's, in journey order; `closed` counts closed applications.
  */
 export type AppCountGroup = { label: string; from?: string; closed?: boolean };
+// Finance, 2 Dec: Accepted split in two, the acceptance letter (COE, I-20, CAS: whatever the destination's) and visa granted
 export const sampleAppCountGroups = (): AppCountGroup[] => [
   { label: 'In process' },
-  { label: 'Accepted', from: 'acceptrec' },
+  { label: 'Acceptance letter', from: 'acceptrec' },
+  { label: 'Visa granted', from: 'startdate' },
   { label: 'Commenced', from: 'enrolled' },
   { label: 'Not proceeding', closed: true },
 ];

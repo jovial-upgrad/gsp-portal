@@ -278,16 +278,20 @@ export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level,
   // not issued by RP Ops yet (R103): it applies to nobody
   if (!n.issued) return false;
   const listed = n.rps.length > 0;
+  // Jovial, 2 Dec: dates are when the application was created (a commission-only record: its enrolment day)
+  const made = e.created ?? e.enrolled;
   // an RP taken off a notice keeps it for enrolments before that day (Q65)
-  const who = listed ? n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on) : !!rp && (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region));
+  // Jovial, 2 Dec: listed RPs and sales regions together (either or both)
+  const who = (listed && (n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on))) || (!!rp && (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region)));
   const month = startOf(e).slice(0, 7);
-  return who && e.enrolled >= n.starts && e.enrolled <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  return who && made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
 /** Jovial, 2 Dec: a notice issued to a master partner covers its RPs' enrolments (dates, intakes, destinations, universities, levels as for an RP). */
 export const noticeCoversMp = (n: Notice, e: Enrolment, uni: CtxUni, level: Level, mp: string) => {
   if (!n.issued || !(n.mps ?? []).includes(mp)) return false;
   const month = startOf(e).slice(0, 7);
-  return e.enrolled >= n.starts && e.enrolled <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  const made = e.created ?? e.enrolled;
+  return made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
 /** Jovial, 2 Dec: the master partner an RP is linked to and its terms on a day (none before its terms' first From). */
 export function mpTermsOn(state: Pick<CommState, 'mpTerms'>, rp: Pick<CtxRp, 'mp'> | undefined, day: string): { mp: string; T: MpTermsBody; rec: MpTerms } | undefined {
@@ -427,11 +431,18 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   const courseOf = (e: Enrolment) => ctx.course(e.course);
   const groups: UniGroup[] = state.groups ?? [];
   const groupOf = (uni: string) => groups.find((g) => g.members.includes(uni));
-  const termsOfUni = (uni: string, day: string) => {
+  // A11 (Jovial, 2 Dec): Finance can put an application on another version of its university's terms
+  const pickOf = (app: string, uni: string) => [...(state.termsPicks ?? [])].reverse().find((p) => p.app === app && p.uni === uni);
+  const termsOfUni = (uni: string, day: string, app?: string) => {
     const tr = state.terms.find((t) => t.uni === uni);
-    return tr ? termsAt<TermsBody>(tr as UniTerms, day) : undefined;
+    if (!tr) return undefined;
+    const pk = app ? pickOf(app, uni) : undefined;
+    if (pk) return pk.until === null ? (tr as TermsBody) : tr.earlier.find((x) => x.until === pk.until) ?? termsAt<TermsBody>(tr as UniTerms, day);
+    return termsAt<TermsBody>(tr as UniTerms, day);
   };
   const exceptions: Exc[] = [];
+  /** E32: a line Finance added by hand stands whatever happens to the application. */
+  const isHand = (t: Pick<Tx, 'key'>) => t.key.includes('|man:');
 
   /* ---------- pass 1: each enrolment's terms, inputs and study periods ---------- */
   type Pre = { e: Enrolment; cur: string; uni: CtxUni; level: Level; months: number; course: string; T?: TermsBody; who: Who; periods: ReturnType<typeof periodsOf>['periods']; dropped: number; trig1: string; exc: Exc[]; missing: string[] };
@@ -440,7 +451,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const c = courseOf(e);
     const u = c ? uniOf.get(c.uni) : undefined;
     if (!c || !u) continue;
-    const T = termsOfUni(u.id, startOf(e));
+    const T = termsOfUni(u.id, startOf(e), e.app);
     const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e) };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
@@ -466,7 +477,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   /** A student GSP will be paid for (Q43, Q55): not withdrawn before study period 1's trigger date. */
   const payable = (x: Enrolment) => {
     // an application not enrolled yet (a forecast line, 17 Nov) counts toward nothing
-    if (x.estimate) return false;
+    if (x.estimate || x.only) return false;
     const t = pre.get(x.app)?.trig1;
     return !x.withdrawn || (!!t && x.withdrawn >= t);
   };
@@ -686,7 +697,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         ...(x.mp ? { rp: x.mp, rpName: mpNameOf(x.mp), mp: x.mp, viaRp: e.rp, viaRpName: base.rpName } : {}),
         _base: f ? f.base : round2(x.amount, x.currency ?? cur),
       });
-      if (!fr) return d ? [mk(key, id, d)] : [];
+      // E27: a secondary application (or one not at the forecast yet) shows only lines added by hand and lines kept
+      if (!fr) return d && (!e.only || slot.startsWith('man:')) ? [mk(key, id, d)] : [];
       const fromFrozen = (f: Frozen, k: string, tid: string) => {
         const t = mk(k, tid, { type: f.type, what: f.what, rpWhat: f.rpWhat, amount: f.amount, trigger: f.trigger, due: f.due, period: f.period, matches: f.matches, notice: f.notice, currency: f.currency, mp: f.mp }, f);
         return Object.assign(t, { adjusts: f.key === key ? undefined : id });
@@ -718,6 +730,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const amt = cn.revised[id] ?? (d ? d.amount : undefined);
         return [...lines, ...(amt == null ? [] : chain(side, next, d ?? { slot: next, type: fr.type, what: fr.what, rpWhat: fr.rpWhat, amount: amt, trigger: fr.trigger, period: fr.period, matches: fr.matches, notice: fr.notice, currency: fr.currency }, { amount: amt, cn, was: id }))];
       }
+      // E27: kept lines on an application that no longer earns stay exactly as they were, with nothing taken back
+      if (e.only && !over.get(id)) return lines;
       // compare like with like: the line as it would be rounded now against what was kept (no 0.01 ghosts)
       const o = over.get(id);
       const target = o?.amount != null && !fr.final ? round2(o.amount, fr.currency) : d ? round2(d.amount, d.currency ?? cur) : 0;
@@ -755,7 +769,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const tiers = tiersAll;
     const progress: Progress[] = [];
     const summary: AppSummary = { currency: cur };
-    const version = T && tr ? (tr.earlier.length && T !== (tr as TermsBody) ? `Terms before ${dayText([...tr.earlier].sort((a, b) => a.until.localeCompare(b.until)).find((x) => startOf(e) < x.until)!.until)}` : `Terms ${tr.earlier.length ? `from ${dayText([...tr.earlier].sort((a, b) => b.until.localeCompare(a.until))[0].until)}` : `saved ${dayText(new Date(tr.updated.at).toISOString().slice(0, 10))}`}`) : undefined;
+    // the version the line used, by identity (an application can be put on another one: A11)
+    const earlierT = T && tr ? tr.earlier.find((x) => x === T) : undefined;
+    const pick = pickOf(e.app, u.id);
+    const version = T && tr ? `${earlierT ? `Terms before ${dayText(earlierT.until)}` : `Terms ${tr.earlier.length ? `from ${dayText([...tr.earlier].sort((x, y) => y.until.localeCompare(x.until))[0].until)}` : `saved ${dayText(new Date(tr.updated.at).toISOString().slice(0, 10))}`}`}${pick ? `, chosen by ${pick.by} (${pick.reason})` : ''}` : undefined;
     if (!T) uniNote = `No commission terms for ${u.name} yet.`;
     else if (p.missing.length) uniNote = `Waiting for Admissions to add the ${p.missing.join(', ')} on the application.`;
     if (T && !p.missing.length) {
@@ -904,7 +921,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
       drafts.forEach((d) => {
         uniDone.add(lineKey(e.app, 'uni', d.slot));
-        uniTxs.push(...chain('uni', d.slot, d));
+        // E41 (Jovial, 2 Dec): the formula and the terms version the line was worked out on, in its working
+        const formula = step('Formula', `${d.what} = ${money(d.amount, d.currency ?? cur)}. ${version ?? 'No terms'}.`);
+        uniTxs.push(...chain('uni', d.slot, { ...d, trace: [...(d.trace ?? []), formula] }));
       });
     }
     // lines Finance added by hand (17 Nov)
@@ -943,6 +962,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (!fr?.final) t.due = inv ? addDays(inv.date, payDays) : addDays(t.trigger, payDays);
       t.base.due = t.due;
       t.invoice = inv?.number;
+      // E39 (Jovial, 2 Dec): a line on a credit note has no due date, so it's never Overdue
+      if ((inv as { credit?: boolean } | undefined)?.credit && t.amount < 0) t.due = '';
       if (t.reverses) {
         t.invoice = t.credited;
         t.due = t.trigger;
@@ -959,17 +980,22 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // no continuity check (17 Nov): a later study period is invoiced on its date; the university says if the student left
       const held = !!holdWhy;
       if (held) t.heldWhy = holdWhy;
-      t.status = t.credited ? 'Credited' : uniStatus(t, { withdrawn: e.withdrawn, paid: fullyPaid.has(t.id) || !!off || (got > 0 && got >= t.amount - 0.005) || (t.amount < 0 && got < 0 && got <= t.amount + 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold || held, today });
+      t.status = t.credited ? 'Credited' : uniStatus(t, { withdrawn: isHand(t) ? undefined : e.withdrawn, paid: fullyPaid.has(t.id) || !!off || (got > 0 && got >= t.amount - 0.005) || (t.amount < 0 && got < 0 && got <= t.amount + 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold || held, today });
       byHand(t);
       // not enrolled yet (17 Nov): a forecast, never ready to invoice
-      if (e.estimate) {
+      if (e.estimate && !isHand(t)) {
         t.forecast = true;
+        // E28: the application ended, or wasn't enrolled in time: its forecast lines aren't payable
+        if (e.ended && (t.status === 'Expected' || t.status === 'Ready to invoice')) {
+          t.status = 'Not payable';
+          t.nopayWhy = e.ended;
+        }
         if (t.status === 'Ready to invoice') t.status = 'Expected';
         if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
       if (t.type === 'Clawback') t.status = 'Paid';
       if (t.status === 'Not payable' && e.withdrawn)
-        t.nopayWhy = `Student withdrew ${dayText(e.withdrawn)}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}${(() => {
+        t.nopayWhy = e.ended && e.estimate ? e.ended : e.ended ? `${e.ended}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}` : `Student withdrew ${dayText(e.withdrawn)}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}${(() => {
           const f = (state.withdrawals ?? []).find((w) => w.app === e.app)?.file;
           return f ? `; proof: ${f.name}, in the application’s Documents` : '';
         })()}`;
@@ -1265,13 +1291,15 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
       t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       byHand(t);
-      if (e.estimate && !paidRp.has(t.id)) {
-        // a forecast (17 Nov): the student isn't enrolled yet
+      if (e.estimate && !paidRp.has(t.id) && !isHand(t)) {
+        // a forecast (17 Nov): the student isn't enrolled yet; E28: not payable once the application ended
         t.forecast = true;
-        t.status = 'Expected';
+        t.status = e.ended && !t.requested ? 'Not payable' : 'Expected';
+        if (t.status === 'Not payable') t.nopayWhy = e.ended;
         if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
-      if (t.status === 'Not payable') t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
+      if (t.status === 'Not payable' && e.ended) t.nopayWhy = e.ended;
+      else if (t.status === 'Not payable') t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
       // R106: a recovery waits for the RP's next payment, which it's set against
       if (t.type === 'Recovery') {
         const got = Math.min(-t.amount, recoveredOf.get(t.id) ?? 0);
@@ -1308,7 +1336,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const U = uniTxs.map(clean);
     const R = rpTxs.map(clean);
     out.push(...U, ...R);
-    exceptions.push(...exc);
+    // E27: an application that doesn't earn raises nothing to fix
+    if (!e.only) exceptions.push(...exc);
     const item = (side: Side, txs: Tx[], note?: string): Item => {
       const totals: Record<string, number> = {};
       const settled: Record<string, number> = {};
@@ -1562,7 +1591,7 @@ export const unisWithoutTerms = <U extends { id: string }>(state: CommState, uni
 export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N21' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27'; title: string; text: string; at: number };
 /** Whether an RP is shown a line, by its view (Jovial, 11 Nov): its kind (a promotion is course commission; an adjustment
  * is what it adjusts) and its study period. */
-export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
+export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
   let base: TxType = t.type;
   let at: Pick<Tx, 'type' | 'adjusts'> | undefined = t;
   for (let i = 0; at && at.type === 'Adjustment' && i < 5; i++) {
@@ -1576,8 +1605,12 @@ export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period'> & {
   const kind = base === 'Promotion' ? 'Course commission' : base;
   if (!(v.kinds as readonly string[]).includes(kind)) return false;
   if (asked) return true;
-  // before that, only the first payment, as an estimate: study period 1's course commission, while it's still coming
-  return v.periods === 'First study period only' && kind === 'Course commission' && (t.period ?? 1) <= 1 && (!t.status || (RP_ESTIMATE as readonly string[]).includes(t.status));
+  // before that, as an estimate while it's still coming: the first year's course commission (Jovial, 2 Dec: e.g. both
+  // semesters of year 1), or only study period 1's, as the view says
+  const early = !t.status || (RP_ESTIMATE as readonly string[]).includes(t.status);
+  if (kind !== 'Course commission' || !early) return false;
+  if (v.periods === 'First year') return (t.year ?? 1) <= 1;
+  return v.periods === 'First study period only' && (t.period ?? 1) <= 1;
 }
 /** The RP's statuses that mean its invoice was asked for (a line can't reach them otherwise). */
 const AFTER_ASK = ['Invoice requested', 'Sent back', 'Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered'] as const;

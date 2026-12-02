@@ -50,7 +50,7 @@ export const whereOf = (u: UniRec) => (u.state ? `${u.country} · ${u.state}` : 
 export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; backLabel: string; onBack: () => void; appsByUni?: Record<string, number> }) {
   const { u, tab: start, backLabel, onBack, db, set, open, say, me } = props;
   const [tab, setTab] = useState<Tab>(TABS.includes(start as Tab) ? (start as Tab) : 'overview');
-  // GSP · Finance (6 Nov): no QS ranking, Scholarships, Territory, or Submission and contacts
+  // roles that leave a tab out (GSP · Finance, 2 Dec: only QS ranking; every other tab to look at)
   const noQs = useHides('uni.qs');
   const noScholarships = useHides('uni.scholarships');
   const noTerritory = useHides('uni.territory');

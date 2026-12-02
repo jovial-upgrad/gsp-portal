@@ -1,0 +1,30 @@
+/* Defer (Q10, Jovial, 2 Dec): the new intake, why, and what will happen, in one centred sheet */
+.defer__form { display: grid; gap: var(--sp-24, 24px); }
+.defer__part { display: grid; gap: var(--sp-12, 12px); }
+.defer__h { margin: 0; font-size: var(--t-label, 13px); font-weight: var(--fw-semi); color: var(--text-2); letter-spacing: 0.01em; }
+.defer__none { display: flex; gap: var(--sp-10, 10px); align-items: flex-start; margin: 0; padding: var(--sp-12, 12px) var(--sp-14, 14px); border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+.defer__none svg { flex: none; margin-top: 2px; color: var(--text-3); }
+.defer__steps { list-style: none; margin: 0; padding: var(--sp-4, 4px) 0 0; display: grid; gap: 0; position: relative; }
+.defer__step { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--sp-12, 12px); padding-bottom: var(--sp-14, 14px); }
+.defer__step:last-child { padding-bottom: 0; }
+/* the thread between steps: one decision, four results */
+.defer__step:not(:last-child)::before { content: ''; position: absolute; left: 15.5px; top: 34px; bottom: 2px; width: 1px; background: var(--line); }
+.defer__ic { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+.defer__step:first-child .defer__ic { background: var(--surface-3, var(--surface-2)); }
+.defer__step:nth-child(2) .defer__ic { background: var(--primary-soft); color: var(--primary); }
+.defer__st { display: grid; gap: 2px; padding-top: 5px; min-width: 0; }
+.defer__stt { font-weight: var(--fw-semi); color: var(--text); overflow-wrap: anywhere; }
+.defer__sts { font-size: var(--t-caption); color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; }
+
+/* the chain banner on both applications */
+.defer-band { align-items: center; }
+.defer-band__act { flex: none; margin-left: auto; }
+@media (max-width: 640px) {
+  .defer-band { flex-wrap: wrap; }
+  .defer-band__act { margin-left: 0; width: 100%; }
+  .defer-band__act .btn { width: 100%; }
+}
+
+/* Key details' Intake row: Defer beside it, once the application is with the university */
+.defer-row { display: inline-flex; align-items: baseline; gap: var(--sp-10); flex-wrap: wrap; }
+.defer-row__go { padding: 0; min-height: 0; font-size: var(--t-caption); }

@@ -106,3 +106,17 @@
 .mp-users { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-12); }
 .mp-users li { display: grid; }
 .mp-home .itiles { margin-bottom: var(--sp-24); }
+
+/* Finance, 2 Dec: each RP's applications, all time, by where they are; a count opens its applications */
+.itab--rp td.orp-n { text-align: right; white-space: nowrap; width: 1%; padding-left: var(--sp-8); padding-right: var(--sp-12); }
+.itab--rp th.orp-n { text-align: right; width: 1%; min-width: 64px; max-width: 92px; white-space: normal; padding: var(--sp-6, 6px) var(--sp-12) var(--sp-10) var(--sp-8); }
+.itab--rp th.orp-group { text-align: center; padding-bottom: var(--sp-6, 6px); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
+.itab--rp thead tr:nth-child(2) th:first-child, .itab--rp tbody td.orp-n:nth-child(5) { border-left: 1px solid var(--line); }
+.itab--rp thead tr:nth-child(2) th.orp-n:first-child { padding-left: var(--sp-12); }
+.orp-count { padding: var(--sp-4) var(--sp-8); margin: calc(var(--sp-4) * -1) calc(var(--sp-8) * -1); font: inherit; font-variant-numeric: tabular-nums; color: var(--link); background: none; border: 0; border-radius: var(--r-sm); cursor: pointer; }
+.orp-count:hover { text-decoration: underline; background: var(--surface-2); }
+.orp-count:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.orp-zero { color: var(--text-3); }
+/* room for the five counts at a laptop's width: the partner's name may wrap */
+.itab--rp td:first-child { min-width: 200px; }
+.itab--rp th.orp-n { min-width: 56px; max-width: 84px; }

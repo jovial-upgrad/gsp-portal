@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { COURSES } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
-import { STATUS_ORDER, type AppFees, type Application } from '../../data/applications';
+import { STATUS, STATUS_ORDER, primaryOf, type AppFees, type Application, type StatusKey } from '../../data/applications';
 import { sampleCourseRecs, sampleUniRecs } from '../../institution/data/catalogue';
 import { samplePartners, subscribeClock, todayIso } from '../../institution/data/records';
 import { HOME_RP } from '../../gsp/rps';
@@ -208,21 +208,53 @@ function estimateOf(a: Application): Pick<Enrolment, 'fees' | 'estimate' | 'assu
   }
   return { fees: f, estimate: true, assumed };
 }
-export function enrolmentsOf(apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[]): Enrolment[] {
+type StudentLite = Pick<Student, 'id' | 'first' | 'last' | 'oneName'> & Partial<Pick<Student, 'primaryApp' | 'nationality'>>;
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+/** Jovial, 2 Dec (E28): an application that has ended, closed or deferred, stops earning. */
+const endedApp = (a: Application) => a.status === 'closed' || (a.status as string) === 'deferred';
+export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enrolment[] {
   // a scenario's world has only its own enrolments
   if (world) return [];
-  // 17 Nov (after the Finance demo): lines from Acceptance letter received, as a forecast, until Student enrolled
-  return apps
-    .filter((a) => a.status === 'enrolled' || (pastAcceptance(a.status) && a.fees?.tuition != null))
-    .map((a) => {
-      const s = students.find((x) => x.id === a.studentId);
-      const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
-      return { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: (s as Student | undefined)?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), uniRef: a.uniRef, ...(a.status === 'enrolled' ? { fees: a.fees } : estimateOf(a)) };
-    });
+  const today = todayIso();
+  const lapse = state.settings.lapseDays ?? 60;
+  const from = STATUS[state.settings.forecastFrom as StatusKey]?.stage ?? 0;
+  const handApps = new Set((state.manual ?? []).map((m) => m.app));
+  const keptApps = new Set(Object.values(state.frozen).map((f) => f.app));
+  const studentOf = (id: string) => students.find((x) => x.id === id);
+  const out: Enrolment[] = [];
+  for (const a of apps) {
+    const ended = endedApp(a);
+    // 17 Nov (after the Finance demo): lines from Acceptance letter received, as a forecast, until Student enrolled.
+    // Jovial, 2 Dec (E28): an application that ended after that keeps them, Not payable.
+    const reached = a.status === 'enrolled' || (pastAcceptance(a.status) && a.fees?.tuition != null) || (ended && (a.end?.stage ?? 0) >= from && a.fees?.tuition != null);
+    const hand = handApps.has(a.id);
+    const s = studentOf(a.studentId);
+    // E27: only the student's primary application earns; another one keeps only what was already acted on
+    const primary = primaryOf(apps, a.studentId, s?.primaryApp) === a.id;
+    const only = !reached ? (hand ? 'Not at Acceptance letter received yet: only the lines added by hand count.' : null) : !primary ? 'Not the student’s primary application: no lines are worked out for it; lines already acted on stay.' : undefined;
+    // nothing to show: not at the forecast yet, or a secondary application nobody acted on
+    if (only === null || (only && !hand && !keptApps.has(a.id))) continue;
+    const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
+    const enrolledOnce = a.status === 'enrolled' || (ended && (a.end?.stage ?? 0) >= STATUS.enrolled.stage);
+    const e: Enrolment = { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: s?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), created: new Date(a.created).toISOString().slice(0, 10), uniRef: a.uniRef, ...(enrolledOnce ? { fees: a.fees } : estimateOf(a)) };
+    if (only) e.only = only;
+    if (ended && a.end) {
+      const day = new Date(a.end.at).toISOString().slice(0, 10);
+      e.withdrawn = day;
+      e.ended = `${a.end.kind === 'Deferred' || (a.status as string) === 'deferred' ? 'Application deferred' : 'Application closed'} ${dayText(day)}${a.end.reason ? `: ${a.end.reason}` : ''}`;
+    } else if (e.estimate && e.fees?.start && addDays(e.fees.start, lapse) < today) {
+      // Q9: not enrolled N days (Settings) after the course start: the forecast stops
+      const day = addDays(e.fees.start, lapse);
+      e.withdrawn = day;
+      e.ended = `Not enrolled ${lapse} days after the course start (${dayText(e.fees.start)})`;
+    }
+    out.push(e);
+  }
+  return out;
 }
 
 /** Every commission item and transaction, worked out from the store and the portal's applications. */
-export function useLines(apps: Application[] = [], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[] = []): Result {
+export function useLines(apps: Application[] = [], students: StudentLite[] = []): Result {
   const s = useComm();
   const extra = useMemo(() => enrolmentsOf(apps, students), [apps, students]);
   // new lines get their IDs, and lines acted on are kept as they were (engine.ts, settle): worked out here so the page
@@ -653,6 +685,30 @@ export function correctLine(tx: string, amount: number, reason: string, old: str
       lineLog(by, `${by} corrected ${tx}, entered by hand: ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
     );
   });
+}
+/**
+ * Jovial, 2 Dec (E38, replaces R202 for these): an invoiced line not yet in an Export for Xero is changed in place, the
+ * invoice with it; once exported, only a credit note or Change amount can change it.
+ */
+export function editInvoicedLine(tx: string, amount: number, reason: string, old: string, by: string) {
+  setComm((s) => {
+    const fr = s.frozen[tx];
+    const at = Date.now();
+    return withLog(
+      {
+        ...s,
+        frozen: fr ? { ...s.frozen, [tx]: { ...fr, amount, base: amount } } : s.frozen,
+        overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Edited before export: ${reason}`, by, at }],
+      },
+      lineLog(by, `${by} edited ${tx} in place (not exported to Xero yet): ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
+    );
+  });
+}
+/** E38: a line that went out in an Export for Xero (only then is a credit note the way to change it). */
+export const exportedTx = (s: Pick<CommState, 'exports'>, tx: string) => (s.exports ?? []).some((x) => x.sales.includes(tx) || x.bills.includes(tx));
+/** A11 (Jovial, 2 Dec): put an application on another version of its university's terms (null: the current ones), with why. */
+export function pickTermsVersion(app: string, uni: string, until: string | null, reason: string, by: string) {
+  setComm((s) => withLog({ ...s, termsPicks: [...(s.termsPicks ?? []), { app, uni, until, reason, by, at: Date.now() }] }, lineLog(by, `${by} put ${app} on ${uniName(uni)}’s ${until ? `terms before ${dayText(until)}` : 'current terms'}: ${reason}`, [], { uni })));
 }
 /** Finance, 1 Dec (Change status): a line's status set by hand, with why, logged; the line's other overrides are kept. */
 export function setLineStatus(tx: string, status: TxStatus, was: string, reason: string, by: string) {

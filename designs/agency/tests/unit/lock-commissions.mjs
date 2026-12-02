@@ -64,9 +64,11 @@ try {
     const rpl = r0.txs.filter((t) => t.side === 'rp');
     const notAsked = rpl.filter((t) => !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Sent back'].includes(t.status));
     const shownEarly = notAsked.filter((t) => t.rpSees);
-    ok('R112 before a request the RP sees only study period 1’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => ['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.period ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => !(['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.period ?? 1) === 1)).map((t) => `${t.id} ${t.type} ${t.status}`).join());
-    ok('R112 a bonus or a later study period not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.period ?? 1) > 1).every((t) => t.rpSees === false));
-    ok('R112 Ready to request is hidden from the RP but its first payment estimate', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.period ?? 1) === 1)));
+    // Jovial, 2 Dec (Q13): the first year's course commission (every study period of year 1), not only study period 1
+    ok('R112 before a request the RP sees only its first year’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => ['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.year ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => (t.year ?? 1) !== 1).map((t) => t.id).join(','));
+    ok('R112 before a request: both of year 1’s study periods can show', shownEarly.some((t) => (t.period ?? 1) > 1) || !rpl.some((t) => (t.year ?? 1) === 1 && (t.period ?? 1) > 1));
+    ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
+    ok('R112 Ready to request is hidden from the RP but its first year’s estimates', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.year ?? 1) === 1)));
     ok('R112 the RP reads Ready to request as Estimate, Invoice requested as To invoice', model.rpLabel('Ready to request') === 'Estimate' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
     ok('R112 nothing asks for an invoice by itself', !s0.requests.some((r) => r.by === 'System'));
     // Finance asks: the line becomes Invoice requested and the RP sees it
@@ -254,10 +256,11 @@ try {
       ok('17 Nov Student withdrew: a later line becomes Not payable with the reason', r3.byId.get(later.id)?.status === 'Not payable' && /withdrew/.test(r3.byId.get(later.id)?.nopayWhy ?? ''));
       ok('17 Nov no continuity check: no line waits for Finance to confirm the student continues', !r1.txs.some((t) => 'toConfirm' in t));
     }
-    // 16 Nov (Jovial): a Not payable line says why, from the withdrawal date and the trigger
+    // 16 Nov (Jovial): a Not payable line says why, from the withdrawal date and the trigger; 2 Dec (E28): or the
+    // application closing, being deferred, or not being enrolled in time
     const r0 = run(seed.sampleComm());
     const np = r0.txs.filter((t) => t.status === 'Not payable');
-    ok('16 Nov every Not payable line says why', np.length > 0 && np.every((t) => t.nopayWhy && /withdrew/.test(t.nopayWhy)), JSON.stringify(np.filter((t) => !t.nopayWhy).map((t) => t.id)));
+    ok('16 Nov every Not payable line says why', np.length > 0 && np.every((t) => t.nopayWhy && /withdrew|Application closed|Application deferred|Not enrolled/.test(t.nopayWhy)), JSON.stringify(np.filter((t) => !/withdrew|Application closed|Application deferred|Not enrolled/.test(t.nopayWhy ?? '')).map((t) => `${t.id}: ${t.nopayWhy}`)));
     const ro = np.filter((t) => t.app === 'GSP-23577').map((t) => t.nopayWhy);
     ok('16 Nov Rohit Bansal: withdrew before study period 2’s census date; no bonus', ro.some((w) => /study period 2’s census date \(12 Jun 2026\)/.test(w)) && ro.some((w) => /bonus/.test(w)), JSON.stringify(ro));
     // 16 Nov (Jovial): a group is an institution partner; its universities that count are some or all of the IP's own

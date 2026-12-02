@@ -61,13 +61,14 @@ export type Settings = {
   /** Q118/Q125 (Jovial, 13 Nov): days a recovery waits with nothing to set it against before Finance chases it with a debit note. */
   recoveryChaseDays?: number;
   /** A notice's source document types. */
-  docTypes: string[];
   /** Student types an Australian enrolment needs (new, progression, transfer). */
   studentTypes: string[];
   /** The countries whose universities need the student type (Jovial, 17 Nov: a setting, not written in the code). */
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
+  /** Jovial, 2 Dec: days after the course start that an application not enrolled yet stops being payable (its lines Not payable). */
+  lapseDays?: number;
   /**
    * Finance, 1 Dec: the gate on Admissions' fee details. From this status on (the first past the visa stage), the
    * application can't move until these Key details are in (0 counts: entered as none).
@@ -128,11 +129,12 @@ export type XeroSettings = {
 export const RP_VIEW_KINDS = ['Course commission', 'Tier top-up', 'Additional commission', 'Bonus'] as const;
 export type RpViewKind = (typeof RP_VIEW_KINDS)[number];
 /** R112 (13 Nov): what the RP is shown before its invoice is asked for: its first payment as an estimate, or nothing. */
-export const RP_VIEW_PERIODS = ['First study period only', 'Nothing'] as const;
+/** Jovial, 2 Dec: by default the RP sees its first year (every study period's course commission in year 1, e.g. two semesters) as estimates. */
+export const RP_VIEW_PERIODS = ['First year', 'First study period only', 'Nothing'] as const;
 export type RpViewPeriods = (typeof RP_VIEW_PERIODS)[number];
 export type RpView = { kinds: RpViewKind[]; periods: RpViewPeriods };
 /** In words, for a Commission tab and a log line. */
-export const rpViewText = (v: RpView) => `${v.kinds.length ? v.kinds.join(', ') : 'Nothing'}; before its invoice is asked for, ${v.periods === 'Nothing' ? 'nothing' : 'its first payment as an estimate'}`;
+export const rpViewText = (v: RpView) => `${v.kinds.length ? v.kinds.join(', ') : 'Nothing'}; before its invoice is asked for, ${v.periods === 'Nothing' ? 'nothing' : v.periods === 'First year' ? 'its first year’s commission as an estimate' : 'its first payment as an estimate'}`;
 export const ANNUITY_RULES = ['Same as year 1', 'Flat %', 'None'] as const;
 export type AnnuityRule = (typeof ANNUITY_RULES)[number];
 
@@ -224,11 +226,10 @@ export type NoticeStatus = (typeof NOTICE_STATUSES)[number];
 export type Notice = {
   id: string;
   name: string;
-  /** The source document: a notice, addendum, flyer or email (Settings' document types). */
-  docType?: string;
   doc: FileRef;
-  /** Only these intake months (YYYY-MM); empty: every intake between Starts and Ends. */
+  /** Only these intake months (YYYY-MM): the commencement filter; empty: every intake. */
   intakes?: string[];
+  /** Jovial, 2 Dec: applications created between these days (the application's created date, not its enrolment). */
   starts: string;
   ends: string;
   dests: Destination[];
@@ -248,7 +249,7 @@ export type Notice = {
   tuitionPct?: number | null;
   /** % of tuition per university (Jovial, 30 Nov): a chosen university's own %, in place of `tuitionPct`. */
   tuitionByUni?: { uni: string; pct: number }[];
-  /** The RPs (by id) that may use it; none listed: every RP in `regions` (sales regions). */
+  /** The RPs (by id) that may use it, alongside every RP in `regions` (Jovial, 2 Dec: either or both). */
   rps: string[];
   /** Master partners it's issued to (Jovial, 2 Dec): it raises only the MP's own lines, on its RPs' enrolments. */
   mps?: string[];
@@ -434,7 +435,9 @@ export type UniGroup = {
  * seeded records of other RPs' enrolments. `withdrawn`: the day the student withdrew, if they did.
  */
 /** `estimate` (Jovial, 17 Nov): the application is past Acceptance letter received but not enrolled yet: its lines are Expected, for the forecast, and it counts toward no tier or band. */
-export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[] };
+/** Jovial, 2 Dec (A11): the version of a university's terms an application uses instead of the one in force on its start (`until`: an earlier version's last day; null: the current terms). */
+export type TermsPick = { app: string; uni: string; until: string | null; reason: string; by: string; at: number };
+export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; /** Jovial, 2 Dec: the day the application was created (a notice's dates); a commission-only record: its enrolment day. */ created?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[]; /** Jovial, 2 Dec (E27): only lines already kept or added by hand show (a secondary application, or one that never reached the forecast); why. */ only?: string; /** Jovial, 2 Dec (E28): why its lines stopped being payable (the application closed, deferred, or not enrolled in time). */ ended?: string };
 
 /* ---------- transactions ---------- */
 
@@ -472,8 +475,23 @@ export const GROUPS = [
 ] as const satisfies readonly { key: string; label: string; uni: readonly UniStatus[]; rp: readonly RpStatus[]; tab: boolean }[];
 export type GroupKey = (typeof GROUPS)[number]['key'];
 export const groupOf = (side: Side, s: TxStatus): GroupKey | undefined => GROUPS.find((g) => (g[side] as readonly string[]).includes(s))?.key;
-/** The Commission lines page's status tabs: All, then each group that's a tab. */
-export const LINE_TABS: { key: GroupKey | 'all'; label: string }[] = [{ key: 'all', label: 'All' }, ...GROUPS.filter((g) => g.tab).map((g) => ({ key: g.key, label: g.label }))];
+/**
+ * Commission lines' quick filters (Suman with Jovial, 2 Dec): Not ready yet (Expected only), Ready to invoice, Invoiced
+ * (accounts receivable: invoiced and not paid yet), Paid, then All. On the RPs side the same steps of the RP's invoice:
+ * ready to request, requested and not paid yet, paid. Lines that count toward nothing show only in All.
+ */
+export const QUICK = [
+  { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected'], rp: ['Expected', 'Waiting for university'] },
+  { key: 'ready', label: 'Ready to invoice', rpLabel: 'Ready to request', uni: ['Ready to invoice'], rp: ['Ready to request'] },
+  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue', 'Part paid', 'Held'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'On hold', 'To recover'] },
+  { key: 'paid', label: 'Paid', rpLabel: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'] },
+] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
+export type QuickKey = (typeof QUICK)[number]['key'];
+export const quickOf = (side: Side, s: TxStatus): QuickKey | undefined => QUICK.find((g) => (g[side] as readonly string[]).includes(s))?.key;
+/** The Commission lines page's status tabs: the quick filters, then All. */
+export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string }[] = [...QUICK.map((g) => ({ key: g.key, label: g.label, rpLabel: g.rpLabel })), { key: 'all', label: 'All', rpLabel: 'All' }];
+/** Whether Finance has verified an application's lines (the Review filter on Commission lines, 2 Dec). */
+export const REVIEW_STATES = ['To review', 'Verified'] as const;
 
 /** Which lines each Commission lines action takes (the PRD's Actions table). */
 export const ACTION_FROM = {
@@ -504,6 +522,8 @@ export const READY_UNI: UniStatus = 'Ready to invoice';
 export const OVERDUE_UNI: UniStatus = 'Overdue';
 /** Finance, 1 Dec: a university line can be paid early (before it's invoiced) from these statuses: Record payment raises its invoice first. */
 export const PAY_EARLY_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice'];
+/** E33 (Jovial, 2 Dec): a university line can be invoiced before its earned date too (an estimate included). */
+export const RAISE_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice'];
 /** GSP → RP lines GSP has approved and owes (D24: past Pay within, Overdue to pay). */
 export const TO_PAY: readonly RpStatus[] = ['Approved', 'Overdue to pay'];
 /** GSP → RP lines whose amount can still change until GSP is paid (D21). */
@@ -667,6 +687,8 @@ export type CommState = {
   credits?: CreditNote[];
   withdrawals?: Withdrawal[];
   manual?: ManualLine[];
+  /** Jovial, 2 Dec (A11): an application Finance put on another version of its university's terms, with why. */
+  termsPicks?: TermsPick[];
   /** Suman, 18 Nov: an RP line moved to follow another university line (its bill number and when it's payable), with why. */
   follows?: { tx: string; uni: string; reason: string; by: string; at: number }[];
   overrides: Override[];

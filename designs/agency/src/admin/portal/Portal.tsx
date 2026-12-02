@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLineLink } from '../../finance/commission/lineLink';
 import { Lines } from '../../finance/commission/Lines';
 import { Setup } from '../../finance/commission/Setup';
 import { whoIs } from '../../finance/commission/store';
@@ -220,6 +221,11 @@ export function Portal({
 
   // picking a section in the menu always lands on its first page
   const [navKey, setNavKey] = useState(0);
+  // Jovial, 2 Dec: a link to a commission line (#line/<ID>) opens Commission lines, which opens that line's window
+  const lineLink = useLineLink();
+  useEffect(() => {
+    if (lineLink) setSection('commlines');
+  }, [lineLink]);
   const go = (k: Section) => {
     setFly(null);
     setSection(k);
@@ -429,7 +435,7 @@ export function Portal({
     ) : CONFIG.includes(section as ConfigSection) ? (
       <ConfigPage section={section as ConfigSection} cfg={cfg} setCfg={setCfg} me={GSP_USER.name} say={say} courses={db.courses} />
     ) : (
-      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} />
+      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     );
 
   return (

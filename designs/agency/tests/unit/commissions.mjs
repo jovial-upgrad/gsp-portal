@@ -96,7 +96,7 @@ try {
   // the export respects the filters
   const views = [
     lines.blankView('uni'),
-    { ...lines.blankView('rp'), tab: 'progress' },
+    { ...lines.blankView('rp'), tab: 'invoiced' },
     { ...lines.blankView('uni'), who: ['coventry'], from: '2026-01-01', to: '2026-12-31' },
     { ...lines.blankView('rp'), types: ['Bonus'] },
     { ...lines.blankView('rp'), q: 'Simran' },
@@ -107,7 +107,7 @@ try {
     const shown = lines.filterLines(res.txs, v);
     const csv = lines.csvRows(shown);
     const okRows = csv.length === shown.length + 1 && csv.slice(1).every((r, i) => r[0] === shown[i].id);
-    const allMatch = shown.every((t) => t.side === v.side && (v.tab === 'all' || model.groupOf(t.side, t.status) === v.tab) && (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to) && (!v.types.length || v.types.includes(t.type)) && (!v.statuses.length || v.statuses.includes(t.status)) && (!v.who.length || v.who.includes(v.side === 'uni' ? t.uni : t.rp)));
+    const allMatch = shown.every((t) => t.side === v.side && (v.tab === 'all' || model.quickOf(t.side, t.status) === v.tab) && (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to) && (!v.types.length || v.types.includes(t.type)) && (!v.statuses.length || v.statuses.includes(t.status)) && (!v.who.length || v.who.includes(v.side === 'uni' ? t.uni : t.rp)));
     const none = res.txs.filter((t) => !shown.includes(t)).every((t) => lines.filterLines([t], v).length === 0);
     ok(`export respects the view: ${lines.viewText(v, (x) => x)}`, okRows && allMatch && none, `${shown.length} shown, ${csv.length - 1} exported`);
   }
@@ -204,6 +204,45 @@ try {
     const uni0 = r0.txs.filter((x) => x.app === t0.id && x.side === 'uni');
     ok('estimate from the tuition fee alone: university lines appear, Expected, as a forecast', uni0.length > 0 && uni0.every((x) => x.status === 'Expected' && x.forecast), `${uni0.length} lines`);
     ok('estimate says what it assumed', uni0.every((x) => (x.trace ?? []).some((st) => st.h === 'Estimate' && /no scholarship/.test(st.t))));
+  }
+  {
+    // Jovial, 2 Dec: a notice's dates are when the application was created; regions and listed RPs together
+    const uni0 = store.ctxUnis()[0];
+    const base = { id: 'nt-x', name: 'x', doc: null, starts: '2026-01-01', ends: '2026-03-31', intakes: [], dests: [], unis: [], levels: [], benefit: 'Bonus per enrolment', amount: 100, share: null, bands: [], retro: false, rps: [], regions: [], removed: [], issued: { by: 't', at: 0 }, created: { by: 't', at: 0 }, updated: { by: 't', at: 0 } };
+    const e = { app: 'A1', student: 's', rp: 'rp-x', course: 'c', intake: 'Jul 2026', enrolled: '2026-07-10', created: '2026-02-01' };
+    const rpIndia = { region: 'India' };
+    ok('notice dates: an application created inside counts though it enrols after', engine.noticeCovers({ ...base, rps: ['rp-x'] }, e, uni0, 'Master’s degree', rpIndia));
+    ok('notice dates: an application created outside doesn’t, though it enrols inside', !engine.noticeCovers({ ...base, rps: ['rp-x'] }, { ...e, created: '2025-12-01', enrolled: '2026-02-01' }, uni0, 'Master’s degree', rpIndia));
+    ok('notice dates: a commission-only record uses its enrolment day', engine.noticeCovers({ ...base, rps: ['rp-x'] }, { ...e, created: undefined, enrolled: '2026-02-01' }, uni0, 'Master’s degree', rpIndia));
+    ok('who: a sales region covers an RP not listed, beside listed RPs', engine.noticeCovers({ ...base, rps: ['rp-other'], regions: ['India'] }, e, uni0, 'Master’s degree', rpIndia) && engine.noticeCovers({ ...base, rps: ['rp-x'], regions: ['Nepal'] }, e, uni0, 'Master’s degree', rpIndia) && !engine.noticeCovers({ ...base, rps: ['rp-other'], regions: ['Nepal'] }, e, uni0, 'Master’s degree', rpIndia));
+    ok('no document type on notices or in Settings', state.notices.every((n) => !('docType' in n)) && !('docTypes' in state.settings));
+    // Q13: before Request invoice the RP sees its first year's course commission, both semesters, not year 2
+    const v = { kinds: [...model.RP_VIEW_KINDS], periods: 'First year' };
+    const line = (year, period) => ({ type: 'Course commission', period, year, status: 'Expected' });
+    ok('RP view First year: both of year 1’s semesters show as estimates', engine.rpSees(v, line(1, 1), []) && engine.rpSees(v, line(1, 2), []));
+    ok('RP view First year: year 2 only once its invoice is asked for', !engine.rpSees(v, line(2, 3), []) && engine.rpSees(v, { ...line(2, 3), status: 'Invoice requested' }, []));
+    ok('RP view First year is the default', state.settings.rpView.periods === 'First year');
+  }
+  {
+    // Q10 (Jovial, 2 Dec): deferring closes the application as Deferred and starts a linked copy for the new intake;
+    // the old one makes no estimate, the copy makes its own from the new intake
+    const A1 = await vite.ssrLoadModule('/src/data/applications.ts');
+    const S1 = await vite.ssrLoadModule('/src/data/students.ts');
+    const apps1 = A1.sampleApplications().map((a) => (a.id === 'GSP-24102' ? { ...a, status: 'acceptrec', fees: { tuition: 20000 } } : a));
+    const src = apps1.find((a) => a.id === 'GSP-24102');
+    const later = A1.deferIntakes(src);
+    ok('defer: an application with the university can be deferred, to a later intake of its course', A1.canDefer(src) && later.length > 0, later.map((i) => i.month).join(', '));
+    const [old, copy] = A1.deferApplication(src, { id: A1.nextId(apps1), intake: later[0].month, reason: 'Next intake', by: 'Test', at: Date.now() });
+    ok('defer: the old one closes as Deferred and links to the copy', old.status === 'closed' && old.end?.kind === 'Deferred' && old.deferredTo === copy.id && !A1.isOpen(old));
+    ok('defer: the copy starts at Submitted to university for the new intake, linked back, documents kept, old dates gone', copy.status === A1.DEFER_RESTART && copy.intake === later[0].month && copy.deferredFrom === src.id && copy.files.length === src.files.length && copy.fees?.start === '' && !copy.offer && !copy.uniRef);
+    const apps2 = [copy, ...apps1.map((a) => (a.id === old.id ? old : a))];
+    // the copy reaches Acceptance letter received again later; until then it makes no estimate, like any application
+    const apps3 = apps2.map((a) => (a.id === copy.id ? { ...a, status: 'acceptrec' } : a));
+    const ex3 = store.enrolmentsOf(apps3, S1.sampleStudents(''));
+    const r3 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex3), store.ctxOf(TODAY), ex3);
+    const oldLines = r3.txs.filter((x) => x.app === old.id && x.forecast && x.status !== 'Not payable');
+    const newLines = r3.txs.filter((x) => x.app === copy.id && x.side === 'uni');
+    ok('defer: the deferred application’s estimates are Not payable; the copy estimates from its own intake', !oldLines.length && newLines.length > 0 && newLines.every((x) => x.intake === later[0].month), `${oldLines.length} old, ${newLines.length} new`);
   }
   // the statuses seen in the seed, for a look
   const tally = {};

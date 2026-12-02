@@ -46,6 +46,7 @@ import { readMs } from '../students/ReadBox';
 import type { RecordTab } from '../students/StudentRecord';
 import { AssistMark, StageTrack, Thinking } from './parts';
 import { Assist } from './Assist';
+import { DeferBanner } from '../../gsp/applications/Defer';
 
 export type AppTab = 'chat' | 'documents' | 'activity';
 /** The tabs shown: the RP's Commission tab (9 Nov) is kept here, as other roles' review states share AppTab. */
@@ -91,6 +92,7 @@ export function AppDetail({
   onBack,
   onOpenStudent,
   say,
+  onOpenApp,
 }: {
   a: Application;
   s: Student;
@@ -105,6 +107,8 @@ export function AppDetail({
   onBack: () => void;
   onOpenStudent: (id: string, tab?: RecordTab) => void;
   say: (m: string) => void;
+  /** Opens another application: the other end of a deferral (Q10, 2 Dec). */
+  onOpenApp?: (id: string) => void;
 }) {
   // 6 Nov (access sheet): RP Branch Manager and RP Counsellor see no commission
   const noBaseCommission = useHides('app.base-commission');
@@ -401,7 +405,8 @@ export function AppDetail({
           </motion.section>
         )}
         {a.status === 'enrolled' && <Celebrate key="enrolled" title={`${s.first} is enrolled`} text={`${fullName(s)} is enrolled at ${c.uni.name} for the ${c.name}, ${a.intake} intake.`} />}
-        {a.status === 'closed' && a.end && (
+        {(a.deferredTo || a.deferredFrom) && <DeferBanner a={a} apps={mine} onOpenApp={onOpenApp} />}
+        {a.status === 'closed' && a.end && !a.deferredTo && (
           <motion.section
             key="closed"
             className="aneed aneed--calm"
