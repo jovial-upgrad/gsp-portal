@@ -36,6 +36,10 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
       ok(/Over 100%/.test(await p.locator('.sheet').innerText()), 'RP share + MP % over 100% is warned');
       if (SHOT) await p.screenshot({ path: `${SHOT}-form.png` });
       await p.getByRole('button', { name: /^Cancel$/ }).last().click(); await wait(400);
+      // QA r3b (N5): Cancel with changes asks first; Discard throws them away
+      const ask = p.locator('[role=alertdialog]', { hasText: 'Discard your changes?' });
+      ok((await ask.count()) === 1, 'N5: Cancel with changes asks “Discard your changes?”');
+      await ask.getByRole('button', { name: 'Discard', exact: true }).click(); await wait(500);
       // a notice can't list an RP under an "All through the MP" MP
       await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
       ok(await p.locator('main tbody tr').count() > 0, 'Notices tab opens');

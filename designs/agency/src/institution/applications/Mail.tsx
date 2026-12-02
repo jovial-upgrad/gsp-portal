@@ -167,8 +167,9 @@ export function MailTab({
                   Mail
                 </h2>
                 <p className="acard__text">
-                  With {c.uni.name}, about this application
-                  {mails.length ? ` · ${mails.length === 1 ? '1 mail' : `${mails.length} mails`}` : ''}
+                  {/* QA r3b (P-a): the count is every mail shown, the linked ones from GSP's inboxes too */}
+                  {linked ? 'With the university and from GSP’s inboxes' : `With ${c.uni.name}`}, about this application
+                  {mails.length + linked ? ` · ${mails.length + linked === 1 ? '1 mail' : `${mails.length + linked} mails`}` : ''}
                 </p>
               </div>
               <EditOnly>

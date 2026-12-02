@@ -16,6 +16,7 @@
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { ADDS, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
+import { rpCanEarn, rpEarning } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, courseTypeOf, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
 import { termsVersions, versionLabel } from './words';
 
@@ -294,18 +295,27 @@ export const noticeRegionHas = (n: Pick<Notice, 'regions'>, rp: Pick<CtxRp, 'reg
  * B9 (QA, 2 Dec): who may use a notice, by the same rule as `noticeCovers`: the RPs it lists, and every RP in its
  * sales regions. Each says how it's on it.
  */
-export function noticeRpsOf<R extends Pick<CtxRp, 'id' | 'region'>>(n: Pick<Notice, 'rps' | 'regions'>, rps: R[], groups: Record<string, string[]> = {}): { rp: R | undefined; id: string; via: 'listed' | 'region' }[] {
-  const listed = n.rps.map((id) => ({ rp: rps.find((r) => r.id === id), id, via: 'listed' as const }));
-  const byRegion = rps.filter((r) => !n.rps.includes(r.id) && noticeRegionHas(n, r, groups)).map((r) => ({ rp: r, id: r.id, via: 'region' as const }));
+export function noticeRpsOf<R extends Pick<CtxRp, 'id' | 'region' | 'status'>>(n: Pick<Notice, 'rps' | 'regions'>, rps: R[], groups: Record<string, string[]> = {}): { rp: R | undefined; id: string; via: 'listed' | 'region' }[] {
+  // QA r3b (N8): only partners whose status can earn (RP_STATUS_EARNING); `noticeRpsListedIdle` names the others
+  const listed = n.rps.map((id) => ({ rp: rps.find((r) => r.id === id), id, via: 'listed' as const })).filter((x) => rpCanEarn(x.rp?.status));
+  const byRegion = rps.filter((r) => !n.rps.includes(r.id) && rpCanEarn(r.status) && noticeRegionHas(n, r, groups)).map((r) => ({ rp: r, id: r.id, via: 'region' as const }));
   return [...listed, ...byRegion];
+}
+/** QA r3b (N8): the notice is open to this RP, by the same rule as `noticeRpsOf` and `noticeCovers`: its status can earn, and it's listed or in one of the notice's sales regions. */
+export const noticeHasRp = (n: Pick<Notice, 'rps' | 'regions'>, rp: Pick<CtxRp, 'id' | 'region' | 'status'>, groups: Record<string, string[]> = {}) => rpCanEarn(rp.status) && (n.rps.includes(rp.id) || noticeRegionHas(n, rp, groups));
+/** QA r3b (N8): RPs a notice lists that can't use it while their status can't earn (they can once it does). */
+export function noticeRpsListedIdle<R extends Pick<CtxRp, 'id' | 'status'>>(n: Pick<Notice, 'rps'>, rps: R[]): R[] {
+  return n.rps.map((id) => rps.find((r) => r.id === id)).filter((r): r is R => !!r && !rpCanEarn(r.status));
 }
 /**
  * A notice covers an enrolment: one of its RPs (none listed: every RP in its sales regions), enrolled in its period (and
  * in one of its intake months, when it names some), and a course it applies to (empty: every course).
  */
-export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level, rp?: Pick<CtxRp, 'region'>, groups: Record<string, string[]> = {}) => {
+export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level, rp?: Pick<CtxRp, 'region' | 'status'>, groups: Record<string, string[]> = {}) => {
   // not issued by RP Ops yet (R103): it applies to nobody
   if (!n.issued) return false;
+  // QA r3b (N8): an RP whose status can't earn uses no notice (the same rule as its notice list)
+  if (!rpCanEarn(rp?.status)) return false;
   const listed = n.rps.length > 0;
   // Jovial, 2 Dec: dates are when the application was created (a commission-only record: its enrolment day)
   const made = e.created ?? e.enrolled;
@@ -835,7 +845,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const head: Step[] = [
         step('Terms', `${u.name}, in ${cur}. ${pick ? 'The version Finance put this application on' : `The terms in force on the intake start, ${dayText(startOf(e))}`}: ${version}.`),
         step('Fee basis', `${T.feeBasis === 'Tuition before scholarship' ? 'The tuition fee before the scholarship' : 'The tuition fee less the scholarship'}: ${money(f.tuition ?? 0, cur)}${f.scholarship ? ` (scholarship ${money(f.scholarship, cur)} a year)` : ''}, as Admissions entered it${f.feeBy ? ` (${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))})` : ''}.`),
-        step('Paid and chargeable', `Paid ${T.payUnit.toLowerCase()}${PAY_UNITS.find((x) => x.label === T.payUnit)?.per ? '' : ''}; chargeable for ${T.charge?.unit === 'Whole course' ? 'the whole course' : `${T.charge?.n ?? 1} ${(T.charge?.unit ?? 'Years').toLowerCase()}`}.${p.dropped ? ` ${p.dropped} later period${p.dropped === 1 ? ' is' : 's are'} outside the chargeable time, so no line.` : ''}`),
+        step('Paid and chargeable', `Paid ${T.payUnit.toLowerCase()}${PAY_UNITS.find((x) => x.label === T.payUnit)?.per ? '' : ''}; chargeable for ${T.charge?.unit === 'Whole course' ? 'the whole course' : `${T.charge?.n ?? 1} ${((T.charge?.n ?? 1) === 1 ? (T.charge?.unit ?? 'Years').replace(/s$/, '') : T.charge?.unit ?? 'Years').toLowerCase()}`}.${p.dropped ? ` ${p.dropped} later period${p.dropped === 1 ? ' is' : 's are'} outside the chargeable time, so no line.` : ''}`),
       ];
       const tierSteps: Step[] = (tier ? [tier] : []).map((t) =>
         step(`${t.spec.who === 'group' ? 'IP tier' : 'University tier'}: ${t.spec.name}`, `${t.spec.retro ? 'Retrospective' : 'Prospective'}, counted per ${windowWords(t.spec.countedPer, t.spec.yearStart)}${t.spec.perCountry ? ' and per source country' : ''}${t.spec.levels.length ? `, levels ${t.spec.levels.join(', ')}` : ''}. ${t.key}: ${t.total} student${t.total === 1 ? '' : 's'} counted; this student is number ${t.rank}. ${t.spec.retro ? `The total (${t.total})` : `This student’s own place (${t.rank})`} sets the band: band ${t.bi + 1}, ${pct(t.pct)}.`),
@@ -1132,7 +1142,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const onAg = rec && ag ? [...rec.moves, { agreement: rec.agreement, from: rec.from }].filter((m) => m.agreement === ag.id && m.from <= startOf(e)).sort((x, y) => x.from.localeCompare(y.from)).pop() : undefined;
     const rpUsed: NonNullable<AppLines['rpUsed']> = { day: startOf(e), agreement: ag?.id, agreementFrom: onAg?.from, notices: [], mpNotices: [] };
     const rpDone = new Set<string>();
-    let rpHold: string | undefined = rp?.status === 'Suspended' ? `${rp.name} is suspended: its commission is held until it’s reactivated.` : undefined;
+    // D23: a Suspended RP's commission is held. QA r3b (N8): one whose status can't earn (Dormant, say) is held too,
+    // never paid, until its status changes; the rule is the RP status data's (RP_STATUS_EARNING)
+    const earning = rpEarning(rp?.status);
+    let rpHold: string | undefined = earning === 'held' ? `${rp!.name} is ${rp!.status!.toLowerCase()}: its commission is held until it’s reactivated.` : earning === 'none' ? `${rp!.name} is ${rp!.status!.toLowerCase()}: it can’t earn commission while its status is ${rp!.status}.` : undefined;
     if (viaMp) rpNote = `Commission is paid through ${mpNameOf(mpOn!.mp)}.`;
     else if (!ag || !rec) rpNote = `No commission record for ${rp?.name ?? e.rp} yet.`;
     else if ([...rec.moves.map((m) => m.from), rec.from].every((d) => d > startOf(e))) {

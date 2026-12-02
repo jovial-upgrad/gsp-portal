@@ -6,7 +6,7 @@ import { todayIso } from '../../institution/data/records';
 import { DocLine } from './parts';
 import { appliesText, whoText } from './tabs';
 import { noticeStatus } from './engine';
-import { issueNotice, mpName, rpName, uniName, useComm } from './store';
+import { issueNotice, mpName, rpCanUse, rpName, uniName, useComm } from './store';
 import { benefitText, dayText } from './model';
 
 /**
@@ -43,7 +43,7 @@ export function Notices({ me }: { me: string }) {
             <tbody>
               {rows.map((n) => {
                 const st = noticeStatus(n, today);
-                const who = whoText(n, rpName, mpName);
+                const who = whoText(n, rpName, mpName, rpCanUse);
                 return (
                   <tr key={n.id}>
                     <td>

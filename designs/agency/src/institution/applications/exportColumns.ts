@@ -6,7 +6,7 @@
 import { STAGES, courseOf, destOf, stageOf, statusText, type Application } from '../../data/applications';
 import { fullName } from '../../data/students';
 import { APP_COLUMNS, type ColCtx } from './columns';
-import { OWNER_WORD } from './owners';
+import { OWNER_WORD_NEUTRAL } from './owners';
 import { ownerOf } from '../../data/applications';
 
 export type ExportGroup = 'Application' | 'Student' | 'Course and university' | 'Fees and dates' | 'Partners and people';
@@ -30,7 +30,7 @@ export const LIST_COLUMNS: ExportColumn[] = [
   { key: 'dest', label: 'Destination', group: 'Course and university', get: (a) => destOf(a) },
   { key: 'counsellorL', label: 'Counsellor', group: 'Partners and people', get: (a, x) => x.counsellor(a) },
   { key: 'stageL', label: 'Stage', group: 'Application', get: (a) => STAGES[stageOf(a)] },
-  { key: 'who', label: 'Who has it', group: 'Application', get: (a) => OWNER_WORD[ownerOf(a)] },
+  { key: 'who', label: 'Who has it', group: 'Application', get: (a) => OWNER_WORD_NEUTRAL[ownerOf(a)] },
   { key: 'statusL', label: 'Status', group: 'Application', get: (a) => statusText(a) },
 ];
 

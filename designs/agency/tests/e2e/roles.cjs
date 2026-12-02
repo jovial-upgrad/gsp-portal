@@ -55,7 +55,8 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   {
     const [q, c] = await as('institution-partner', 'applications');
     ok('GSP · Institution: "Institution Team" by the logo, the role button says so', (await q.innerText('.lockup__label')).replace(/\s+/g, ' ').trim() === 'Institution Team' && (await q.innerText('.proto__rolebtn')).includes('GSP · Institution'));
-    ok('Institution Partner: GSP Team’s screens (tiles, With RP)', (await q.$$eval('.atile__label', (e) => e.map((x) => x.textContent))).join('|') === 'All applications|Pending on you|With RP|With university' && (await txt(q, '.arow:has-text("GSP-24102") .astat__own')) === 'With RP');
+    // QA r3b (N9): Applications is view only for the Institution Team, so GSP's turn reads "With GSP", not "Pending on you"
+    ok('Institution Partner: GSP Team’s screens (tiles, With RP; With GSP as it only looks)', (await q.$$eval('.atile__label', (e) => e.map((x) => x.textContent))).join('|') === 'All applications|With GSP|With RP|With university' && (await txt(q, '.arow:has-text("GSP-24102") .astat__own')) === 'With RP');
     await q.click('.arow:has-text("GSP-24102") .arow__open'); await q.waitForTimeout(900);
     // 6 Nov access sheet: GSP · Institution sees applications without Documents or commission, view only (no Change); Activity is Logs
     ok('Institution Partner, an application: Chat, Mail, Submission, Logs; nothing to change', (await q.$$eval('.atabs__tab', (e) => e.map((x) => x.textContent.replace(/\d+/g, '').trim()))).join('|') === 'Chat|Mail|Submission|Logs' && (await q.$('.gstat__change')) === null);

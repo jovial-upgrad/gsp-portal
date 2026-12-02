@@ -47,6 +47,7 @@ If a screen fails anyway, the page says so instead of going blank: **This screen
 | `#forgot-new` | Choose a new password (strength and rules) |
 | `#forgot-done` | Password changed |
 | `#home` | An established partner signed in: everything open |
+| `#home/<page>[/<tab>]` | QA r3b (S23): the signed-in portal's page, and Setup's tab: `#home/mywork`, `#home/commission-lines`, `#home/setup/notices`. The address follows the page, so links open it and Back and Forward move between pages and tabs. A role switch opens the new role on Home (`#home`); a line's link (`#line/<ID>`) still opens its window, and closing it goes back to the page's address. |
 | `#courses` | Find courses, before searching |
 | `#courses-results` | Results: master's in data science, Australia |
 | `#courses-renamed` | A misspelt old university name ("univeristy of adelaide") finds Adelaide University |

@@ -346,7 +346,8 @@ export type Application = {
   offer?: Offer;
   /** The financial documents' total, once GSP verified them (in the destination's currency). */
   funds?: number;
-  end?: { kind: EndKind; reason: string; stage: number; at: number };
+  /** `intake`: for a deferral, the intake the application continues in (as `deferredTo`). */
+  end?: { kind: EndKind; reason: string; stage: number; at: number; intake?: string };
   /** GSP chased the university about a late decision. */
   chased?: number;
   /** Unread chat messages for the agency. */
@@ -429,7 +430,7 @@ export function deferApplication(a: Application, p: { id: string; intake: string
     since: p.at,
     needs: [],
     deferredTo: p.id,
-    end: { kind: DEFER_KIND, reason: p.reason, stage: stageOf(a), at: p.at },
+    end: { kind: DEFER_KIND, reason: p.reason, stage: stageOf(a), at: p.at, intake: p.intake },
     history: [...a.history, { at: p.at, who: 'gsp', text: `Deferred to the ${p.intake} intake as ${p.id}${why}`, by: p.by }],
   };
   const copy: Application = {

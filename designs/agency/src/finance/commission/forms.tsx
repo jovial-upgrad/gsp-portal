@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Sheet } from '../../components/Sheet';
+import { Sheet, SheetCancel } from '../../components/Sheet';
+import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
@@ -16,7 +17,7 @@ import { SALES_REGIONS } from '../../institution/data/announcements';
 import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
 import { RuleCard, RuleList, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
-import { acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, ipName, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
+import { rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, ipName, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
   RP_VIEW_PERIODS,
@@ -41,11 +42,12 @@ import {
 } from './model';
 
 /** A Setup form: a centred sheet with Cancel and Save on the right. */
-export function FormSheet({ open, title, sub, onClose, onSave, children, saveLabel = 'Save' }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string }) {
+export function FormSheet({ open, title, sub, onClose, onSave, children, saveLabel = 'Save', dirty = false }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string; /** Unsaved changes: closing asks first (QA r3b N5). */ dirty?: boolean }) {
   return (
     <Sheet
       open={open}
       onClose={onClose}
+      dirty={dirty}
       center
       className="iform"
       title={title}
@@ -53,9 +55,7 @@ export function FormSheet({ open, title, sub, onClose, onSave, children, saveLab
       footer={
         <div className="asf">
           <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
+            <SheetCancel />
             <Button onClick={onSave}>{saveLabel}</Button>
           </div>
         </div>
@@ -117,6 +117,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const n = edit ? nv.number(from) : 1;
+  const dirty = useDirty(open, { v, from });
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
@@ -149,7 +150,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   };
   return (
     <>
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : undefined} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Save'}>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : undefined} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Save'} dirty={dirty}>
       {edit && (
         <div className="iform__wide">
           <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
@@ -255,6 +256,7 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
   const [abn, setAbn] = useState('');
   const [tried, setTried] = useState(false);
   const { ask, dialog } = useAsk();
+  const dirty = useDirty(open, { rp, agreement, from, to, gst, abn });
   useEffect(() => {
     if (!open) return;
     setGst(!!was?.abn);
@@ -288,7 +290,7 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
   };
   return (
     <>
-      <FormSheet open={open} title={was ? `Edit ${name}’s record` : 'Add RP record'} onClose={onClose} onSave={save}>
+      <FormSheet open={open} title={was ? `Edit ${name}’s record` : 'Add RP record'} onClose={onClose} onSave={save} dirty={dirty}>
         <FormSec title="The RP and its agreement" />
         <Field id="crec-rp" label="RP" required error={show('rp')} className="iform__wide">
           {was ? (
@@ -399,9 +401,11 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
   useEffect(() => {
     if (open) setV(rec?.view ?? s.settings.rpView);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = useDirty(open, v);
   return (
     <FormSheet
       open={open}
+      dirty={dirty}
       title={`What ${rp.name} sees`}
       sub="Of its commission, on Earnings and its applications"
       onClose={onClose}
@@ -420,7 +424,8 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
 /** RPs with a commission record, picked by name or RP ID, or pasted as IDs (one a line, or comma separated). */
 export function RpPicker({ id, value, onChange }: { id: string; value: string[]; onChange: (ids: string[]) => void }) {
   const s = useComm();
-  const pool = ctxRps().filter((r) => s.records.some((x) => x.rp === r.id));
+  // QA r3b (N8): RPs with a commission record whose status can earn
+  const pool = ctxRps().filter((r) => s.records.some((x) => x.rp === r.id) && rpCanUse(r.id));
   const label = (r: { name: string; code: string }) => `${r.name} (${r.code})`;
   const [paste, setPaste] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
@@ -463,6 +468,7 @@ const USES: Record<Benefit, { amount?: boolean; share?: boolean; bands?: boolean
 export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean; edit: Notice | null; me: string; onClose: () => void; onSaved: (name: string) => void }) {
   const s = useComm();
   const [v, setV] = useState<NtDraft>(blankNt);
+  const dirty = useDirty(open, v);
   const [tried, setTried] = useState(false);
   const [big, setBig] = useState(false);
   useEffect(() => {
@@ -533,7 +539,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     set({ unis: [...new Set([...v.unis.filter((u) => !gone.includes(u)), ...added])] });
   };
   return (
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add Notice'} sub="An offer to RPs for a time, on top of or instead of their agreement." onClose={onClose} onSave={save}>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, on top of or instead of their agreement." onClose={onClose} onSave={save} dirty={dirty}>
       <FormSec title="The notice" />
       <Field id="cnt-name" label="Name" required error={show('name')} className="iform__wide">
         <TextInput id="cnt-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: UK Promotion 2026" onChange={(e) => set({ name: e.target.value })} />
@@ -674,6 +680,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const [grpRows, setGrpRows] = useState<{ name: string; countries: string[] }[]>([]);
   const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', rpInvoice: '', uniPayment: '', rpPayment: '' });
   const [tried, setTried] = useState(false);
+  const dirty = useDirty(open, { v, gstRows, grpRows, t });
   useEffect(() => {
     if (!open) return;
     const x = s.settings;
@@ -723,7 +730,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
     onSaved();
   };
   return (
-    <FormSheet open={open} title="Edit Commission settings" sub="Lines not yet invoiced follow the new settings; kept lines don’t change." onClose={onClose} onSave={save}>
+    <FormSheet open={open} title="Edit Commission settings" sub="Lines not yet invoiced follow the new settings; kept lines don’t change." onClose={onClose} onSave={save} dirty={dirty}>
       <FormSec title="Counting and dates" />
       <Field id="cst-fy" label="Financial year starts in" required>
         <SelectInput id="cst-fy" value={String(v.fyStart)} onChange={(e) => set({ fyStart: Number(e.target.value) })}>

@@ -11,7 +11,7 @@ import { CURRENCY } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
-import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
+import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, uniCurrency, useComm } from './store';
 import { HIGHER, groupOf, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
@@ -24,14 +24,21 @@ import { todayIso } from '../../institution/data/records';
 /** Where a notice applies: its destinations, universities and program levels, or every course. */
 export const appliesText = (n: Notice) => {
   const names = n.unis.map((u) => ctxUnis().find((x) => x.id === u)?.name ?? u);
-  const all = [...n.dests, ...names, ...n.levels, ...(n.intakes?.length ? [`intakes ${n.intakes.join(', ')}`] : [])];
+  // QA r3b (P3): intakes as months ("Jan 2027"), not their keys
+  const month = (k: string) => {
+    const d = new Date(`${k}-01T00:00`);
+    return Number.isNaN(d.getTime()) ? k : d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep');
+  };
+  const all = [...n.dests, ...names, ...n.levels, ...(n.intakes?.length ? [`${n.intakes.length === 1 ? 'Intake' : 'Intakes'} ${n.intakes.map(month).join(', ')}`] : [])];
   return all.length ? all.join(', ') : 'Every course';
 };
 /** Who a notice is for (Jovial, 2 Dec): its sales regions and listed RPs together, and its master partners. */
-export const whoText = (n: Notice, rpLabel: (id: string) => string, mpLabel: (id: string) => string) => {
+export const whoText = (n: Notice, rpLabel: (id: string) => string, mpLabel: (id: string) => string, canUse: (id: string) => boolean = () => true) => {
+  // QA r3b (N8): only the listed RPs whose status can earn
+  const listed = n.rps.filter(canUse);
   const parts = [
     ...((n.regions ?? []).length ? [`Every RP in ${(n.regions ?? []).join(', ')}`] : []),
-    ...(n.rps.length ? [n.rps.map(rpLabel).join(', ')] : []),
+    ...(listed.length ? [listed.map(rpLabel).join(', ')] : []),
     ...((n.mps ?? []).length ? [`Master partners: ${(n.mps ?? []).map(mpLabel).join(', ')}`] : []),
   ];
   return parts.length ? parts.join('; ') : 'Nobody yet';
@@ -71,8 +78,9 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
   const agV = versionNow(agVs, today) ?? agVs[0];
   const A = agV?.body;
   const agUp = versionsUpcoming(agVs, today).filter((x) => x !== agV);
-  const region = ctxRps().find((r) => r.id === rp.id)?.region;
-  const notices = s.notices.filter((n) => n.rps.includes(rp.id) || (!!region && (n.regions ?? []).includes(region)));
+  // QA r3b (N8): the engine's own rule (status, listed or in a sales region, region groups included)
+  const ctxRp = ctxRps().find((r) => r.id === rp.id);
+  const notices = ctxRp ? s.notices.filter((n) => noticeHasRp(n, ctxRp, s.settings.regionGroups)) : [];
   const active = notices.filter((n) => noticeStatus(n, today) === 'Active');
   const others = notices.filter((n) => !active.includes(n)).sort((a, b) => b.starts.localeCompare(a.starts));
   // Jovial, 2 Dec: its master partner's terms, when it has one

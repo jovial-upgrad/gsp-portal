@@ -60,6 +60,34 @@ async function as(b, role) {
     ok(!errs.length, `Finance B9: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
+  // QA r3b (N8): only RPs whose status can earn are on a notice, in its list, its count and the table; the others are named apart
+  {
+    const { ctx, p, errs } = await as(b, 'gsp-finance');
+    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
+    await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+    ok((await p.getByRole('button', { name: 'Add notice', exact: true }).count()) > 0 && !(await p.getByRole('button', { name: 'Add Notice', exact: true }).count()), 'P4: “Add notice”, in sentence case');
+    ok(/every RP in its sales regions/.test(await p.locator('main').innerText()), 'P-b: the tab says regions add RPs too');
+    const name = 'South Asia Australia bonus';
+    const row = p.locator('main tbody tr', { hasText: name }).first();
+    const idle = ['Chittagong Edu Point', 'Global Reach Education', 'Lanka Study Hub', 'Colombo EduConnect', 'Dhaka Global Education'];
+    const rowTxt = await row.innerText();
+    ok(idle.every((n) => !rowTxt.includes(n)) && /Horizon Overseas/.test(rowTxt), 'N8 the table’s RPs leave out agencies that can’t earn');
+    await p.getByRole('button', { name: `More for ${name}` }).first().click(); await wait(300);
+    await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);
+    const dlg = p.getByRole('dialog');
+    const items = await dlg.locator('.ilist__item').allInnerTexts();
+    const n = Number(((await dlg.innerText()).match(/(\d+) RPs? may use it/) || [0, -1])[1]);
+    ok(items.length > 0 && n === items.length, `N8 the count matches the list (${n} = ${items.length})`);
+    ok(idle.every((x) => !items.some((t) => t.includes(x))), 'N8 Rejected, Dormant, Not activated and onboarding agencies aren’t listed');
+    const note = await dlg.locator('.ntrps__note').first().innerText().catch(() => '');
+    ok(/can’t use it until they can earn/.test(note) && /Chittagong Edu Point \(Rejected\)/.test(note) && /Global Reach Education \(Dormant\)/.test(note), 'N8 the ones listed that can’t earn are named apart, with their status');
+    await p.locator('#cnt-add').click(); await wait(400);
+    const opts = await p.locator('.imp__panel .imp__opt').allInnerTexts().catch(() => []);
+    ok(idle.every((x) => !opts.some((t) => t.includes(x))), 'N8 Add RPs offers only RPs that can earn');
+    await p.keyboard.press('Escape'); await wait(300);
+    ok(!errs.length, `Finance N8: no page errors ${errs.join(' | ')}`);
+    await ctx.close();
+  }
   {
     const { ctx, p, errs } = await as(b, 'rp-ops');
     await p.locator('.shell__side nav button', { hasText: /^Notices$/ }).first().click(); await wait(800);

@@ -12,7 +12,9 @@ import { appliesText, whoText } from './tabs';
 import { UpcomingNote, VersionsSheet } from './Versions';
 import { agreementWords, changesText, chargeText, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
 import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
-import { noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
+import { rpCanUse } from './store';
+import { tabInHash, useTabLink } from '../../proto/pageLink';
+import { noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
 import { ctxOf, mpName } from './store';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
@@ -65,10 +67,13 @@ const has = (q: string, ...xs: (string | undefined)[]) => !q.trim() || xs.some((
  * Commissions keeps every record the commission engine reads here. `start` opens a tab (and a record's form) from a
  * Commission tab's Edit in Setup.
  */
-export function Setup({ me, say, start, openRp, apps, students, only }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[] }) {
+export function Setup({ me, say, start, openRp, apps, students, only, page }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
   const extra = useMemo(() => (apps && students ? enrolmentsOf(apps, students) : []), [apps, students]);
   const s = useComm();
-  const [tab, setTab] = useState<SetupTab>(start?.tab ?? only?.[0] ?? 'rps');
+  const tabKeys = useMemo(() => TABS.map((t) => t.key as string).filter((k) => !only || only.includes(k as SetupTab)), [only]);
+  const [tab, setTab] = useState<SetupTab>(() => start?.tab ?? ((page && tabInHash(page, tabKeys)) as SetupTab | undefined) ?? only?.[0] ?? 'rps');
+  // S23: the tab is in the address, and back and forward move between tabs
+  useTabLink(page ?? '', page ? tab : '', tabKeys, (t) => pickRef.current(t as SetupTab));
   const [q, setQ] = useState('');
   const [tile, setTile] = useState<'missing' | ''>('');
   const [recForm, setRecForm] = useState<{ rp: string | null; preset?: string } | null>(null);
@@ -97,11 +102,13 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
     if (start.tab === 'terms') setTmForm(isNew ? { uni: null, preset: id } : { uni: id });
     if (start.tab === 'mps') setMpForm({ mp: id });
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickRef = useRef<(k: SetupTab) => void>(() => undefined);
   const pick = (k: SetupTab) => {
     setTab(k);
     setQ('');
     setTile('');
   };
+  pickRef.current = pick;
   const today = todayIso();
   const logs = (area: string) => s.logs.filter((l) => l.area === area);
   const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, mps: (s.mpTerms ?? []).length, settings: undefined };
@@ -109,7 +116,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   /* RP records */
   const rpRows = useMemo(() => {
     const rps = ctxRps();
-    return s.records.map((r) => ({ r, rp: rps.find((x) => x.id === r.rp)!, ag: s.agreements.find((a) => a.id === r.agreement), notices: s.notices.filter((n) => n.rps.includes(r.rp) || (n.regions ?? []).includes(rps.find((x) => x.id === r.rp)?.region ?? '')).length })).filter((x) => x.rp);
+    return s.records.map((r) => ({ r, rp: rps.find((x) => x.id === r.rp)!, ag: s.agreements.find((a) => a.id === r.agreement), notices: ((rp) => (rp ? s.notices.filter((n) => noticeHasRp(n, rp, s.settings.regionGroups)).length : 0))(rps.find((x) => x.id === r.rp)) })).filter((x) => x.rp);
   }, [s]);
   const withoutRecord = rpsWithoutRecord(s, acceptedRps());
 
@@ -307,7 +314,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   const ntRows = s.notices.filter((n) => has(q, n.name, n.doc.name));
   const ntTab = (
     <>
-      <p className="cline">Offers for a time, to the RPs listed on each.</p>
+      <p className="cline">Offers for a time, to the RPs listed on each and every RP in its sales regions.</p>
       <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />}>
         {ntRows.length ? (
           <div className="stab-wrap">
@@ -339,7 +346,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                       </td>
                       <td>{appliesText(n)}</td>
                       <td>{benefitText(n, uniName)}</td>
-                      <td>{whoText(n, rpName, mpName)}</td>
+                      <td>{whoText(n, rpName, mpName, rpCanUse)}</td>
                       <td>
                         <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
                       </td>
@@ -652,7 +659,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   const add: Record<SetupTab, [string, () => void, 'plus' | 'edit']> = {
     rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
     agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
-    notices: ['Add Notice', () => setNtForm({ id: null }), 'plus'],
+    notices: ['Add notice', () => setNtForm({ id: null }), 'plus'],
     terms: ['Add University terms', () => setTmForm({ uni: null }), 'plus'],
     groups: ['Add IP terms', () => setGrForm({ id: null }), 'plus'],
     mps: ['Add MP terms', () => setMpForm({ mp: null }), 'plus'],
@@ -775,6 +782,9 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
   // B9 (QA, 2 Dec): who may use it, by the engine's own rule: the RPs it lists, and every RP in its sales regions
   const who = notice ? noticeRpsOf(notice, rps, comm.settings.regionGroups) : [];
   const viaRegion = who.filter((x) => x.via === 'region').length;
+  const listedN = who.length - viaRegion;
+  // QA r3b (N8): listed RPs whose status can't earn aren't counted or listed; a line names them
+  const idle = notice ? noticeRpsListedIdle(notice, rps) : [];
   const regions = notice?.regions ?? [];
   return (
     <Sheet
@@ -783,7 +793,7 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
       center
       className="iform"
       title={notice ? `${notice.name}: RPs` : ''}
-      sub={notice ? `${who.length} ${who.length === 1 ? 'RP' : 'RPs'} may use it${viaRegion ? `: ${notice.rps.length} listed, ${viaRegion} in ${regions.join(' and ')}` : ''}.` : undefined}
+      sub={notice ? `${who.length} ${who.length === 1 ? 'RP' : 'RPs'} may use it${viaRegion ? `: ${listedN} listed, ${viaRegion} in ${regions.join(' and ')}` : ''}.` : undefined}
       footer={
         <div className="asf">
           <div className="asf__acts">
@@ -846,6 +856,11 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
             </ul>
           ) : (
             <p className="iempty">No RPs on this notice yet: list some, or give it a sales region.</p>
+          )}
+          {idle.length > 0 && (
+            <p className="ntrps__note">
+              Also listed, but can’t use it until they can earn: {idle.map((r) => `${r.name} (${r.status})`).join(', ')}.
+            </p>
           )}
           {viaRegion > 0 && <p className="ntrps__note">RPs in its sales regions, now and any that join, come with the region: edit the notice’s sales regions to change them.</p>}
           <p className="cform__sec">Add RPs</p>

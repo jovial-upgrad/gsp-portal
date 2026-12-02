@@ -46,6 +46,12 @@ const SHOT = process.env.SHOT;
     if (SHOT) { await sheet.screenshot({ path: `${SHOT}-sheet-${width}.png` }); }
     await p.selectOption('#defer-why', { index: 1 }); await wait(200);
     const reason = await p.locator('#defer-why').inputValue();
+    // QA r3b (N5): with a reason picked, Esc asks before throwing it away
+    await p.keyboard.press('Escape'); await wait(500);
+    const discard = p.locator('[role=alertdialog]', { hasText: 'Discard your changes?' });
+    ok((await discard.count()) === 1, `${width}px N5: Esc with a reason picked asks first`);
+    await discard.getByRole('button', { name: 'Keep editing' }).click(); await wait(500);
+    ok((await p.locator('#defer-why').inputValue()) === reason, `${width}px N5: Keep editing keeps the reason`);
     await sheet.getByRole('button', { name: /^Defer to/ }).click(); await wait(1200);
     // lands on the copy
     const kicker = await p.locator('.ahead__kicker').first().innerText();
@@ -63,12 +69,12 @@ const SHOT = process.env.SHOT;
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
-  // QA round 3 (B6, S17): with RP Admin and GSP connected (Prototype › Role › Connect: One, the deferred application),
+  // QA round 3 (B6, S17): with RP Admin and GSP connected (Prototype › Role › Connect: All, as QA r3b ran it),
   // a deferral reaches the RP and Finance like any status change does: the closed original, its copy, the primary and
   // the RP's notification; the original offers nothing live
   for (const width of [1440, 390]) {
     const ctx = await b.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: SHOT ? 2 : 1 });
-    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-team'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'one', app: 'GSP-23941' })); sessionStorage.setItem('init', '1'); } } catch {} });
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-team'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'all', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
     const p = await ctx.newPage(); p.setDefaultTimeout(120000); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     const nav = async (t) => { await p.evaluate((t) => { const x = [...document.querySelectorAll('.pnav__item, .tabbar__item, .mnav__item')].find((x) => x.textContent.trim() === t); if (x) x.click(); else location.hash = ''; }, t); await wait(1500); };
     const role = async (name) => { await p.locator('.proto__rolebtn').click(); await wait(500); await p.locator('.proto__role', { hasText: name }).first().click(); await wait(3000); };
@@ -95,6 +101,11 @@ const SHOT = process.env.SHOT;
     ok(await p.getByText(copyId, { exact: true }).count() > 0 || /GSP-\d+/.test(copyId) && (await p.locator('main').innerText()).includes('May 2027'), `${width}px B6: RP Admin has the copy in Applications`);
     const bell = await p.evaluate(() => document.body.innerText);
     ok(/Deferred to the May 2027 intake|deferred to the May 2027 intake/.test(bell), `${width}px B6: RP Admin is told (notification)`);
+    // QA r3b (N7): one deferral is one notification
+    await p.locator('.ibtn[aria-label^="Notifications"]:visible').first().click(); await wait(700);
+    const deferNotes = await p.locator('.inote').filter({ hasText: /deferred/i }).filter({ hasText: new RegExp(`GSP-23941|${copyId}`) }).count();
+    ok(deferNotes === 1, `${width}px N7: RP Admin gets one notification for the deferral (${deferNotes})`);
+    await p.keyboard.press('Escape'); await wait(500);
     await openApp('GSP-23941');
     ok(/Deferred/.test(await p.locator('.ahead').innerText()) && (await p.locator('.defer-band').count()) === 1, `${width}px B6: RP Admin sees the original closed as Deferred, linked to the copy`);
     ok(/Secondary/.test(await p.locator('.ahead').innerText()), `${width}px B6: …no longer the primary`);

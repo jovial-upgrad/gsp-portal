@@ -1,4 +1,5 @@
 import { isLineToken } from './finance/commission/lineLink';
+import { notePageRole } from './proto/pageLink';
 import { setEstimateRp } from './finance/commission/estimate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -68,7 +69,7 @@ const routeOf = (token: string | null): Route | null =>
         ? 'signup'
         : token in PORTAL_PRESETS || token in COURSE_PRESETS || token in STUDENT_PRESETS || token in APP_PRESETS
           ? 'portal'
-          : token === 'home' || isLineToken(token)
+          : token === 'home' || token.startsWith('home/') || isLineToken(token)
             ? 'home'
             : null;
 /** "Become a GSP partner" always means a new registration: a draft whose account already exists starts again. */
@@ -137,6 +138,8 @@ export default function App() {
   const [device, setDevice] = useState<Device>(() => readPref<Device>('gsp-proto-device', 'desktop'));
   // the role the portal is seen as (testing only): RP Admin, the agency portal, GSP Team, GSP · Institution or GSP · Admin
   const [role, setRole] = useState<Role>(() => PANE ?? roleOf(readPref<string>('gsp-proto-role', 'rp-admin')));
+  // S23: the page in the address belongs to a role; a role switch opens the new role on its Home
+  notePageRole(role);
   // the two roles connected for testing, and seen side by side
   const link = useLink();
   const [split, setSplit] = useState(false);

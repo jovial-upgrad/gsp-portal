@@ -4,6 +4,7 @@
  * university's and application's Commission tabs in every role, the go-live checklist, My work and the RP's Earnings.
  * Each change goes through one of the actions below, which also writes its Logs line.
  */
+import { rpCanEarn } from '../../institution/data/records';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { COURSES } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
@@ -107,6 +108,8 @@ function agreementDates(ip?: string) {
 }
 /** The recruitment partners, as RP Ops keeps them (seeded), with their sales region. */
 export const ctxRps = () => world?.rps ?? (rps ??= sampleOps().map((r) => ({ ...r, region: regionOf(r.country) })));
+/** QA r3b (N8): the RP's status lets it earn, by the RP status data (RP_STATUS_EARNING). */
+export const rpCanUse = (rp: string) => rpCanEarn(ctxRps().find((x) => x.id === rp)?.status);
 /** RPs whose partner agreement GSP has accepted: the ones that can have a commission record. */
 export const acceptedRps = () => ctxRps().filter((r) => !!agreementsOf(r).active || !!agreementsOf(r).next);
 /** The day the RP's accepted agreement took effect: From's default. */

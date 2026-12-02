@@ -27,7 +27,7 @@ export const sampleSettings = (): Settings => ({
   invoiceFormat: 'GSP-{code}-{year}-{seq}',
   // Jovial, 10 Nov (C6): 10% GST on GSP's invoices to Australian universities; no GST anywhere else
   gst: { Australia: 10 },
-  regionGroups: { SEA: ['Vietnam', 'Malaysia', 'Indonesia', 'Thailand', 'Philippines', 'Singapore', 'Cambodia', 'Myanmar'], 'South Asia': ['India', 'Nepal', 'Bangladesh', 'Sri Lanka', 'Pakistan', 'Bhutan'] },
+  regionGroups: { 'South-East Asia': ['Vietnam', 'Malaysia', 'Indonesia', 'Thailand', 'Philippines', 'Singapore', 'Cambodia', 'Myanmar'], 'South Asia': ['India', 'Nepal', 'Bangladesh', 'Sri Lanka', 'Pakistan', 'Bhutan'] },
   annuity: { rule: 'Same as year 1', pct: null },
   // Jovial, 11 Nov: by default an RP sees every kind of line, for its first study period only (the business, 11 Nov)
   // the commissions team, 11 Nov (R105): an RP can claim for 12 months after the study period ends
@@ -97,11 +97,11 @@ export const sampleAgreements = (): Agreement[] => [
     id: 'ag-std-2026',
     name: 'Standard agreement 2026',
     status: 'Active',
-    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Partner-Agreement-v3-Nov-2026.pdf', 1025) }),
+    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Standard-Agreement-2026-v2.pdf', 1025) }),
     created: by(LAV, '2026-06-02'),
     updated: by(RHYTHM, '2026-06-20'),
     // edited on 20 Jun: the top band was 82% before
-    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Partner-Agreement-v3-draft.pdf', 1002) }), until: '2026-06-20' }],
+    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Standard-Agreement-2026-v1.pdf', 1002) }), until: '2026-06-20' }],
   },
   {
     id: 'ag-vietnam',
@@ -585,8 +585,8 @@ export const sampleExports = (invoices: UniInvoice[], rpInvoices: RpInvoice[], u
  */
 export function sampleMpTerms(): MpTerms[] {
   return [
-    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: 'AUD', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2026-01-08'), updated: by(LAV, '2026-01-08') },
-    { id: 'mpt-1002', mp: 'mp-1002', model: 'MP on top', share: 10, addl: null, fromRp: false, currency: 'INR', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2026-10-21'), updated: by(LAV, '2026-10-21') },
+    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: 'AUD', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-18'), updated: by(LAV, '2025-12-18') },
+    { id: 'mpt-1002', mp: 'mp-1002', model: 'MP on top', share: 10, addl: null, fromRp: false, currency: 'INR', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-22'), updated: by(LAV, '2025-12-22') },
   ];
 }
 export const sampleComm = (): CommState => {
