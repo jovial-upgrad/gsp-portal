@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
+import { EditOnly, useHides, useShows } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -14,7 +14,10 @@ import { dateText, dateTimeText, nowIso, todayIso, type LogLine, type RpStatus }
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
 import { BDMS, bdmFor, stampOf, type FileMeta, type OpsRp } from './data';
-import { MP_STATUSES, mpInvite, nextCode, regionsOf, type MasterPartner, type MpStatus, type MpUser } from './masters';
+import { MP_STATUSES, cantDeactivate, mpInvite, nextCode, regionsOf, setUserOn, type MasterPartner, type MpStatus, type MpUser } from './masters';
+import { useComm } from '../../finance/commission/store';
+import { mpTermsOn } from '../../finance/commission/engine';
+import { MP_MODELS } from '../../finance/commission/model';
 import { Confirm } from './Confirm';
 import { Pick } from './Pick';
 import { Places } from './Places';
@@ -183,7 +186,7 @@ export function MasterPartners({
         onClose={() => setAdding(false)}
         onSave={(v) => {
           const at = nowIso();
-          const m: MasterPartner = { ...v, id: `mp-${Date.now()}`, code: nextCode(mps), status: 'Active', share: 80, shareFrom: todayIso(), docs: [], users: [], created: { by: me, at }, last: { by: me, at }, log: [] };
+          const m: MasterPartner = { ...v, id: `mp-${Date.now()}`, code: nextCode(mps), status: 'Active', docs: [], users: [], created: { by: me, at }, last: { by: me, at }, log: [] };
           setMps((l) => [m, ...l]);
           setAdding(false);
           say(`${m.name} added as ${m.code}.`);
@@ -195,10 +198,10 @@ export function MasterPartners({
 }
 
 type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'log';
-type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'upload' } | { kind: 'remove-doc'; d: MasterPartner['docs'][number] } | { kind: 'terms' } | { kind: 'status' } | { kind: 'preview'; name: string; file: string };
+type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'upload' } | { kind: 'remove-doc'; d: MasterPartner['docs'][number] } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
 const PART: Record<string, string> = { details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
 const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user'> = { details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
-const USER_TONE: Record<MpUser['status'], Tone> = { Invited: 'gsp', Active: 'ok' };
+export const USER_TONE: Record<MpUser['status'], Tone> = { Invited: 'gsp', Active: 'ok', Deactivated: 'grey' };
 
 /** A Master Partner, as RP Ops keeps it. */
 function MpPage({
@@ -232,12 +235,12 @@ function MpPage({
   // GSP · Global Ops (6 Nov): no Documents or Commission
   const noDocs = useHides('mp.documents');
   const noCommission = useHides('mp.commission');
-  // GSP · Finance (6 Nov): commission terms to change when the rest of the page is view only
-  const commissionEdit = useShows('mp.commission.edit');
   const addUsers = useShows('mp.users.add');
-  const viewOnly = useViewOnly();
   const close = () => setPop(null);
   const mine = rps.filter((r) => r.mp === m.id);
+  // Jovial, 2 Dec: the terms Finance sets in Setup › Master partner terms, as they stand today
+  const comm = useComm();
+  const terms = mpTermsOn(comm, { mp: m.id }, todayIso());
   /** A change: the record's last-modified stamp and a line in its Logs. */
   const change = (part: string, what: string, fn: (x: MasterPartner) => MasterPartner = (x) => x) =>
     update((x) => {
@@ -423,6 +426,7 @@ function MpPage({
                         <td className="num">{u.phone}</td>
                         <td>
                           <Pill tone={USER_TONE[u.status]}>{u.status}</Pill>
+                          {u.off && <span className="irow__sub">Can’t sign in · {u.off.by}, {dateText(u.off.at.slice(0, 10))}</span>}
                         </td>
                         <td>
                           <span className="num">{dateText(u.added.at.slice(0, 10))}</span>
@@ -445,6 +449,14 @@ function MpPage({
                                 }}
                               >
                                 Send again<span className="vh"> to {u.name}</span>
+                              </button>
+                            </EditOnly>
+                          )}
+                          {addUsers && (
+                            <EditOnly>
+                              {' · '}
+                              <button type="button" className="btn btn--link" onClick={() => setPop({ kind: u.status === 'Deactivated' ? 'user-on' : 'user-off', u })}>
+                                {u.status === 'Deactivated' ? 'Reactivate' : 'Deactivate'}<span className="vh"> {u.name}</span>
                               </button>
                             </EditOnly>
                           )}
@@ -501,30 +513,22 @@ function MpPage({
         )}
 
         {tab === 'commission' && !noCommission && (
-          // GSP · Finance (6 Nov): commission terms stay changeable when the rest of the page is view only
-          <ViewOnlyProvider on={viewOnly && !commissionEdit}>
-            <Section
-              title="Commission terms"
-              id="omp-terms"
-              action={
-                <EditOnly>
-                  <Button variant="secondary" iconLeft={<Icon name="edit" size={18} />} onClick={() => setPop({ kind: 'terms' })}>
-                    Edit<span className="vh"> the commission terms</span>
-                  </Button>
-                </EditOnly>
-              }
-            >
+            <Section title="Commission terms" id="omp-terms">
+              {/* Jovial, 2 Dec: one source, Finance's Setup › Master partner terms; read only here */}
               <Facts
                 items={[
-                  ['Share of GSP’s commission', <span key="s" className="num">{m.share}%</span>],
-                  ['From', <span key="f" className="num">{dateText(m.shareFrom)}</span>],
-                  ['Paid to', `${m.name} only`],
+                  ['How GSP pays it', terms ? terms.T.model : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
+                  ...(terms
+                    ? ([
+                        ['Share of what GSP earns', <span key="s" className="num">{terms.T.share}%{terms.T.model === MP_MODELS[1] && terms.T.fromRp ? ' (taken from the RP’s share)' : ''}</span>],
+                        ['From', <span key="f" className="num">{dateText(terms.rec.from)}</span>],
+                      ] as [string, React.ReactNode][])
+                    : []),
                   ['Statements go to', m.cemail],
                   ['RPs under it', <span key="n" className="num">{mine.length}</span>],
                 ]}
               />
             </Section>
-          </ViewOnlyProvider>
         )}
 
         {tab === 'log' && (
@@ -615,6 +619,16 @@ function MpPage({
       >
         <p>From now, its new applications pay the RP itself. Earlier ones stay as they were.</p>
       </Confirm>
+      <UserOnOff
+        pop={pop?.kind === 'user-off' || pop?.kind === 'user-on' ? pop : null}
+        m={m}
+        onCancel={close}
+        onDone={(u, on) => {
+          update((x) => setUserOn(x, u.id, on, me, nowIso()));
+          say(`${u.name} ${on ? 'reactivated' : 'deactivated'}.`);
+          close();
+        }}
+      />
       <Confirm
         open={pop?.kind === 'status'}
         title={`Set ${m.name} inactive?`}
@@ -650,18 +664,6 @@ function MpPage({
         onSave={(name, file) => {
           change('documents', `Uploaded ${name}`, (x) => ({ ...x, docs: [...x.docs, { id: `mpd-${Date.now()}`, name, file, by: me, at: Date.now() }] }));
           say(`${name} uploaded.`);
-          close();
-        }}
-      />
-      <TermsSheet
-        open={pop?.kind === 'terms'}
-        m={m}
-        onClose={close}
-        onSave={(share, from) => {
-          if (share !== m.share || from !== m.shareFrom) {
-            change('commission', `Share of GSP’s commission set to ${share}% from ${dateText(from)}`, (x) => ({ ...x, share, shareFrom: from }));
-            say('Commission terms saved.');
-          }
           close();
         }}
       />
@@ -896,51 +898,6 @@ function UploadSheet({ open, onClose, onSave }: { open: boolean; onClose: () => 
   );
 }
 
-/** Its commission terms: its share of GSP's commission, and from when. */
-function TermsSheet({ open, m, onClose, onSave }: { open: boolean; m: MasterPartner; onClose: () => void; onSave: (share: number, from: string) => void }) {
-  const [share, setShare] = useState(String(m.share));
-  const [from, setFrom] = useState(m.shareFrom);
-  const [tried, setTried] = useState(false);
-  const [seen, setSeen] = useState(open);
-  if (open !== seen) {
-    setSeen(open);
-    if (open) (setShare(String(m.share)), setFrom(m.shareFrom), setTried(false));
-  }
-  const n = Number(share);
-  const err = { share: !share.trim() || !Number.isFinite(n) || n <= 0 || n > 100 ? 'Enter a share from 1 to 100.' : null, from: !from ? 'Choose the date.' : null };
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      center
-      className="iform"
-      title="Edit the commission terms"
-      footer={
-        <Foot onClose={onClose}>
-          <EditOnly>
-            <Button
-              onClick={() => {
-                setTried(true);
-                if (!err.share && !err.from) onSave(Math.round(n * 10) / 10, from);
-              }}
-            >
-              Save
-            </Button>
-          </EditOnly>
-        </Foot>
-      }
-    >
-      <div className="ops-form ops-form--2">
-        <Field id="mp-share" label="Share of GSP’s commission (%)" required error={tried ? err.share : null}>
-          <TextInput id="mp-share" inputMode="decimal" value={share} invalid={tried && !!err.share} onChange={(e) => setShare(e.target.value.replace(/[^\d.]/g, ''))} />
-        </Field>
-        <Field id="mp-from" label="From" required error={tried ? err.from : null}>
-          <TextInput id="mp-from" type="date" value={from} invalid={tried && !!err.from} onChange={(e) => setFrom(e.target.value)} />
-        </Field>
-      </div>
-    </Sheet>
-  );
-}
 
 /** Add a Master Partner user (Jovial, 2 Dec): name, email, phone; they get an invite to set a password. */
 export function UserSheet({ open, m, taken, onClose, onSave }: { open: boolean; m: Pick<MasterPartner, 'name' | 'countries'>; taken: string[]; onClose: () => void; onSave: (v: { name: string; email: string; phone: string }) => void }) {
@@ -993,5 +950,25 @@ export function UserSheet({ open, m, taken, onClose, onSave }: { open: boolean; 
         </Field>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Jovial, 2 Dec: deactivate or reactivate a Master Partner user, here and in the MP's own portal. A deactivated user
+ * can't sign in; nobody deactivates themself, and the last user who can sign in stays.
+ */
+export function UserOnOff({ pop, m, me, onCancel, onDone }: { pop: { kind: 'user-off' | 'user-on'; u: MpUser } | null; m: Pick<MasterPartner, 'users' | 'name'>; /** The signed-in MP user's email, in its own portal. */ me?: string; onCancel: () => void; onDone: (u: MpUser, on: boolean) => void }) {
+  const why = pop?.kind === 'user-off' ? cantDeactivate(m, pop.u, me) : null;
+  return (
+    <Confirm
+      open={!!pop}
+      title={!pop ? '' : why ? `Can’t deactivate ${pop.u.name}` : `${pop.kind === 'user-on' ? 'Reactivate' : 'Deactivate'} ${pop.u.name}?`}
+      confirm={!pop || why ? 'OK' : pop.kind === 'user-on' ? 'Reactivate' : 'Deactivate'}
+      danger={pop?.kind === 'user-off' && !why}
+      onCancel={onCancel}
+      onConfirm={() => (pop && !why ? onDone(pop.u, pop.kind === 'user-on') : onCancel())}
+    >
+      <p>{!pop ? '' : why ?? (pop.kind === 'user-on' ? `${pop.u.email} can sign in to ${m.name}’s portal again.` : `${pop.u.email} can’t sign in to ${m.name}’s portal until reactivated. Logged.`)}</p>
+    </Confirm>
   );
 }

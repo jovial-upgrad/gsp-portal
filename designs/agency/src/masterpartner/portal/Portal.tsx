@@ -9,15 +9,16 @@ import { Button } from '../../components/Button';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { sampleOps, type OpsRp } from '../../rpops/records/data';
-import { mpInvite, mpOfUser, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
-import { UserSheet } from '../../rpops/records/MasterPartners';
+import { mpInvite, mpOfUser, setUserOn, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
+import { USER_TONE, UserOnOff, UserSheet } from '../../rpops/records/MasterPartners';
 import { Sheet } from '../../components/Sheet';
 import { Toast } from '../../institution/records/parts';
 import { dateTimeText, nowIso } from '../../institution/data/records';
 import { dateText } from '../../institution/data/records';
 import { Facts, Pill, Section as Block, type Tone } from '../../institution/records/parts';
 import { useComm } from '../../finance/commission/store';
-import { MpEarnings } from '../../finance/commission/MpEarnings';
+import { MpEarningTiles, MpEarnings } from '../../finance/commission/MpEarnings';
+type MpTileKey = Parameters<Parameters<typeof MpEarningTiles>[0]['onPick']>[0];
 import { NAV, type NavItem, type Section } from './model';
 import '../../rpops/records/rpops.css';
 import '../../institution/institution.css';
@@ -32,12 +33,15 @@ export type PortalStart = { key: string; section: string };
 
 /**
  * The Master Partner's portal (Jovial, 2 Dec): signed in as a user on a Master Partner's record (the first active one
- * in the sample). It sees only its own linked RPs and its own commission; it can't change its record or add users.
+ * in the sample). It sees only its own linked RPs and its own commission; it can't change its record. Its users add and
+ * deactivate other users (Jovial, 2 Dec).
  */
 export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: SignupState | null; set?: (fn: (s: SignupState) => SignupState) => void; scrollTop: () => void; onSignOut: () => void; start?: PortalStart }) {
   const reduce = useReducedMotion();
   const [mps, setMps] = useState<MasterPartner[]>(sampleMps);
-  const [pop, setPop] = useState<{ kind: 'add' } | { kind: 'invite'; u: MpUser } | null>(null);
+  const [pop, setPop] = useState<{ kind: 'add' } | { kind: 'invite'; u: MpUser } | { kind: 'user-off' | 'user-on'; u: MpUser } | null>(null);
+  // Jovial, 2 Dec: Home's commission tiles open Earnings on that tile
+  const [earnStart, setEarnStart] = useState<{ tile: MpTileKey; key: number } | null>(null);
   const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
   const say = (text: string) => setMsg({ text, key: Date.now() });
   const [rps] = useState<OpsRp[]>(sampleOps);
@@ -152,7 +156,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           </button>
         </div>
         <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Earnings</Button>}>
-          <p className="muted ops-empty">What GSP pays {mp.name} on its RPs’ enrolments: expected, ready to invoice and paid.</p>
+          <MpEarningTiles mp={mp.id} onPick={(k) => (setEarnStart({ tile: k, key: Date.now() }), go('earnings'))} />
         </Block>
       </div>
     ) : section === 'rps' ? (
@@ -198,7 +202,8 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
                   </td>
                   <td className="num">{u.phone}</td>
                   <td>
-                    <Pill tone={u.status === 'Active' ? 'ok' : 'gsp'}>{u.status}</Pill>
+                    <Pill tone={USER_TONE[u.status]}>{u.status}</Pill>
+                    {u.off && <span className="irow__sub">Can’t sign in · {u.off.by}, {dateText(u.off.at.slice(0, 10))}</span>}
                   </td>
                   <td>
                     <span className="num">{dateText(u.added.at.slice(0, 10))}</span>
@@ -208,6 +213,14 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
                     <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'invite', u })}>
                       View invite<span className="vh"> to {u.name}</span>
                     </button>
+                    {u.email !== user.email && (
+                      <>
+                        {' · '}
+                        <button type="button" className="btn btn--link" onClick={() => setPop({ kind: u.status === 'Deactivated' ? 'user-on' : 'user-off', u })}>
+                          {u.status === 'Deactivated' ? 'Reactivate' : 'Deactivate'}<span className="vh"> {u.name}</span>
+                        </button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -217,7 +230,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
       </div>
     ) : section === 'earnings' ? (
       <div className="ipage">
-        <MpEarnings mp={mp.id} />
+        <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} start={earnStart?.tile ?? ''} />
       </div>
     ) : (
       <div className="ipage">
@@ -281,6 +294,17 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invited', added: { by: user.name, at }, sent: at };
           setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, users: [...x.users, u], last: { by: user.name, at }, log: [...x.log, { id: `mpl-${Date.now()}`, at, by: user.name, part: 'users', what: `Added user ${u.name} (${u.email}); invite sent` }] } : x)));
           say(`${u.name} added. The invite went to ${u.email}.`);
+          setPop(null);
+        }}
+      />
+      <UserOnOff
+        pop={pop?.kind === 'user-off' || pop?.kind === 'user-on' ? pop : null}
+        m={mp}
+        me={user.email}
+        onCancel={() => setPop(null)}
+        onDone={(u, on) => {
+          setMps((l) => l.map((x) => (x.id === mp.id ? setUserOn(x, u.id, on, user.name, nowIso()) : x)));
+          say(`${u.name} ${on ? 'reactivated' : 'deactivated'}.`);
           setPop(null);
         }}
       />
