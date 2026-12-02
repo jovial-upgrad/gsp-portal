@@ -79,6 +79,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…empty: three errors', (await sheet().locator('.field__msg--error').count()) === 3);
     await p.fill('#obr-name', 'Vijayawada branch');
     await p.fill('#obr-country', 'India'); await wait(p, 300); await p.keyboard.press('Enter'); await wait(p, 200);
+    await p.selectOption('#obr-state', 'Andhra Pradesh').catch(async () => { await p.fill('#obr-state', 'Andhra Pradesh'); await p.keyboard.press('Enter'); }); await wait(p, 200);
     await p.fill('#obr-city', 'Vijayawada'); await wait(p, 200);
     const contact = await p.inputValue('#obr-bdm');
     ok('…the BDM fills in from BDM assignment', contact && contact !== '—', contact);
