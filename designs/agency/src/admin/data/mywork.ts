@@ -9,6 +9,7 @@ import { peopleOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Re
 import { DAY_HOURS, REGIONAL, REGION_ADMISSIONS, sampleCalendars, sampleRules, spanHours, type Calendar, type RecordType, type TaskRule } from './work';
 import { STATUS, courseOf, intakeStart, sampleApplications, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
+import { gspStudents } from '../../data/partnerApps';
 import { intakeState } from '../../data/courses';
 import { mailsFor, type BoxMail } from '../../data/mailbox';
 import { sampleDb } from '../../institution/data/store';
@@ -535,7 +536,9 @@ export const tasksFor = (apps: Application[]) => {
   const hit = RUNS.get(apps);
   if (hit) return hit;
   const b = base();
-  const out = runRules(sampleRules(), { ...b.rec, apps }, b.queues, b.regions, b.users, b.cals);
+  // the page's applications include the partners' (data/partnerApps), so their students are read too, or a task would
+  // name a student by ID
+  const out = runRules(sampleRules(), { ...b.rec, apps, students: gspStudents('') }, b.queues, b.regions, b.users, b.cals);
   RUNS.set(apps, out);
   return out;
 };

@@ -56,6 +56,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         }
       }
       ok(navs.length > 3 && broke.length === 0, `every Finance page and tab opens in a scenario (${navs.length} pages)${broke.length ? `: ${broke.join(', ')}` : ''}`);
+      // a tab can open a pop-up (the line window stays open since QA round 3): close what's open before going on
+      for (let i = 0; i < 4 && (await p.locator('.sheet').count()); i++) { await p.keyboard.press('Escape'); await wait(400); await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => /^(Discard|Leave)/.test(e.textContent.trim())); x && x.click(); }); await wait(200); }
     }
 
     // the terms form shows what the case set up (12 Nov: VET and ELICOS rates, and scenario courses in rate rows, were missing)
