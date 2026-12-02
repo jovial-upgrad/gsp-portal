@@ -4,9 +4,9 @@ import { Icon } from '../../components/Icon';
 import { PageHead, Pill, Toast, useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { DocLine } from './parts';
-import { appliesText } from './tabs';
+import { appliesText, whoText } from './tabs';
 import { noticeStatus } from './engine';
-import { issueNotice, rpName, uniName, useComm } from './store';
+import { issueNotice, mpName, rpName, uniName, useComm } from './store';
 import { benefitText, dayText } from './model';
 
 /**
@@ -30,7 +30,7 @@ export function Notices({ me }: { me: string }) {
             <thead>
               <tr>
                 <th scope="col">Notice</th>
-                <th scope="col">Period</th>
+                <th scope="col">Applications created</th>
                 <th scope="col">For</th>
                 <th scope="col">Applies to</th>
                 <th scope="col">Benefit</th>
@@ -43,7 +43,7 @@ export function Notices({ me }: { me: string }) {
             <tbody>
               {rows.map((n) => {
                 const st = noticeStatus(n, today);
-                const who = n.rps.length ? n.rps.map(rpName).join(', ') : `Every RP in ${(n.regions ?? []).join(', ')}`;
+                const who = whoText(n, rpName, mpName);
                 return (
                   <tr key={n.id}>
                     <td>

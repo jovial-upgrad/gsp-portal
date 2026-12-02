@@ -13,7 +13,7 @@ import { DATED, DOC_TYPES, EXECUTED, PARTNER_STATUSES, PARTNER_TYPES, TEAM, agre
 import { patch } from '../data/store';
 import { AddButton, ErrorText, Facts, Pager, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, useAsk, usePaged } from './parts';
 import { useContacts } from './Contacts';
-import { PartnerPill, UniPill, statusGroup } from './pills';
+import { AgreementPill, PartnerPill, UniPill, statusGroup } from './pills';
 import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { courseOf } from '../../data/applications';
@@ -166,6 +166,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
               {a && (
                 <Facts
                   items={[
+                    ['In force', <AgreementPill key="s" p={p} />],
                     ['Starts', dateText(a.start)],
                     ['Ends', <span key="e">{dateText(a.end)}<span className={`ifacts__sub ${p.status === EXECUTED && endsText(a.end).startsWith('Ended') ? 'is-bad' : ''}`}>{endsText(a.end)}</span></span>],
                     ['Agreement', <span key="f" className="ifile" title={a.file}><Icon name="file" size={16} /><span className="ifile__t">{a.file}</span></span>],

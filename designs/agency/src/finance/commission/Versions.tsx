@@ -8,17 +8,10 @@ import { useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { dayText, type Stamp } from './model';
-import { diffWords, type Version, type Words } from './words';
+import type { Stamp } from './model';
+import { diffWords, spanText, type Version, type Words } from './words';
 
-const dayBefore = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-};
-/** "1 Jan 2025 – 31 Jan 2026", "From 1 Feb 2026", "From the start – 31 Dec 2024". */
-export const spanText = (v: { from: string | null; until: string | null }) =>
-  v.until ? `${v.from ? dayText(v.from) : 'From the start'} – ${dayText(dayBefore(v.until))}` : v.from ? `From ${dayText(v.from)}` : 'From the start';
+export { spanText } from './words';
 
 export function VersionsSheet<T>({
   open,

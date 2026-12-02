@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLineLink } from '../../finance/commission/lineLink';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AppShell } from '../../shell/AppShell';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -50,6 +51,7 @@ import '../../rpops/records/rpops.css';
 import { AccountPage } from '../../institution/records/Account';
 import { Toast } from '../../institution/records/parts';
 import { MailInbox } from '../../mailbox/MailInbox';
+import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 // 9 Nov (Jovial): Commissions' own pages, and the commission store every role reads
 import { Setup, type SetupStart } from '../commission/Setup';
@@ -87,7 +89,8 @@ const sectionOf = (s?: PortalStart['section']): Section => (!s || s === 'earning
  * partners and Master Partners. Finance uses Inbox, My work (its own queue), Students (a student's documents only
  * looked at) and Course search (no commission); it looks at the rest, where only commission can be changed: an
  * application's Commission tab (its Chat, Mail, Documents and Submission are left out), a recruitment partner's and a
- * Master Partner's. Universities leave out QS ranking, Scholarships, Territory, and Submission and contacts.
+ * Master Partner's. Universities are all to look at, QS ranking left out (Finance, 2 Dec: Scholarships, Territory,
+ * and Submission and contacts too).
  * Signed in as Rhythm Jain, GSP · Finance; the shared pages act as Rhythm while it's open.
  */
 export function Portal({
@@ -205,6 +208,11 @@ export function Portal({
 
   // picking a section in the menu always lands on its first page
   const [navKey, setNavKey] = useState(0);
+  // Jovial, 2 Dec: a link to a commission line (#line/<ID>) opens Commission lines, which opens that line's window
+  const lineLink = useLineLink();
+  useEffect(() => {
+    if (lineLink) setSection('lines');
+  }, [lineLink]);
   const go = (k: Section) => {
     setJump(undefined);
     setSetupStart(undefined);
@@ -383,23 +391,25 @@ export function Portal({
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
     ) : section === 'applications' ? (
-      <Applications
-        apps={apps}
-        setApps={setApps}
-        desks={desks}
-        setDesks={setDesks}
-        students={studentsView}
-        setStudents={setStudents}
-        team={team}
-        me={acc.name}
-        agency={acc.agency}
-        start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
-        navKey={navKey}
-        scrollTop={scrollTop}
-        onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
-        nationality={country}
-        onFindCourses={() => go('courses')}
-      />
+      <MailboxContext.Provider value={mailbox}>
+        <Applications
+          apps={apps}
+          setApps={setApps}
+          desks={desks}
+          setDesks={setDesks}
+          students={studentsView}
+          setStudents={setStudents}
+          team={team}
+          me={acc.name}
+          agency={acc.agency}
+          start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
+          navKey={navKey}
+          scrollTop={scrollTop}
+          onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
+          nationality={country}
+          onFindCourses={() => go('courses')}
+        />
+      </MailboxContext.Provider>
     ) : section === 'courses' ? (
       <FindCourses
         s={search}
@@ -422,7 +432,7 @@ export function Portal({
     ) : section === 'mps' ? (
       <MasterPartners mps={mps} setMps={setMps} rps={rps} link={link} {...records} />
     ) : (
-      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} />
+      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     );
 
   return (

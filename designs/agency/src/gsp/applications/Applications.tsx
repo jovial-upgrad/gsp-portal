@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Application } from '../../data/applications';
+import { nextId, primaryOf, type Application } from '../../data/applications';
 import type { Member, Student } from '../../data/students';
 import type { RecordTab } from '../students/StudentRecord';
 import { AppList, NEW_LIST, type ListState } from './AppList';
@@ -103,6 +103,16 @@ export function Applications({
           }}
           onOpenStudent={onOpenStudent}
           say={setMsg}
+          nextAppId={nextId(apps)}
+          onDefer={(old, copy) => {
+            // Q10 (Jovial, 2 Dec): the deferred application and its copy, side by side; GSP lands on the copy
+            setApps((l) => [copy, ...l.map((x) => (x.id === old.id ? old : x))]);
+            // the deferred application's place as the student's primary passes to its copy
+            const stu = students.find((x) => x.id === old.studentId);
+            if (stu && primaryOf(apps, stu.id, stu.primaryApp) === old.id) setStudents((l) => l.map((x) => (x.id === stu.id ? { ...x, primaryApp: copy.id } : x)));
+            openApp(copy.id, 'activity');
+          }}
+          onOpenApp={(id) => openApp(id)}
         />
       ) : (
         <AppList apps={apps} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} />

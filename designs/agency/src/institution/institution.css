@@ -645,6 +645,11 @@ input[type='date'].icell { min-width: 150px; }
 .istat--btn:not(:disabled):hover { border-color: var(--line-strong, #c9ced8); }
 .appcounts__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .appcounts__list li { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line, #e4e7ec); }
+/* Finance, 2 Dec: each listed application opens */
+.appcounts__open { display: grid; gap: 2px; margin: calc(var(--sp-8) * -1) calc(var(--sp-8) * -1) 0; padding: var(--sp-8); width: calc(100% + var(--sp-16)); text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--r-sm); cursor: pointer; }
+.appcounts__open:hover { background: var(--surface-2); }
+.appcounts__open:hover .iw-strong { color: var(--link); text-decoration: underline; }
+.appcounts__open:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 
 /* Jovial, 18 Nov: a record's application counts on one slim line, so its details show without scrolling */
 .appstrip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-16); padding: var(--sp-12) var(--sp-16); margin: 0 0 var(--sp-16); }

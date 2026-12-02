@@ -107,7 +107,7 @@ function world(cfg, apps, today) {
     records.push({ rp: r.id, agreement: id, from: firstIntake ? `${firstIntake.slice(0, 7)}-01` : today, annuityPct: r.annuityPct ?? null, moves: [], created: stamp, updated: stamp });
   }
   const notices = (cfg.notices ?? []).map((n) => ({
-    id: n.id, name: n.name, docType: n.doc, doc: file,
+    id: n.id, name: n.name, doc: file,
     intakes: n.intakes ?? [], starts: n.start ?? '2000-01-01', ends: n.end ?? '2999-12-31',
     dests: (n.dest ?? []).map((d) => COUNTRY[d] ?? d), unis: n.unis ?? [], levels: (n.levels ?? []).map(lvl),
     benefit: n.kind === 'tuitionPct' ? '% of tuition' : n.kind === 'flatfixed' ? 'Share plus amount per enrolment' : n.kind === 'tier' ? 'Tiered share' : n.kind === 'bonus' ? 'Bonus per enrolment' : n.kind === 'milestone' ? 'Milestone' : 'Share',

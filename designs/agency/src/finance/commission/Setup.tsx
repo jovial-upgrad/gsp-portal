@@ -8,7 +8,7 @@ import { NoMatch, PageHead, Pill, RecordTabs, TabPanel, Tiles, useAsk } from '..
 import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
-import { appliesText } from './tabs';
+import { appliesText, whoText } from './tabs';
 import { VersionsSheet, spanText } from './Versions';
 import { agreementWords, groupWords, mpWords, termsWords, versionsOf } from './words';
 import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
@@ -109,7 +109,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   /* RP records */
   const rpRows = useMemo(() => {
     const rps = ctxRps();
-    return s.records.map((r) => ({ r, rp: rps.find((x) => x.id === r.rp)!, ag: s.agreements.find((a) => a.id === r.agreement), notices: s.notices.filter((n) => n.rps.includes(r.rp)).length })).filter((x) => x.rp);
+    return s.records.map((r) => ({ r, rp: rps.find((x) => x.id === r.rp)!, ag: s.agreements.find((a) => a.id === r.agreement), notices: s.notices.filter((n) => n.rps.includes(r.rp) || (n.regions ?? []).includes(rps.find((x) => x.id === r.rp)?.region ?? '')).length })).filter((x) => x.rp);
   }, [s]);
   const withoutRecord = rpsWithoutRecord(s, acceptedRps());
 
@@ -233,7 +233,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                   <th scope="col">Share</th>
                   <th scope="col">Counted per</th>
                   <th scope="col">Retrospective</th>
-                  <th scope="col">RPs</th>
+                  <th scope="col">For</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
@@ -303,7 +303,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
               <thead>
                 <tr>
                   <th scope="col">Notice</th>
-                  <th scope="col">Period</th>
+                  <th scope="col">Applications created</th>
                   <th scope="col">Applies to</th>
                   <th scope="col">Benefit</th>
                   <th scope="col">RPs</th>
@@ -327,7 +327,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                       </td>
                       <td>{appliesText(n)}</td>
                       <td>{benefitText(n, uniName)}</td>
-                      <td className="num">{n.rps.length || (n.regions ?? []).join(', ')}</td>
+                      <td>{whoText(n, rpName, mpName)}</td>
                       <td>
                         <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
                       </td>
@@ -579,6 +579,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
           ['cset-st-dates', 'Dates and claims', 'How periods are counted, and what to use when a date is missing.', [
             ['Financial year starts', new Date(Date.UTC(2000, S.fyStart - 1, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })],
             ['Census fallback', `${S.fallbackWeeks} weeks after the study period starts (an estimated date)`],
+            ['Not enrolled after', `${S.lapseDays ?? 60} days after the course start: an estimate's lines become Not payable`],
             ['RPs can claim for', `${S.rpClaimMonths} months after the study period ends`],
             ['Chase a recovery after', `${S.recoveryChaseDays ?? 90} days with nothing to set it against`],
           ]],

@@ -3,7 +3,7 @@
  * master partner's terms says. The Commission tabs show them; Versions compares one version with the one before, so
  * Finance sees what changed without reading two contracts side by side.
  */
-import { COMM_LEVELS, addlText, bandsText, bonusText, condText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody } from './model';
+import { COMM_LEVELS, addlText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
 import { rowLabel } from './pricing';
 
 export type Words = [label: string, value: string][];
@@ -90,3 +90,30 @@ export function diffWords(before: Words, after: Words): { label: string; was: st
   const was = new Map(before);
   return after.filter(([k, v]) => was.has(k) && was.get(k) !== v).map(([k, v]) => ({ label: k, was: was.get(k)!, now: v }));
 }
+
+const dayBefore = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+/** "1 Jan 2025 – 31 Jan 2026", "From 1 Feb 2026", "From the start – 31 Dec 2024". */
+export const spanText = (v: { from: string | null; until: string | null }) =>
+  v.until ? `${v.from ? dayText(v.from) : 'From the start'} – ${dayText(dayBefore(v.until))}` : v.from ? `From ${dayText(v.from)}` : 'From the start';
+
+/**
+ * One version model for University terms (Jovial, 2 Dec, A11), used by Setup's Versions, the line window's terms tab,
+ * "Use another terms version" and the engine's Terms step: versions numbered oldest first, each known by the day it
+ * stopped (`until`; null for the version in force), which is how an application's pick names it too.
+ */
+export function termsVersions(rec: UniTerms): Version<TermsBody>[] {
+  const { uni: _u, created: _c, updated: _p, earlier, ...body } = rec;
+  return versionsOf<TermsBody>(body as TermsBody, earlier);
+}
+/** The version in force for an intake starting on a day, or the one an application was put on (`pick`: its `until`). */
+export function termsVersionFor(rec: UniTerms, day: string, pick?: { until: string | null }): Version<TermsBody> {
+  const vs = termsVersions(rec);
+  if (pick) return vs.find((v) => v.until === pick.until) ?? vs[vs.length - 1];
+  return vs.find((v) => v.until && day < v.until) ?? vs[vs.length - 1];
+}
+/** "Version 2 of 3, 1 Jan 2025 – 31 Jan 2026" (lower-case span after the comma). */
+export const versionLabel = (v: Version<unknown>, total: number) => `Version ${v.n} of ${total}, ${spanText(v).replace(/^From/, 'from')}`;

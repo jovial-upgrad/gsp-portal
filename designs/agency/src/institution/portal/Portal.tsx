@@ -44,6 +44,7 @@ import { Announcements } from '../records/Announcements';
 import { AccountPage } from '../records/Account';
 import { Toast } from '../records/parts';
 import { MailInbox } from '../../mailbox/MailInbox';
+import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 import '../../screens/signup/signup.css';
 import '../../screens/portal/portal.css';
@@ -278,23 +279,25 @@ export function Portal({
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
     ) : section === 'applications' ? (
-      <Applications
-        apps={apps}
-        setApps={setApps}
-        desks={desks}
-        setDesks={setDesks}
-        students={studentsView}
-        setStudents={setStudents}
-        team={team}
-        me={acc.name}
-        agency={acc.agency}
-        start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
-        navKey={navKey}
-        scrollTop={scrollTop}
-        onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
-        nationality={country}
-        onFindCourses={() => go('courses')}
-      />
+      <MailboxContext.Provider value={mailbox}>
+        <Applications
+          apps={apps}
+          setApps={setApps}
+          desks={desks}
+          setDesks={setDesks}
+          students={studentsView}
+          setStudents={setStudents}
+          team={team}
+          me={acc.name}
+          agency={acc.agency}
+          start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
+          navKey={navKey}
+          scrollTop={scrollTop}
+          onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
+          nationality={country}
+          onFindCourses={() => go('courses')}
+        />
+      </MailboxContext.Provider>
     ) : section === 'courses' ? (
       <FindCourses
         s={search}

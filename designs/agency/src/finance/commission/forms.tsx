@@ -12,9 +12,10 @@ import { todayIso } from '../../institution/data/records';
 import { rpsBlockedByMp } from './mp';
 import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
+import { SALES_REGIONS } from '../../institution/data/announcements';
 import { VersionLead } from './layout';
 import { RuleCard, RuleList, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
-import { acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
+import { acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, ipName, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
   RP_VIEW_PERIODS,
@@ -342,7 +343,7 @@ export function RpViewFields({ idp, v, set, hint }: { idp: string; v: RpView; se
         <SelectInput id={`${idp}-periods`} value={v.periods} onChange={(e) => set({ ...v, periods: e.target.value as RpViewPeriods })}>
           {RP_VIEW_PERIODS.map((p) => (
             <option key={p} value={p}>
-              {p === 'Nothing' ? 'Nothing' : 'Its first payment, as an estimate (study period 1’s course commission)'}
+              {p === 'Nothing' ? 'Nothing' : p === 'First year' ? 'Its first year, as an estimate (year 1’s course commission, every study period)' : 'Its first payment, as an estimate (study period 1’s course commission)'}
             </option>
           ))}
         </SelectInput>
@@ -408,7 +409,7 @@ export function RpPicker({ id, value, onChange }: { id: string; value: string[];
 /* ---------- Notice ---------- */
 
 type NtDraft = Omit<Notice, 'created' | 'updated' | 'doc' | 'benefit'> & { doc: FileRef | null; benefit: Benefit | '' };
-const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, docType: '', starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
+const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
 /** Which fields a benefit uses. */
 const USES: Record<Benefit, { amount?: boolean; share?: boolean; bands?: boolean; milestones?: boolean; tuition?: boolean; combine?: boolean }> = {
   'Bonus per enrolment': { amount: true },
@@ -444,7 +445,6 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   const err = {
     name: !v.name.trim() ? 'Name the notice.' : s.notices.some((n) => n.id !== v.id && n.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already a notice with this name.' : null,
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the notice.' : null,
-    docType: !v.docType ? 'Choose what the document is.' : null,
     dates: !v.starts || !v.ends ? 'Choose the dates.' : v.ends <= v.starts ? 'It has to end after it starts.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
     amount: use.amount && !(v.amount !== null && v.amount > 0) ? 'Enter the amount.' : null,
@@ -454,7 +454,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     tuition: use.tuition && !allOwn && pctBad(v.tuitionPct ?? null, true) ? (uniRates.length ? 'A number from 0 to 100, for the universities without their own %.' : 'A number from 0 to 100.') : null,
     tuitionUni: use.tuition && uniRates.some((r) => pctBad(r.pct, true)) ? 'Each university’s % is a number from 0 to 100.' : null,
     // Jovial, 2 Dec: a notice can be issued to master partners; never to an RP whose MP takes all its commission
-    who: !v.rps.length && !(v.mps ?? []).length ? 'List the RPs or master partners it’s for.' : blocked.length ? `${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.` : null,
+    who: !v.rps.length && !(v.regions ?? []).length && !(v.mps ?? []).length ? 'Choose the sales regions, RPs or master partners it’s for.' : blocked.length ? `${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.` : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
@@ -485,30 +485,37 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     onSaved(name);
   };
   const uniLabel = (id: string) => unis.find((u) => u.id === id)?.name ?? id;
+  // the partners the universities belong to; a partner counts as picked when all its universities are in
+  const ipOpts = [...new Set(unis.map((u) => u.ip).filter((x): x is string => !!x))].map((id) => ({ id, name: ipName(id), unis: unis.filter((u) => u.ip === id).map((u) => u.id) })).sort((a, b) => a.name.localeCompare(b.name));
+  const ipsAll = ipOpts.filter((x) => x.unis.every((u) => v.unis.includes(u))).map((x) => x.name);
+  const pickIps = (names: string[]) => {
+    const added = ipOpts.filter((x) => names.includes(x.name) && !ipsAll.includes(x.name)).flatMap((x) => x.unis);
+    const gone = ipOpts.filter((x) => !names.includes(x.name) && ipsAll.includes(x.name)).flatMap((x) => x.unis);
+    set({ unis: [...new Set([...v.unis.filter((u) => !gone.includes(u)), ...added])] });
+  };
   return (
     <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add Notice'} sub="An offer to RPs for a time, on top of or instead of their agreement." onClose={onClose} onSave={save}>
       <FormSec title="The notice" />
       <Field id="cnt-name" label="Name" required error={show('name')} className="iform__wide">
         <TextInput id="cnt-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: UK Promotion 2026" onChange={(e) => set({ name: e.target.value })} />
       </Field>
-      <Field id="cnt-type" label="Document type" required error={show('docType')}>
-        <SelectInput id="cnt-type" value={v.docType ?? ''} placeholder="Choose the type" invalid={!!show('docType')} onChange={(e) => set({ docType: e.target.value })}>
-          {options(s.settings.docTypes)}
-        </SelectInput>
-      </Field>
-      <Field id="cnt-doc" label="Notice document" required error={show('doc')} hint={`PDF, up to ${s.settings.maxFileMb} MB. Shown to each listed RP.`}>
+      <Field id="cnt-doc" label="Notice document" required error={show('doc')} className="iform__wide" hint={`PDF, up to ${s.settings.maxFileMb} MB. Shown to each listed RP.`}>
         <FilePick id="cnt-doc" value={v.doc} accept=".pdf,application/pdf" maxMb={s.settings.maxFileMb} invalid={!!show('doc')} onTooBig={setBig} onChange={(doc) => set({ doc })} />
       </Field>
-      <Field id="cnt-starts" label="Starts" required error={show('dates')} hint="Enrolments with an enrolment date in the period count.">
+      {/* Jovial, 2 Dec: the dates are when the application was created; Intake months (below) is when the student starts */}
+      <Field id="cnt-starts" label="Applications created from" required error={show('dates')} hint="The day each application was created. When students start is Intake months, below.">
         <TextInput id="cnt-starts" type="date" value={v.starts} invalid={!!show('dates')} onChange={(e) => set({ starts: e.target.value })} />
       </Field>
-      <Field id="cnt-ends" label="Ends" required>
+      <Field id="cnt-ends" label="Applications created until" required>
         <TextInput id="cnt-ends" type="date" value={v.ends} invalid={!!show('dates')} onChange={(e) => set({ ends: e.target.value })} />
       </Field>
 
-      {/* Jovial, 13 Nov: a notice lists its RPs; no sales regions */}
-      <FormSec title="Who it’s for" />
-      <Field id="cnt-rps" label="RPs" required error={show('who')} className="iform__wide" hint="RPs with a commission record. An RP taken off keeps the notice for its enrolments before today.">
+      {/* Jovial, 2 Dec: sales regions and specific RPs, either or both (replaces 13 Nov's RPs only) */}
+      <FormSec title="Who it’s for" note="Every RP in the sales regions, plus the RPs you list." />
+      <Field id="cnt-regions" label="Sales regions" optional error={show('who')} className="iform__wide" hint="Every RP in these regions, now and any that join while it runs.">
+        <MultiPick id="cnt-regions" label="Sales regions" value={v.regions ?? []} options={[...SALES_REGIONS]} onChange={(regions) => set({ regions })} empty="No region" search />
+      </Field>
+      <Field id="cnt-rps" label="RPs" optional className="iform__wide" hint="RPs with a commission record. An RP taken off keeps the notice for its enrolments before today.">
         <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} />
       </Field>
       <Field id="cnt-mps" label="Master partners" optional className="iform__wide" hint="It raises only the MP’s own lines, on its RPs’ students. A milestone counts the enrolments of all its RPs.">
@@ -519,11 +526,15 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <Field id="cnt-dests" label="Destinations" optional>
         <MultiPick id="cnt-dests" label="Destinations" value={v.dests} options={[...DESTINATIONS]} onChange={(x) => set({ dests: x as NtDraft['dests'] })} empty="Every destination" />
       </Field>
-      <Field id="cnt-unis" label="Universities" optional>
-        <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={unis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search />
-      </Field>
       <Field id="cnt-levels" label="Program levels" optional>
         <MultiPick id="cnt-levels" label="Program levels" value={v.levels} options={[...COMM_LEVELS]} onChange={(x) => set({ levels: x as Level[] })} empty="Every program level" />
+      </Field>
+      {/* Jovial, 2 Dec: one notice across many partners: picking a partner adds every one of its universities */}
+      <Field id="cnt-ips" label="Institution partners" optional hint="Adds every university of the partners you pick to Universities; take one off to remove them.">
+        <MultiPick id="cnt-ips" label="Institution partners" value={ipsAll} options={ipOpts.map((x) => x.name)} onChange={pickIps} empty="None picked" search />
+      </Field>
+      <Field id="cnt-unis" label="Universities" optional>
+        <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={unis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search />
       </Field>
       <Field id="cnt-intakes" label="Intake months" optional>
         <IntakePick id="cnt-intakes" label="Intake months" value={v.intakes ?? []} onChange={(intakes) => set({ intakes })} today={todayIso()} />
@@ -645,6 +656,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const days = (x: string) => daysOf(x).every((n) => Number.isInteger(n) && n >= 0 && n <= 120);
   const err = {
     weeks: !wholeIn(v.fallbackWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
+    lapse: !wholeIn(v.lapseDays ?? 60, 1, 365) ? 'A whole number of days, 1 to 365.' : null,
     claim: !wholeIn(v.rpClaimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     chase: !wholeIn(v.recoveryChaseDays ?? 90, 1, 730) ? 'A whole number of days, 1 to 730.' : null,
     gst: gstRows.some((g) => !g.dest || pctBad(g.pct, true)) ? 'Choose the destination and a % from 0 to 100.' : new Set(gstRows.map((g) => g.dest)).size < gstRows.length ? 'Each destination once.' : null,
@@ -685,6 +697,9 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </Field>
       <Field id="cst-weeks" label="Census fallback (weeks)" required error={show('weeks')} hint="When an application has no census date: the study period’s start plus these weeks, shown as an estimated date.">
         <TextInput id="cst-weeks" inputMode="numeric" value={numText(v.fallbackWeeks)} invalid={!!show('weeks')} onChange={(e) => set({ fallbackWeeks: numOf(e.target.value) ?? NaN })} />
+      </Field>
+      <Field id="cst-lapse" label="Not enrolled after (days)" required error={show('lapse')} hint="Days after the course start that an application still not enrolled stops earning: its estimate lines become Not payable.">
+        <TextInput id="cst-lapse" inputMode="numeric" value={numText(v.lapseDays ?? 60)} invalid={!!show('lapse')} onChange={(e) => set({ lapseDays: numOf(e.target.value) ?? NaN })} />
       </Field>
       <FormSec title="RPs" note="The defaults for every RP; an RP’s record can change them." />
       <Field id="cst-claim" label="RPs can claim for (months)" required error={show('claim')} hint="After the study period ends; an agreement can say otherwise. Past it the line stays on the portal, isn’t closed and the RP isn’t told: Finance adjusts the books.">

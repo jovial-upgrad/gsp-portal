@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLineLink } from '../../finance/commission/lineLink';
 import { Lines } from '../../finance/commission/Lines';
 import { Setup } from '../../finance/commission/Setup';
 import { whoIs } from '../../finance/commission/store';
@@ -45,6 +46,7 @@ import { Announcements } from '../../institution/records/Announcements';
 import { AccountPage } from '../../institution/records/Account';
 import { Toast } from '../../institution/records/parts';
 import { MailInbox } from '../../mailbox/MailInbox';
+import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 import { ConfigPage, useCfg } from '../config/ConfigPage';
 // 18 Nov (Jovial): the dashboards, round 1
@@ -220,6 +222,11 @@ export function Portal({
 
   // picking a section in the menu always lands on its first page
   const [navKey, setNavKey] = useState(0);
+  // Jovial, 2 Dec: a link to a commission line (#line/<ID>) opens Commission lines, which opens that line's window
+  const lineLink = useLineLink();
+  useEffect(() => {
+    if (lineLink) setSection('commlines');
+  }, [lineLink]);
   const go = (k: Section) => {
     setFly(null);
     setSection(k);
@@ -368,23 +375,25 @@ export function Portal({
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
     ) : section === 'applications' ? (
-      <Applications
-        apps={apps}
-        setApps={setApps}
-        desks={desks}
-        setDesks={setDesks}
-        students={studentsView}
-        setStudents={setStudents}
-        team={team}
-        me={acc.name}
-        agency={acc.agency}
-        start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
-        navKey={navKey}
-        scrollTop={scrollTop}
-        onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
-        nationality={country}
-        onFindCourses={() => go('courses')}
-      />
+      <MailboxContext.Provider value={mailbox}>
+        <Applications
+          apps={apps}
+          setApps={setApps}
+          desks={desks}
+          setDesks={setDesks}
+          students={studentsView}
+          setStudents={setStudents}
+          team={team}
+          me={acc.name}
+          agency={acc.agency}
+          start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
+          navKey={navKey}
+          scrollTop={scrollTop}
+          onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
+          nationality={country}
+          onFindCourses={() => go('courses')}
+        />
+      </MailboxContext.Provider>
     ) : section === 'courses' ? (
       <FindCourses
         s={search}
@@ -429,7 +438,7 @@ export function Portal({
     ) : CONFIG.includes(section as ConfigSection) ? (
       <ConfigPage section={section as ConfigSection} cfg={cfg} setCfg={setCfg} me={GSP_USER.name} say={say} courses={db.courses} />
     ) : (
-      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} />
+      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     );
 
   return (
