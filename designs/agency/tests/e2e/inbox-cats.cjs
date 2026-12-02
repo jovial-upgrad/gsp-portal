@@ -22,9 +22,11 @@ let pass=0; const fails=[]; const ok=(c,m)=>c?pass++:fails.push(m);
   await p.locator('.mbx__nudge').getByRole('button', { name: 'Link', exact: true }).click(); await wait(300);
   ok((await p.locator('.mbx__nudge .field__msg--error').count())===1, 'Link with nothing chosen says so');
   await p.locator('.mbx__nudge-row').first().locator('button').first().click(); await wait(300);
-  await p.locator('[role=listbox] [role=option]').first().click(); await wait(300);
+  // one or several applications (2 Dec): a multi-pick, closed with Done
+  await p.locator('.imp__panel .imp__opt').first().click(); await wait(200);
+  await p.locator('.imp__panel').getByRole('button', { name: 'Done' }).click(); await wait(300);
   await p.locator('.mbx__nudge').getByRole('button', { name: 'Link', exact: true }).click(); await wait(600);
-  ok((await p.locator('.mbx__nudge').count())===0 && (await p.locator('.mbx__app').count())===1, 'linking shows the application');
+  ok((await p.locator('.mbx__nudge').count())===0 && (await p.locator('.mbx__appchip').count())===1, 'linking shows the application');
   ok((await p.locator('.mbx__row').count())===n0-1, 'it leaves Not linked');
   await p.locator('.mbx__row').first().click(); await wait(500);
   await p.locator('.mbx__nudge-row').nth(1).locator('button').first().click(); await wait(300);

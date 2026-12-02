@@ -10,6 +10,10 @@ import { STAGES, courseOf, destOf, isOpen, ownerOf, stageOf, statusText, rankOf,
 import { RankTag } from '../../components/RankTag';
 import { OWNER_WORD, pendingFromGsp } from './owners';
 import { StageMeter } from './parts';
+import type { ColCtx } from '../../institution/applications/columns';
+
+import { EXPORT_COLUMNS, EXPORT_GROUPS, LIST_COLUMNS } from '../../institution/applications/exportColumns';
+import { ExportSheet } from '../../components/ExportSheet';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -65,6 +69,7 @@ export function AppList({
   const reduce = useReducedMotion();
   const stu = (a: Application) => students.find((s) => s.id === a.studentId);
   const counsellorOf = (a: Application) => team.find((m) => m.id === stu(a)?.counsellor);
+  const cx: ColCtx = { apps, student: stu, counsellor: (a) => counsellorOf(a)?.name ?? '' };
   const owners = { '': apps.length, you: 0, gsp: 0, uni: 0 } as Record<OwnerView, number>;
   for (const a of apps) {
     const o = ownerOf(a);
@@ -98,37 +103,8 @@ export function AppList({
   const [advOpen, setAdvOpen] = useState(advanced > 0);
   const badRange = !!(st.from && st.to && st.from > st.to);
 
-  // the table as it stands (its filters and order) as a CSV file, one row per application, the same columns
-  const exportCsv = () => {
-    const head = ['Application', 'Started', 'Student', 'Course', 'University', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Who has it', 'Status'];
-    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const lines = rows.map((a) => {
-      const c = courseOf(a);
-      const s = stu(a);
-      return [a.id, isoDay(a.created), s ? fullName(s) : '', c.name, c.uni.name, a.intake, destOf(a), counsellorOf(a)?.name ?? '', STAGES[stageOf(a)], OWNER_WORD[ownerOf(a)], statusText(a)]
-        .map(cell)
-        .join(',');
-    });
-    // a byte-order mark so Excel reads it as UTF-8; Windows line ends
-    const csv = '\uFEFF' + [head.map(cell).join(','), ...lines].join('\r\n');
-    const name = `applications-${isoDay(Date.now())}.csv`;
-    try {
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name;
-      link.style.display = 'none';
-      // in the page, so every browser follows it
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-      say(`Downloaded ${name}: ${rows.length} ${rows.length === 1 ? 'application' : 'applications'}.`);
-    } catch {
-      say('Downloads aren’t allowed here. Open the portal in your browser to download.');
-    }
-  };
-
+  // Jovial with Finance, 2 Dec: Download picks its columns (with a preview) instead of copying the screen's
+  const [exporting, setExporting] = useState(false);
   if (!apps.length) return <Empty hasStudents={students.length > 0} onAdd={onAdd} onFindCourses={onFindCourses} />;
 
   return (
@@ -139,7 +115,7 @@ export function AppList({
           <p className="stu__lead">Who has each application, and what’s pending on you.</p>
         </div>
         <div className="apps__acts">
-          <Button variant="secondary" iconLeft={<Icon name="download" size={16} />} onClick={exportCsv} disabled={!rows.length}>
+          <Button variant="secondary" iconLeft={<Icon name="download" size={16} />} onClick={() => setExporting(true)} disabled={!rows.length}>
             Download
           </Button>
           <Button iconLeft={<Icon name="plus" size={18} />} onClick={onAdd}>
@@ -147,6 +123,20 @@ export function AppList({
           </Button>
         </div>
       </header>
+
+      <ExportSheet
+        open={exporting}
+        onClose={() => setExporting(false)}
+        title="Download applications"
+        noun={['application', 'applications']}
+        rows={rows}
+        columns={EXPORT_COLUMNS.map((c) => ({ key: c.key, label: c.label, group: c.group, get: (a: Application) => c.get(a, cx) }))}
+        groups={EXPORT_GROUPS}
+        initial={[...LIST_COLUMNS.map((c) => c.key)]}
+        remember="gsp-app-export"
+        fileName={`applications-${isoDay(Date.now())}.csv`}
+        onDone={say}
+      />
 
       {/* who has them */}
       <div className="atiles" role="group" aria-label="Who has it">

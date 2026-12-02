@@ -15,7 +15,7 @@
 .mbx__n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary, #fff); font-size: var(--t-micro); font-weight: var(--fw-semi); }
 
 .mbx__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); }
-.mbx__group { display: grid; gap: 4px; min-width: 200px; }
+.mbx__group { display: grid; gap: 4px; min-width: 188px; }
 .mbx__k { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-semi); color: var(--text-2); }
 .mbx__search { display: inline-flex; align-items: center; gap: var(--sp-8); height: var(--h-input); min-width: 200px; padding: 0 var(--sp-12); border: 1px solid var(--line-input); border-radius: var(--r-ctl); background: var(--surface); color: var(--text-3); }
 .mbx__search:focus-within { border-color: var(--focus); box-shadow: var(--input-glow); }
@@ -217,3 +217,68 @@
   .mbx__nudge-row > .btn { width: 100%; }
 }
 .mbx__nudge-foot{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+
+/* what a mail is (Jovial with Finance, 2 Dec): its category and the applications it's linked to */
+.mbx__tag--topic { background: var(--neutral-bg); color: var(--text-2); }
+.mbx__tag--topic svg { color: var(--text-3); }
+.mbx__more { margin-left: 2px; opacity: 0.8; }
+.mbx__facts { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.mbx__fact { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16); }
+.mbx__fact + .mbx__fact { border-top: 1px solid var(--line); }
+.mbx__fact-k { font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-3); }
+.mbx__fact-v { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); min-width: 0; }
+.mbx__topic { width: min(240px, 100%); }
+.mbx__topic .control { min-height: 40px; height: 40px; }
+.mbx__fact-by { font-size: var(--t-caption); color: var(--text-3); }
+.mbx__pill { display: inline-flex; align-items: center; height: 26px; padding: 0 var(--sp-10, 10px); border-radius: var(--r-pill); background: var(--neutral-bg); color: var(--text); font-size: var(--t-caption); font-weight: var(--fw-semi); }
+.mbx__pill.is-none { color: var(--text-3); font-weight: var(--fw-medium); }
+.mbx__hint { display: inline-flex; align-items: center; gap: var(--sp-6); height: 32px; padding: 0 var(--sp-6) 0 var(--sp-10, 10px); border: 1px solid var(--ai-line); border-radius: var(--r-pill); background: var(--ai-bg); color: var(--text-2); font: inherit; font-size: var(--t-caption); cursor: pointer; transition: border-color var(--dur-2, 0.2s) var(--ease-out); }
+.mbx__hint:hover { border-color: var(--ai); }
+.mbx__hint:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mbx__hint strong { color: var(--text); font-weight: var(--fw-semi); }
+.mbx__hint-go { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--surface); color: var(--ai); font-weight: var(--fw-semi); }
+.mbx__apps { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
+.mbx__appchip { display: inline-flex; align-items: stretch; border: 1px solid var(--gsp-line); border-radius: var(--r-pill); background: var(--gsp-bg); overflow: hidden; }
+.mbx__appchip-open { display: inline-flex; align-items: center; gap: var(--sp-6); height: 32px; padding: 0 var(--sp-10, 10px); border: 0; background: none; color: var(--gsp); font: inherit; font-size: var(--t-caption); cursor: pointer; }
+span.mbx__appchip-open { cursor: default; }
+button.mbx__appchip-open:hover { background: color-mix(in srgb, var(--gsp) 8%, transparent); }
+.mbx__appchip-open:focus-visible, .mbx__appchip-x:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mbx__appchip-id { font-weight: var(--fw-semi); }
+.mbx__appchip-n { color: var(--text-2); }
+.mbx__appchip-x { display: inline-grid; place-items: center; width: 30px; border: 0; border-left: 1px solid var(--gsp-line); background: none; color: var(--text-3); cursor: pointer; }
+.mbx__appchip-x:hover { color: var(--bad); background: var(--bad-bg); }
+.mbx__linkmore { width: min(260px, 100%); }
+.mbx__linkmore .control { min-height: 36px; height: 36px; }
+@container app (max-width: 600px) {
+  .mbx__fact { grid-template-columns: 1fr; gap: var(--sp-6); }
+  .mbx__topic, .mbx__linkmore { width: 100%; }
+}
+
+/* an application's mail from GSP's shared inboxes (2 Dec) */
+.lmail { display: grid; gap: var(--sp-8); margin-bottom: var(--sp-16); }
+.lmail__head { display: flex; align-items: center; gap: var(--sp-8); }
+.lmail__t { margin: 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+.lmail__n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: var(--t-micro); font-weight: var(--fw-semi); }
+.lmail__list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.lmail__item + .lmail__item { border-top: 1px solid var(--line); }
+.lmail__row { display: flex; align-items: center; gap: var(--sp-12); width: 100%; padding: var(--sp-12) var(--sp-16); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lmail__row:hover { background: var(--surface-2); }
+.lmail__row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.lmail__main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.lmail__subj { font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmail__meta { font-size: var(--t-caption); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmail__tags { display: flex; align-items: center; gap: var(--sp-6); flex: none; color: var(--text-3); }
+.lmail__tags > svg { transition: transform var(--dur-2, 0.2s) var(--ease-out); }
+.lmail__item.is-open .lmail__tags > svg { transform: rotate(180deg); }
+.lmail__body { display: grid; gap: var(--sp-8); padding: 0 var(--sp-16) var(--sp-16); }
+.lmail__sum { margin: 0; padding-left: var(--sp-20); font-size: var(--t-label); color: var(--text-2); }
+.lmail__text { margin: 0; padding: var(--sp-12); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); white-space: pre-wrap; max-height: 240px; overflow: auto; }
+@container app (max-width: 600px) {
+  .lmail__row { flex-wrap: wrap; }
+  .lmail__tags { width: 100%; justify-content: flex-start; }
+  .lmail__tags > svg { margin-left: auto; }
+}
+
+/* 2 Dec: three dropdowns now; search takes what's left so the bar stays one line on a laptop */
+.mbx__filters > .mbx__search { flex: 1 1 160px; min-width: 160px; }
+.mbx__nudge .field__hint { margin: 0; font-size: var(--t-caption); color: var(--text-3); }

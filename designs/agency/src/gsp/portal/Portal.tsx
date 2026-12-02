@@ -28,6 +28,7 @@ import { returnedDocs, stillToReplace } from '../../screens/signup/docs';
 import { Home } from './Home';
 import { LaterSection, LockedSection } from './Sections';
 import { MailInbox } from '../../mailbox/MailInbox';
+import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 import { DocumentsSheet } from './DocumentsSheet';
 import { FindCourses } from '../courses/FindCourses';
@@ -394,23 +395,25 @@ export function Portal({
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
     ) : section === 'applications' ? (
-      <Applications
-        apps={apps}
-        setApps={setApps}
-        desks={desks}
-        setDesks={setDesks}
-        students={studentsView}
-        setStudents={setStudents}
-        team={team}
-        me={acc.name}
-        agency={acc.agency}
-        start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
-        navKey={navKey}
-        scrollTop={scrollTop}
-        onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
-        nationality={join?.form.country || 'India'}
-        onFindCourses={() => go('courses')}
-      />
+      <MailboxContext.Provider value={mailbox}>
+        <Applications
+          apps={apps}
+          setApps={setApps}
+          desks={desks}
+          setDesks={setDesks}
+          students={studentsView}
+          setStudents={setStudents}
+          team={team}
+          me={acc.name}
+          agency={acc.agency}
+          start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
+          navKey={navKey}
+          scrollTop={scrollTop}
+          onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
+          nationality={join?.form.country || 'India'}
+          onFindCourses={() => go('courses')}
+        />
+      </MailboxContext.Provider>
     ) : section === 'courses' ? (
       <FindCourses
         s={search}
