@@ -506,6 +506,17 @@ export type UniStatus = (typeof UNI_STATUSES)[number];
 export type RpStatus = (typeof RP_STATUSES)[number];
 export type TxStatus = UniStatus | RpStatus;
 export const STATUSES_OF: Record<Side, readonly TxStatus[]> = { uni: UNI_STATUSES, rp: RP_STATUSES };
+/**
+ * QA round 3 (S19): the statuses only a record can give a line: an invoice, a payment, a credit note, an RP's invoice or
+ * a payment to the RP. Change status never sets them: Raise invoice, Record payment, Credit note, Request invoice and
+ * Mark paid do. Not payable has its own action (Mark not payable, with a reason).
+ */
+export const RECORD_STATUSES: Record<Side, readonly TxStatus[]> = {
+  uni: ['Invoiced', 'Overdue', 'Part paid', 'Paid', 'Credited', 'Not payable'],
+  rp: ['Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'],
+};
+/** What Change status offers a line's side: every status no record has to stand behind. */
+export const handStatuses = (side: Side): TxStatus[] => STATUSES_OF[side].filter((x) => !RECORD_STATUSES[side].includes(x));
 
 /** The status groups (the Commission lines page's tabs, but Not counted, which shows under All). */
 export const GROUPS = [
@@ -533,6 +544,8 @@ export const quickOf = (side: Side, s: TxStatus): QuickKey | undefined => QUICK.
 export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string }[] = [...QUICK.map((g) => ({ key: g.key, label: g.label, rpLabel: g.rpLabel })), { key: 'all', label: 'All', rpLabel: 'All' }];
 /** Whether Finance has verified an application's lines (the Review filter on Commission lines, 2 Dec). */
 export const REVIEW_STATES = ['To review', 'Verified'] as const;
+/** QA round 3 (S3): the Review filter's choice that leaves it off. */
+export const REVIEW_ALL = 'Review: all';
 
 /** Which lines each Commission lines action takes (the PRD's Actions table). */
 export const ACTION_FROM = {
@@ -628,7 +641,7 @@ export type UniInvoice = { number: string; uni: string; date: string; txs: strin
  * line paid short, why (`short`, one of Settings' part-payment reasons). A line is Paid once what came in for it,
  * over all receipts, reaches its amount, or the rest is written off.
  */
-export type Receipt = { id: string; uni: string; txs: string[]; amount: number | null; paid: Record<string, number>; short: Record<string, string>; date: string; by: string; at: number; /** R202: the bank account it landed in, and what landed, in that account's currency. */ bank?: string; got?: { amount: number; currency: string } };
+export type Receipt = { id: string; uni: string; txs: string[]; amount: number | null; paid: Record<string, number>; short: Record<string, string>; date: string; by: string; at: number; /** R202: the bank account it landed in, and what landed, in that account's currency. */ bank?: string; got?: { amount: number; currency: string }; /** QA round 3 (B4): what came in for each line including GST, where the line has GST; `paid` is before GST. */ gross?: Record<string, number> };
 /** The rest of a line paid short, written off by Finance (the same person may do it): the line counts as Paid. */
 /** A note on an unpaid university invoice (18 Nov): the latest per invoice counts. */
 export type FollowUp = { invoice: string; expected: string; comment: string; escalate: boolean; by: string; at: number };
@@ -674,7 +687,7 @@ export type DebitNote = { id: string; number: string; rp: string; txs: string[];
 /** A line Finance marked Not payable by hand (17 Nov, the Finance demo): the university said so, say. Lifted by `lifted`. */
 export type NotPayable = { id: string; tx: string; reason: string; by: string; at: number; lifted?: { by: string; at: number } };
 /** `status`: Finance set the line's status by hand (1 Dec, Change status), honoured by the engine over the worked-out one. */
-export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number; status?: TxStatus | null };
+export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number; status?: TxStatus | null; /** QA round 3: set by Change amount or Credit note, whose difference is its own line (shown there, not as a change by hand). */ via?: 'Change amount' | 'Credit note' | 'Edit amount' | 'Correct amount' };
 /** Finance confirmed the student is still studying, so a study period after the first can be invoiced (Jovial, 10 Nov, D19). */
 export type Confirm = { app: string; period: number; by: string; at: number };
 /** A tier period Finance closed (Q68): the tier (university or group name) and its window, recounted at the period end. */

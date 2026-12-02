@@ -123,8 +123,9 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
       creditNote ? `Raise a credit note: ${money(was, cur)} → ${money(now, cur)}?` : `Post the difference: ${money(was, cur)} → ${money(now, cur)}?`,
       creditNote ? 'Raise credit note' : 'Change amount',
       <p>
-        Only the difference is posted; the invoiced lines don’t change.{ups.length ? ` ${ups.length} ${ups.length === 1 ? 'difference' : 'differences'} of more (${money(upSum, cur)}) go on invoice ${withPrefix(xero, commState().settings.invPrefix)}.` : ''}
-        {downs.length ? ` ${downs.length} ${downs.length === 1 ? 'difference' : 'differences'} of less (${money(downSum, cur)}) go on ${cn.join(', ')}.` : ''} Each is its own line, its reference the original’s plus /ADJ, and goes to Xero in the month’s export. The RP lines follow.
+        {creditNote ? `Credit note ${cn.join(', ')} takes ${money(-downSum, cur)} off ${txs.length === 1 ? txs[0].id : `${txs.length} lines`}${now <= 0.005 ? ', so nothing is owed on it any more' : ''}.` : 'Only the difference is posted; the invoiced lines don’t change.'}
+        {!creditNote && ups.length ? ` ${money(upSum, cur)} more goes on invoice ${withPrefix(xero, commState().settings.invPrefix)}.` : ''}
+        {!creditNote && downs.length ? ` ${money(-downSum, cur)} less goes on credit note ${cn.join(', ')}.` : ''} {creditNote ? 'It’s its own line' : 'Each difference is its own line'}, its reference the original’s plus /ADJ, and goes to Xero in the month’s export. The RP lines follow.
       </p>,
       () => {
         const out = changeAmounts(
@@ -133,8 +134,15 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
           by,
           ups.length ? withPrefix(xero, commState().settings.invPrefix) : undefined,
           extra,
+          creditNote ? 'Credit note' : 'Change amount',
         );
-        onDone([out.invoice ? `${out.up.length} ${out.up.length === 1 ? 'difference' : 'differences'} invoiced on ${out.invoice}` : '', out.credits.length ? `${out.down.length} credited on ${out.credits.join(', ')}` : ''].filter(Boolean).join('; ') + '. The original lines don’t change.');
+        const who = txs.length === 1 ? txs[0].id : `${txs.length} lines`;
+        // QA round 3 (P3): the toast says what happened in words, not counts
+        onDone(
+          creditNote
+            ? `Credit note ${out.credits.join(', ')} raised: ${money(-downSum, cur)} off ${who}${now <= 0.005 ? ', now Credited' : ''}.`
+            : `${who}: ${[out.invoice ? `${money(upSum, cur)} more invoiced on ${out.invoice}` : '', out.credits.length ? `${money(-downSum, cur)} less on credit note ${out.credits.join(', ')}` : ''].filter(Boolean).join('; ')}.`,
+        );
       },
     );
   };

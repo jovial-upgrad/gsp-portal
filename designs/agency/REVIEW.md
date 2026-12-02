@@ -562,6 +562,9 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 
 - [x] QA round 3, 2 Dec (fix-data): Defer reaches the RP and Finance when connected (One follows the deferral chain), the deferred original offers nothing live; other partners' applications on GSP's side (Recruitment partners counts); notice RPs by sales region; Finance and RP Ops see linked mail on an application; the Inbox's category suggestion; RP Earnings names the agency, dates and first year. R212. (2 Dec, branch fix-data)
 
+- [x] QA round 3, 2 Dec (Commission lines, the line window's actions, payments and credit notes): **Record payment includes GST** (B4); a line **credited to nothing reads Credited** and leaves Invoiced, the tiles and lists agree (B5); the **line window stays open** through its actions, with a toast (S1); **one amount action per state** and the application opens from the window's top (S4); **Change status** can't set Invoiced or Paid without their record (S19); the **table fits 1440** with Status in view, two short lines a cell (S2); **Review** is one choice and To review means past the visa stage (S3); no due date before a university line is invoiced (S20); no internal codes in the Raise invoice sheet or the working (S21); one button size in the window's footer (P2); toasts in words (P3); totals in one currency order (P7). REGRESSION R213. (2 Dec, branch fix-lines)
+  - Open question for Jovial: the 1 Dec columns Calculation ID and GST (AUD) are folded: the calculation ID is in the line's window and the CSV, GST sits under the amount. Keep it so?
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).

@@ -52,7 +52,7 @@ export function ShortPaymentSheet({ items, taken, onClose, onDone, ask }: { item
       center
       className="iform"
       title="Paid less: credit and re-invoice"
-      sub={`${uni} paid ${money(got, cur)} of ${money(was, cur)}, and no more is coming`}
+      sub={`${uni} paid ${money(got, cur)} of ${money(was, cur)}${items.some((x) => !!x.t.gst) ? ' (before GST; the new invoice adds GST again)' : ''}, and no more is coming`}
       footer={
         <div className="asf">
           <div className="asf__acts">

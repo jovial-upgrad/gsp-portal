@@ -110,7 +110,8 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…Send agreement turns on', await send.isEnabled());
     await send.click(); await wait(p, 500);
     const st = await sheet().innerText();
-    ok('Send the agreement: title, subtitle, fields and buttons', st.includes('Send the agreement') && st.includes('It goes to the RP to sign and upload. Accepting the signed copy approves the partner.') && st.includes('PDF, up to 20 MB') && st.includes('What the RP sees, like “v4 · Nov 2026”.') && st.includes('Empty: the day the signed copy is accepted.') && st.includes('For GSP: what changed in this version.') && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)));
+    // no subtext or hints (4 Nov)
+    ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && st.includes('PDF, up to 20 MB') && ['Agreement', 'Version', 'Effective from (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 300);
     ok('…empty: the file and the version are required', (await sheet().locator('.field__msg--error').count()) === 2);
     await p.setInputFiles('#ops-agr-file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); await wait(p, 200);
@@ -137,7 +138,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Horizon' }).click(); await wait(p, 700);
     await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
     const h = await main();
-    ok('Horizon: v2 active, v3 accepted and active from 1 Dec 2026', h.includes('Accepted (active)') && h.includes('Active from 1 Dec 2026') && h.includes('v3 · Nov 2026, active from 1 Dec 2026'));
+    ok('Horizon: v3 accepted, the active agreement since 1 Dec 2026; v2 before it', h.includes('Active agreement') && h.includes('v3 · Nov 2026, since 1 Dec 2026') && h.includes('v2 · Aug 2024') && h.includes('Accepted (active)'));
     ok('…columns Version, Status, Sent, Signed copy, Decision, Effective from', (await p.locator('.ops-agr thead th').allInnerTexts()).join('|') === 'Version|Status|Sent|Signed copy|Decision|Effective from');
     await ctx.close(); }
 
@@ -146,20 +147,19 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const main = () => p.locator('main').innerText();
     const sheet = () => p.locator('.sheet').last();
     await nav(p, 'Master Partners');
-    ok('Master Partners: title and lead', (await h1(p)) === 'Master Partners' && (await main()).includes('Aggregators that bring several RPs under them.'));
-    ok('…columns Master Partner, Country, Recruitment, RPs, Status', (await p.locator('table thead th').allInnerTexts()).join('|') === 'Master Partner|Country|Recruitment|RPs|Status', (await p.locator('table thead th').allInnerTexts()).join('|'));
-    const statuses = await p.$$eval('#omp-status option', (o) => o.map((x) => x.textContent));
-    ok('…statuses: All statuses, Active, Inactive', statuses.join('|') === 'All statuses|Active|Inactive');
+    // 4 Nov (later): no subtext; a Sales region filter and column; BDM for Recruitment; every filter picks several
+    ok('Master Partners: title, no lead', (await h1(p)) === 'Master Partners' && !(await main()).includes('Aggregators that bring several RPs under them.'));
+    ok('…columns Master Partner, Country, Sales region, BDM, RPs, Status', (await p.locator('table thead th').allInnerTexts()).join('|') === 'Master Partner|Country|Sales region|BDM|RPs|Status', (await p.locator('table thead th').allInnerTexts()).join('|'));
+    ok('…filters: status, country and sales region, each picking several', ['#omp-status', '#omp-country', '#omp-region'].every(async (id) => (await p.locator(id).count()) === 1));
     await p.fill('#omp-q', 'MP-1002'); await wait(p, 300);
-    ok('…search by code', (await p.locator('table tbody tr').count()) === 1 && (await p.locator('#omp-count').innerText()).includes('1 of 2'));
-    await p.fill('#omp-q', '');
+    ok('…search by code', (await p.locator('table tbody tr').count()) === 1 && (await p.locator('table tbody tr').innerText()).includes('MP-1002'));
+    await p.fill('#omp-q', ''); await wait(p, 300);
     await p.getByRole('button', { name: 'New Master Partner' }).click(); await wait(p, 500);
-    ok('New Master Partner: “Its code (MP-…) and sales region are set by the system.”', (await sheet().innerText()).includes('Its code (MP-…) and sales region are set by the system.'));
+    ok('New Master Partner: no subtext', !(await sheet().innerText()).includes('set by the system'));
     await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 300);
-    ok('…empty: eight errors', (await sheet().locator('.field__msg--error').count()) === 8, String(await sheet().locator('.field__msg--error').count()));
+    ok('…empty: seven errors (City optional)', (await sheet().locator('.field__msg--error').count()) === 7, String(await sheet().locator('.field__msg--error').count()));
     await p.fill('#mp-name', 'Dhaka Education Hub');
-    await p.fill('#mp-country', 'Bangladesh'); await wait(p, 300); await p.keyboard.press('Enter'); await wait(p, 200);
-    await p.fill('#mp-city', 'Dhaka');
+    await p.locator('#mp-country').click(); await wait(p, 300); await p.locator('.imp__opt', { hasText: /^\s*Bangladesh\s*$/ }).first().click(); await p.locator('.imp__acts .btn--secondary').click(); await wait(p, 300);
     await p.fill('#mp-cname', 'Rafiq Hasan'); await p.fill('#mp-email', 'rafiq@dhakaedu.com.bd');
     await p.fill('#mp-phone', '1711 555 210').catch(async () => p.locator('.phone input').last().fill('1711 555 210'));
     await p.fill('#mp-cemail', 'accounts@dhakaedu.com.bd'); await wait(p, 200);
@@ -167,15 +167,16 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…Recruitment fills in from Recruitment assignment once the location is in', !!rec, rec);
     await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 700);
     ok('…saved: its page opens as MP-1003, Active', (await p.locator('.irhead').innerText()).includes('MP-1003') && (await p.locator('.irhead').innerText()).includes('Active'));
-    ok('…Overview: Details note and System information', (await main()).includes('RP Ops onboards a Master Partner in person, outside the portal.') && (await main()).includes('System information') && (await main()).includes('Created by'));
-    ok('…tabs Overview, RPs, Documents, Commission, Change log', (await p.getByRole('tab').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim()).join('|') === 'Overview|RPs|Documents|Commission|Change log');
-    // Edit
+    ok('…Overview: Details and System information', (await main()).includes('Details') && (await main()).includes('System information') && (await main()).includes('Created by'));
+    // 13 Nov (Jovial): no commission for RP Ops, not even to look at; 2 Dec: a Users tab (the MP's own login); Activity is Logs
+    ok('…tabs Overview, RPs, Users, Documents, Logs', (await p.getByRole('tab').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim()).join('|') === 'Overview|RPs|Users|Documents|Logs', (await p.getByRole('tab').allInnerTexts()).join('|'));
+    // Edit (no notes since 4 Nov)
     await p.getByRole('button', { name: /Edit the details/ }).click(); await wait(p, 500);
-    await p.fill('#mp-notes', 'Met at the Dhaka fair.'); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);
-    ok('Edit: the notes show', (await main()).includes('Met at the Dhaka fair.'));
+    await p.fill('#mp-cname', 'Rafiq Hasan Chowdhury'); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);
+    ok('Edit: the new contact shows', (await main()).includes('Rafiq Hasan Chowdhury'));
     // RPs: Link an RP
     await p.getByRole('tab', { name: /RPs/ }).click(); await wait(p, 400);
-    ok('RPs: note and empty line', (await main()).includes('An RP links to at most one Master Partner.') && (await main()).includes('No RPs linked yet.'));
+    ok('RPs: the empty line, no note', !(await main()).includes('An RP links to at most one Master Partner.') && (await main()).includes('No RPs linked yet.'));
     await p.getByRole('button', { name: 'Link an RP' }).click(); await wait(p, 500);
     ok('Link an RP: Link is off until an RP is picked', await sheet().getByRole('button', { name: 'Link' }).isDisabled());
     await p.fill('#mp-link', 'AG-1043'); await wait(p, 300); await p.keyboard.press('Enter'); await wait(p, 300);
@@ -192,21 +193,16 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('Unlink: back to no RPs', (await main()).includes('No RPs linked yet.'));
     // Documents: Upload a document
     await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 400);
-    ok('Documents: “Uploaded by RP Ops. No checking, verification or agreement signing.”', (await main()).includes('Uploaded by RP Ops. No checking, verification or agreement signing.') && (await main()).includes('No documents yet.'));
+    ok('Documents: the empty line, no note', !(await main()).includes('Uploaded by RP Ops. No checking') && (await main()).includes('No documents yet.'));
     await p.getByRole('button', { name: 'Upload a document' }).click(); await wait(p, 500);
     await p.setInputFiles('#mp-doc-file', { name: 'Trade-licence.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(4096) }); await wait(p, 200);
     ok('…the name fills in from the file', (await p.inputValue('#mp-doc-name')) === 'Trade licence');
     await sheet().getByRole('button', { name: 'Upload' }).click(); await wait(p, 600);
     ok('…uploaded, by Rohan Desai', (await main()).includes('Trade licence') && (await main()).includes('Uploaded by Rohan Desai'));
-    // Commission
-    await p.getByRole('tab', { name: /Commission/ }).click(); await wait(p, 400);
-    await p.getByRole('button', { name: /Edit the commission terms/ }).click(); await wait(p, 400);
-    await p.fill('#mp-share', '75'); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);
-    ok('Commission: 75%', (await main()).includes('75%'));
-    // Change log
-    await p.getByRole('tab', { name: /Change log/ }).click(); await wait(p, 400);
+    // Logs
+    await p.getByRole('tab', { name: /Logs/ }).click(); await wait(p, 400);
     const log = await p.locator('.aact__text').allInnerTexts();
-    ok('Change log: every change, newest first, ending with “Added as MP-1003”', log[0].startsWith('Share of GSP’s commission set to 75%') && log.includes('Uploaded Trade licence') && log.includes('Linked EduVista Consultants (AG-1043)') && log.includes('Unlinked EduVista Consultants (AG-1043)') && log.includes('Edited the details') && log[log.length - 1] === 'Added as MP-1003', log.join(' | '));
+    ok('Logs: every change, newest first, ending with “Added as MP-1003”', log[0] === 'Uploaded Trade licence' && log.includes('Uploaded Trade licence') && log.includes('Linked EduVista Consultants (AG-1043)') && log.includes('Unlinked EduVista Consultants (AG-1043)') && log.includes('Edited the details') && log[log.length - 1] === 'Added as MP-1003', log.join(' | '));
     // Set inactive
     await p.getByRole('button', { name: 'Set inactive' }).click(); await wait(p, 400);
     await p.locator('.confirm').getByRole('button', { name: 'Set inactive' }).click(); await wait(p, 500);

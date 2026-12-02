@@ -7,7 +7,7 @@
  */
 import { idText, lineKey } from './engine';
 import { ADDS, HIGHER, SEPARATE } from './model';
-import type { Addl, Agreement, MpTerms, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms } from './model';
+import type { Addl, Agreement, MpTerms, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms, XeroExport } from './model';
 
 const at = (iso: string, time = '10:30') => new Date(`${iso}T${time}`).getTime();
 const by = (who: string, iso: string): Stamp => ({ by: who, at: at(iso) });
@@ -555,6 +555,28 @@ export const sampleOverrides = (): Override[] => [
   { id: 'ov-1', tx: r('GSP-23490', 'p1'), amount: null, due: null, hold: true, reason: 'Waiting for Himalayan Study Centre’s payment details by email before paying.', by: RHYTHM, at: at('2026-10-02') },
 ];
 
+/**
+ * QA round 3: the monthly Exports for Xero Finance has already done, as records. Each month up to November 2026 went
+ * out at its end: the invoices dated in it and the RP invoices approved in it. So the seeded invoices are exported
+ * (changed only by Change amount or a credit note), and what's invoiced from December on can still be edited in place.
+ */
+export const sampleExports = (invoices: UniInvoice[], rpInvoices: RpInvoice[], upTo = '2026-11'): XeroExport[] => {
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const months = [...new Set([...invoices.map((i) => i.date.slice(0, 7)), ...rpInvoices.filter((i) => i.state === 'Accepted' && i.decided).map((i) => iso(i.decided!.at).slice(0, 7))])].filter((m) => m <= upTo).sort();
+  return months.map((m, i) => {
+    const [y, mo] = m.split('-').map(Number);
+    const next = `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, '0')}-01`;
+    return {
+      id: `xe-${i + 1}`,
+      month: m,
+      sales: invoices.filter((x) => x.date.startsWith(m)).flatMap((x) => x.txs),
+      bills: rpInvoices.filter((x) => x.state === 'Accepted' && x.decided && iso(x.decided.at).startsWith(m)).flatMap((x) => x.txs),
+      by: LAV,
+      at: at(next, '09:15'),
+    };
+  });
+};
+
 /** Everything seeded, as the store starts. Logs start empty: every Setup log line is written by an action. */
 /**
  * Master partner terms (Jovial, 2 Dec), as records: Himalaya Partner Network takes all commission on its RPs' students
@@ -590,6 +612,7 @@ export const sampleComm = (): CommState => {
   rpPayments,
   writeOffs: [],
   clawbacks: [],
+  exports: sampleExports(invoices, rpInvoices),
   // R156 (Lav, 18 Nov): Finance chased Waikato's overdue invoice and escalated it (T95 to the lead of Commissions: IP lines)
   reviews: [],
   followUps: [{ invoice: 'GSP-WAIK-2026-001', expected: '2026-12-15', comment: 'Waikato finance says the payment run is on 15 Dec; escalating as it is past 60 days.', escalate: true, by: JOANA, at: at('2026-11-25') }],

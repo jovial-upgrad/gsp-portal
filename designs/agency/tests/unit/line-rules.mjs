@@ -167,6 +167,79 @@ try {
     } else ok('A11 a university with an earlier terms version to test', false, 'none in the seed');
   }
 
+  /* ---------- QA round 3: payments including GST (B4), a line credited to nothing (B5), Change status (S19) ---------- */
+  {
+    const L = await vite.ssrLoadModule('/src/finance/commission/lines.ts');
+    const M = await vite.ssrLoadModule('/src/finance/commission/model.ts');
+    // the seeded invoices went out in the monthly Exports for Xero, so they change only by Change amount or Credit note
+    const s0 = store.commState();
+    ok('QA r3: every seeded invoice line is exported', s0.invoices.every((i) => i.txs.every((x) => store.exportedTx(s0, x))) && (s0.exports ?? []).length > 0);
+    // AUD lines with GST, invoiced and nothing in yet: raise invoices on ready ones if the seed hasn't enough
+    const gstLines = () => { const r = run().res; return r.txs.filter((x) => x.side === 'uni' && x.currency === 'AUD' && x.gst > 0 && x.invoice && ['Invoiced', 'Overdue'].includes(x.status) && !x.received && !x.adjusts && !x.reverses && !x.credited && x.amount > 100 && !r.txs.some((y) => y.adjusts === x.id)); };
+    let pool = gstLines();
+    if (pool.length < 4) {
+      run().res.txs.filter((x) => x.side === 'uni' && x.currency === 'AUD' && x.gst > 0 && x.status === 'Ready to invoice' && !x.invoice && !x.adjusts && x.amount > 100).slice(0, 4).forEach((x, i) => store.raiseInvoice(x.uni, [x.id], 'Tester', `GSTT-${i + 1}`));
+      pool = gstLines();
+    }
+    ok('QA r3: four AUD lines with GST to test on', pool.length >= 4, String(pool.length));
+    const [g1, g2, g3, g4] = pool;
+    const { extra } = run();
+    if (g1) {
+      const total = M.roundMoney(g1.amount + g1.gst, 'AUD');
+      ok('B4 what’s owed includes GST: the line’s total', Math.abs(g1.owedGross - total) < 0.005 && Math.abs(g1.owed - g1.amount) < 0.005, `${g1.owed} / ${g1.owedGross} of ${g1.amount} + ${g1.gst}`);
+      ok('B4 the full payment including GST is the line, before GST', Math.abs(L.netOf(g1, total) - g1.amount) < 0.005, String(L.netOf(g1, total)));
+      store.recordPayment(g1.uni, [g1.id], total, 'AUD', '2026-12-01', 'Tester', { [g1.id]: L.netOf(g1, total) }, {}, undefined, { [g1.id]: total });
+      const p1 = run().res.byId.get(g1.id);
+      ok('B4 a payment of the total including GST makes the line Paid', p1?.status === 'Paid' && Math.abs(p1.receivedGross - total) < 0.005 && p1.owedGross === 0, `${p1?.status} ${p1?.receivedGross} ${p1?.owedGross}`);
+    }
+    if (g2) {
+      const total = M.roundMoney(g2.amount + g2.gst, 'AUD');
+      const half = M.roundMoney(total / 2, 'AUD');
+      store.recordPayment(g2.uni, [g2.id], half, 'AUD', '2026-12-01', 'Tester', { [g2.id]: L.netOf(g2, half) }, { [g2.id]: 'Instalment' }, undefined, { [g2.id]: half });
+      const p2 = run().res.byId.get(g2.id);
+      ok('B4 half the total including GST: Part paid, the rest owed including GST', p2?.status === 'Part paid' && Math.abs(p2.owedGross - (total - half)) < 0.02 && Math.abs(p2.received - g2.amount / 2) < 0.02, `${p2?.status} owed ${p2?.owedGross} of ${total}, received ${p2?.received}`);
+      // and the rest, as owed, settles it
+      const rest = p2.owedGross;
+      store.recordPayment(g2.uni, [g2.id], rest, 'AUD', '2026-12-02', 'Tester', { [g2.id]: L.netOf(p2, rest) }, {}, undefined, { [g2.id]: rest });
+      const p2b = run().res.byId.get(g2.id);
+      ok('B4 the rest including GST makes it Paid', p2b?.status === 'Paid' && p2b.owedGross === 0, `${p2b?.status} ${p2b?.owedGross}`);
+    }
+    if (g3) {
+      // B5: exported, then credited down to nothing
+      store.recordExport('2026-12', [g3.id], [], 'Tester');
+      const out = store.changeAmounts([{ tx: g3.id, invoice: g3.invoice, uni: g3.uni, amount: 0 }], 'Student withdrew before census', 'Tester', undefined, extra, 'Credit note');
+      const r = run().res;
+      const o = r.byId.get(g3.id);
+      const cn = r.txs.filter((x) => x.adjusts === g3.id);
+      ok('B5 a line credited to nothing is Credited, not Invoiced', o?.status === 'Credited' && o.owed === 0 && o.owedGross === 0 && /Credited in full on CN-/.test(o.nopayWhy ?? ''), `${o?.status} ${o?.owed} ${o?.nopayWhy}`);
+      ok('B5 its credit-note line is Credited with it', cn.length === 1 && cn[0].status === 'Credited' && cn[0].invoice === out.credits[0], cn.map((x) => `${x.status} ${x.invoice}`).join());
+      const inv = r.txs.filter((x) => x.side === 'uni' && M.ACTION_FROM.record.filter((st) => !M.CHASE.includes(st)).includes(x.status));
+      ok('B5 neither is in Invoiced, not paid yet any more', !inv.some((x) => x.id === g3.id || x.adjusts === g3.id));
+      const rpOf = r.txs.filter((x) => x.side === 'rp' && (x.matches === g3.id || cn.some((c) => c.id === x.matches)));
+      ok('B5 the RP’s share of it isn’t owed either', rpOf.length > 0 && rpOf.every((x) => x.status === 'Not payable'), rpOf.map((x) => `${x.id} ${x.status}`).join());
+      ok('B5 the credit is its own line, not a change by hand', store.commState().overrides.filter((x) => x.tx === g3.id).every((x) => x.via === 'Credit note'));
+    }
+    if (g4) {
+      // B4 with B5: credited part of the way, then paid what's left including GST
+      store.recordExport('2026-12', [g4.id], [], 'Tester');
+      const down = M.roundMoney(g4.amount * 0.6, 'AUD');
+      store.changeAmounts([{ tx: g4.id, invoice: g4.invoice, uni: g4.uni, amount: down }], 'Lower fee', 'Tester', undefined, extra, 'Credit note');
+      const o = run().res.byId.get(g4.id);
+      const want = M.roundMoney(down * (1 + g4.gst / g4.amount), 'AUD');
+      ok('B5 a part credit: what’s owed is the line less the credit, including GST', ['Invoiced', 'Overdue'].includes(o?.status) && Math.abs(o.owed - down) < 0.01 && Math.abs(o.owedGross - want) < 0.02, `${o?.status} ${o?.owed} ${o?.owedGross} want ${down} / ${want}`);
+      store.recordPayment(g4.uni, [g4.id], o.owedGross, 'AUD', '2026-12-02', 'Tester', { [g4.id]: L.netOf(o, o.owedGross) }, {}, undefined, { [g4.id]: o.owedGross });
+      const r = run().res;
+      if (process.env.DBG) console.log(r.txs.filter((x) => x.adjusts === g4.id).map((x) => [x.id, x.amount, x.invoice, x.status, x.what]));
+      ok('B5 paying what’s left makes the line and its credit note Paid', r.byId.get(g4.id)?.status === 'Paid' && r.txs.filter((x) => x.adjusts === g4.id).every((x) => x.status === 'Paid'), `${r.byId.get(g4.id)?.status} ${r.txs.filter((x) => x.adjusts === g4.id).map((x) => x.status)}`);
+    }
+    // S19: Change status never sets a status a record has to stand behind
+    const st = run().res.txs.find((x) => x.side === 'uni' && x.status === 'Ready to invoice' && !x.invoice);
+    ok('S19 Change status offers no Invoiced, Overdue, Part paid, Paid or Credited', !M.handStatuses('uni').some((x) => ['Invoiced', 'Overdue', 'Part paid', 'Paid', 'Credited'].includes(x)) && !M.handStatuses('rp').some((x) => ['Paid', 'Approved', 'Invoice requested'].includes(x)), M.handStatuses('uni').join());
+    if (st) {
+      ok('S19 setting Paid by hand is refused', store.setLineStatus(st.id, 'Paid', st.status, 'Test', 'Tester') === false && run().res.byId.get(st.id)?.status !== 'Paid');
+    }
+  }
+
   /* ---------- E39: credit notes end to end ---------- */
   {
     // invoice the lines ready to invoice first, so there are enough invoiced lines to work on

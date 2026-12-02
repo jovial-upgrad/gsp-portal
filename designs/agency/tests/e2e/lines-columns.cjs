@@ -17,10 +17,22 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     else await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click();
     await wait(1000);
     await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(800);
-    const heads = await p.locator('main table thead th').allInnerTexts();
-    ok(['Course', 'Transaction date', 'GST (AUD)', 'Total incl. GST', 'Calculation ID'].every((h) => heads.some((x) => x.trim() === h)), `${width}px columns: ${heads.map((h) => h.trim()).filter(Boolean).join(', ')}`);
+    // QA round 3 (S2): one column per thing, two short lines a cell; course under the university, the invoice's date
+    // under its number, GST under the amount; the calculation ID in the line's window and the CSV
+    const heads = (await p.locator('main table thead th').evaluateAll((hs) => hs.map((h) => [...h.childNodes].filter((n) => !(n.classList && (n.classList.contains('vh') || n.querySelector?.('.vh')))).map((n) => n.textContent).join('').trim()))).filter(Boolean);
+    ok(heads.join('|') === 'Line|Student|University and course|Invoice|Due|Amount|Total incl. GST|Status', `${width}px columns: ${heads.join(', ')}`);
     const body = await p.locator('main tbody').innerText();
-    ok(/C-[0-9A-Z]{7}/.test(body), `${width}px a calculation ID shows`);
+    ok(/GST \d/.test(body) && /GSP-\d+/.test(body), `${width}px GST and the application show in their cells`);
+    if (width === 1440) {
+      const fit = await p.evaluate(() => {
+        const w = document.querySelector('main .stab-wrap'); const t = w.querySelector('table');
+        const st = [...t.querySelectorAll('thead th')].find((h) => h.textContent.trim() === 'Status').getBoundingClientRect();
+        const rows = [...t.querySelectorAll('tbody tr')].map((r) => r.getBoundingClientRect().height);
+        return { over: t.scrollWidth - w.clientWidth, status: st.right <= w.getBoundingClientRect().right + 1, tallest: Math.max(...rows), avg: rows.reduce((a, b) => a + b, 0) / rows.length };
+      });
+      ok(fit.over <= 1 && fit.status, `1440px: the table fits its card with Status in view (${fit.over}px over)`);
+      ok(fit.tallest <= 80, `1440px: rows are two short lines (tallest ${Math.round(fit.tallest)}px, average ${Math.round(fit.avg)}px)`);
+    }
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(over <= 1, `${width}px nothing wider than the page (${over}px)`);
     if (width === 1440) {
@@ -43,7 +55,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width === 1440) {
       // RP lines: the application opens from the line, like on university lines
       await p.locator('main [role=tab], main button', { hasText: /^RPs/ }).first().click(); await wait(800);
-      const links = p.locator('main tbody tr td:nth-child(4) button.btn--link');
+      const links = p.locator('main tbody tr td:nth-child(3) button.btn--link');
       const rowsN = await p.locator('main tbody tr').count();
       ok(rowsN > 0 && (await links.count()) === rowsN, `RP lines: every application is a link (${await links.count()} of ${rowsN})`);
       await links.first().click(); await wait(1200);

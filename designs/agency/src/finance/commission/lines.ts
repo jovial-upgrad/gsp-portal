@@ -4,7 +4,7 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { LINE_TABS, SIDES, quickOf, type CommState, type QuickKey, type Side } from './model';
+import { LINE_TABS, SIDES, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
@@ -25,13 +25,17 @@ export type LineView = {
   promos?: string[];
   /** Jovial, 2 Dec: only lines paid to these master partners. */
   mps?: string[];
-  /** Jovial, 2 Dec: only lines whose application Finance has verified, or not (REVIEW_STATES). */
+  /**
+   * Jovial, 2 Dec: only lines whose application Finance has verified, or not (REVIEW_STATES). QA round 3 (S3): one
+   * choice; To review means past the visa stage (Settings' fee gate) and not verified yet, so a line not ready to
+   * review is in neither.
+   */
   review?: string[];
 };
 export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [], regions: [], types: [], statuses: [], from: '', to: '', q: '' });
 
 /** The lines a view shows, soonest due first. */
-export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', verified: (app: string) => boolean = () => false): Tx[] {
+export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', reviewOf: (app: string) => string = () => ''): Tx[] {
   const q = v.q.trim().toLowerCase();
   return txs
     .filter((t) => t.side === v.side)
@@ -46,7 +50,7 @@ export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string
     .filter((t) => !v.applied?.length || v.applied.includes(appliedOf(t)))
     .filter((t) => !v.promos?.length || v.promos.includes(t.promo ?? ''))
     .filter((t) => !v.mps?.length || v.mps.includes(t.mp ?? ''))
-    .filter((t) => !v.review?.length || v.review.includes(verified(t.app) ? 'Verified' : 'To review'))
+    .filter((t) => !v.review?.length || v.review.includes(reviewOf(t.app)))
     .filter((t) => (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to))
     .filter((t) => !q || [t.student, t.app, t.id, invoiceNo(t), t.calc ?? ''].some((x) => x.toLowerCase().includes(q)))
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
@@ -98,3 +102,10 @@ export function csvRows(txs: Tx[], s?: Pick<CommState, 'invoices' | 'rpInvoices'
     ...txs.map((t) => [t.id, t.calc ?? '', t.type, SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', workingOf(t)]),
   ];
 }
+
+/** QA round 3 (B4): what's still owed on a line, before GST and including it (the engine works both out). */
+export const owedNet = (t: Tx) => t.owed ?? roundMoney(t.amount - (t.received ?? 0), t.currency);
+export const owedGross = (t: Tx) => (t.gst ? t.owedGross ?? roundMoney(owedNet(t) + (t.gst * owedNet(t)) / (t.amount || 1), t.currency) : owedNet(t));
+/** What came in for a line, before GST: all of what's owed when it's paid in full, else its share at the line's GST rate. */
+export const netOf = (t: Tx, gross: number) => (!t.gst ? gross : Math.abs(gross - owedGross(t)) < 0.005 ? owedNet(t) : roundMoney((gross * t.amount) / (t.amount + t.gst), t.currency));
+

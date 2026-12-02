@@ -26,7 +26,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const allLines = async (p) => { await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(800); };
   const rowOf = (p, status) => p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: new RegExp(`^${status}$`) }) });
   const idOf = async (r) => (await r.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
-  const menuOf = async (p, row) => { await row.locator('button[aria-label^="More for"]').click(); await wait(300); };
+  // a short row can sit under the phone's bottom bar: bring it to the middle first
+  const menuOf = async (p, row) => { const b = row.locator('button[aria-label^="More for"]'); await b.evaluate((e) => { e.scrollIntoView({ block: 'center', inline: 'center' }); e.click(); }); await wait(400); };
   const sheetFits = async (p) => p.evaluate(() => { const d = document.querySelector('[role=dialog]'); if (!d) return false; const r = d.getBoundingClientRect(); return r.right <= window.innerWidth + 1 && r.left >= -1 && document.documentElement.scrollWidth <= window.innerWidth + 1; });
 
   for (const width of [1440, 390]) {
@@ -70,8 +71,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
 
     // E38: Edit amount on that invoiced line (nothing exported yet)
     await menuOf(p, p.locator('main tbody tr').filter({ hasText: eid }).first());
-    const edit = p.getByRole('menuitem', { name: 'Edit amount (not exported yet)' });
+    const edit = p.getByRole('menuitem', { name: 'Edit amount', exact: true });
     ok(await edit.count() === 1, `${width}px E38: an invoiced line not exported offers Edit amount`);
+    // QA round 3 (S4): and only that way to change its amount
+    const others = await p.getByRole('menuitem').allInnerTexts();
+    ok(!others.some((x) => /^(Override|Change amount|Credit note|Change status)$/.test(x.trim())) && others.some((x) => x.trim() === 'Due date or hold'), `${width}px S4: no Override, Change amount, Credit note or Change status beside it (${others.map((x) => x.trim()).join(', ')})`);
     await edit.first().click(); await wait(600);
     const etext = await p.getByRole('dialog').innerText();
     ok(/not exported to Xero yet/.test(etext) && /Change amount or Credit note/.test(etext), `${width}px E38: the sheet says when it can be edited, and what after`);
@@ -109,6 +113,66 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         ok(!(await p.getByRole('dialog').count()), `${width}px A11: saved and closed`);
       } else await p.keyboard.press('Escape');
     } else ok(false, `${width}px A11: a line of ${uni} to try`);
+
+    // QA round 3 (B4, S1): Record payment from the line's window takes what the university paid, GST included, and the
+    // window stays open with the line Paid
+    const winAct = async (item) => { await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300); const m = p.getByRole('menuitem', { name: item, exact: true }); if (!(await m.count())) { await p.keyboard.press('Escape'); return false; } await m.first().click(); await wait(700); return true; };
+    const closeAll = async () => { for (let i = 0; i < 3 && (await p.getByRole('dialog').count()); i++) { await p.locator('.sheet__close').last().click(); await wait(500); } };
+    await closeAll();
+    await p.fill('#clines-q', ''); await wait(300);
+    await p.evaluate(() => [...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Clear filters')?.click()); await wait(600);
+    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
+    const gRow = p.locator('main tbody tr').filter({ hasText: /GST \d/ }).filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) }).first();
+    if (await gRow.count()) {
+      const gid = await idOf(gRow);
+      const total = (await gRow.locator('td').nth(7).innerText()).trim();
+      await gRow.getByRole('button', { name: `Open ${gid}` }).evaluate((e) => e.scrollIntoView({ block: 'center' })); await gRow.getByRole('button', { name: `Open ${gid}` }).click(); await wait(800);
+      ok(await winAct('Record payment'), `${width}px B4: ${gid}’s window offers Record payment`);
+      const owed = await p.inputValue(`#cpay-${gid}`);
+      const ptext = await p.getByRole('dialog').last().innerText();
+      ok(owed && total.replace(/[^\d.]/g, '') === Number(owed.replace(/,/g, '')).toFixed(2) && /including GST/.test(ptext), `${width}px B4: what’s owed is the total including GST (${owed}, table ${total})`);
+      const opts = await p.locator('#cpay-bank option').allInnerTexts();
+      const bankOpt = opts.find((o) => /AUD\)/.test(o)) || opts.find((o) => /\(\d{6}, /.test(o));
+      if (bankOpt) await p.selectOption('#cpay-bank', { label: bankOpt });
+      if (!(await p.inputValue('#cpay-got'))) await p.fill('#cpay-got', owed);
+      if (SHOT) await p.screenshot({ path: `${SHOT}-payment-gst-${width}.png` });
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Record payment' }).last().click(); await wait(500);
+      ok(!/More than the/.test(await p.getByRole('dialog').last().innerText()), `${width}px B4: the total including GST is accepted`);
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click(); await wait(1200);
+      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B4, S1: the window stays open and shows ${gid} Paid`);
+      ok(/recorded into/.test(await p.locator('body').innerText()), `${width}px S1: a toast confirms it`);
+      await closeAll();
+    } else ok(false, `${width}px B4: an invoiced AUD line with GST to pay`);
+
+    // QA round 3 (B5, S1): an exported line credited in full reads Credited, in place
+    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
+    let cid = '';
+    for (const r of await p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Overdue$/ }) }).all()) {
+      const id = await idOf(r);
+      await menuOf(p, r);
+      const has = (await p.getByRole('menuitem', { name: 'Credit note', exact: true }).count()) > 0;
+      await p.keyboard.press('Escape'); await wait(200);
+      if (has) { cid = id; break; }
+    }
+    if (cid) {
+      const ob = p.locator('main tbody tr').filter({ hasText: cid }).first().getByRole('button', { name: `Open ${cid}` }); await ob.evaluate((e) => e.scrollIntoView({ block: 'center' })); await ob.click(); await wait(800);
+      // S1: Cancel on an action's sheet goes back to the window
+      await winAct('Credit note');
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Cancel' }).click(); await wait(600);
+      ok((await p.locator('.lw').count()) === 1, `${width}px S1: Cancel returns to ${cid}’s window`);
+      await winAct('Credit note');
+      await p.fill('#ccn-why', 'The student withdrew before the census date');
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Raise credit note' }).click(); await wait(500);
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1500);
+      ok((await p.locator('.lw').count()) === 1 && /^Credited$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B5, S1: credited in full, the window stays open and reads Credited`);
+      ok(/Credited in full on CN-/.test(await p.locator('.lw-hero').innerText()), `${width}px B5: it says which credit note`);
+      await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300);
+      const acts = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
+      await p.keyboard.press('Escape'); await wait(200);
+      ok(!acts.includes('Record payment') && !acts.includes('Credit note'), `${width}px B5: nothing left to pay or credit (${acts.join(', ')})`);
+      if (SHOT) await p.screenshot({ path: `${SHOT}-credited-${width}.png` });
+      await closeAll();
+    } else ok(false, `${width}px B5: an exported Overdue line to credit`);
 
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();

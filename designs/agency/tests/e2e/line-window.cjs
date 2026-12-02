@@ -47,14 +47,29 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       // Mark verified in the window, then Verified as a filter on All lines
       await p.getByRole('dialog').getByRole('button', { name: 'Mark verified' }).click(); await wait(500);
       ok(/Verified by/.test(await p.locator('.lw-foot').innerText()), 'Mark verified sticks in the window');
+      // QA round 3 (P2, S4): one button size in the footer; the application opens from the top, not from Actions
+      const sizes = await p.locator('.lw-foot button').evaluateAll((bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().height)))]);
+      ok(sizes.length === 1, `the footer’s buttons are one size (${sizes.join(', ')}px)`);
+      await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300);
+      const acts = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
+      await p.keyboard.press('Escape'); await wait(200);
+      ok(!acts.includes('Open application') && !acts.includes('History') && !acts.includes('Open'), `Actions leaves out what the window shows (${acts.join(', ')})`);
+      ok((await p.locator('.lw-hero .lw-applink').count()) === 1, 'the application is a link at the top of the window');
       await p.keyboard.press('Escape'); await wait(500);
       ok((await p.evaluate(() => location.hash)) === '#home', 'closing the window clears the line from the address');
       ok(!(await p.locator('main [role=tab]', { hasText: /^Review/ }).count()), 'no Review tab any more');
       const quick = (await p.locator('main .clines__switch[aria-label="Status"] .ichip').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
       ok(quick.join('|') === 'Not ready yet|Ready to invoice|Invoiced|Paid|All', `quick filters ${quick.join(', ')}`);
       await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^All/ }).click(); await wait(300);
-      await p.locator('#clines-review').click(); await wait(300);
-      await p.locator('.imp__panel .imp__opt', { hasText: /^Verified$/ }).first().click(); await p.locator('.imp__panel .imp__acts button', { hasText: 'Done' }).click().catch(() => {}); await wait(600);
+      // QA round 3 (S3): Review is one choice: all, To review or Verified
+      const pickReview = async (label) => { await p.locator('#clines-review-field').click(); await wait(300); const o = p.locator('[role=option]', { hasText: new RegExp(`^${label}$`) }); const opts = (await p.locator('[role=option]').allInnerTexts()).map((x) => x.trim()); await o.first().click(); await wait(700); return opts; };
+      const allN = Number((await p.locator('#clines-count .num').innerText()).replace(/,/g, ''));
+      const opts = await pickReview('To review');
+      ok(opts.join('|') === 'Review: all|To review|Verified', `Review offers one choice of ${opts.join(', ')}`);
+      const toN = Number((await p.locator('#clines-count .num').innerText()).replace(/,/g, ''));
+      const toBody = await p.locator('main tbody').innerText();
+      ok(toN > 0 && toN < allN && !/Estimate: the student isn’t enrolled yet/.test(toBody), `To review is lines past the visa stage not verified yet: ${toN} of ${allN}, no estimates`);
+      await pickReview('Verified');
       const ids = await p.locator('main tbody tr td .iw-strong.num').allInnerTexts().catch(() => []);
       const body = await p.locator('main tbody').innerText();
       ok(body.includes(ID) && body.includes('GSP-23318') && !/GSP-23305/.test(body), `Verified filter shows the verified application’s lines (${ids.length})`);
@@ -69,6 +84,32 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
         const csv = require('fs').readFileSync(await dl.path(), 'utf8');
         ok(csv.split('\n')[0].includes('Working') && /Terms: /.test(csv), 'the CSV has a Working column with each line’s steps');
       } else ok(false, 'Export CSV downloads');
+      // QA round 3 (S1): the window stays open through its actions. Change status › Cancel goes back to it; Raise
+      // invoice and Edit amount save and show the result in place, with a toast
+      await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(300);
+      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Ready to invoice/ }).click(); await wait(500);
+      const rid = (await p.locator('main tbody tr').first().locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+      await p.locator('main tbody tr').first().getByRole('button', { name: `Open ${rid}` }).click(); await wait(700);
+      const act = async (item) => { await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300); await p.getByRole('menuitem', { name: item, exact: true }).first().click(); await wait(700); };
+      await act('Change status');
+      const stOpts = await p.locator('#cst-status option').allInnerTexts();
+      ok(!stOpts.some((x) => /^(Invoiced|Overdue|Part paid|Paid|Credited)$/.test(x.trim())), `S19: Change status offers no status a record must stand behind (${stOpts.join(', ')})`);
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Cancel' }).click(); await wait(600);
+      ok((await p.locator('.lw').count()) === 1 && (await p.locator('.lw .sheet__title').innerText()).startsWith(rid), `S1: Cancel on Change status goes back to ${rid}’s window`);
+      await act('Raise invoice');
+      await p.locator('[role=dialog] input').last().fill('S1-0001');
+      await p.getByRole('dialog').last().getByRole('button', { name: /Raise invoice|Record|Raise/ }).last().click(); await wait(600);
+      const cR = p.getByRole('alertdialog').getByRole('button').last(); if (await cR.count()) { await cR.click(); await wait(900); }
+      await wait(600);
+      ok((await p.locator('.lw').count()) === 1 && /Invoiced|Overdue/.test(await p.locator('.lw-hero__status').innerText()) && /S1-0001/.test(await p.locator('.lw-hero').innerText()), 'S1: after Raise invoice the window stays open, Invoiced on its number');
+      ok(/recorded on 1 line/.test(await p.locator('body').innerText()), 'S1: a toast confirms the invoice');
+      await act('Edit amount');
+      await p.fill('#ccor-amt', '1234'); await p.fill('#ccor-why', 'Statement of 2 Dec');
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Edit amount' }).click(); await wait(400);
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Edit amount' }).click(); await wait(1000);
+      ok((await p.locator('.lw').count()) === 1 && /1,234/.test(await p.locator('.lw-hero__money').innerText()), 'S1: after Edit amount the window stays open with the new amount');
+      if (SHOT) await p.screenshot({ path: `${SHOT}-after-edit-${width}.png` });
+      await p.keyboard.press('Escape'); await wait(500);
       // opening a line from its ID puts it in the address
       await p.locator('main tbody button[aria-label^="Open T"]').first().click(); await wait(600);
       const h = await p.evaluate(() => location.hash);

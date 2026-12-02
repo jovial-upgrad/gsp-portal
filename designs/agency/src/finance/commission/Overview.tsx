@@ -22,7 +22,8 @@ const STAGES: Stage[] = [
 ];
 
 export function CommOverview({ res, toCheck, onOpen }: { res: Result; toCheck: number; onOpen: (side: Side, statuses: string[]) => void }) {
-  const of = (st: Stage) => res.txs.filter((t: Tx) => t.side === st.side && st.statuses.includes(t.status) && t.amount >= 0);
+  // QA round 3 (B5): a tile counts exactly the lines its list shows (credits and credit notes too), so the two agree
+  const of = (st: Stage) => res.txs.filter((t: Tx) => t.side === st.side && st.statuses.includes(t.status));
   const row = (side: Side, title: string) => (
     <div className="cov__row">
       <h3 className="cov__side">{title}</h3>

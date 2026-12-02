@@ -22,7 +22,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   // 1. Change amount: +100 on the first
   const row = rows.first();
   const id = (await row.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
-  const app = (await row.locator('td').nth(3).innerText()).match(/GSP-\d+/)[0];
+  const app = (await row.locator('td').nth(2).innerText()).match(/GSP-\d+/)[0];
   const id2 = (await rows.nth(1).locator('td').nth(1).locator('.iw-strong').innerText()).trim();
   await row.locator('button[aria-label^="More for"]').click(); await wait(300);
   await p.getByRole('menuitem', { name: 'Change amount' }).click(); await wait(500);
