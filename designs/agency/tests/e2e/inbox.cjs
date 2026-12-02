@@ -3,18 +3,18 @@ const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
 let pass = 0;
 const fails = [];
-const ok = (c, m) => (c ? pass++ : fails.push(m));
+const ok = (c, m) => { c ? pass++ : fails.push(m); console.log((c ? 'PASS ' : 'FAIL ') + ' ' + m); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
   const open = async (role, w = 1440) => {
     const ctx = await b.newContext({ viewport: { width: w, height: 1000 }, acceptDownloads: true });
     await ctx.addInitScript((r) => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', r); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} }, role);
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); p.setDefaultTimeout(90000);
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::') && errs.push(m.text().slice(0, 200)));
-    await p.goto(URL + '#home');
+    await p.goto(URL + '#home'); await p.waitForSelector('nav button');
     await wait(1800);
     return { p, ctx, errs };
   };
@@ -95,6 +95,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.locator('#mb-to').fill('someone@university.edu');
     await p.locator('#mb-body').fill('Thanks, noted.');
     await p.getByRole('button', { name: 'Send', exact: true }).click(); await wait(600);
+    if (await p.locator('.confirm').count()) console.log('CONFIRM', (await p.locator('.confirm').innerText()).replace(/\s+/g, ' '));
     ok((await p.locator('.toast__title').innerText().catch(() => '')).includes('Sent'), T('Sent, said in the corner'));
     await p.locator('.mbx__folder', { hasText: 'Sent' }).click(); await wait(400);
     ok((await p.locator('.mbx__row').first().innerText()).includes('someone@university.edu'), T('the reply is first in Sent'));
@@ -184,5 +185,4 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   await b.close();
   console.log(`${pass} passed, ${fails.length} failed`);
-  fails.forEach((f) => console.log('FAIL ', f));
 })();

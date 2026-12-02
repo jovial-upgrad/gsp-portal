@@ -27,7 +27,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // the menu
   const groups = (await p.locator('.pnav__group .pnav__label').allInnerTexts()).map((x) => x.trim());
-  ok(groups.join('|') === 'User Modules|Institution|User Roles|Work|Recruitment|Course Configuration|Application Configuration|Other Configurations', 'groups in Title Case: ' + groups.join('|'));
+  // 18 Nov: Partners (Master Partners with RP Ops' Recruitment Partners, R148) and Dashboards (R149–R156); 9 Nov: Commissions
+  ok(groups.join('|') === 'User Modules|Partners|Dashboards|Commissions|User Roles|Work|Recruitment|Course Configuration|Application Configuration|Other Configurations', 'groups in Title Case: ' + groups.join('|'));
   await p.locator('.pnav__group', { hasText: 'Course Configuration' }).click(); await wait(300);
   const course = (await p.locator('.pfly__item').allInnerTexts()).map((x) => x.trim());
   ok(course.join('|') === 'Currency Exchange|Living Costs and Fees|Course Tags|Program Level Configuration|Grade Conversion|English Test Equivalence', 'Course Configuration pages: ' + course.join('|'));
@@ -69,7 +70,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await p.locator('.cfg__tab tbody tr').count()) === 20 && (await p.locator('.cfg__pager').count()) === 1, 'Create Roles: 20 a page, with pages');
   // 6 Nov (Nesil): the role filter lists every prototype role but RP Admin's backup; the sales region filter picks several
   const roleOpts = (await p.locator('#usf-role option').allInnerTexts()).map((x) => x.trim()).filter((x) => x && x !== 'All roles');
-  ok(roleOpts.length === 12 && roleOpts.includes('RP Counsellor') && roleOpts.includes('GSP · View Only') && roleOpts.includes('RP Admin') && !roleOpts.some((x) => x.includes('Backup')), 'role filter: the 12 prototype roles, no backup: ' + roleOpts.join('|'));
+  // 2 Dec (Jovial): the Master Partner role joins them
+  ok(roleOpts.length === 13 && roleOpts.includes('RP Counsellor') && roleOpts.includes('GSP · View Only') && roleOpts.includes('RP Admin') && roleOpts.includes('Master Partner') && !roleOpts.some((x) => x.includes('Backup')), 'role filter: the 13 prototype roles, no backup: ' + roleOpts.join('|'));
   ok((await p.locator('.cfg__tab tbody').innerText()).includes('GSP · Admissions'), 'users carry the prototype roles');
   await p.locator('#usf-region').click(); await wait(300);
   await p.locator('.imp__panel').getByText('Nepal', { exact: true }).click();
@@ -115,12 +117,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.getByRole('button', { name: 'Add Sales Region', exact: true }).click(); await wait(500);
   const labels = (await sheet().locator('.field__label, label.field__k, .field label').allInnerTexts()).join('|');
   ok(['Name', 'Countries', 'Admission contact', 'BDM contact', 'Admission queue'].every((l) => labels.includes(l)), 'fields: Name, Countries, Admission contact, BDM contact, Admission queue: ' + labels);
-  ok((await sheet().locator('.field__req, .req, [aria-hidden=true]:text("*")').count()) >= 5 || (await sheet().innerText()).split('*').length - 1 >= 5, 'all five marked required');
+  // 18 Nov (488a598): a region's Admission and Recruitment queues are optional (none: the fallback queue)
+  ok((await sheet().innerText()).split('*').length - 1 === 4 && labels.includes('Recruitment queue'), 'Name, Countries and the two contacts marked required; the queues optional');
   ok(await ctaRight(), 'Add Sales Region: buttons on the right');
   await sheet().getByRole('button', { name: 'Add Sales Region', exact: true }).click(); await wait(300);
   ok((await sheet().locator('.field__err, [role=alert], .ferr').count()) >= 5 || ['Name the region', 'Pick its countries', 'Admission contact', 'BDM contact', 'admission queue'].every((t) => (async () => true)()), 'empty: five errors');
   const errText = await sheet().innerText();
-  ok(['Name the region', 'Pick its countries.', 'Pick its Admission contact.', 'Pick its BDM contact.', 'Pick its admission queue.'].every((t) => errText.includes(t)), 'each field says what’s missing');
+  ok(['Name the region', 'Pick its countries.', 'Pick its Admission contact.', 'Pick its BDM contact.'].every((t) => errText.includes(t)) && !errText.includes('Pick its admission queue.'), 'each required field says what’s missing');
   await sheet().getByRole('button', { name: 'Cancel' }).click(); await wait(300);
 
   // Permission Roles
