@@ -64,9 +64,11 @@ try {
     const rpl = r0.txs.filter((t) => t.side === 'rp');
     const notAsked = rpl.filter((t) => !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Sent back'].includes(t.status));
     const shownEarly = notAsked.filter((t) => t.rpSees);
-    ok('R112 before a request the RP sees only study period 1’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => ['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.period ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => !(['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.period ?? 1) === 1)).map((t) => `${t.id} ${t.type} ${t.status}`).join());
-    ok('R112 a bonus or a later study period not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.period ?? 1) > 1).every((t) => t.rpSees === false));
-    ok('R112 Ready to request is hidden from the RP but its first payment estimate', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.period ?? 1) === 1)));
+    // Jovial, 2 Dec (Q13): the first year's course commission (every study period of year 1), not only study period 1
+    ok('R112 before a request the RP sees only its first year’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => ['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.year ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => (t.year ?? 1) !== 1).map((t) => t.id).join(','));
+    ok('R112 before a request: both of year 1’s study periods can show', shownEarly.some((t) => (t.period ?? 1) > 1) || !rpl.some((t) => (t.year ?? 1) === 1 && (t.period ?? 1) > 1));
+    ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
+    ok('R112 Ready to request is hidden from the RP but its first year’s estimates', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.year ?? 1) === 1)));
     ok('R112 the RP reads Ready to request as Estimate, Invoice requested as To invoice', model.rpLabel('Ready to request') === 'Estimate' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
     ok('R112 nothing asks for an invoice by itself', !s0.requests.some((r) => r.by === 'System'));
     // Finance asks: the line becomes Invoice requested and the RP sees it

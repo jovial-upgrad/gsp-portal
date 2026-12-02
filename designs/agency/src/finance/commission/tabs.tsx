@@ -23,6 +23,17 @@ export const appliesText = (n: Notice) => {
   const all = [...n.dests, ...names, ...n.levels, ...(n.intakes?.length ? [`intakes ${n.intakes.join(', ')}`] : [])];
   return all.length ? all.join(', ') : 'Every course';
 };
+/** Who a notice is for (Jovial, 2 Dec): its sales regions and listed RPs together, and its master partners. */
+export const whoText = (n: Notice, rpLabel: (id: string) => string, mpLabel: (id: string) => string) => {
+  const parts = [
+    ...((n.regions ?? []).length ? [`Every RP in ${(n.regions ?? []).join(', ')}`] : []),
+    ...(n.rps.length ? [n.rps.map(rpLabel).join(', ')] : []),
+    ...((n.mps ?? []).length ? [`Master partners: ${(n.mps ?? []).map(mpLabel).join(', ')}`] : []),
+  ];
+  return parts.length ? parts.join('; ') : 'Nobody yet';
+};
+/** A notice's dates in words (Jovial, 2 Dec): when the applications it covers were created. */
+export const datesText = (n: Pick<Notice, 'starts' | 'ends'>) => `Applications created ${dayText(n.starts)} to ${dayText(n.ends)}`;
 
 /** A notice as fields (Finance, 2 Dec: what it gives, when, where and how it combines, without opening its PDF). */
 export function noticeFacts(n: Notice): ([string, React.ReactNode] | [string, React.ReactNode, 'wide'])[] {
@@ -47,7 +58,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
   const rec = s.records.find((r) => r.rp === rp.id);
   const ag = rec && s.agreements.find((a) => a.id === rec.agreement);
   const region = ctxRps().find((r) => r.id === rp.id)?.region;
-  const notices = s.notices.filter((n) => n.rps.includes(rp.id) || (!n.rps.length && region && (n.regions ?? []).includes(region)));
+  const notices = s.notices.filter((n) => n.rps.includes(rp.id) || (!!region && (n.regions ?? []).includes(region)));
   const today = todayIso();
   const active = notices.filter((n) => noticeStatus(n, today) === 'Active');
   const others = notices.filter((n) => !active.includes(n)).sort((a, b) => b.starts.localeCompare(a.starts));
