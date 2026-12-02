@@ -11,14 +11,18 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home');
   await wait(1800);
   const labels = () => p.locator('main button:visible:not(.mbx__folder):not([role=tab]), main label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')));
   const edits = async () => (await labels()).filter((l) => EDIT.test(l));
-  const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+  // a menu item's click waits until its page is the current one (pages can take seconds to open under load)
+  const nav = (label) => {
+    const l = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+    return { count: () => l.count(), click: async () => { await l.click(); await p.waitForFunction((lab) => [...document.querySelectorAll('.shell__side nav button[aria-current=page]')].some((x) => x.textContent.trim().startsWith(lab)), label, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800); } };
+  };
   const tab = (name) => p.locator('main [role=tab]', { hasText: new RegExp(`^${name}`) }).first();
   const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
 
@@ -54,7 +58,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await p.locator('main .arow, main tbody tr').first().click(); await wait(900);
   ok([...(await tabNames())].sort().join('|') === 'Commission|Documents|Logs', 'Application: Commission, Documents (view and download, 18 Nov) and Logs (' + (await tabNames()).join(', ') + ')');
   // Jovial, 18 Nov: Finance edits Key details (fee, scholarship, census dates, campus): commission depends on them
-  const appEdits = (await edits()).filter((l) => !/^Edit the commission$/.test(l) && !/^Edit$/.test(l) && !/^Add the /.test(l));
+  // E32 (Jovial, 2 Dec): Add lines on the application's Commission tab, for what the rules don't make
+  const appEdits = (await edits()).filter((l) => !/^Edit the commission$/.test(l) && !/^Edit$/.test(l) && !/^Add the /.test(l) && !/^Add lines$/.test(l));
   ok(appEdits.length === 0, 'Application: Key details and commission to change, nothing else' + (appEdits.length ? ' (found ' + appEdits.join(', ') + ')' : ''));
   // 18 Nov (R173): the Commission tab's lines are checked in app-lines.cjs; the old Edit the commission sheet is gone
 
@@ -69,11 +74,14 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
     const e = await edits();
     ok(e.length === 0, `Recruitment partner › ${t}: view only${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
   }
+  // round 3 (README › Commission tabs): the RP's Commission tab reads its record; Finance changes it in Setup
   await tab('Commission').click(); await wait(400);
-  await p.getByRole('button', { name: /Edit the commission terms/ }).click(); await wait(300);
-  await p.fill('#orp-com-share', '75');
-  await p.getByRole('button', { name: 'Save', exact: true }).click(); await wait(400);
-  ok((await p.locator('main .ifacts').innerText()).includes('75%'), 'Recruitment partner: commission terms saved (75%)');
+  const setupBtn = p.locator('main [role=tabpanel]').getByRole('button', { name: /^(Edit in Setup|Add RP record)$/ }).first();
+  ok((await setupBtn.count()) === 1, 'Recruitment partner › Commission: Edit in Setup (or Add RP record)');
+  await setupBtn.click(); await p.waitForSelector('[role=dialog]', { timeout: 30000 }).catch(() => {}); await wait(600);
+  ok((await p.locator('.shell__side nav button[aria-current=page]').innerText()).trim() === 'Setup' && (await p.locator('[role=dialog]').count()) === 1, 'Recruitment partner › Commission: opens Setup with the RP’s record form');
+  await p.keyboard.press('Escape'); await wait(400);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => /^(Discard|Leave)/.test(e.textContent.trim())); x && x.click(); }); await wait(300);
 
   // Master Partners: view, Commission to change
   await nav('Master Partners').click(); await wait(800);
@@ -82,7 +90,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   for (const t of await tabNames()) {
     await tab(t).click(); await wait(350);
     const e = await edits();
-    if (t === 'Commission') ok(e.some((l) => /commission/i.test(l)), 'Master Partner › Commission: can be changed');
+    // Jovial, 2 Dec: one source for an MP's terms, Finance's Setup › Master partner terms; the tab reads them
+    if (t === 'Commission') ok(e.length === 0 && (await p.locator('main').innerText()).includes('Share of what GSP earns'), 'Master Partner › Commission: its terms, read only (changed in Setup)');
     else ok(e.length === 0, `Master Partner › ${t}: view only${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
   }
 
@@ -96,8 +105,9 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
     if (shown.length) ok(shown.every((h) => names.some((n) => n.startsWith(h))), `${page} record: ${shown.join(', ')} to look at (${names.join(', ')})`);
     for (const t of names) {
       await tab(t).click(); await wait(300);
-      const e = await edits();
-      ok(e.length === 0, `${page} › ${t}: view only${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
+      // README › Commission tabs: Finance's way from a Commission tab to change the terms is Edit in Setup
+      const e = (await edits()).filter((l) => !(t === 'Commission' && /^Edit in Setup$/.test(l)));
+      ok(e.length === 0, `${page} › ${t}: view only${t === 'Commission' ? ' (Edit in Setup aside)' : ''}${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
     }
     if (page === 'Universities') {
       await tab('Overview').click(); await wait(300);

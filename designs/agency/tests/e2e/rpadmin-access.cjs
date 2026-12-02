@@ -12,14 +12,15 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     const R = (m) => `${role}: ${m}`;
     const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
     await ctx.addInitScript((r) => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', r); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} }, role);
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); p.setDefaultTimeout(90000);
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(URL + '#home'); await wait(1800);
+    await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button'); await wait(1800);
     const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
     const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
     const menu = (await p.locator('.shell__side nav button').allInnerTexts()).map((x) => x.trim());
-    ok(menu.join('|') === 'Home|Find courses|Applications|Students|Earnings|Profile', R('menu: no My work, Inbox or GSP pages (' + menu.join(', ') + ')'));
+    // 18 Nov (Suman call, nav order): Students before Applications
+    ok(menu.join('|') === 'Home|Find courses|Students|Applications|Earnings|Profile', R('menu: no My work, Inbox or GSP pages (' + menu.join(', ') + ')'));
     await nav('Find courses').click(); await wait(800);
     await (p.fill('#fc-q', 'mba uk').then(() => p.press('#fc-q', 'Enter')).catch(() => {})); await wait(1200);
     ok((await p.locator('main').getByRole('button', { name: /^Apply/ }).count()) > 0, R('Find courses: E'));

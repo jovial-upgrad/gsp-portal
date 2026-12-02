@@ -7,12 +7,19 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-  const p = await ctx.newPage();
+  // The sample catalogue's intakes have fixed deadlines (UK Jan 2027: apply by 30 Nov 2026): close courses need an open
+  // intake, so the suite runs on a date the sample was written for. Only Date moves back (the samples are relative to it).
+  await ctx.addInitScript((at) => {
+    const off = at - Date.now(), N = Date;
+    class D extends N { constructor(...a) { if (a.length) super(...a); else super(N.now() + off); } static now() { return N.now() + off; } }
+    window.Date = D;
+  }, Date.parse('2026-11-20T10:00:00'));
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   const txt = async (sel) => ((await p.textContent(sel, { timeout: 2000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
   const ok = (label, cond, extra = '') => console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${extra ? '  ' + extra : ''}`);
   const ids = () => p.$$eval('.arow .arow__open', (e) => e.map((x) => x.textContent.trim()));
-  const go = async (hash, wait = 1600) => { await p.goto(URL + '#' + hash); await p.waitForTimeout(wait); await p.waitForFunction(() => !document.querySelector('.is-reading, .is-writing'), null, { timeout: 4000 }); };
+  const go = async (hash, wait = 1600) => { await p.goto(URL + '#' + hash); await p.waitForSelector('.shell__side, .proto__rolebtn', { state: 'attached' }); await p.waitForTimeout(wait); await p.waitForFunction(() => !document.querySelector('.is-reading, .is-writing'), null, { timeout: 30000 }); };
   const click = (sel) => p.locator(sel).first().evaluate((e) => e.click());
   const answered = async () => { await p.waitForSelector('.msg--typing', { state: 'detached', timeout: 8000 }); await p.waitForTimeout(300); };
 
@@ -27,14 +34,15 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.goto(URL + '#applications'); await p.waitForSelector('.atab'); await p.waitForTimeout(300);
   ok('no GSP Assist brief on the list', !(await p.$('.abrief')) && !(await p.$('.abcard')));
   ok('8 columns in order', (await p.$$eval('.atab thead th', (e) => e.map((x) => x.textContent))).join('|') === 'Application|Student|Course|Intake|Destination|Counsellor|Stage|Status');
-  ok('9 applications, the 4 pending on you first', (await ids()).length === 9 && (await p.$$eval('.arow', (e) => e.slice(0, 4).every((r) => r.classList.contains('arow--you')))));
-  ok('tiles: 9 all, 4 pending on you, 2 with GSP, 2 with universities (28 Oct: awaiting the acceptance letter is GSP’s)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '9,4,2,2' && !(await p.$('.atile__sub')));
+  // 12 Nov: ten enrolled sample applications joined (commissions), so 19
+  ok('19 applications, the 4 pending on you first', (await ids()).length === 19 && (await p.$$eval('.arow', (e) => e.slice(0, 4).every((r) => r.classList.contains('arow--you')))));
+  ok('tiles: 19 all, 4 pending on you, 3 with GSP, 2 with universities (28 Oct: awaiting the acceptance letter is GSP’s; an enrolled one awaiting enrolment proof too)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '19,4,3,2' && !(await p.$('.atile__sub')), (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join());
   ok('no “new” tags in the list', !(await p.$('.arow__new')) && !(await txt('.atab')).match(/\d new/));
   ok('course column: course, then university', (await txt('.arow:has-text("GSP-24097") .arow__cname')) === 'Master of Data Science' && (await txt('.arow:has-text("GSP-24097") .arow__uni')) === 'University of Wollongong');
   ok('status: owner and the PM wording, no line under it (review, 27 Oct)', (await txt('.arow:has-text("GSP-24097") .astat__own')) === 'With university' && (await txt('.arow:has-text("GSP-24097") .astat__text')) === 'Submitted to university' && !(await p.$('.arow__clock')));
   ok('stage: 8 segments and the stage name', (await p.$$('.arow:has-text("GSP-24102") .smeter span')).length === 8 && (await txt('.arow:has-text("GSP-24102") .arow__sname')) === 'Offer 4/8');
   await p.click('.atile--you'); await p.waitForTimeout(250);
-  ok('Pending on you tile: 4', (await ids()).length === 4 && (await txt('#atable-count')).startsWith('4 of 9'));
+  ok('Pending on you tile: 4', (await ids()).length === 4 && (await txt('#atable-count')).startsWith('4 of 19'), await txt('#atable-count'));
   await p.click('.atile--all'); await p.click('.amile:has-text("Offer received")'); await p.waitForTimeout(250);
   ok('Offer received: Priya’s offer', (await ids()).sort().join() === 'GSP-24102');
   await p.click('.amile:has-text("Offer received")'); await p.fill('#ap-q', 'UOW-55'); await p.waitForTimeout(250);
@@ -45,11 +53,11 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.fill('#ap-q', 'Priya Raman'); await p.waitForTimeout(250);
   ok('search by student name finds both of Priya’s', (await ids()).sort().join() === 'GSP-24097,GSP-24102', JSON.stringify(await ids()));
   await p.fill('#ap-q', ''); await p.selectOption('#ap-dest', 'UK'); await p.waitForTimeout(250);
-  ok('UK: 3', (await ids()).length === 3);
+  ok('UK: 5', (await ids()).length === 5, (await ids()).join());
   await p.selectOption('#ap-dest', ''); await p.selectOption('#ap-who', 'me'); await p.waitForTimeout(250);
   ok('my students’ applications: Sneha’s 3', (await ids()).length === 3);
   await p.click('.stools__clear'); await p.waitForTimeout(200);
-  ok('Clear filters', (await ids()).length === 9);
+  ok('Clear filters', (await ids()).length === 19);
 
   // an application (review, 27 Oct): led by the student, the status and one tag in the corner, Chat first
   await click('.arow:has-text("GSP-24102") .arow__open'); await p.waitForSelector('.ahead'); await p.waitForTimeout(500);
@@ -64,8 +72,10 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('8-stage path, now at Offer; the tag says who, so the path says Now', (await p.$$('.strack__step')).length === 8 && (await txt('.strack__step.is-now .strack__name')) === 'Offer' && (await txt('.strack__step.is-now .strack__when')) === 'Now');
   ok('no You earn card or Withdraw link at the bottom', !(await p.$('.aearn')) && !(await p.$('.awithdraw')));
   ok('Pending on you banner: the offer’s conditions, due date, Answer the conditions', (await txt('.aneed__title')).startsWith('Pending on you: 1 thing to do · due') && (await txt('.aneed__text')) === 'Offer conditions' && (await txt('.aneed button')) === 'Answer the conditions');
-  ok('tabs: Chat (open, its messages read), Documents (1 to do), Activity', (await p.$$eval('.atabs__tab', (e) => e.map((x) => x.textContent.replace(/\d+/g, '').trim()))).join('|') === 'Chat|Documents|Activity' && (await p.getAttribute('#atab-chat', 'aria-selected')) === 'true' && !(await p.$('#atab-chat .atabs__badge')) && (await txt('#atab-documents .atabs__badge')) === '1');
-  ok('beside the chat: Key details with the offer, counsellor and commission', (await txt('.abody__side .cdl')).includes('Accept by') && (await txt('.abody__side .cdl')).includes('AUD 9,000') && (await txt('.abody__side .cdl')).includes('Karthik Nair') && (await txt('.abody__side .cdl')).includes('AUD 3,760'));
+  // 4 Nov: Activity is Logs; the RP's own Commission tab (GSP → RP lines only, README › Commission tabs)
+  ok('tabs: Chat (open, its messages read), Documents (1 to do), Commission, Logs', (await p.$$eval('.atabs__tab', (e) => e.map((x) => x.textContent.replace(/\d+/g, '').trim()))).join('|') === 'Chat|Documents|Commission|Logs' && (await p.getAttribute('#atab-chat', 'aria-selected')) === 'true' && !(await p.$('#atab-chat .atabs__badge')) && (await txt('#atab-documents .atabs__badge')) === '1', (await p.$$eval('.atabs__tab', (e) => e.map((x) => x.textContent.trim()))).join('|'));
+  // R104 (11 Nov): what a course earns comes from the agency's own commission terms; BrightPath has none yet, so a dash
+  ok('beside the chat: Key details with the offer, counsellor and base commission (none yet: no terms for this agency)', (await txt('.abody__side .cdl')).includes('Accept by') && (await txt('.abody__side .cdl')).includes('AUD 9,000') && (await txt('.abody__side .cdl')).includes('Karthik Nair') && (await txt('.abody__side .cdl')).includes('Base commission—'), await txt('.abody__side .cdl'));
   ok('…and the GSP contact: name, role without regions, phone and email', (await txt('.aperson__name')) === 'Meera Pillai' && (await txt('.aperson__role')) === 'GSP admissions' && (await txt('.aperson__ways')).includes('+91 80 4718 2210') && (await p.getAttribute('.aperson__mail', 'href')) === 'mailto:meera.pillai@gsp.upgrad.com' && (await p.$$('.aperson__ways .scopy')).length === 2);
   ok('side (28 Oct): Your GSP contact first, then Key details; Duration, no Length or Campus; no chat button', (await p.$$eval('.abody__side > .card .acard__title', (e) => e.map((x) => x.textContent.trim()))).join('|') === 'Your GSP contact|Key details' && (await p.$$eval('.abody__side .cdl dt', (e) => e.map((x) => x.textContent))).includes('Duration') && !(await p.$$eval('.abody__side .cdl dt', (e) => e.map((x) => x.textContent))).some((x) => x === 'Length' || x === 'Campus') && !(await p.$('.aperson button:has-text("Message in the chat")')));
   ok('chat: no suggested prompts', !(await p.$('.aprompt')) && !(await p.$('.achat__prompts')));
@@ -89,11 +99,13 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.click('.cform button:has-text("Send to GSP")'); await p.waitForTimeout(700);
   ok('sent: the status stays for GSP to move; with GSP now (28 Oct, only New to Pre-screening moves on its own)', (await txt('.ahead__st')) === 'Conditional offer received, conditions pending' && (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')) && !(await p.$('.cform')));
   await p.click('#atab-documents'); await p.waitForTimeout(400);
-  ok('Documents (28 Oct): tabs All, Pending, In review, Approved, Conditions, with counts', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|') === 'All8|Pending0|Inreview0|Approved7|Conditions1', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|'));
-  ok('…what it asked for when it was added (the course’s list, read for Priya), with where each is', (await p.$$eval('.adocs__list:not(:last-of-type) .adoc, .adocs__body > .adocs__list:first-of-type .adoc', (e) => [...new Set(e)].map((x) => x.querySelector('.adoc__name').textContent + ':' + x.querySelector('.dpill').textContent))).join('|') === 'Passport:Approved|10th marksheet:Approved|12th marksheet:Approved|UG marksheet:Approved|IELTS Academic score report:Approved|Statement of purpose:Approved|CV:Approved' && (await txt('.adoc:has-text("12th") .adoc__file')).includes('from Priya’s profile'));
+  await p.waitForFunction(() => [...document.querySelectorAll('.adtab')].map((x) => x.textContent.replace(/\s+/g, '')).join('|') === 'All5|Pending0|Inreview0|Approved4|Conditions1', null, { timeout: 15000 }).catch(() => {});
+  ok('Documents (28 Oct): tabs All, Pending, In review, Approved, Conditions, with counts', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|') === 'All5|Pending0|Inreview0|Approved4|Conditions1', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|'));
+  // 18 Nov (Jovial): what an application asks for comes from Admin › Application configuration's document rules at New
+  ok('…what it asked for when it was added (the document rules, read for Priya), with where each is', (await p.$$eval('.adocs__list:not(:last-of-type) .adoc, .adocs__body > .adocs__list:first-of-type .adoc', (e) => [...new Set(e)].map((x) => x.querySelector('.adoc__name').textContent + ':' + x.querySelector('.dpill').textContent))).join('|') === 'Passport:Approved|10th marksheet:Approved|12th marksheet:Approved|UG marksheet:Approved' && (await txt('.adoc:has-text("12th") .adoc__file')).includes('from Priya’s profile'), JSON.stringify(await p.$$eval('.adocs__list:not(:last-of-type) .adoc, .adocs__body > .adocs__list:first-of-type .adoc', (e) => [...new Set(e)].map((x) => x.querySelector('.adoc__name').textContent + ':' + x.querySelector('.dpill').textContent))) + ' ' + await txt('.adoc:has-text("12th") .adoc__file'));
   ok('…then what GSP added: the offer letter', (await txt('.adocs__k')) === 'From GSP' && (await txt('.adoc:has-text("Conditional offer letter") .dpill')) === 'By GSP');
   ok('…and nothing the course needs only later (financial documents, references)', !/Financial documents|references/.test(await txt('.adocs')));
-  ok('every document: Preview and Download', (await p.$$('.adoc .dview__btn')).length === 16);
+  ok('every document: Preview and Download', (await p.$$('.adoc .dview__btn')).length === 10, String((await p.$$('.adoc .dview__btn')).length));
   await p.locator('.adoc:has-text("Passport") .dview__btn').first().click(); await p.waitForTimeout(500);
   ok('Preview: the first page, with Download', (await txt('.dprev .sheet__title')) === 'Passport' && (await p.$('.dprev .dpp__photo')) !== null && (await p.$('.dprev button:has-text("Download")')) !== null);
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }).catch(() => null), p.click('.dprev button:has-text("Download")')]);
@@ -105,7 +117,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('…the card opens the answers', (await txt('.conddlg')).includes('industry projects') && (await txt('.conddlg')).includes('never been refused'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await p.click('#adtab-approved'); await p.waitForTimeout(200);
-  ok('Approved: only the approved ones', (await p.$$('.adoc')).length === 7 && !(await p.$('.adocs__todo')));
+  ok('Approved: only the approved ones', (await p.$$('.adoc')).length === 4 && !(await p.$('.adocs__todo')), String((await p.$$('.adoc')).length));
   await p.click('#adtab-review'); await p.waitForTimeout(200);
   ok('In review: nothing with GSP right now', (await txt('.adocs__empty')) === 'Nothing with GSP right now.');
   await p.click('#adtab-all'); await p.waitForTimeout(200);
@@ -118,7 +130,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // keyboard on the tabs
   await p.focus('#atab-activity'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400);
-  ok('arrow keys move between tabs', (await p.getAttribute('#atab-documents', 'aria-selected')) === 'true' && (await p.evaluate(() => document.activeElement.id)) === 'atab-documents');
+  ok('arrow keys move between tabs (Logs ← Commission)', (await p.getAttribute('#atab-commission', 'aria-selected')) === 'true' && (await p.evaluate(() => document.activeElement.id)) === 'atab-commission', await p.evaluate(() => document.activeElement.id));
   await p.keyboard.press('Home'); await p.waitForTimeout(400);
   ok('Home goes to Chat', (await p.getAttribute('#atab-chat', 'aria-selected')) === 'true');
 
@@ -135,9 +147,10 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('request: Pending on you, though GSP is checking; one tag only; no “GSP asked” tag (28 Oct)', (await txt('.ahead__st')) === 'Pending verification' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'Pending on you' && (await txt('.aneed__text')) === 'Gap explanation document');
   ok('…as a card in the chat, to upload there', (await txt('.areq .areq__title')) === 'Gap explanation document' && (await p.$('.areq label:has-text("Upload")')) !== null);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
-  ok('…and in Documents, pending on you first; what it was sent with, in review', (await txt('.adocs__todo .nrow__title')) === 'Gap explanation document' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|12th marksheet|UG marksheet|PTE Academic score report|Statement of purpose|CV' && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Sneha’s profile') && (await txt('#adtab-pending')) === 'Pending1');
+  ok('…and in Documents, pending on you first; what it was sent with, in review', (await txt('.adocs__todo .nrow__title')) === 'Gap explanation document' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|12th marksheet|UG marksheet' && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Sneha’s profile') && (await txt('#adtab-pending')) === 'Pending1', JSON.stringify([await txt('.adocs__todo .nrow__title'), await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent)), await txt('.adoc:has-text("Passport") .adoc__file'), await txt('#adtab-pending')]));
   await p.click('#atab-chat'); await p.waitForTimeout(400);
   await p.setInputFiles('#req-req-gap', file('sneha_gap_explanation.pdf')); await p.waitForTimeout(2200);
+  await p.waitForSelector('.areq.is-done', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
   ok('uploaded from the chat: sent to GSP, tagged GSP', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')));
   await p.waitForTimeout(1800);
   ok('…and Meera says so', (await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)).includes('got the gap explanation'));
@@ -162,7 +175,8 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   ok('…pending on you in Documents, with Ask GSP to lodge it and no Send to GSP', (await txt('.adocs__todo .nrow__title')) === 'Visa lodgement proof' && (await p.$('.aneeds__btns button:has-text("Ask GSP to lodge it")')) !== null && !(await p.$('.aneeds__btns button:has-text("Send to GSP")')));
   await p.click('.aneeds__btns button:has-text("Ask GSP to lodge it")'); await p.waitForTimeout(500);
-  ok('Ask GSP to lodge it: with GSP, tagged GSP', (await txt('.ahead__status .who')) === 'GSP' && (await txt('.strack__step.is-now .strack__when')) === 'Now' && !(await p.$('.aneed')));
+  await p.waitForFunction(() => document.querySelector('.ahead__status .who')?.textContent.trim() === 'GSP' && !document.querySelector('.aneed'), null, { timeout: 20000 }).catch(() => {});
+  ok('Ask GSP to lodge it: with GSP, tagged GSP', (await txt('.ahead__status .who')) === 'GSP' && (await txt('.strack__step.is-now .strack__when')) === 'Now' && !(await p.$('.aneed')), JSON.stringify([await txt('.ahead__status .who'), await txt('.strack__step.is-now .strack__when'), !!(await p.$('.aneed'))]));
   await p.click('#atab-chat'); await p.waitForTimeout(400);
   ok('…and the request in the chat says it’s no longer needed', (await txt('.areq.is-done')).includes('No longer needed.') && (await txt('.areq.is-done .areq__title')) === 'Visa lodgement proof');
 
@@ -247,30 +261,27 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.selectOption('#na-dest', 'Australia'); await p.waitForTimeout(300);
   await p.locator('.napick__opt').first().click(); await p.waitForTimeout(5600);
   const docNames = async () => p.$$eval('.mdoc', (e) => e.map((x) => x.querySelector('.mdoc__name').firstChild.textContent.trim() + ':' + x.querySelector('.mdoc__need').textContent + ':' + x.querySelector('.mdoc__pill').textContent));
-  ok('documents for a master’s: the course’s list, required first; what’s on Fatima’s profile is ready', (await docNames()).join('|') === 'Passport:Required:Ready|10th marksheet:Required:Not added|12th marksheet:Required:Not added|UG marksheet:Required:Not added|IELTS Academic score report:Required:Ready|Statement of purpose:Required:Not added|CV:Required:Not added|PG marksheet:Optional:Ready', (await docNames()).join('|'));
+  // 18 Nov (Jovial): what an application asks for comes from Admin's document rules at New, not from the course
+  ok('documents for a master’s: the document rules’ list, required first; what’s on Fatima’s profile is ready', (await docNames()).join('|') === 'Passport:Required:Ready|10th marksheet:Required:Not added|12th marksheet:Required:Not added|UG marksheet:Required:Not added', (await docNames()).join('|'));
   ok('…nothing the course needs only later', !/Financial|references|Gap explanation/.test(await txt('.mdocs')) && (await txt('section[aria-labelledby="na-docs"] .nahint')).includes('Anything needed later, GSP asks for in the chat'));
-  ok('…counted against what’s required', (await txt('.nadocs2__count')) === '2 of 7 required ready');
+  ok('…counted against what’s required', (await txt('.nadocs2__count')) === '1 of 4 required ready', await txt('.nadocs2__count'));
   const card = (name) => p.locator('.mdoc', { has: p.locator('.mdoc__name', { hasText: name }) });
   await card('10th marksheet').locator('input[type=file]').setInputFiles(file('blurry_10th.jpg')); await p.waitForTimeout(150);
   await card('12th marksheet').locator('input[type=file]').setInputFiles(file('10th_marks.pdf')); await p.waitForTimeout(150);
-  await card('UG marksheet').locator('input[type=file]').setInputFiles(file('rohit_ug_transcript.pdf')); await p.waitForTimeout(150);
-  await card('Statement of purpose').locator('input[type=file]').setInputFiles(file('fatima_cv.pdf')); await p.waitForTimeout(3400);
+  await card('UG marksheet').locator('input[type=file]').setInputFiles(file('rohit_ug_transcript.pdf')); await p.waitForTimeout(3400);
   const st = async (name) => [await card(name).locator('.mdoc__pill').innerText(), await card(name).locator('.mfile__note').innerText(), await card(name).locator('.mfile__acts .btn').innerText()];
   ok('not clear: Re-upload', JSON.stringify(await st('10th marksheet')) === JSON.stringify(['Re-upload', 'The attached document is not clear.', 'Re-upload']), JSON.stringify(await st('10th marksheet')));
   ok('not the document asked for: Re-upload', JSON.stringify(await st('12th marksheet')) === JSON.stringify(['Re-upload', 'The document uploaded is not the 12th marksheet.', 'Re-upload']), JSON.stringify(await st('12th marksheet')));
   ok('another student’s name: Re-upload', JSON.stringify(await st('UG marksheet')) === JSON.stringify(['Re-upload', 'The student name in the document is mismatched.', 'Re-upload']), JSON.stringify(await st('UG marksheet')));
-  ok('a CV for the statement of purpose: Re-upload', JSON.stringify(await st('Statement of purpose')) === JSON.stringify(['Re-upload', 'The document uploaded is not the statement of purpose.', 'Re-upload']), JSON.stringify(await st('Statement of purpose')));
-  ok('none of them counts as ready', (await txt('.nadocs2__count')) === '2 of 7 required ready');
-  await card('10th marksheet').locator('input[type=file]').setInputFiles(file('fatima_10th_marksheet.pdf')); await p.waitForTimeout(150);
-  await card('CV').locator('input[type=file]').setInputFiles(file('fatima_sheikh_cv.pdf')); await p.waitForTimeout(3400);
+  ok('none of them counts as ready', (await txt('.nadocs2__count')) === '1 of 4 required ready', await txt('.nadocs2__count'));
+  await card('10th marksheet').locator('input[type=file]').setInputFiles(file('fatima_10th_marksheet.pdf')); await p.waitForTimeout(3400);
   ok('the right one: Uploaded, Replace', JSON.stringify(await st('10th marksheet')) === JSON.stringify(['Uploaded', 'Uploaded successfully.', 'Replace']), JSON.stringify(await st('10th marksheet')));
-  ok('…the CV too', JSON.stringify(await st('CV')) === JSON.stringify(['Uploaded', 'Uploaded successfully.', 'Replace']), JSON.stringify(await st('CV')));
-  ok('…and they count', (await txt('.nadocs2__count')) === '4 of 7 required ready');
+  ok('…and it counts', (await txt('.nadocs2__count')) === '2 of 4 required ready', await txt('.nadocs2__count'));
   await p.click('.naend button:has-text("Start application")'); await p.waitForTimeout(800);
   ok('started: waiting for the two to re-upload', (await txt('.nadone__text')) === 'Waiting for documents.');
   await p.click('.nadone button:has-text("Open application"), .asf button:has-text("Open application")'); await p.waitForTimeout(900);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
-  ok('the new application: what wasn’t uploaded is pending on you; what was, in review', (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === '12th marksheet|UG marksheet|Statement of purpose' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|IELTS Academic score report|CV|PG marksheet' && !(await p.$('.adoc.is-approved')) && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Fatima’s profile'), (await p.$$eval('.adoc .adoc__name', (e) => e.map((x) => x.textContent))).join('|'));
+  ok('the new application: what wasn’t uploaded is pending on you; what was, in review', (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === '12th marksheet|UG marksheet' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet' && !(await p.$('.adoc.is-approved')) && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Fatima’s profile'), (await p.$$eval('.adoc .adoc__name', (e) => e.map((x) => x.textContent))).join('|'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
 
   // expand to the full window, and back
@@ -281,6 +292,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   const fullBox = await box();
   ok('expanded: the whole window with a 24px margin all round', fullBox.slice(0, 4).every((m) => m === 24) && (await p.getAttribute('.sheet__size', 'aria-label')) === 'Back to normal size', JSON.stringify(fullBox));
   await p.click('.sheet__size'); await p.waitForTimeout(900);
+  await p.waitForFunction(() => Math.round(document.querySelector('.sheet').getBoundingClientRect().width) === 840, null, { timeout: 20000 }).catch(() => {});
   const backBox = await box();
   ok('…and back to its normal size', backBox[4] === 840, JSON.stringify(backBox));
   await p.click('.sheet__size'); await p.waitForTimeout(500); await p.keyboard.press('Escape'); await p.waitForTimeout(500);

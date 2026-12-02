@@ -10,15 +10,19 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'institution-partner'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home');
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button');
   await wait(1800);
   const labels = () => p.locator('main button:visible:not(.mbx__folder):not([role=tab]), main label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')));
   const edits = async () => (await labels()).filter((l) => EDIT.test(l));
   const has = async (re) => (await labels()).some((l) => re.test(l));
-  const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+  // a menu item's click waits until its page is the current one (pages can take seconds to open under load)
+  const nav = (label) => {
+    const l = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+    return { count: () => l.count(), click: async () => { await l.click(); await p.waitForFunction((lab) => [...document.querySelectorAll('.shell__side nav button[aria-current=page]')].some((x) => x.textContent.trim().startsWith(lab)), label, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800); } };
+  };
   const tab = (name) => p.locator('main [role=tab]', { hasText: new RegExp(`^${name}`) }).first();
   const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
   const text = async () => p.locator('main').innerText();
@@ -60,7 +64,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Master Partners').click(); await wait(700);
   ok((await edits()).length === 0, 'Master Partners list: V');
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
-  ok((await tabNames()).join('|') === 'Overview|RPs|Logs', 'Master Partner: Overview, RPs, Logs (' + (await tabNames()).join(', ') + ')');
+  // 2 Dec (Jovial): the Master Partner login adds a Users tab
+  ok((await tabNames()).join('|') === 'Overview|RPs|Users|Logs', 'Master Partner: Overview, RPs, Users, Logs (' + (await tabNames()).join(', ') + ')');
   ok((await edits()).length === 0, 'Master Partner record: V');
 
   await nav('Institution partners').click(); await wait(700);

@@ -5,8 +5,13 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.setDefaultTimeout(90000);
   // The sample catalogue's intakes have fixed deadlines (UK Jan 2027: apply by 30 Nov 2026) and the search drops an
-  // intake once its deadline passes, so the suite runs on a date the sample was written for; time still moves on.
-  await p.clock.install({ time: new Date('2026-11-20T10:00:00') });
+  // intake once its deadline passes, so the suite runs on a date the sample was written for. Only Date moves back:
+  // Playwright's clock would also stop the animation clock the dialog's tabs wait on.
+  await p.addInitScript((at) => {
+    const off = at - Date.now(), N = Date;
+    class D extends N { constructor(...a) { if (a.length) super(...a); else super(N.now() + off); } static now() { return N.now() + off; } }
+    window.Date = D;
+  }, Date.parse('2026-11-20T10:00:00'));
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   const txt = async (sel) => ((await p.textContent(sel)) || '').replace(/\s+/g, ' ').trim();
   const ok = (label, cond, extra = '') => console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${extra ? '  ' + extra : ''}`);
@@ -51,7 +56,8 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   await p.locator('.course__open').first().click(); await p.waitForTimeout(600);
   ok('details sheet opens on Overview, with 4 tabs', await p.getByRole('dialog').isVisible() && (await p.$$('[role=tab]')).length === 4 && (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-overview');
   const web = await p.getAttribute('.sheet__sub .cs-web', 'href');
-  ok('university website link, new tab', /^https:\/\/[a-z.]+\.(ac\.uk|edu\.au|ca|ie|edu|ac\.nz|nz)$/.test(web) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank', web);
+  // the link opens the course's own page on the university's site (an intended change, see tests/e2e/README.md)
+  ok('course page link on the university’s site, new tab', /^https:\/\/[a-z.]+\.(ac\.uk|edu\.au|ca|ie|edu|ac\.nz|nz)\/\S+$/.test(web) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank', web);
   ok('campus with address and a map link', (await txt('.cs-campus__addr')).length > 8 && (await p.getAttribute('.cs-campus__map', 'href')).startsWith('https://www.google.com/maps/search/'), await txt('.cs-campus__addr'));
   ok('no About the course (27 Oct, 3rd round); similar courses', !(await p.$('#cs-about')) && (await p.$$('.cs-sim')).length > 0);
   ok('apply waits for verification', await p.locator('.csheet__acts button', { hasText: 'Apply' }).isDisabled() && (await txt('.csheet__lock')).includes('verifies'));

@@ -10,15 +10,19 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-instops'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home');
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button');
   await wait(1800);
   const labels = () => p.locator('main button:visible:not(.mbx__folder):not([role=tab]), main label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')));
   const edits = async () => (await labels()).filter((l) => EDIT.test(l));
   const has = async (re) => (await labels()).some((l) => re.test(l));
-  const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+  // a menu item's click waits until its page is the current one (pages can take seconds to open under load)
+  const nav = (label) => {
+    const l = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+    return { count: () => l.count(), click: async () => { await l.click(); await p.waitForFunction((lab) => [...document.querySelectorAll('.shell__side nav button[aria-current=page]')].some((x) => x.textContent.trim().startsWith(lab)), label, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800); } };
+  };
   const tab = (name) => p.locator('main [role=tab]', { hasText: new RegExp(`^${name}`) }).first();
   const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
   const text = async () => p.locator('main').innerText();
@@ -30,7 +34,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok((await p.locator('.shell__sidefoot').innerText()).includes('Riya Sen'), 'signed in as Riya Sen, GSP · Institution Ops');
 
   await nav('My work').click(); await wait(700);
-  ok((await p.locator('.iw-tab tbody tr').count()) === 3 && (await has(/Mark as completed/)), 'My work: E');
+  // tasks come from the task rules over the records (T42: a course whose last intake has closed), so how many depends on the date
+  ok((await p.locator('.iw-tab tbody tr').count()) > 0 && (await has(/Mark as completed/)), 'My work: E (Riya’s tasks, Mark as completed)');
   await nav('Inbox').click(); await wait(700);
   ok(await has(/^New mail$/), 'Mail: E');
   await nav('Course search').click(); await wait(700);

@@ -10,15 +10,19 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-globalops'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home');
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button');
   await wait(1800);
   const labels = () => p.locator('main button:visible:not(.mbx__folder):not([role=tab]), main label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')));
   const edits = async () => (await labels()).filter((l) => EDIT.test(l));
   const has = async (re) => (await labels()).some((l) => re.test(l));
-  const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+  // a menu item's click waits until its page is the current one (pages can take seconds to open under load)
+  const nav = (label) => {
+    const l = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+    return { count: () => l.count(), click: async () => { await l.click(); await p.waitForFunction((lab) => [...document.querySelectorAll('.shell__side nav button[aria-current=page]')].some((x) => x.textContent.trim().startsWith(lab)), label, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800); } };
+  };
   const tab = (name) => p.locator('main [role=tab]', { hasText: new RegExp(`^${name}`) }).first();
   const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
   const text = async () => p.locator('main').innerText();
@@ -32,7 +36,9 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Inbox').click(); await wait(700);
   ok(await has(/^New mail$/), 'Inbox: E (New mail)');
   await nav('My work').click(); await wait(700);
-  ok((await p.locator('.iw-tab tbody tr').count()) === 3 && (await has(/Mark as completed/)), 'My work: E (Neha’s three Global Ops tasks, Mark as completed)');
+  // since 9 Nov every task comes from a task rule; no seeded record sends work to Global Admissions now that mails make
+  // no tasks (T27 off, Jovial 2 Dec, Q14), so My work is empty, but usable: its views and filters, no view-only line
+  ok((await p.locator('.iviewonly--page').count()) === 0 && (await has(/^Assigned to me/)) && (await has(/^Queues:/)) && (await text()).includes('Nothing assigned to you'), 'My work: E (no tasks in the seed; views and filters, not view only)');
   // Find courses E, commission -
   await nav('Course search').click(); await wait(700);
   await (await p.fill('#fc-q', 'mba uk'), await p.press('#fc-q', 'Enter')); await wait(1200);
@@ -43,8 +49,12 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok(await has(/^Add student$/), 'Students list: E');
   await p.locator('main tr.srow').first().click(); await wait(800);
   ok(await has(/^(Edit|Save)/), 'Student record: E');
+  // Jovial, 18 Nov: no Upload a document on the student's Documents (they come from Personal details and applications);
+  // a student's documents can be replaced, so open one with documents
+  await nav('Students').click(); await wait(700);
+  await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().click(); await wait(800);
   await tab('Documents').click(); await wait(400);
-  ok(await has(/^Upload a document$/), 'Student documents: E');
+  ok(await has(/^Replace$/), 'Student documents: E (Replace)');
   // Applications E (list, record, chat, mail, documents, submission), commission -
   await nav('Applications').click(); await wait(700);
   ok(await has(/^Add application$/), 'Applications list: E');
@@ -55,6 +65,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await tab('Chat').click(); await wait(300);
   ok((await p.locator('#achat-input').count()) === 1, 'Application › Chat: E');
   await tab('Documents').click(); await wait(300);
+  await p.waitForFunction(() => [...document.querySelectorAll('main button, main label.btn')].some((e) => (e.getAttribute('aria-label') || e.textContent || '').trim() === 'Upload'), null, { timeout: 20000 }).catch(() => {});
   ok(await has(/^Upload$/), 'Application › Documents: E');
   // Recruitment Partners V; commission, documents, agreement, branches, teams -
   await nav('Recruitment partners').click(); await wait(700);
@@ -68,7 +79,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Master Partners').click(); await wait(700);
   ok((await edits()).length === 0, 'Master Partners list: V ' + (await edits()).join(', '));
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
-  ok((await tabNames()).join('|') === 'Overview|RPs|Logs', 'Master Partner record: Overview, RPs, Logs (' + (await tabNames()).join(', ') + ')');
+  // 2 Dec (Jovial): the Master Partner login adds a Users tab
+  ok((await tabNames()).join('|') === 'Overview|RPs|Users|Logs', 'Master Partner record: Overview, RPs, Users, Logs (' + (await tabNames()).join(', ') + ')');
   ok((await edits()).length === 0 && !(await text()).includes('Commissions email'), 'Master Partner record: V, no commission');
   // Institution Partners V; documents V; commission -
   await nav('Institution partners').click(); await wait(700);

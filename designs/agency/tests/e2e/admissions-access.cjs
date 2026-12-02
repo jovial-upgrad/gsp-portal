@@ -10,15 +10,19 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-team'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home');
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button');
   await wait(1800);
   const labels = () => p.locator('main button:visible:not(.mbx__folder):not([role=tab]), main label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')));
   const edits = async () => (await labels()).filter((l) => EDIT.test(l));
   const has = async (re) => (await labels()).some((l) => re.test(l));
-  const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+  // a menu item's click waits until its page is the current one (pages can take seconds to open under load)
+  const nav = (label) => {
+    const l = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+    return { count: () => l.count(), click: async () => { await l.click(); await p.waitForFunction((lab) => [...document.querySelectorAll('.shell__side nav button[aria-current=page]')].some((x) => x.textContent.trim().startsWith(lab)), label, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800); } };
+  };
   const tab = (name) => p.locator('main [role=tab]', { hasText: new RegExp(`^${name}`) }).first();
   const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
   const text = async () => p.locator('main').innerText();
@@ -30,7 +34,9 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Inbox').click(); await wait(700);
   ok(await has(/^New mail$/), 'Mail: E');
   await nav('My work').click(); await wait(700);
-  ok(await has(/Mark as completed/), 'My work: E');
+  // 18 Nov (R189–R196): Admissions work goes to the queue's leader, so Freddy's own list is empty; the team's tasks can be reassigned
+  await p.locator('main button', { hasText: /^My team/ }).first().click(); await wait(500);
+  ok(await has(/^Reassign /), 'My work: E (Reassign on My team)');
   await nav('Find courses').click(); await wait(700);
   await (await p.fill('#fc-q', 'mba uk'), await p.press('#fc-q', 'Enter')); await wait(1200);
   ok((await p.locator('main').getByRole('button', { name: /^Apply/ }).count()) > 0, 'Find courses: E');
@@ -39,8 +45,12 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok(await has(/^Add student$/), 'Students list: E');
   await p.locator('main tr.srow').first().click(); await wait(800);
   ok(await has(/^(Edit|Save)/), 'Student record: E');
+  // Jovial, 18 Nov: no Upload a document on the student's Documents (they come from Personal details and applications);
+  // a student's documents can be replaced, so open one with documents
+  await nav('Students').click(); await wait(700);
+  await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().click(); await wait(800);
   await tab('Documents').click(); await wait(400);
-  ok(await has(/^Upload a document$/), 'Student documents: E');
+  ok(await has(/^Replace$/), 'Student documents: E (Replace)');
   await nav('Applications').click(); await wait(700);
   ok(await has(/^Add application$/), 'Applications list: E');
   await p.locator('main .arow, main tbody tr').first().click(); await wait(900);
