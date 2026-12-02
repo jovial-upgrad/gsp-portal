@@ -42,7 +42,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const rate = p.locator('.sheet input[id^="cut-rate-"]').first();
     if (await rate.count()) { const v = Number((await rate.inputValue()) || '10'); await rate.fill(String(v + 2)); }
     if (await p.locator('#cut-from').count()) await p.fill('#cut-from', '2026-01-01');
-    await p.getByRole('button', { name: 'Save', exact: true }).last().click(); await wait(600);
+    // 2 Dec (A11): an edit saves a new version
+    await p.locator('.sheet__foot').getByRole('button', { name: /^Save( version)?$/ }).last().click(); await wait(600);
     const confirm = p.getByRole('button', { name: 'Save', exact: true });
     if (await confirm.count()) { await confirm.last().click(); await wait(800); }
 
@@ -98,7 +99,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         ok(/Terms version/.test(vtext) && /Why/.test(vtext), `${width}px A11: the sheet asks for the version and why`);
         ok(await sheetFits(p), `${width}px A11: the sheet fits the screen`);
         await p.locator('#cver-pick-field').click(); await wait(300);
-        const opt = p.locator('[role=option]').filter({ hasText: /Until|to / }).first();
+        // one version model (2 Dec): options read "Version n of N, dates"; pick one not in use
+        const opt = p.locator('[role=option]').filter({ hasText: /^Version \d+ of/ }).filter({ hasNotText: /in use now/ }).first();
         if (await opt.count()) await opt.click(); await wait(300);
         await p.fill('#cver-why', 'Applied before the new contract');
         if (SHOT) await p.screenshot({ path: `${SHOT}-version-${width}.png` });

@@ -15,7 +15,7 @@ import './commission.css';
  * Where Commissions goes from a Commission tab (Jovial, 9 Nov): its role's portal gives this, so only Commissions (GSP ·
  * Finance) sees "Edit in Setup" and "Add RP record"; every other role reads the tabs without them.
  */
-export type CommNav = { setup: (tab: SetupTab, open?: string) => void; rp?: (id: string) => void; app?: (id: string) => void };
+export type CommNav = { setup: (tab: SetupTab, open?: string) => void; rp?: (id: string) => void; app?: (id: string) => void; /** An institution partner's Documents (2 Dec, A1: the contract lives there). */ ip?: (id: string) => void };
 export type SetupTab = 'rps' | 'agreements' | 'notices' | 'terms' | 'groups' | 'mps' | 'settings';
 const NavCtx = createContext<CommNav | null>(null);
 export const CommNavProvider = ({ nav, children }: { nav: CommNav; children: ReactNode }) => <NavCtx.Provider value={nav}>{children}</NavCtx.Provider>;
@@ -83,7 +83,8 @@ export const numText = (n: number | null | undefined) => (n === null || n === un
 /** Bands are valid: at least one, each a share from 0 to 100, following on with no gaps, only the last open-ended. */
 export function bandsError(b: Band[]): string | null {
   if (!b.length) return 'Add at least one band.';
-  if (b.some((x) => !(x.pct > 0 && x.pct <= 100))) return 'A number from 0 to 100.';
+  // Jovial, 2 Dec (A4): a band pays a % (0 to 100) or a fixed amount per student
+  if (b.some((x) => (x.amt != null ? !(x.amt > 0) : !(x.pct > 0 && x.pct <= 100)))) return b.some((x) => x.amt != null) ? 'Each band: a % from 0 to 100, or an amount above 0.' : 'A number from 0 to 100.';
   for (let i = 0; i < b.length; i++) {
     const x = b[i];
     if (!Number.isInteger(x.from) || x.from < 1 || (x.to !== null && (!Number.isInteger(x.to) || x.to < x.from))) return 'The bands must follow on without gaps.';
@@ -95,38 +96,79 @@ export function bandsError(b: Band[]): string | null {
 }
 
 /** Bands as rows of From, To and Share (or Rate): Add band, × on each. */
-export function BandsEditor({ id, bands, onChange, unit = 'Share (%)', invalid }: { id: string; bands: Band[]; onChange: (b: Band[]) => void; unit?: string; invalid?: boolean }) {
+/**
+ * Bands of enrolments: from, to (empty: and above) and the band's share or rate. `cur` (Jovial, 2 Dec, A4): a university's
+ * tier, where each band can pay a % or a fixed amount per student in that currency, picked per band.
+ */
+export function BandsEditor({ id, bands, onChange, unit = 'Share (%)', invalid, cur }: { id: string; bands: Band[]; onChange: (b: Band[]) => void; unit?: string; invalid?: boolean; cur?: string }) {
   const set = (i: number, p: Partial<Band>) => onChange(bands.map((b, j) => (j === i ? { ...b, ...p } : b)));
+  const kinds = cur !== undefined;
   return (
-    <div className="cbands" id={id}>
+    <div className={`cbands${kinds ? ' cbands--kinds' : ''}`} id={id}>
       {bands.length > 0 && (
         <div className="cbands__head" aria-hidden="true">
           <span>From</span>
           <span>To</span>
-          <span>{unit}</span>
+          <span>{kinds ? 'Pays' : unit}</span>
           <span />
         </div>
       )}
-      {bands.map((b, i) => (
-        <div key={i} className="cbands__row">
-          <TextInput id={`${id}-from-${i}`} aria-label={`Band ${i + 1}: from (enrolments)`} inputMode="numeric" value={numText(b.from)} invalid={invalid} onChange={(e) => set(i, { from: numOf(e.target.value) ?? NaN })} />
-          <TextInput id={`${id}-to-${i}`} aria-label={`Band ${i + 1}: to (enrolments; empty: and above)`} inputMode="numeric" placeholder="and above" value={numText(b.to)} invalid={invalid} onChange={(e) => set(i, { to: numOf(e.target.value) })} />
-          <TextInput id={`${id}-pct-${i}`} aria-label={`Band ${i + 1}: ${unit}`} inputMode="decimal" value={numText(b.pct)} invalid={invalid} onChange={(e) => set(i, { pct: numOf(e.target.value) ?? NaN })} />
-          <button type="button" className="icon-btn" aria-label={`Remove band ${i + 1}`} onClick={() => onChange(bands.filter((_, j) => j !== i))}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      ))}
+      {bands.map((b, i) => {
+        const amt = b.amt != null;
+        return (
+          <div key={i} className="cbands__row">
+            <TextInput id={`${id}-from-${i}`} aria-label={`Band ${i + 1}: from (enrolments)`} inputMode="numeric" value={numText(b.from)} invalid={invalid} onChange={(e) => set(i, { from: numOf(e.target.value) ?? NaN })} />
+            <TextInput id={`${id}-to-${i}`} aria-label={`Band ${i + 1}: to (enrolments; empty: and above)`} inputMode="numeric" placeholder="and above" value={numText(b.to)} invalid={invalid} onChange={(e) => set(i, { to: numOf(e.target.value) })} />
+            {kinds ? (
+              <UnitInput
+                id={`${id}-pct-${i}`}
+                label={`Band ${i + 1}`}
+                unit={amt ? 'amt' : 'pct'}
+                cur={cur ?? ''}
+                value={amt ? b.amt ?? null : b.pct}
+                invalid={invalid}
+                onUnit={(u) => set(i, u === 'amt' ? { amt: Number.isNaN(b.pct) ? NaN : b.pct, pct: 0 } : { pct: b.amt ?? NaN, amt: null })}
+                onValue={(n) => set(i, amt ? { amt: n ?? NaN } : { pct: n ?? NaN })}
+              />
+            ) : (
+              <TextInput id={`${id}-pct-${i}`} aria-label={`Band ${i + 1}: ${unit}`} inputMode="decimal" value={numText(b.pct)} invalid={invalid} onChange={(e) => set(i, { pct: numOf(e.target.value) ?? NaN })} />
+            )}
+            <button type="button" className="icon-btn" aria-label={`Remove band ${i + 1}`} onClick={() => onChange(bands.filter((_, j) => j !== i))}>
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        );
+      })}
       <button
         type="button"
         className="btn btn--secondary btn--sm iadd"
         onClick={() => {
           const last = bands[bands.length - 1];
-          onChange([...bands.map((b, j) => (j === bands.length - 1 && b.to === null ? { ...b, to: b.from + 9 } : b)), { from: last ? (last.to ?? last.from + 9) + 1 : 1, to: null, pct: NaN }]);
+          onChange([...bands.map((b, j) => (j === bands.length - 1 && b.to === null ? { ...b, to: b.from + 9 } : b)), { from: last ? (last.to ?? last.from + 9) + 1 : 1, to: null, pct: last?.amt != null ? 0 : NaN, ...(last?.amt != null ? { amt: NaN } : {}) }]);
         }}
       >
         <Icon name="plus" size={16} /> Add band
       </button>
+    </div>
+  );
+}
+
+/**
+ * A number with its unit picked beside it (Jovial, 2 Dec: rates and amounts, the Setup redesign): a % or an amount in
+ * the currency, as one control, instead of a separate "Paid as" dropdown.
+ */
+export function UnitInput({ id, label, unit, cur, value, invalid, onUnit, onValue }: { id: string; label: string; unit: 'pct' | 'amt'; cur: string; value: number | null; invalid?: boolean; onUnit: (u: 'pct' | 'amt') => void; onValue: (n: number | null) => void }) {
+  return (
+    <div className={`cunit${invalid ? ' cunit--bad' : ''}`}>
+      <input id={id} className="cunit__in num" inputMode="decimal" aria-label={`${label}: ${unit === 'pct' ? 'rate (%)' : `amount${cur ? ` (${cur})` : ''}`}`} aria-invalid={invalid || undefined} value={numText(value)} onChange={(e) => onValue(numOf(e.target.value))} />
+      <div className="cunit__seg" role="radiogroup" aria-label={`${label}: paid as`}>
+        <button type="button" role="radio" aria-checked={unit === 'pct'} className="cunit__opt" onClick={() => unit !== 'pct' && onUnit('pct')}>
+          %
+        </button>
+        <button type="button" role="radio" aria-checked={unit === 'amt'} className="cunit__opt" onClick={() => unit !== 'amt' && onUnit('amt')}>
+          {cur || 'Amount'}
+        </button>
+      </div>
     </div>
   );
 }

@@ -16,7 +16,8 @@
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { ADDS, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
-import { bandIndex, bonusAmount, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
+import { bandIndex, bandValue, bonusAmount, courseTypeOf, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
+import { termsVersions, versionLabel } from './words';
 
 /* ---------- context: what the engine reads from other modules ---------- */
 
@@ -28,7 +29,8 @@ export type CtxRp = { id: string; name: string; code: string; country: string; r
 export type CtxMp = { id: string; name: string; code?: string };
 /** A course as the engine reads it: no fee (the application holds the student's own). */
 export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string };
-export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[] };
+/** `claimWarnDays`: how near the end of an invoice window a line is flagged (claimSoon): work rule T105's days. */
+export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[]; claimWarnDays?: number };
 
 /* ---------- dates (yyyy-mm-dd, counted in UTC so time zones never move a day) ---------- */
 
@@ -101,6 +103,10 @@ export type Tx = {
   base: { amount: number; due: string };
   /** The day it's earned (University → GSP), or the matching line's (GSP → RP). Empty: not filled in yet. */
   trigger: string;
+  /** Jovial, 2 Dec (A7): the day GSP can invoice it, when the university's terms say Invoice on (else it's the day it's earned). */
+  invoiceFrom?: string;
+  /** Jovial, 2 Dec (A10): its invoice window closes within Settings' days. */
+  claimSoon?: boolean;
   /** The study period it's for (1 on), when it's course commission or its adjustment or top-up; `year`: the year of the course it falls in. */
   period?: number;
   year?: number;
@@ -342,7 +348,7 @@ export function feesMissing(e: Pick<Enrolment, 'fees'>, terms?: Pick<TermsBody, 
 
 /* ---------- the engine ---------- */
 
-type Draft = { slot: string; type: TxType; what: string; rpWhat: string; amount: number; trigger: string; due?: string; period?: number; year?: number; matches?: string; notice?: string; currency?: string; trace?: Step[]; estimated?: boolean; credit?: string; mp?: string };
+type Draft = { slot: string; type: TxType; what: string; rpWhat: string; amount: number; trigger: string; due?: string; period?: number; year?: number; matches?: string; notice?: string; currency?: string; trace?: Step[]; estimated?: boolean; credit?: string; mp?: string; invoiceFrom?: string };
 const HOLDS = new Set<string>(EXCEPTIONS.filter((x) => x.hold).map((x) => x.type));
 
 /**
@@ -430,7 +436,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   const idOf = (key: string) => state.ids[key] ?? (needIds.push(key), `${NEW}${key}`);
   const courseOf = (e: Enrolment) => ctx.course(e.course);
   const groups: UniGroup[] = state.groups ?? [];
-  const groupOf = (uni: string) => groups.find((g) => g.members.includes(uni));
+  /** An IP's terms as they stood on a day (Jovial, 2 Dec, A11: IP terms change by version too). */
+  const groupAt = (g: UniGroup, day: string): UniGroup => {
+    const v = [...(g.earlier ?? [])].sort((a, b) => a.until.localeCompare(b.until)).find((x) => day < x.until);
+    return v ? { ...g, ...v } : g;
+  };
+  const groupOf = (uni: string, day = today) => groups.map((g) => groupAt(g, day)).find((g) => g.members.includes(uni));
   // A11 (Jovial, 2 Dec): Finance can put an application on another version of its university's terms
   const pickOf = (app: string, uni: string) => [...(state.termsPicks ?? [])].reverse().find((p) => p.app === app && p.uni === uni);
   const termsOfUni = (uni: string, day: string, app?: string) => {
@@ -452,7 +463,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const u = c ? uniOf.get(c.uni) : undefined;
     if (!c || !u) continue;
     const T = termsOfUni(u.id, startOf(e), e.app);
-    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e) };
+    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e), courseType: courseTypeOf(c.level, S) };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
     const missing = feesMissing(e, T, { country: u.country, studentTypes: S.studentTypes, typeCountries: S.studentTypeCountries });
@@ -508,7 +519,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const bi = bandIndex(spec.bands, Math.max(1, useN));
     const setter = spec.retro ? pool[total - 1] : e;
     const end = windowEnd(spec.countedPer, startOf(e), spec.yearStart, S.fyStart) || pool.reduce((m, x) => ((pre.get(x.app)?.trig1 ?? '') > m ? pre.get(x.app)!.trig1 : m), p.trig1);
-    return { spec, rank, total, bi, pct: spec.bands[bi].pct, key: k0, setDate: setter ? pre.get(setter.app)?.trig1 ?? '' : '', end, pool };
+    return { spec, rank, total, bi, pct: spec.bands[bi].pct, amt: spec.bands[bi].amt ?? null, key: k0, setDate: setter ? pre.get(setter.app)?.trig1 ?? '' : '', end, pool };
   };
   const tiersOf = new Map<string, ReturnType<typeof standing>[]>();
   for (const e of all) {
@@ -516,7 +527,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     if (!p?.T || !payable(e)) continue;
     const list: ReturnType<typeof standing>[] = [];
     const own = tierOfTerms(p.T, p.uni.id, p.uni.name);
-    const g = groupOf(p.uni.id);
+    const g = groupOf(p.uni.id, startOf(e));
     if (own && (!own.levels.length || own.levels.includes(p.level))) list.push(standing(own, e));
     const gt = g && tierOfGroup(g);
     if (gt && (!gt.levels.length || gt.levels.includes(p.level))) list.push(standing(gt, e));
@@ -693,6 +704,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         frozen: !!f,
         trace: f?.trace ?? x.trace,
         estimated: x.estimated,
+        invoiceFrom: x.invoiceFrom,
         // Jovial, 2 Dec: a master partner's line: it pays the MP; the RP the student came through stays on it
         ...(x.mp ? { rp: x.mp, rpName: mpNameOf(x.mp), mp: x.mp, viaRp: e.rp, viaRpName: base.rpName } : {}),
         _base: f ? f.base : round2(x.amount, x.currency ?? cur),
@@ -772,7 +784,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     // the version the line used, by identity (an application can be put on another one: A11)
     const earlierT = T && tr ? tr.earlier.find((x) => x === T) : undefined;
     const pick = pickOf(e.app, u.id);
-    const version = T && tr ? `${earlierT ? `Terms before ${dayText(earlierT.until)}` : `Terms ${tr.earlier.length ? `from ${dayText([...tr.earlier].sort((x, y) => y.until.localeCompare(x.until))[0].until)}` : `saved ${dayText(new Date(tr.updated.at).toISOString().slice(0, 10))}`}`}${pick ? `, chosen by ${pick.by} (${pick.reason})` : ''}` : undefined;
+    // one version model (words.ts): numbered oldest first, the same labels as Setup's Versions and the line window
+    const vs = tr ? termsVersions(tr as UniTerms) : [];
+    const vNow = earlierT ? vs.find((v) => v.until === earlierT.until) : vs[vs.length - 1];
+    const version = T && tr && vNow ? `${versionLabel(vNow, vs.length)}${pick ? `, chosen by ${pick.by} (${pick.reason})` : ''}` : undefined;
     if (!T) uniNote = `No commission terms for ${u.name} yet.`;
     else if (p.missing.length) uniNote = `Waiting for Admissions to add the ${p.missing.join(', ')} on the application.`;
     if (T && !p.missing.length) {
@@ -789,7 +804,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         periods: p.periods.length,
       });
       const head: Step[] = [
-        step('Terms', `${u.name}, in ${cur}. The terms in force on the intake start, ${dayText(startOf(e))}: ${version}.`),
+        step('Terms', `${u.name}, in ${cur}. ${pick ? 'The version Finance put this application on' : `The terms in force on the intake start, ${dayText(startOf(e))}`}: ${version}.`),
         step('Fee basis', `${T.feeBasis === 'Tuition before scholarship' ? 'The tuition fee before the scholarship' : 'The tuition fee less the scholarship'}: ${money(f.tuition ?? 0, cur)}${f.scholarship ? ` (scholarship ${money(f.scholarship, cur)} a year)` : ''}, as Admissions entered it${f.feeBy ? ` (${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))})` : ''}.`),
         step('Paid and chargeable', `Paid ${T.payUnit.toLowerCase()}${PAY_UNITS.find((x) => x.label === T.payUnit)?.per ? '' : ''}; chargeable for ${T.charge?.unit === 'Whole course' ? 'the whole course' : `${T.charge?.n ?? 1} ${(T.charge?.unit ?? 'Years').toLowerCase()}`}.${p.dropped ? ` ${p.dropped} later period${p.dropped === 1 ? ' is' : 's are'} outside the chargeable time, so no line.` : ''}`),
       ];
@@ -805,12 +820,45 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const steps: Step[] = [...head, step('Period', `${q.label}: ${q.chargeWhy}. Due on ${q.dateWhy}.`)];
         steps.push(step('Rate', row ? `Uses ${rowLabel(row, cur)}${row.src === 'row' ? (rt.tie ? ' (rows match equally: the highest rate wins)' : ' (the most specific row that matches)') : ''}.${rt.no.length ? ` Not matching: ${rt.no.map((n) => `${rowLabel(n.x, cur)} (${n.why.join('; ')})`).join(' | ')}.` : ''}` : 'No rate matches this student: the line can’t be priced until a rate is added.'));
         if (!row) continue;
-        // a fixed amount without a study period is paid once, with the first period
-        if (row.amt != null && !row.period && q.k > 1) continue;
         let rate = row.pct;
-        const fixed = row.amt;
+        let fixed = row.amt;
+        // Jovial, 2 Dec (A4): a rate row's own tiers: its students counted on their own, as the terms count, the band
+        // setting the row's rate or amount (the university's own tier doesn't apply on top)
+        let rowBand: { bi: number; n: number; total: number; pct: number; amt: number | null } | null = null;
+        if (row.src === 'row' && row.bands?.length) {
+          const keyOf = (x: Enrolment) => windowKey(T.countedPer ?? 'Calendar year', startOf(x), T.yearStart ?? 1, S.fyStart, x.intake) + (T.tierPerCountry ? ` · ${x.nationality ?? '—'}` : '');
+          const k0 = keyOf(e);
+          const pool = all
+            .filter((x) => {
+              const px = pre.get(x.app);
+              return !!px?.T && px.uni.id === u.id && keyOf(x) === k0 && payable(x) && rowCovers(row, px.who, S);
+            })
+            .sort((x, y) => (before(x, y) ? -1 : 1));
+          const rank = Math.max(1, pool.findIndex((x) => x.app === e.app) + 1);
+          const n = T.tierRetro ? Math.max(1, pool.length) : rank;
+          const bi = bandIndex(row.bands, n);
+          const b = row.bands[bi];
+          rowBand = { bi, n, total: pool.length, pct: b.pct, amt: b.amt ?? null };
+          if (b.amt != null) {
+            fixed = b.amt;
+            rate = null;
+          } else {
+            rate = b.pct;
+            fixed = null;
+          }
+          steps.push(step('Rate row tiers', `The rate row has its own tiers, counted per ${windowWords(T.countedPer ?? 'Calendar year', T.yearStart ?? 1)}${T.tierPerCountry ? ' and per student nationality' : ''}: ${T.tierRetro ? `${pool.length} student${pool.length === 1 ? '' : 's'} in it, retrospective` : `this student is number ${rank}`}, so band ${bi + 1}, ${bandValue(b, cur)}.`));
+        }
+        // a fixed amount without a study period is paid once, with the first period
+        if (fixed != null && !row.period && q.k > 1) continue;
         let tierTp: number | null = null;
-        if (fixed == null && tier) {
+        // Jovial, 2 Dec (A4): a university tier band can pay a fixed amount per student, in place of the rate
+        if (fixed == null && tier && !rowBand && tier.amt != null) {
+          if (q.k > 1) continue;
+          steps.push(...tierSteps, step('Rate after tier', `Band ${tier.bi + 1} pays ${money(tier.amt, cur)} a student, in place of the ${row.src === 'level' ? 'rate by level' : 'rate row'}.`));
+          fixed = tier.amt;
+          rate = null;
+        }
+        if (fixed == null && tier && !rowBand && tier.amt == null) {
           steps.push(...tierSteps);
           if (row.pct != null && tier.pct > row.pct) {
             tierTp = tier.pct;
@@ -846,27 +894,32 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           summary.uniRateWhy = [row.src === 'level' ? 'rate by level' : 'rate row', ...(rate !== row.pct && fixed == null ? ['after promotions and tier'] : []), ...(tierUp > 0 && tier ? [`${tier.spec.name} band ${tier.bi + 1}`] : [])].join(', ');
         }
         steps.push(step('Amount', fixed != null ? `Fixed ${money(fixed, cur)}${row.period ? ` for study period ${row.period}` : ', once per student, with the first period'}.` : `${q.feeWhy}${q.frac < 1 ? `, × ${Math.round(q.frac * 1000) / 10}% chargeable` : ''} = ${money(baseFee, cur)}. ${money(baseFee, cur)} × ${pct(rate ?? 0)} = ${money(round2(amount, cur), cur)}${q.estimateFee ? ' (an estimate: no fee for this year on the application yet)' : ''}.`));
-        drafts.push({ slot: q.slot, type: 'Course commission', what: fixed != null ? `${q.label}: fixed ${money(fixed, cur)}` : `${q.label}: ${pct(rate ?? 0)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} commission`, amount, trigger: q.date, estimated: q.estimated, period: q.k, year: q.y, trace: steps, credit });
+        // Jovial, 2 Dec (A7): the day GSP can invoice it, when the terms say Invoice on
+        const inv = invoiceDay(T, e, q, q.date, S);
+        if (inv.why) steps.push(step('Invoice on', inv.why));
+        const invoiceFrom = T.invoiceOn ? inv.day : undefined;
+        drafts.push({ invoiceFrom, slot: q.slot, type: 'Course commission', what: fixed != null ? `${q.label}: fixed ${money(fixed, cur)}` : `${q.label}: ${pct(rate ?? 0)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} commission`, amount, trigger: q.date, estimated: q.estimated, period: q.k, year: q.y, trace: steps, credit });
         // the IP's tier (17 Nov): an extra % of the same fee, on its own line, GSP's alone (the RP never shares it)
-        if (ipTier && ipTier.pct > 0 && q.fee > 0) {
-          const v = (baseFee * ipTier.pct) / 100;
+        if (ipTier && (ipTier.amt != null ? q.k === 1 : ipTier.pct > 0 && q.fee > 0)) {
+          const v = ipTier.amt != null ? ipTier.amt : (baseFee * ipTier.pct) / 100;
           const date = ipTier.spec.retro && ipTier.setDate && ipTier.setDate > q.date ? ipTier.setDate : q.date;
-          drafts.push({ slot: `ip:${q.slot}`, type: 'IP commission', what: `${q.label}: ${ipTier.spec.name}, band ${ipTier.bi + 1}, ${pct(ipTier.pct)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} IP commission`, amount: v, trigger: date, period: q.k, year: q.y, credit: ipTier.end && ipTier.end > today ? ipTier.end : undefined, trace: [...head, step('Period', `${q.label}: ${q.chargeWhy}. Due on ${q.dateWhy}.`), step(`IP tier: ${ipTier.spec.name}`, `${ipTier.spec.retro ? 'Retrospective' : 'Prospective'}, counted per ${windowWords(ipTier.spec.countedPer, ipTier.spec.yearStart)} across ${ipTier.spec.members.length} universities${ipTier.spec.levels.length ? `, levels ${ipTier.spec.levels.join(', ')}` : ''}. ${ipTier.key}: ${ipTier.total} counted; this student is number ${ipTier.rank}: band ${ipTier.bi + 1}, ${pct(ipTier.pct)} on top of ${u.name}’s own commission.`), step('Amount', `${money(baseFee, cur)} × ${pct(ipTier.pct)} = ${money(round2(v, cur), cur)}. Invoiced to ${ipTier.spec.name}; GSP’s alone, the RP doesn’t share it.`)] });
+          drafts.push({ invoiceFrom: invoiceFrom && date > invoiceFrom ? date : invoiceFrom, slot: `ip:${q.slot}`, type: 'IP commission', what: `${q.label}: ${ipTier.spec.name}, band ${ipTier.bi + 1}, ${pct(ipTier.pct)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} IP commission`, amount: v, trigger: date, period: q.k, year: q.y, credit: ipTier.end && ipTier.end > today ? ipTier.end : undefined, trace: [...head, step('Period', `${q.label}: ${q.chargeWhy}. Due on ${q.dateWhy}.`), step(`IP tier: ${ipTier.spec.name}`, `${ipTier.spec.retro ? 'Retrospective' : 'Prospective'}, counted per ${windowWords(ipTier.spec.countedPer, ipTier.spec.yearStart)} across ${ipTier.spec.members.length} universities${ipTier.spec.levels.length ? `, levels ${ipTier.spec.levels.join(', ')}` : ''}. ${ipTier.key}: ${ipTier.total} counted; this student is number ${ipTier.rank}: band ${ipTier.bi + 1}, ${pct(ipTier.pct)} on top of ${u.name}’s own commission.`), step('Amount', `${money(baseFee, cur)} × ${pct(ipTier.pct)} = ${money(round2(v, cur), cur)}. Invoiced to ${ipTier.spec.name}; GSP’s alone, the RP doesn’t share it.`)] });
           if (q.k === 1) summary.uniRateWhy = `${summary.uniRateWhy ?? ''}${summary.uniRateWhy ? '; ' : ''}plus ${pct(ipTier.pct)} from ${ipTier.spec.name}`;
         }
         if (tierUp > 0) {
           const v = (baseFee * tierUp) / 100;
           const date = tier!.spec.retro && tier!.setDate && tier!.setDate > q.date ? tier!.setDate : q.date;
-          drafts.push({ slot: `tb:${q.slot}`, type: 'Tier bonus', what: `${q.label}: tier bonus, band ${tier!.bi + 1} ${pct(tier!.pct)} less ${pct(rate!)} = ${pct(tierUp)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} tier bonus`, amount: v, trigger: date, period: q.k, year: q.y, credit, trace: [...steps.filter((x) => x.h !== 'Amount'), step('Tier bonus', `${tier!.spec.name} band ${tier!.bi + 1} is ${pct(tier!.pct)}; the course line is at ${pct(rate!)}, so this line is the difference: ${money(baseFee, cur)} × ${pct(tierUp)} = ${money(round2(v, cur), cur)}${date !== q.date ? `. Dated ${dayText(date)}, when band ${tier!.bi + 1} was reached` : ''}. The RP gets its share of it (Q70).`)] });
+          drafts.push({ invoiceFrom: invoiceFrom && date > invoiceFrom ? date : invoiceFrom, slot: `tb:${q.slot}`, type: 'Tier bonus', what: `${q.label}: tier bonus, band ${tier!.bi + 1} ${pct(tier!.pct)} less ${pct(rate!)} = ${pct(tierUp)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} tier bonus`, amount: v, trigger: date, period: q.k, year: q.y, credit, trace: [...steps.filter((x) => x.h !== 'Amount'), step('Tier bonus', `${tier!.spec.name} band ${tier!.bi + 1} is ${pct(tier!.pct)}; the course line is at ${pct(rate!)}, so this line is the difference: ${money(baseFee, cur)} × ${pct(tierUp)} = ${money(round2(v, cur), cur)}${date !== q.date ? `. Dated ${dayText(date)}, when band ${tier!.bi + 1} was reached` : ''}. The RP gets its share of it (Q70).`)] });
         }
         extraPromos.forEach(({ pr }) => {
           if (pr.amt != null && q.k > 1) return;
           const v = pr.amt != null ? pr.amt : (baseFee * (pr.pct ?? 0)) / 100;
-          drafts.push({ slot: `pr:${pr.id}:${q.k}`, type: 'Promotion', what: `${pr.name} (${q.label}): ${pr.amt != null ? `fixed ${money(pr.amt, cur)}` : `${pct(pr.pct ?? 0)} of ${money(baseFee, cur)}`}`, rpWhat: pr.name, amount: v, trigger: q.date, period: q.k, year: q.y, trace: [...head, step('Promotion', `${pr.name} adds its own line on top of the course commission: ${pr.amt != null ? `${money(pr.amt, cur)} once per student` : `${money(baseFee, cur)} × ${pct(pr.pct ?? 0)}`}. It’s commission on the course, so the RP gets its share.`)] });
+          drafts.push({ invoiceFrom, slot: `pr:${pr.id}:${q.k}`, type: 'Promotion', what: `${pr.name} (${q.label}): ${pr.amt != null ? `fixed ${money(pr.amt, cur)}` : `${pct(pr.pct ?? 0)} of ${money(baseFee, cur)}`}`, rpWhat: pr.name, amount: v, trigger: q.date, period: q.k, year: q.y, trace: [...head, step('Promotion', `${pr.name} adds its own line on top of the course commission: ${pr.amt != null ? `${money(pr.amt, cur)} once per student` : `${money(baseFee, cur)} × ${pct(pr.pct ?? 0)}`}. It’s commission on the course, so the RP gets its share.`)] });
         });
       }
-      // the first year's cap covers the course and Tier bonus lines, not additional commission (Q59 as the sandbox does it)
-      const capped = drafts.filter((d) => (d.type === 'Course commission' || d.type === 'Tier bonus') && (d.year ?? 1) === 1);
+      // Jovial, 2 Dec (A5): the cap is on the whole commission per student, every year of it: the course and Tier bonus
+      // lines, not additional commission (Q59)
+      const capped = drafts.filter((d) => d.type === 'Course commission' || d.type === 'Tier bonus');
       const tot = capped.reduce((s2, d) => s2 + d.amount, 0);
       if (T.cap != null && tot > T.cap && tot > 0) {
         const k = T.cap / tot;
@@ -874,7 +927,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const was = d.amount;
           d.amount = d.amount * k;
           d.what += `, capped`;
-          d.trace = [...(d.trace ?? []), step('Cap', `The first year’s commission (${money(round2(tot, cur), cur)}) is over the cap of ${money(T.cap!, cur)} a student, so each line is scaled by ${Math.round(k * 10000) / 100}%: ${money(round2(was, cur), cur)} → ${money(round2(d.amount, cur), cur)}.`)];
+          d.trace = [...(d.trace ?? []), step('Cap', `The commission for this student, every year of the course (${money(round2(tot, cur), cur)}), is over the cap of ${money(T.cap!, cur)} a student, so each line is scaled by ${Math.round(k * 10000) / 100}%: ${money(round2(was, cur), cur)} → ${money(round2(d.amount, cur), cur)}.`)];
         });
       }
       const first = drafts.find((d) => d.type === 'Course commission');
@@ -891,7 +944,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           if (bb && bb.value) drafts.push({ slot: `bb:${t.spec.who}`, type: 'Bonus', what: `${t.spec.name} band ${t.bi + 1} bonus`, rpWhat: 'Bonus', amount: bonusAmount(bb.kind, bb.value, fyFee), trigger: firstDate, trace: [...head, ...tierSteps, step('Band bonus', `Band ${t.bi + 1} carries ${bb.kind === '%' ? `${pct(bb.value)} of the first-year fee` : money(bb.value, cur)} per student. GSP’s own: no RP gets a share (C4/G25).`)] });
         });
         // bonus schemes: the university's own, then its group's (counted across every member); GSP's own, never shared
-        const g = groupOf(u.id);
+        const g = groupOf(u.id, startOf(e));
         const schemes: [TermsBody['bonus'][number], string[], string, string][] = [...(T.bonus ?? []).map((B) => [B, [u.id], 'bn:', ''] as [TermsBody['bonus'][number], string[], string, string]), ...(g?.bonus ?? []).map((B) => [B, g!.members, 'gb:', `${g!.name}: `] as [TermsBody['bonus'][number], string[], string, string])];
         schemes.forEach(([B, members, pre0, nm]) => {
           if (condTest(B.cond, p.who, S).length) return;
@@ -922,7 +975,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       drafts.forEach((d) => {
         uniDone.add(lineKey(e.app, 'uni', d.slot));
         // E41 (Jovial, 2 Dec): the formula and the terms version the line was worked out on, in its working
-        const formula = step('Formula', `${d.what} = ${money(d.amount, d.currency ?? cur)}. ${version ?? 'No terms'}.`);
+        const formula = step('Formula', `${d.what} = ${money(d.amount, d.currency ?? cur)}. ${version ? `Terms: ${version}` : 'No terms'}.`);
         uniTxs.push(...chain('uni', d.slot, { ...d, trace: [...(d.trace ?? []), formula] }));
       });
     }
@@ -959,7 +1012,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     uniTxs.forEach((t) => {
       const fr = state.frozen[t.id];
       const inv = invoiceOf.get(t.id) ?? reissueOf(t.key);
-      if (!fr?.final) t.due = inv ? addDays(inv.date, payDays) : addDays(t.trigger, payDays);
+      if (!fr?.final) t.due = inv ? addDays(inv.date, payDays) : addDays(t.invoiceFrom || t.trigger, payDays);
       t.base.due = t.due;
       t.invoice = inv?.number;
       // E39 (Jovial, 2 Dec): a line on a credit note has no due date, so it's never Overdue
@@ -1003,6 +1056,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (T?.claimMonths && !t.invoice && !['Paid', 'Part paid', 'Not payable'].includes(t.status)) {
         t.claimEnds = keepMonth(periodEnd(t), T.claimMonths);
         t.claimLapsed = today > t.claimEnds;
+        // Jovial, 2 Dec (A10): flagged once the window closes within Settings' days
+        t.claimSoon = ctx.claimWarnDays != null && !t.claimLapsed && addDays(today, ctx.claimWarnDays) >= t.claimEnds;
       }
     });
 
@@ -1510,13 +1565,15 @@ export function settleAll(state: CommState, ctx: Ctx, extra: Enrolment[] = []): 
 }
 
 /** A University → GSP line's status, from what's happened to it and today. A line with no trigger date yet is Expected. */
-export function uniStatus(t: Pick<Tx, 'trigger' | 'due'>, o: { withdrawn?: string; paid: boolean; part?: boolean; invoiced: boolean; hold: boolean; today: string }): UniStatus {
+export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom'>, o: { withdrawn?: string; paid: boolean; part?: boolean; invoiced: boolean; hold: boolean; today: string }): UniStatus {
   if (o.paid) return 'Paid';
   if (o.withdrawn && (!t.trigger || o.withdrawn < t.trigger)) return 'Not payable';
   if (o.hold) return 'Held';
   if (o.part) return 'Part paid';
   if (o.invoiced) return t.due && o.today > t.due ? 'Overdue' : 'Invoiced';
-  return t.trigger && t.trigger <= o.today ? 'Ready to invoice' : 'Expected';
+  // Jovial, 2 Dec (A7): earned, and the terms' Invoice on day reached ('' while its date isn't on the application)
+  const invoiceable = t.invoiceFrom === undefined || (!!t.invoiceFrom && t.invoiceFrom <= o.today);
+  return t.trigger && t.trigger <= o.today && invoiceable ? 'Ready to invoice' : 'Expected';
 }
 /**
  * A GSP → RP line's status (Q50): it can't be Ready to invoice until GSP has its money for the matching University →

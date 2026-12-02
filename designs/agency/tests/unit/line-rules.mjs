@@ -163,7 +163,7 @@ try {
       store.pickTermsVersion(t.app, tr.uni, v.until, 'Applied before the new contract', 'Tester');
       const r = run().res;
       const now = r.byId.get(t.id);
-      ok('A11 the application is worked out on the version Finance chose, and says so', (now?.trace ?? []).some((s) => s.h === 'Terms' && /chosen by Tester/.test(s.t) && /before/i.test(s.t)), now?.trace?.find((s) => s.h === 'Terms')?.t);
+      ok('A11 the application is worked out on the version Finance chose, and says so', (now?.trace ?? []).some((s) => s.h === 'Terms' && /chosen by Tester/.test(s.t) && /version 1 of \d/i.test(s.t)), now?.trace?.find((s) => s.h === 'Terms')?.t);
     } else ok('A11 a university with an earlier terms version to test', false, 'none in the seed');
   }
 

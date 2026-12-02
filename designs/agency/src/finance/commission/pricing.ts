@@ -7,7 +7,7 @@
  * retrospective or not), the Tier bonus line above the base rate, the first-year cap, band bonuses and bonus schemes.
  * Pure functions: engine.ts calls them and turns what they give into lines.
  */
-import type { AddlKind, BonusScheme, Cond, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
+import type { AddlKind, Band, BonusScheme, Cond, CourseType, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
 import { CHARGE_UNITS, PAY_UNITS, TRIGGERS, dayText, money, pct, roundMoney } from './model';
 import type { Level } from './model';
 
@@ -77,7 +77,9 @@ export function periodCovers(spec: string | undefined, k: number) {
   return Number(s) === k;
 }
 /** The student a rule is tested against. */
-export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string };
+export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string; /** Jovial, 2 Dec: direct entry or a pathway, from Settings' pathway levels. */ courseType?: CourseType };
+/** A course's type from its level (Jovial, 2 Dec, A12): Settings' pathway levels are pathways, the rest direct entry. */
+export const courseTypeOf = (level: Level, S: Pick<Settings, 'pathwayLevels'>): CourseType => ((S.pathwayLevels ?? []).includes(level) ? 'Pathway' : 'Direct entry');
 /** Why a condition doesn't cover the student (empty: it does). Matched on the intake start, not the enrolment or census date. */
 export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionGroups'>): string[] {
   if (!c) return [];
@@ -89,6 +91,8 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
   if (c.regions?.length && !c.regions.some((r) => regionCovers(S, r, w.nationality))) why.push(`students from ${c.regions.join(', ')} only; this student is from ${w.nationality || 'an unknown country'}`);
   if (c.courses?.length && !c.courses.some((x) => lc(x) === lc(w.course))) why.push(`courses ${c.courses.join(', ')} only; this is ${w.course}`);
   if (c.levels?.length && !c.levels.includes(w.level)) why.push(`levels ${c.levels.join(', ')} only; this is ${w.level}`);
+  if (c.notLevels?.length && c.notLevels.includes(w.level)) why.push(`every level except ${c.notLevels.join(', ')}; this is ${w.level}`);
+  if (c.courseTypes?.length && w.courseType && !c.courseTypes.includes(w.courseType)) why.push(`${c.courseTypes.join(', ').toLowerCase()} courses only; this is ${w.courseType.toLowerCase()}`);
   if (c.campuses?.length && !c.campuses.some((x) => lc(x) === lc(w.campus))) why.push(`campuses ${c.campuses.join(', ')} only; this is ${w.campus || 'not given'}`);
   return why;
 }
@@ -96,7 +100,11 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
 /* ---------- rate rows: the most specific match wins ---------- */
 
 export type Row = RateRow & { src: 'level' | 'row'; idx: number };
-const rowKeys = (x: RateRow) => (['level', 'course', 'campus', 'region', 'period'] as const).filter((k) => x[k] != null && x[k] !== '');
+/** A row's countries or region groups: the list, or the old single one. */
+export const rowRegions = (x: RateRow) => (x.regions?.length ? x.regions : x.region ? [x.region] : []);
+type RowKey = 'level' | 'course' | 'campus' | 'regions' | 'intakes' | 'period';
+const rowKeys = (x: RateRow): RowKey[] =>
+  (['level', 'course', 'campus', 'regions', 'intakes', 'period'] as const).filter((k) => (k === 'regions' ? rowRegions(x).length > 0 : k === 'intakes' ? !!x.intakes?.length : x[k] != null && x[k] !== ''));
 export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Row[] {
   const rows: Row[] = [];
   Object.entries(t.rates ?? {}).forEach(([L, v]) => v != null && rows.push({ src: 'level', level: L as Level, pct: Number(v), amt: null, idx: 0 }));
@@ -105,15 +113,18 @@ export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Ro
   return rows;
 }
 export function rowLabel(x: Row, cur: string) {
-  const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'region' ? `students from ${x.region}` : k === 'campus' ? `${x.campus} campus` : String(x[k])));
-  return `${x.src === 'level' ? 'Rates by level' : `Rate row ${x.idx}`}: ${keys.join(' · ') || 'any course'} → ${x.amt != null ? `${money(x.amt, cur)} fixed` : pct(x.pct ?? 0)}`;
+  const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'regions' ? `students from ${rowRegions(x).join(', ')}` : k === 'intakes' ? `intakes ${x.intakes!.map(monthName).join(', ')}` : k === 'campus' ? `${x.campus} campus` : String(x[k])));
+  const tiers = x.bands?.length ? `, tiers ${x.bands.map((b) => `${b.from}${b.to == null ? '+' : `–${b.to}`}: ${b.amt != null ? money(b.amt, cur) : pct(b.pct)}`).join(', ')}` : '';
+  return `${x.src === 'level' ? 'Rates by level' : `Rate row ${x.idx}`}: ${keys.join(' · ') || 'any course'} → ${x.amt != null ? `${money(x.amt, cur)} fixed` : pct(x.pct ?? 0)}${tiers}`;
 }
 function rowTest(x: Row, w: Who, k: number, S: Pick<Settings, 'regionGroups'>) {
   const why: string[] = [];
   if (x.level && x.level !== w.level) why.push(`level ${x.level}, the student’s is ${w.level}`);
   if (x.course && lc(x.course) !== lc(w.course)) why.push(`course “${x.course}”, the student’s is “${w.course}”`);
   if (x.campus && lc(x.campus) !== lc(w.campus)) why.push(`campus ${x.campus}, the student’s is ${w.campus || 'not given'}`);
-  if (x.region && !regionCovers(S, x.region, w.nationality)) why.push(`region ${x.region} doesn’t include ${w.nationality || 'an unknown country'}`);
+  const regs = rowRegions(x);
+  if (regs.length && !regs.some((r) => regionCovers(S, r, w.nationality))) why.push(`students from ${regs.join(', ')}; this student is from ${w.nationality || 'an unknown country'}`);
+  if (x.intakes?.length && !x.intakes.includes(w.start.slice(0, 7))) why.push(`intakes ${x.intakes.map(monthName).join(', ')}; this is ${monthName(w.start.slice(0, 7))}`);
   if (x.period && !periodCovers(x.period, k)) why.push(`study period ${x.period}, this is period ${k}`);
   return why;
 }
@@ -132,7 +143,9 @@ export function pickRate(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>, w: 
   return { best, ok, no, tie };
 }
 /** A row saved with a ":" or "=" inside a value matches nobody (Jovial, 10 Nov): flagged. */
-export const unreadableRows = (t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>) => rateRows(t).filter((x) => x.src === 'row' && rowKeys(x).some((k) => /[:=]/.test(String(x[k]))));
+export const unreadableRows = (t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>) => rateRows(t).filter((x) => x.src === 'row' && rowKeys(x).some((k) => /[:=]/.test(String(k === 'regions' ? rowRegions(x).join(' ') : x[k] ?? ''))));
+/** Does a rate row cover the student (its level, course, campus, countries and intakes; the study period aside)? */
+export const rowCovers = (x: RateRow, w: Who, S: Pick<Settings, 'regionGroups'>) => !rowTest({ ...x, period: undefined, src: 'row', idx: 0 }, w, 1, S).length;
 
 /* ---------- study periods ---------- */
 
@@ -143,6 +156,8 @@ export type Period = {
   p: number;
   slot: string;
   label: string;
+  /** The study period's first day (Jovial, 2 Dec: Invoice on's course start). */
+  start: string;
   date: string;
   estimated: boolean;
   dateWhy: string;
@@ -222,13 +237,13 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
       const fee = roundMoney(net(gross) / per);
       const estimateFee = y > 1 && yearFee == null;
       const feeWhy = `${y === 1 ? 'the tuition fee a year' : yearFee != null ? `year ${y}’s fee` : `no fee for year ${y} on the application, so the first year’s (an estimate until Admissions adds it)`} ${gross.toLocaleString('en-GB')}` + (T.feeBasis === 'Tuition after scholarship' && f.scholarship ? ` less the scholarship ${f.scholarship.toLocaleString('en-GB')}` : '') + (per > 1 ? `, ÷ ${per}` : '');
-      out.push({ k, y, p, slot: `p${k}`, label: per === 1 ? `Year ${y}` : `${pay.one} ${k}${per > 1 ? ` (year ${y}, ${pay.one.toLowerCase()} ${p})` : ''}`, date: d.date, estimated: d.estimated, dateWhy: d.why, fee, feeWhy, frac: 1, chargeWhy: '', estimateFee });
+      out.push({ k, y, p, slot: `p${k}`, label: per === 1 ? `Year ${y}` : `${pay.one} ${k}${per > 1 ? ` (year ${y}, ${pay.one.toLowerCase()} ${p})` : ''}`, start: pStart, date: d.date, estimated: d.estimated, dateWhy: d.why, fee, feeWhy, frac: 1, chargeWhy: '', estimateFee });
     }
   } else if (T.payUnit === 'Per unit') {
     (f.units ?? []).forEach((u, i) => {
       const date = u.census || plusDays(start, 7 * fb);
       const y = Math.floor(Math.max(0, monthsBetween(start, date)) / 12) + 1;
-      out.push({ k: i + 1, y, p: i + 1, slot: `u${i + 1}`, label: `Unit ${i + 1}: ${u.name}`, date, estimated: !u.census, dateWhy: u.census ? `the unit’s census date, ${dayText(u.census)}` : `no census date for the unit: start + ${fb} weeks (estimated)`, fee: u.fee, feeWhy: `the unit fee on the application, ${u.fee.toLocaleString('en-GB')}`, frac: 1, chargeWhy: '', estimateFee: false });
+      out.push({ k: i + 1, y, p: i + 1, slot: `u${i + 1}`, label: `Unit ${i + 1}: ${u.name}`, start: date, date, estimated: !u.census, dateWhy: u.census ? `the unit’s census date, ${dayText(u.census)}` : `no census date for the unit: start + ${fb} weeks (estimated)`, fee: u.fee, feeWhy: `the unit fee on the application, ${u.fee.toLocaleString('en-GB')}`, frac: 1, chargeWhy: '', estimateFee: false });
     });
     if (!(f.units ?? []).length) missing.push('units');
   } else {
@@ -236,7 +251,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
       .sort((a, b) => a.date.localeCompare(b.date))
       .forEach((x, i) => {
         const y = Math.floor(Math.max(0, monthsBetween(start, x.date)) / 12) + 1;
-        out.push({ k: i + 1, y, p: i + 1, slot: `f${i + 1}`, label: `Fee payment ${i + 1} (${dayText(x.date)})`, date: x.date, estimated: false, dateWhy: `the day the student paid, ${dayText(x.date)}`, fee: x.amount, feeWhy: `the fee payment of ${x.amount.toLocaleString('en-GB')} on ${dayText(x.date)}`, frac: 1, chargeWhy: '', estimateFee: false });
+        out.push({ k: i + 1, y, p: i + 1, slot: `f${i + 1}`, label: `Fee payment ${i + 1} (${dayText(x.date)})`, start: x.date, date: x.date, estimated: false, dateWhy: `the day the student paid, ${dayText(x.date)}`, fee: x.amount, feeWhy: `the fee payment of ${x.amount.toLocaleString('en-GB')} on ${dayText(x.date)}`, frac: 1, chargeWhy: '', estimateFee: false });
       });
   }
   // how long it's chargeable (IP14)
@@ -280,7 +295,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
 
 /* ---------- tiers ---------- */
 
-export type TierSpec = { who: 'university' | 'group'; name: string; members: string[]; bands: { from: number; to: number | null; pct: number }[]; countedPer: UniCountedPer; yearStart: number; retro: boolean; perCountry: boolean; levels: Level[]; bandBonuses: TermsBody['bandBonuses'] };
+export type TierSpec = { who: 'university' | 'group'; name: string; members: string[]; bands: Band[]; countedPer: UniCountedPer; yearStart: number; retro: boolean; perCountry: boolean; levels: Level[]; bandBonuses: TermsBody['bandBonuses'] };
 export const bandIndex = (bands: { from: number; to: number | null }[], n: number) => {
   let i = bands.findIndex((b) => n >= b.from && (b.to === null || n <= b.to));
   if (i < 0) i = n < (bands[0]?.from ?? 1) ? 0 : bands.length - 1;
@@ -290,6 +305,30 @@ export const tierOfTerms = (T: TermsBody, uni: string, name: string): TierSpec |
   T.bands?.length ? { who: 'university', name, members: [uni], bands: T.bands, countedPer: T.countedPer ?? 'Calendar year', yearStart: T.yearStart ?? 1, retro: !!T.tierRetro, perCountry: !!T.tierPerCountry, levels: T.tierLevels ?? [], bandBonuses: T.bandBonuses ?? [] } : null;
 export const tierOfGroup = (g: UniGroup): TierSpec | null =>
   g.bands?.length ? { who: 'group', name: g.name, members: g.members, bands: g.bands, countedPer: g.countedPer ?? 'Calendar year', yearStart: g.yearStart ?? 1, retro: !!g.tierRetro, perCountry: !!g.tierPerCountry, levels: g.tierLevels ?? [], bandBonuses: g.bandBonuses ?? [] } : null;
+
+/** A band's rate or amount, in words (Jovial, 2 Dec: a band pays a % or a fixed amount per student). */
+export const bandValue = (b: Band, cur: string) => (b.amt != null ? `${money(b.amt, cur)} a student` : pct(b.pct));
+
+/**
+ * The day GSP can invoice a study period (Jovial, 2 Dec, A7): the terms' Invoice on date plus its weeks; '' when the terms
+ * have no Invoice on (then it's the day it's earned) or the date isn't on the application yet.
+ */
+export function invoiceDay(T: Pick<TermsBody, 'invoiceOn' | 'invoiceWeeks'>, e: Pick<Enrolment, 'fees' | 'enrolled'>, q: Pick<Period, 'k' | 'start' | 'date'>, census: string, S: Pick<Settings, 'fallbackWeeks'>): { day: string; why: string } {
+  if (!T.invoiceOn) return { day: '', why: '' };
+  const f = e.fees;
+  const wk = T.invoiceWeeks ?? 0;
+  const base =
+    T.invoiceOn === 'Census date'
+      ? f?.census?.[q.k - 1] || census || plusDays(q.start, 7 * (S.fallbackWeeks || 4))
+      : T.invoiceOn === 'Course start'
+        ? q.start
+        : T.invoiceOn === 'Enrolment confirmed'
+          ? q.k === 1 ? e.enrolled : q.start
+          : f?.paid?.[q.k - 1] ?? '';
+  if (!base) return { day: '', why: `Invoiced once the ${T.invoiceOn.toLowerCase()} is on the application${wk ? `, plus ${wk} weeks` : ''}.` };
+  const day = plusDays(base, 7 * wk);
+  return { day, why: `Invoiced from the ${T.invoiceOn.toLowerCase()}, ${dayText(base)}${wk ? `, plus ${wk} week${wk === 1 ? '' : 's'}: ${dayText(day)}` : ''}.` };
+}
 
 /** The bonus a scheme or band gives: a fixed amount, or a % of the first-year fee. */
 export const bonusAmount = (kind: AddlKind, value: number, fyFee: number) => (kind === '%' ? roundMoney((fyFee * value) / 100) : value);

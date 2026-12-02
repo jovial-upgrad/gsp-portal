@@ -9,11 +9,11 @@ import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { compute, settleAll, type Tx } from './engine';
 import { ACTION_FROM, CHASE, EXCEPTIONS, RP_INVOICE_STATES, TO_RECOVER, type CommState } from './model';
-import { sampleRules } from '../../admin/data/work';
 import { ctxOf, ctxUnis, enrolmentsOf, ipName } from './store';
 
 /** The commission task rules this module answers, and what each is about. */
-export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105' } as const;
+import { COMM_RULES } from './model';
+export { COMM_RULES };
 export type CommRuleKey = keyof typeof COMM_RULES;
 export const commRuleOf = (code: string) => (Object.keys(COMM_RULES) as CommRuleKey[]).find((k) => COMM_RULES[k] === code);
 
@@ -54,7 +54,7 @@ function commLines0(comm: CommState, apps: Application[], students: Pick<Student
 }
 
 /** Each commission rule's condition: one hit per IP (University → GSP work) or per RP (GSP → RP work). */
-export function commHits(code: string, comm: CommState, apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[], today?: string, /** the rule's own number (T105's days), as Admin keeps it */ param?: number): CommHit[] {
+export function commHits(code: string, comm: CommState, apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[], today?: string, /** the rule's own number: T105's days reach the lines through ctxOf (claimSoon) */ _param?: number): CommHit[] {
   const k = commRuleOf(code);
   if (!k) return [];
   live = comm.settings.liveFrom ? at0(comm.settings.liveFrom) : 0;
@@ -109,13 +109,10 @@ export function commHits(code: string, comm: CommState, apps: Application[], stu
     }
     case 'window': {
       // Jovial, 2 Dec: a line not invoiced yet whose invoice window (R105) closes within the rule's days
-      const days = param ?? sampleRules().find((r) => r.code === code)?.param?.n ?? 0;
-      const now = today ?? new Date().toISOString().slice(0, 10);
-      const soon = new Date(`${now}T00:00`);
-      soon.setDate(soon.getDate() + days);
-      const until = soon.toISOString().slice(0, 10);
+      // the engine's flag (claimSoon), worked out with this rule's days (ctxOf reads them), so the line window's
+      // "Invoice window ends" tag and this task always agree
       return byIp(
-        uni.filter((t) => !!t.claimEnds && !t.claimLapsed && t.claimEnds <= until && [...ACTION_FROM.raise, 'Expected'].includes(t.status)),
+        uni.filter((t) => !!t.claimSoon && [...ACTION_FROM.raise, 'Expected'].includes(t.status)),
         (t) => t.claimEnds ?? '',
         k,
       );

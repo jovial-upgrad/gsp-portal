@@ -283,6 +283,7 @@ export function Portal({
       scrollTop();
     },
     rp: (id) => openRecord({ section: 'rps', id, tab: 'commission' }),
+    ip: (id) => openInst({ section: 'ips', id, tab: 'documents' } as Target),
   };
   const initials = GSP_USER.name.split(' ').map((p) => p[0]).slice(0, 2).join('');
   const org = `${GSP_USER.org} · ${GSP_USER.role}`;

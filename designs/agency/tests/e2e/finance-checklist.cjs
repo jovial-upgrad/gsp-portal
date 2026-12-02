@@ -19,7 +19,7 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
   const menu = async (row, item) => { await row.locator('button[aria-label^="More for"]').click(); await wait(300); const mi = p.getByRole('menuitem', { name: item }); const n = await mi.count(); if (n) { await mi.first().click(); await wait(600); } else await p.keyboard.press('Escape'); return n > 0; };
   const search = async (q) => { await p.fill('#clines-q', q); await wait(500); };
   try {
-    await p.goto(URL + '#home'); await wait(1500);
+    await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button', { timeout: 120000 }); await wait(1500);
     // CM-019 (2 Dec, F44/F47): My work opens with Where everything is, and setup problems are tasks there
     await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1200);
     const todo = await p.locator('main').innerText();

@@ -9,28 +9,28 @@ import { Sheet } from '../../components/Sheet';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import type { useAsk } from '../../institution/records/parts';
 import type { Tx } from './engine';
-import { dayText, ratesText, type TermsBody } from './model';
+import { ratesText, type TermsBody } from './model';
+import { termsVersions, versionLabel } from './words';
 import { commState, pickTermsVersion, uniCurrency, uniName } from './store';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
 export type TermsVersion = { key: string; until: string | null; label: string; terms: TermsBody };
 
-/** A university's terms versions, the current one first, each with the dates it covered. */
+/**
+ * A university's terms versions, the version in force first (one version model with Setup's Versions: words.ts),
+ * each keyed by the day it stopped (`current` for the one in force), which is what an application's pick stores.
+ */
 export function versionsOf(uni: string): TermsVersion[] {
   const tr = commState().terms.find((t) => t.uni === uni);
   if (!tr) return [];
-  const earlier = [...tr.earlier].sort((a, b) => b.until.localeCompare(a.until));
-  const current: TermsVersion = { key: 'current', until: null, label: earlier.length ? `Current terms, from ${dayText(earlier[0].until)}` : 'Current terms', terms: tr };
-  return [
-    current,
-    ...earlier.map((v, i) => ({ key: v.until, until: v.until, label: `${earlier[i + 1] ? `${dayText(earlier[i + 1].until)} to ` : 'Until '}${dayText(v.until)}`, terms: v as TermsBody })),
-  ];
+  const vs = termsVersions(tr);
+  return [...vs].reverse().map((v) => ({ key: v.until ?? 'current', until: v.until, label: versionLabel(v, vs.length), terms: v.until ? (tr.earlier.find((x) => x.until === v.until) as TermsBody) : (tr as TermsBody) }));
 }
 
-/** The version a line was worked out on, as its working names it (the engine's Terms step). */
+/** The version a line was worked out on, as its working names it (the engine's Terms step names it by number). */
 const usedKeyOf = (t: Tx, versions: TermsVersion[]) => {
   const said = t.trace?.find((x) => x.h === 'Terms')?.t ?? '';
-  return versions.find((v) => v.until && said.includes(`Terms before ${dayText(v.until)}`))?.key ?? (said ? 'current' : '');
+  return versions.find((v) => said.includes(`${v.label.split(',')[0]},`))?.key ?? '';
 };
 
 /** A11: put the application on another version of its university's terms, with why. */
@@ -48,12 +48,12 @@ export function VersionSheet({ t, ask, by, onClose, onDone }: { t: Tx; ask: AskF
     setTried(true);
     if (err.key || err.why) return;
     ask(
-      `Work out ${t.app} on ${v!.label.toLowerCase()}?`,
+      `Work out ${t.app} on ${v!.label.split(',')[0].toLowerCase()}?`,
       'Use this version',
       <p>Every line of {t.app} not yet invoiced, requested or paid is worked out again on these terms. Lines already acted on stay as they are. Logged with who, when and why.</p>,
       () => {
         pickTermsVersion(t.app, t.uni, v!.until, why.trim(), by);
-        onDone(`${t.app} now uses ${uniName(t.uni)}’s ${v!.label.toLowerCase()}.`);
+        onDone(`${t.app} now uses ${uniName(t.uni)}’s terms, ${v!.label.charAt(0).toLowerCase()}${v!.label.slice(1)}.`);
       },
     );
   };

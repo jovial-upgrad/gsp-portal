@@ -1,0 +1,624 @@
+/**
+ * University terms and IP terms, redesigned (Jovial, 2 Dec, A1–A12): one editor per contract, its sections in the
+ * order Finance reads a contract (whose terms, what GSP earns, the exceptions, when it's paid, then the optional
+ * extras), a map on the left that says what each section holds, optional sections folded until used, and every edit
+ * a new version from a date. The contract itself lives with the institution partner, in its Documents.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
+import { Field, SelectInput, TextInput } from '../../components/forms';
+import { MultiPick } from '../../components/MultiPick';
+import { SearchPick } from '../../institution/records/SearchPick';
+import { ErrorText, useAsk } from '../../institution/records/parts';
+import { CURRENCY } from '../../data/courses';
+import { sampleFx } from '../../admin/data/config';
+import { todayIso } from '../../institution/data/records';
+import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
+import { AddlEditor, BandBonusEditor, COMM_LEVELS, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
+import { ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
+import {
+  CHARGE_CHOICES,
+  CHARGE_UNITS,
+  FEE_BASES,
+  INVOICE_ON,
+  PAY_UNITS,
+  TRIGGER_LABELS,
+  UNI_COUNTED_PER,
+  bandsText,
+  dayText,
+  money,
+  type Band,
+  type Charge,
+  type ChargeUnit,
+  type Enrolment,
+  type FeeBasis,
+  type GroupTerms,
+  type InvoiceOn,
+  type Level,
+  type PayUnit,
+  type TermsBody,
+  type Trigger,
+  type UniCountedPer,
+  type UniGroup,
+} from './model';
+import { EditorSheet, ESection, Group, Row, Segmented, Toggle, VersionLead, type SecInfo, type SecState } from './layout';
+import { diffWords, groupWords, termsWords } from './words';
+
+/** January to December, as the locale names them (for an academic year's start). */
+const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }));
+const wholeIn = (n: number | null | undefined, lo: number, hi: number) => n != null && Number.isInteger(n) && n >= lo && n <= hi;
+const options = (list: readonly string[]) =>
+  list.map((x) => (
+    <option key={x} value={x}>
+      {x}
+    </option>
+  ));
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const isoOk = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const chargeNeedsN = (u: ChargeUnit) => u !== CHARGE_UNITS[0].label;
+const state = (bad: boolean, filled: boolean, optional: boolean): SecState => (bad ? 'error' : filled ? 'done' : optional ? 'none' : 'todo');
+
+function Area({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="control iform__area">
+      <textarea id={id} className="control__input" rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/** How students are counted for tiers and bonuses: the year (and an academic year's first month). */
+function Counting({ idp, v, set, lead }: { idp: string; v: Pick<TermsBody, 'countedPer' | 'yearStart'>; set: (p: Partial<TermsBody>) => void; lead: string }) {
+  return (
+    <Row>
+      <Field id={`${idp}-per`} label="Students are counted per" required hint={lead}>
+        <SelectInput id={`${idp}-per`} value={v.countedPer} onChange={(e) => set({ countedPer: e.target.value as UniCountedPer })}>
+          {options(UNI_COUNTED_PER)}
+        </SelectInput>
+      </Field>
+      {v.countedPer === 'Academic year' ? (
+        <Field id={`${idp}-ystart`} label="The academic year starts in" required hint="As the contract has it.">
+          <SelectInput id={`${idp}-ystart`} value={String(v.yearStart || 1)} onChange={(e) => set({ yearStart: Number(e.target.value) })}>
+            {MONTH_NAMES.map((m, i) => (
+              <option key={m} value={String(i + 1)}>
+                {m}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+      ) : (
+        <span aria-hidden="true" />
+      )}
+    </Row>
+  );
+}
+
+/** A tier's rules: counting, retrospective, per nationality, the levels it counts. Shared by University and IP terms. */
+function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierLevels'>; set: (p: Partial<TermsBody>) => void }) {
+  return (
+    <>
+      <Counting idp={idp} v={v} set={set} lead="Only students GSP will be paid for count." />
+      <div className="ced__toggles">
+        <Toggle id={`${idp}-retro`} label="Retrospective" hint="On: the band reached sets every student’s rate in the year. Off: each student keeps the band they fell in." checked={v.tierRetro} onChange={(tierRetro) => set({ tierRetro })} />
+        <Toggle id={`${idp}-country`} label="Counted per student nationality" hint="On: students of each nationality are counted on their own." checked={v.tierPerCountry} onChange={(tierPerCountry) => set({ tierPerCountry })} />
+      </div>
+      <Field id={`${idp}-levels`} label="Levels in the tier" optional hint="Empty: every level counts.">
+        <MultiPick id={`${idp}-levels`} label="Levels in the tier" value={v.tierLevels} options={[...COMM_LEVELS]} onChange={(x) => set({ tierLevels: x as Level[] })} empty="Every level" />
+      </Field>
+    </>
+  );
+}
+
+/** The contract (A1): no upload here; it's kept with the institution partner, in its Documents. */
+function ContractNote({ ip, file, uni }: { ip?: string; file?: TermsBody['contract']; uni: string }) {
+  const nav = useCommNav();
+  return (
+    <div className="ced__doc">
+      <span className="ced__docic" aria-hidden="true">
+        <Icon name="doc" size={18} />
+      </span>
+      <div className="ced__doct">
+        <p className="ced__docn">The contract</p>
+        <p className="ced__docs">{ip ? `Kept with ${ipName(ip)}, in its Documents, with each version’s dates.` : 'Kept with the university’s institution partner, in its Documents.'}</p>
+      </div>
+      <span className="ced__docacts">
+        {file && <ContractButton file={file} label={`${uni}: contract uploaded earlier`} />}
+        {ip && nav?.ip && (
+          <Button variant="secondary" size="sm" iconRight={<Icon name="arrowRight" size={16} />} onClick={() => nav.ip!(ip)}>
+            Open Documents
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/* ---------- University terms ---------- */
+
+type TermsDraft = Omit<TermsBody, 'trigger' | 'payDays'> & { uni: string; trigger: Trigger | ''; payDays: number | null };
+const blankTerms = (uni = ''): TermsDraft => ({
+  uni,
+  currency: '',
+  rates: {},
+  feeBasis: 'Tuition after scholarship',
+  fixed: {},
+  rateRows: [],
+  trigger: '',
+  triggerWeeks: null,
+  invoiceOn: null,
+  invoiceWeeks: null,
+  payUnit: PAY_UNITS[0].label,
+  charge: { unit: CHARGE_UNITS[1].label, n: 1 },
+  payDays: 30,
+  cap: null,
+  bands: [],
+  countedPer: 'Calendar year',
+  yearStart: 1,
+  tierRetro: true,
+  tierPerCountry: false,
+  tierLevels: [],
+  bandBonuses: [],
+  promos: [],
+  addl: [],
+  bonus: [],
+  notes: '',
+});
+/** What a saved record's body is, without its keys and stamps. */
+const termsBody = <T extends object>(t: T): TermsBody => {
+  const { uni: _u, created: _c, updated: _p, earlier: _e, ...b } = t as T & { uni?: string; created?: unknown; updated?: unknown; earlier?: unknown };
+  return b as unknown as TermsBody;
+};
+
+/**
+ * Add and Edit University terms. `seed`: an earlier version's terms, opened to restore as a new version.
+ * Saving an edit shows its effect first (D15), with what changed.
+ */
+export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose, onSaved, onVersions }: { open: boolean; uni: string | null; preset?: string; seed?: { body: TermsBody; n: number }; me: string; extra?: Enrolment[]; onClose: () => void; onSaved: (uni: string) => void; onVersions?: () => void }) {
+  const s = useComm();
+  const was = editUni ? s.terms.find((t) => t.uni === editUni) : undefined;
+  const [v, setV] = useState<TermsDraft>(blankTerms);
+  const [tried, setTried] = useState(false);
+  const [kinds, setKinds] = useState<Partial<Record<Level, 'pct' | 'amt'>>>({});
+  const { ask, dialog } = useAsk();
+  // Q41 (Jovial, 10 Nov): an edit applies from a date (intake start); earlier intakes keep the version before
+  const [from, setFrom] = useState(todayIso());
+  useEffect(() => {
+    if (!open) return;
+    setV(was ? { ...blankTerms(), ...was, ...(seed?.body ?? {}) } : blankTerms(preset ?? ''));
+    setTried(false);
+    setKinds({});
+    setFrom(todayIso());
+  }, [open, editUni, preset, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (p: Partial<TermsDraft>) => setV((x) => ({ ...x, ...p }));
+  const tier = (p: Partial<TermsBody>) => set(p as Partial<TermsDraft>);
+  const lastFrom = was ? [...was.earlier].map((x) => x.until).sort().pop() ?? '' : '';
+  const all = ctxUnis();
+  const pool = all.filter((x) => !s.terms.some((t) => t.uni === x.id));
+  const u = all.find((x) => x.id === v.uni);
+  const home = u ? CURRENCY[u.country as keyof typeof CURRENCY] : '';
+  const cur = v.currency || home;
+  const codes = [...new Set([...(home ? [home] : []), ...(sampleFx()[0]?.rows ?? []).map((r) => r.code), ...(v.currency ? [v.currency] : [])])];
+  const drafted = COMM_LEVELS.filter((l) => v.rates[l] !== undefined || v.fixed[l] !== undefined);
+  // Q147 (Jovial, 16 Nov): the levels are the university's own, from its courses
+  const levels = v.uni ? COMM_LEVELS.filter((l) => levelsOf(v.uni).includes(l) || drafted.includes(l)) : [];
+  const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : COMM_LEVELS, s.settings.regionGroups, todayIso());
+  const needWeeks = v.trigger === 'Withdrawal deadline';
+  const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
+  const chargeList = CHARGE_CHOICES.map((x) => x.label as string);
+  if (!chargeList.includes(v.charge.unit)) chargeList.push(v.charge.unit);
+  const kindOf = (l: Level) => kinds[l] ?? (v.fixed[l] != null ? 'amt' : 'pct');
+  const priced = levels.filter((l) => (kindOf(l) === 'amt' ? v.fixed[l] : v.rates[l]) != null);
+
+  const err = {
+    uni: !v.uni ? 'Choose the university.' : null,
+    rates: !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level, or add an exception.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
+    cap: v.cap != null && !(v.cap > 0) ? 'An amount more than 0, or empty for no cap.' : null,
+    rows: v.rateRows.map(rateRowBad).find(Boolean) ?? null,
+    trigger: !v.trigger ? 'Choose when it’s earned.' : null,
+    weeks: needWeeks && v.triggerWeeks != null && !wholeIn(v.triggerWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
+    invWeeks: v.invoiceOn && v.invoiceWeeks != null && !wholeIn(v.invoiceWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
+    charge: chargeNeedsN(v.charge.unit) && !(v.charge.n != null && v.charge.n > 0) ? 'How many.' : null,
+    payDays: !wholeIn(v.payDays, 1, 180) ? 'A whole number from 1 to 180.' : null,
+    claim: v.claimMonths != null && !wholeIn(v.claimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
+    gst: v.gst != null && !(v.gst >= 0 && v.gst <= 100) ? 'A number from 0 to 100.' : null,
+    bands: v.bands.length ? bandsError(v.bands) : null,
+    bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
+    promos: v.promos.map(promoBad).find(Boolean) ?? null,
+    addl: v.addl.map(addlBad).find(Boolean) ?? null,
+    schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
+    from: was && (!isoOk(from) || from <= lastFrom) ? (lastFrom ? `A date after ${dayText(lastFrom)}, when the version in force started.` : 'Pick the date the new version starts.') : null,
+  };
+  const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const bad = (...ks: (keyof typeof err)[]) => tried && ks.some((k) => !!err[k]);
+
+  const body = (): TermsBody => ({
+    ...termsBody(v),
+    currency: v.currency || undefined,
+    trigger: v.trigger as Trigger,
+    triggerWeeks: needWeeks ? v.triggerWeeks : null,
+    invoiceOn: v.invoiceOn || null,
+    invoiceWeeks: v.invoiceOn ? v.invoiceWeeks ?? 0 : null,
+    charge: chargeNeedsN(v.charge.unit) ? v.charge : { unit: v.charge.unit, n: null },
+    payDays: v.payDays!,
+    promos: v.promos.map((p) => ({ ...p, name: p.name.trim(), cond: cleanCond(p.cond) })),
+    bonus: v.bonus.map((b) => ({ ...b, name: b.name.trim(), cond: cleanCond(b.cond) })),
+    addl: v.addl.map((a) => ({ ...a, desc: a.desc.trim(), cond: cleanCond(a.cond) })),
+    notes: v.notes.trim(),
+  });
+  const changes = useMemo(() => (was && open ? diffWords(termsWords(termsBody(was), was.currency || home), termsWords(body(), cur)) : []), [was, v, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setLevel = (l: Level, kind: 'pct' | 'amt', n: number | null) => {
+    const rates = { ...v.rates };
+    const fixed = { ...v.fixed };
+    delete rates[l];
+    delete fixed[l];
+    if (n !== null && !Number.isNaN(n)) (kind === 'amt' ? fixed : rates)[l] = n;
+    set({ rates, fixed });
+  };
+
+  const save = () => {
+    setTried(true);
+    if (Object.values(err).some(Boolean)) return;
+    const t = { ...body(), uni: v.uni };
+    const commit = () => {
+      saveTerms(t, me, from);
+      onSaved(v.uni);
+    };
+    if (!was) return commit();
+    if (!changes.length) return onClose();
+    // D15: see the effect first; a back-dated edit re-prices lines not yet invoiced, and kept lines get Adjustment lines
+    const fx = termsEffect(t, from, me, extra);
+    const none = !fx.repriced && !fx.adjusted && !fx.added;
+    ask(
+      `Save version ${was.earlier.length + 2} from ${dayText(from)}?`,
+      'Save',
+      <div className="ced__confirm">
+        <p className="ced__cl">What changes</p>
+        <ul>
+          {changes.map((c) => (
+            <li key={c.label}>
+              <strong>{c.label}:</strong> {c.now}
+            </li>
+          ))}
+        </ul>
+        <p className="ced__cl">What it does to the lines</p>
+        {none ? (
+          <p>Nothing moves: no enrolment of this university’s with an intake from {dayText(from)} is priced differently.</p>
+        ) : (
+          <p>
+            {plural(fx.repriced, 'line')} not yet invoiced re-priced, {plural(fx.adjusted, 'kept line')} with an Adjustment line{fx.added ? `, ${plural(fx.added, 'new line')}` : ''}. University → GSP changes by {money(Math.round(fx.change * 100) / 100, fx.currency)}. RP lines follow.
+          </p>
+        )}
+      </div>,
+      commit,
+    );
+  };
+
+  const n = was ? was.earlier.length + 2 : 1;
+  const start = was ? lastFrom || null : null;
+  const secs: SecInfo[] = [
+    { id: 'uni', title: 'University', summary: u ? `${u.name} · ${cur}` : 'Choose the university', state: state(bad('uni'), !!u, false) },
+    { id: 'earn', title: 'What GSP earns', summary: priced.length ? `${priced.length} of ${plural(levels.length, 'level')} priced${v.cap ? `, cap ${money(v.cap, cur)}` : ''}` : 'Rates by level', state: state(bad('rates', 'cap'), priced.length > 0, false) },
+    { id: 'rows', title: 'Exceptions', summary: v.rateRows.length ? plural(v.rateRows.length, 'exception') : 'None', state: state(bad('rows'), v.rateRows.length > 0, true), optional: true },
+    { id: 'pay', title: 'When GSP is paid', summary: v.trigger ? `${v.trigger} · ${v.payDays ?? '–'} days` : 'When it’s earned and paid', state: state(bad('trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst'), !!v.trigger, false) },
+    { id: 'tiers', title: 'Volume tiers', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: state(bad('bands', 'bandBonuses'), v.bands.length > 0, true), optional: true },
+    { id: 'promos', title: 'Promotions', summary: v.promos.length ? v.promos.map((p) => p.name || 'Unnamed').join(', ') : 'None', state: state(bad('promos'), v.promos.length > 0, true), optional: true },
+    { id: 'addl', title: 'Additional commission', summary: v.addl.length ? plural(v.addl.length, 'rule') : 'None', state: state(bad('addl'), v.addl.length > 0, true), optional: true },
+    { id: 'bonus', title: 'GSP’s bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: state(bad('schemes'), v.bonus.length > 0, true), optional: true },
+    { id: 'notes', title: 'Notes', summary: v.notes.trim() ? v.notes.trim() : 'None', state: state(false, !!v.notes.trim(), true), optional: true },
+  ];
+  const sec = (id: string) => secs.find((x) => x.id === id)!;
+
+  return (
+    <>
+      <EditorSheet
+        open={open}
+        title={was ? `${uniName(v.uni)}’s terms` : 'Add University terms'}
+        sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? 'What the university pays GSP. Your changes make a new version from the date you pick.' : 'What the university pays GSP, as its contract says. University, What GSP earns and When GSP is paid are needed; the rest are there when the contract has them.'}
+        secs={secs}
+        onClose={onClose}
+        onSave={save}
+        saveLabel={was ? 'Save version' : 'Save'}
+        footNote={was ? (changes.length ? `${plural(changes.length, 'change')} from version ${n - 1}` : 'No changes yet') : undefined}
+        lead={
+          was && (
+            <VersionLead n={n} since={`Version ${n - 1} applies ${start ? `from ${dayText(start)}` : 'from the start'}. Intakes before your date keep it; lines already invoiced never change.`} onVersions={was.earlier.length ? onVersions : undefined}>
+              <Field id="cut-from" label="Applies to intakes from" required error={show('from')}>
+                <TextInput id="cut-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
+              </Field>
+            </VersionLead>
+          )
+        }
+      >
+        <ESection id="uni" title="University" lead="Whose terms these are, and the currency they pay in." info={sec('uni')}>
+          <Row>
+            <Field id="cut-uni" label="University" required error={show('uni')}>
+              {was ? (
+                <p className="ced__static">{uniName(v.uni)}</p>
+              ) : (
+                <SearchPick id="cut-uni" label="Universities with no terms yet" placeholder="Search universities" value={v.uni} invalid={!!show('uni')} options={pool.map((x) => ({ value: x.id, label: x.name, note: x.country }))} onChange={(id) => set({ uni: id, rates: {}, fixed: {}, rateRows: [] })} />
+              )}
+            </Field>
+            <Field id="cut-cur" label="Currency" required hint={home ? `${home} is ${u?.country}’s. Change it when the contract pays in another.` : 'The university’s country’s, unless the contract says otherwise.'}>
+              <SelectInput id="cut-cur" value={cur} disabled={!v.uni} onChange={(e) => set({ currency: e.target.value === home ? '' : e.target.value })}>
+                {options(codes)}
+              </SelectInput>
+            </Field>
+          </Row>
+          {v.uni && <ContractNote ip={u?.ip} file={v.contract} uni={uniName(v.uni)} />}
+        </ESection>
+
+        <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. A level left empty is held as Rate missing." info={sec('earn')} error={bad('rates', 'cap')}>
+          <Field id="cut-basis" label="Rates are on" required>
+            <Segmented id="cut-basis" label="Rates are on" value={v.feeBasis} options={FEE_BASES} onChange={(feeBasis: FeeBasis) => set({ feeBasis })} />
+          </Field>
+          {show('rates') && <ErrorText id="cut-rates-error">{show('rates')}</ErrorText>}
+          {levels.length ? (
+            <div className="ced__levels" role="group" aria-label="Commission by program level">
+              {levels.map((l) => {
+                const k = kindOf(l);
+                const i = COMM_LEVELS.indexOf(l);
+                return (
+                  <div key={l} className="ced__level">
+                    <label className="ced__lname" htmlFor={`cut-rate-${i}`}>
+                      {l}
+                    </label>
+                    <UnitInput
+                      id={`cut-rate-${i}`}
+                      label={l}
+                      unit={k}
+                      cur={cur}
+                      value={(k === 'amt' ? v.fixed[l] : v.rates[l]) ?? null}
+                      invalid={!!show('rates')}
+                      onUnit={(nk) => {
+                        setKinds((m) => ({ ...m, [l]: nk }));
+                        setLevel(l, nk, (k === 'amt' ? v.fixed[l] : v.rates[l]) ?? null);
+                      }}
+                      onValue={(x) => setLevel(l, k, x)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="ced__empty">Choose the university to see the program levels it teaches.</p>
+          )}
+          <Row>
+            <Field id="cut-cap" label={`Cap per student${cur ? ` (${cur})` : ''}`} optional error={show('cap')} hint="The most GSP earns per student over the whole course: course commission and Tier bonus, every year. Additional commission isn’t capped.">
+              <TextInput id="cut-cap" inputMode="decimal" value={numText(v.cap)} invalid={!!show('cap')} placeholder="No cap" onChange={(e) => set({ cap: numOf(e.target.value) })} />
+            </Field>
+          </Row>
+        </ESection>
+
+        <ESection id="rows" title="Exceptions" optional filled={v.rateRows.length > 0} error={bad('rows')} addLabel="Add exception" info={sec('rows')} lead="A different rate or amount for some students: a level, course or campus, where they’re from, an intake. The most specific one that matches wins.">
+          <RateRowsEditor id="cut-rows" rows={v.rateRows} onChange={(rateRows) => set({ rateRows })} o={o} cur={cur} tried={tried} />
+        </ESection>
+
+        <ESection id="pay" title="When GSP is paid" lead="When each study period’s commission is earned, when GSP can invoice it, and how long the university has to pay." info={sec('pay')} error={bad('trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst')}>
+          <Group title="What it pays for">
+            <Row>
+              <Field id="cut-unit" label="Commission is paid per" required hint="A year, semester, trimester or term; a unit of study (Admissions enters the units); or each fee payment.">
+                <SelectInput id="cut-unit" value={v.payUnit} onChange={(e) => set({ payUnit: e.target.value as PayUnit })}>
+                  {options(PAY_UNITS.map((x) => x.label))}
+                </SelectInput>
+              </Field>
+              <div className="ced__pair">
+                <Field id="cut-charge" label="Chargeable for" required>
+                  <SelectInput id="cut-charge" value={v.charge.unit} onChange={(e) => set({ charge: { unit: e.target.value as ChargeUnit, n: v.charge.n ?? 1 } as Charge })}>
+                    {options(chargeList)}
+                  </SelectInput>
+                </Field>
+                {chargeNeedsN(v.charge.unit) && (
+                  <Field id="cut-charge-n" label={v.charge.unit === 'Fees up to' ? `Up to${cur ? ` (${cur})` : ''}` : 'How many'} required error={show('charge')}>
+                    <TextInput id="cut-charge-n" inputMode="decimal" value={numText(v.charge.n)} invalid={!!show('charge')} onChange={(e) => set({ charge: { ...v.charge, n: numOf(e.target.value) } })} />
+                  </Field>
+                )}
+              </div>
+            </Row>
+          </Group>
+          <Group title="Earned and invoiced">
+            <Row>
+              <div className="ced__pair">
+                <Field id="cut-trigger" label="Earned on" required error={show('trigger')}>
+                  <SelectInput id="cut-trigger" value={v.trigger} placeholder="Choose" invalid={!!show('trigger')} onChange={(e) => set({ trigger: e.target.value as Trigger })}>
+                    {options(TRIGGER_LABELS)}
+                  </SelectInput>
+                </Field>
+                {needWeeks && (
+                  <Field id="cut-weeks" label="Weeks after start" optional error={show('weeks')} hint={`Empty: ${s.settings.fallbackWeeks}.`}>
+                    <TextInput id="cut-weeks" inputMode="numeric" value={numText(v.triggerWeeks)} invalid={!!show('weeks')} onChange={(e) => set({ triggerWeeks: numOf(e.target.value) })} />
+                  </Field>
+                )}
+              </div>
+              <div className="ced__pair">
+                <Field id="cut-invoice" label="Invoice on" optional hint="When GSP can invoice: the line is Ready to invoice from this date.">
+                  <SelectInput id="cut-invoice" value={v.invoiceOn ?? ''} placeholder="When earned" allowEmpty onChange={(e) => set({ invoiceOn: (e.target.value || null) as InvoiceOn | null, invoiceWeeks: e.target.value ? v.invoiceWeeks ?? 0 : null })}>
+                    {options(INVOICE_ON)}
+                  </SelectInput>
+                </Field>
+                {v.invoiceOn && (
+                  <Field id="cut-invoice-weeks" label="Weeks after" optional error={show('invWeeks')}>
+                    <TextInput id="cut-invoice-weeks" inputMode="numeric" value={numText(v.invoiceWeeks ?? 0)} invalid={!!show('invWeeks')} onChange={(e) => set({ invoiceWeeks: numOf(e.target.value) })} />
+                  </Field>
+                )}
+              </div>
+            </Row>
+          </Group>
+          <Group title="Invoices">
+            <Row cols={3}>
+              <Field id="cut-pay" label="Pay within (days)" required error={show('payDays')} hint="After GSP’s invoice.">
+                <TextInput id="cut-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) })} />
+              </Field>
+              <Field id="cut-claim" label="Invoice window (months)" optional error={show('claim')} hint="After the study period ends. Lines near or past it are flagged. Empty: no limit.">
+                <TextInput id="cut-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} placeholder="No limit" onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
+              </Field>
+              {/* R202 (Jovial, 27 Nov): GST per university, by default its country's rate from Settings */}
+              <Field id="cut-gst" label="GST (%)" optional error={show('gst')} hint={`Empty: ${u ? `${u.country}’s ${s.settings.gst?.[u.country as keyof typeof s.settings.gst] ?? 0}%` : 'the country’s rate'}, from Settings.`}>
+                <TextInput id="cut-gst" inputMode="decimal" value={numText(v.gst ?? null)} invalid={!!show('gst')} onChange={(e) => set({ gst: numOf(e.target.value) })} />
+              </Field>
+            </Row>
+          </Group>
+        </ESection>
+
+        <ESection id="tiers" title="Volume tiers" optional filled={v.bands.length > 0} error={bad('bands', 'bandBonuses')} addLabel="Add tiers" info={sec('tiers')} lead={`A higher rate, or an amount, once GSP enrols more students with this university. The part above the base is its own Tier bonus line, GSP’s alone.${groupTier ? ` ${groupTier.name}’s IP tier also counts these students, on its own line.` : ''}`}>
+          <Field id="cut-bands" label="Bands" required error={show('bands')}>
+            <BandsEditor id="cut-bands" bands={v.bands} cur={cur} invalid={!!show('bands')} onChange={(bands: Band[]) => set({ bands })} />
+          </Field>
+          {v.bands.length > 0 && <TierRules idp="cut" v={v} set={tier} />}
+          {v.bands.length > 0 && (
+            <Group title="Band bonuses">
+              <p className="ced__hint">A bonus per student once a band is reached.</p>
+              <BandBonusEditor id="cut-bb" items={v.bandBonuses} bands={v.bands.length} onChange={(bandBonuses) => set({ bandBonuses })} cur={cur} tried={tried} />
+            </Group>
+          )}
+        </ESection>
+
+        <ESection id="promos" title="Promotions" optional filled={v.promos.length > 0} error={bad('promos')} addLabel="Add promotion" info={sec('promos')} lead="A rate that changes or adds to the base for some students, for a while.">
+          <PromosEditor id="cut-promos" items={v.promos} onChange={(promos) => set({ promos })} o={o} cur={cur} tried={tried} />
+        </ESection>
+
+        <ESection id="addl" title="Additional commission" optional filled={v.addl.length > 0} error={bad('addl')} addLabel="Add additional commission" info={sec('addl')} lead="Paid on top of the commission, and never capped. RPs get their share of it.">
+          <AddlEditor id="cut-addl" items={v.addl} onChange={(addl) => set({ addl })} o={o} cur={cur} tried={tried} />
+        </ESection>
+
+        <ESection id="bonus" title="GSP’s bonus schemes" optional filled={v.bonus.length > 0} error={bad('schemes')} addLabel="Add bonus scheme" info={sec('bonus')} lead="Bonuses the university pays GSP for volume. Never shared with RPs.">
+          {!v.bands.length && v.bonus.length > 0 && <Counting idp="cut-bc" v={v} set={tier} lead="Each scheme can count its own way; this is the default." />}
+          <SchemesEditor id="cut-schemes" items={v.bonus} onChange={(bonus) => set({ bonus })} o={o} cur={cur} tried={tried} countedLabel={v.countedPer} />
+        </ESection>
+
+        <ESection id="notes" title="Notes" optional autoAdd={false} filled={!!v.notes.trim()} addLabel="Add notes" info={sec('notes')} lead="Shown on the university’s Commission tab.">
+          <Field id="cut-notes" label="Notes" optional>
+            <Area id="cut-notes" value={v.notes} onChange={(notes) => set({ notes })} />
+          </Field>
+        </ESection>
+      </EditorSheet>
+      {dialog}
+    </>
+  );
+}
+
+/* ---------- IP terms ---------- */
+
+type GroupDraft = Omit<UniGroup, 'created' | 'updated' | 'earlier'>;
+const blankGroup = (): GroupDraft => ({ id: '', ip: '', name: '', members: [], bands: [], countedPer: 'Calendar year', yearStart: 1, tierRetro: true, tierPerCountry: false, tierLevels: [], bandBonuses: [], bonus: [], notes: '' });
+const groupBody = (g: GroupDraft | UniGroup): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
+
+/** Add and Edit IP terms (Q56; 16 Nov an institution partner): some or all of its universities counted together for a tier and GSP's bonus schemes; an edit is a new version from a date. */
+export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }: { open: boolean; edit: UniGroup | null; seed?: { body: GroupTerms; n: number }; me: string; onClose: () => void; onSaved: (name: string) => void; onVersions?: () => void }) {
+  const s = useComm();
+  const [v, setV] = useState<GroupDraft>(blankGroup);
+  const [tried, setTried] = useState(false);
+  const [from, setFrom] = useState(todayIso());
+  useEffect(() => {
+    if (!open) return;
+    setV(edit ? { ...blankGroup(), ...edit, ...(seed?.body ?? {}) } : blankGroup());
+    setTried(false);
+    setFrom(todayIso());
+  }, [open, edit, seed]);
+  const set = (p: Partial<GroupDraft>) => setV((x) => ({ ...x, ...p }));
+  const unis = ctxUnis();
+  const usedIps = new Set(s.groups.filter((g) => g.id !== v.id).map((g) => g.ip));
+  const ipIds = [...new Set(unis.map((x) => x.ip).filter((x): x is string => !!x))].filter((ip) => !usedIps.has(ip) && unis.filter((x) => x.ip === ip).length >= 2).sort((a, b) => ipName(a).localeCompare(ipName(b)));
+  const ipUnis = unis.filter((x) => v.ip && x.ip === v.ip);
+  const o = condOpts(v.members.length ? v.members : null, COMM_LEVELS, s.settings.regionGroups, todayIso());
+  const cur = (() => {
+    const cs = [...new Set(v.members.map((m) => s.terms.find((t) => t.uni === m)?.currency || CURRENCY[unis.find((x) => x.id === m)?.country as keyof typeof CURRENCY]).filter(Boolean))];
+    return cs.length === 1 ? cs[0]! : '';
+  })();
+  const lastFrom = edit ? [...(edit.earlier ?? [])].map((x) => x.until).sort().pop() ?? '' : '';
+  const err = {
+    ip: !v.ip ? 'Choose the institution partner.' : null,
+    members: v.ip && v.members.length < 2 ? 'Choose at least two of its universities.' : null,
+    bands: v.bands.length ? bandsError(v.bands) : !v.bonus.length ? 'Add tier bands or a bonus scheme: IP terms need one.' : null,
+    bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
+    schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
+    from: edit && (!isoOk(from) || from <= lastFrom) ? (lastFrom ? `A date after ${dayText(lastFrom)}, when the version in force started.` : 'Pick the date the new version starts.') : null,
+  };
+  const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const bad = (...ks: (keyof typeof err)[]) => tried && ks.some((k) => !!err[k]);
+  const label = (id: string) => unis.find((x) => x.id === id)?.name ?? id;
+  const clean = (): GroupDraft => ({ ...v, name: ipName(v.ip), id: v.id || newGroupId(), notes: v.notes.trim(), bonus: v.bonus.map((b) => ({ ...b, name: b.name.trim(), cond: cleanCond(b.cond) })) });
+  const changes = useMemo(() => (edit && open ? diffWords(groupWords(groupBody(edit), cur, label), groupWords(groupBody(clean()), cur, label)) : []), [edit, v, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = () => {
+    setTried(true);
+    if (Object.values(err).some(Boolean)) return;
+    if (edit && !changes.length) return onClose();
+    const g = clean();
+    saveGroup(g, me, from);
+    onSaved(g.name);
+  };
+  const n = edit ? (edit.earlier?.length ?? 0) + 2 : 1;
+  const secs: SecInfo[] = [
+    { id: 'ip', title: 'Institution partner', summary: v.ip ? `${ipName(v.ip)} · ${plural(v.members.length, 'university', 'universities')}` : 'Choose the partner', state: state(bad('ip', 'members'), !!v.ip && v.members.length >= 2, false) },
+    { id: 'tier', title: 'IP tier', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: state(bad('bands', 'bandBonuses'), v.bands.length > 0, true), optional: true },
+    { id: 'bonus', title: 'IP bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: state(bad('schemes'), v.bonus.length > 0, true), optional: true },
+    { id: 'notes', title: 'Notes', summary: v.notes.trim() || 'None', state: state(false, !!v.notes.trim(), true), optional: true },
+  ];
+  const sec = (id: string) => secs.find((x) => x.id === id)!;
+  return (
+    <EditorSheet
+      open={open}
+      title={edit ? `${edit.name}’s IP terms` : 'Add IP terms'}
+      sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : 'An institution partner whose universities count together for a tier or GSP’s bonus. Each university keeps its own terms.'}
+      secs={secs}
+      onClose={onClose}
+      onSave={save}
+      saveLabel={edit ? 'Save version' : 'Save'}
+      footNote={edit ? (changes.length ? `${plural(changes.length, 'change')} from version ${n - 1}` : 'No changes yet') : undefined}
+      lead={
+        edit && (
+          <VersionLead n={n} since={`Version ${n - 1} applies ${lastFrom ? `from ${dayText(lastFrom)}` : 'from the start'}. Intakes before your date keep it; lines already invoiced never change.`} onVersions={edit.earlier?.length ? onVersions : undefined}>
+            <Field id="cgr-from" label="Applies to intakes from" required error={show('from')}>
+              <TextInput id="cgr-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+          </VersionLead>
+        )
+      }
+    >
+      <ESection id="ip" title="Institution partner" lead="Partners with two or more universities. Their students count toward the IP’s tier and bonuses." info={sec('ip')} error={bad('ip', 'members')}>
+        <Row>
+          <Field id="cgr-ip" label="Institution partner" required error={show('ip')}>
+            {edit ? (
+              <p className="ced__static">{edit.name}</p>
+            ) : (
+              <SelectInput id="cgr-ip" value={v.ip} placeholder="Choose the partner" invalid={!!show('ip')} onChange={(e) => set({ ip: e.target.value, members: unis.filter((x) => x.ip === e.target.value).map((x) => x.id) })}>
+                {ipIds.map((ip) => (
+                  <option key={ip} value={ip}>
+                    {ipName(ip)}
+                  </option>
+                ))}
+              </SelectInput>
+            )}
+          </Field>
+          {v.ip ? (
+            <Field id="cgr-members" label="Universities that count" required error={show('members')} hint={v.members.length < ipUnis.length ? `${v.members.length} of ${ipUnis.length}.` : `All ${ipUnis.length}.`}>
+              <MultiPick id="cgr-members" label="Universities that count" value={v.members.map(label)} options={ipUnis.map((x) => x.name)} onChange={(x) => set({ members: x.map((nm) => unis.find((y) => y.name === nm)?.id ?? nm) })} empty="Choose the universities" />
+            </Field>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+        </Row>
+      </ESection>
+      <ESection id="tier" title="IP tier" optional filled={v.bands.length > 0} error={bad('bands', 'bandBonuses')} addLabel="Add tiers" info={sec('tier')} lead="An extra % of the student’s fee, or an amount, by how many enrol across the universities that count. Its own IP commission line, invoiced to the IP and GSP’s alone.">
+        <Field id="cgr-bands" label="Bands" required error={show('bands')}>
+          <BandsEditor id="cgr-bands" bands={v.bands} cur={cur} invalid={!!show('bands')} onChange={(bands: Band[]) => set({ bands })} />
+        </Field>
+        {v.bands.length > 0 && <TierRules idp="cgr" v={v} set={(p) => set(p as Partial<GroupDraft>)} />}
+        {v.bands.length > 0 && (
+          <Group title="Band bonuses">
+            <BandBonusEditor id="cgr-bb" items={v.bandBonuses} bands={v.bands.length} onChange={(bandBonuses) => set({ bandBonuses })} cur={cur} tried={tried} />
+          </Group>
+        )}
+      </ESection>
+      <ESection id="bonus" title="IP bonus schemes" optional filled={v.bonus.length > 0} error={bad('schemes')} addLabel="Add bonus scheme" info={sec('bonus')} lead="GSP’s own, counted across the universities that count. Never shared with RPs.">
+        <SchemesEditor id="cgr-schemes" items={v.bonus} onChange={(bonus) => set({ bonus })} o={o} cur={cur} tried={tried} countedLabel={v.countedPer} />
+      </ESection>
+      <ESection id="notes" title="Notes" optional autoAdd={false} filled={!!v.notes.trim()} addLabel="Add notes" info={sec('notes')}>
+        <Field id="cgr-notes" label="Notes" optional>
+          <Area id="cgr-notes" value={v.notes} onChange={(notes) => set({ notes })} />
+        </Field>
+      </ESection>
+    </EditorSheet>
+  );
+}
+

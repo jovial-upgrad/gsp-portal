@@ -18,7 +18,9 @@ import { StatusPill } from './parts';
 import { markReviewed, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { workingOf, txDateOf } from './lines';
-import { CREDITED, QUICK, SIDES, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type TermsBody, type UniTerms } from './model';
+import { spanText, termsVersionFor, termsVersions } from './words';
+import { rowLabel } from './pricing';
+import { CREDITED, QUICK, SIDES, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
@@ -186,7 +188,7 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
     ['Course', t.course || none],
     ['Earned on', t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="lw-quiet"> estimated</span> : null}</> : 'Not filled in yet'],
     ['Due', t.reverses || inv?.credit ? none : t.due ? dayText(t.due) : 'Not filled in yet'],
-    [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
+    [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : t.invoiceFrom ? <>Not invoiced<span className="lw-quiet">{`Can be invoiced from ${dayText(t.invoiceFrom)}`}</span></> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
     ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
   ];
   return (
@@ -205,6 +207,7 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
           <StatusPill s={t.status} />
           {t.forecast && <span className="lw-tag">Estimate</span>}
           {t.promo && <span className="lw-tag">{t.promo}</span>}
+          {t.claimSoon && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ends ${dayText(t.claimEnds)}`}</span>}
         </div>
       </div>
       {here >= 0 ? (
@@ -349,22 +352,18 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
   const rec = s.terms.find((x) => x.uni === uni) as UniTerms | undefined;
   if (!rec) return <Empty icon="building" title="No terms for this university" text={`${uniName(uni)} has no commission terms yet. Finance adds them in Setup › University terms.`} />;
   const day = startOf({ fees: a?.fees ?? en?.fees, intake: appRes?.intake ?? t.intake, enrolled: appRes?.enrolled ?? '' });
-  const T = termsAt<TermsBody>(rec, day);
-  const versions = [...rec.earlier].sort((x, y) => x.until.localeCompare(y.until));
-  const idx = versions.findIndex((v) => day < v.until);
-  const n = versions.length + 1;
-  const which = idx < 0 ? n : idx + 1;
-  const fromDay = which === 1 ? '' : versions[which - 2]?.until;
-  const untilDay = idx < 0 ? '' : versions[idx].until;
+  // one version model (words.ts): the version the engine used, the one Finance put the application on if it did
+  const pick = [...(s.termsPicks ?? [])].reverse().find((p) => p.app === t.app && p.uni === uni);
+  const all = termsVersions(rec);
+  const v = termsVersionFor(rec, day, pick ?? undefined);
+  const T = v.body;
   const cur = T.currency ?? t.currency;
   const sum = appRes?.summary;
   return (
     <div className="lw-grid">
-      <Card title="As used for this student" aside={<span className="lw-tag">Version {which} of {n}</span>}>
+      <Card title="As used for this student" aside={<span className={`lw-tag${pick ? ' lw-tag--on' : ''}`}>Version {v.n} of {all.length}</span>}>
         <p className="lw-lead">
-          Terms in force on {dayText(day)}
-          {fromDay ? `, from ${dayText(fromDay)}` : ''}
-          {untilDay ? ` until ${dayText(untilDay)}` : ', the current version'}.
+          {pick ? `Finance put this application on version ${v.n} (${spanText(v)}): ${pick.reason}.` : `${v.until ? `The version for intakes ${spanText(v).replace(/^From/, 'from')}` : `The version in force now${v.from ? `, from ${dayText(v.from)}` : ''}`}. This student starts on ${dayText(day)}.`}
         </p>
         <dl className="lw-dl">
           {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
@@ -377,6 +376,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
       <Card title="How and when it pays">
         <dl className="lw-dl">
           <Row k="Rates by level">{ratesText(T, cur) || none}</Row>
+          {T.rateRows.length > 0 && <Row k="Exceptions"><span className="cpre">{T.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n')}</span></Row>}
           <Row k="Fee basis">{T.feeBasis}</Row>
           <Row k="When earned">{T.trigger}{T.trigger === 'Withdrawal deadline' && T.triggerWeeks != null ? `, ${T.triggerWeeks} weeks after the start` : ''}</Row>
           <Row k="Paid per">{T.payUnit}</Row>
@@ -384,13 +384,14 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
           <Row k="Pays within">{T.payDays} days</Row>
           {T.claimMonths != null && <Row k="Invoice window">{T.claimMonths} months after the study period</Row>}
           {T.gst != null && <Row k="GST">{pct(T.gst)}</Row>}
-          {T.cap != null && <Row k="Cap per student">{money(T.cap, cur)}</Row>}
+          <Row k="Invoiced on">{T.invoiceOn ? `${T.invoiceOn}${T.invoiceWeeks ? `, plus ${T.invoiceWeeks} weeks` : ''}` : 'When earned'}</Row>
+          {T.cap != null && <Row k="Cap per student">{money(T.cap, cur)}<span className="lw-quiet"> · the whole commission over the course</span></Row>}
         </dl>
       </Card>
       {(T.bands.length > 0 || T.promos.length > 0 || T.addl.length > 0 || T.bonus.length > 0) && (
         <Card title="Tiers, promotions and extras">
           <dl className="lw-dl">
-            {T.bands.length > 0 && <Row k="Tier bands">{bandsText(T.bands)}<span className="lw-quiet"> · counted per {T.countedPer.toLowerCase()}{T.tierRetro ? ', retrospective' : ''}</span></Row>}
+            {T.bands.length > 0 && <Row k="Tier bands">{bandsText(T.bands, '%', cur)}<span className="lw-quiet"> · counted per {T.countedPer.toLowerCase()}{T.tierRetro ? ', retrospective' : ''}</span></Row>}
             {T.promos.map((p) => (
               <Row key={p.id} k={p.name}>{p.pct != null ? pct(p.pct) : p.amt != null ? money(p.amt, cur) : ''}<span className="lw-quiet"> · {p.combine.toLowerCase()}{p.cond.from || p.cond.to ? `, ${p.cond.from ? dayText(p.cond.from) : '…'} to ${p.cond.to ? dayText(p.cond.to) : '…'}` : ''}</span></Row>
             ))}
