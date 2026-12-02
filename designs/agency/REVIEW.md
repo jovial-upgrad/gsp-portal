@@ -192,6 +192,8 @@ No changes from the 27 Oct review.
 - [x] Nesil, 27 Oct (2nd round): **no lines under the status** (time at the step, "usually N days", "GSP asked"); the CSV drops them too.
 - [x] Nesil, 3 Nov, in every role: a **Closed** filter tag after Enrolled (withdrawn, rejected, refused, deferred or not eligible), and the search box says **“Student or course”**, no passport or ID (it no longer matches passport numbers). (3 Nov, commit “Every role: Closed applications, course search sliders and universities, country cards, the University tab for all”)
 
+- [x] Jovial, 2 Dec (E43, merge 61796d0): **Download CSV** opens a column picker (groups, search, preview of five rows); covers 11 Nov's Excel download.
+
 ## Add an application
 
 - [ ] Intakes: replace "Likely to open" with the deadline, batch start date and census date.
@@ -259,6 +261,8 @@ No changes from the 27 Oct review.
 - [x] Nesil, 4 Nov, in GSP · Admin (and GSP · Institution and GSP · RP Ops): **statuses**: no Document re-upload pending at Application; **Background/Financial documents upload pending** at Verification; **Tuition paid, payment proof pending**, **Deposit paid, payment proof pending**, **Acceptance letter received** and **Deposit refund pending** at Acceptance; **Deposit refund pending** at Visa; closed statuses without the "Closed" prefix. **Change status** asks, in the same pop-up: the **University reference ID*** for Submitted to university, or **No reference ID**; the **conditional** or **unconditional offer letter*** and the **acceptance letter*** for those statuses; **Who lodges the visa?*** (The RP by default) for Visa lodgement pending, and the **visa grant*** for Visa granted only when GSP lodged it. In **chat**, a document request can ask for **several documents**, each with its **type** (ITR, Loan, Marriage certificate, Visa lodgement proof, Visa, Acceptance letter (CoE, CAS, I-20), Bank statement, the app's own documents, or Other with its name). (4 Nov, commit “GSP · Admin applications, 4 Nov: closed intakes, the new statuses, Change status asks for what each needs, several documents in one request”)
   - Chosen in the build, for Nesil to confirm: who each new status waits on (the RP for the upload and the two payment-proof statuses, which ask the RP in the chat; GSP for Acceptance letter received; the university for the deposit refunds); "Visa refused" keeps its name; the acceptance letter is required at Acceptance letter received even if GSP added it from the mail before; document types in sentence case.
   - The statuses are shared: RP Admin and GSP · Admissions show the new ones. GSP · Admissions' own Change status pop-up still says "Closed: …" and asks for none of these; open question: should it get them too?
+
+- [x] Jovial, 2 Dec (Q10, R210, merge c519a53): **Defer**: later intakes and a reason; the old application closes as Deferred, a linked copy starts at Submitted to university for the new intake and becomes the primary; the RP is told; both open each other.
 
 ## Profile (RP Admin)
 
@@ -551,6 +555,9 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 
 - [x] Jovial, 2 Dec: **Master partner terms** (Setup tab; models All through the MP and MP on top), MP lines, notices to MPs, and a **Master Partner login** (first user by RP Ops or Admin, more by the MP, deactivate/reactivate; Home, Recruitment partners, Earnings, Users, Profile). R208. (2 Dec, merges of mp-terms, mp-login, mp-users-home)
 
+- [x] Jovial with Suman, Lav and Finance, 2 Dec (round 3, R210; done 2 Dec, merge d7e2ec9): **setup forms redesigned** (one editor per contract with a section map; every edit a dated version, Versions with what changed and Restore); University terms A1–A12 (no contract upload, exceptions by intakes and student countries, tiers % or amount and on exceptions, whole-course cap, no Fees up to, Invoice on, every level except); IP agreement dates and status; notices by sales regions plus RPs, applications-created dates, many IPs at once, no document type; RPs see the first year until Request invoice; primary-only lines, Not payable rules (60 days), hand-added lines, invoice before earned, edit until exported, terms version per application; the **line window** with tabs and a link (Review tab removed); To do moved into **My work** (queues unassigned, T102–T105; emails make no tasks); Finance sees university tabs; RP Commission tab shows agreement and notices; RP list counts open applications. See README, GSP · Finance.
+  - Not now: exchange rates (E40/Q12), batch invoicing (A8/Q2). Waiting on Suman: program levels list, full email categories.
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).
@@ -584,6 +591,8 @@ GSP's shared inboxes, as a page of its own in every GSP role. RP Admin doesn't h
 - [x] Nesil, 5 Nov (2nd round), Inbox: in the nudge, **both buttons and both dropdowns the same size**, and a clear **“or”** between linking and forwarding, so it doesn't read as two fields to fill; the **counts in the Email group and Category dropdowns no longer sit under the arrow** (every dropdown with a count is fixed). (5 Nov, commit “Inbox nudge: one size, a clear or; dropdown counts clear of the arrow; toasts centred”)
 
 - [x] Jovial, 10 Nov (his answers in the Pending Questions sheet, All pending questions Q29–Q31): **mail started from an application goes out only from GSP Admission**, as that inbox, and its **subject starts with the application's GSP ID** (and the university's reference when there is one); **the compliance inbox is compliance.gsp@upgrad.com**; a Not linked mail can be marked **Not needed** (spam or junk): it goes to Others with who marked it and when, and its T27 task closes. (10 Nov, commit “Email: application mail from GSP Admission with its GSP ID, the compliance address, Not needed”)
+
+- [x] Jovial, 2 Dec (R210, merge 61796d0): **categories** (the mailbox's settings, a suggestion to accept, a filter), an email **linked to several applications** and shown on each one's Mail tab, **Reply all**; no links to RPs or IPs, no notes, emails make no tasks.
 
 ## New pages
 
