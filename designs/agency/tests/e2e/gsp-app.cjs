@@ -4,23 +4,23 @@ const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
 let pass = 0;
 const fails = [];
-const ok = (c, m) => (c ? pass++ : fails.push(m));
+const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PASS ' : 'FAIL ') + ' ' + m + (x && !c ? '  ' + x : '')); };
 
 (async () => {
   const b = await chromium.launch();
   const open = async (role, hash) => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
     await ctx.addInitScript((r) => { try { localStorage.setItem('gsp-proto-role', r); localStorage.setItem('gsp-theme', 'light'); } catch {} }, role);
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); p.setDefaultTimeout(90000);
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(URL + '#' + hash);
+    await p.goto(URL + '#' + hash); await p.waitForSelector('.shell__side, .proto__rolebtn', { state: 'attached' });
     await p.waitForTimeout(1600);
     return { p, ctx, errs };
   };
   const tabs = async (p) => (await p.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim());
   const activity = async (p) => {
-    await p.getByRole('tab', { name: /Activity/ }).click();
+    await p.getByRole('tab', { name: /Logs|Activity/ }).click();
     await p.waitForTimeout(400);
     return p.locator('.aact').innerText();
   };
@@ -44,7 +44,10 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
   const pickStatus = async (p, k) => {
     const m = /^end:(\d+):/.exec(k);
     for (let i = m ? Number(m[1]) : 0; i < 8; i++) {
-      await menuPick(p, 'gstat-stage', String(i));
+      // 18 Nov (R189–R196): stages move one way, so an earlier stage is off
+      await p.locator('#gstat-stage').click(); await wait(150);
+      if ((await p.locator(`.smenu__list [data-value="${i}"]`).getAttribute('aria-disabled')) === 'true') { await p.locator('#gstat-stage').press('Escape'); await wait(100); continue; }
+      await p.locator(`.smenu__list [data-value="${i}"]`).click(); await wait(150);
       await p.locator('#gstat-status').click();
       await wait(150);
       const o = p.locator(`.smenu__list [data-value="${k}"]`);
@@ -67,7 +70,8 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
   /* ---------- the offer: tabs, chat, request ---------- */
   {
     const { p, ctx, errs } = await open('gsp-team', 'application-offer');
-    ok(JSON.stringify(await tabs(p)) === JSON.stringify(['Chat', 'Mail', 'Documents', 'Submission', 'Activity']), 'five tabs in order: ' + (await tabs(p)));
+    // 4 Nov: Activity is Logs
+    ok(JSON.stringify(await tabs(p)) === JSON.stringify(['Chat', 'Mail', 'Documents', 'Submission', 'Logs']), 'five tabs in order: ' + (await tabs(p)));
     ok((await p.locator('#atab-mail .atabs__badge').innerText()) === '1', 'mail tab shows 1 unread');
     ok(await p.getByText('Chat with BrightPath Overseas').isVisible(), 'chat is with the RP');
     ok((await p.locator('.aperson .acard__title').innerText()) === 'RP contact', 'side card is the RP contact');
@@ -86,9 +90,10 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     await p.waitForTimeout(300);
     ok(await p.locator('.greq').isVisible(), 'request form opens');
     ok(!(await p.locator('#achat-input').isVisible()), 'message box hides while requesting');
-    ok(await p.locator('#greq-title').evaluate((el) => el === document.activeElement), 'title has focus');
-    await p.getByRole('button', { name: 'Send request' }).click();
-    ok((await p.locator('.greq .gmail__err').innerText()).includes('Add a title'), 'title required');
+    // 4 Nov (Nesil): the document is picked from what GSP can ask the RP for; Other takes its name
+    await p.getByRole('button', { name: 'Send request' }).click(); await p.waitForTimeout(300);
+    ok((await p.locator('.greq').innerText()).includes('Pick a document.'), 'document required');
+    await p.selectOption('#greq-cat', 'Other'); await p.waitForTimeout(300);
     await p.locator('#greq-title').fill('Passport copy, all pages');
     await p.getByRole('button', { name: 'Send request' }).click();
     ok((await p.locator('.greq .gmail__err').innerText()).includes('Say what'), 'text required');
@@ -197,7 +202,9 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     ok((await p.locator('#gm-body').inputValue()).startsWith('Thank you, we will send'), 'draft reopens with its text');
     await p.getByRole('button', { name: 'Send', exact: true }).click();
     await p.waitForTimeout(400);
-    ok((await p.locator('.gmail__title').innerText()).startsWith('Re: Conditional offer'), 'sent mail opens');
+    await p.waitForFunction(() => (document.querySelector('.gmail__title')?.textContent || '').includes('Re: Conditional offer'), null, { timeout: 15000 }).catch(() => {});
+    // round 3 (inbox-appcsv): the title leads with the applications the mail is linked to
+    ok((await p.locator('.gmail__title').innerText()).includes('Re: Conditional offer'), 'sent mail opens', await p.locator('.gmail__title').innerText());
     await p.getByRole('button', { name: 'All mail' }).click();
     await p.waitForTimeout(300);
     ok((await p.locator('.gmail__tag--draft').count()) === 0, 'draft gone once sent');
@@ -271,29 +278,30 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     ok((await p.locator('.gsub__ref .gsub__mono').innerText()) === 'DKN-2611470', 'reference changed, uppercased');
     ok((await p.locator('.ahead__kicker').innerText()).includes('DKN-2611470'), 'header shows the new reference');
 
-    // census date and fee
-    await p.getByRole('button', { name: 'Edit the census date' }).click();
-    ok(await p.locator('#gedit-census').evaluate((el) => el === document.activeElement), 'census field has focus');
-    await p.locator('#gedit-census').fill('2027-03-15');
-    await p.locator('.gedit').getByRole('button', { name: 'Save' }).click();
+    // census date and fee: Key details' fee rows since the commission work (17 Nov: a year's tuition fee, scholarship,
+    // course start and a census date a study period, which commission is worked out from)
+    await p.getByRole('button', { name: 'Add the census date for study period 1' }).click(); await p.waitForTimeout(300);
+    ok(await p.locator('#gfee-period').evaluate((el) => el === document.activeElement), 'census field has focus');
+    await p.locator('#gfee-period').fill('2027-03-15');
+    await p.locator('#gfee-period').press('Enter');
+    await p.waitForTimeout(400);
+    ok(/Census date 1 15 Mar 2027/.test((await p.locator('.abody__side').innerText()).replace(/\s+/g, ' ')), 'census date saved');
+    await p.getByRole('button', { name: 'Add the tuition fee a year' }).click(); await p.waitForTimeout(200);
+    await p.locator('#gfee-fee').fill('abc');
+    await p.locator('#gfee-row-fee button[type=submit]').click();
+    ok((await p.locator('#gfee-row-fee .gedit__err').innerText()) === 'Enter the fee as a number.', 'fee: number required');
+    await p.locator('#gfee-fee').fill('32,500');
+    await p.locator('#gfee-row-fee button[type=submit]').click();
     await p.waitForTimeout(300);
-    ok((await p.locator('.gedit', { hasText: 'Census date' }).innerText()).includes('15 Mar 2027'), 'census date saved');
-    await p.getByRole('button', { name: 'Edit the final tuition fee' }).click();
-    await p.locator('#gedit-fee').fill('abc');
-    await p.locator('.gedit').getByRole('button', { name: 'Save' }).click();
-    ok(await p.locator('.gedit__err').isVisible(), 'fee: number required');
-    await p.locator('#gedit-fee').fill('32,500');
-    await p.locator('.gedit').getByRole('button', { name: 'Save' }).click();
-    await p.waitForTimeout(300);
-    const fee = await p.locator('.gedit', { hasText: 'Final tuition fee' }).innerText();
-    ok(fee.includes('AUD 32,500') && fee.includes('listed AUD 35,800'), 'fee saved with the listed one: ' + fee);
-    await p.getByRole('button', { name: 'Edit the final tuition fee' }).click();
+    const fee = (await p.locator('#gfee-row-fee').innerText()).replace(/\s+/g, ' ');
+    ok(fee.includes('AUD 32,500') && fee.includes('Entered by Freddy Forrest'), 'fee saved, with who entered it: ' + fee);
+    await p.getByRole('button', { name: 'Edit the tuition fee a year' }).click();
     await p.waitForTimeout(150);
     await p.keyboard.press('Escape');
     await p.waitForTimeout(200);
-    ok((await p.locator('#gedit-fee').count()) === 0, 'Escape cancels the edit');
+    ok((await p.locator('#gfee-fee').count()) === 0, 'Escape cancels the edit');
     await p.waitForTimeout(100);
-    ok(await p.getByRole('button', { name: 'Edit the final tuition fee' }).evaluate((el) => el === document.activeElement), 'focus back on the pencil');
+    ok(await p.getByRole('button', { name: 'Edit the tuition fee a year' }).evaluate((el) => el === document.activeElement), 'focus back on the pencil');
 
     // the status, changed by hand
     await p.locator('.gstat__change').click();
@@ -307,7 +315,7 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     const stages = await menuOpts(p, 'gstat-stage');
     ok(stages.length === 8 && stages[0] === '1. New' && stages[3] === '4. Offer', 'Stage: the 8 stages: ' + stages.join('|'));
     const sts = await menuOpts(p, 'gstat-status');
-    ok(sts.join('|') === 'Conditional offer received, conditions pending|Conditions submitted to university|Document re-upload pending|Closed: Offer declined|Closed: Student withdrawn|Closed: Deferred', 'Status: the stage’s statuses and how it can close: ' + sts.join('|'));
+    ok(sts.join('|') === 'Conditional offer received, conditions pending|Conditions submitted to university|Document re-upload pending|Offer declined|Student withdrawn|Deferred', 'Status: the stage’s statuses and how it can close: ' + sts.join('|'));
     await p.locator('#gstat-status').click();
     await p.waitForTimeout(150);
     ok((await p.locator('.smenu__list [aria-selected=true] .cbx__dial').innerText()) === 'Now' && (await p.locator('.smenu__list [role=option].is-active').innerText()).startsWith('Conditional offer'), 'current status marked Now, and where the list starts');
@@ -323,8 +331,8 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     const act = await activity(p);
     ok(act.includes('Changed the status from “Conditional offer received, conditions pending” to “Conditions submitted to university”'), 'activity: the status change');
     ok(act.includes('Changed the university reference from DKN-2611407 to DKN-2611470'), 'activity: reference');
-    ok(act.includes('Set the census date to 15 Mar 2027'), 'activity: census');
-    ok(act.includes('Set the final tuition fee to AUD 32,500'), 'activity: fee');
+    ok(act.includes('Set the census date for study period 1 to 15 Mar 2027'), 'activity: census');
+    ok(act.includes('Set the tuition fee to AUD 32,500 a year'), 'activity: fee');
     ok(/Freddy Forrest/.test(act), 'activity: by the signed-in GSP person');
 
     // desk changes survive leaving the application
@@ -332,7 +340,7 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     await p.waitForTimeout(500);
     await p.locator('.arow', { hasText: 'GSP-24102' }).first().click().catch(() => p.getByText('Priya Raman').first().click());
     await p.waitForTimeout(800);
-    ok((await p.locator('.gedit', { hasText: 'Census date' }).innerText()).includes('15 Mar 2027'), 'census date kept after leaving');
+    ok(/Census date 1 15 Mar 2027/.test((await p.locator('.abody__side').innerText()).replace(/\s+/g, ' ')), 'census date kept after leaving');
     ok(errs.length === 0, 'no errors (submission): ' + errs.join('|'));
     await ctx.close();
   }
@@ -351,8 +359,12 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
     ok(more.map((x) => x.trim()).join('|') === 'Student profile|Withdraw application', 'More: no Change status, no Write to the university: ' + more.join('|'));
     await p.keyboard.press('Escape');
     await p.waitForTimeout(200);
-    await changeStatus(p, 'lodged');
-    ok((await p.locator('#atab-submission .atabs__badge').innerText()) === '1', 'submitted without a reference: badge');
+    // Submitted to university asks for the university's reference, or No reference ID ticked
+    await p.locator('.gstat__change').click(); await wait(300);
+    await pickStatus(p, 'lodged');
+    await p.locator('label[for=gstat-noref]').click(); await wait(150);
+    await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click(); await wait(800);
+    ok((await p.locator('.ahead__st').innerText()) === 'Submitted to university' && (await p.locator('#atab-submission .atabs__badge').count()) === 0, 'submitted with No reference ID ticked: no badge to chase it');
     ok(!(await p.locator('#gsub-ref-input').isDisabled()), 'reference open once submitted');
     await p.locator('#gsub-ref-input').fill('cov-778812');
     await p.getByRole('button', { name: 'Submit' }).click();
@@ -393,7 +405,8 @@ const ok = (c, m) => (c ? pass++ : fails.push(m));
   /* ---------- RP Admin: unchanged ---------- */
   {
     const { p, ctx, errs } = await open('rp-admin', 'application-offer');
-    ok(JSON.stringify(await tabs(p)) === JSON.stringify(['Chat', 'Documents', 'Activity']), 'RP: three tabs');
+    // 4 Nov: Activity is Logs; the RP's own Commission tab (GSP → RP lines only)
+    ok(JSON.stringify(await tabs(p)) === JSON.stringify(['Chat', 'Documents', 'Commission', 'Logs']), 'RP: Chat, Documents, Commission, Logs: ' + (await tabs(p)));
     ok((await p.locator('.gstat__change').count()) === 0, 'RP: no status change');
     ok((await p.locator('.aperson .acard__title').innerText()) === 'Your GSP contact', 'RP: GSP contact');
     ok((await p.locator('.gedit').count()) === 0, 'RP: no editable details');

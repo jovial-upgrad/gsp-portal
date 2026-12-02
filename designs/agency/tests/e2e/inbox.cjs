@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
 let pass = 0;
 const fails = [];
-const ok = (c, m) => { c ? pass++ : fails.push(m); console.log((c ? 'PASS ' : 'FAIL ') + ' ' + m); };
+const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PASS ' : 'FAIL ') + ' ' + m + (x && !c ? '  ' + x : '')); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
@@ -14,7 +14,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::') && errs.push(m.text().slice(0, 200)));
-    await p.goto(URL + '#home'); await p.waitForSelector('nav button');
+    await p.goto(URL + '#home'); await p.waitForSelector('nav button', { state: 'attached' });
     await wait(1800);
     return { p, ctx, errs };
   };
@@ -50,13 +50,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const firstUnread = p.locator('.mbx__row.is-unread').first();
     const subj = (await firstUnread.locator('.mbx__subject').innerText()).trim();
     await firstUnread.click(); await wait(500);
-    ok((await p.locator('#mb-subject').innerText()).trim() === subj, T('the mail opens beside the list'));
+    // a thread's row also shows how many messages it has (mail threads)
+    ok(subj.startsWith((await p.locator('#mb-subject').innerText()).trim()), T('the mail opens beside the list'));
     const unread1 = Number((await p.locator('.mbx__folder').first().locator('.mbx__n').innerText().catch(() => '0')).replace(/\D/g, '') || 0);
     ok(unread1 === unread0 - 1, T(`opening it marks it read (${unread0} → ${unread1})`));
     ok((await p.locator('.mbx__row.is-on').count()) === 1, T('the open mail is marked in the list'));
     // Summarise
     await p.locator('.gmail__sum-btn').click(); await wait(1500);
     ok((await p.locator('.gmail__sum-list li').count()) >= 1, T('GSP Assist sums it up'));
+    // GSP · Institution's Inbox is to look at (6 Nov access sheet; institution-access.cjs): nothing to send or change
+    if (role === 'institution-partner') {
+      const acts = await p.locator('main button:visible:not(.mbx__folder)').evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim()));
+      ok(!acts.some((x) => /^(New mail|Reply|Forward|Archive|Mark as unread|Connect inboxes)$/.test(x)), T('view only: no New mail, Reply, Archive, Mark as unread or Connect inboxes'), acts.join('|'));
+      ok(errs.length === 0, T('no errors: ' + errs.slice(0, 2).join(' / ')));
+      await ctx.close();
+      continue;
+    }
     // mark unread
     await p.getByRole('button', { name: 'Mark as unread', exact: true }).click(); await wait(300);
     const unread2 = Number((await p.locator('.mbx__folder').first().locator('.mbx__n').innerText()).replace(/\D/g, ''));
@@ -85,7 +94,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     ok((await p.locator('.mbx__row').count()) === rows, T('Clear the search brings the list back'));
     // reply: from the mail's own inbox, quoting it; sending puts it in Sent
     await p.locator('.mbx__row').first().click(); await wait(400);
-    const g0 = (await p.locator('.mbx__subj .mbx__tag').first().innerText()).trim();
+    const g0 = (await p.locator('.mbx__subj .mbx__tag:not(.mbx__tag--app):not(.mbx__tag--todo):not(.mbx__tag--files)').first().innerText()).trim();
     await p.getByRole('button', { name: 'Reply', exact: true }).click(); await wait(500);
     ok((await p.locator('#mb-from option:checked').innerText()).startsWith(g0), T('a reply goes from the mail’s own inbox'));
     ok((await p.locator('#mb-subject').inputValue()).startsWith('Re: '), T('Re: on the subject'));
@@ -110,6 +119,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await dr.click(); await wait(500);
     ok((await p.locator('#mb-subject').inputValue()) === 'Draft test', T('a draft reopens in the writer'));
     await p.getByRole('button', { name: 'Discard', exact: true }).click(); await wait(400);
+    // a saved draft: Discard asks first (every remove asks first, 4 Nov)
+    ok((await p.locator('.confirm').count()) === 1, T('Discard a saved draft: asked first'));
+    await p.locator('.confirm button').last().click(); await wait(400);
     ok((await p.locator('.mbx__row', { hasText: 'Draft test' }).count()) === 0, T('Discard deletes the draft'));
     // attach a file in the writer
     await p.getByRole('button', { name: 'New mail', exact: true }).click(); await wait(400);
@@ -135,7 +147,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.locator('#mb-group').click(); await wait(250);
     await p.locator('.smenu__list [role=option]').nth(1).click(); await wait(300);
     const gname = (await p.locator('#mb-group').innerText()).replace(/\d+/g, '').trim();
-    const tagsShown = await p.locator('.mbx__row .mbx__tag:not(.mbx__tag--files)').count();
+    // a row's group tag goes when one group is shown; its application and Not linked tags (round 3) stay
+    const tagsShown = await p.locator('.mbx__row .mbx__tag:not(.mbx__tag--files):not(.mbx__tag--app):not(.mbx__tag--todo)').count();
     ok(tagsShown === 0 && (await p.locator('.mbx__count').innerText()).includes(gname), T(`one group (${gname}) shows only its mail`));
     await p.locator('#mb-group').click(); await wait(250);
     await p.locator('.smenu__list [role=option]').first().click(); await wait(300);
@@ -153,15 +166,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     const off = (await p.locator('.mbx__box.is-on .mbx__box-name').first().innerText()).trim();
     await p.getByRole('button', { name: `Disconnect ${off}` }).click(); await wait(300);
+    // every remove asks first (4 Nov)
+    ok((await p.locator('.confirm').innerText()).includes(`Disconnect ${off}?`), T('Disconnect asks first'));
+    await p.locator('.confirm').getByRole('button', { name: 'Disconnect', exact: true }).click(); await wait(300);
     ok((await p.locator('.mbx__box.is-on', { hasText: off }).count()) === 0, T(`${off} disconnected`));
     await p.getByRole('button', { name: 'Done', exact: true }).click(); await wait(400);
-    ok((await p.locator('.mbx__row .mbx__tag', { hasText: off }).count()) === 0, T('its mail goes from the list'));
+    // a row's first tag is its group; a second one can name the inbox it was forwarded to
+    const groupsLeft = await p.locator('.mbx__row').evaluateAll((rs) => rs.map((r) => r.querySelector('.mbx__tag:not(.mbx__tag--app):not(.mbx__tag--files):not(.mbx__tag--todo)')?.textContent.trim()));
+    ok(!groupsLeft.includes(off), T('its mail goes from the list'));
     // an application's mail opens it (GSP Admission)
     if (role !== 'institution-partner') {
       const appMail = p.locator('.mbx__row', { hasText: 'Conditional offer' }).first();
       if (await appMail.count()) {
         await appMail.click(); await wait(400);
-        await p.locator('.mbx__app').click(); await wait(1200);
+        // round 3 (inbox-appcsv): a mail can link to several applications, each a chip that opens it
+        await p.locator('.mbx__appchip-open').first().click(); await wait(1200);
         ok((await p.locator('h1').first().innerText()) !== 'Inbox' && (await p.locator('nav button[aria-current=page]').first().innerText()).includes('Applications'), T('Open application goes to it'));
       } else ok(role === 'gsp-admin' && off === 'GSP Admission', T('the offer mail is there'));
     }

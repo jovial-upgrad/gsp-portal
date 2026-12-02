@@ -202,7 +202,9 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.click('.ahead__stu'); await p.waitForTimeout(700);
   ok('the student’s name opens the record', (await txt('.rhead__name')) === 'Priya Raman');
   await p.locator('.shell__side').getByRole('button', { name: /^Applications/ }).click(); await p.waitForTimeout(600);
-  ok('list: 2 closed', (await p.$$eval('.atab tbody .astat__own', (e) => e.filter((x) => x.textContent === 'Closed').length)) === 2);
+  await p.waitForSelector('.atab tbody .astat__own'); await p.waitForTimeout(600);
+  const closedN = await p.$$eval('.atab tbody .astat__own', (e) => e.filter((x) => x.textContent === 'Closed').length);
+  ok('list: 2 closed', closedN === 2, String(closedN));
 
   // (adding Ananya's application and a new student mid-flow left with the 5-student data round on the other branch)
   // the student's chips, and the check scrolling into view when a pick starts it
