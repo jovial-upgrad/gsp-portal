@@ -88,6 +88,9 @@ export function notesFromChange(role: 'rp' | 'gsp', before: Application | undefi
   const theirs: string[] = role === 'rp' ? ['gsp', 'uni'] : ['you'];
   const about = `${c.student} · ${c.uni}`;
   const to = { app: after.id };
+  // Q10 (Jovial, 2 Dec): a deferral's copy is news of the deferral, not a new application
+  if (!before && after.deferredFrom)
+    return [{ id: `live-${after.id}-new`, kind: 'system', title: `Deferred to the ${after.intake} intake`, text: `${about}: ${after.deferredFrom} continues as ${after.id}.`, at: after.created, to }];
   if (!before)
     return [{ id: `live-${after.id}-new`, kind: 'system', title: role === 'rp' ? 'GSP started an application' : `New application from ${c.agency}`, text: about, at: after.created, to }];
   const had = new Set(before.chat.map((m) => m.id));

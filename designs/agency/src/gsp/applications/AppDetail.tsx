@@ -13,6 +13,8 @@ import { fullName, readiness, TESTS, type Member, type Student } from '../../dat
 import {
   ENROL_DOC_LONG,
   REUPLOAD_AT,
+  canDefer,
+  deferApplication,
   STAGES,
   STATUS,
   docLines,
@@ -46,6 +48,7 @@ import { NameDialog, nameFromFile } from './NameDialog';
 import { OWNER_TAG } from './owners';
 import { GSP_USER } from '../user';
 import { AppBdmRow, AppAllocatedRow } from '../../institution/applications/AppDetail';
+import { DeferBanner, DeferSheet } from './Defer';
 
 export type AppTab = 'chat' | 'mail' | 'documents' | 'submission' | 'activity';
 const TABS: [AppTab, string, IconName][] = [
@@ -97,6 +100,9 @@ export function AppDetail({
   onBack,
   onOpenStudent,
   say,
+  nextAppId,
+  onDefer,
+  onOpenApp,
 }: {
   a: Application;
   s: Student;
@@ -113,6 +119,11 @@ export function AppDetail({
   onBack: () => void;
   onOpenStudent: (id: string, tab?: RecordTab) => void;
   say: (m: string) => void;
+  /** Q10 (Jovial, 2 Dec): the ID a deferral's copy gets, and where both go. */
+  nextAppId?: string;
+  onDefer?: (old: Application, copy: Application) => void;
+  /** Opens another application (the other end of a deferral). */
+  onOpenApp?: (id: string) => void;
 }) {
   // 6 Nov (access sheet): no commission on the application
   const noBaseCommission = useHides('app.base-commission');
@@ -127,6 +138,15 @@ export function AppDetail({
   const earn = earnFor(a);
   const [withdraw, setWithdraw] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [deferring, setDeferring] = useState(false);
+  const deferOk = !!onDefer && !!nextAppId && canDefer(a);
+  const defer = ({ intake, reason }: { intake: string; reason: string }) => {
+    if (!onDefer || !nextAppId) return;
+    const [old, copy] = deferApplication(a, { id: nextAppId, intake, reason, by: gsp.name, at: Date.now() });
+    setDeferring(false);
+    onDefer(old, copy);
+    say(`${a.id} deferred. ${copy.id} started for the ${intake} intake.`);
+  };
   const [ask, setAsk] = useState<AskSeed | undefined>();
   const [docs, setDocs] = useState<DocTab>('all');
   const [rev, setRev] = useState<{ key: string; reject: boolean; list: string[] } | null>(null);
@@ -385,6 +405,7 @@ export function AppDetail({
               word="More"
               items={[
                 { id: 'student', label: 'Student profile', icon: 'user', onPick: () => onOpenStudent(s.id) },
+                ...(deferOk ? [{ id: 'defer', label: 'Defer to a later intake', icon: 'calendar' as IconName, onPick: () => setDeferring(true) }] : []),
                 ...(isOpen(a) ? [{ id: 'withdraw', label: 'Withdraw application', icon: 'close' as IconName, danger: true, onPick: () => setWithdraw(true) }] : []),
               ]}
             />
@@ -478,7 +499,8 @@ export function AppDetail({
             </Button>
           </motion.section>
         )}
-        {a.status === 'closed' && a.end && (
+        {(a.deferredTo || a.deferredFrom) && <DeferBanner a={a} apps={mine} onOpenApp={onOpenApp} />}
+        {a.status === 'closed' && a.end && !a.deferredTo && (
           <motion.section
             key="closed"
             className="aneed aneed--calm"
@@ -616,7 +638,21 @@ export function AppDetail({
             <dl className="cdl">
               <Row k="Application" v={<span className="num">{a.id}</span>} />
               {a.uniRef && <Row k="University reference" v={<span className="num">{a.uniRef}</span>} />}
-              <Row k="Intake" v={a.intake} />
+              <Row
+                k="Intake"
+                v={
+                  deferOk ? (
+                    <span className="defer-row">
+                      {a.intake}
+                      <button type="button" className="btn btn--link defer-row__go" onClick={() => setDeferring(true)}>
+                        Defer
+                      </button>
+                    </span>
+                  ) : (
+                    a.intake
+                  )
+                }
+              />
               {/* the fee and dates commission is worked out from, filled in by Admissions (9 Nov) */}
               <FeeRows a={a} me={gsp.name} currency={c.currency} update={update} log={log} say={say} />
               <Row k="Campus" v={campusLabel(c.campus)} />
@@ -653,6 +689,14 @@ export function AppDetail({
         a={a}
         onCancel={() => setChanging(false)}
         onConfirm={changeStatus}
+        onDefer={
+          deferOk
+            ? () => {
+                setChanging(false);
+                setDeferring(true);
+              }
+            : undefined
+        }
         onFees={() => {
           // Finance, 1 Dec: the gate's link to the fee rows in Key details
           setChanging(false);
@@ -686,6 +730,7 @@ export function AppDetail({
           say(`${name} added to Documents.`);
         }}
       />
+      {nextAppId && <DeferSheet open={deferring} a={a} s={s} agency={agency} nextId={nextAppId} onCancel={() => setDeferring(false)} onConfirm={defer} />}
       <WithdrawDialog open={withdraw} a={a} s={s} agency={agency} onCancel={() => setWithdraw(false)} onConfirm={(r) => (setWithdraw(false), close('Student withdrawn', r))} />
     </div>
   );
@@ -1067,7 +1112,8 @@ function Activity({ a, agency }: { a: Application; agency: string }) {
 
 /* ---------- withdrawing ---------- */
 
-const REASONS = ['The student chose another offer', 'The student is deferring to a later intake', 'The student isn’t going to study abroad', 'Another reason'];
+// deferring isn't withdrawing (Q10, 2 Dec): it has its own action, Defer
+const REASONS = ['The student chose another offer', 'The student isn’t going to study abroad', 'Another reason'];
 
 function WithdrawDialog({ open, a, s, agency, onCancel, onConfirm }: { open: boolean; a: Application; s: Student; agency: string; onCancel: () => void; onConfirm: (reason: string) => void }) {
   const [reason, setReason] = useState(REASONS[0]);
