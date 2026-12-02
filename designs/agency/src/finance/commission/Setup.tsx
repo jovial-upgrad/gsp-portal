@@ -12,7 +12,7 @@ import { appliesText, whoText } from './tabs';
 import { VersionsSheet, spanText } from './Versions';
 import { agreementWords, groupWords, mpWords, termsWords, versionsOf } from './words';
 import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
-import { noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
+import { noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
 import { ctxOf, mpName } from './store';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
@@ -737,8 +737,13 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
   const [adding, setAdding] = useState<string[]>([]);
   useEffect(() => setAdding([]), [notice?.id]);
   const rps = ctxRps();
+  const comm = useComm();
   // Jovial, 2 Dec: an RP whose master partner takes all its commission can't be on a notice
-  const blocked = rpsBlockedByMp(useComm(), ctxOf(), adding);
+  const blocked = rpsBlockedByMp(comm, ctxOf(), adding);
+  // B9 (QA, 2 Dec): who may use it, by the engine's own rule: the RPs it lists, and every RP in its sales regions
+  const who = notice ? noticeRpsOf(notice, rps, comm.settings.regionGroups) : [];
+  const viaRegion = who.filter((x) => x.via === 'region').length;
+  const regions = notice?.regions ?? [];
   return (
     <Sheet
       open={!!notice}
@@ -746,7 +751,7 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
       center
       className="iform"
       title={notice ? `${notice.name}: RPs` : ''}
-      sub={notice ? `${notice.rps.length} ${notice.rps.length === 1 ? 'RP' : 'RPs'} may use it.` : undefined}
+      sub={notice ? `${who.length} ${who.length === 1 ? 'RP' : 'RPs'} may use it${viaRegion ? `: ${notice.rps.length} listed, ${viaRegion} in ${regions.join(' and ')}` : ''}.` : undefined}
       footer={
         <div className="asf">
           <div className="asf__acts">
@@ -772,21 +777,24 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
       {notice && (
         <>
           {notice.doc && (
-            <p className="cline">
+            <p className="cline ntrps__doc">
               <DocLine file={notice.doc} label={notice.name} />
             </p>
           )}
-          {notice.rps.length ? (
+          {who.length ? (
             <ul className="ilist">
-              {notice.rps.map((id) => {
-                const r = rps.find((x) => x.id === id);
+              {who.map(({ id, rp: r, via }) => {
                 return (
                   <li key={id} className="ilist__item">
                     <Icon name="partner" size={18} />
                     <span className="ilist__t">
                       {r?.name ?? id}
-                      <span className="ilist__sub num">{r?.code}</span>
+                      <span className="ilist__sub num">
+                        {r?.code}
+                        {via === 'region' && r ? <span className="ntrps__via"> · via its sales region, {r.region}</span> : null}
+                      </span>
                     </span>
+                    {via === 'region' ? null : (
                     <button
                       type="button"
                       className="btn btn--link idanger"
@@ -799,13 +807,15 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
                     >
                       Remove<span className="vh"> {r?.name}</span>
                     </button>
+                    )}
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="iempty">No RPs on this notice yet.</p>
+            <p className="iempty">No RPs on this notice yet: list some, or give it a sales region.</p>
           )}
+          {viaRegion > 0 && <p className="ntrps__note">RPs in its sales regions, now and any that join, come with the region: edit the notice’s sales regions to change them.</p>}
           <p className="cform__sec">Add RPs</p>
           <RpPicker id="cnt-add" value={adding} onChange={setAdding} />
           {blocked.length > 0 && <ErrorText>{`${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.`}</ErrorText>}

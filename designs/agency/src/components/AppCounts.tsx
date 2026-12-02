@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { STATUS, STATUS_ORDER, courseOf, statusText, type Application, type StatusKey } from '../data/applications';
 import { sampleAppCountGroups, type AppCountGroup } from '../admin/data/config';
+import { fullName, type Student } from '../data/students';
 import { Sheet } from './Sheet';
 
 /**
@@ -8,12 +9,16 @@ import { Sheet } from './Sheet';
  * Jovial, 18 Nov). Each portal publishes the list it holds; the counts read it, so they follow every change.
  */
 let list: Application[] = [];
+/** S22: the students behind them, so a list of applications can name each student. */
+let people: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[] = [];
 const subs = new Set<() => void>();
-export const usePublishApps = (apps: Application[]) =>
+export const usePublishApps = (apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[] = []) =>
   useEffect(() => {
     list = apps;
+    people = students;
     subs.forEach((f) => f());
-  }, [apps]);
+  }, [apps, students]);
+const useStudentList = () => useSyncExternalStore((cb) => (subs.add(cb), () => subs.delete(cb)), () => people);
 /** The portal's applications as last published (My work and an application's allocation read them too). */
 export const useAppList = () => useSyncExternalStore((cb) => (subs.add(cb), () => subs.delete(cb)), () => list);
 
@@ -53,6 +58,11 @@ export function useAppCounts(match: (a: Application) => boolean) {
  */
 export function AppListSheet({ title, apps, onClose, onOpenApp }: { title: string | null; apps: Application[]; onClose: () => void; onOpenApp?: (id: string) => void }) {
   const list = [...apps].sort((a, b) => b.since - a.since);
+  const students = useStudentList();
+  const nameOf = (id: string) => {
+    const st = students.find((x) => x.id === id);
+    return st ? fullName(st as Student) : '';
+  };
   return (
     <Sheet open={!!title} onClose={onClose} title={`${title ?? ''}: ${list.length} ${list.length === 1 ? 'application' : 'applications'}`}>
       <ul className="appcounts__list">
@@ -60,7 +70,10 @@ export function AppListSheet({ title, apps, onClose, onOpenApp }: { title: strin
           const c = courseOf(a);
           const body = (
             <>
-              <span className="iw-strong num">{a.id}</span>
+              <span className="iw-strong">
+                {nameOf(a.studentId) || a.id}
+                {nameOf(a.studentId) && <span className="appcounts__id num"> · {a.id}</span>}
+              </span>
               <span className="iw-sub">
                 {c.name} · {c.uni.name} · {a.intake} · {statusText(a)}
               </span>

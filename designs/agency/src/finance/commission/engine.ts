@@ -276,6 +276,17 @@ export function agreementOn(state: CommState, rp: string, day: string): Agreemen
 /** Which band a count falls in. */
 export const bandFor = (bands: Band[], n: number) => bands.find((b) => n >= b.from && (b.to === null || n <= b.to)) ?? bands[bands.length - 1];
 export const noticeStatus = (n: Pick<Notice, 'starts' | 'ends' | 'issued'>, today: string) => (!n.issued ? 'Waiting for RP Ops to issue' : today < n.starts ? 'Upcoming' : today > n.ends ? 'Ended' : 'Active');
+/** Is the RP in one of the notice's sales regions (a region, or a group of them from Settings)? */
+export const noticeRegionHas = (n: Pick<Notice, 'regions'>, rp: Pick<CtxRp, 'region'>, groups: Record<string, string[]> = {}) => (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region));
+/**
+ * B9 (QA, 2 Dec): who may use a notice, by the same rule as `noticeCovers`: the RPs it lists, and every RP in its
+ * sales regions. Each says how it's on it.
+ */
+export function noticeRpsOf<R extends Pick<CtxRp, 'id' | 'region'>>(n: Pick<Notice, 'rps' | 'regions'>, rps: R[], groups: Record<string, string[]> = {}): { rp: R | undefined; id: string; via: 'listed' | 'region' }[] {
+  const listed = n.rps.map((id) => ({ rp: rps.find((r) => r.id === id), id, via: 'listed' as const }));
+  const byRegion = rps.filter((r) => !n.rps.includes(r.id) && noticeRegionHas(n, r, groups)).map((r) => ({ rp: r, id: r.id, via: 'region' as const }));
+  return [...listed, ...byRegion];
+}
 /**
  * A notice covers an enrolment: one of its RPs (none listed: every RP in its sales regions), enrolled in its period (and
  * in one of its intake months, when it names some), and a course it applies to (empty: every course).
@@ -288,7 +299,7 @@ export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level,
   const made = e.created ?? e.enrolled;
   // an RP taken off a notice keeps it for enrolments before that day (Q65)
   // Jovial, 2 Dec: listed RPs and sales regions together (either or both)
-  const who = (listed && (n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on))) || (!!rp && (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region)));
+  const who = (listed && (n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on))) || (!!rp && noticeRegionHas(n, rp, groups));
   const month = startOf(e).slice(0, 7);
   return who && made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };

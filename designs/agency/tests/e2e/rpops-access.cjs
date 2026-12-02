@@ -48,7 +48,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Applications').click(); await wait(700);
   ok((await edits()).length === 0, 'Applications list: V ' + (await edits()).join(', '));
   await p.locator('main .arow, main tbody tr').first().click(); await wait(900);
-  ok((await tabNames()).join('|') === 'Chat|Documents|Logs', 'Application record: Chat, Documents, Logs; no Mail, Submission or Commission (' + (await tabNames()).join(', ') + ')');
+  // QA round 3 (2 Dec, R211): Mail shows the mail linked to it from GSP's inboxes (no university mail desk)
+  ok((await tabNames()).join('|') === 'Chat|Mail|Documents|Logs', 'Application record: Chat, Mail (linked mail only), Documents, Logs; no Submission or Commission (' + (await tabNames()).join(', ') + ')');
   ok((await edits()).length === 0 && !(await text()).includes('Base commission'), 'Application record: V, no commission ' + (await edits()).join(', '));
   await tab('Chat').click(); await wait(300);
   ok((await p.locator('#achat-input').count()) === 0, 'Application › Chat: V (no message box)');

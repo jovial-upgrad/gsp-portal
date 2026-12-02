@@ -8,7 +8,7 @@ import { todayIso } from '../../institution/data/records';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { HOME_RP } from '../../gsp/rps';
-import { ESTIMATE, FilePick, InvoiceSheet, TxTable } from './parts';
+import { ESTIMATE, FilePick, InvoiceSheet, TxTable, rpDueText } from './parts';
 import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStanding, type Tx } from './engine';
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
 import { ctxOf, ctxRps, enrolmentsOf, mpName, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
@@ -34,6 +34,9 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const res = useLines(apps, students);
   const as = useEarnAs();
   const rp = (as && ctxRps().find((r) => r.id === as)) || ctxRps().find((r) => r.name === agency) || ctxRps().find((r) => r.name === HOME_RP) || ctxRps()[0];
+  // S15: the signed-in agency is the prototype's own RP (its records are Horizon Overseas'), so the page names it as
+  // it's signed in; Finance previewing another RP's Earnings sees that RP's name
+  const rpShown = as ? rp.name : agency || rp.name;
   const viaMp = paidThroughMp(s, ctxOf(), rp.id);
   const mine = useMemo(() => res.txs.filter((t) => t.side === 'rp' && t.rp === rp.id && t.rpSees !== false).sort((a, b) => b.due.localeCompare(a.due)), [res, rp.id]);
   const [upload, setUpload] = useState(false);
@@ -65,6 +68,13 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
 
   // its terms: the agreement now and before (moves), and the issued notices it's on that haven't ended
   const rec = s.records.find((x) => x.rp === rp.id);
+  const view = rec?.view ?? s.settings.rpView;
+  const earlyText =
+    view.periods === 'First year'
+      ? 'Until GSP asks you to invoice a line, you see your first year’s course commission as estimates: every study period in year 1. Later years’ lines show when GSP asks for them.'
+      : view.periods === 'First study period only'
+        ? 'Until GSP asks you to invoice a line, you see your first study period’s course commission as an estimate. Later lines show when GSP asks for them.'
+        : 'You see a line once GSP asks you to invoice it.';
   const agName = (id: string) => s.agreements.find((a) => a.id === id)?.name ?? id;
   const myNotices = s.notices.filter((n) => n.issued && n.ends >= today && (n.rps.includes(rp.id) || ((n.regions ?? []).some((g) => g === rp.region || (s.settings.regionGroups[g] ?? []).includes(rp.country)))));
   /* quarters: GSP's financial year (Settings), three months each */
@@ -137,13 +147,13 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
       <header className="stu__head ihead">
         <div className="stu__titles">
           <h1 className="page__title">Earnings</h1>
-          <p className="stu__lead">The commission {rp.name} earns on each enrolled student, and when GSP pays it. In each university’s currency.</p>
+          <p className="stu__lead">The commission {rpShown} earns on each enrolled student, and when GSP pays it. In each university’s currency.</p>
         </div>
       </header>
       {/* Jovial, 2 Dec: an RP whose master partner takes all its commission: no amounts from GSP */}
       {viaMp && (
         <p className="cmp-note" role="status">
-          {`Commission on ${rp.name}’s students is paid through ${mpName(viaMp)}. GSP pays ${mpName(viaMp)}, which settles with you.`}
+          {`Commission on ${rpShown}’s students is paid through ${mpName(viaMp)}. GSP pays ${mpName(viaMp)}, which settles with you.`}
         </p>
       )}
 
@@ -375,7 +385,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                   <span className="num">
                     {c.paid} of {c.n} paid · {totalsText(c.got) || '—'} of {totalsText(c.total)}
                   </span>
-                  <span className="iw-sub num">{c.next ? `Next: ${money(c.next.amount, c.next.currency)}, due ${dayText(c.next.due)}` : 'All paid'}</span>
+                  <span className="iw-sub num">{c.next ? `Next: ${money(c.next.amount, c.next.currency)}, ${rpDueText(c.next)}` : 'All paid'}</span>
                 </button>
               </li>
             ))}
@@ -392,6 +402,8 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
               Commission lines
             </h2>
             <p className="irsec__note">{focus ? `${focus.student}, ${focus.uni}: ${focus.paid} of ${focus.n} paid.` : 'What GSP pays you, line by line, in the university’s currency.'}</p>
+            {/* S15: what the RP is shown before GSP asks for an invoice (its view, set by Finance), said on the page */}
+            <p className="irsec__note cearn__view">{earlyText}</p>
           </div>
           {focus && (
             <Button variant="secondary" size="sm" onClick={() => setFocusApp('')}>

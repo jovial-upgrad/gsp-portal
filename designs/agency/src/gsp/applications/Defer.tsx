@@ -224,3 +224,24 @@ export function DeferBanner({ a, apps, onOpenApp }: { a: Application; apps: Pick
     </AnimatePresence>
   );
 }
+
+/**
+ * S17 (QA, 2 Dec): a deferred application is history. Where its chat would take a message, it says where the
+ * conversation goes on, and opens the copy.
+ */
+export function DeferredFoot({ a, onOpenApp }: { a: Application; onOpenApp?: (id: string) => void }) {
+  if (!a.deferredTo) return null;
+  return (
+    <div className="defer-foot" role="note">
+      <Icon name="archive" size={18} />
+      <p className="defer-foot__t">
+        Deferred and closed. The conversation goes on in <span className="num">{a.deferredTo}</span>.
+      </p>
+      {onOpenApp && (
+        <Button size="sm" variant="secondary" onClick={() => onOpenApp(a.deferredTo!)}>
+          Open {a.deferredTo}
+        </Button>
+      )}
+    </div>
+  );
+}

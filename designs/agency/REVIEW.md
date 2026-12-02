@@ -558,6 +558,8 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 - [x] Jovial with Suman, Lav and Finance, 2 Dec (round 3, R210; done 2 Dec, merge d7e2ec9): **setup forms redesigned** (one editor per contract with a section map; every edit a dated version, Versions with what changed and Restore); University terms A1–A12 (no contract upload, exceptions by intakes and student countries, tiers % or amount and on exceptions, whole-course cap, no Fees up to, Invoice on, every level except); IP agreement dates and status; notices by sales regions plus RPs, applications-created dates, many IPs at once, no document type; RPs see the first year until Request invoice; primary-only lines, Not payable rules (60 days), hand-added lines, invoice before earned, edit until exported, terms version per application; the **line window** with tabs and a link (Review tab removed); To do moved into **My work** (queues unassigned, T102–T105; emails make no tasks); Finance sees university tabs; RP Commission tab shows agreement and notices; RP list counts open applications. See README, GSP · Finance.
   - Not now: exchange rates (E40/Q12), batch invoicing (A8/Q2). Waiting on Suman: program levels list, full email categories.
 
+- [x] QA round 3, 2 Dec (fix-data): Defer reaches the RP and Finance when connected (One follows the deferral chain), the deferred original offers nothing live; other partners' applications on GSP's side (Recruitment partners counts); notice RPs by sales region; Finance and RP Ops see linked mail on an application; the Inbox's category suggestion; RP Earnings names the agency, dates and first year. R211. (2 Dec, branch fix-data)
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).

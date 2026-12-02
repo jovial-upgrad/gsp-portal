@@ -38,6 +38,7 @@ import {
   type MailCategory,
   type Mailbox,
 } from '../data/mailbox';
+import { publishLinks } from './LinkedMail';
 import '../gsp/gsp.css';
 import './mailbox.css';
 
@@ -109,6 +110,8 @@ export function MailInbox({
   // Jovial with Finance, 2 Dec: what each mail is about (a setting of the mailbox: GSP's own and Outlook's)
   const [topic, setTopic] = useState('');
   const topics = box.topics ?? sampleTopics();
+  // S18: the links this mailbox's mail carries show on the applications in every role
+  useEffect(() => publishLinks(box.mails), [box.mails]);
   // view only (6 Nov): read and search; nothing to send, link, forward, archive or connect
   const viewOnly = useViewOnly();
   const [sel, setSel] = useState<string | null>(null);
@@ -975,10 +978,11 @@ function Facts({
             </div>
           )}
           {hint && !viewOnly && (
-            <button type="button" className="mbx__hint" onClick={() => onTopic(hint.id)}>
+            <button type="button" className="mbx__hint" onClick={() => onTopic(hint.id)} title={`From the words ${hint.why.map((w) => `“${w}”`).join(', ')}${hint.inSubject ? ', in the subject' : ''}`}>
               <AssistMark size={14} />
               <span>
                 Looks like <strong>{hint.name}</strong>
+                <span className="mbx__hint-why"> · {hint.why.slice(0, 2).map((w) => `“${w}”`).join(', ')}{hint.inSubject ? ' in the subject' : ''}</span>
               </span>
               <span className="mbx__hint-go">Use it</span>
             </button>

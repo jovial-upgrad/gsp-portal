@@ -98,11 +98,19 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     ok(items === n, `${width}px RP list: the count opens its ${n} applications (${items})`);
     await shot('rp-count');
     await phone('rp-count');
-    const first = (await sheet.locator('.appcounts__list .iw-strong').first().innerText()).trim();
+    // S22 (QA round 3): each application in the list names its student
+    const named = await sheet.locator('.appcounts__list .iw-strong').allInnerTexts();
+    ok(named.length > 0 && named.every((x) => /^[A-Z][a-z]+.* · GSP-\d+$/.test(x.trim())), `${width}px RP list: the count's applications name their students (${named[0]})`);
+    const first = (await sheet.locator('.appcounts__list .iw-strong').first().innerText()).trim().split(' · ')[0];
     await sheet.locator('.appcounts__open').first().click();
     await wait(1200);
     ok((await p.locator('main').innerText()).includes(first), `${width}px RP list: an application in the list opens (${first})`);
     await go('Recruitment partners');
+    // B8 (QA round 3): the partners earning commission have applications, spread by where they are
+    for (const rp of ['Capital Career Abroad', 'Saigon Bridge Education', 'Himalayan Study Centre']) {
+      const cells = await p.locator('main table tbody tr', { has: p.locator('.irow__open', { hasText: rp }) }).first().locator('td.orp-n').allInnerTexts();
+      ok(cells.length === 5 && cells.every((c) => Number(c.replace(/,/g, '')) > 0), `${width}px B8 ${rp}: applications in every column (${cells.join(' / ')})`);
+    }
     await shot('rps');
     ok((await overflow()) <= 0, `${width}px RP list: no page overflow`);
     await phone('rps');

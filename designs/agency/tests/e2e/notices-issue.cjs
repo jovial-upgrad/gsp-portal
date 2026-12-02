@@ -25,6 +25,41 @@ async function as(b, role) {
     ok(!errs.length, `Finance: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
+  // B9 (QA round 3): a notice's RPs are its listed RPs and every RP in its sales regions, as the engine counts them
+  {
+    const { ctx, p, errs } = await as(b, 'gsp-finance');
+    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
+    await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+    const name = 'New Zealand bonus 2027';
+    const more = () => p.getByRole('button', { name: `More for ${name}` }).first();
+    await more().click(); await wait(300);
+    await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);
+    const before = await p.getByRole('dialog').innerText();
+    const listed = Number((before.match(/(\d+) RPs? may use it/) || [0, -1])[1]);
+    await p.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click(); await wait(400);
+    await more().click(); await wait(300);
+    await p.getByRole('menuitem', { name: 'Edit' }).click(); await wait(800);
+    await p.locator('#cnt-regions').click(); await wait(300);
+    await p.locator('.imp__opt', { hasText: /^\s*Nepal\s*$/ }).first().click(); await wait(200);
+    await p.locator('.imp__acts').getByRole('button', { name: 'Done' }).click(); await wait(300);
+    await p.locator('.sheet').getByRole('button', { name: /^Save/ }).last().click(); await wait(900);
+    await more().click(); await wait(300);
+    await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);
+    const dlg = p.getByRole('dialog');
+    const txt = await dlg.innerText();
+    const all = Number((txt.match(/(\d+) RPs? may use it/) || [0, -1])[1]);
+    ok(all > listed && new RegExp(`${listed} listed, ${all - listed} in Nepal`).test(txt), `B9 Finance › a notice's RPs count its sales region too (${txt.split('\n').find((l) => /may use it/.test(l))})`);
+    const him = dlg.locator('.ilist__item', { hasText: 'Himalayan Study Centre' });
+    ok((await him.count()) === 1 && /via its sales region, Nepal/.test(await him.innerText()), 'B9 Himalayan Study Centre (Nepal) is on it, via its sales region');
+    ok((await him.getByRole('button', { name: /^Remove/ }).count()) === 0, 'B9 an RP there by its region has no Remove: the region decides');
+    const ov = await p.evaluate(() => { const s = document.querySelector('.sheet'); const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right + 1).length; });
+    ok(ov === 0, 'B9 the RPs dialog: nothing wider than it');
+    const doc = await dlg.locator('.cdocln').boundingBox();
+    ok(!doc || doc.height < 60, `P13 the dialog's document is one line, not a card (${doc && Math.round(doc.height)}px)`);
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-notice-rps-1440.png` });
+    ok(!errs.length, `Finance B9: no page errors ${errs.join(' | ')}`);
+    await ctx.close();
+  }
   {
     const { ctx, p, errs } = await as(b, 'rp-ops');
     await p.locator('.shell__side nav button', { hasText: /^Notices$/ }).first().click(); await wait(800);

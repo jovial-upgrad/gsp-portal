@@ -156,14 +156,35 @@ export function useLinkedData(
   setStudents: (fn: (l: Student[]) => Student[]) => void,
   /** Each application the other role changed or started, as this portal had it and as it comes in (for notifications). */
   onIncoming?: (before: Application | undefined, after: Application) => void,
+  /** Which applications started in the other role this portal takes (an agency takes only its own students'). */
+  accept: { app?: (a: Application) => boolean; student?: (s: Student) => boolean } = {},
 ) {
+  const takeApp = accept.app ?? (() => true);
+  const takeStudent = accept.student ?? (() => true);
   const snap = useSyncExternalStore(subscribeLink, getLink, getLink);
   const { link: l } = snap;
   // what this portal last had, so only its own changes go out
   const seen = useRef<Map<string, unknown> | null>(null);
   if (!seen.current) seen.current = snapshotOf(apps, students);
 
-  const appOn = (a: Application) => l.mode === 'all' || (l.mode === 'one' && a.id === l.app);
+  // Q10 (2 Dec): with One, the connected application's deferral copies (down the chain) are connected too
+  const chain = (() => {
+    const ids = new Set(l.mode === 'one' ? [l.app] : []);
+    if (l.mode !== 'one') return ids;
+    const known = [...apps, ...Object.values(snap.entries).filter((it) => it.key.startsWith('app:')).map((it) => it.v as Application)];
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const a of known)
+        if (a?.deferredFrom && ids.has(a.deferredFrom) && !ids.has(a.id)) {
+          ids.add(a.id);
+          grew = true;
+        }
+    }
+    return ids;
+  })();
+  const appOn = (a: Pick<Application, 'id'>) => l.mode === 'all' || (l.mode === 'one' && chain.has(a.id));
+  /** An application the other role started: with All, any; with One, a copy in the connected one's chain. */
+  const newOn = (key: string) => l.mode === 'all' || (l.mode === 'one' && chain.has(key.slice(4)));
   // an application this build can't show (a status it doesn't have) is left out
   const readable = (v: unknown) => !!v && (v as Application).status in STATUS;
   const stuOn = (s: Student) => l.mode === 'all' || (l.mode === 'one' && apps.some((a) => a.id === l.app && a.studentId === s.id));
@@ -176,7 +197,7 @@ export function useLinkedData(
       for (const it of Object.values(e)) {
         if (!it.key.startsWith('app:') || !readable(it.v)) continue;
         const have = apps.find((a) => `app:${a.id}` === it.key);
-        if (have ? appOn(have) && it.v !== have : l.mode === 'all') onIncoming(have, it.v as Application);
+        if (have ? appOn(have) && it.v !== have : newOn(it.key) && readable(it.v) && takeApp(it.v as Application)) onIncoming(have, it.v as Application);
       }
     setApps((list) => {
       let changed = false;
@@ -191,7 +212,7 @@ export function useLinkedData(
       // an application started in the other role
       for (const it of Object.values(e)) {
         if (!it.key.startsWith('app:') || next.some((a) => `app:${a.id}` === it.key)) continue;
-        if (l.mode !== 'all' || !readable(it.v)) continue;
+        if (!newOn(it.key) || !readable(it.v) || !takeApp(it.v as Application)) continue;
         next.unshift(it.v as Application);
         changed = true;
       }
@@ -210,7 +231,7 @@ export function useLinkedData(
       // a student added in the other role, with their first application
       if (l.mode === 'all')
         for (const it of Object.values(e)) {
-          if (!it.key.startsWith('stu:') || next.some((s) => `stu:${s.id}` === it.key)) continue;
+          if (!it.key.startsWith('stu:') || next.some((s) => `stu:${s.id}` === it.key) || !takeStudent(it.v as Student)) continue;
           next.unshift(it.v as Student);
           changed = true;
         }
