@@ -45,8 +45,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!(await p.locator('main').innerText()).includes('RPs and their next band'), `${width}px: no RPs and their next band (16 Nov)`);
     ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${width}px: nothing off the page`);
     // the RP's side: what it sees
-    await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.reload(); await wait(1500);
+    // the address may be an open line's link (#line/…), which opens Finance's Commission lines: go home as the RP
+    await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.goto(URL + '#home'); await p.reload(); await p.waitForSelector('button.pnav__item, .shell__side nav button', { timeout: 120000, state: 'attached' }); await wait(1500);
     await nav('Earnings');
+    await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
     await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click(); await wait(400);
     const st = await p.locator('main tbody').innerText();
     ok(!/Ready to request|Invoice requested|Waiting for university|\bExpected\b/.test(st), `${width}px: the RP never reads Finance's statuses`);

@@ -78,7 +78,8 @@ try {
   const t102 = mw.runRules(cfg.taskRules, enrolled, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102');
   ok('2 Dec: Student enrolled makes one Check all lines task for the application (T102)', t102.length === before102 + 1 && t102.some((t) => t.link?.id === pick.id && t.title.startsWith('Check all lines created for') && t.queue === 'q-comm-ip' && !t.assignee), t102.map((t) => `${t.title} ${t.queue} ${t.assignee}`).join('; '));
   // 2 Dec (F49, Q14): emails make no tasks
-  ok('2 Dec: no task rule reads email (T93, T94 off)', cfg.taskRules.filter((r) => ['T93', 'T94'].includes(r.code)).every((r) => r.on === false));
+  ok('2 Dec: no task rule reads email (T27, T93, T94 off)', cfg.taskRules.filter((r) => ['T27', 'T93', 'T94'].includes(r.code)).every((r) => r.on === false));
+  ok('2 Dec (Q14): an unlinked mail makes no task', !again.some((t) => t.rule === 'T27'));
   // 11 Nov (Jovial): no T82 to T85 (17 Nov: commission work is T86–T92 instead)
   ok('No task rule T82 to T85', !fts.some((t) => ['T82', 'T83', 'T84', 'T85'].includes(t.rule)));
   // 10 Nov (Q36): a task completed early doesn't come back for that record

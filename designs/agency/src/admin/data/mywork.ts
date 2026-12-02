@@ -10,7 +10,7 @@ import { DAY_HOURS, REGIONAL, REGION_ADMISSIONS, sampleCalendars, sampleRules, s
 import { STATUS, courseOf, intakeStart, sampleApplications, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
 import { intakeState } from '../../data/courses';
-import { mailsFor, categoryOf, type BoxMail } from '../../data/mailbox';
+import { mailsFor, type BoxMail } from '../../data/mailbox';
 import { sampleDb } from '../../institution/data/store';
 import { agreementOf, checkedAt, isClosed, type InstitutionPartner, type RecruitmentPartner } from '../../institution/data/records';
 import type { CourseRec, UniRec } from '../../institution/data/catalogue';
@@ -304,8 +304,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           const ip = u ? ipOf(u) : undefined;
           return { key: f.invoice, since: f.at, region: 'Global', ref: f.invoice, about: ip?.name ?? u?.name ?? '', vars: { IP: ip?.name ?? u?.name ?? '', invoice: f.invoice } };
         });
-    case 'T27':
-      return rec.mails.filter((m) => m.folder === 'inbox' && categoryOf(m) === 'unlinked').map((m) => ({ key: m.id, since: m.at, region: 'Global', ref: m.subject, about: m.from.name, vars: {} }));
+    // 2 Dec (Jovial, Q14): emails never make tasks, so an unlinked mail (T27) stays in the Inbox, with no task
     default:
       return [];
   }
