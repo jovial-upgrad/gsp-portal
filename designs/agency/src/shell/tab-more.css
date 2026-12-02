@@ -1,0 +1,10 @@
+/* The phone tab bar's More (QA round 3, S14): the rest of the menu, in a sheet from the bottom. Prefixed tmore- */
+.tmore__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4, 4px); }
+.tmore__item { width: 100%; min-height: 52px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-12); padding: var(--sp-8) var(--sp-12); border: 0; border-radius: var(--r-md, 12px); background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; transition: background-color var(--dur-2, 0.15s) var(--ease-out, ease); }
+.tmore__item:hover { background: var(--surface-2); }
+.tmore__item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tmore__item.is-active { background: var(--primary-soft); font-weight: var(--fw-medium); }
+.tmore__ic { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+.tmore__item.is-active .tmore__ic { background: var(--surface); color: var(--link); }
+.tmore__label { font-size: var(--t-body); min-width: 0; }
+.tmore__go { color: var(--text-3); }

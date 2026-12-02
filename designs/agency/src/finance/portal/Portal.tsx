@@ -10,6 +10,9 @@ import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { EDIT, HIDE, NAV, SHOW, TABS, type NavItem, type Section } from './model';
 import { MyWork } from '../work/MyWork';
+import { FinanceHome, type WorkStart } from '../work/Home';
+import { TabMore } from '../../shell/TabMore';
+import { QUEUES, TEAM_OF, leadsQueue } from '../work/data';
 import { TASK_STATUSES, commHits, commRuleOf } from '../commission/work';
 import type { LinesStart } from '../commission/Overview';
 import { liveIwTasks, type IwTask } from '../work/data';
@@ -36,7 +39,6 @@ import type { Desk } from '../../institution/applications/desk';
 import { FIN_USER as GSP_USER } from '../user';
 import { GSP_USER as INSTITUTION_USER, signInAs as actAsInInstitution } from '../../institution/user';
 import { sampleDb } from '../../institution/data/store';
-import { TeamHome } from '../../institution/records/Home';
 import { Universities } from '../../institution/records/Universities';
 import { Catalogue } from '../../institution/records/Catalogue';
 import { InstitutionPartners } from '../../institution/records/InstitutionPartners';
@@ -147,6 +149,8 @@ export function Portal({
   const [setupStart, setSetupStart] = useState<SetupStart | undefined>();
   // 1 Dec: a My work task opens Commission lines on its lines
   const [linesStart, setLinesStart] = useState<LinesStart | undefined>();
+  // QA round 3 (S13): Home opens My work on a queue, a view or a task
+  const [workStart, setWorkStart] = useState<WorkStart | undefined>();
   useEffect(() => {
     if (section !== 'lines') setLinesStart(undefined);
   }, [section]);
@@ -214,6 +218,7 @@ export function Portal({
   const go = (k: Section) => {
     setJump(undefined);
     setSetupStart(undefined);
+    setWorkStart(undefined);
     setMoved(true);
     setSection(k);
     setFocus(null);
@@ -323,6 +328,7 @@ export function Portal({
             </li>
           );
         })}
+        <TabMore items={NAV.filter((n) => !TABS.includes(n.key))} active={section} onGo={go} />
       </ul>
     </nav>
   );
@@ -352,6 +358,9 @@ export function Portal({
       const ip = ctxUnis().find((u) => u.id === uni)?.ip;
       if (ip) openInst({ section: 'ips', id: ip });
     },
+    db: { ips: db.ips, unis: db.unis },
+    leads: (q: string) => leadsQueue(q, GSP_USER.name),
+    openTerms: (uni: string) => (setSetupStart({ tab: 'terms', open: uni, key: Date.now() }), setJump(undefined), setMoved(true), setSection('setup'), setNavKey((n) => n + 1), scrollTop()),
   };
   // 1 Dec (Jovial with the commissions team): each commission task opens the lines or the record it's about
   const openTask = (t: IwTask): (() => void) | null => {
@@ -369,13 +378,24 @@ export function Portal({
     }
     const rest = t.id.slice(t.rule.length + 1);
     if (t.rule === 'T80' || t.rule === 'T97') return () => openRecord({ section: 'rps', id: rest, tab: 'commission' });
-    if (t.rule === 'T81') return () => (setSetupStart({ tab: 'terms', open: rest, key: Date.now() }), go('setup'));
+    if (t.rule === 'T81') return () => panelCtx.openTerms(rest);
     if (t.rule === 'T96') return () => (setSetupStart({ tab: 'terms', key: Date.now() }), go('setup'));
     return null;
   };
   const content =
     section === 'home' ? (
-      <TeamHome first={GSP_USER.first} db={db} open={openInst} me={GSP_USER.name} />
+      <FinanceHome
+        first={GSP_USER.first}
+        me={GSP_USER.name}
+        tasks={liveTasks}
+        res={lines}
+        toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length}
+        onWork={(w) => {
+          go('work');
+          setWorkStart({ ...w, key: Date.now() });
+        }}
+        onLines={(sd, st) => (setLinesStart({ side: sd, who: [], statuses: st, key: Date.now() }), go('lines'))}
+      />
     ) : section === 'work' ? (
       // a T80 or T81 task closes once its record is saved in Setup
       <MyWork
@@ -384,6 +404,7 @@ export function Portal({
         panelOf={(t) => panelFor(t, panelCtx)}
         onOpen={openTask}
         onOpenLink={openLink}
+        start={workStart}
       />
     ) : section === 'lines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
@@ -392,7 +413,7 @@ export function Portal({
     ) : section === 'inbox' ? (
       <MailInbox box={mailbox} setBox={setMailbox} me={GSP_USER} apps={apps} students={students} navKey={navKey} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'profile' ? (
-      <AccountPage name={GSP_USER.name} org={org} email={GSP_USER.email} onSignOut={onSignOut} />
+      <AccountPage name={GSP_USER.name} org={org} email={GSP_USER.email} onSignOut={onSignOut} team={org} queues={QUEUES.filter((q) => TEAM_OF[q] && (TEAM_OF[q].leader === GSP_USER.name || TEAM_OF[q].team.includes(GSP_USER.name))).map((q) => ({ name: q, lead: TEAM_OF[q].leader === GSP_USER.name }))} />
     ) : section === 'students' ? (
       <Students
         list={studentsView}

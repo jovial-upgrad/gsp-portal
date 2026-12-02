@@ -5,7 +5,14 @@
  * request, pay) shows its lines and opens Commission lines filtered on them.
  */
 import type { ReactNode } from 'react';
+import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
 import type { Application } from '../../data/applications';
+import { agreementOf, agreementState, type InstitutionPartner } from '../../institution/data/records';
+import type { UniRec } from '../../institution/data/catalogue';
+import { Pill } from '../../institution/records/parts';
+import { saveFollowUp } from '../commission/store';
+import { ACTION_FROM, INVOICE_ON, dayText } from '../commission/model';
 import type { Student } from '../../data/students';
 import { sumBy, totalsText, type Result, type Tx } from '../commission/engine';
 import type { CommState, Side } from '../commission/model';
@@ -28,6 +35,12 @@ export type PanelCtx = {
   openApp: (id: string, tab?: 'chat' | 'commission') => void;
   /** The institution partner a university is under, on its agreement (a contract that ended, or not yet in force). */
   openUniIp?: (uni: string) => void;
+  /** QA round 3 (S6): the institution partners and universities as the Institution Team keeps them. */
+  db: { ips: InstitutionPartner[]; unis: UniRec[] };
+  /** Whether the signed-in person leads this queue (queue settings): the lead clears an escalation. */
+  leads: (queue: string) => boolean;
+  /** Setup › University terms, on this university's terms (a new one when it has none). */
+  openTerms: (uni: string) => void;
 };
 
 /** What each line rule's task is, in the panel's words. */
@@ -38,6 +51,40 @@ const LEAD: Partial<Record<CommRuleKey, string>> = {
   pay: 'The RP’s invoice is approved. Pay it, then mark the lines paid.',
   window: 'Not invoiced yet, and their invoice window closes soon. Once it closes, the university can refuse them.',
 };
+
+/** A fact list, label over value (the record pages' ifacts). */
+const facts = (rows: ([string, ReactNode, string?, boolean?] | false)[]) => (
+  <dl className="ifacts fw-facts">
+    {rows.filter((r): r is [string, ReactNode, string?, boolean?] => !!r).map(([k, v, sub, bad]) => (
+      <div key={k} className="ifacts__row">
+        <dt>{k}</dt>
+        <dd>
+          {v}
+          {sub && <span className={`ifacts__sub ${bad ? 'is-bad' : ''}`}>{sub}</span>}
+        </dd>
+      </div>
+    ))}
+  </dl>
+);
+const dateText = (iso?: string | null) => (iso ? dayText(iso) : '—');
+/** A checklist row: what it is, what it's set to, and whether it's done. */
+const check = (rows: { k: string; v: string; ok: boolean; hint?: string }[]) => (
+  <ul className="fw-check">
+    {rows.map((r) => (
+      <li key={r.k} className={`fw-check__row ${r.ok ? 'is-ok' : 'is-todo'}`}>
+        <span className="fw-check__ic" aria-hidden="true">
+          <Icon name={r.ok ? 'check' : 'alert'} size={16} />
+        </span>
+        <span className="fw-check__t">
+          <span className="iw-strong">{r.k}</span>
+          <span className="iw-sub">{r.v}</span>
+          {r.hint && <span className="iw-sub fw-check__hint">{r.hint}</span>}
+        </span>
+        <Pill tone={r.ok ? 'ok' : 'you'}>{r.ok ? 'Set' : 'To do'}</Pill>
+      </li>
+    ))}
+  </ul>
+);
 
 const sec = (title: string, lead: string | null, body: ReactNode) => (
   <section className="fw-sec">
@@ -118,8 +165,7 @@ export function panelFor(t: IwTask, c: PanelCtx): TaskPanel | null {
           <blockquote className="fw-quote">
             {m.text}
             <span className="fw-quote__by">
-              {m.name}
-              {m.via === 'email' ? ', by email' : ''} · {new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {m.name} · in the chat · {new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
           </blockquote>
           {sec(`What GSP claims from ${c.res.byApp.get(a.id)?.uniName ?? 'the university'}`, null, <>{summary(txs, 'on this enrolment')}<LineList txs={txs} /></>)}
@@ -128,5 +174,179 @@ export function panelFor(t: IwTask, c: PanelCtx): TaskPanel | null {
       open: { label: 'Reply in the chat', go: () => c.openApp(a.id, 'chat') },
     };
   }
+  if (t.rule === 'T95') return escalationPanel(t, c);
+  if (t.rule === 'T99') return gstPanel(t, c);
+  if (t.rule === 'T100') return ipAgreementPanel(t, c);
   return null;
+}
+
+/**
+ * T95, an escalated invoice (QA round 3, S6): the invoice, what is still owed on it, why it was escalated (the latest
+ * follow-up), and its lines. The lead clears the escalation here; paying the invoice closes it too.
+ */
+function escalationPanel(t: IwTask, c: PanelCtx): TaskPanel | null {
+  const number = t.id.slice(t.rule.length + 1);
+  const inv = c.comm.invoices.find((i) => i.number === number);
+  if (!inv) return null;
+  const f = [...(c.comm.followUps ?? [])].reverse().find((x) => x.invoice === number);
+  const txs = c.res.txs.filter((x) => x.invoice === number);
+  const owed = txs.filter((x) => (ACTION_FROM.record as readonly string[]).includes(x.status));
+  const uni = c.db.unis.find((u) => u.id === inv.uni);
+  const ip = uni ? c.db.ips.find((p) => p.id === uni.ip) : undefined;
+  const dues = owed.map((x) => x.due).filter(Boolean).sort();
+  const lead = c.leads(t.queue);
+  return {
+    body: (
+      <>
+        {sec(
+          `Invoice ${number}`,
+          null,
+          <>
+            {summary(owed, 'still owed')}
+            {facts([
+              // a university that is its own institution partner shows once
+              !!ip && ip.name !== uni?.name && ['Institution partner', ip.name],
+              ['University', uni?.name ?? inv.uni],
+              ['Invoiced', dateText(inv.date)],
+              ['Due', dues.length ? dateText(dues[0]) : '—', dues.length && dues[0] < new Date().toISOString().slice(0, 10) ? 'Past its due date' : undefined, true],
+              ['Expected payment', f?.expected ? dateText(f.expected) : 'Not given'],
+            ])}
+          </>,
+        )}
+        {f &&
+          sec(
+            'Why it was escalated',
+            null,
+            <blockquote className="fw-quote">
+              {f.comment || 'No comment given.'}
+              <span className="fw-quote__by">
+                {f.by} · followed up {new Date(f.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+            </blockquote>,
+          )}
+        {sec('Lines on the invoice', 'Record what the university pays on Commission lines; the task closes when nothing is owed.', <LineList txs={txs} />)}
+        {sec(
+          'The escalation',
+          lead ? 'Clear it once the university has a firm date or you’ve taken it up with them. It stays on the invoice’s follow-ups.' : `Only the lead of ${t.queue} clears an escalation.`,
+          lead ? (
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name="check" size={16} />}
+              onClick={() => (saveFollowUp({ invoice: number, expected: f?.expected ?? '', comment: `Escalation cleared by ${c.who.name}.`, escalate: false }, txs.map((x) => x.id), c.who.name), c.say(`Escalation on ${number} cleared.`))}
+            >
+              Clear the escalation
+            </Button>
+          ) : null,
+        )}
+      </>
+    ),
+    open: owed.length ? { label: 'Open in Commission lines', go: () => c.openLines('uni', [inv.uni], [...new Set(owed.map((x) => x.status))]) } : undefined,
+  };
+}
+
+/**
+ * T99, GST and invoicing for a new university (QA round 3, S6): what its commission terms say today about GST and
+ * invoicing, and what's missing. It closes once the terms are saved with GST.
+ */
+function gstPanel(t: IwTask, c: PanelCtx): TaskPanel | null {
+  const id = t.id.slice(t.rule.length + 1);
+  const uni = c.db.unis.find((u) => u.id === id);
+  if (!uni) return null;
+  const ip = c.db.ips.find((p) => p.id === uni.ip);
+  const terms = c.comm.terms.find((x) => x.uni === id);
+  const fallback = c.comm.settings.gst[uni.country as keyof typeof c.comm.settings.gst];
+  const when = terms?.invoiceOn ? `${terms.invoiceOn}${terms.invoiceWeeks ? `, plus ${terms.invoiceWeeks} ${terms.invoiceWeeks === 1 ? 'week' : 'weeks'}` : ''}` : 'When earned';
+  return {
+    body: (
+      <>
+        {sec(
+          uni.name,
+          null,
+          facts([
+            ['Country', uni.country],
+            ['Institution partner', ip?.name ?? '—'],
+            ['Added to the portal', dateText(uni.added)],
+            ['Commission terms', terms ? `Version ${terms.earlier.length + 1}` : 'Not entered yet', terms ? `Saved by ${terms.updated.by}` : undefined],
+          ]),
+        )}
+        {sec(
+          'GST and invoicing',
+          'Set these on the university’s terms in Setup. GST goes on every invoice GSP raises to it.',
+          check([
+            {
+              k: 'GST on GSP’s invoices',
+              v: terms?.gst != null ? `${terms.gst}%` : 'Not set',
+              ok: terms?.gst != null,
+              hint: terms?.gst == null ? (fallback != null ? `Settings’ rate for ${uni.country} is ${fallback}%; set it on the terms, even if it’s the same.` : `Settings have no rate for ${uni.country}: set 0% if none applies.`) : undefined,
+            },
+            { k: 'Currency it pays in', v: terms?.currency ?? 'Not set', ok: !!terms?.currency },
+            { k: 'When GSP invoices', v: terms ? when : 'Not set', ok: !!terms, hint: terms ? undefined : `One of: when earned, ${INVOICE_ON.join(', ').toLowerCase()}.` },
+            { k: 'Pays within', v: terms ? `${terms.payDays} days of the invoice` : 'Not set', ok: !!terms },
+            { k: 'Invoice window', v: terms ? (terms.claimMonths ? `${terms.claimMonths} months after a study period ends` : 'No limit') : 'Not set', ok: !!terms },
+          ]),
+        )}
+      </>
+    ),
+    open: { label: terms ? 'Edit its terms in Setup' : 'Enter its terms in Setup', go: () => c.openTerms(id) },
+  };
+}
+
+/**
+ * T100, the IP agreement covers a new university (QA round 3, S6): the partner's agreement as its documents hold it,
+ * and every university under the partner, the new one marked. The person checks the contract and marks it done.
+ */
+function ipAgreementPanel(t: IwTask, c: PanelCtx): TaskPanel | null {
+  const id = t.id.slice(t.rule.length + 1);
+  const uni = c.db.unis.find((u) => u.id === id);
+  if (!uni) return null;
+  const ip = c.db.ips.find((p) => p.id === uni.ip);
+  if (!ip) return { body: sec(uni.name, `${uni.name} has no institution partner on its record. Add it on the university’s page first.`, null) };
+  const a = agreementOf(ip);
+  const state = agreementState(ip);
+  const tone = state === 'In force' ? 'ok' : state === 'Ending' ? 'you' : 'bad';
+  const siblings = c.db.unis.filter((u) => u.ip === ip.id);
+  return {
+    body: (
+      <>
+        {sec(
+          `${ip.name}’s agreement`,
+          `Open the agreement and check it names ${uni.name}. If it doesn’t, the university can’t be invoiced under it: ask ${ip.rm || 'the relationship manager'} for an addendum.`,
+          <>
+            <p className="fw-state">
+              <Pill tone={tone}>{state}</Pill>
+              {a && (
+                <span className="iw-sub">
+                  {a.type} · {dateText(a.start)} to {dateText(a.end)}
+                </span>
+              )}
+            </p>
+            {facts([
+              ['File', a?.file || 'No agreement on the partner’s documents'],
+              ['Relationship manager', ip.rm || '—'],
+              ['Partner status', ip.status],
+            ])}
+          </>,
+        )}
+        {sec(
+          `Universities under ${ip.name}`,
+          null,
+          <ul className="wpl">
+            {siblings.map((u) => (
+              <li key={u.id} className="wpl__row fw-uni">
+                <span className="wpl__main">
+                  <span className="iw-strong">{u.name}</span>
+                  <span className="iw-sub">
+                    {u.country} · added {dateText(u.added)}
+                  </span>
+                </span>
+                {u.id === uni.id ? <Pill tone="you">New: check this one</Pill> : <span />}
+                <span className="iw-sub">{u.status}</span>
+              </li>
+            ))}
+          </ul>,
+        )}
+      </>
+    ),
+    open: c.openUniIp ? { label: 'Open the partner’s agreement', go: () => c.openUniIp!(uni.id) } : undefined,
+  };
 }

@@ -283,7 +283,7 @@ export function Portal({
     ) : section === 'work' ? (
       <MyWork />
     ) : section === 'profile' ? (
-      <AccountPage name={GSP_USER.name} org={org} email={GSP_USER.email} onSignOut={onSignOut} />
+      <AccountPage name={GSP_USER.name} org={org} email={GSP_USER.email} onSignOut={onSignOut} team={org} />
     ) : section === 'students' ? (
       <Students
         list={studentsView}

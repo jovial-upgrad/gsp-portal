@@ -142,6 +142,82 @@ try {
     const alw = waiting && mw.allocationOf(waiting, apps, t0);
     ok('an application with no open task still has a queue and a team', !waiting || (alw && alw.queue && alw.team.length > 0), JSON.stringify(alw));
   }
+
+  // QA round 3 (B7): the SLA clock, the same for every role. A task is due when its rule's wait and SLA in working hours
+  // run out on its calendar, counted from when its condition started; it reads Breached once that moment has passed.
+  {
+    const cal = cfg.calendars.find((c) => c.id === 'cal-monfri');
+    const t = (iso) => new Date(iso).getTime();
+    const H = 3_600_000;
+    ok('SLA: 9 working hours from Mon 09:30 end at Mon 18:30', mw.addWorkingHours(t('2026-11-30T09:30'), 9, cal) === t('2026-11-30T18:30'));
+    ok('SLA: 2 working hours from Fri 17:30 end on Mon 10:30', mw.addWorkingHours(t('2026-12-04T17:30'), 2, cal) === t('2026-12-07T10:30'));
+    ok('SLA: a weekend start counts from Monday', mw.addWorkingHours(t('2026-12-05T11:00'), 1, cal) === t('2026-12-07T10:30'));
+    ok('SLA: a holiday is skipped (Christmas, Fri 25 Dec)', mw.addWorkingHours(t('2026-12-24T18:00'), 1, cal) === t('2026-12-28T10:00'));
+    ok('SLA: working hours to the due time give back the hours added', [1, 9, 23, 45, 90].every((h) => Math.abs(mw.workingHoursExact(t('2026-11-10T14:15'), mw.addWorkingHours(t('2026-11-10T14:15'), h, cal), cal) - h) < 1e-9));
+    const now = t('2026-12-02T12:00');
+    const task = (due) => ({ sla: 45, waited: 0, due, cal: cal.id });
+    ok('SLA: due on 10 Nov reads Breached on 2 Dec (the QA case)', mw.taskStanding(task(t('2026-11-10T14:15')), now) === 'late' && /^Late by \d+ working days$/.test(mw.slaLine(task(t('2026-11-10T14:15')), now)), mw.slaLine(task(t('2026-11-10T14:15')), now));
+    ok('SLA: due later today reads Due soon, with the time', mw.taskStanding(task(t('2026-12-02T16:30')), now) === 'soon' && mw.slaLine(task(t('2026-12-02T16:30')), now) === 'Due today, 4:30 pm', mw.slaLine(task(t('2026-12-02T16:30')), now));
+    ok('SLA: due tomorrow morning is Due soon (under a working day left)', mw.taskStanding(task(t('2026-12-03T10:30')), now) === 'soon' && mw.slaLine(task(t('2026-12-03T10:30')), now).startsWith('Due tomorrow'));
+    ok('SLA: due in three working days is On track, with its day', mw.taskStanding(task(t('2026-12-07T15:00')), now) === 'track' && mw.slaLine(task(t('2026-12-07T15:00')), now) === 'Due Mon 7 Dec', mw.slaLine(task(t('2026-12-07T15:00')), now));
+    ok('SLA: due a minute ago is Breached, never "0 working hours"', mw.taskStanding(task(now - 60_000), now) === 'late' && !/\b0 working/.test(mw.slaLine(task(now - 60_000), now)), mw.slaLine(task(now - 60_000), now));
+    ok('SLA: a done task reads Done in time or late from its own clock', mw.slaLine({ ...task(now - H), done: true, waited: 50 }, now) === 'Done 5 working hours late' && mw.slaLine({ ...task(now), done: true, waited: 10 }, now) === 'Done in time');
+    // every seeded task, in every role: its due time is its start plus its wait and SLA, and its standing follows it
+    const runNow = Date.now();
+    const seeded = mw.runRules(cfg.taskRules, mw.sampleRecords(), cfg.queues, cfg.regions, cfg.users, cfg.calendars, runNow);
+    ok('SLA: every task has a due time', seeded.length > 0 && seeded.every((x) => Number.isFinite(x.due) && x.cal));
+    const wrong = seeded.filter((x) => (mw.taskStanding(x, runNow) === 'late') !== x.due <= runNow);
+    ok('SLA: a task is Breached exactly when its due time has passed', wrong.length === 0, wrong.map((x) => x.id).join());
+    const behind = seeded.filter((x) => x.waited > x.sla && mw.taskStanding(x, runNow) !== 'late');
+    ok('SLA: a task that waited longer than its SLA is Breached', behind.length === 0, behind.map((x) => x.id).join());
+    const zero = seeded.filter((x) => /\b0 working|Due in/.test(mw.slaLine(x, runNow)));
+    ok('SLA: no task reads "0 working hours" or a count-down', zero.length === 0, zero.map((x) => `${x.id}: ${mw.slaLine(x, runNow)}`).join('; '));
+    const past = seeded.filter((x) => mw.taskStanding(x, runNow) !== 'late' && x.due < runNow);
+    ok('SLA: no open task shows a due date in the past', past.length === 0, past.map((x) => x.id).join());
+    for (const role of ['gsp', 'globalops', 'institution', 'instops', 'recruitment', 'rpops', 'finance']) {
+      const d = await vite.ssrLoadModule(`/src/${role}/work/data.ts`);
+      const fn = Object.keys(d).find((k) => /^sample\w+Tasks$/.test(k));
+      const ts = d[fn]();
+      const bad = ts.filter((x) => !Number.isFinite(x.due) || (d.standingOf(x) === 'late') !== x.due <= Date.now());
+      ok(`SLA: ${role} reads the shared clock`, bad.length === 0 && !('dueDate' in d), bad.map((x) => x.id).join());
+    }
+  }
+
+  // QA round 3 (S7): anyone in a queue picks up; only its lead (the queue settings) assigns
+  {
+    const q = cfg.queues.find((x) => x.id === 'q-comm-ip');
+    const lead = cfg.users.find((u) => u.id === q.lead);
+    const member = cfg.users.find((u) => q.members.includes(u.id) && u.id !== q.lead);
+    ok('Assign: the queue’s lead can assign', mw.canAssign('q-comm-ip', lead.name, cfg.queues, cfg.users) && mw.canAssign(q.name, lead.name, cfg.queues, cfg.users));
+    ok('Assign: a member of the queue cannot (they pick up)', !mw.canAssign('q-comm-ip', member.name, cfg.queues, cfg.users), member.name);
+    ok('Assign: someone outside the queue cannot', !mw.canAssign('q-comm-ip', 'Someone Else', cfg.queues, cfg.users));
+    const moved = cfg.queues.map((x) => (x.id === q.id ? { ...x, lead: member.id } : x));
+    ok('Assign: follows the queue settings when the lead changes', mw.canAssign('q-comm-ip', member.name, moved, cfg.users) && !mw.canAssign('q-comm-ip', lead.name, moved, cfg.users));
+    ok('Assign: a deactivated lead cannot', !mw.canAssign('q-comm-ip', lead.name, cfg.queues, cfg.users.map((u) => (u.id === lead.id ? { ...u, status: 'Deactivated' } : u))));
+    const fin = await vite.ssrLoadModule('/src/finance/work/data.ts');
+    const { FIN_USER } = await vite.ssrLoadModule('/src/finance/user.ts');
+    ok('Assign: Finance’s signed-in person (not a lead) can’t assign in any Finance queue', fin.QUEUES.every((x) => !fin.leadsQueue(x, FIN_USER.name)) && fin.QUEUES.every((x) => fin.leadsQueue(x, fin.TEAM_OF[x].leader)));
+  }
+
+  // QA round 3 (S8): T104 reads the chat only; an email placed in an application's chat makes no task
+  {
+    const rec = mw.sampleRecords();
+    const t104 = mw.runRules(cfg.taskRules, rec, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T104');
+    const viaMail = { ...rec, apps: rec.apps.map((a) => ({ ...a, chat: a.chat.map((m) => (m.from === 'uni' ? { ...m, via: 'email' } : m)) })) };
+    const t104m = mw.runRules(cfg.taskRules, viaMail, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T104');
+    ok('T104: a university’s chat message makes the task; the same words by email make none', t104.length > 0 && t104m.length === 0, `${t104.length} ${t104m.length}`);
+    const msg = rec.apps.flatMap((a) => a.chat.filter((m) => t104.some((t) => t.id === `T104-${a.id}-${m.id}`)));
+    ok('T104: the seeded message is a chat message, not an email', msg.length === t104.length && msg.every((m) => m.via !== 'email'));
+  }
+
+  // QA round 3 (S6): T95 follows the invoice's latest follow-up, and closes when the lead clears it
+  {
+    const rec = mw.sampleRecords();
+    const f = rec.comm.followUps.find((x) => x.escalate);
+    const cleared = { ...rec, comm: { ...rec.comm, followUps: [...rec.comm.followUps, { ...f, escalate: false, at: f.at + 1000 }] } };
+    const t95 = (r) => mw.runRules(cfg.taskRules, r, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T95');
+    ok('T95: an escalated invoice makes the task, a later follow-up that clears it closes it', t95(rec).length === 1 && t95(cleared).length === 0);
+  }
 } finally {
   await vite.close();
 }

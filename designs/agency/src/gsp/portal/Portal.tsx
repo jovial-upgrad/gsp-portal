@@ -367,7 +367,7 @@ export function Portal({
       <MailInbox box={mailbox} setBox={setMailbox} me={GSP_USER} apps={apps} students={students} navKey={navKey} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'profile' ? (
       // 6 Nov: the signed-in officer's account, as in every GSP role (the agency's Profile isn't Admissions')
-      <AccountPage name={GSP_USER.name} org={`${GSP_USER.org} · ${GSP_USER.role}`} email={GSP_USER.email} onSignOut={onSignOut} />
+      <AccountPage name={GSP_USER.name} org={`${GSP_USER.org} · ${GSP_USER.role}`} email={GSP_USER.email} onSignOut={onSignOut} team={`${GSP_USER.org} · ${GSP_USER.role}`} />
     ) : section === 'rps' ? (
       <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={() => undefined} focus={focus?.section === 'rps' ? focus : null} navKey={navKey} open={openRecord} say={say} scrollTop={scrollTop} me={GSP_USER.name} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'universities' ? (

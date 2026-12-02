@@ -75,9 +75,63 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         await nav('My work'); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(500);
       } else { await p.keyboard.press('Escape'); await wait(400); }
     }
+    // QA round 3 (S8): T104 comes from the chat, so it never says "by email"
+    {
+      const one = p.locator('[aria-label="Page 1"]'); if (await one.count()) { await one.dispatchEvent('click'); await wait(300); }
+      const m = await find(/^Answer .+ about .+’s commission/);
+      if (await m.count()) {
+        await m.dispatchEvent('click'); await wait(700);
+        const t = await sheet().innerText();
+        ok(/in the chat/.test(t) && !/by email/.test(t), `${width}px: the university’s message reads "in the chat", not "by email"`);
+        await p.keyboard.press('Escape'); await wait(400);
+      }
+    }
+    // QA round 3 (S6): T95, T99 and T100 open panels with what they're about and the way to work them
+    for (const [re, want, action, label] of [
+      [/^Escalated: /, /Why it was escalated/, /Open in Commission lines/, 'T95 escalated invoice'],
+      [/^Set GST and invoicing details for /, /GST on GSP’s invoices/, /terms in Setup/, 'T99 GST and invoicing'],
+      [/^Check .+’s agreement covers /, /Universities under /, /partner’s agreement/, 'T100 IP agreement'],
+    ]) {
+      const one = p.locator('[aria-label="Page 1"]'); if (await one.count()) { await one.dispatchEvent('click'); await wait(300); }
+      const x = await find(re);
+      ok(await x.count() === 1, `${width}px: ${label}: its title opens it`);
+      if (!(await x.count())) continue;
+      await x.dispatchEvent('click'); await wait(800);
+      const t = await sheet().innerText();
+      ok(want.test(t) && /Closes when/.test(t) && (await sheet().getByRole('button', { name: action }).count()) === 1, `${width}px: ${label}: its panel shows what it’s about, what closes it and its action`);
+      await p.keyboard.press('Escape'); await wait(400);
+    }
+    // QA round 3 (S7): Rhythm isn't a queue lead, so no task offers her Assign (she picks up)
+    {
+      const one = p.locator('[aria-label="Page 1"]'); if (await one.count()) { await one.dispatchEvent('click'); await wait(300); }
+      const menus = p.locator('main button[aria-label^="More for"]');
+      let assign = 0;
+      for (let i = 0; i < Math.min(await menus.count(), 4); i++) {
+        await menus.nth(i).dispatchEvent('click'); await wait(300);
+        assign += await p.locator('[role="menuitem"]', { hasText: /Assign|Reassign/ }).count();
+        await p.keyboard.press('Escape'); await wait(200);
+      }
+      ok(assign === 0, `${width}px: a member who isn’t the lead gets no Assign or Reassign`);
+    }
+    // QA round 3 (B7): no task reads "0 working hours" or a due date in the past while On track
+    {
+      const txt = (await p.locator('.fw-list').innerText()).replace(/\s+/g, ' ');
+      ok(!/\b0 working hours|Due in /.test(txt), `${width}px: no "Due in 0 working hours"`);
+    }
     // the RP invoice to check: Accept closes the task
     const chk = await find(/^Check .+’s invoice/);
     ok(await chk.count() === 1, `${width}px: an RP invoice to check is a task (T90)`);
+    // QA round 3 (S9): the invoice's line IDs open the line window
+    if (width === 390 && (await chk.count())) {
+      await chk.dispatchEvent('click'); await wait(700);
+      const link = sheet().locator('a.wl-line').first();
+      ok(await sheet().locator('a.wl-line').count() > 0 && /#line\//.test((await link.getAttribute('href')) || ''), '390px: the invoice’s line IDs are #line links');
+      const id = (await link.innerText()).replace(/\(open the line\)/, '').trim();
+      await link.click(); await wait(2000);
+      ok(new RegExp(id).test(await p.getByRole('dialog').last().innerText().catch(() => '')), `390px: a line ID opens that line’s window (${id})`);
+      await p.keyboard.press('Escape'); await wait(500);
+      await nav('My work'); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(500);
+    }
     if (width === 1440 && (await chk.count())) {
       const title = (await chk.innerText()).trim();
       await chk.dispatchEvent('click'); await wait(700);
@@ -92,6 +146,27 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await nav(width < 700 ? 'Lines' : 'Commission lines');
     const tabs = await p.locator('main [role=tab]').allInnerTexts();
     ok(!tabs.some((t) => /^To do/.test(t.trim())), `${width}px: Commission lines has no To do (${tabs.join('|')})`);
+    // QA round 3 (S13): Home is Finance's: its queues, what to do first, and where the money is
+    await nav('Home'); await wait(800);
+    const home = await p.locator('main').innerText();
+    ok(/waiting on Finance/.test(home) && /Your queues/.test(home) && /Commissions: IP lines/.test(home) && /Where everything is/.test(home) && !/Institution Team/.test(home), `${width}px: Home is Finance’s own`);
+    await p.locator('main .fw-tile', { hasText: 'Unassigned' }).dispatchEvent('click'); await wait(1000);
+    ok(await p.locator('.fw-list').count() === 1 && (await p.locator('.iw-views .ichip[aria-pressed="true"]').innerText()).startsWith('Unassigned'), `${width}px: a Home tile opens My work on its view`);
+    if (width === 390) {
+      // QA round 3 (S14): every menu item is reachable on a phone: four tabs and More
+      const tabs = (await p.locator('.tabbar .tab__label').allInnerTexts()).map((x) => x.split(':')[0].trim());
+      await p.locator('.tabbar button', { hasText: 'More' }).click(); await wait(700);
+      const more = (await p.getByRole('dialog').last().locator('.tmore__label').allInnerTexts()).map((x) => x.trim());
+      const menu = (await p.locator('.pnav__label').allInnerTexts()).map((x) => x.trim());
+      const shorts = { Home: 'Home', Inbox: 'Inbox', 'My work': 'My work', 'Commission lines': 'Lines' };
+      const missing = menu.filter((m) => !more.includes(m) && !tabs.includes(shorts[m] ?? m));
+      ok(tabs.length === 5 && tabs[4] === 'More' && missing.length === 0, `390px: every menu item is a tab or in More (missing: ${missing.join(', ') || 'none'})`);
+      await p.getByRole('dialog').last().locator('button', { hasText: 'Universities' }).click(); await wait(1200);
+      ok(/Universities/.test(await p.locator('main h1').first().innerText()) && (await p.locator('.tabbar button', { hasText: 'More' }).getAttribute('aria-current')) === 'page', '390px: More opens the page and stays lit');
+      await p.locator('.topend__me').click(); await wait(800);
+      const acc = await p.locator('main').innerText();
+      ok(/access to GSP · Finance/.test(acc) && !/Institution Team/.test(acc), '390px: Account names GSP · Finance');
+    }
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }

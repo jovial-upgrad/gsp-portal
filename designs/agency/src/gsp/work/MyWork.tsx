@@ -8,20 +8,13 @@ import { Checkbox, Field } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { Pager, usePaged } from '../../admin/config/parts';
-import { LEADER, ME, QUEUE, STANDING, TEAM, dueDate, liveGwTasks, sampleGwTasks, sampleGwWaits, standingOf, whShort, whText, type GwTask, type Standing } from './data';
+import { LEADER, ME, QUEUE, STANDING, TEAM, slaLine, whText, liveGwTasks, sampleGwTasks, sampleGwWaits, standingOf, whShort, type GwTask, type Standing } from './data';
 import './work.css';
 
 type View = 'mine' | 'team' | 'waiting';
 
 const Pill = ({ s }: { s: Standing }) => <span className={`gw-pill gw-pill--${s}`}>{STANDING[s]}</span>;
 
-/** The line under a task's SLA pill. */
-const slaLine = (t: GwTask) => {
-  const left = t.sla - t.waited;
-  if (t.done) return left < 0 ? `Done ${whText(left)} late` : 'Done in time';
-  if (left < 0) return `Late by ${whText(left)}`;
-  return left < 9 ? `Due in ${whText(left)}` : `Due ${dueDate(left)}`;
-};
 
 /**
  * My work, GSP · Admissions (Nesil, 5 Nov; after the reference): the same page as GSP · Admin's My Work, this role's
@@ -62,7 +55,8 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
   const NOONE = 'Not assigned';
   const open = tasks.filter((t) => !t.done);
   const mine = open.filter((t) => t.assignee === ME);
-  const left = (t: GwTask) => t.sla - t.waited;
+  /** Soonest due first (a breached task is past due). */
+  const left = (t: GwTask) => t.due;
   const base = view === 'mine' ? tasks.filter((t) => t.assignee === ME) : tasks;
   const list = base
     .filter((t) => (sts.length ? sts.includes(STANDING[standingOf(t)]) : !t.done))
@@ -175,7 +169,7 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
                           {s ? (
                             <>
                               <Pill s={s} />
-                              <span className="gw-sub">{w.left! < 0 ? `Late by ${whText(w.left!)}: a chase task is raised` : w.left! <= 9 ? 'Due today' : `Due ${dueDate(w.left!)}`}</span>
+                              <span className="gw-sub">{w.left! < 0 ? `Late by ${whText(w.left!)}: a chase task is raised` : `Due in ${whText(w.left!)}`}</span>
                             </>
                           ) : (
                             <span className="gw-muted">No timer</span>
@@ -227,7 +221,9 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
                     <th scope="col">Record</th>
                     <th scope="col">Queue</th>
                     <th scope="col">Assigned to</th>
-                    <th scope="col">Waiting</th>
+                    <th scope="col">
+                      Waiting<span className="th-unit">working time</span>
+                    </th>
                     <th scope="col">SLA</th>
                     <th scope="col">
                       <span className="vh">Actions</span>
