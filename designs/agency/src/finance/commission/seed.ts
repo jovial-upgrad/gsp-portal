@@ -40,6 +40,9 @@ export const sampleSettings = (): Settings => ({
   forecastFrom: 'acceptrec',
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
+  // Jovial, 2 Dec: pathway courses are these levels; the invoice window is flagged 30 days before it closes
+  pathwayLevels: ['Foundation', 'ELICOS'],
+  claimWarnDays: 30,
   feeGateFields: ['tuition fee', 'material fee', 'scholarship'],
   liveFrom: '2026-11-02',
   // Jovial, 10 Nov (Q44): why a university paid less than a line
@@ -397,8 +400,8 @@ export const sampleTerms = (): UniTerms[] => [
   // rate rows: the most specific match wins (a course for students from Vietnam, and a fixed amount for South Asia's engineers)
   uniTerms('uow', [15, 15, 15, 15, 15, 10], 'Census date', 2, 30, '2024-06-21', {
     rateRows: [
-      { course: 'Master of Animation', region: 'Vietnam', pct: 18, amt: null },
-      { level: 'Bachelor’s degree', course: 'Bachelor of Electrical Engineering', region: 'South Asia', pct: null, amt: 4500 },
+      { course: 'Master of Animation', regions: ['Vietnam'], pct: 18, amt: null },
+      { level: 'Bachelor’s degree', course: 'Bachelor of Electrical Engineering', regions: ['South Asia'], pct: null, amt: 4500 },
     ],
     bonus: [scheme('bn-uow-2026', 'Volume bonus 2026', { per: 'At a number', value: 1000, threshold: 2, countedPer: 'Calendar year', cond: { from: '2026-01-01', to: '2026-12-31' } })],
     notes: 'The volume bonus is GSP’s: no RP gets a share of it.',
@@ -416,7 +419,8 @@ export const sampleTerms = (): UniTerms[] => [
   uniTerms('ulster', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2025-01-09'),
   uniTerms('leeds', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03', { fixed: { 'Bachelor’s degree': 2000 } }),
   uniTerms('birmingham', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03'),
-  uniTerms('windsor', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-11-12', { payUnit: 'Each fee payment', charge: { unit: 'Fees up to', n: 30000 } }),
+  // Jovial, 2 Dec (A5, A6): no Fees up to; the cap on commission per student does it (15% of 30,000)
+  uniTerms('windsor', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-11-12', { payUnit: 'Each fee payment', charge: { unit: 'Whole course', n: null }, cap: 4500 }),
   uniTerms('algoma', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2025-02-25'),
   uniTerms('fanshawe', [null, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-10-17'),
   uniTerms('tru', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2025-06-12'),

@@ -16,7 +16,7 @@ import { sampleMps } from '../../rpops/records/masters';
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type UniTerms, type TxStatus } from './model';
+import { COMM_LEVELS, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -161,10 +161,11 @@ export const intakeCensus = (courseId: string, intake: string) => {
  * The courses the forms offer (rate rows, promotions, bonus conditions): the catalogue, or a commission scenario's own
  * courses while one is open.
  */
-export const catalogue = (): { name: string; level: string; uni: string; campus: string }[] =>
+/** The courses a condition can name, with the months of the year each takes students in (Jovial, 2 Dec: intakes from the data). */
+export const catalogue = (): { name: string; level: string; uni: string; campus: string; months: number[] }[] =>
   world
-    ? [...world.courses.values()].filter((c): c is CtxCourse => !!c).map((c) => ({ name: c.name, level: c.level, uni: c.uni, campus: '' }))
-    : COURSES.map((c) => ({ name: c.name, level: c.level, uni: c.uni.id, campus: c.campus.name }));
+    ? [...world.courses.values()].filter((c): c is CtxCourse => !!c).map((c) => ({ name: c.name, level: c.level, uni: c.uni, campus: '', months: [] }))
+    : COURSES.map((c) => ({ name: c.name, level: c.level, uni: c.uni.id, campus: c.campus.name, months: c.intakes.map((i) => new Date(`1 ${i.month}`).getMonth() + 1).filter((m) => m > 0) }));
 /** The levels University terms asks a rate for: the university's courses' levels, and any level its terms already price. */
 export const levelsOf = (uni: string) => {
   const t = state.terms.find((x) => x.uni === uni);
@@ -252,7 +253,7 @@ export function saveAgreement(a: Omit<Agreement, 'created' | 'updated' | 'earlie
     const was = s.agreements.find((x) => x.id === a.id);
     const today = from;
     const next: Agreement = was
-      ? { ...was, ...a, updated: stamp(by), earlier: [...was.earlier, { shareType: was.shareType, share: was.share, bands: was.bands, countedPer: was.countedPer, retro: was.retro, addl: was.addl, bonuses: was.bonuses, payDays: was.payDays, claimMonths: was.claimMonths, details: was.details, doc: was.doc, until: today }] }
+      ? { ...was, ...a, updated: stamp(by), earlier: [...was.earlier, { shareType: was.shareType, share: was.share, bands: was.bands, countedPer: was.countedPer, retro: was.retro, addl: was.addl, bonuses: was.bonuses, payDays: was.payDays, claimMonths: was.claimMonths, details: was.details, doc: was.doc, until: today, saved: was.updated }] }
       : { ...a, created: stamp(by), updated: stamp(by), earlier: [] };
     return withLog({ ...s, agreements: was ? s.agreements.map((x) => (x.id === a.id ? next : x)) : [...s.agreements, next] }, log('agreements', by, `${by} saved agreement ${a.name}: ${shareText(a)}${was ? `, effective from ${from}` : ''}`));
   });
@@ -266,7 +267,7 @@ export function saveMpTerms(t: Omit<MpTerms, 'id' | 'created' | 'updated' | 'ear
     const list = s.mpTerms ?? [];
     const was = list.find((x) => x.mp === t.mp);
     const body = (x: MpTerms) => ({ model: x.model, share: x.share, addl: x.addl, fromRp: x.fromRp, currency: x.currency, gst: x.gst, payDays: x.payDays, from: x.from });
-    const next: MpTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body(was), until: t.from }] } : { ...t, id: id('mpt'), earlier: [], created: stamp(by), updated: stamp(by) };
+    const next: MpTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body(was), until: t.from, saved: was.updated }] } : { ...t, id: id('mpt'), earlier: [], created: stamp(by), updated: stamp(by) };
     return withLog({ ...s, mpTerms: was ? list.map((x) => (x.mp === t.mp ? next : x)) : [...list, next] }, log('mps', by, `${by} saved ${mpName(t.mp)}’s master partner terms: ${t.model}, ${t.share}% from ${t.from}`));
   });
 }
@@ -344,7 +345,7 @@ export function endNotice(ntId: string, by: string) {
 function withTerms(s: CommState, t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from: string): CommState {
   const was = s.terms.find((x) => x.uni === t.uni);
   const { created: _c, updated: _u, earlier: _e, uni: _x, ...body } = was ?? ({} as UniTerms);
-  const next: UniTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body, until: from }] } : { ...t, created: stamp(by), updated: stamp(by), earlier: [] };
+  const next: UniTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body, until: from, saved: was.updated }] } : { ...t, created: stamp(by), updated: stamp(by), earlier: [] };
   return { ...s, terms: was ? s.terms.map((x) => (x.uni === t.uni ? next : x)) : [...s.terms, next] };
 }
 /** `from`: the edit's Effective from date (Q41). The log says how many lines it moved (D15). */
@@ -388,12 +389,17 @@ export function termsEffect(t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>
 
 /** A university group (Q56): its members, tier and group bonuses. A university is in at most one group. */
 export const newGroupId = () => id('grp');
-export function saveGroup(g: Omit<UniGroup, 'created' | 'updated'>, by: string) {
+/**
+ * `from` (Jovial, 2 Dec, A11): an edit of IP terms is a new version from that day; enrolments whose intake starts
+ * before it keep the version before, as University terms do.
+ */
+export function saveGroup(g: Omit<UniGroup, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso()) {
   setComm((s) => {
     const was = (s.groups ?? []).find((x) => x.id === g.id);
-    const next: UniGroup = was ? { ...was, ...g, updated: stamp(by) } : { ...g, created: stamp(by), updated: stamp(by) };
+    const body = (x: UniGroup): GroupTerms => ({ members: x.members, bands: x.bands, countedPer: x.countedPer, yearStart: x.yearStart, tierRetro: x.tierRetro, tierPerCountry: x.tierPerCountry, tierLevels: x.tierLevels, bandBonuses: x.bandBonuses, bonus: x.bonus, notes: x.notes });
+    const next: UniGroup = was ? { ...was, ...g, updated: stamp(by), earlier: [...(was.earlier ?? []), { ...body(was), until: from, saved: was.updated }] } : { ...g, created: stamp(by), updated: stamp(by), earlier: [] };
     const groups = was ? s.groups.map((x) => (x.id === g.id ? next : x)) : [...(s.groups ?? []), next];
-    return withLog({ ...s, groups }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}`));
+    return withLog({ ...s, groups }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}${was ? `, effective from ${from}` : ''}`));
   });
 }
 export function deleteGroup(gid: string, by: string) {

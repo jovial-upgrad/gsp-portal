@@ -9,13 +9,15 @@ import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
 import { appliesText } from './tabs';
+import { VersionsSheet, spanText } from './Versions';
+import { agreementWords, groupWords, mpWords, termsWords, versionsOf } from './words';
 import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
 import { noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
 import { ctxOf, mpName } from './store';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
 import { issueNotice, acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
-import { benefitText, bonusText, dayText, pct, ratesText, shareText, bandsText, type Notice } from './model';
+import { benefitText, bonusText, dayText, pct, ratesText, shareText, bandsText, type AgreementTerms, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import { Facts } from '../../institution/records/parts';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
@@ -70,11 +72,13 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
   const [q, setQ] = useState('');
   const [tile, setTile] = useState<'missing' | ''>('');
   const [recForm, setRecForm] = useState<{ rp: string | null; preset?: string } | null>(null);
-  const [agForm, setAgForm] = useState<{ id: string | null } | null>(null);
+  const [agForm, setAgForm] = useState<{ id: string | null; seed?: { body: AgreementTerms; n: number } } | null>(null);
   const [ntForm, setNtForm] = useState<{ id: string | null } | null>(null);
   const [ntRps, setNtRps] = useState<string | null>(null);
-  const [tmForm, setTmForm] = useState<{ uni: string | null; preset?: string } | null>(null);
-  const [grForm, setGrForm] = useState<{ id: string | null } | null>(null);
+  const [tmForm, setTmForm] = useState<{ uni: string | null; preset?: string; seed?: { body: TermsBody; n: number } } | null>(null);
+  const [grForm, setGrForm] = useState<{ id: string | null; seed?: { body: GroupTerms; n: number } } | null>(null);
+  // Jovial, 2 Dec (A11): every terms record's versions, newest first, with what changed and Restore
+  const [ver, setVer] = useState<{ kind: 'terms' | 'group' | 'ag' | 'mp'; id: string } | null>(null);
   const [stForm, setStForm] = useState(false);
   const [mpForm, setMpForm] = useState<MpForm>(null);
   const { ask, dialog } = useAsk();
@@ -256,6 +260,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                         label={`More for ${a.name}`}
                         items={[
                           { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setAgForm({ id: a.id }) },
+                          ...(a.earlier.length ? [{ id: 'versions', label: `Versions (${a.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'ag', id: a.id }) }] : []),
                           ...(a.status === 'Active'
                             ? [
                                 {
@@ -418,12 +423,18 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                       <td>{t?.trigger ?? <span className="cmuted">—</span>}</td>
                       <td>{t ? `${t.payUnit}, ${t.charge.unit === 'Whole course' ? 'whole course' : `${t.charge.n} ${t.charge.unit.toLowerCase()}`}` : '—'}</td>
                       <td className="num iw-nowrap">{t ? `${t.payDays} days` : '—'}</td>
-                      <td>{t ? <Pill tone="ok">Entered</Pill> : <Pill tone="you">Missing</Pill>}</td>
+                      <td>
+                        {t ? <Pill tone="ok">Entered</Pill> : <Pill tone="you">Missing</Pill>}
+                        {t && t.earlier.length > 0 && <span className="iw-sub">{`Version ${t.earlier.length + 1}, ${spanText({ from: [...t.earlier].map((x) => x.until).sort().pop()!, until: null }).toLowerCase()}`}</span>}
+                      </td>
                       <td className="iw-acts">
                         <MoreMenu
                           id={`cset-tm-${u.id}`}
                           label={`More for ${u.name}`}
-                          items={[t ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add University terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) }]}
+                          items={[
+                            t ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add University terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) },
+                            ...(t?.earlier.length ? [{ id: 'versions', label: `Versions (${t.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'terms', id: u.id }) }] : []),
+                          ]}
                         />
                       </td>
                     </tr>
@@ -485,6 +496,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                           label={`More for ${g.name}`}
                           items={[
                             { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setGrForm({ id: g.id }) },
+                            ...(g.earlier?.length ? [{ id: 'versions', label: `Versions (${g.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'group', id: g.id }) }] : []),
                             {
                               id: 'delete',
                               label: 'Delete',
@@ -513,12 +525,45 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
     </>
   );
 
+  // the Versions sheet of whichever record asked for it (Jovial, 2 Dec, A11)
+  const versionsSheet = (() => {
+    const close = () => setVer(null);
+    const tm = ver?.kind === 'terms' ? s.terms.find((t) => t.uni === ver.id) : undefined;
+    if (tm) {
+      const cur = tm.currency || CURRENCY[ctxUnis().find((u) => u.id === tm.uni)?.country as keyof typeof CURRENCY] || '';
+      const { uni: _u, created: _c, updated: _p, earlier, ...body } = tm;
+      const vs = versionsOf<TermsBody>(body, earlier);
+      return <VersionsSheet open title={`${uniName(tm.uni)}’s terms: versions`} versions={vs} words={(b) => termsWords(b, b.currency || cur)} saved={(v) => (v.until ? earlier.find((e) => e.until === v.until)?.saved : tm.updated)} onRestore={(b, n) => (close(), setTmForm({ uni: tm.uni, seed: { body: b, n } }))} onClose={close} />;
+    }
+    const gr = ver?.kind === 'group' ? s.groups.find((g) => g.id === ver.id) : undefined;
+    if (gr) {
+      const home = ctxUnis().find((u) => u.id === gr.members[0])?.country;
+      const cur = home ? CURRENCY[home as keyof typeof CURRENCY] : '';
+      const { members, bands, countedPer, yearStart, tierRetro, tierPerCountry, tierLevels, bandBonuses, bonus, notes } = gr;
+      const vs = versionsOf<GroupTerms>({ members, bands, countedPer, yearStart, tierRetro, tierPerCountry, tierLevels, bandBonuses, bonus, notes }, gr.earlier);
+      return <VersionsSheet open title={`${gr.name}’s IP terms: versions`} versions={vs} words={(b) => groupWords(b, cur, uniName)} saved={(v) => (v.until ? gr.earlier?.find((e) => e.until === v.until)?.saved : gr.updated)} onRestore={(b, n) => (close(), setGrForm({ id: gr.id, seed: { body: b, n } }))} onClose={close} />;
+    }
+    const ag = ver?.kind === 'ag' ? s.agreements.find((a) => a.id === ver.id) : undefined;
+    if (ag) {
+      const { id: _i, name: _n, status: _s, created: _c, updated: _p, earlier, ...body } = ag;
+      const vs = versionsOf<AgreementTerms>(body, earlier);
+      return <VersionsSheet open title={`${ag.name}: versions`} versions={vs} words={agreementWords} saved={(v) => (v.until ? earlier.find((e) => e.until === v.until)?.saved : ag.updated)} onRestore={(b, n) => (close(), setAgForm({ id: ag.id, seed: { body: b, n } }))} onClose={close} />;
+    }
+    const mp = ver?.kind === 'mp' ? (s.mpTerms ?? []).find((t) => t.mp === ver.id) : undefined;
+    if (mp) {
+      const { id: _i, mp: _m, from, created: _c, updated: _p, earlier, ...body } = mp;
+      const vs = versionsOf<MpTermsBody>(body, earlier, from);
+      return <VersionsSheet open title={`${mpName(mp.mp)}’s terms: versions`} sub={`${vs.length} versions. Each applies to students who start in its dates.`} versions={vs} words={mpWords} saved={(v) => (v.until ? earlier.find((e) => e.until === v.until)?.saved : mp.updated)} onRestore={(b, n) => (close(), setMpForm({ mp: mp.mp, seed: { body: b, n } }))} onClose={close} />;
+    }
+    return null;
+  })();
+
   // Jovial, 2 Dec: how GSP pays each master partner for its RPs' students
   const mpTab = (
     <>
       <p className="cline">How GSP pays each master partner for its RPs’ students: all through the MP (its RPs get nothing from GSP), or the MP on top of each RP. A flat %, of what GSP earns; it changes from a day and never ends.</p>
       <Card count={`${(s.mpTerms ?? []).length} with terms`} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />}>
-        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ("")} />
+        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ("")} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} />
       </Card>
       <LogsFold id="cset-mp-logs" logs={logs('mps')} />
     </>
@@ -613,6 +658,8 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
       <AgreementForm
         open={!!agForm}
         edit={agForm?.id ? s.agreements.find((a) => a.id === agForm.id) ?? null : null}
+        seed={agForm?.seed}
+        onVersions={() => agForm?.id && (setAgForm(null), setVer({ kind: 'ag', id: agForm.id }))}
         me={me}
         onClose={() => setAgForm(null)}
         onSaved={(name) => {
@@ -636,6 +683,8 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
         open={!!tmForm}
         uni={tmForm?.uni ?? null}
         preset={tmForm?.preset}
+        seed={tmForm?.seed}
+        onVersions={() => tmForm?.uni && (setTmForm(null), setVer({ kind: 'terms', id: tmForm.uni }))}
         me={me}
         onClose={() => setTmForm(null)}
         onSaved={(uni) => {
@@ -647,6 +696,8 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
       <GroupForm
         open={!!grForm}
         edit={grForm?.id ? s.groups.find((g) => g.id === grForm.id) ?? null : null}
+        seed={grForm?.seed}
+        onVersions={() => grForm?.id && (setGrForm(null), setVer({ kind: 'group', id: grForm.id }))}
         me={me}
         onClose={() => setGrForm(null)}
         onSaved={(name) => {
@@ -665,6 +716,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
       />
       <MpTermsForm
         form={mpForm}
+        onVersions={() => mpForm?.mp && (setMpForm(null), setVer({ kind: 'mp', id: mpForm.mp }))}
         me={me}
         onClose={() => setMpForm(null)}
         onSaved={(name) => {
@@ -672,6 +724,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
           say(`${name}: master partner terms saved.`);
         }}
       />
+      {versionsSheet}
       <NoticeRps notice={notice} me={me} onClose={() => setNtRps(null)} say={say} ask={ask} />
       {dialog}
     </div>

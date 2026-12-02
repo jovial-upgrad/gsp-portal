@@ -3,9 +3,9 @@ import { Icon } from '../../components/Icon';
 import { MultiPick } from '../../components/MultiPick';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { COUNTRIES } from '../../data/partners';
-import { numOf, numText } from './parts';
+import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
-import { ADDL_KINDS, ADDL_WHEN, BONUS_PER, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, YES_NO, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { ADDL_KINDS, ADDL_WHEN, BONUS_PER, COMM_LEVELS, COURSE_TYPES, PROMO_COMBINES, UNI_COUNTED_PER, YES_NO, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type CourseType, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -31,14 +31,20 @@ const intakeMonths = (today: string) => {
 };
 export function condOpts(unis: string[] | null, levels: readonly string[], groups: Record<string, string[]>, today: string): CondOpts {
   const cs = catalogue().filter((c) => !unis || unis.includes(c.uni));
+  // Jovial, 2 Dec (A2): a university's intakes come from its courses: the months it takes students in, from last year to
+  // the year after next (so past intakes can still be priced); with no course data, every month
+  const months = new Set(cs.flatMap((c) => c.months));
+  const all = intakeMonths(today);
   return {
     levels: [...levels],
     courses: [...new Set(cs.map((c) => c.name))].sort(),
     campuses: [...new Set(cs.map((c) => c.campus).filter(Boolean))].sort(),
     regions: [...Object.keys(groups), ...COUNTRIES.map((c) => c.name)],
-    intakes: intakeMonths(today),
+    intakes: unis && months.size ? all.filter((x) => months.has(+x.value.slice(5, 7))) : all,
   };
 }
+/** An intake month's words (Feb 2027), for a saved YYYY-MM. */
+export const intakeLabel = MONTH;
 
 /** A rule's card: its title, Remove, and its fields in a grid that folds to one column on a phone. */
 export function RuleCard({ title, onRemove, removeLabel, children }: { title: ReactNode; onRemove: () => void; removeLabel: string; children: ReactNode }) {
@@ -77,7 +83,7 @@ export function FormSec({ title, note, children }: { title: string; note?: React
 export function RuleList({ id, empty, add, onAdd, error, children }: { id: string; empty: string; add: string; onAdd: () => void; error?: string | null; children: ReactNode[] }) {
   return (
     <div className="crules" id={id}>
-      {children.length ? children : <p className="cmuted crules__empty">{empty}</p>}
+      {children.length ? children : empty ? <p className="cmuted crules__empty">{empty}</p> : null}
       {error && (
         <p className="field__msg field__msg--error" role="alert">
           {error}
@@ -118,6 +124,9 @@ function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid }: { 
 
 const COND_KINDS = [
   { key: 'levels', label: 'Program levels' },
+  // Jovial, 2 Dec (A12): every level but some ("everything but ELICOS"), and direct entry or pathway courses
+  { key: 'notLevels', label: 'Every level except' },
+  { key: 'courseTypes', label: 'Course type' },
   { key: 'courses', label: 'Courses' },
   { key: 'campuses', label: 'Campuses' },
   { key: 'regions', label: 'Students from' },
@@ -139,7 +148,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
     delete n[k];
     onChange(n);
   };
-  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
+  const list = (k: CondKey): string[] => (k === 'levels' || k === 'notLevels' ? o.levels : k === 'courseTypes' ? [...COURSE_TYPES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
   return (
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
@@ -155,7 +164,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
               value={k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])}
               // values saved earlier stay on the list even when the catalogue no longer has them
               options={[...new Set([...(k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])), ...list(k.key)])]}
-              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' ? (x as Level[]) : x)}
+              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' || k.key === 'notLevels' ? (x as Level[]) : k.key === 'courseTypes' ? (x as CourseType[]) : x)}
               empty="Choose"
               search={list(k.key).length > 10}
             />
@@ -180,10 +189,24 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
 
 /* ---------- rate rows ---------- */
 
-export const rateRowBad = (r: RateRow) => (!(r.level || r.course || r.campus || r.region || r.period) ? 'Choose what it matches.' : r.period && !/^\d+(\+|-\d+)?$/.test(r.period) ? 'Study period: a number, like 1, 2+ or 1-2.' : !((r.pct ?? r.amt ?? 0) > 0) ? 'Enter the rate or amount.' : r.pct != null && r.pct > 100 ? 'A rate up to 100%.' : null);
+export const rateRowBad = (r: RateRow) =>
+  !(r.level || r.course || r.campus || r.regions?.length || r.region || r.intakes?.length || r.period)
+    ? 'Choose who the exception is for.'
+    : r.bands?.length
+      ? bandsError(r.bands)
+      : !((r.pct ?? r.amt ?? 0) > 0)
+        ? 'Enter the rate or amount.'
+        : r.pct != null && r.pct > 100
+          ? 'A rate up to 100%.'
+          : null;
+/**
+ * Rate exceptions (Jovial, 2 Dec, A2–A4): who it's for (a level, course, campus, students from some countries, some
+ * intakes: all dropdowns from the data) and what it pays: a rate or amount, or its own tier bands. The most specific
+ * exception that matches wins.
+ */
 export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: string; rows: RateRow[]; onChange: (r: RateRow[]) => void; o: CondOpts; cur: string; tried: boolean }) {
   const up = (i: number, p: Partial<RateRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  const any = (k: 'level' | 'course' | 'campus' | 'region', label: string, xs: string[], i: number, r: RateRow) => (
+  const one = (k: 'level' | 'course' | 'campus', label: string, xs: string[], i: number, r: RateRow) => (
     <Field id={`${id}-${k}-${i}`} label={label} optional>
       <SelectInput id={`${id}-${k}-${i}`} placeholder="Any" allowEmpty value={(r[k] as string) ?? ''} onChange={(e) => up(i, { [k]: e.target.value || undefined } as Partial<RateRow>)}>
         {/* a value saved earlier stays on the list even when the catalogue no longer has it */}
@@ -192,19 +215,59 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
     </Field>
   );
   return (
-    <RuleList id={id} empty="No rate rows: the rates by level apply to everyone." add="Add rate row" onAdd={() => onChange([...rows, { pct: null, amt: null }])} error={tried ? rows.map(rateRowBad).find(Boolean) : null}>
+    <RuleList id={id} empty="" add="Add exception" onAdd={() => onChange([...rows, { pct: null, amt: null }])} error={tried ? rows.map(rateRowBad).find(Boolean) : null}>
       {rows.map((r, i) => {
-        const kind: AddlKind = r.amt != null ? 'Amount' : '%';
+        const regs = r.regions ?? (r.region ? [r.region] : []);
+        const tiered = !!r.bands?.length;
+        const bad = tried && !!rateRowBad(r);
         return (
-          <RuleCard key={i} title={`Rate row ${i + 1}`} removeLabel={`Remove rate row ${i + 1}`} onRemove={() => onChange(rows.filter((_, j) => j !== i))}>
-            {any('level', 'Program level', o.levels, i, r)}
-            {any('course', 'Course', o.courses, i, r)}
-            {any('campus', 'Campus', o.campuses, i, r)}
-            {any('region', 'Students from', o.regions, i, r)}
-            <Field id={`${id}-period-${i}`} label="Study period" optional hint="Like 1, 2+ or 1-2. Empty: every period.">
-              <TextInput id={`${id}-period-${i}`} value={r.period ?? ''} onChange={(e) => up(i, { period: e.target.value.trim() || undefined })} />
+          <RuleCard key={i} title={`Exception ${i + 1}`} removeLabel={`Remove exception ${i + 1}`} onRemove={() => onChange(rows.filter((_, j) => j !== i))}>
+            <p className="crule__part">Who it’s for</p>
+            {one('level', 'Program level', o.levels, i, r)}
+            {one('course', 'Course', o.courses, i, r)}
+            {one('campus', 'Campus', o.campuses, i, r)}
+            <Field id={`${id}-regions-${i}`} label="Students from" optional>
+              <MultiPick id={`${id}-regions-${i}`} label="Students from" value={regs} options={[...new Set([...regs, ...o.regions])]} onChange={(x) => up(i, { regions: x, region: undefined })} empty="Anywhere" search />
             </Field>
-            <KindValue id={`${id}-rate-${i}`} label={kind === '%' ? 'Rate (%)' : `Amount${cur ? ` (${cur})` : ''}`} kind={kind} value={kind === '%' ? r.pct : r.amt} cur={cur} invalid={tried && !!rateRowBad(r)} onKind={(k) => up(i, k === '%' ? { pct: r.amt, amt: null } : { amt: r.pct, pct: null })} onValue={(n) => up(i, kind === '%' ? { pct: n } : { amt: n })} />
+            <Field id={`${id}-intakes-${i}`} label="Intakes" optional className="crule__wide">
+              <MultiPick
+                id={`${id}-intakes-${i}`}
+                label="Intakes"
+                value={(r.intakes ?? []).map(MONTH)}
+                options={[...new Set([...(r.intakes ?? []).map(MONTH), ...o.intakes.map((x) => x.label)])]}
+                onChange={(x) => up(i, { intakes: x.map((l) => o.intakes.find((m) => m.label === l)?.value ?? l), period: undefined })}
+                empty="Every intake"
+                search
+              />
+            </Field>
+            <p className="crule__part">What it pays</p>
+            <div className="crule__wide cseg" role="radiogroup" aria-label={`Exception ${i + 1}: pays`}>
+              <button type="button" role="radio" aria-checked={!tiered} onClick={() => tiered && up(i, { bands: undefined })}>
+                One rate or amount
+              </button>
+              <button type="button" role="radio" aria-checked={tiered} onClick={() => !tiered && up(i, { bands: [{ from: 1, to: null, pct: r.pct ?? NaN, ...(r.amt != null ? { amt: r.amt, pct: 0 } : {}) }] })}>
+                Its own tiers
+              </button>
+            </div>
+            {tiered ? (
+              <div className="crule__wide">
+                <p className="cform__hint">Counted per the terms’ tier year, students of this exception only. The band reached sets the rate or amount.</p>
+                <BandsEditor id={`${id}-bands-${i}`} bands={r.bands!} cur={cur} invalid={bad} onChange={(bands) => up(i, { bands: bands.length ? bands : undefined })} />
+              </div>
+            ) : (
+              <Field id={`${id}-rate-${i}`} label="Pays" required className="crule__wide crule__pays">
+                <UnitInput
+                  id={`${id}-rate-${i}`}
+                  label={`Exception ${i + 1}`}
+                  unit={r.amt != null ? 'amt' : 'pct'}
+                  cur={cur}
+                  value={r.amt != null ? r.amt : r.pct}
+                  invalid={bad}
+                  onUnit={(u) => up(i, u === 'amt' ? { amt: r.pct ?? NaN, pct: null } : { pct: r.amt ?? NaN, amt: null })}
+                  onValue={(n) => up(i, r.amt != null ? { amt: n } : { pct: n })}
+                />
+              </Field>
+            )}
           </RuleCard>
         );
       })}

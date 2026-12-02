@@ -14,11 +14,13 @@ import { CURRENCY } from '../../data/courses';
 import { FormSheet } from './forms';
 import { FormSec } from './editors';
 import { mpOver, mpTermsOn, rpShareOn } from './engine';
-import { MP_MODELS, dayText, pct, type MpModel, type MpTerms } from './model';
+import { MP_MODELS, dayText, pct, type MpModel, type MpTerms, type MpTermsBody } from './model';
+import { VersionLead } from './layout';
 import { numOf, numText } from './parts';
 import { ctxMps, ctxOf, mpName, rpName, rpsOfMp, saveMpTerms, useComm } from './store';
 
-export type MpForm = { mp: string | null } | null;
+/** `seed`: an earlier version's terms, opened to restore as a new version (2 Dec). */
+export type MpForm = { mp: string | null; seed?: { body: MpTermsBody; n: number } } | null;
 
 const modelWords: Record<MpModel, string> = {
   'All through the MP': 'GSP pays only the MP, at its %, on every enrolment of its RPs. The RPs get no lines from GSP; the MP settles with them.',
@@ -26,7 +28,7 @@ const modelWords: Record<MpModel, string> = {
 };
 
 /** The tab: one row per master partner, its terms or none yet, its RPs and any RP whose share plus the MP's is over 100%. */
-export function MpTermsTab({ q, setForm, onClear }: { q: string; setForm: (f: MpForm) => void; onClear: () => void }) {
+export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; setForm: (f: MpForm) => void; onClear: () => void; onVersions?: (mp: string) => void }) {
   const s = useComm();
   const today = todayIso();
   const over = mpOver(s, ctxOf(today), today);
@@ -78,7 +80,7 @@ export function MpTermsTab({ q, setForm, onClear }: { q: string; setForm: (f: Mp
                   {t && t.earlier.length > 0 && <span className="iw-sub">{`${t.earlier.length} earlier ${t.earlier.length === 1 ? 'version' : 'versions'}`}</span>}
                 </td>
                 <td className="iw-acts">
-                  <MoreMenu id={`cset-mp-${m.id}`} label={`More for ${m.name}`} items={[t ? { id: 'edit', label: 'Change terms', icon: 'edit', onPick: () => setForm({ mp: m.id }) } : { id: 'add', label: 'Add terms', icon: 'plus', onPick: () => setForm({ mp: m.id }) }]} />
+                  <MoreMenu id={`cset-mp-${m.id}`} label={`More for ${m.name}`} items={[t ? { id: 'edit', label: 'Change terms', icon: 'edit', onPick: () => setForm({ mp: m.id }) } : { id: 'add', label: 'Add terms', icon: 'plus', onPick: () => setForm({ mp: m.id }) }, ...(t && t.earlier.length && onVersions ? [{ id: 'versions', label: `Versions (${t.earlier.length + 1})`, icon: 'clock' as const, onPick: () => onVersions(m.id) }] : [])]} />
                 </td>
               </tr>
             ))}
@@ -94,7 +96,7 @@ export function MpTermsTab({ q, setForm, onClear }: { q: string; setForm: (f: Mp
 type Draft = { mp: string; model: MpModel | ''; share: number | null; addl: number | null; fromRp: boolean; currency: string; gst: boolean; payDays: number | null; from: string };
 
 /** Add or change an MP's terms. A change starts today or later (no back-dating); the earlier version stays for earlier enrolments. */
-export function MpTermsForm({ form, me, onClose, onSaved }: { form: MpForm; me: string; onClose: () => void; onSaved: (name: string) => void }) {
+export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: MpForm; me: string; onClose: () => void; onSaved: (name: string) => void; onVersions?: () => void }) {
   const s = useComm();
   const today = todayIso();
   const was = form?.mp ? (s.mpTerms ?? []).find((x) => x.mp === form.mp) : undefined;
@@ -103,9 +105,10 @@ export function MpTermsForm({ form, me, onClose, onSaved }: { form: MpForm; me: 
   const [tried, setTried] = useState(false);
   useEffect(() => {
     if (!form) return;
-    setV(was ? { mp: was.mp, model: was.model, share: was.share, addl: was.addl, fromRp: was.fromRp, currency: was.currency, gst: was.gst, payDays: was.payDays, from: today } : blank());
+    const b = form.seed?.body ?? was;
+    setV(was && b ? { mp: was.mp, model: b.model, share: b.share, addl: b.addl, fromRp: b.fromRp, currency: b.currency, gst: b.gst, payDays: b.payDays, from: today } : blank());
     setTried(false);
-  }, [form?.mp, !!form]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [form?.mp, form?.seed, !!form]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const free = ctxMps().filter((m) => !(s.mpTerms ?? []).some((t) => t.mp === m.id) || m.id === v.mp);
   const currencies = [...new Set(Object.values(CURRENCY))].sort();
@@ -129,7 +132,16 @@ export function MpTermsForm({ form, me, onClose, onSaved }: { form: MpForm; me: 
   };
   const now = was ? mpTermsOn(s, { mp: was.mp }, today) : undefined;
   return (
-    <FormSheet open={!!form} title={was ? `Change ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={was ? `In force: ${now?.T.model ?? was.model}, ${pct(now?.T.share ?? was.share)}, from ${dayText(was.from)}. The change applies to students who start from its day.` : 'How GSP pays a master partner for its RPs’ students. A flat %, of what GSP earns from the university.'} onClose={onClose} onSave={save}>
+    <FormSheet open={!!form} title={was ? `Change ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `In force: ${now?.T.model ?? was.model}, ${pct(now?.T.share ?? was.share)}. Your changes make a new version from the date you pick.` : 'How GSP pays a master partner for its RPs’ students. A flat %, of what GSP earns from the university.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'}>
+      {was && (
+        <div className="iform__wide">
+          <VersionLead n={was.earlier.length + 2} since={`Version ${was.earlier.length + 1} applies from ${dayText(was.from)}. Students who started before your date keep it; lines already earned never move.`} onVersions={was.earlier.length && onVersions ? onVersions : undefined}>
+            <Field id="cmp-from" label="Applies to students from" required error={show('from')} hint="Today or later.">
+              <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
+            </Field>
+          </VersionLead>
+        </div>
+      )}
       <FormSec title="Master partner" />
       <Field id="cmp-mp" label="Master partner" required error={show('mp')} className="iform__wide" hint={v.mp ? (rps.length ? `Its RPs (RP Ops’ link on the RP): ${rps.map((r) => r.name).join(', ')}.` : 'No RPs linked to it yet (RP Ops links them on the RP’s record).') : 'Master partners without terms yet.'}>
         <SelectInput id="cmp-mp" value={v.mp} placeholder="Choose the master partner" invalid={!!show('mp')} disabled={!!was} onChange={(e) => set({ mp: e.target.value })}>
@@ -186,9 +198,11 @@ export function MpTermsForm({ form, me, onClose, onSaved }: { form: MpForm; me: 
           Registered for GST
         </Checkbox>
       </div>
-      <Field id="cmp-from" label="From" required error={show('from')} hint={was ? 'Today or later. Students who started before keep the earlier terms; lines already earned never move.' : 'Students who start from this day.'}>
-        <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
-      </Field>
+      {!was && (
+        <Field id="cmp-from" label="From" required error={show('from')} hint="Students who start from this day.">
+          <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
+        </Field>
+      )}
     </FormSheet>
   );
 }

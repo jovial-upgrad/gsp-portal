@@ -73,6 +73,10 @@ export type Settings = {
    * application can't move until these Key details are in (0 counts: entered as none).
    */
   feeGateFrom: string;
+  /** Jovial, 2 Dec (A12): the program levels that are pathway courses; every other level is direct entry. */
+  pathwayLevels?: Level[];
+  /** Jovial, 2 Dec (A10): days before a line's invoice window closes that it's flagged as closing soon. */
+  claimWarnDays?: number;
   feeGateFields: FeeGateField[];
   /** The day commissions went live on the portal (17 Nov: old commissions stay in the old portal): no task's clock starts before it. */
   liveFrom: string;
@@ -148,7 +152,12 @@ export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
 export const YES_NO = ['No', 'Yes'] as const;
 
 /** A band of enrolments and its share or rate: from and to (to null: and above). */
-export type Band = { from: number; to: number | null; pct: number };
+/**
+ * A band of enrolments and its share or rate: from and to (to null: and above). `amt` (Jovial, 2 Dec, A4): a university
+ * tier band can pay a fixed amount per student instead of a rate; then `pct` is 0 and the band's amount is the course
+ * commission for each student in it.
+ */
+export type Band = { from: number; to: number | null; pct: number; amt?: number | null };
 
 /** What an agreement says: the share, its bands, how they're counted, what's passed on, how soon GSP pays. */
 export type AgreementTerms = {
@@ -189,7 +198,7 @@ export type AgreementBonus = { id: string; desc: string; amount: number; when: A
  * An agreement variant. `earlier`: its terms before each edit, with the day they stopped: an edit has an Effective
  * from date (Jovial, 10 Nov, Q41), and an enrolment takes the terms in force on its intake start date.
  */
-export type Agreement = AgreementTerms & { id: string; name: string; status: AgreementStatus; created: Stamp; updated: Stamp; earlier: (AgreementTerms & { until: string })[] };
+export type Agreement = AgreementTerms & { id: string; name: string; status: AgreementStatus; created: Stamp; updated: Stamp; earlier: (AgreementTerms & { until: string; saved?: Stamp })[] };
 
 /* ---------- RP records ---------- */
 
@@ -290,7 +299,7 @@ export type MpTerms = MpTermsBody & {
   mp: string;
   from: string;
   /** Earlier versions, each until the day the next one started. */
-  earlier: (MpTermsBody & { from: string; until: string })[];
+  earlier: (MpTermsBody & { from: string; until: string; saved?: Stamp })[];
   created: Stamp;
   updated: Stamp;
 };
@@ -329,6 +338,7 @@ export const CHARGE_UNITS = [
   { label: 'Terms', months: 3 },
   { label: 'Units', months: 0 },
   { label: 'Credit points', months: 0 },
+  // Jovial, 2 Dec (A6): no longer offered; the cap per student covers it. Kept so records saved with it still read.
   { label: 'Fees up to', months: 0 },
 ] as const;
 export type ChargeUnit = (typeof CHARGE_UNITS)[number]['label'];
@@ -337,9 +347,24 @@ export type Charge = { unit: ChargeUnit; n: number | null };
  * Conditions a rate row, promotion, additional commission or bonus can carry (the sandbox's): intake start dates, intake
  * months (YYYY-MM), the student's country or region group, courses (by name), levels and campuses. Empty: no condition.
  */
-export type Cond = { from?: string; to?: string; intakes?: string[]; regions?: string[]; courses?: string[]; levels?: Level[]; campuses?: string[] };
+/**
+ * Jovial, 2 Dec (A12): `notLevels`, every level except these ("everything but ELICOS"); `courseTypes`, direct entry or a
+ * pathway (a course's type comes from its level, by Settings' pathway levels).
+ */
+export type Cond = { from?: string; to?: string; intakes?: string[]; regions?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[] };
+/** A course's type (Jovial, 2 Dec): direct entry, or a pathway (Settings' pathway levels). */
+export const COURSE_TYPES = ['Direct entry', 'Pathway'] as const;
+export type CourseType = (typeof COURSE_TYPES)[number];
+/** The charge units Finance can pick (2 Dec, A6: not Fees up to). */
+export const CHARGE_CHOICES = CHARGE_UNITS.filter((x) => x.label !== 'Fees up to');
 /** A rate row: what it matches (level, course, campus, student's region, study period: 2, 3+, 1-2) and its % or fixed amount; the most specific match wins. */
-export type RateRow = { level?: Level; course?: string; campus?: string; region?: string; period?: string; pct: number | null; amt: number | null };
+/**
+ * A rate row: what it matches and its % or fixed amount; the most specific match wins. Jovial, 2 Dec (A2–A4): students
+ * from several countries or region groups (`regions`), some intakes (`intakes`, YYYY-MM), and its own tier bands
+ * (`bands`: the row's students counted on their own, as the terms count, the band setting the row's rate or amount).
+ * `region` and `period` are the old single country and study period, still read for records saved with them.
+ */
+export type RateRow = { level?: Level; course?: string; campus?: string; regions?: string[]; intakes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null };
 /** How a university promotion combines with the rate: the higher wins, it replaces the rate, or it adds its own line. */
 export const PROMO_COMBINES = ['Highest wins', 'Replaces the rate', 'Additional line'] as const;
 export type PromoCombine = (typeof PROMO_COMBINES)[number];
@@ -357,6 +382,9 @@ export type CountBand = { from: number; to: number | null; value: number; kind: 
 export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; retro: boolean; perCountry: boolean; cond: Cond };
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
+/** When GSP can invoice a study period (Jovial, 2 Dec, A7): the date it counts from, plus Invoice on's weeks. */
+export const INVOICE_ON = ['Census date', 'Course start', 'Enrolment confirmed', 'Fees paid'] as const;
+export type InvoiceOn = (typeof INVOICE_ON)[number];
 export const ADDL_KINDS = ['Amount', '%'] as const;
 export type AddlKind = (typeof ADDL_KINDS)[number];
 /** When an additional commission is earned: on enrolment, or with study period 1's trigger. */
@@ -376,6 +404,12 @@ export type TermsBody = {
   fixed: Partial<Record<Level, number>>;
   /** Rows that differ from the rates by level (the most specific match wins). */
   rateRows: RateRow[];
+  /**
+   * Jovial, 2 Dec (A7): when GSP can invoice a study period, if not as soon as it's earned: on its census date, the
+   * course start, the day enrolment is confirmed or the day fees are paid, plus some weeks. Empty: when earned.
+   */
+  invoiceOn?: InvoiceOn | null;
+  invoiceWeeks?: number | null;
   trigger: Trigger;
   /** Withdrawal deadline: weeks after the study period starts (blank: Settings' fallback weeks). */
   triggerWeeks: number | null;
@@ -398,10 +432,12 @@ export type TermsBody = {
   promos: Promo[];
   addl: Addl[];
   bonus: BonusScheme[];
-  contract: FileRef;
+  /** Jovial, 2 Dec (A1): the contract lives on the institution partner's Documents; terms saved before keep theirs. */
+  contract?: FileRef | null;
   notes: string;
 };
-export type UniTerms = TermsBody & { uni: string; created: Stamp; updated: Stamp; earlier: (TermsBody & { until: string })[] };
+/** `earlier`: each version before an edit, until the day the next one took effect, and who saved it (2 Dec). */
+export type UniTerms = TermsBody & { uni: string; created: Stamp; updated: Stamp; earlier: (TermsBody & { until: string; saved?: Stamp })[] };
 
 /**
  * IP terms (Q56; 16 Nov: a group is an institution partner): some or all of an IP's universities counted together for a
@@ -423,9 +459,13 @@ export type UniGroup = {
   bandBonuses: BandBonus[];
   bonus: BonusScheme[];
   notes: string;
+  /** Jovial, 2 Dec (A11): IP terms change by version, like University terms: the terms before each edit, with the day they stopped. */
+  earlier?: (GroupTerms & { until: string; saved?: Stamp })[];
   created: Stamp;
   updated: Stamp;
 };
+/** What an IP's terms say, version by version (Jovial, 2 Dec). */
+export type GroupTerms = Pick<UniGroup, 'members' | 'bands' | 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierLevels' | 'bandBonuses' | 'bonus' | 'notes'>;
 
 /* ---------- enrolled applications ---------- */
 
@@ -708,7 +748,7 @@ export const roundMoney = (n: number, cur = 'AUD') => {
 export const money = (n: number, cur: string) => `${n < 0 ? '−' : ''}${cur} ${Math.abs(n).toLocaleString('en-GB', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
 export const pct = (n: number) => `${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
 /** "75% to 80%, by enrolments", "75% flat". */
-export const bandsText = (b: Band[], unit = '%') => b.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${x.pct}${unit}`).join(', ');
+export const bandsText = (b: Band[], unit = '%', cur = '') => b.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${x.amt != null ? money(x.amt, cur) : `${x.pct}${unit}`}`).join(', ');
 export const shareText = (t: Pick<AgreementTerms, 'shareType' | 'share' | 'bands'>) =>
   t.shareType === 'Flat' ? `${pct(t.share ?? 0)} flat` : t.bands.length ? `${pct(Math.min(...t.bands.map((b) => b.pct)))} to ${pct(Math.max(...t.bands.map((b) => b.pct)))}, by enrolments` : 'No bands yet';
 /** "Abertay University 10%, University of Leeds 8%; 5% elsewhere": a % of tuition notice's rates (Jovial, 30 Nov). */
@@ -755,6 +795,8 @@ export const condText = (c?: Cond) =>
     : [
         c.regions?.length ? `students from ${c.regions.join(', ')}` : '',
         c.levels?.length ? c.levels.join(', ') : '',
+        c.notLevels?.length ? `every level except ${c.notLevels.join(', ')}` : '',
+        c.courseTypes?.length ? `${c.courseTypes.join(', ').toLowerCase()} courses` : '',
         c.courses?.length ? `courses ${c.courses.join(', ')}` : '',
         c.campuses?.length ? `${c.campuses.join(', ')} campus` : '',
         c.intakes?.length ? `intakes ${c.intakes.join(', ')}` : '',

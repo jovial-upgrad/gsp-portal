@@ -30,7 +30,7 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
       await row.locator('button').last().click(); await wait(300);
       await p.getByRole('menuitem', { name: /Change terms/ }).click(); await wait(800);
       ok(await p.locator('#cmp-share').inputValue() === '10', 'the form opens on the terms in force');
-      await p.fill('#cmp-from', '2020-01-01'); await p.getByRole('button', { name: /^Save$/ }).last().click(); await wait(400);
+      await p.fill('#cmp-from', '2020-01-01'); await p.getByRole('button', { name: /^Save( version)?$/ }).last().click(); await wait(400);
       ok(/aren’t back-dated|From today or later/.test(await p.locator('.sheet').innerText()), 'a change can’t be back-dated');
       await p.fill('#cmp-share', '95'); await wait(300);
       ok(/Over 100%/.test(await p.locator('.sheet').innerText()), 'RP share + MP % over 100% is warned');

@@ -10,8 +10,9 @@ const FORMS = [
   ['RP records', 'Add RP record', ['The RP and its agreement']],
   ['Agreements', 'Add Agreement', ['The agreement', 'The RP’s share', 'Payment']],
   ['Notices', 'Add Notice', ['The notice', 'Who it’s for', 'Which enrolments', 'What the RP gets']],
-  ['University terms', 'Add University terms', ['The university and its contract', 'What GSP earns', 'How and when it pays', 'Tier', 'Promotions and additional commission', 'GSP’s own bonus schemes']],
-  ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'IP bonus schemes']],
+  // 2 Dec (A11): University and IP terms are one editor with a section map; optional sections fold until used
+  ['University terms', 'Add University terms', ['University', 'What GSP earns', 'Exceptions', 'When GSP is paid', 'Volume tiers', 'Promotions', 'Additional commission', 'GSP’s bonus schemes', 'Notes']],
+  ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'IP bonus schemes', 'Notes']],
   ['Settings', 'Edit settings', ['Counting and dates', 'RPs', 'Invoices and regions', 'Invoice numbers', 'Reminders']],
 ];
 async function open(b, width) {
@@ -22,7 +23,8 @@ async function open(b, width) {
   await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup'); b && b.click(); }); await wait(900);
   return { ctx, p, errs };
 }
-const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
+const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.ced__map')) return false; // the section map scrolls sideways on phones
+ const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
 const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); const d = p.getByRole('button', { name: /^Discard/ }); if (await d.count()) { await d.first().click(); await wait(300); } };
 (async () => {
   const b = await chromium.launch();
@@ -31,9 +33,9 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     for (const [tab, add, secs] of FORMS) {
       await p.locator('main [role=tab]', { hasText: new RegExp('^' + tab) }).first().click(); await wait(500);
       await p.getByRole('button', { name: add }).first().click(); await wait(700);
-      const heads = await p.locator('.sheet .cform__sech').allInnerTexts();
+      const heads = await p.locator('.sheet .cform__sech, .sheet .ced__sect h3').allInnerTexts();
       ok(secs.every((x) => heads.includes(x)), `${width}px ${tab}: sections ${secs.join(', ')}${secs.every((x) => heads.includes(x)) ? '' : ' (found ' + heads.join(', ') + ')'}`);
-      if (tab === 'University terms') { for (const n of ['Add rate row', 'Add promotion', 'Add additional commission', 'Add bonus scheme', 'Add band']) await p.getByRole('button', { name: n }).first().click(); await wait(400); }
+      if (tab === 'University terms') { for (const n of ['Add exception', 'Add promotion', 'Add additional commission', 'Add bonus scheme', 'Add tiers']) await p.getByRole('button', { name: n }).first().click(); await wait(400); }
       const ov = await overflow(p);
       ok(!ov, `${width}px ${tab}: nothing wider than the form ${ov}`);
       await close(p);
@@ -58,10 +60,10 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     await p.locator(`#cut-promos-cond-${n}-regions`).click().catch(() => {}); await wait(300);
     await p.locator('[role=option], .mpick__opt, label', { hasText: /^India$/ }).first().click().catch(() => {}); await wait(200);
     await p.keyboard.press('Escape'); await wait(200);
-    await p.getByRole('button', { name: 'Save', exact: true }).last().click(); await wait(600);
+    await p.locator('.sheet__foot').getByRole('button', { name: /^Save( version)?$/ }).last().click(); await wait(600);
     const confirm = p.getByRole('button', { name: 'Save', exact: true });
     if (await confirm.count()) { await confirm.last().click(); await wait(600); }
-    ok(!(await p.locator('.sheet .cform__sech').count()), `Edit ${uni}: saved and closed`);
+    ok(!(await p.locator('.sheet .ced__sect').count()), `Edit ${uni}: saved and closed`);
     await row.locator('button').last().click(); await wait(300);
     await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(800);
     const txt = await p.locator('.sheet').first().innerText();

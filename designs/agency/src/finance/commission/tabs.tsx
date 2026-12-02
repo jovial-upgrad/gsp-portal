@@ -13,8 +13,8 @@ import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, useComm } from './store';
-import { COMM_LEVELS, groupOf, addlText, bandsText, benefitText, bonusText, condText, dayText, money, pct, type CommState, type Notice } from './model';
-import { rateRowsText } from './rules';
+import { groupOf, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
+import { termsWords } from './words';
 import { todayIso } from '../../institution/data/records';
 
 /** Where a notice applies: its destinations, universities and program levels, or every course. */
@@ -112,27 +112,11 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
 
 /** Everything a university's terms say, as fields: its Commission tab, and Setup's form when read only. */
 export function termsFacts(t: CommState['terms'][number], cur: string): ([string, React.ReactNode] | [string, React.ReactNode, 'wide'])[] {
-  const levels = COMM_LEVELS.filter((l) => t.rates[l] !== undefined);
-  const fixed = COMM_LEVELS.filter((l) => t.fixed[l] !== undefined);
-  return [
-    ['Rates by program level', levels.length ? levels.map((l) => `${l} ${pct(t.rates[l]!)}`).join(', ') : 'None', 'wide'],
-    ['Fee basis', t.feeBasis],
-    ['Fixed amounts', fixed.length ? fixed.map((l) => `${l} ${money(t.fixed[l]!, cur)}`).join(', ') : 'None'],
-    ['Rate rows', t.rateRows.length ? <span key="rr" className="cpre">{rateRowsText(t.rateRows)}</span> : 'None', 'wide'],
-    ['Academic year starts in', new Date(Date.UTC(2000, (t.yearStart || 1) - 1, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })],
-    ['Commission is paid', t.payUnit],
-    ['Chargeable for', t.charge.unit === 'Whole course' ? 'The whole course' : t.charge.unit === 'Fees up to' ? `Fees up to ${money(t.charge.n ?? 0, cur)}` : `${t.charge.n} ${t.charge.unit.toLowerCase()}`],
-    ['Trigger', t.trigger === 'Withdrawal deadline' ? `${t.trigger}: ${t.triggerWeeks ?? '(Settings’ fallback)'} weeks after the study period starts` : t.trigger],
-    ['Pay within', `${t.payDays} days of GSP’s invoice`],
-    ['GSP can invoice for', t.claimMonths ? `${t.claimMonths} months after the study period ends` : 'No limit'],
-    ['First-year cap per student', t.cap === null ? 'None' : money(t.cap, cur)],
-    ['Tier bands', t.bands.length ? `${bandsText(t.bands)}, counted per ${t.countedPer.toLowerCase()}${t.tierRetro ? ', retrospective' : ''}${t.tierPerCountry ? ', per student nationality' : ''}${t.tierLevels.length ? `, ${t.tierLevels.join(', ')} only` : ''}` : 'None', 'wide'],
-    ['Band bonuses', t.bandBonuses.length ? t.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],
-    ['Promotions', t.promos.length ? t.promos.map((p) => `${p.name}: ${p.pct != null ? pct(p.pct) : money(p.amt ?? 0, cur)}, ${p.combine.toLowerCase()}${condText(p.cond) ? ` (${condText(p.cond)})` : ''}`).join('; ') : 'None', 'wide'],
-    ['Additional commission', t.addl.length ? t.addl.map((a) => `${addlText(a, cur)}${condText(a.cond) ? ` (${condText(a.cond)})` : ''}`).join('; ') : 'None', 'wide'],
-    ['Bonus schemes', t.bonus.length ? `${t.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}${condText(b.cond) ? ` (${condText(b.cond)})` : ''}`).join('; ')}. GSP’s alone: no RP gets a share.` : 'None', 'wide'],
-    ['Notes', t.notes, 'wide'],
-  ];
+  // one wording for the tab, Versions and the editor's confirm (Jovial, 2 Dec, A11): words.ts
+  const WIDE = new Set(['By program level', 'Exceptions', 'Volume tiers', 'Promotions', 'Additional commission', 'GSP’s bonus schemes', 'Notes']);
+  return termsWords(t, cur)
+    .filter(([k]) => k !== 'Currency')
+    .map(([k, x]) => (WIDE.has(k) ? [k, x.includes('\n') ? <span key={k} className="cpre">{x}</span> : x, 'wide'] : [k, x]));
 }
 
 /**
@@ -157,7 +141,7 @@ export function UniCommissionTab({ uni }: { uni: { id: string; name: string; cou
       note={`Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${t.updated.by} on ${dayText(new Date(t.updated.at).toISOString())}.`}
       action={
         <span className="cuni__acts">
-          <ContractButton file={t.contract} label={`${uni.name}: contract`} />
+          {t.contract && <ContractButton file={t.contract} label={`${uni.name}: contract`} />}
           <SetupButton tab="terms" open={uni.id} />
         </span>
       }

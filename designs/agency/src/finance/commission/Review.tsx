@@ -12,7 +12,7 @@ import { StatusPill } from './parts';
 import { sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
 import { termsApplied } from './applied';
 import { markReviewed, uniCurrency, uniName, unmarkReviewed, useComm } from './store';
-import { READY_UNI, SIDES, TRIGGER_LABELS, dayText, money, pct, type CommState, type Enrolment, type Review as ReviewRec } from './model';
+import { READY_UNI, SIDES, TRIGGER_LABELS, dayText, money, pct, type CommState, type Enrolment, type Review as ReviewRec, type TermsBody } from './model';
 
 type Who = { name: string };
 /**
@@ -155,7 +155,7 @@ function ReviewSheet({ r, s, res, students, who, say, onClose, onRaise }: { r: R
   const coi = coiOf(r.a);
   const student = r.a ? students.find((x) => x.id === r.a!.studentId) : undefined;
   const rec = s.terms.find((t) => t.uni === r.uni);
-  const terms = rec && termsAt(rec, r.enrolled ?? new Date().toISOString().slice(0, 10));
+  const terms = rec && termsAt<TermsBody>(rec, r.enrolled ?? new Date().toISOString().slice(0, 10));
   const level = r.level as keyof NonNullable<typeof terms>['rates'];
   const ready = r.lines.filter((t) => t.side === 'uni' && t.status === READY_UNI && t.amount > 0);
   const extras = r.lines.filter((t) => t.side === 'uni' && ['Promotion', 'Additional commission', 'Bonus', 'Tier bonus'].includes(t.type));
