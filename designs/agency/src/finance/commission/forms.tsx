@@ -1088,6 +1088,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const days = (x: string) => daysOf(x).every((n) => Number.isInteger(n) && n >= 0 && n <= 120);
   const err = {
     weeks: !wholeIn(v.fallbackWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
+    lapse: !wholeIn(v.lapseDays ?? 60, 1, 365) ? 'A whole number of days, 1 to 365.' : null,
     claim: !wholeIn(v.rpClaimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     chase: !wholeIn(v.recoveryChaseDays ?? 90, 1, 730) ? 'A whole number of days, 1 to 730.' : null,
     gst: gstRows.some((g) => !g.dest || pctBad(g.pct, true)) ? 'Choose the destination and a % from 0 to 100.' : new Set(gstRows.map((g) => g.dest)).size < gstRows.length ? 'Each destination once.' : null,
@@ -1128,6 +1129,9 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </Field>
       <Field id="cst-weeks" label="Census fallback (weeks)" required error={show('weeks')} hint="When an application has no census date: the study period’s start plus these weeks, shown as an estimated date.">
         <TextInput id="cst-weeks" inputMode="numeric" value={numText(v.fallbackWeeks)} invalid={!!show('weeks')} onChange={(e) => set({ fallbackWeeks: numOf(e.target.value) ?? NaN })} />
+      </Field>
+      <Field id="cst-lapse" label="Not enrolled after (days)" required error={show('lapse')} hint="Days after the course start that an application still not enrolled stops earning: its estimate lines become Not payable.">
+        <TextInput id="cst-lapse" inputMode="numeric" value={numText(v.lapseDays ?? 60)} invalid={!!show('lapse')} onChange={(e) => set({ lapseDays: numOf(e.target.value) ?? NaN })} />
       </Field>
       <FormSec title="RPs" note="The defaults for every RP; an RP’s record can change them." />
       <Field id="cst-claim" label="RPs can claim for (months)" required error={show('claim')} hint="After the study period ends; an agreement can say otherwise. Past it the line stays on the portal, isn’t closed and the RP isn’t told: Finance adjusts the books.">

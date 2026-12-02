@@ -38,6 +38,7 @@ export const sampleSettings = (): Settings => ({
   studentTypes: ['New', 'Progression', 'Transfer'],
   studentTypeCountries: ['Australia'],
   forecastFrom: 'acceptrec',
+  lapseDays: 60,
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
   feeGateFields: ['tuition fee', 'material fee', 'scholarship'],
