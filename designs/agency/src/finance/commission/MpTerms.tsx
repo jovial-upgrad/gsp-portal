@@ -8,14 +8,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { MoreMenu } from '../../components/MoreMenu';
-import { NoMatch } from '../../institution/records/parts';
+import { NoMatch, useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { CURRENCY } from '../../data/courses';
 import { FormSheet } from './forms';
 import { FormSec } from './editors';
 import { mpOver, mpTermsOn, rpShareOn } from './engine';
 import { MP_MODELS, dayText, pct, type MpModel, type MpTerms, type MpTermsBody } from './model';
-import { VersionLead } from './layout';
+import { UpcomingNote } from './Versions';
+import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
+import { diffWords, mpWords, nextVersion, versionNow, versionState, versionsOf, versionsUpcoming } from './words';
 import { numOf, numText } from './parts';
 import { ctxMps, ctxOf, mpName, rpName, rpsOfMp, saveMpTerms, useComm } from './store';
 
@@ -57,7 +59,13 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ m, t, rps }) => (
+            {rows.map(({ m, t: rec, rps }) => {
+              // QA r3 (B3): the row shows the version in force today; one still to start is labelled with its day
+              const vs = rec ? mpVersions(rec) : [];
+              const cur = versionNow(vs, today) ?? vs[0];
+              const t = cur?.body;
+              const up = versionsUpcoming(vs, today).filter((x) => x !== cur);
+              return (
               <tr key={m.id}>
                 <td>
                   <span className="iw-strong">{m.name}</span>
@@ -76,14 +84,18 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
                   {rps.some((r) => over.some((o) => o.rp === r.id)) && <span className="iw-sub cmp-warn__inline">Over 100% for {rps.filter((r) => over.some((o) => o.rp === r.id)).map((r) => r.name).join(', ')}</span>}
                 </td>
                 <td className="iw-nowrap">
-                  {t ? dayText(t.from) : '—'}
-                  {t && t.earlier.length > 0 && <span className="iw-sub">{`${t.earlier.length} earlier ${t.earlier.length === 1 ? 'version' : 'versions'}`}</span>}
+                  {cur ? (versionState(cur, today) === 'upcoming' ? <span className="cup">{`From ${dayText(cur.from!)}`}</span> : cur.from ? dayText(cur.from) : '—') : '—'}
+                  {up.map((x) => (
+                    <UpcomingNote key={x.n} v={x} detail={`${x.body.model}, ${pct(x.body.share)}`} />
+                  ))}
+                  {rec && rec.earlier.length > 0 && !up.length && <span className="iw-sub">{`${rec.earlier.length} earlier ${rec.earlier.length === 1 ? 'version' : 'versions'}`}</span>}
                 </td>
                 <td className="iw-acts">
-                  <MoreMenu id={`cset-mp-${m.id}`} label={`More for ${m.name}`} items={[t ? { id: 'edit', label: 'Change terms', icon: 'edit', onPick: () => setForm({ mp: m.id }) } : { id: 'add', label: 'Add terms', icon: 'plus', onPick: () => setForm({ mp: m.id }) }, ...(t && t.earlier.length && onVersions ? [{ id: 'versions', label: `Versions (${t.earlier.length + 1})`, icon: 'clock' as const, onPick: () => onVersions(m.id) }] : [])]} />
+                  <MoreMenu id={`cset-mp-${m.id}`} label={`More for ${m.name}`} items={[rec ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setForm({ mp: m.id }) } : { id: 'add', label: 'Add terms', icon: 'plus', onPick: () => setForm({ mp: m.id }) }, ...(rec && rec.earlier.length && onVersions ? [{ id: 'versions', label: `Versions (${rec.earlier.length + 1})`, icon: 'clock' as const, onPick: () => onVersions(m.id) }] : [])]} />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -103,10 +115,14 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const blank = (): Draft => ({ mp: form?.mp ?? '', model: '', share: null, addl: null, fromRp: false, currency: '', gst: false, payDays: null, from: today });
   const [v, setV] = useState<Draft>(blank);
   const [tried, setTried] = useState(false);
+  const { ask, dialog } = useAsk();
+  const vs = was ? mpVersions(was) : [];
+  // QA r3 (B2): one rule for the day a version starts (words.ts); MP terms are never back-dated
+  const nv = nextVersion({ latest: was?.from ?? '', count: vs.length, today, backdate: false });
   useEffect(() => {
     if (!form) return;
     const b = form.seed?.body ?? was;
-    setV(was && b ? { mp: was.mp, model: b.model, share: b.share, addl: b.addl, fromRp: b.fromRp, currency: b.currency, gst: b.gst, payDays: b.payDays, from: today } : blank());
+    setV(was && b ? { mp: was.mp, model: b.model, share: b.share, addl: b.addl, fromRp: b.fromRp, currency: b.currency, gst: b.gst, payDays: b.payDays, from: nv.initial } : blank());
     setTried(false);
   }, [form?.mp, form?.seed, !!form]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
@@ -121,22 +137,40 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
     share: v.share === null || !(v.share > 0 && v.share <= 100) ? 'A number from 0 to 100.' : null,
     addl: v.addl !== null && !(v.addl >= 0 && v.addl <= 100) ? 'A number from 0 to 100, or empty for the MP’s %.' : null,
     payDays: v.payDays === null || !Number.isInteger(v.payDays) || v.payDays < 0 || v.payDays > 365 ? 'Whole days, 0 to 365.' : null,
-    from: !v.from ? 'Choose the day.' : was && v.from < today ? 'From today or later: MP terms aren’t back-dated.' : was && v.from <= was.from ? `After the current terms’ start, ${dayText(was.from)}.` : null,
+    from: !v.from ? 'Choose the day.' : was ? nv.error(v.from) : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const n = was ? nv.number(v.from) : 1;
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    saveMpTerms({ mp: v.mp, model: v.model as MpModel, share: v.share!, addl: v.addl, fromRp: v.model === 'MP on top' && v.fromRp, currency: v.currency, gst: v.gst, payDays: v.payDays!, from: v.from }, me);
-    onSaved(mpName(v.mp));
+    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: v.addl, fromRp: v.model === 'MP on top' && v.fromRp, currency: v.currency, gst: v.gst, payDays: v.payDays!, from: v.from };
+    let withdraw = false;
+    const commit = () => {
+      saveMpTerms(next, me, withdraw);
+      onSaved(mpName(v.mp));
+    };
+    if (!was) return commit();
+    // QA r3 (S10): what changes, before it saves, as University terms
+    const changes = diffWords(mpWords(was), mpWords(next));
+    if (!changes.length) return onClose();
+    const kind: SaveKind = !nv.replaces(v.from) ? 'new' : vs.length > 1 && !diffWords(mpWords(vs[vs.length - 2].body), mpWords(next)).length ? 'withdrawn' : 'replaced';
+    withdraw = kind === 'withdrawn';
+    ask(
+      versionAskTitle(kind, n, v.from),
+      versionAskOk(kind),
+      <VersionConfirm kind={kind} n={n} changes={changes} effect={<p>{`${rps.length === 1 ? 'Its RP’s' : `Its ${rps.length} RPs’`} enrolments with an intake from ${dayText(v.from)} use ${kind === 'withdrawn' ? `version ${n - 1}` : 'these terms'}; earlier intakes keep version ${kind === 'new' ? vs.length : vs.length - 1}. Lines already earned never move.`}</p>} />,
+      commit,
+    );
   };
   const now = was ? mpTermsOn(s, { mp: was.mp }, today) : undefined;
   return (
-    <FormSheet open={!!form} title={was ? `Change ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `In force: ${now?.T.model ?? was.model}, ${pct(now?.T.share ?? was.share)}. Your changes make a new version from the date you pick.` : 'How GSP pays a master partner for its RPs’ students. A flat %, of what GSP earns from the university.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'}>
+    <>
+    <FormSheet open={!!form} title={was ? `Edit ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `${now ? `In force today: ${now.T.model}, ${pct(now.T.share)}. ` : ''}Your changes make a new version from the date you pick.` : 'How GSP pays a master partner for its RPs’ students. A flat %, of what GSP earns from the university.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'}>
       {was && (
         <div className="iform__wide">
-          <VersionLead n={was.earlier.length + 2} since={`Version ${was.earlier.length + 1} applies from ${dayText(was.from)}. Students who started before your date keep it; lines already earned never move.`} onVersions={was.earlier.length && onVersions ? onVersions : undefined}>
-            <Field id="cmp-from" label="Applies to students from" required error={show('from')} hint="Today or later.">
+          <VersionLead n={n} replaces={nv.replaces(v.from)} since={sinceText(vs.length, was.from, nv.replaces(v.from), 'Intakes')} onVersions={was.earlier.length && onVersions ? onVersions : undefined}>
+            <Field id="cmp-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(v.from)}>
               <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
             </Field>
           </VersionLead>
@@ -199,12 +233,20 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
         </Checkbox>
       </div>
       {!was && (
-        <Field id="cmp-from" label="From" required error={show('from')} hint="Students who start from this day.">
+        <Field id="cmp-from" label="Applies to intakes from" required error={show('from')} hint="Students whose intake starts from this day.">
           <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
         </Field>
       )}
     </FormSheet>
+    {dialog}
+    </>
   );
+}
+
+/** An MP's terms as versions, oldest first (one version model: words.ts). */
+export function mpVersions(t: MpTerms) {
+  const { id: _i, mp: _m, from, created: _c, updated: _p, earlier, ...body } = t;
+  return versionsOf<MpTermsBody>(body, earlier, from);
 }
 
 /** Whether an MP has terms (for counts). */

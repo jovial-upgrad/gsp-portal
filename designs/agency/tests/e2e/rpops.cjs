@@ -11,26 +11,28 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   const open = async (hash, role = 'rp-ops') => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
     await ctx.addInitScript((r) => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', r); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} }, role);
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); p.setDefaultTimeout(90000);
     p.on('pageerror', (e) => errs.push(hash + ': ' + e.message));
-    await p.goto(URL + '#' + hash); await wait(p, 1800);
+    await p.goto(URL + '#' + hash); await p.waitForSelector('.pnav__item'); await wait(p, 1800);
     return { p, ctx };
   };
   const h1 = async (p) => (await p.locator('h1').first().innerText()).trim();
-  const nav = (p, n) => p.locator('.pnav__item', { hasText: new RegExp(`^\\s*${n}\\s*$`) }).first().click().then(() => wait(p, 700));
+  // a menu item's click waits until its page is the current one (pages can take seconds to open under load)
+  const nav = async (p, n) => { await p.locator('.pnav__item', { hasText: new RegExp(`^\\s*${n}\\s*$`) }).first().click(); await p.waitForFunction((n) => [...document.querySelectorAll('.pnav__item[aria-current=page]')].some((x) => x.textContent.trim().startsWith(n)), n, { timeout: 60000 }).catch(() => {}); await wait(p, 800); };
 
-  // the Role menu has five roles, RP Ops last
+  // the Role menu: RP Ops is "GSP · RP Ops" (4 Nov), among every role since
   { const { p, ctx } = await open('home');
-    ok('the Role button says RP Ops', (await p.innerText('.proto__rolebtn')).includes('RP Ops'));
+    ok('the Role button says GSP · RP Ops', (await p.innerText('.proto__rolebtn')).includes('GSP · RP Ops'));
     await p.click('.proto__rolebtn'); await wait(p, 400);
     const roles = await p.$$eval('.proto__role .proto__role-name', (e) => e.map((x) => x.textContent));
-    ok('Role: five roles, RP Ops last', roles.join('|') === 'RP Admin|GSP Team|GSP · Institution|GSP · Admin|RP Ops', roles.join('|'));
+    ok('Role: GSP · RP Ops among the roles, ticked', roles.includes('GSP · RP Ops') && (await p.getAttribute('.proto__role:has-text("GSP · RP Ops")', 'aria-checked')) === 'true', roles.join('|'));
     await p.click('.proto__rolebtn'); await wait(p, 300);
-    // the portal
-    ok('opens on Applications', (await h1(p)) === 'Applications', await h1(p));
+    // the portal: Home first (every GSP role has one), My work under Inbox, Institution partners, Notices and Commission setup
+    ok('opens on Home, greeting Rohan', (await h1(p)).includes('Rohan'), await h1(p));
     const labels = await p.locator('.pnav__label').allInnerTexts();
-    ok('menu: Inbox, Applications, Students, Course search, Recruitment partners, Master Partners', labels.join('|') === 'Inbox|Applications|Students|Course search|Recruitment partners|Master Partners', labels.join('|'));
+    ok('menu: Home, Inbox, My work, Students, Applications, Course search, Recruitment partners, Master Partners, Institution partners, Notices, Commission setup', labels.join('|') === 'Home|Inbox|My work|Students|Applications|Course search|Recruitment partners|Master Partners|Institution partners|Notices|Commission setup', labels.join('|'));
     ok('brand: RP Ops; signed in as Rohan Desai, GSP · RP Ops', (await p.locator('.shell__side').innerText()).includes('RP') && (await p.locator('.shell__side').innerText()).includes('Rohan Desai') && (await p.locator('.shell__side').innerText()).includes('GSP · RP Ops'));
+    await nav(p, 'Applications');
     ok('…Applications: the list, with applications', (await p.locator('.arow').count()) > 0);
     await nav(p, 'Students');
     ok('…Students: the list', (await h1(p)) === 'Students' && (await p.locator('.srow, .stab tbody tr').count()) > 0);
@@ -54,40 +56,42 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const openRp = async (n) => { await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: n }).click(); await wait(p, 700); };
     await openRp('EduVista');
     const t = await main();
-    ok('RP overview: Details with its note', t.includes('The RP changes these until it’s verified.'));
+    // 4 Nov (later, REVIEW › RP Ops): no subtext on any tab; Edit for the details; BDM for Recruitment; no First call;
+    // Branches and Team as two sections. Round 3 (Finance, 2 Dec): the RP's applications by where they are
+    ok('RP overview: Details with Edit; applications by where they are', t.includes('Details') && (await p.getByRole('button', { name: /Edit the details/ }).count()) === 1 && t.includes('Applications by where they are') && !t.includes('The RP changes these until it’s verified.'));
     const labels = await p.locator('#orp-details ~ * dt, .irsec:has(#orp-details) dt').allInnerTexts();
-    ok('…12 fields in order', labels.join('|') === 'Code|Name|Contact person|Email|Phone|City|State or province|Country|Owner|Commission statements|How they found GSP|Onboarded on', labels.join('|'));
-    ok('…GSP contacts and mapping: Recruitment, First call, Admissions contact, Sales region, Master Partner', ['GSP contacts and mapping', 'Not logged yet', 'Log the first call', 'Admissions contact', 'Sales region', 'Link a Master Partner'].every((x) => t.includes(x)));
-    ok('…Branches and team: note and empty line', t.includes('The same people the RP’s Profile lists, as GSP sees them on applications.') && t.includes('No branches yet: the head office is made from the business details on verification.'));
-    // Change the Recruitment contact
-    await p.getByRole('button', { name: /Change the Recruitment contact/ }).click(); await wait(p, 500);
-    await p.selectOption('#ops-pick', 'Meera Pillai'); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);
-    ok('Change: the Recruitment contact is Meera Pillai', (await p.locator('.irsec:has(#orp-gsp)').innerText()).includes('Meera Pillai'));
-    // Log the first call
-    await p.getByRole('button', { name: 'Log the first call' }).click(); await wait(p, 500);
-    await p.fill('#ops-call-note', 'Walked through the portal.'); await sheet().getByRole('button', { name: 'Log call' }).click(); await wait(p, 500);
-    ok('Log the first call: logged, with the note', (await p.locator('.irsec:has(#orp-gsp)').innerText()).includes('Walked through the portal.') && !(await main()).includes('Not logged yet'));
+    ok('…12 fields in order', labels.join('|') === 'Code|Name|Contact person|Email|Phone|Country|State or province|City|Owner|Commission statements|How they found GSP|Onboarded on', labels.join('|'));
+    ok('…GSP contacts and mapping: BDM, Admissions contact, Sales region, Master Partner; no First call', ['GSP contacts and mapping', 'BDM', 'Admissions contact', 'Sales region', 'Link a Master Partner'].every((x) => t.includes(x)) && !t.includes('Log the first call'));
+    ok('…Branches and Team: two sections, with their empty line', t.includes('Branches') && t.includes('No branches yet.') && t.includes('Team') && (await p.getByRole('button', { name: 'Add team member' }).count()) === 1);
+    // Change the BDM
+    await p.getByRole('button', { name: /Change the BDM/ }).click(); await wait(p, 500);
+    const bdms = await p.$$eval('#ops-pick option', (o) => o.map((x) => x.textContent).filter(Boolean));
+    const other = bdms.find((x) => x !== 'Aditya Rao' && !/^Choose/.test(x));
+    await p.selectOption('#ops-pick', { label: other }); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);
+    ok('Change: the BDM is ' + other, (await p.locator('.irsec:has(#orp-gsp)').innerText()).includes(other));
     // Add branch
     await p.getByRole('button', { name: /^Add branch$/ }).first().click(); await wait(p, 500);
     const st = await sheet().innerText();
-    ok('Add branch: pop-up with its subtitle and read-only contact hint', st.includes('The branch’s sales region comes from its country; its Recruitment contact from Recruitment assignment.') && st.includes('Set by the system from Recruitment assignment.'));
-    ok('…the contact is read-only', await p.locator('#ops-br-contact').isDisabled());
+    // no subtext (4 Nov); the branch's BDM is set by the system from its location, read only
+    ok('Add branch: name, country, state, city, and the branch BDM', ['Branch name', 'Country', 'State or province', 'City', 'Branch BDM'].every((x) => st.includes(x)));
+    ok('…the BDM is read-only', await p.locator('#obr-bdm').isDisabled());
     await sheet().getByRole('button', { name: 'Add branch' }).click(); await wait(p, 300);
     ok('…empty: three errors', (await sheet().locator('.field__msg--error').count()) === 3);
-    await p.fill('#ops-br-name', 'Vijayawada branch');
-    await p.fill('#ops-br-country', 'India'); await wait(p, 300); await p.keyboard.press('Enter'); await wait(p, 200);
-    await p.fill('#ops-br-city', 'Vijayawada'); await wait(p, 200);
-    const contact = await p.inputValue('#ops-br-contact');
-    ok('…the contact fills in from Recruitment assignment', contact && contact !== '—', contact);
+    await p.fill('#obr-name', 'Vijayawada branch');
+    await p.fill('#obr-country', 'India'); await wait(p, 300); await p.keyboard.press('Enter'); await wait(p, 200);
+    await p.fill('#obr-city', 'Vijayawada'); await wait(p, 200);
+    const contact = await p.inputValue('#obr-bdm');
+    ok('…the BDM fills in from BDM assignment', contact && contact !== '—', contact);
     await sheet().getByRole('button', { name: 'Add branch' }).click(); await wait(p, 600);
     ok('…added to the table', (await p.locator('.irsec:has(#orp-branches) tbody tr').count()) === 1 && (await p.locator('.irsec:has(#orp-branches)').innerText()).includes('Vijayawada branch'));
     // Documents
     await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
     const send = p.getByRole('button', { name: /^Send agreement$/ });
     ok('Documents: Send agreement is off until every document is verified', await send.isDisabled());
-    ok('…and says so', (await main()).includes('No agreement yet. Send agreement turns on once every required document is verified.'));
+    ok('…and says so', (await main()).includes('No agreement yet. Verify every document to send one.'));
     ok('…a verified one says who and when', /Verified by Garima Bhardwaj, \d+ \w+ 2026, \d\d:\d\d/.test(await main()));
     await p.getByRole('button', { name: /^Send back Owner/ }).click(); await wait(p, 500);
+    await p.waitForSelector('.sheet');
     await sheet().getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 300);
     ok('Send back: a note is required', (await sheet().locator('.field__msg--error').count()) === 1);
     await p.fill('#ops-why', 'The photo page is cut off.'); await sheet().getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 600);

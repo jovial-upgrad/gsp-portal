@@ -17,6 +17,8 @@ import { BDMS, bdmFor, stampOf, type FileMeta, type OpsRp } from './data';
 import { MP_STATUSES, cantDeactivate, mpInvite, nextCode, regionsOf, setUserOn, type MasterPartner, type MpStatus, type MpUser } from './masters';
 import { useComm } from '../../finance/commission/store';
 import { mpTermsOn } from '../../finance/commission/engine';
+import { mpVersions } from '../../finance/commission/MpTerms';
+import { versionNow } from '../../finance/commission/words';
 import { MP_MODELS } from '../../finance/commission/model';
 import { Confirm } from './Confirm';
 import { Pick } from './Pick';
@@ -521,7 +523,8 @@ function MpPage({
                   ...(terms
                     ? ([
                         ['Share of what GSP earns', <span key="s" className="num">{terms.T.share}%{terms.T.model === MP_MODELS[1] && terms.T.fromRp ? ' (taken from the RP’s share)' : ''}</span>],
-                        ['From', <span key="f" className="num">{dateText(terms.rec.from)}</span>],
+                        // QA r3 (B3): the day the version in force today started, not the newest version's
+                        ['From', <span key="f" className="num">{(() => { const v = versionNow(mpVersions(terms.rec), todayIso()); return v?.from ? dateText(v.from) : '—'; })()}</span>],
                       ] as [string, React.ReactNode][])
                     : []),
                   ['Statements go to', m.cemail],

@@ -9,8 +9,8 @@ import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
 import { appliesText, whoText } from './tabs';
-import { VersionsSheet, spanText } from './Versions';
-import { agreementWords, groupWords, mpWords, termsWords, versionsOf } from './words';
+import { UpcomingNote, VersionsSheet } from './Versions';
+import { agreementWords, changesText, chargeText, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
 import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
 import { noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
 import { ctxOf, mpName } from './store';
@@ -241,13 +241,24 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                 </tr>
               </thead>
               <tbody>
-                {agRows.map((a) => (
+                {agRows.map((rec) => {
+                  // QA r3 (B3): the version in force today; one still to start under it
+                  const vs = versionsOf<AgreementTerms>(agTermsOf(rec), rec.earlier);
+                  const cv = versionNow(vs, today) ?? vs[0];
+                  const a = { ...rec, ...cv.body };
+                  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
+                  return (
                   <tr key={a.id}>
                     <td>
                       <span className="iw-strong">{a.name}</span>
                       {a.doc && <span className="iw-sub">{a.doc.name}</span>}
                     </td>
-                    <td>{shareText(a)}</td>
+                    <td>
+                      {shareText(a)}
+                      {up.map((x) => (
+                        <UpcomingNote key={x.n} v={x} detail={shareText(x.body)} />
+                      ))}
+                    </td>
                     <td>{a.shareType === 'Flat' ? <span className="cmuted">—</span> : a.countedPer}</td>
                     <td>{a.retro ? (a.retroTop ? 'Yes, at the top band' : 'Yes') : 'No'}</td>
                     <td className="num">{s.records.filter((r) => r.agreement === a.id).length}</td>
@@ -280,7 +291,8 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                       />
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -390,7 +402,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
     <>
       <p className="cline">What each university pays GSP. Entered before the university goes live.</p>
       <Tiles label="University terms" value={tile} onPick={setTile} items={[{ key: 'missing', n: withoutTerms.length, label: `${withoutTerms.length === 1 ? 'university' : 'universities'} without terms`, sub: 'Can’t go live until they’re entered', tone: withoutTerms.length ? 'you' : 'grey' }]} />
-      <Card count={`${tmRows.length} universities`} tools={<Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />}>
+      <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />}>
         {tmRows.length ? (
           <div className="stab-wrap">
             <table className="itab">
@@ -410,30 +422,40 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
               </thead>
               <tbody>
                 {tmRows.map((u) => {
-                  const t = s.terms.find((x) => x.uni === u.id);
+                  const rec = s.terms.find((x) => x.uni === u.id);
+                  // QA r3 (B3): the version in force today; one still to start is shown under it, with its day
+                  const vs = rec ? termsVersions(rec) : [];
+                  const cv = versionNow(vs, today) ?? vs[0];
+                  const t = cv?.body;
+                  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
                   const cur = t?.currency || CURRENCY[u.country];
+                  const ip = ipName(u.ip);
                   return (
                     <tr key={u.id}>
                       <td>
                         <span className="iw-strong">{u.name}</span>
-                        <span className="iw-sub">{ipName(u.ip) || 'No institution partner'}</span>
+                        {/* QA r3 (P5): the partner only when it isn't the university itself */}
+                        <span className="iw-sub">{!ip ? 'No institution partner' : ip === u.name ? 'Its own institution partner' : ip}</span>
                       </td>
                       <td>{cur}</td>
                       <td>{t ? ratesText(t, cur) : <span className="cmuted">—</span>}</td>
                       <td>{t?.trigger ?? <span className="cmuted">—</span>}</td>
-                      <td>{t ? `${t.payUnit}, ${t.charge.unit === 'Whole course' ? 'whole course' : `${t.charge.n} ${t.charge.unit.toLowerCase()}`}` : '—'}</td>
+                      <td>{t ? `${t.payUnit}, ${chargeText(t.charge, cur).replace(/^The /, '').toLowerCase()}` : '—'}</td>
                       <td className="num iw-nowrap">{t ? `${t.payDays} days` : '—'}</td>
                       <td>
                         {t ? <Pill tone="ok">Entered</Pill> : <Pill tone="you">Missing</Pill>}
-                        {t && t.earlier.length > 0 && <span className="iw-sub">{`Version ${t.earlier.length + 1}, ${spanText({ from: [...t.earlier].map((x) => x.until).sort().pop()!, until: null }).toLowerCase()}`}</span>}
+                        {cv && vs.length > 1 && <span className="iw-sub">{versionLine(cv, vs.length)}</span>}
+                        {up.map((x) => (
+                          <UpcomingNote key={x.n} v={x} text={changesText(x.n, cv.body, x.body, cur)} />
+                        ))}
                       </td>
                       <td className="iw-acts">
                         <MoreMenu
                           id={`cset-tm-${u.id}`}
                           label={`More for ${u.name}`}
                           items={[
-                            t ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add University terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) },
-                            ...(t?.earlier.length ? [{ id: 'versions', label: `Versions (${t.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'terms', id: u.id }) }] : []),
+                            rec ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add University terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) },
+                            ...(rec?.earlier.length ? [{ id: 'versions', label: `Versions (${rec.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'terms', id: u.id }) }] : []),
                           ]}
                         />
                       </td>
@@ -472,7 +494,12 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                 </tr>
               </thead>
               <tbody>
-                {grRows.map((g) => {
+                {grRows.map((rec) => {
+                  // QA r3 (B3): the version in force today; one still to start under it
+                  const vs = versionsOf<GroupTerms>(groupTermsOf(rec), rec.earlier);
+                  const cv = versionNow(vs, today) ?? vs[0];
+                  const g = { ...rec, ...cv.body };
+                  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
                   const home = ctxUnis().find((u) => u.id === g.members[0])?.country;
                   const cur = home ? CURRENCY[home] : '';
                   return (
@@ -484,7 +511,12 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
                         {g.members.map(uniName).join(', ')}
                         {ctxUnis().filter((u) => u.ip === g.ip).length > g.members.length && <span className="iw-sub">{`${g.members.length} of ${ctxUnis().filter((u) => u.ip === g.ip).length}`}</span>}
                       </td>
-                      <td>{g.bands.length ? bandsText(g.bands) : <span className="cmuted">—</span>}</td>
+                      <td>
+                        {g.bands.length ? bandsText(g.bands, '%', cur) : <span className="cmuted">—</span>}
+                        {up.map((x) => (
+                          <UpcomingNote key={x.n} v={x} detail={x.body.bands.length ? bandsText(x.body.bands, '%', cur) : 'no tier'} />
+                        ))}
+                      </td>
                       <td>
                         {g.countedPer}
                         {g.tierPerCountry && <span className="iw-sub">Per student nationality</span>}
@@ -619,7 +651,7 @@ export function Setup({ me, say, start, openRp, apps, students, only }: { me: st
 
   const add: Record<SetupTab, [string, () => void, 'plus' | 'edit']> = {
     rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
-    agreements: ['Add Agreement', () => setAgForm({ id: null }), 'plus'],
+    agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
     notices: ['Add Notice', () => setNtForm({ id: null }), 'plus'],
     terms: ['Add University terms', () => setTmForm({ uni: null }), 'plus'],
     groups: ['Add IP terms', () => setGrForm({ id: null }), 'plus'],
@@ -814,3 +846,12 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
     </Sheet>
   );
 }
+
+/** "Version 2 of 3, in force since 1 Jan 2026": a list row's version in force today (QA r3, B3). */
+const versionLine = (v: Version<unknown>, total: number) => `Version ${v.n} of ${total}, ${v.from ? `in force since ${dayText(v.from)}` : 'in force from the start'}`;
+/** An agreement's or IP terms' body, without the record's keys and stamps. */
+const agTermsOf = (a: { id: string; name: string; status: unknown; created: unknown; updated: unknown; earlier: unknown } & AgreementTerms): AgreementTerms => {
+  const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
+  return body;
+};
+const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });

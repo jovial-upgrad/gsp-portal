@@ -25,10 +25,10 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
     ok(over <= 1, `${width}px: nothing wider than the page (${over}px)`);
     if (SHOT) await p.screenshot({ path: `${SHOT}-tab-${width}.png` });
     if (width === 1440) {
-      // Change terms: no back-dating
+      // Edit (QA r3, S10: the same word as the other editors): no back-dating
       const row = p.locator('main tbody tr', { hasText: 'South Asia Study Alliance' }).first();
       await row.locator('button').last().click(); await wait(300);
-      await p.getByRole('menuitem', { name: /Change terms/ }).click(); await wait(800);
+      await p.getByRole('menuitem', { name: /^Edit$/ }).click(); await wait(800);
       ok(await p.locator('#cmp-share').inputValue() === '10', 'the form opens on the terms in force');
       await p.fill('#cmp-from', '2020-01-01'); await p.getByRole('button', { name: /^Save( version)?$/ }).last().click(); await wait(400);
       ok(/aren’t back-dated|From today or later/.test(await p.locator('.sheet').innerText()), 'a change can’t be back-dated');

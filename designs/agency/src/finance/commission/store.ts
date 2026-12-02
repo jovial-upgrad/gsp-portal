@@ -17,9 +17,10 @@ import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, COMM_RULES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
+import { COMM_LEVELS, COMM_RULES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementTerms, type Stamp, type TermsBody, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
+import { sameBody } from './words';
 
 /* ---------- the store ---------- */
 
@@ -282,28 +283,57 @@ const log = (area: LogArea, by: string, text: string, more: Partial<Log> = {}): 
 const stamp = (by: string) => ({ by, at: Date.now() });
 const withLog = (s: CommState, ...l: Log[]): CommState => ({ ...s, logs: [...l, ...s.logs] });
 
+/**
+ * QA r3 (B2): the versions after an edit from `from`. A version that starts on `from`, today or later, is replaced
+ * rather than kept (a mistake saved today is put right today); when the new terms are the same as the version before
+ * it, the replaced one is withdrawn and the one before runs on. Otherwise the current terms become an earlier version
+ * until `from`. Versions that have already run are never rewritten.
+ */
+type Earlier<B> = B & { until: string; saved?: Stamp };
+function nextEarlier<B extends object>(earlier: Earlier<B>[], latest: string, was: B, wasSaved: Stamp, next: object, from: string, withdraw?: boolean): { earlier: Earlier<B>[]; kind: 'new' | 'replaced' | 'withdrawn'; prev?: Earlier<B> } {
+  const sorted = [...earlier].sort((a, b) => a.until.localeCompare(b.until));
+  if (latest && from === latest && latest >= todayIso()) {
+    const prev = sorted[sorted.length - 1];
+    if (prev && (withdraw ?? sameBody(prev, next))) return { earlier: sorted.slice(0, -1), kind: 'withdrawn', prev };
+    return { earlier: sorted, kind: 'replaced' };
+  }
+  return { earlier: [...sorted, { ...was, until: from, saved: wasSaved }], kind: 'new' };
+}
+const latestOf = (earlier: { until: string }[] | undefined) => [...(earlier ?? [])].map((x) => x.until).sort().pop() ?? '';
+const versionWords = (kind: 'new' | 'replaced' | 'withdrawn', n: number, from: string) =>
+  kind === 'replaced' ? `, replacing version ${n} from ${from}` : kind === 'withdrawn' ? `; version ${n} withdrawn, version ${n - 1} runs on` : `, effective from ${from}`;
+/** An agreement's terms as one version: every field an edit can change (QA r3, B1: Restore copies them all). */
+const agBody = (x: Agreement): AgreementTerms => {
+  const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = x;
+  return body;
+};
+
 /** `from`: the edit's Effective from date (Q41): enrolments whose intake starts before it keep the terms before. */
-export function saveAgreement(a: Omit<Agreement, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso()) {
+/** `withdraw`: the editor found these are the version before's terms (QA r3, B2): the same-day version is withdrawn. */
+export function saveAgreement(a: Omit<Agreement, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
   setComm((s) => {
     const was = s.agreements.find((x) => x.id === a.id);
-    const today = from;
-    const next: Agreement = was
-      ? { ...was, ...a, updated: stamp(by), earlier: [...was.earlier, { shareType: was.shareType, share: was.share, bands: was.bands, countedPer: was.countedPer, retro: was.retro, addl: was.addl, bonuses: was.bonuses, payDays: was.payDays, claimMonths: was.claimMonths, details: was.details, doc: was.doc, until: today, saved: was.updated }] }
-      : { ...a, created: stamp(by), updated: stamp(by), earlier: [] };
-    return withLog({ ...s, agreements: was ? s.agreements.map((x) => (x.id === a.id ? next : x)) : [...s.agreements, next] }, log('agreements', by, `${by} saved agreement ${a.name}: ${shareText(a)}${was ? `, effective from ${from}` : ''}`));
+    if (!was) return withLog({ ...s, agreements: [...s.agreements, { ...a, created: stamp(by), updated: stamp(by), earlier: [] }] }, log('agreements', by, `${by} saved agreement ${a.name}: ${shareText(a)}`));
+    const { id: _i, name: _n, status: _s, ...nextBody } = a;
+    const v = nextEarlier<AgreementTerms>(was.earlier, latestOf(was.earlier), agBody(was), was.updated, nextBody, from, withdraw);
+    const next: Agreement = { ...was, ...a, updated: stamp(by), earlier: v.earlier };
+    return withLog({ ...s, agreements: s.agreements.map((x) => (x.id === a.id ? next : x)) }, log('agreements', by, `${by} saved agreement ${a.name}: ${shareText(a)}${versionWords(v.kind, was.earlier.length + 1, from)}`));
   });
 }
 /**
  * Jovial, 2 Dec: an MP's terms, saved from a day: a change keeps the earlier version until that day (no back-dating:
  * the From of a change is today or later). An MP agreement never ends.
  */
-export function saveMpTerms(t: Omit<MpTerms, 'id' | 'created' | 'updated' | 'earlier'>, by: string) {
+export function saveMpTerms(t: Omit<MpTerms, 'id' | 'created' | 'updated' | 'earlier'>, by: string, withdraw?: boolean) {
   setComm((s) => {
     const list = s.mpTerms ?? [];
     const was = list.find((x) => x.mp === t.mp);
     const body = (x: MpTerms) => ({ model: x.model, share: x.share, addl: x.addl, fromRp: x.fromRp, currency: x.currency, gst: x.gst, payDays: x.payDays, from: x.from });
-    const next: MpTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body(was), until: t.from, saved: was.updated }] } : { ...t, id: id('mpt'), earlier: [], created: stamp(by), updated: stamp(by) };
-    return withLog({ ...s, mpTerms: was ? list.map((x) => (x.mp === t.mp ? next : x)) : [...list, next] }, log('mps', by, `${by} saved ${mpName(t.mp)}’s master partner terms: ${t.model}, ${t.share}% from ${t.from}`));
+    if (!was) return withLog({ ...s, mpTerms: [...list, { ...t, id: id('mpt'), earlier: [], created: stamp(by), updated: stamp(by) }] }, log('mps', by, `${by} saved ${mpName(t.mp)}’s master partner terms: ${t.model}, ${t.share}% from ${t.from}`));
+    // QA r3 (B2): terms that start on the same day, today or later, are replaced; back to the version before, they're withdrawn
+    const v = nextEarlier(was.earlier, was.from, body(was), was.updated, body(t as MpTerms), t.from, withdraw);
+    const next: MpTerms = { ...was, ...t, from: v.kind === 'withdrawn' ? v.prev!.from : t.from, updated: stamp(by), earlier: v.earlier };
+    return withLog({ ...s, mpTerms: list.map((x) => (x.mp === t.mp ? next : x)) }, log('mps', by, `${by} saved ${mpName(t.mp)}’s master partner terms: ${t.model}, ${t.share}%${versionWords(v.kind, was.earlier.length + 1, t.from)}`));
   });
 }
 export const newAgreementId = () => id('ag');
@@ -377,19 +407,32 @@ export function endNotice(ntId: string, by: string) {
 }
 
 /** `from`: the edit's Effective from date (Q41). */
-function withTerms(s: CommState, t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from: string): CommState {
+function withTerms(s: CommState, t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from: string, withdraw?: boolean): CommState {
   const was = s.terms.find((x) => x.uni === t.uni);
-  const { created: _c, updated: _u, earlier: _e, uni: _x, ...body } = was ?? ({} as UniTerms);
-  const next: UniTerms = was ? { ...was, ...t, updated: stamp(by), earlier: [...was.earlier, { ...body, until: from, saved: was.updated }] } : { ...t, created: stamp(by), updated: stamp(by), earlier: [] };
-  return { ...s, terms: was ? s.terms.map((x) => (x.uni === t.uni ? next : x)) : [...s.terms, next] };
+  if (!was) return { ...s, terms: [...s.terms, { ...t, created: stamp(by), updated: stamp(by), earlier: [] }] };
+  const { created: _c, updated: _u, earlier: _e, uni: _x, ...body } = was;
+  const { uni: _y, ...nextBody } = t;
+  const v = nextEarlier<TermsBody>(was.earlier, latestOf(was.earlier), body, was.updated, nextBody, from, withdraw);
+  // QA r3 (B1): a version is the whole body; nothing of the version it replaces is carried over
+  const next: UniTerms = { ...t, created: was.created, updated: stamp(by), earlier: v.earlier };
+  return { ...s, terms: s.terms.map((x) => (x.uni === t.uni ? next : x)) };
+}
+/** How saving terms from `from` changes a university's versions: a new one, one replaced, or one withdrawn (QA r3, B2). */
+export function termsSaveKind(uni: string, from: string, body: object, withdraw?: boolean): 'new' | 'replaced' | 'withdrawn' {
+  const was = state.terms.find((x) => x.uni === uni);
+  if (!was) return 'new';
+  const { uni: _y, ...b } = body as { uni?: string };
+  return nextEarlier<object>(was.earlier, latestOf(was.earlier), {}, was.updated, b, from, withdraw).kind;
 }
 /** `from`: the edit's Effective from date (Q41). The log says how many lines it moved (D15). */
-export function saveTerms(t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso()) {
+export function saveTerms(t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
   const fx = termsEffect(t, from, by);
   setComm((s) => {
     const was = s.terms.some((x) => x.uni === t.uni);
     const moved = fx.repriced + fx.adjusted ? `; ${fx.repriced} line${fx.repriced === 1 ? '' : 's'} re-priced, ${fx.adjusted} adjustment line${fx.adjusted === 1 ? '' : 's'}` : '';
-    return withLog(withTerms(s, t, by, from), log('terms', by, `${by} saved terms for ${uniName(t.uni)}: ${ratesText(t, uniCurrency(t.uni))}${was ? `, effective from ${from}` : ''}${moved}`, { uni: t.uni }));
+    const rec = s.terms.find((x) => x.uni === t.uni);
+    const kind = rec ? termsSaveKind(t.uni, from, t, withdraw) : 'new';
+    return withLog(withTerms(s, t, by, from, withdraw), log('terms', by, `${by} saved terms for ${uniName(t.uni)}: ${ratesText(t, uniCurrency(t.uni))}${was && rec ? versionWords(kind, rec.earlier.length + 1, from) : ''}${moved}`, { uni: t.uni }));
   });
 }
 /**
@@ -428,13 +471,14 @@ export const newGroupId = () => id('grp');
  * `from` (Jovial, 2 Dec, A11): an edit of IP terms is a new version from that day; enrolments whose intake starts
  * before it keep the version before, as University terms do.
  */
-export function saveGroup(g: Omit<UniGroup, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso()) {
+export function saveGroup(g: Omit<UniGroup, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
   setComm((s) => {
     const was = (s.groups ?? []).find((x) => x.id === g.id);
     const body = (x: UniGroup): GroupTerms => ({ members: x.members, bands: x.bands, countedPer: x.countedPer, yearStart: x.yearStart, tierRetro: x.tierRetro, tierPerCountry: x.tierPerCountry, tierLevels: x.tierLevels, bandBonuses: x.bandBonuses, bonus: x.bonus, notes: x.notes });
-    const next: UniGroup = was ? { ...was, ...g, updated: stamp(by), earlier: [...(was.earlier ?? []), { ...body(was), until: from, saved: was.updated }] } : { ...g, created: stamp(by), updated: stamp(by), earlier: [] };
-    const groups = was ? s.groups.map((x) => (x.id === g.id ? next : x)) : [...(s.groups ?? []), next];
-    return withLog({ ...s, groups }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}${was ? `, effective from ${from}` : ''}`));
+    if (!was) return withLog({ ...s, groups: [...(s.groups ?? []), { ...g, created: stamp(by), updated: stamp(by), earlier: [] }] }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}`));
+    const v = nextEarlier<GroupTerms>(was.earlier ?? [], latestOf(was.earlier), body(was), was.updated, body(g as UniGroup), from, withdraw);
+    const next: UniGroup = { ...was, ...g, updated: stamp(by), earlier: v.earlier };
+    return withLog({ ...s, groups: s.groups.map((x) => (x.id === g.id ? next : x)) }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}${versionWords(v.kind, (was.earlier?.length ?? 0) + 1, from)}`));
   });
 }
 export function deleteGroup(gid: string, by: string) {

@@ -139,6 +139,7 @@ export function BandsEditor({ id, bands, onChange, unit = 'Share (%)', invalid, 
           </div>
         );
       })}
+      {kinds && bands.some((b) => b.amt != null) && <p className="cform__hint cbands__note">An amount is paid once for each student in the band, in place of the rate.</p>}
       <button
         type="button"
         className="btn btn--secondary btn--sm iadd"

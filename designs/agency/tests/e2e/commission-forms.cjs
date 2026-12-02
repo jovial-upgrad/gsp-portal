@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const FORMS = [
   ['RP records', 'Add RP record', ['The RP and its agreement']],
-  ['Agreements', 'Add Agreement', ['The agreement', 'The RP’s share', 'Payment']],
+  ['Agreements', 'Add agreement', ['The agreement', 'The RP’s share', 'Payment']],
   ['Notices', 'Add Notice', ['The notice', 'Who it’s for', 'Which enrolments', 'What the RP gets']],
   // 2 Dec (A11): University and IP terms are one editor with a section map; optional sections fold until used
   ['University terms', 'Add University terms', ['University', 'What GSP earns', 'Exceptions', 'When GSP is paid', 'Volume tiers', 'Promotions', 'Additional commission', 'GSP’s bonus schemes', 'Notes']],

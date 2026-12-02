@@ -381,6 +381,7 @@
 .ced__vfield { min-width: 0; }
 .ced__confirm { display: grid; gap: var(--sp-6); }
 .ced__confirm ul { margin: 0 0 var(--sp-8); padding-left: var(--sp-20); display: grid; gap: var(--sp-4); }
+.ced__was { color: var(--text-3); }
 .ced__cl { margin: 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
 
 @container app (max-width: 900px) {
@@ -569,3 +570,15 @@
 .wl-line { color: var(--link); font-weight: var(--fw-medium); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; border-radius: 4px; transition: text-decoration-color var(--dur-2, 0.15s) ease; }
 .wl-line:hover { text-decoration-color: currentColor; }
 .wl-line:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* QA r3 (B2): saving on the day of a version that hasn't started yet replaces it */
+.ced__ver.is-replace { background: var(--you-bg); }
+.ced__ver.is-replace .ced__vbadge { background: var(--you); color: var(--on-primary); }
+/* QA r3 (B3): a version that starts after today: "From {date}", in the uni blue, never "In force" */
+.cver__now--up { background: var(--uni-bg); color: var(--uni); }
+.cver__item.is-upcoming .cver__dot { border-color: var(--uni-dot); border-style: dashed; }
+.cver__item.is-upcoming .cver__card { border-color: var(--uni-line); border-style: dashed; }
+.cup { display: inline-block; padding: 1px var(--sp-8); border-radius: var(--r-pill); background: var(--uni-bg); color: var(--uni); font-size: var(--t-micro); line-height: var(--lh-micro); font-weight: var(--fw-semi); white-space: nowrap; }
+.cup-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); margin-top: var(--sp-4); }
+/* QA r3 (S11, P8): a warning under a rule's field; the exception's selects get room for their values */
+.cfield-warn { color: var(--you); }
+.ced .crule__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
