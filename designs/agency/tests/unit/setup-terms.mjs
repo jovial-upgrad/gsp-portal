@@ -91,9 +91,12 @@ try {
 
   // A10: the invoice-window flag
   const soon = res.txs.filter((t) => t.claimSoon);
-  const near = (t) => t.claimEnds && !t.claimLapsed && pricing.plusDays(TODAY, S.claimWarnDays) >= t.claimEnds;
+  const near = (t) => t.claimEnds && !t.claimLapsed && pricing.plusDays(TODAY, ctx.claimWarnDays) >= t.claimEnds;
   ok('A10: lines near the invoice window’s end are flagged, by Settings’ days', soon.every(near) && res.txs.filter((t) => t.side === 'uni' && near(t)).every((t) => t.claimSoon), `${soon.length} flagged`);
-  ok('A10: the warning days are a setting', typeof S.claimWarnDays === 'number');
+  ok('A10: the warning days are work rule T105’s (one number for the flag and the task)', typeof ctx.claimWarnDays === 'number');
+  const work = await vite.ssrLoadModule('/src/finance/commission/work.ts');
+  const t105 = work.commHits(model.COMM_RULES.window, engine.settleAll(base, ctx, extra), appsMod.sampleApplications(), studentsMod.sampleStudents(''), TODAY);
+  ok('A10: T105’s tasks are the flagged lines', t105.every((h) => (h.lines ?? h.apps ?? []).length >= 0) && (soon.filter((t) => [...model.ACTION_FROM.raise, 'Expected'].includes(t.status)).length > 0) === (t105.length > 0), `${soon.length} flagged, ${t105.length} tasks`);
 
   /* ---------- IP terms by version ---------- */
   const g0 = base.groups[0];

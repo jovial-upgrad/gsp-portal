@@ -20,12 +20,13 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
   const search = async (q) => { await p.fill('#clines-q', q); await wait(500); };
   try {
     await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button', { timeout: 120000 }); await wait(1500);
-    await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1200);
+    // CM-019 (2 Dec, F44/F47): My work opens with Where everything is, and setup problems are tasks there
+    await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1200);
     const todo = await p.locator('main').innerText();
-    ok('CM-019', /Exceptions/.test(todo) && /Ready to invoice/.test(todo), 'To do has the Exceptions and Ready to invoice tiles');
+    ok('CM-019', /Where everything is/.test(todo) && /Ready to invoice/.test(todo), 'My work opens with Where everything is');
 
-    // CM-065–CM-069: Raise invoice
-    await p.locator('main .itile', { hasText: /Ready to invoice/ }).first().click(); await wait(800);
+    // CM-065–CM-069: Raise invoice (from My work's Ready to invoice stage)
+    await p.locator('main .cov .itile', { hasText: /Ready to invoice/ }).first().click(); await wait(800);
     const rows = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Ready to invoice$/ }) });
     const r1 = rows.first();
     const id1 = (await r1.locator('td').nth(1).locator('.iw-strong').innerText()).trim();

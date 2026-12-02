@@ -19,7 +19,7 @@ const ctxFor = async (b, role) => {
   {
     const { ctx, p, errs } = await ctxFor(b, 'gsp-finance');
     await p.evaluate(() => [...document.querySelectorAll('.pnav__item')].find((x) => x.textContent.trim() === 'My work').click()); await wait(900);
-    await p.locator('main button', { hasText: /My team/ }).first().click(); await wait(600);
+    await p.locator('main button', { hasText: /^All my queues/ }).first().click(); await wait(600);
     // every page of the team's tasks
     let body = await p.locator('main').innerText();
     for (let i = 0; i < 5; i++) {

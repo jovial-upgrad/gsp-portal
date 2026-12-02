@@ -15,8 +15,9 @@ import { agreementsOf, regionOf, sampleOps, type OpsRp } from '../../rpops/recor
 import { sampleMps } from '../../rpops/records/masters';
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
+import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
+import { COMM_LEVELS, COMM_RULES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -125,7 +126,9 @@ export const ctxMps = () => (mps ??= sampleMps().map((m) => ({ id: m.id, name: m
 export const mpName = (id: string) => ctxMps().find((m) => m.id === id)?.name ?? id;
 /** The RPs linked to a master partner (RP Ops' link on the RP: one MP at most). */
 export const rpsOfMp = (mp: string) => ctxRps().filter((r) => (r as { mp?: string }).mp === mp);
-export const ctxOf = (today = todayIso()): Ctx => ({ unis: ctxUnis(), rps: ctxRps(), course, today, mps: ctxMps() });
+/** T105's days (Admin › Work rules, "Invoice window closing"): lines that near are flagged claimSoon, one number for the flag and the task. */
+const claimWarnDays = () => sampleRules().find((r) => r.code === COMM_RULES.window)?.param?.n;
+export const ctxOf = (today = todayIso()): Ctx => ({ unis: ctxUnis(), rps: ctxRps(), course, today, mps: ctxMps(), claimWarnDays: claimWarnDays() });
 export const uniCurrency = (uni: string) => {
   const u = ctxUnis().find((x) => x.id === uni);
   return u ? CURRENCY[u.country] : '';

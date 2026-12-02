@@ -4,9 +4,12 @@
  * admin/data/mywork.ts): its title is the rule's task, its ID is shown under it, and a late task is simply Breached.
  * A queue no rule sends work to has no tasks. Times are working hours (9 a working day).
  */
-import { queueWork, type TaskLink } from '../../admin/data/mywork';
+import { liveWork, queueWork, type TaskLink } from '../../admin/data/mywork';
+import type { Application } from '../../data/applications';
+import type { Student } from '../../data/students';
+import type { CommState } from '../commission/model';
 export type { TaskLink };
-export type IwTask = { id: string; title: string; rule: string; rp: string; region: string; queue: string; assignee: string; waited: number; sla: number; canComplete: boolean; done?: boolean; note?: string; link?: TaskLink };
+export type IwTask = { id: string; title: string; rule: string; rp: string; region: string; queue: string; assignee: string; waited: number; sla: number; canComplete: boolean; done?: boolean; note?: string; link?: TaskLink; ruleName?: string; closes?: string };
 
 /**
  * The queues as GSP · Admin seeds them (9 Nov), and the tasks their task rules make from the seeded records. 17 Nov
@@ -47,4 +50,25 @@ export const dueDate = (left: number) => {
 };
 
 export const sampleIwTasks = (): IwTask[] =>
-  WORKS.flatMap((w) => w.tasks.map((t) => ({ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: w.queue, assignee: t.assignee, waited: t.waited, sla: t.sla, canComplete: t.canComplete, link: t.link })));
+  WORKS.flatMap((w) => w.tasks.map((t) => ({ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: w.queue, assignee: t.assignee, waited: t.waited, sla: t.sla, canComplete: t.canComplete, link: t.link, ruleName: t.ruleName, closes: t.closes })));
+
+/** 2 Dec: the tasks the rules make now in Finance's queues, from the page's own records (see liveWork). */
+export const liveIwTasks = (apps: Application[], students: Student[], comm: CommState): IwTask[] =>
+  liveWork(apps, students, comm).flatMap((t) => {
+    const w = WORKS.find((x) => x.id === t.queue);
+    return w ? [{ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: w.queue, assignee: t.assignee, waited: t.waited, sla: t.sla, canComplete: t.canComplete, link: t.link, ruleName: t.ruleName, closes: t.closes }] : [];
+  });
+
+/**
+ * What people did to tasks on this page (picked up, assigned, completed), kept while the prototype is open so it
+ * survives moving between pages: the rules make the tasks, people's choices sit on top.
+ */
+export type TaskEdit = { assignee?: string; done?: boolean; note?: string };
+let edits: Record<string, TaskEdit> = {};
+const subs = new Set<() => void>();
+export const taskEdits = () => edits;
+export const editTask = (ids: string[], e: TaskEdit) => {
+  edits = { ...edits, ...Object.fromEntries(ids.map((id) => [id, { ...edits[id], ...e }])) };
+  subs.forEach((f) => f());
+};
+export const onTaskEdits = (f: () => void) => (subs.add(f), () => void subs.delete(f));

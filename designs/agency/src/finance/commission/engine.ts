@@ -29,7 +29,8 @@ export type CtxRp = { id: string; name: string; code: string; country: string; r
 export type CtxMp = { id: string; name: string; code?: string };
 /** A course as the engine reads it: no fee (the application holds the student's own). */
 export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string };
-export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[] };
+/** `claimWarnDays`: how near the end of an invoice window a line is flagged (claimSoon): work rule T105's days. */
+export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[]; claimWarnDays?: number };
 
 /* ---------- dates (yyyy-mm-dd, counted in UTC so time zones never move a day) ---------- */
 
@@ -1056,7 +1057,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         t.claimEnds = keepMonth(periodEnd(t), T.claimMonths);
         t.claimLapsed = today > t.claimEnds;
         // Jovial, 2 Dec (A10): flagged once the window closes within Settings' days
-        t.claimSoon = !t.claimLapsed && addDays(today, S.claimWarnDays ?? 30) >= t.claimEnds;
+        t.claimSoon = ctx.claimWarnDays != null && !t.claimLapsed && addDays(today, ctx.claimWarnDays) >= t.claimEnds;
       }
     });
 

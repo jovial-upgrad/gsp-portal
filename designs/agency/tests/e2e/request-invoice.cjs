@@ -20,9 +20,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   for (const width of [1440, 390]) {
     const { ctx, p, errs, nav } = await open('gsp-finance', width);
     await nav(width < 700 ? 'Lines' : 'Commission lines');
+    await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
     const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
-    ok(tabs.join('|') === 'To do|All lines|Tiers to unlock', `${width}px: Commission lines pages ${tabs.join('|')}`);
-    ok((await p.locator('main').innerText()).includes('Invoices to request'), `${width}px: To do has Invoices to request`);
+    // 2 Dec (F44): To do moved to My work
+    ok(tabs.join('|') === 'All lines|Tiers to unlock', `${width}px: Commission lines pages ${tabs.join('|')}`);
     await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(300);
     await p.locator('.clines__switch button', { hasText: /^RPs/ }).click(); await wait(300);
     const row = p.locator('main tbody tr', { hasText: 'Ready to request' }).first();
@@ -44,8 +45,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!(await p.locator('main').innerText()).includes('RPs and their next band'), `${width}px: no RPs and their next band (16 Nov)`);
     ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${width}px: nothing off the page`);
     // the RP's side: what it sees
-    await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.reload(); await wait(1500);
+    // the address may be an open line's link (#line/…), which opens Finance's Commission lines: go home as the RP
+    await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.goto(URL + '#home'); await p.reload(); await p.waitForSelector('button.pnav__item, .shell__side nav button', { timeout: 120000, state: 'attached' }); await wait(1500);
     await nav('Earnings');
+    await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
     await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click(); await wait(400);
     const st = await p.locator('main tbody').innerText();
     ok(!/Ready to request|Invoice requested|Waiting for university|\bExpected\b/.test(st), `${width}px: the RP never reads Finance's statuses`);

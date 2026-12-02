@@ -5,22 +5,22 @@ import { MoreMenu } from '../../components/MoreMenu';
 import { Sheet } from '../../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
-import { Filter, PageHead, Pager, RecordTabs, Tiles, downloadCsv, useAsk, usePaged } from '../../institution/records/parts';
+import { Filter, PageHead, Pager, RecordTabs, downloadCsv, useAsk, usePaged } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
-import { CommOverview, type LinesStart } from './Overview';
-import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, useCommNav, type SetupTab } from './parts';
-import { addDays, setOff, sumBy, totalsText, type Tx } from './engine';
+import type { LinesStart } from './Overview';
+import { HowWorked, InvoiceSheet, StatusPill, numOf, numText } from './parts';
+import { setOff, sumBy, totalsText, type Tx } from './engine';
 import { blankView, csvRows, filterLines, gstOf, mpOptions, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
-import { debitNote, uniInvoice, type InvoiceDoc } from './invoice';
+import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
-import { setLineStatus, followUniLine, recordClawback, acceptRpInvoice, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, recordRepayment, requestInvoice, rpName, sendDebitNote, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
-import { REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
+import { setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
+import { REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
 import { Unlocks } from './Unlocks';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
@@ -30,6 +30,7 @@ import { shortPayment } from './store';
 import type { BankAccount } from './model';
 import { AddLinesSheet, BulkWithdrawSheet, CreditSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCredit, withPrefix } from './credit';
 import { LineRecord } from './LineRecord';
+import { SendBack } from './Worklists';
 import '../../institution/work/work.css';
 
 type Who = { name: string; email: string; role: string; region: string };
@@ -114,16 +115,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const manualIdOf = (t: Tx) => (t.key.split('|')[2]?.startsWith('man:') ? t.key.split('|')[2].slice(4) : undefined);
   const [back, setBack] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
-  const [tile, setTile] = useState<TileKey | ''>('');
   // Jovial, 12 Nov: two tabs, To do (the tiles and worklists) and All lines (the table)
-  const [page0, setPage] = useState<'todo' | 'lines' | 'unlocks'>(() => (lineInHash() ? 'lines' : 'todo'));
+  const [page0, setPage] = useState<'lines' | 'unlocks'>('lines');
   const page = onlyApp ? 'lines' : page0;
-  const nav = useCommNav();
-  // 1 Dec: a My work task opens its lines (All lines, filtered) or To do's worklist
+  // 1 Dec: a My work task opens its lines (All lines, filtered)
   useEffect(() => {
     if (!start) return;
-    setTile('');
-    if (start.todo) return setPage('todo');
     setV({ ...blankView(start.side), who: start.who, statuses: start.statuses });
     setPage('lines');
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -167,7 +164,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
 
   const whoOptions = side === 'uni' ? [...new Set(res.txs.filter((t) => t.side === 'uni').map((t) => t.uni))] : [...new Set(res.txs.filter((t) => t.side === 'rp').map((t) => t.rp))];
   const regions = [...new Set(ctxRps().map((r) => r.region))].sort();
-  const toCheck = s.rpInvoices.filter((i) => i.state === 'To check');
 
   const exportCsv = () => {
     downloadCsv('commission-lines.csv', csvRows(shown, s));
@@ -221,32 +217,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   };
 
   // the worklist tiles (D1): each picks the side and the statuses it counts
-  // R105: lines past their claim window, still unclaimed; nothing closes, Finance adjusts the books (Xero)
-  const lapsed = (sd: Side) => res.txs.filter((t) => t.side === sd && t.claimLapsed).length;
-  /** Q118/Q125: recoveries with nothing to set them against for the Settings' days, by RP. */
-  const chaseDays = s.settings.recoveryChaseDays ?? 90;
-  const toChase = res.txs.filter((t) => t.side === 'rp' && t.status === TO_RECOVER && !!t.trigger && addDays(t.trigger, chaseDays) <= todayIso());
-  const chaseRps = [...new Set(toChase.map((t) => t.rp))];
-  const TILE: Record<TileKey, { side: Side; statuses: TxStatus[]; label: string; n: number; tone: 'you' | 'bad' | 'uni' | 'gsp'; lapsed?: boolean }> = {
-    ready: { side: 'uni', statuses: [READY_UNI], label: READY_UNI, n: res.txs.filter((t) => t.side === 'uni' && t.status === READY_UNI && t.amount >= 0).length, tone: 'you' },
-    overdue: { side: 'uni', statuses: [OVERDUE_UNI], label: OVERDUE_UNI, n: res.txs.filter((t) => t.side === 'uni' && t.status === OVERDUE_UNI).length, tone: 'bad' },
-    part: { side: 'uni', statuses: [PART_PAID], label: PART_PAID, n: res.txs.filter((t) => t.side === 'uni' && t.status === PART_PAID).length, tone: 'uni' },
-    request: { side: 'rp', statuses: [READY_RP], label: 'Invoices to request', n: res.txs.filter((t) => t.side === 'rp' && t.status === READY_RP).length, tone: 'you' },
-    check: { side: 'rp', statuses: [IN_REVIEW], label: 'Invoices to check', n: toCheck.length, tone: 'you' },
-    approved: { side: 'rp', statuses: [...TO_PAY], label: 'Approved to pay', n: res.txs.filter((t) => t.side === 'rp' && (TO_PAY as readonly string[]).includes(t.status)).length, tone: 'gsp' },
-    chase: { side: 'rp', statuses: [], label: 'Recoveries to chase', n: toChase.length, tone: 'bad' },
-    recover: { side: 'rp', statuses: [TO_RECOVER], label: TO_RECOVER, n: res.txs.filter((t) => t.side === 'rp' && t.status === TO_RECOVER).length, tone: 'you' },
-    lapsed: { side: lapsed('rp') || !lapsed('uni') ? 'rp' : 'uni', statuses: [], label: 'Past the claim window', n: lapsed('rp') + lapsed('uni'), tone: 'bad', lapsed: true },
-  };
-  const pickTile = (k: TileKey | '') => {
-    setTile(k);
-    if (!k) return setV((x) => blankView(x.side));
-    // a worklist on To do: go to it; anything else opens All lines, filtered
-    if (k === 'check' || k === 'chase') return void document.getElementById(k === 'check' ? 'clines-check' : 'clines-chase')?.scrollIntoView({ block: 'start' });
-    setV({ ...blankView(TILE[k].side), statuses: TILE[k].statuses, lapsed: TILE[k].lapsed });
-    setPage('lines');
-  };
-  const todoN = (Object.keys(TILE) as TileKey[]).reduce((n, k) => n + TILE[k].n, 0) + res.exceptions.length;
   // R106, R112: the RP's recoveries not yet asked for go with its next invoice request, by themselves
   const recoveriesOf = (rp: string) => res.txs.filter((t) => t.side === 'rp' && t.rp === rp && t.status === TO_RECOVER && !t.requested);
   const doRequest = () => {
@@ -283,7 +253,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setPaidOff(Object.fromEntries(off));
     setPaidOut([...sel, ...cands.filter((t) => off.has(t.id)).map((t) => ({ ...t, amount: -off.get(t.id)! }))]);
   };
-  const fixIn = (type: string): SetupTab | null => (EXCEPTIONS.find((x) => x.type === type)?.fix as SetupTab | undefined) ?? null;
 
   /** One line's actions: its ⋯ menu, and the same in its record (Finance, 1 Dec). */
   const menuOf = (t: Tx) => {
@@ -332,7 +301,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   return (
     <div className={onlyApp ? 'clines clines--app' : 'ipage clines'}>
       {!onlyApp && (
-      <PageHead title="Commission lines" lead="Every transaction GSP gets from universities and pays to RPs: Finance’s to-do.">
+      <PageHead title="Commission lines" lead="Every transaction GSP gets from universities and pays to RPs. The work on them is in My work.">
         <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setBulkOut(true)}>
           Students withdrew
         </Button>
@@ -350,9 +319,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         id="clines-page"
         label="Commission lines"
         tab={page}
-        setTab={(k) => (setPage(k), k === 'todo' && setTile(''))}
+        setTab={(k) => setPage(k)}
         tabs={[
-          { key: 'todo', label: 'To do', n: todoN },
           { key: 'lines', label: 'All lines', n: res.txs.length },
           // Jovial, 13 Nov: what the next enrolments unlock, per university, with its splits
           { key: 'unlocks', label: 'Tiers to unlock', n: res.unlocks.filter((u) => u.bands.some((b) => b.more > 0)).length },
@@ -360,214 +328,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       />
       )}
 
-      {page === 'todo' && (
-        <>
-      <CommOverview res={res} toCheck={toCheck.length} onOpen={(sd, st) => (setTile(''), setV({ ...blankView(sd), statuses: st }), setPage('lines'))} />
-      <Tiles label="To do" value={tile} onPick={pickTile} items={(Object.keys(TILE) as TileKey[]).map((k) => ({ key: k, n: TILE[k].n, label: TILE[k].label, tone: TILE[k].n ? TILE[k].tone : 'grey' }))} />
-
-
-      {res.exceptions.length > 0 && (
-        <section className="card irsec" aria-labelledby="clines-exc">
-          <div className="irsec__head">
-            <div className="irsec__t">
-              <h2 className="irsec__title" id="clines-exc">
-                Exceptions <span className="num cmuted">({res.exceptions.length})</span>
-              </h2>
-              <p className="irsec__note">Lines that can’t be priced safely. Held ones wait until it’s fixed; each is a task in My work, to work within 2 working days.</p>
-            </div>
-          </div>
-          <ul className="clines__inv">
-            {res.exceptions.map((x) => {
-              const tab = fixIn(x.type);
-              const l = res.byApp.get(x.app);
-              return (
-                <li key={`${x.app}-${x.type}`}>
-                  <Icon name="alert" size={18} />
-                  <span className="cinv__t">
-                    <span className="iw-strong">
-                      {x.type}
-                      {x.hold ? ' · held' : ''}
-                    </span>
-                    <span className="iw-sub">
-                      <span className="num">{x.app}</span>
-                      {l ? ` · ${l.student} · ${l.uniName}` : ''}: {x.text}
-                    </span>
-                  </span>
-                  <span className="cinv__acts">
-                    {tab && nav && (
-                      <Button variant="secondary" size="sm" onClick={() => nav.setup(tab, tab === 'terms' && l ? l.uni : undefined)}>
-                        Fix in Setup
-                      </Button>
-                    )}
-                    {onOpenApp && apps.some((a) => a.id === x.app) && (
-                      <Button variant="secondary" size="sm" onClick={() => onOpenApp(x.app)}>
-                        Open application
-                      </Button>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {toCheck.length > 0 && (
-        <section className="card irsec clines__check" aria-labelledby="clines-check">
-          <div className="irsec__head">
-            <div className="irsec__t">
-              <h2 className="irsec__title" id="clines-check">
-                Invoices to check <span className="num cmuted">({toCheck.length})</span>
-              </h2>
-              <p className="irsec__note">Invoices RPs uploaded for the lines GSP requested.</p>
-            </div>
-          </div>
-          {toCheck.length ? (
-            <ul className="clines__inv">
-              {toCheck.map((i) => {
-                const txs = i.txs.map((id) => res.byId.get(id)).filter((x): x is Tx => !!x);
-                return (
-                  <li key={i.id}>
-                    <Icon name="file" size={18} />
-                    <span className="cinv__t">
-                      <span className="iw-strong">{i.file.name}</span>
-                      <span className="iw-sub">
-                        {rpName(i.rp)} · {txs.map((t) => t.id).join(', ')} · {totalsText(sumBy(txs))} · sent {dayText(new Date(i.at).toISOString())}
-                      </span>
-                    </span>
-                    <span className="cinv__acts">
-                      <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} onClick={() => setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })}>
-                        Preview<span className="vh"> {i.file.name}</span>
-                      </Button>
-                      <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={() => downloadDoc({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })}>
-                        Download<span className="vh"> {i.file.name}</span>
-                      </Button>
-                      {/* Suman, 18 Nov: check the student's details on the application before accepting */}
-                      {onOpenApp &&
-                        [...new Set(txs.map((t) => t.app))]
-                          .filter((app) => apps.some((a) => a.id === app))
-                          .map((app) => (
-                            <Button key={app} variant="secondary" size="sm" iconLeft={<Icon name="external" size={16} />} onClick={() => onOpenApp(app)}>
-                              Open {app}
-                            </Button>
-                          ))}
-                      <Button variant="secondary" size="sm" onClick={() => setBack(i.id)}>
-                        Send back
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          ask(
-                            `Accept ${rpName(i.rp)}’s invoice ${i.file.name}?`,
-                            'Accept',
-                            <p>
-                              {txs.length} {txs.length === 1 ? 'line becomes' : 'lines become'} Approved, to pay within the agreement’s days. {rpName(i.rp)} is told (N20).
-                            </p>,
-                            () => (acceptRpInvoice(i.id, who.name), say(`${i.file.name} accepted: ${txs.length} ${txs.length === 1 ? 'line' : 'lines'} Approved.`)),
-                          )
-                        }
-                      >
-                        Accept
-                      </Button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="iempty">No invoices to check.</p>
-          )}
-        </section>
-      )}
-
-      {chaseRps.length > 0 && (
-        <section className="card irsec clines__check" aria-labelledby="clines-chase">
-          <div className="irsec__head">
-            <div className="irsec__t">
-              <h2 className="irsec__title" id="clines-chase">
-                Recoveries to chase <span className="num cmuted">({toChase.length})</span>
-              </h2>
-              <p className="irsec__note">An RP’s share of a university’s clawback with no payment from GSP to set it against for {chaseDays} days or more (Settings). Send the RP a debit note; record it when the RP pays back.</p>
-            </div>
-          </div>
-          <ul className="clines__inv">
-            {chaseRps.map((rp) => {
-              const txs = toChase.filter((t) => t.rp === rp);
-              const fresh = txs.filter((t) => !t.debitNote);
-              const left = sumBy(txs.map((t) => ({ ...t, amount: -t.amount - (t.recovered ?? 0) })));
-              const r = ctxRps().find((x) => x.id === rp);
-              return (
-                <li key={rp}>
-                  <Icon name="file" size={18} />
-                  <span className="cinv__t">
-                    <span className="iw-strong">{rpName(rp)}</span>
-                    <span className="iw-sub">
-                      {txs.map((t) => `${t.id}${t.debitNote ? ` (debit note ${t.debitNote})` : ''}`).join(', ')} · {totalsText(left)} to recover
-                    </span>
-                  </span>
-                  <span className="cinv__acts">
-                    {fresh.length > 0 && r && (
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          ask(
-                            `Send ${rpName(rp)} a debit note for ${fresh.length} ${fresh.length === 1 ? 'recovery' : 'recoveries'}?`,
-                            'Send debit note',
-                            <p>{totalsText(sumBy(fresh.map((t) => ({ ...t, amount: -t.amount - (t.recovered ?? 0) }))))} to pay back. {rpName(rp)} is told (N27) and can download it on Earnings.</p>,
-                            () => {
-                              const number = sendDebitNote(rp, fresh.map((t) => t.id), who.name);
-                              setInv(debitNote(s, r, number, fresh, todayIso()));
-                              say(`Debit note ${number} sent to ${rpName(rp)}.`);
-                            },
-                          )
-                        }
-                      >
-                        Send debit note<span className="vh"> to {rpName(rp)}</span>
-                      </Button>
-                    )}
-                    {txs
-                      .filter((t) => t.debitNote)
-                      .map((t) => (
-                        <Button
-                          key={t.id}
-                          variant="secondary"
-                          size="sm"
-                          onClick={() =>
-                            ask(
-                              `Record ${rpName(rp)} paying back ${t.id}?`,
-                              'Record repayment',
-                              <p>{money(-t.amount - (t.recovered ?? 0), t.currency)}, paid back today against debit note {t.debitNote}. The line becomes Recovered.</p>,
-                              () => (recordRepayment(rp, t.id, roundMoney(-t.amount - (t.recovered ?? 0), t.currency), todayIso(), who.name), say(`${t.id} recorded as paid back.`)),
-                            )
-                          }
-                        >
-                          Paid back {t.id}
-                        </Button>
-                      ))}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {todoN === 0 && (
-        <div className="snone">
-          <p className="snone__title">Nothing to do</p>
-          <p className="snone__text">No line needs Finance now. All lines has every line.</p>
-        </div>
-      )}
-        </>
-      )}
-
+      {/* Jovial with the commissions team, 2 Dec: To do moved to My work (its overview, worklists and tasks) */}
       {page === 'unlocks' && <Unlocks res={res} />}
 
       {page === 'lines' && (
         <>
       <div className="clines__switch" role="group" aria-label="Lines">
         {(['uni', 'rp'] as Side[]).map((k) => (
-          <button key={k} type="button" className="ichip" aria-pressed={side === k} onClick={() => (setTile(''), setV(blankView(k)))}>
+          <button key={k} type="button" className="ichip" aria-pressed={side === k} onClick={() => (setV(blankView(k)))}>
             {k === 'uni' ? 'Universities' : 'RPs'} <span className="num">{res.txs.filter((t) => t.side === k).length}</span>
           </button>
         ))}
@@ -1012,7 +780,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
 /** E33: a line not yet at its earned date (its trigger is still ahead). */
 const beforeEarned = (t: Tx) => t.status !== READY_UNI && (RAISE_FROM as readonly string[]).includes(t.status);
 const canPayEarly = (t: Tx) => t.side === 'uni' && !t.invoice && !t.forecast && t.amount > 0 && !t.adjusts && (PAY_EARLY_FROM as readonly string[]).includes(t.status);
-type TileKey = 'ready' | 'overdue' | 'part' | 'request' | 'check' | 'chase' | 'approved' | 'recover' | 'lapsed';
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
 function Foot({ onClose, label, onGo }: { onClose: () => void; label: string; onGo: () => void }) {
@@ -1439,60 +1206,6 @@ function OverrideSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => vo
 }
 
 /** Send back an RP's invoice, with why (free text, required): its lines show Sent back and the RP is told (N19). */
-function SendBack({ open, file, reasons, onClose, onSend }: { open: boolean; file: string; reasons: string[]; onClose: () => void; onSend: (reason: string) => void }) {
-  // Lav, 18 Nov: a reason from Settings; Other (or no list) asks for a few words
-  const [why, setWhy] = useState('');
-  const [reason, setReason] = useState('');
-  const [tried, setTried] = useState(false);
-  useEffect(() => {
-    setWhy('');
-    setReason('');
-    setTried(false);
-  }, [open]);
-  const other = !reasons.length || why === reasons[reasons.length - 1];
-  const text = other ? [why, reason.trim()].filter(Boolean).join(': ') : why;
-  const ok = !!why || !reasons.length ? (other ? !!reason.trim() : true) : false;
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      center
-      className="iform"
-      title={`Send back ${file}?`}
-      sub="Its lines show Sent back, and the RP is told why."
-      footer={
-        <Foot
-          onClose={onClose}
-          label="Send back"
-          onGo={() => {
-            setTried(true);
-            if (ok) onSend(text);
-          }}
-        />
-      }
-    >
-      {reasons.length > 0 && (
-        <Field id="cback-why" label="Why" required error={tried && !why ? 'Choose why it’s sent back.' : null}>
-          <SelectInput id="cback-why" value={why} placeholder="Choose" onChange={(e) => setWhy(e.target.value)}>
-            {reasons.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-      )}
-      {other && (
-        <Field id="cback-reason" label="In a few words" required error={tried && !reason.trim() ? 'Say why it’s sent back.' : null}>
-          <div className="control iform__area">
-            <textarea id="cback-reason" className="control__input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </div>
-        </Field>
-      )}
-    </Sheet>
-  );
-}
-
 /** A line's history: who did what to it, when. */
 function HistorySheet({ t, onClose }: { t: Tx | null; onClose: () => void }) {
   const s = useComm();

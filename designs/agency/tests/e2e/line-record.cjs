@@ -57,8 +57,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/Paid/.test(paidRow) && /77001/.test(paidRow), `${idR} is Paid on invoice …77001`);
     // 3. Credit note on an Overdue line: credited in full, no new invoice
     await search(p, '');
-    await p.locator('main [role=tab]', { hasText: /^To do/ }).first().click(); await wait(800);
-    await p.locator('main .itile', { hasText: /Overdue/ }).first().click(); await wait(800);
+    // 2 Dec (F44): the stages are on My work's Where everything is
+    await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1000); await p.locator('main .cov .itile', { hasText: /Overdue/ }).first().click(); await wait(800);
     const idO = await idOf(rowOf(p, 'Overdue').first());
     const app = ((await rowOf(p, 'Overdue').first().locator('td').nth(3).innerText()).match(/GSP-\d+/) || [])[0];
     await menu(p, idO, /^Record payment$/);

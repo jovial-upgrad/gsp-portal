@@ -77,7 +77,6 @@ export type Settings = {
   /** Jovial, 2 Dec (A12): the program levels that are pathway courses; every other level is direct entry. */
   pathwayLevels?: Level[];
   /** Jovial, 2 Dec (A10): days before a line's invoice window closes that it's flagged as closing soon. */
-  claimWarnDays?: number;
   feeGateFields: FeeGateField[];
   /** The day commissions went live on the portal (17 Nov: old commissions stay in the old portal): no task's clock starts before it. */
   liveFrom: string;
@@ -383,6 +382,8 @@ export type CountBand = { from: number; to: number | null; value: number; kind: 
 export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; retro: boolean; perCountry: boolean; cond: Cond };
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
+/** The work rules commission tasks come from (Admin › Work rules). */
+export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105' } as const;
 /** When GSP can invoice a study period (Jovial, 2 Dec, A7): the date it counts from, plus Invoice on's weeks. */
 export const INVOICE_ON = ['Census date', 'Course start', 'Enrolment confirmed', 'Fees paid'] as const;
 export type InvoiceOn = (typeof INVOICE_ON)[number];

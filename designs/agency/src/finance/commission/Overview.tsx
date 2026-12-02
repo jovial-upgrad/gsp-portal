@@ -7,7 +7,7 @@ import { ACTION_FROM, CHASE, TO_PAY, type Side } from './model';
 import { sumBy, totalsText, type Result, type Tx } from './engine';
 
 /** What a My work task opens on Commission lines: All lines filtered, or To do's worklists. */
-export type LinesStart = { side: Side; who: string[]; statuses: string[]; todo?: boolean; key: number };
+export type LinesStart = { side: Side; who: string[]; statuses: string[]; key: number };
 
 type Stage = { key: string; label: string; side: Side; statuses: readonly string[]; n?: number; tone: 'you' | 'bad' | 'uni' | 'gsp' };
 
