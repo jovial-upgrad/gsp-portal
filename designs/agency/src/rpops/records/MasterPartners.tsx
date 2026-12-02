@@ -14,7 +14,7 @@ import { dateText, dateTimeText, nowIso, todayIso, type LogLine, type RpStatus }
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
 import { BDMS, bdmFor, stampOf, type FileMeta, type OpsRp } from './data';
-import { MP_STATUSES, nextCode, regionsOf, type MasterPartner, type MpStatus } from './masters';
+import { MP_STATUSES, mpInvite, nextCode, regionsOf, type MasterPartner, type MpStatus, type MpUser } from './masters';
 import { Confirm } from './Confirm';
 import { Pick } from './Pick';
 import { Places } from './Places';
@@ -183,7 +183,7 @@ export function MasterPartners({
         onClose={() => setAdding(false)}
         onSave={(v) => {
           const at = nowIso();
-          const m: MasterPartner = { ...v, id: `mp-${Date.now()}`, code: nextCode(mps), status: 'Active', share: 80, shareFrom: todayIso(), docs: [], created: { by: me, at }, last: { by: me, at }, log: [] };
+          const m: MasterPartner = { ...v, id: `mp-${Date.now()}`, code: nextCode(mps), status: 'Active', share: 80, shareFrom: todayIso(), docs: [], users: [], created: { by: me, at }, last: { by: me, at }, log: [] };
           setMps((l) => [m, ...l]);
           setAdding(false);
           say(`${m.name} added as ${m.code}.`);
@@ -194,10 +194,11 @@ export function MasterPartners({
   );
 }
 
-type Tab = 'overview' | 'rps' | 'documents' | 'commission' | 'log';
-type Pop = { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'upload' } | { kind: 'remove-doc'; d: MasterPartner['docs'][number] } | { kind: 'terms' } | { kind: 'status' } | { kind: 'preview'; name: string; file: string };
-const PART: Record<string, string> = { details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status' };
-const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle'> = { details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle' };
+type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'log';
+type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'upload' } | { kind: 'remove-doc'; d: MasterPartner['docs'][number] } | { kind: 'terms' } | { kind: 'status' } | { kind: 'preview'; name: string; file: string };
+const PART: Record<string, string> = { details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
+const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user'> = { details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
+const USER_TONE: Record<MpUser['status'], Tone> = { Invited: 'gsp', Active: 'ok' };
 
 /** A Master Partner, as RP Ops keeps it. */
 function MpPage({
@@ -225,7 +226,7 @@ function MpPage({
   me: string;
   update: (fn: (m: MasterPartner) => MasterPartner) => void;
 }) {
-  const tabs: Tab[] = ['overview', 'rps', 'documents', 'commission', 'log'];
+  const tabs: Tab[] = ['overview', 'rps', 'users', 'documents', 'commission', 'log'];
   const [tab, setTab] = useState<Tab>(tabs.includes(start as Tab) ? (start as Tab) : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   // GSP · Global Ops (6 Nov): no Documents or Commission
@@ -233,6 +234,7 @@ function MpPage({
   const noCommission = useHides('mp.commission');
   // GSP · Finance (6 Nov): commission terms to change when the rest of the page is view only
   const commissionEdit = useShows('mp.commission.edit');
+  const addUsers = useShows('mp.users.add');
   const viewOnly = useViewOnly();
   const close = () => setPop(null);
   const mine = rps.filter((r) => r.mp === m.id);
@@ -273,6 +275,7 @@ function MpPage({
         tabs={[
           { key: 'overview', label: 'Overview' },
           { key: 'rps', label: 'RPs', n: mine.length },
+          { key: 'users', label: 'Users', n: m.users.length },
           ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Documents', n: m.docs.length }]),
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
           { key: 'log', label: 'Logs', n: m.log.length + 1 },
@@ -367,6 +370,84 @@ function MpPage({
                               Unlink<span className="vh"> {r.name}</span>
                             </button>
                           </EditOnly>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        )}
+
+
+        {/* Jovial, 2 Dec: a Master Partner's login. One type of user; the GSP team (RP Ops, GSP · Admin) adds them here */}
+        {tab === 'users' && (
+          <Section
+            title="Users"
+            id="omp-users"
+            action={
+              addUsers && (
+                <EditOnly>
+                  <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} disabled={m.status !== 'Active'} onClick={() => setPop({ kind: 'add-user' })}>
+                    Add user
+                  </Button>
+                </EditOnly>
+              )
+            }
+          >
+            <p className="muted ops-empty">Each user signs in to {m.name}’s Master Partner portal: its RPs and its commission. The GSP team adds every user.</p>
+            {m.users.length === 0 ? (
+              <p className="muted ops-empty">No users yet: add the first one to give {m.name} a login.</p>
+            ) : (
+              <div className="stab-wrap">
+                <table className="itab ops-tab">
+                  <thead>
+                    <tr>
+                      <th scope="col">User</th>
+                      <th scope="col">Phone</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Added</th>
+                      <th scope="col">
+                        <span className="vh">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.users.map((u) => (
+                      <tr key={u.id}>
+                        <td>
+                          <span className="ops-strong">{u.name}</span>
+                          <span className="irow__sub">{u.email}</span>
+                        </td>
+                        <td className="num">{u.phone}</td>
+                        <td>
+                          <Pill tone={USER_TONE[u.status]}>{u.status}</Pill>
+                        </td>
+                        <td>
+                          <span className="num">{dateText(u.added.at.slice(0, 10))}</span>
+                          <span className="irow__sub">{u.added.by}</span>
+                        </td>
+                        <td className="ops-end">
+                          <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'invite', u })}>
+                            View invite<span className="vh"> to {u.name}</span>
+                          </button>
+                          {u.status === 'Invited' && addUsers && (
+                            <EditOnly>
+                              {' · '}
+                              <button
+                                type="button"
+                                className="btn btn--link"
+                                onClick={() => {
+                                  const at = nowIso();
+                                  change('users', `Sent the invite to ${u.name} again`, (x) => ({ ...x, users: x.users.map((y) => (y.id === u.id ? { ...y, sent: at } : y)) }));
+                                  say(`Invite sent to ${u.email} again.`);
+                                }}
+                              >
+                                Send again<span className="vh"> to {u.name}</span>
+                              </button>
+                            </EditOnly>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -482,6 +563,30 @@ function MpPage({
           close();
         }}
       />
+      <UserSheet
+        open={pop?.kind === 'add-user'}
+        m={m}
+        taken={mps.flatMap((x) => x.users.map((u) => u.email.toLowerCase()))}
+        onClose={close}
+        onSave={(v) => {
+          const at = nowIso();
+          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invited', added: { by: me, at }, sent: at };
+          change('users', `Added user ${u.name} (${u.email}); invite sent`, (x) => ({ ...x, users: [...x.users, u] }));
+          say(`${u.name} added. The invite went to ${u.email}.`);
+          close();
+        }}
+      />
+      <Sheet open={pop?.kind === 'invite'} onClose={close} center className="iform" title="The invite" footer={<Foot onClose={close}>{null}</Foot>}>
+        {pop?.kind === 'invite' && (() => {
+          const e = mpInvite(m, pop.u, pop.u.added.by, m.users.some((x) => x.name === pop.u.added.by));
+          return (
+            <div className="ops-invite">
+              <Facts items={[['To', e.to], ['Subject', e.subject], ['Sent', <span key="s" className="num">{dateTimeText(pop.u.sent)}</span>]]} />
+              <p className="ops-invite__body">{e.body}</p>
+            </div>
+          );
+        })()}
+      </Sheet>
       <LinkSheet
         open={pop?.kind === 'link'}
         m={m}
@@ -831,6 +936,60 @@ function TermsSheet({ open, m, onClose, onSave }: { open: boolean; m: MasterPart
         </Field>
         <Field id="mp-from" label="From" required error={tried ? err.from : null}>
           <TextInput id="mp-from" type="date" value={from} invalid={tried && !!err.from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Add a Master Partner user (Jovial, 2 Dec): name, email, phone; they get an invite to set a password. */
+export function UserSheet({ open, m, taken, onClose, onSave }: { open: boolean; m: Pick<MasterPartner, 'name' | 'countries'>; taken: string[]; onClose: () => void; onSave: (v: { name: string; email: string; phone: string }) => void }) {
+  const first = countryByName(m.countries[0] ?? '')?.dial ?? '';
+  const [v, setV] = useState({ name: '', email: '', dial: first, number: '' });
+  const [tried, setTried] = useState(false);
+  const [seen, setSeen] = useState(open);
+  if (open !== seen) {
+    setSeen(open);
+    if (open) (setV({ name: '', email: '', dial: first, number: '' }), setTried(false));
+  }
+  const set = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p }));
+  const digits = v.number.replace(/\D/g, '');
+  const err = {
+    name: !v.name.trim() ? 'Enter the user’s name.' : null,
+    email: !v.email.trim() ? 'Enter the user’s email.' : !EMAIL.test(v.email.trim()) ? 'Enter an email like name@example.com.' : taken.includes(v.email.trim().toLowerCase()) ? 'This email already has a Master Partner login.' : null,
+    phone: !digits ? 'Enter the user’s phone number.' : digits.length < 6 ? 'Enter the whole number.' : null,
+  };
+  const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const save = () => {
+    setTried(true);
+    if (Object.values(err).some(Boolean)) return;
+    onSave({ name: v.name.trim(), email: v.email.trim(), phone: `${v.dial} ${v.number.trim()}` });
+  };
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      center
+      className="iform"
+      title={`Add a user to ${m.name}`}
+      footer={
+        <Foot onClose={onClose}>
+          <EditOnly>
+            <Button onClick={save}>Add and send invite</Button>
+          </EditOnly>
+        </Foot>
+      }
+    >
+      <p className="muted">They get an email to set a password and sign in to {m.name}’s portal.</p>
+      <div className="ops-form">
+        <Field id="mpu-name" label="Name" required error={show('name')}>
+          <TextInput id="mpu-name" value={v.name} invalid={!!show('name')} onChange={(e) => set({ name: e.target.value })} />
+        </Field>
+        <Field id="mpu-email" label="Email" required error={show('email')}>
+          <TextInput id="mpu-email" type="email" value={v.email} invalid={!!show('email')} onChange={(e) => set({ email: e.target.value })} />
+        </Field>
+        <Field id="mpu-phone" label="Phone" required error={show('phone')}>
+          <PhoneInput id="mpu-phone" dial={v.dial} number={v.number} invalid={!!show('phone')} onDial={(dial) => set({ dial })} onNumber={(number) => set({ number })} />
         </Field>
       </div>
     </Sheet>

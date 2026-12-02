@@ -10,6 +10,7 @@ import { Portal } from './screens/portal/Portal';
 import { Portal as GspPortal } from './gsp/portal/Portal';
 import { Portal as InstitutionPortal } from './institution/portal/Portal';
 import { Portal as FinancePortal } from './finance/portal/Portal';
+import { Portal as MasterPartnerPortal } from './masterpartner/portal/Portal';
 import { Portal as GlobalOpsPortal } from './globalops/portal/Portal';
 import { Portal as RecruitmentPortal } from './recruitment/portal/Portal';
 import { Portal as InstOpsPortal } from './instops/portal/Portal';
@@ -241,7 +242,7 @@ export default function App() {
   // Sign in and becoming a partner share one scene that stays mounted and looks the same: the photo, its statement
   // and the panel stay in place and only the panel's content changes; only going in or out of the portal fades the whole page.
   const isPublic = route === 'auth' || route === 'signup';
-  const RolePortal = role === 'gsp-team' ? GspPortal : role === 'institution-partner' ? InstitutionPortal : role === 'gsp-view' ? ViewOnlyPortal : role === 'gsp-finance' ? FinancePortal : role === 'gsp-globalops' ? GlobalOpsPortal : role === 'gsp-recruitment' ? RecruitmentPortal : role === 'gsp-instops' ? InstOpsPortal : role === 'gsp-admin' ? AdminPortal : role === 'rp-ops' ? RpOpsPortal : role === 'rp-branch' ? BranchPortal : role === 'rp-counsellor' ? CounsellorPortal : Portal;
+  const RolePortal = role === 'gsp-team' ? GspPortal : role === 'institution-partner' ? InstitutionPortal : role === 'gsp-view' ? ViewOnlyPortal : role === 'gsp-finance' ? FinancePortal : role === 'master-partner' ? MasterPartnerPortal : role === 'gsp-globalops' ? GlobalOpsPortal : role === 'gsp-recruitment' ? RecruitmentPortal : role === 'gsp-instops' ? InstOpsPortal : role === 'gsp-admin' ? AdminPortal : role === 'rp-ops' ? RpOpsPortal : role === 'rp-branch' ? BranchPortal : role === 'rp-counsellor' ? CounsellorPortal : Portal;
   // the Institution Team and GSP Admin sign in with a GSP email, each in its own scene
   const team = role === 'institution-partner' || role === 'gsp-admin' || role === 'rp-ops' || role === 'gsp-view' || role === 'gsp-finance' || role === 'gsp-globalops' || role === 'gsp-recruitment' || role === 'gsp-instops';
   const TeamGate = role === 'gsp-admin' ? AdminSignIn : role === 'rp-ops' ? RpOpsSignIn : TeamSignIn;

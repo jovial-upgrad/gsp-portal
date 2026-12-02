@@ -1,0 +1,301 @@
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AppShell } from '../../shell/AppShell';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import { GlassRim } from '../../components/GlassRim';
+import { AccountMenu } from '../../components/AccountMenu';
+import { Icon } from '../../components/Icon';
+import { Button } from '../../components/Button';
+import type { Account } from '../../screens/signin/model';
+import type { SignupState } from '../../screens/signup/model';
+import { sampleOps, type OpsRp } from '../../rpops/records/data';
+import { mpInvite, mpOfUser, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
+import { UserSheet } from '../../rpops/records/MasterPartners';
+import { Sheet } from '../../components/Sheet';
+import { Toast } from '../../institution/records/parts';
+import { dateTimeText, nowIso } from '../../institution/data/records';
+import { dateText } from '../../institution/data/records';
+import { Facts, Pill, Section as Block, type Tone } from '../../institution/records/parts';
+import { useComm } from '../../finance/commission/store';
+import { MpEarnings } from '../../finance/commission/MpEarnings';
+import { NAV, type NavItem, type Section } from './model';
+import '../../rpops/records/rpops.css';
+import '../../institution/institution.css';
+import '../../screens/portal/portal.css';
+
+const ease = [0.2, 0.8, 0.2, 1] as const;
+const lensSpring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.9 } as const;
+const RP_TONE: Record<string, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
+
+/** Other roles' review states can name pages the Master Partner doesn't have: they open Home. */
+export type PortalStart = { key: string; section: string };
+
+/**
+ * The Master Partner's portal (Jovial, 2 Dec): signed in as a user on a Master Partner's record (the first active one
+ * in the sample). It sees only its own linked RPs and its own commission; it can't change its record or add users.
+ */
+export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: SignupState | null; set?: (fn: (s: SignupState) => SignupState) => void; scrollTop: () => void; onSignOut: () => void; start?: PortalStart }) {
+  const reduce = useReducedMotion();
+  const [mps, setMps] = useState<MasterPartner[]>(sampleMps);
+  const [pop, setPop] = useState<{ kind: 'add' } | { kind: 'invite'; u: MpUser } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
+  const say = (text: string) => setMsg({ text, key: Date.now() });
+  const [rps] = useState<OpsRp[]>(sampleOps);
+  // the signed-in user: the first active user on a record (kept by id once found)
+  const [who] = useState(() => mpOfUser(sampleMps())?.user.email);
+  const me = useMemo(() => mpOfUser(mps, who), [mps, who]);
+  const keys = NAV.map((n) => n.key) as string[];
+  const [section, setSection] = useState<Section>(start && keys.includes(start.section) ? (start.section as Section) : 'home');
+  const comm = useComm();
+  const go = (k: Section) => {
+    setSection(k);
+    scrollTop();
+  };
+  if (!me) return <p className="ipage">No Master Partner has a user yet: the GSP team adds one on the Master Partner’s Users tab.</p>;
+  const { mp, user } = me;
+  const mine = rps.filter((r) => r.mp === mp.id);
+  const enrolled = (id: string) => comm.enrolments.filter((e) => e.rp === id && !e.estimate).length;
+  const total = mine.reduce((n, r) => n + enrolled(r.id), 0);
+  const org = `${mp.name} · Master Partner`;
+  const initials = user.name.split(' ').map((p) => p[0]).slice(0, 2).join('');
+
+  const item = (n: NavItem) => {
+    const active = section === n.key;
+    return (
+      <li key={n.key}>
+        <button type="button" className={`pnav__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => go(n.key)}>
+          {active && <motion.span layoutId="pnav-lens" className="pnav__lens" transition={reduce ? { duration: 0 } : lensSpring} />}
+          <Icon name={n.icon} size={20} />
+          <span className="pnav__label">{n.label}</span>
+        </button>
+      </li>
+    );
+  };
+  const sidebar = (
+    <nav aria-label="Main">
+      <ul className="pnav">{NAV.map(item)}</ul>
+    </nav>
+  );
+  const tabbar = (
+    <nav className="tabbar glass" aria-label="Main">
+      <GlassRim />
+      <ul className="tabbar__list">
+        {NAV.map((n) => {
+          const active = section === n.key;
+          return (
+            <li key={n.key}>
+              <button type="button" className={`tab ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => go(n.key)}>
+                {active && <motion.span layoutId="tab-lens" className="tab__lens" transition={reduce ? { duration: 0 } : lensSpring} />}
+                <span className="tab__icon">
+                  <Icon name={n.icon} size={22} />
+                </span>
+                <span className="tab__label">{n.short}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+
+  const rpTable = (
+    <div className="stab-wrap">
+      <table className="itab ops-tab mp-rps">
+        <thead>
+          <tr>
+            <th scope="col">RP</th>
+            <th scope="col">Status</th>
+            <th scope="col">Linked on</th>
+            <th scope="col" className="num">
+              Enrolments
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {mine.map((r) => (
+            <tr key={r.id}>
+              <td>
+                <span className="ops-strong">{r.name}</span>
+                <span className="irow__sub">
+                  {r.code} · {r.city}, {r.country}
+                </span>
+              </td>
+              <td>
+                <Pill tone={RP_TONE[r.status] ?? 'grey'}>{r.status}</Pill>
+              </td>
+              <td className="num">{r.mpSince ? dateText(r.mpSince) : '—'}</td>
+              <td className="num">{enrolled(r.id)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const content =
+    section === 'home' ? (
+      <div className="ipage mp-home">
+        <header className="stu__head">
+          <div className="stu__titles">
+            <h1 className="page__title">Hello, {user.name.split(' ')[0]}</h1>
+            <p className="stu__lead">{mp.name}: your RPs and your commission.</p>
+          </div>
+        </header>
+        <div className="atiles itiles" role="group" aria-label="At a glance">
+          <button type="button" className="atile itile itile--ok" onClick={() => go('rps')}>
+            <span className="atile__n num">{mine.length}</span>
+            <span className="atile__label">Recruitment partners</span>
+          </button>
+          <button type="button" className="atile itile itile--gsp" onClick={() => go('rps')}>
+            <span className="atile__n num">{total}</span>
+            <span className="atile__label">Enrolments</span>
+          </button>
+        </div>
+        <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Earnings</Button>}>
+          <p className="muted ops-empty">What GSP pays {mp.name} on its RPs’ enrolments: expected, ready to invoice and paid.</p>
+        </Block>
+      </div>
+    ) : section === 'rps' ? (
+      <div className="ipage">
+        <header className="stu__head">
+          <div className="stu__titles">
+            <h1 className="page__title">Recruitment partners</h1>
+            <p className="stu__lead">The RPs linked to {mp.name}. GSP links and unlinks them.</p>
+          </div>
+        </header>
+        {mine.length ? rpTable : <p className="muted ops-empty">No RPs are linked to {mp.name} yet.</p>}
+      </div>
+    ) : section === 'users' ? (
+      <div className="ipage">
+        <header className="stu__head">
+          <div className="stu__titles">
+            <h1 className="page__title">Users</h1>
+            <p className="stu__lead">Everyone who signs in to {mp.name}’s portal. Each gets an email to set a password.</p>
+          </div>
+          <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setPop({ kind: 'add' })}>
+            Add user
+          </Button>
+        </header>
+        <div className="stab-wrap">
+          <table className="itab ops-tab">
+            <thead>
+              <tr>
+                <th scope="col">User</th>
+                <th scope="col">Phone</th>
+                <th scope="col">Status</th>
+                <th scope="col">Added</th>
+                <th scope="col">
+                  <span className="vh">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {mp.users.map((u) => (
+                <tr key={u.id}>
+                  <td>
+                    <span className="ops-strong">{u.name}</span>
+                    <span className="irow__sub">{u.email}</span>
+                  </td>
+                  <td className="num">{u.phone}</td>
+                  <td>
+                    <Pill tone={u.status === 'Active' ? 'ok' : 'gsp'}>{u.status}</Pill>
+                  </td>
+                  <td>
+                    <span className="num">{dateText(u.added.at.slice(0, 10))}</span>
+                    <span className="irow__sub">{u.added.by}</span>
+                  </td>
+                  <td className="ops-end">
+                    <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'invite', u })}>
+                      View invite<span className="vh"> to {u.name}</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ) : section === 'earnings' ? (
+      <div className="ipage">
+        <MpEarnings mp={mp.id} />
+      </div>
+    ) : (
+      <div className="ipage">
+        <header className="stu__head">
+          <div className="stu__titles">
+            <h1 className="page__title">Profile</h1>
+            <p className="stu__lead">To change these, ask your BDM at GSP ({mp.recruitment}). Your users are on Users.</p>
+          </div>
+        </header>
+        <Block title="Business details" id="mp-prof-details">
+          <Facts
+            items={[
+              ['Name', mp.name],
+              ['Code', <span key="c" className="num">{mp.code}</span>],
+              ['Country', mp.countries.join(', ')],
+              ['State or province', mp.states.join(', ') || '—'],
+              ['City', mp.cities.join(', ') || '—'],
+              ['Contact', `${mp.contact.name} · ${mp.contact.email}`],
+              ['Commissions email', mp.cemail],
+              ['BDM', mp.recruitment],
+              ['Sales region', regionsOf(mp).join(', ')],
+            ]}
+          />
+        </Block>
+        <p>
+          <Button variant="secondary" onClick={onSignOut}>
+            Sign out
+          </Button>
+        </p>
+      </div>
+    );
+
+  return (
+    <AppShell
+      brand={['GSP', 'Master Partner']}
+      sidebar={sidebar}
+      footer={<AccountMenu name={user.name} org={org} email={user.email} onSignOut={onSignOut} />}
+      tools={<ThemeToggle />}
+      topEnd={
+        <div className="topend">
+          <ThemeToggle />
+          <button type="button" className={`topend__me ${section === 'profile' ? 'is-active' : ''}`} aria-label={`Account: ${user.name}, ${org}`} aria-current={section === 'profile' ? 'page' : undefined} onClick={() => go('profile')}>
+            {initials}
+          </button>
+        </div>
+      }
+      tabbar={tabbar}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={section} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }} transition={{ duration: 0.22, ease }}>
+          {content}
+        </motion.div>
+      </AnimatePresence>
+      <UserSheet
+        open={pop?.kind === 'add'}
+        m={mp}
+        taken={mps.flatMap((x) => x.users.map((u) => u.email.toLowerCase()))}
+        onClose={() => setPop(null)}
+        onSave={(v) => {
+          const at = nowIso();
+          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invited', added: { by: user.name, at }, sent: at };
+          setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, users: [...x.users, u], last: { by: user.name, at }, log: [...x.log, { id: `mpl-${Date.now()}`, at, by: user.name, part: 'users', what: `Added user ${u.name} (${u.email}); invite sent` }] } : x)));
+          say(`${u.name} added. The invite went to ${u.email}.`);
+          setPop(null);
+        }}
+      />
+      <Sheet open={pop?.kind === 'invite'} onClose={() => setPop(null)} center className="iform" title="The invite">
+        {pop?.kind === 'invite' && (() => {
+          const e = mpInvite(mp, pop.u, pop.u.added.by, mp.users.some((x) => x.name === pop.u.added.by));
+          return (
+            <div className="ops-invite">
+              <Facts items={[['To', e.to], ['Subject', e.subject], ['Sent', <span key="s" className="num">{dateTimeText(pop.u.sent)}</span>]]} />
+              <p className="ops-invite__body">{e.body}</p>
+            </div>
+          );
+        })()}
+      </Sheet>
+      <Toast msg={msg} />
+    </AppShell>
+  );
+}

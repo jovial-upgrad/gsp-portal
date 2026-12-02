@@ -1,7 +1,9 @@
 /**
  * Master Partners (Nesil, 4 Nov, in RP Ops): aggregators that bring several RPs under them. GSP pays the Master
- * Partner for its RPs' applications, on its own commission terms. RP Ops onboards one in person, outside the portal:
- * there's no Master Partner portal and no Master Partner users. An RP links to at most one Master Partner;
+ * Partner for its RPs' applications, on its own commission terms. RP Ops onboards one in person, outside the portal.
+ * Jovial, 2 Dec: a Master Partner has a login. It gets one from its record and a user: one type of user only, and the
+ * first user is added by the GSP team (RP Ops or GSP · Admin) on the record's Users tab; after that its own users add more
+ * from their portal (Jovial, 2 Dec). An RP links to at most one Master Partner;
  * applications created after the link pay the Master Partner, and earlier ones stay as they were. 4 Nov (later): it can
  * cover several countries, states and cities (picked from lists), and has no notes.
  */
@@ -12,6 +14,9 @@ export type MpStatus = 'Active' | 'Inactive';
 export const MP_STATUSES: MpStatus[] = ['Active', 'Inactive'];
 /** A document RP Ops keeps for it: no checking, verification or agreement signing. */
 export type MpDoc = { id: string; name: string; file: FileMeta; by: string; at: number };
+/** Jovial, 2 Dec: one type of Master Partner user. Invited until they set a password and sign in. */
+export type MpUserStatus = 'Invited' | 'Active';
+export type MpUser = { id: string; name: string; email: string; phone: string; status: MpUserStatus; added: Stamp; /** When the invite went (again). */ sent: string };
 export type MasterPartner = {
   id: string;
   /** MP-…, set by the system. */
@@ -31,6 +36,8 @@ export type MasterPartner = {
   share: number;
   shareFrom: string;
   docs: MpDoc[];
+  /** Who can sign in to its portal (Jovial, 2 Dec). */
+  users: MpUser[];
   created: Stamp;
   last: Stamp;
   /** Every change after it was added, newest last. */
@@ -54,6 +61,7 @@ export function sampleMps(): MasterPartner[] {
       share: 80,
       shareFrom: '2026-10-21',
       docs: [],
+      users: [],
       created: { by: 'Garima Bhardwaj', at: '2026-10-21T10:00' },
       last: { by: 'Garima Bhardwaj', at: '2026-10-21T10:00' },
       log: [],
@@ -75,12 +83,14 @@ export function sampleMps(): MasterPartner[] {
         { id: 'mpd-1', name: 'Business registration certificate', file: { name: 'HPN-business-registration.pdf', size: 612_000 }, by: 'Garima Bhardwaj', at: Date.parse('2026-01-08T11:42:00') },
         { id: 'mpd-2', name: 'Master Partner agreement, signed in person', file: { name: 'HPN-master-partner-agreement-signed.pdf', size: 1_240_000 }, by: 'Garima Bhardwaj', at: Date.parse('2026-01-08T11:45:00') },
       ],
+      users: [{ id: 'mpu-1', name: 'Ramesh KC', email: 'ramesh@himalayapartners.com.np', phone: '+977 98460 55210', status: 'Active', added: { by: 'Garima Bhardwaj', at: '2026-01-10T15:10' }, sent: '2026-01-10T15:10' }],
       created: { by: 'Garima Bhardwaj', at: '2026-01-08T11:30' },
       last: { by: 'Garima Bhardwaj', at: '2026-01-10T15:05' },
       log: [
         { id: 'mpl-1', at: '2026-01-08T11:42', by: 'Garima Bhardwaj', part: 'documents', what: 'Uploaded Business registration certificate' },
         { id: 'mpl-2', at: '2026-01-08T11:45', by: 'Garima Bhardwaj', part: 'documents', what: 'Uploaded Master Partner agreement, signed in person' },
         { id: 'mpl-3', at: '2026-01-10T15:05', by: 'Garima Bhardwaj', part: 'rps', what: 'Linked Himalayan Study Centre (AG-1019)' },
+        { id: 'mpl-4', at: '2026-01-10T15:10', by: 'Garima Bhardwaj', part: 'users', what: 'Added user Ramesh KC (ramesh@himalayapartners.com.np); invite sent' },
       ],
     },
   ];
@@ -91,3 +101,15 @@ export const regionsOf = (m: Pick<MasterPartner, 'countries'>) => [...new Set(m.
 
 /** The next code: MP- and one more than the highest. */
 export const nextCode = (l: MasterPartner[]) => `MP-${Math.max(1000, ...l.map((m) => Number(m.code.slice(3)) || 0)) + 1}`;
+
+/** The invite a new Master Partner user gets (Jovial, 2 Dec): from the user and the record, nothing typed in. */
+export const mpInvite = (m: Pick<MasterPartner, 'name' | 'recruitment'>, u: Pick<MpUser, 'name' | 'email'>, from: string, ownTeam = false) => ({
+  to: u.email,
+  subject: `Your upGrad GSP login for ${m.name}`,
+  body: `Hi ${u.name.split(' ')[0]},\n\n${from} at ${ownTeam ? m.name : 'upGrad GSP'} has added you to ${m.name}'s Master Partner portal. Set your password with the link below to sign in, see your RPs and follow your commission.\n\nSet your password: (link, valid for 7 days)\n\nYour BDM at GSP is ${m.recruitment}.\n\nupGrad GSP`,
+});
+/** The Master Partner a portal user belongs to, and the user (the first active one signs in to the prototype). */
+export const mpOfUser = (l: MasterPartner[], email?: string) => {
+  const m = l.find((x) => x.users.some((u) => (email ? u.email === email : u.status === 'Active')));
+  return m ? { mp: m, user: m.users.find((u) => (email ? u.email === email : u.status === 'Active'))! } : null;
+};
