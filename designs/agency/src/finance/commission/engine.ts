@@ -155,6 +155,13 @@ export type Tx = {
   override?: Override;
   /** University → GSP: what came in for it so far, what was written off, and why it was paid short (Q44). */
   received?: number;
+  /**
+   * QA round 3 (B4): what came in including GST (the university pays the total), and what's still owed: before GST and
+   * including it. `owed` takes off what a credit note already took off the line (its differences that are less).
+   */
+  receivedGross?: number;
+  owed?: number;
+  owedGross?: number;
   /** A recovery: how much has been set off so far (Q123); the rest is still To recover. */
   recovered?: number;
   /** A recovery: GSP's debit note asking the RP to pay it back (Q118). */
@@ -400,11 +407,14 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   const shortWhy = new Map<string, string>();
   const fullyPaid = new Set<string>();
   const paidOn = new Map<string, string>();
+  // QA round 3 (B4): what came in including GST, where the receipt says (else it's worked out from the line's GST)
+  const grossIn = new Map<string, { net: number; gross?: number }[]>();
   [...state.receipts].sort((a, b) => a.at - b.at).forEach((r) =>
     r.txs.forEach((t) => {
       if (!paidOn.has(t)) paidOn.set(t, r.date);
       if (!r.paid || r.paid[t] == null) return void fullyPaid.add(t);
       received.set(t, (received.get(t) ?? 0) + r.paid[t]);
+      grossIn.set(t, [...(grossIn.get(t) ?? []), { net: r.paid[t], gross: r.gross?.[t] }]);
       if (r.short?.[t]) shortWhy.set(t, r.short[t]);
     }),
   );
@@ -746,15 +756,18 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (e.only && !over.get(id)) return lines;
       // compare like with like: the line as it would be rounded now against what was kept (no 0.01 ghosts)
       const o = over.get(id);
-      const target = o?.amount != null && !fr.final ? round2(o.amount, fr.currency) : d ? round2(d.amount, d.currency ?? cur) : 0;
+      // QA round 3: an amount Finance set with Change amount, Credit note, Edit amount or Correct amount stands once the
+      // line is paid too (else paying what's left of a credited line would put the credit back as a new line)
+      const held = o?.amount != null && (!fr.final || !!o.via);
+      const target = held ? round2(o!.amount!, fr.currency) : d ? round2(d.amount, d.currency ?? cur) : 0;
       const diff = round2(target - sum, d?.currency ?? fr.currency);
       if (Math.abs(diff) >= 0.01) {
         const k = `${key}~${n}`;
         const m = d ?? { type: fr.type, what: fr.what, rpWhat: fr.rpWhat, trigger: fr.trigger, period: fr.period, matches: fr.matches, notice: fr.notice, currency: fr.currency, credit: undefined };
-        const why = o?.amount != null && !fr.final ? `overridden by ${o.by}: ${o.reason}` : d ? `${money(round2(sum), fr.currency)} → ${money(round2(target), fr.currency)}` : `${money(round2(sum), fr.currency)} no longer earned`;
+        const why = held ? `overridden by ${o!.by}: ${o!.reason}` : d ? `${money(round2(sum), fr.currency)} → ${money(round2(target), fr.currency)}` : `${money(round2(sum), fr.currency)} no longer earned`;
         const trig = diff < 0 && d?.credit && d.credit > (m.trigger || '') ? d.credit : m.trigger;
         lines.push(
-          Object.assign(mk(k, idOf(k), { type: 'Adjustment', what: `Adjustment to ${id}: ${why}`, rpWhat: `Adjustment to ${id}`, amount: diff, trigger: trig, due: d?.due, period: m.period, year: d?.year, matches: d?.matches ?? m.matches, notice: m.notice, currency: m.currency ?? fr.currency, trace: [step('Adjustment', `${id} was ${money(round2(sum), fr.currency)} when it was ${fr.side === 'uni' ? 'invoiced' : 'requested'}; it’s now worked out at ${money(round2(target), fr.currency)}. The kept line doesn’t change: this line carries the ${money(diff, fr.currency)} difference${trig !== m.trigger ? `, counted from ${dayText(trig)}, the end of the counting period (Q68)` : ''}.`)] }), { adjusts: id }),
+          Object.assign(mk(k, idOf(k), { type: 'Adjustment', what: `Adjustment to ${id}: ${why}`, rpWhat: `Adjustment to ${id}`, amount: diff, trigger: trig, due: d?.due, period: m.period, year: d?.year, matches: d?.matches ?? m.matches, notice: m.notice, currency: m.currency ?? fr.currency, trace: [step('Adjustment', `${id} was ${money(round2(sum), fr.currency)} when it was ${fr.side === 'uni' ? 'invoiced' : 'requested'}; it’s now worked out at ${money(round2(target), fr.currency)}. The kept line doesn’t change: this line carries the ${money(diff, fr.currency)} difference${trig !== m.trigger ? `, counted from ${dayText(trig)}, the end of the counting period` : ''}.`)] }), { adjusts: id }),
         );
       }
       return lines;
@@ -909,7 +922,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (tierUp > 0) {
           const v = (baseFee * tierUp) / 100;
           const date = tier!.spec.retro && tier!.setDate && tier!.setDate > q.date ? tier!.setDate : q.date;
-          drafts.push({ invoiceFrom: invoiceFrom && date > invoiceFrom ? date : invoiceFrom, slot: `tb:${q.slot}`, type: 'Tier bonus', what: `${q.label}: tier bonus, band ${tier!.bi + 1} ${pct(tier!.pct)} less ${pct(rate!)} = ${pct(tierUp)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} tier bonus`, amount: v, trigger: date, period: q.k, year: q.y, credit, trace: [...steps.filter((x) => x.h !== 'Amount'), step('Tier bonus', `${tier!.spec.name} band ${tier!.bi + 1} is ${pct(tier!.pct)}; the course line is at ${pct(rate!)}, so this line is the difference: ${money(baseFee, cur)} × ${pct(tierUp)} = ${money(round2(v, cur), cur)}${date !== q.date ? `. Dated ${dayText(date)}, when band ${tier!.bi + 1} was reached` : ''}. The RP gets its share of it (Q70).`)] });
+          drafts.push({ invoiceFrom: invoiceFrom && date > invoiceFrom ? date : invoiceFrom, slot: `tb:${q.slot}`, type: 'Tier bonus', what: `${q.label}: tier bonus, band ${tier!.bi + 1} ${pct(tier!.pct)} less ${pct(rate!)} = ${pct(tierUp)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} tier bonus`, amount: v, trigger: date, period: q.k, year: q.y, credit, trace: [...steps.filter((x) => x.h !== 'Amount'), step('Tier bonus', `${tier!.spec.name} band ${tier!.bi + 1} is ${pct(tier!.pct)}; the course line is at ${pct(rate!)}, so this line is the difference: ${money(baseFee, cur)} × ${pct(tierUp)} = ${money(round2(v, cur), cur)}${date !== q.date ? `. Dated ${dayText(date)}, when band ${tier!.bi + 1} was reached` : ''}. The RP gets its share of it.`)] });
         }
         extraPromos.forEach(({ pr }) => {
           if (pr.amt != null && q.k > 1) return;
@@ -958,7 +971,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const rank = pool.findIndex((x) => x.app === e.app) + 1;
           if (!rank) return;
           const name = nm + B.name;
-          const line = (kind: typeof B.kind, value: number, why: string) => drafts.push({ slot: `${pre0}${B.id}`, type: 'Bonus', what: `Bonus: ${name}`, rpWhat: 'Bonus', amount: bonusAmount(kind, value, fyFee), trigger: firstDate, trace: [...head, step('Bonus scheme', why), step('Not shared', 'A university’s bonus is GSP’s own: no RP gets a share (G25).')] });
+          const line = (kind: typeof B.kind, value: number, why: string) => drafts.push({ slot: `${pre0}${B.id}`, type: 'Bonus', what: `Bonus: ${name}`, rpWhat: 'Bonus', amount: bonusAmount(kind, value, fyFee), trigger: firstDate, trace: [...head, step('Bonus scheme', why), step('Not shared', 'A university’s bonus is GSP’s own: no RP gets a share.')] });
           if (B.per === 'Per student') line(B.kind, B.value, `${B.name}: ${B.kind === '%' ? `${pct(B.value)} of the first-year fee` : money(B.value, cur)} per student.`);
           else if (B.per === 'At a number') {
             progress.push({ name, have: pool.length, need: B.threshold ?? 0 });
@@ -1060,6 +1073,36 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         t.claimSoon = ctx.claimWarnDays != null && !t.claimLapsed && addDays(today, ctx.claimWarnDays) >= t.claimEnds;
       }
     });
+    // QA round 3 (B4, B5): a line and the credit-note lines that take its amount down are one receivable. What's owed is
+    // the line less those, less what came in, and including GST what the university pays. A line credited down to
+    // nothing is Credited (it counts toward nothing, like a line reversed in full) and its credit-note lines with it; a
+    // line paid in full on what's left is Paid, and so are they.
+    const onCreditNote = (x: Tx) => x.amount < 0 && !!x.adjusts && !!x.invoice && !!state.invoices.find((i) => i.number === x.invoice)?.credit;
+    uniTxs.forEach((t) => {
+      const rate = t.gst && t.amount ? t.gst / t.amount : 0;
+      const grossOf = (n: number) => (Math.abs(n - t.amount) < 0.005 ? round2(t.amount + (t.gst ?? 0), t.currency) : round2(n * (1 + rate), t.currency));
+      const parts = grossIn.get(t.id) ?? [];
+      t.receivedGross = fullyPaid.has(t.id) ? grossOf(t.amount) : round2(parts.reduce((n, x) => n + (x.gross ?? x.net * (1 + rate)), 0), t.currency);
+      const cns = t.adjusts || t.reverses || t.credited || t.amount <= 0 ? [] : uniTxs.filter((x) => x.adjusts === t.id && onCreditNote(x));
+      const net = round2(t.amount + cns.reduce((n, x) => n + x.amount, 0), t.currency);
+      const settled = groupOf0('uni', t.status) === 'paid' || groupOf0('uni', t.status) === 'none';
+      t.owed = settled ? 0 : t.amount < 0 ? round2(t.amount - (t.received ?? 0), t.currency) : Math.max(0, round2(net - (t.received ?? 0), t.currency));
+      t.owedGross = settled ? 0 : t.amount < 0 ? grossOf(t.owed) : Math.max(0, round2(grossOf(net) - t.receivedGross, t.currency));
+      if (!cns.length || settled || statusSet.has(t.id)) return;
+      const cnNos = [...new Set(cns.map((x) => x.invoice!))].join(', ');
+      if (net <= 0.005 && !(t.received ?? 0)) {
+        t.status = 'Credited';
+        t.nopayWhy = `Credited in full on ${cnNos}: nothing is owed on it.`;
+        t.owed = 0;
+        t.owedGross = 0;
+        cns.forEach((x) => Object.assign(x, { status: 'Credited', nopayWhy: `Credits ${t.id} in full.`, owed: 0, owedGross: 0 }));
+      } else if ((t.received ?? 0) >= net - 0.005) {
+        t.status = 'Paid';
+        t.owed = 0;
+        t.owedGross = 0;
+        cns.forEach((x) => Object.assign(x, { status: 'Paid', owed: 0, owedGross: 0 }));
+      }
+    });
 
     // Jovial, 2 Dec: the RP's master partner, its terms when the student starts. "All through the MP": GSP pays only the
     // MP and the RP gets no lines from GSP, unless an RP line on this student was already earned (it never moves).
@@ -1071,7 +1114,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const rpView = rec?.view ?? state.settings.rpView;
     const ag = agreementOn(state, e.rp, startOf(e));
     const rpDone = new Set<string>();
-    let rpHold: string | undefined = rp?.status === 'Suspended' ? `${rp.name} is suspended: its commission is held until it’s reactivated (D23).` : undefined;
+    let rpHold: string | undefined = rp?.status === 'Suspended' ? `${rp.name} is suspended: its commission is held until it’s reactivated.` : undefined;
     if (viaMp) rpNote = `Commission is paid through ${mpNameOf(mpOn!.mp)}.`;
     else if (!ag || !rec) rpNote = `No commission record for ${rp?.name ?? e.rp} yet.`;
     else if ([...rec.moves.map((m) => m.from), rec.from].every((d) => d > startOf(e))) {
@@ -1127,7 +1170,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           share = share + s;
           reached = reached + s;
           from = nt0.name;
-          rpSteps.push(step('Notice', `${nt0.name} adds ${pct(s)} on top of the standard share: ${pct(share)} (no cap: C5).`));
+          rpSteps.push(step('Notice', `${nt0.name} adds ${pct(s)} on top of the standard share: ${pct(share)} (no cap).`));
         } else if (s > share) {
           rpSteps.push(step('Notice', `${nt0.name}: ${pct(s)} is higher than ${pct(share)}, so it applies.`));
           share = s;
@@ -1187,7 +1230,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // the RP's own bonuses: its agreement's and its notices', whether or not GSP meets a university's tier
       covering
         .filter((nt) => nt.benefit === 'Bonus per enrolment' || (nt.benefit === 'Share plus amount per enrolment' && nt === nt0))
-        .forEach((nt) => drafts.push({ slot: `nt:${nt.id}`, type: 'Bonus', what: `Notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment, ${nt.currency ? 'in the notice’s currency' : 'in the university’s currency (Q67)'}.`)] }));
+        .forEach((nt) => drafts.push({ slot: `nt:${nt.id}`, type: 'Bonus', what: `Notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment, ${nt.currency ? 'in the notice’s currency' : 'in the university’s currency'}.`)] }));
       // % of tuition (the sandbox's RP7): its own line; in a separate box it replaces the RP's share
       covering
         .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null)
@@ -1583,7 +1626,8 @@ export function rpStatus(o: { uni?: TxStatus; paid: boolean; hold: boolean; invo
   if (o.paid) return 'Paid';
   // an exception holds the RP's lines even when there's no university line yet (Rate missing, No terms)
   if (!o.uni && o.hold) return 'On hold';
-  if (o.uni === 'Not payable' || !o.uni) return 'Not payable';
+  // QA round 3 (B5): a university line credited down to nothing: the RP's share of it isn't owed either
+  if (o.uni === 'Not payable' || o.uni === 'Credited' || !o.uni) return 'Not payable';
   if (o.hold) return 'On hold';
   if (o.uni === 'Expected') return 'Expected';
   if (o.uni !== 'Paid' && o.uni !== 'Part paid') return 'Waiting for university';
@@ -1625,7 +1669,8 @@ export function setOff(lines: Pick<Tx, 'amount' | 'currency' | 'type'>[], recs: 
   return out;
 }
 /** Adds money by currency: "AUD 2,000 + GBP 300". */
-export const totalsText = (m: Record<string, number>) => (Object.keys(m).length ? Object.entries(m).map(([c, n]) => money(n, c)).join(' + ') : '—');
+/** Totals by currency, always in the same order (QA round 3, P7: it no longer changes with the filter). */
+export const totalsText = (m: Record<string, number>) => (Object.keys(m).length ? Object.entries(m).sort(([a], [b]) => a.localeCompare(b)).map(([c, n]) => money(n, c)).join(' + ') : '—');
 export const sumBy = (txs: Pick<Tx, 'amount' | 'currency'>[]) => txs.reduce<Record<string, number>>((m, t) => ((m[t.currency] = round2((m[t.currency] ?? 0) + t.amount, t.currency)), m), {});
 
 /** GSP's next invoice number to a university: GSP-{code}-{year}-{seq}, the sequence counting that university's invoices that year. */

@@ -17,7 +17,7 @@ import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, COMM_RULES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
+import { COMM_LEVELS, COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 
@@ -490,11 +490,11 @@ export function sendUniInvoice(number: string, by: string, again = false) {
  * A payment from a university, line by line (Q44): what came in for each line, and why where it's less than the line.
  * `amount` is the total, for the log.
  */
-export function recordPayment(uni: string, txs: string[], amount: number, cur: string, date: string, by: string, paid: Record<string, number> = {}, short: Record<string, string> = {}, bank?: { name: string; got: { amount: number; currency: string } }) {
+export function recordPayment(uni: string, txs: string[], amount: number, cur: string, date: string, by: string, paid: Record<string, number> = {}, short: Record<string, string> = {}, bank?: { name: string; got: { amount: number; currency: string } }, gross?: Record<string, number>) {
   const shortTxt = Object.keys(short).length ? `; paid short: ${Object.entries(short).map(([t, why]) => `${t} (${why})`).join(', ')}` : '';
   // R202: the bank account it landed in and what landed there, in that account's currency (the exchange difference stays in Xero)
   const bankTxt = bank ? ` into ${bank.name} (${money(bank.got.amount, bank.got.currency)} landed)` : '';
-  setComm((s) => withLog({ ...s, receipts: [...s.receipts, { id: id('rc'), uni, txs, amount, paid, short, date, by, at: Date.now(), ...(bank ? { bank: bank.name, got: bank.got } : {}) }] }, lineLog(by, `${by} recorded ${money(amount, cur)} received from ${uniName(uni)} on ${date}${bankTxt}${shortTxt}`, txs, { uni })));
+  setComm((s) => withLog({ ...s, receipts: [...s.receipts, { id: id('rc'), uni, txs, amount, paid, short, date, by, at: Date.now(), ...(bank ? { bank: bank.name, got: bank.got } : {}), ...(gross && Object.keys(gross).length ? { gross } : {}) }] }, lineLog(by, `${by} recorded ${money(amount, cur)} received from ${uniName(uni)} on ${date}${bankTxt}${shortTxt}`, txs, { uni })));
 }
 /**
  * R202 (Jovial and Suman, 27 Nov): Change amount posts only the difference. Each kept line takes an override at its new
@@ -502,12 +502,12 @@ export function recordPayment(uni: string, txs: string[], amount: number, cur: s
  * that are more go on one new invoice, its number typed by Finance; those that are less on a credit note per original
  * invoice, CN-{invoice}. Nothing is credited and invoiced again. `extra`: the portal's enrolments, so the new lines get IDs.
  */
-export function changeAmounts(items: { tx: string; invoice: string; uni: string; amount: number }[], reason: string, by: string, number: string | undefined, extra: Enrolment[] = []) {
+export function changeAmounts(items: { tx: string; invoice: string; uni: string; amount: number }[], reason: string, by: string, number: string | undefined, extra: Enrolment[] = [], via: 'Change amount' | 'Credit note' = 'Change amount') {
   const day = todayIso();
   const out = { invoice: '', credits: [] as string[], up: [] as string[], down: [] as string[] };
   setComm((s0) => {
     const at = Date.now();
-    let s = { ...s0, overrides: [...s0.overrides, ...items.map((x) => ({ id: id('ov'), tx: x.tx, amount: x.amount, due: null, hold: false, reason: `Change amount: ${reason}`, by, at }))] };
+    let s = { ...s0, overrides: [...s0.overrides, ...items.map((x) => ({ id: id('ov'), tx: x.tx, amount: x.amount, due: null, hold: false, reason: `${via}: ${reason}`, by, at, via }))] };
     s = settleAll(s, ctxOf(), extra);
     const res = compute(s, ctxOf(), extra);
     const adj = (tx: string) => res.txs.find((t) => t.side === 'uni' && t.adjusts === tx && !t.frozen && !t.invoice);
@@ -689,7 +689,7 @@ export function correctLine(tx: string, amount: number, reason: string, old: str
       {
         ...s,
         frozen: fr ? { ...s.frozen, [tx]: { ...fr, amount, base: amount } } : s.frozen,
-        overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Corrected: ${reason}`, by, at }],
+        overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Corrected: ${reason}`, by, at, via: 'Correct amount' as const }],
       },
       lineLog(by, `${by} corrected ${tx}, entered by hand: ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
     );
@@ -707,7 +707,7 @@ export function editInvoicedLine(tx: string, amount: number, reason: string, old
       {
         ...s,
         frozen: fr ? { ...s.frozen, [tx]: { ...fr, amount, base: amount } } : s.frozen,
-        overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Edited before export: ${reason}`, by, at }],
+        overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Edited before export: ${reason}`, by, at, via: 'Edit amount' as const }],
       },
       lineLog(by, `${by} edited ${tx} in place (not exported to Xero yet): ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
     );
@@ -721,11 +721,14 @@ export function pickTermsVersion(app: string, uni: string, until: string | null,
 }
 /** Finance, 1 Dec (Change status): a line's status set by hand, with why, logged; the line's other overrides are kept. */
 export function setLineStatus(tx: string, status: TxStatus, was: string, reason: string, by: string) {
+  // QA round 3 (S19): Invoiced, Paid and the other statuses a record gives come only from that record
+  if ([...RECORD_STATUSES.uni, ...RECORD_STATUSES.rp].includes(status)) return false;
   setComm((s) => {
     const last = [...s.overrides].filter((o) => o.tx === tx).sort((a, b) => b.at - a.at)[0];
     const o = { id: id('ov'), tx, amount: last?.amount ?? null, due: last?.due ?? null, hold: last?.hold ?? false, reason, by, at: Date.now(), status };
     return withLog({ ...s, overrides: [...s.overrides, o] }, lineLog(by, `${by} changed the status of ${tx}: ${was} → ${status}. ${reason}`, [tx]));
   });
+  return true;
 }
 export function overrideLine(tx: string, o: { amount: number | null; due: string | null; hold: boolean; reason: string }, old: string, now: string, by: string) {
   setComm((s) => withLog({ ...s, overrides: [...s.overrides, { id: id('ov'), tx, ...o, by, at: Date.now() }] }, lineLog(by, `${by} overrode ${tx}: ${old} → ${now}. ${o.reason}`, [tx])));

@@ -77,6 +77,22 @@ export function Sheet({
     };
   }, [open]);
 
+  // QA round 3 (S1): a sheet that stays open under another one (the line window) still closes with Esc once the one
+  // on top is gone and its button with it: when focus has fallen back to the page, Esc closes the topmost sheet
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      const wraps = layer ? [...layer.querySelectorAll('.sheet-wrap, [role=alertdialog]')] : [];
+      if (!panel.current || wraps[wraps.length - 1] !== panel.current.closest('.sheet-wrap')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [open, onClose, layer]);
+
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();

@@ -564,3 +564,44 @@
   .lw-foot__acts { flex: 1 1 auto; justify-content: flex-end; flex-wrap: nowrap; }
 }
 .lw-tag--warn { background: var(--you-bg); color: var(--you); }
+
+/* QA round 3 (S2): Commission lines fits 1440 with Status in view: one thing a column, two short lines at most a cell */
+.clines__tab td { padding-top: var(--sp-10, 10px); padding-bottom: var(--sp-10, 10px); vertical-align: top; }
+.clines__tab th, .clines__tab td { padding-left: var(--sp-8, 8px); padding-right: var(--sp-8, 8px); }
+.clines__tab th:first-child, .clines__tab td:first-child { padding-left: var(--sp-16, 16px); }
+.clines__tab th:last-child, .clines__tab td:last-child { padding-right: var(--sp-12, 12px); }
+.clines__tab .cl-1, .clines__tab .cl-2 { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clines__tab .cl-1.cl-flex { display: flex; align-items: center; gap: 6px; }
+.clines__tab .cl-sm { font-size: var(--t-caption); }
+.clines__tab .cl-2 { margin-top: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.clines__tab .cl-2 .btn--link { font-size: inherit; }
+.clines__tab td.ctab__num .cl-1, .clines__tab td.ctab__num .cl-2 { justify-content: flex-end; margin-left: auto; text-align: right; white-space: nowrap; }
+.clines__tab .clines__promo { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.clines__tab .clines__st { min-width: 120px; }
+.clines__tab .clines__st .cl-2 { max-width: 170px; }
+.clines__tab td.iw-acts { width: 1%; }
+.clines__tab .btn--link.iw-strong { padding: 0; min-height: 0; }
+@media (min-width: 1700px) { .clines__tab .cl-1, .clines__tab .cl-2 { max-width: 280px; } }
+/* the one-choice filters (Review) sit in the toolbar at the same height as the others */
+.ifilter--one .control { height: 44px; min-height: 44px; }
+.ifilter--one .control button[role=combobox] { height: 42px; min-height: 0; font-size: var(--t-label); }
+.lw-applink { padding: 0; min-height: 0; font-weight: inherit; }
+/* wide screens: fixed columns so the table always fits its card; each cell cuts to one line with its full text as a title */
+@media (min-width: 1100px) {
+  .clines__tab { table-layout: fixed; width: 100%; }
+  .clines .itab.clines__tab th.iw-tick { width: 44px; }
+  .clines .itab.clines__tab th.iw-acts { width: 48px; }
+  .clines__tab th.c-line { width: 12%; }
+  .clines__tab th.c-stu { width: 12%; }
+  .clines__tab th.c-uni { width: 15%; }
+  .clines__tab th.c-inv { width: 15%; }
+  .clines__tab th.c-due { width: 9%; }
+  .clines__tab th.c-amt { width: 11%; }
+  .clines__tab th.c-tot { width: 8%; }
+  .clines__tab th.c-st { width: 12%; }
+  .clines__tab .cl-1, .clines__tab .cl-2, .clines__tab .clines__st .cl-2 { max-width: 100%; }
+  .clines__tab td { overflow: hidden; }
+  .clines__tab td.num, .clines__tab td.ctab__num { padding-left: 6px; padding-right: 6px; }
+  .clines__tab .clines__st { min-width: 0; }
+}
+.clines__tab th.c-tot { white-space: normal; line-height: 1.2; }

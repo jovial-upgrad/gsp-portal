@@ -21,6 +21,7 @@ export function MoreMenu({
   icon = 'more',
   text,
   word,
+  size = 'sm',
   className = '',
 }: {
   id: string;
@@ -29,6 +30,8 @@ export function MoreMenu({
   icon?: IconName;
   text?: string;
   word?: string;
+  /** With `text`: the button's size, to match the buttons beside it (QA round 3, P2). */
+  size?: 'sm' | 'md';
   className?: string;
 }) {
   const reduce = useReducedMotion();
@@ -104,7 +107,7 @@ export function MoreMenu({
         ref={btn}
         type="button"
         id={id}
-        className={text ? `btn btn--secondary btn--sm mmore-text ${open ? 'is-open' : ''} ${className}` : `mmore ${word ? 'mmore--text' : ''} ${open ? 'is-open' : ''} ${className}`}
+        className={text ? `btn btn--secondary ${size === 'sm' ? 'btn--sm ' : ''}mmore-text ${open ? 'is-open' : ''} ${className}` : `mmore ${word ? 'mmore--text' : ''} ${open ? 'is-open' : ''} ${className}`}
         aria-label={text ? undefined : label}
         title={text ? undefined : label}
         aria-haspopup="menu"

@@ -20,7 +20,7 @@ import { lineHref } from './lineLink';
 import { workingOf, txDateOf } from './lines';
 import { spanText, termsVersionFor, termsVersions } from './words';
 import { rowLabel } from './pricing';
-import { CREDITED, QUICK, SIDES, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
+import { CREDITED, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
@@ -74,6 +74,7 @@ export function LineRecord({
   say,
   onClose,
   onOpenApp,
+  onPeekApp,
   actions,
 }: {
   id: string | null;
@@ -84,6 +85,8 @@ export function LineRecord({
   say?: (m: string) => void;
   onClose: () => void;
   onOpenApp?: (app: string) => void;
+  /** A line whose application is a commission record only: its record opens over the window. */
+  onPeekApp?: (app: string) => void;
   actions: (t: Tx) => MenuItem[];
 }) {
   const s = useComm();
@@ -134,7 +137,7 @@ export function LineRecord({
       footer={
         <div className="lw-foot">
           <div className="lw-foot__left">
-            <Button variant="secondary" size="sm" iconLeft={<Icon name={copied ? 'check' : 'copy'} size={16} />} onClick={copy} aria-label={copied ? 'Link copied' : `Copy the link to ${t.id}`}>
+            <Button variant="secondary" iconLeft={<Icon name={copied ? 'check' : 'copy'} size={18} />} onClick={copy} aria-label={copied ? 'Link copied' : `Copy the link to ${t.id}`}>
               {copied ? 'Link copied' : 'Copy link'}
             </Button>
             {review && (
@@ -144,22 +147,17 @@ export function LineRecord({
             )}
           </div>
           <div className="lw-foot__acts">
-            {onOpenApp && (
-              <Button variant="secondary" className="lw-wide-only" onClick={() => onOpenApp(t.app)}>
-                Open application
-              </Button>
-            )}
             {who && (
               <Button variant="secondary" onClick={verify}>
                 {review ? 'Back to To review' : 'Mark verified'}
               </Button>
             )}
-            <MoreMenu id={`crec-m-${t.id}`} label={`Actions for ${t.id}`} text="Actions" items={actions(t)} />
+            <MoreMenu id={`crec-m-${t.id}`} label={`Actions for ${t.id}`} text="Actions" size="md" items={actions(t)} />
           </div>
         </div>
       }
     >
-      <Hero t={t} s={s} />
+      <Hero t={t} s={s} openApp={onOpenApp ?? onPeekApp} />
       <div className="lw-tabs">
         <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.key === 'rp' && t.mp ? 'Master partner terms' : x.label, n: counts[x.key] || undefined }))} />
       </div>
@@ -177,17 +175,19 @@ export function LineRecord({
 }
 
 /** The top of the window: the amount as the biggest thing, its status and where it is on its way, then its key facts. */
-function Hero({ t, s }: { t: Tx; s: CommState }) {
+function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) => void }) {
   const steps = QUICK.map((q) => (t.side === 'uni' ? q.label : q.rpLabel));
   const here = QUICK.findIndex((q) => q.key === quickOf(t.side, t.status));
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const txDate = txDateOf(t, s);
   const facts: [string, ReactNode][] = [
-    ['Application', <><span className="num">{t.app}</span> <span className="lw-quiet">{t.student}</span></>],
+    // QA round 3 (S4): the application opens from here (it's no longer in Actions or the footer too)
+    ['Application', <>{openApp ? <button type="button" className="btn btn--link num lw-applink" onClick={() => openApp(t.app)}>{t.app}</button> : <span className="num">{t.app}</span>} <span className="lw-quiet">{t.student}</span></>],
     [t.side === 'uni' ? 'University' : t.mp ? 'Master partner' : 'RP', t.side === 'uni' ? t.uniName : <>{t.rpName}{t.viaRpName ? <span className="lw-quiet"> via {t.viaRpName}</span> : null}</>],
     ['Course', t.course || none],
     ['Earned on', t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="lw-quiet"> estimated</span> : null}</> : 'Not filled in yet'],
-    ['Due', t.reverses || inv?.credit ? none : t.due ? dayText(t.due) : 'Not filled in yet'],
+    // QA round 3 (S20): a university line is due only once it's invoiced
+    ['Due', t.reverses || inv?.credit || t.status === CREDITED ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
     [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : t.invoiceFrom ? <>Not invoiced<span className="lw-quiet">{`Can be invoiced from ${dayText(t.invoiceFrom)}`}</span></> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
     ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
   ];
@@ -202,6 +202,10 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
             </span>
           )}
           {t.base.amount !== t.amount && <span className="lw-quiet">Worked out {money(t.base.amount, t.currency)}, changed by hand</span>}
+          {/* QA round 3 (B4, B5): what's still owed, once something came in or a credit note took some off */}
+          {t.side === 'uni' && !!t.invoice && t.owedGross != null && t.owedGross > 0 && Math.abs(t.owedGross - (t.amount + (t.gst ?? 0))) > 0.005 && (
+            <span className="lw-quiet">Still owed {money(t.owedGross, t.currency)}{t.gst ? ' including GST' : ''}</span>
+          )}
         </div>
         <div className="lw-hero__status">
           <StatusPill s={t.status} />
@@ -241,7 +245,9 @@ function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
   const matched = t.matches ? res.byId.get(t.matches) : undefined;
   const follows = res.txs.filter((x) => x.matches === t.id);
   const adjs = res.txs.filter((x) => x.adjusts === t.id || x.reverses === t.id || x.claws === t.id);
-  const overrides = s.overrides.filter((o) => o.tx === t.id).sort((a, b) => b.at - a.at);
+  // Change amount and Credit note post their difference as its own line (in Linked lines), not as a change by hand
+  const overrides = s.overrides.filter((o) => o.tx === t.id && o.via !== 'Change amount' && o.via !== 'Credit note' && !/^(Change amount|Credit note):/.test(o.reason)).sort((a, b) => b.at - a.at);
+  const docOf = (x: Tx) => (x.invoice ? s.invoices.find((i) => i.number === x.invoice) : undefined);
   const receipts = s.receipts.filter((r) => r.txs.includes(t.id));
   const rpPays = s.rpPayments.filter((p) => p.txs.includes(t.id));
   const related = [...(matched ? [matched] : []), ...follows, ...adjs];
@@ -264,10 +270,11 @@ function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
           <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="num">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>
           {t.bill && <Row k="Bill">{t.bill}</Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
-          {!!t.received && <Row k="Received so far">{money(t.received, t.currency)}</Row>}
+          {!!t.received && <Row k="Received so far">{t.gst && t.receivedGross ? <>{money(t.receivedGross, t.currency)}<span className="lw-quiet"> including GST · {money(t.received, t.currency)} before GST</span></> : money(t.received, t.currency)}</Row>}
+          {t.side === 'uni' && !!t.invoice && t.owedGross != null && groupOf(t.side, t.status) === 'progress' && <Row k="Still owed">{money(t.owedGross, t.currency)}{t.gst ? <span className="lw-quiet"> including GST</span> : null}</Row>}
           {!!t.writtenOff && <Row k="Written off">{money(t.writtenOff, t.currency)}</Row>}
           {receipts.map((r) => (
-            <Row key={r.id} k={`Paid ${dayText(r.date)}`}>{money(r.paid?.[t.id] ?? r.amount, t.currency)} from {uniName(r.uni)}{r.bank ? `, into ${r.bank}` : ''}</Row>
+            <Row key={r.id} k={`Paid ${dayText(r.date)}`}>{money(r.gross?.[t.id] ?? r.paid?.[t.id] ?? r.amount ?? t.amount + (t.gst ?? 0), t.currency)}{r.gross?.[t.id] != null ? ' including GST' : ''} from {uniName(r.uni)}{r.bank ? `, into ${r.bank}` : ''}</Row>
           ))}
           {rpPays.map((p, i) => (
             <Row key={i} k={`Paid to RP ${dayText(p.date)}`}>{rpName(p.rp)}, {p.by}</Row>
@@ -281,7 +288,7 @@ function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
             {related.map((x) => (
               <li key={x.id}>
                 <span>
-                  <span className="num iw-strong">{x.id}</span> <span className="lw-quiet">{x === matched ? `University line it follows${t.followsWhy ? ` (${t.followsWhy})` : ''}` : x.matches === t.id ? `${x.mp ? 'Master partner' : 'RP'} line · ${x.rpName}` : x.type}</span>
+                  <span className="num iw-strong">{x.id}</span> <span className="lw-quiet">{x === matched ? `University line it follows${t.followsWhy ? ` (${t.followsWhy})` : ''}` : x.matches === t.id ? `${x.mp ? 'Master partner' : 'RP'} line · ${x.rpName}` : x.adjusts === t.id && docOf(x)?.credit ? `Credit note ${x.invoice}` : x.adjusts === t.id && x.invoice ? `Difference on ${x.invoice}` : x.type}</span>
                 </span>
                 <span className="lw-list__r">
                   <span className="num">{money(x.amount, x.currency)}</span>

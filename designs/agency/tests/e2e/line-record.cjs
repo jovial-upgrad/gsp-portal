@@ -60,7 +60,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     // 2 Dec (F44): the stages are on My work's Where everything is
     await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1000); await p.locator('main .cov .itile', { hasText: /Overdue/ }).first().click(); await wait(800);
     const idO = await idOf(rowOf(p, 'Overdue').first());
-    const app = ((await rowOf(p, 'Overdue').first().locator('td').nth(3).innerText()).match(/GSP-\d+/) || [])[0];
+    const app = ((await rowOf(p, 'Overdue').first().locator('td').nth(2).innerText()).match(/GSP-\d+/) || [])[0];
     await menu(p, idO, /^Record payment$/);
     ok(/invoice GSP-/.test(await p.getByRole('dialog').innerText()), 'Record payment shows the line’s invoice number');
     await p.keyboard.press('Escape'); await wait(400);
@@ -71,8 +71,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.fill('#ccn-why', 'Student withdrew, no commission due'); await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(400);
     await p.getByRole('alertdialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1000);
     await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(400); await search(p, app);
-    const cnRow = p.locator('main tbody tr').filter({ hasText: /CN-/ }).first();
-    ok(await cnRow.count() === 1, 'the credit note line is there');
+    // the credit-note line is on CN-{invoice} (its Invoice cell); the line it credits in full now reads Credited
+    const invCol = (await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Invoice/.test(h.trim()));
+    const cnRows = p.locator('main tbody tr').filter({ has: p.locator(`td:nth-child(${invCol + 1})`, { hasText: /^CN-/ }) });
+    const cnRow = cnRows.first();
+    ok(await cnRows.count() === 1, 'the credit note line is there');
+    const orig = await p.locator('main tbody tr').filter({ hasText: idO }).first().innerText();
+    ok(/Credited/.test(orig) && !/\bInvoiced\b|Overdue/.test(orig.replace(/Credited in full.*/, '')), `QA r3 B5: ${idO}, credited in full, reads Credited (${orig.replace(/\s+/g, ' ').slice(0, 90)})`);
     ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim() === '—', 'a credit note line has no due date');
     // Finance, 1 Dec: Record payment shows each line's invoice number
     // Change status: from the ⋯ menu, Why required, kept
@@ -83,8 +88,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.getByRole('dialog').getByRole('button', { name: 'Change status' }).click(); await wait(900);
     const st = await p.locator('main tbody tr').filter({ hasText: idR2 }).first().innerText();
     ok(/Held/.test(st) && /Status set to Held by/.test(st), `${idR2}: status set by hand to Held, and says by whom and why`);
-    // 4. Override on an invoiced line says the amount doesn't change
-    await search(p, idO); await menu(p, idO, 'Override');
+    // 4. on an invoiced line, Override is only its due date or hold, and says the amount doesn't change
+    await search(p, ''); await p.getByRole('button', { name: 'Clear filters' }).first().click().catch(() => {}); await wait(400);
+    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).click(); await wait(500);
+    const idK = await idOf(rowOf(p, '(Invoiced|Overdue)').first());
+    await menu(p, idK, 'Due date or hold');
     ok(await p.locator('#cov-amount').isDisabled() && /doesn’t change here/.test(await p.getByRole('dialog').innerText()), 'Override on an invoiced line: the amount doesn’t change there, and says so');
     await p.keyboard.press('Escape');
     ok(!errs.length, `no page errors ${errs.join(' | ')}`);

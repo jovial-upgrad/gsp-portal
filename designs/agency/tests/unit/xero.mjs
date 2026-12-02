@@ -22,6 +22,9 @@ try {
   const settle = () => store.setComm((s) => engine.settleAll(s, ctx, extra));
   const res = () => engine.compute(engine.settleAll(store.commState(), ctx, extra), ctx, extra);
   const month = ctx.today.slice(0, 7);
+  // the seed counts the months up to November as already exported (QA round 3): start this check from before any export
+  ok('0. the seed has the earlier months exported', (store.commState().exports ?? []).length > 0);
+  store.setComm((s) => ({ ...s, exports: [] }));
   settle();
   const X = xero.xeroSettings(store.commState());
   const accounts = new Set([...X.accountRules.map((r) => r.account), ...X.accountRules.map((r) => r.account.split(' - ')[0]), X.badDebtAccount]);
