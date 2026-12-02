@@ -177,6 +177,19 @@ export function agreementOf(p: InstitutionPartner) {
   const d = p.docs.filter((x) => DATED.includes(x.type) && x.end).sort((a, b) => b.end.localeCompare(a.end))[0];
   return d ? { start: d.start, end: d.end, file: d.file, type: d.type } : null;
 }
+/**
+ * Whether the agreement is in force today (Finance, 2 Dec: start, end and active as columns and in the export). Read
+ * from the New agreement or Renewal that ends last: Not started, In force, Ending (within 60 days), Ended, or none.
+ */
+export const AGREEMENT_STATES = ['In force', 'Ending', 'Not started', 'Ended', 'No agreement'] as const;
+export type AgreementState = (typeof AGREEMENT_STATES)[number];
+export function agreementState(p: InstitutionPartner): AgreementState {
+  const a = agreementOf(p);
+  if (!a) return 'No agreement';
+  if (a.start && daysTo(a.start) > 0) return 'Not started';
+  const n = daysTo(a.end);
+  return n < 0 ? 'Ended' : n <= 60 ? 'Ending' : 'In force';
+}
 /** Where each partner sits for the page's tiles; an executed agreement can also be ending or have ended. */
 export type Stage = 'executed' | 'before' | 'ending' | 'ended' | 'closed';
 export function stagesOf(p: InstitutionPartner): Stage[] {

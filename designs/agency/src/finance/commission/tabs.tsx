@@ -13,7 +13,7 @@ import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, useComm } from './store';
-import { COMM_LEVELS, groupOf, addlText, bandsText, benefitText, bonusText, condText, dayText, money, pct, type CommState, type Notice } from './model';
+import { COMM_LEVELS, HIGHER, groupOf, addlText, bandsText, benefitText, bonusText, condText, dayText, money, pct, type CommState, type Notice } from './model';
 import { rateRowsText } from './rules';
 import { todayIso } from '../../institution/data/records';
 
@@ -23,6 +23,19 @@ export const appliesText = (n: Notice) => {
   const all = [...n.dests, ...names, ...n.levels, ...(n.intakes?.length ? [`intakes ${n.intakes.join(', ')}`] : [])];
   return all.length ? all.join(', ') : 'Every course';
 };
+
+/** A notice as fields (Finance, 2 Dec: what it gives, when, where and how it combines, without opening its PDF). */
+export function noticeFacts(n: Notice): ([string, React.ReactNode] | [string, React.ReactNode, 'wide'])[] {
+  const shareLike = ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit);
+  return [
+    ['Benefit', benefitText(n, uniName)],
+    ['Applications created', `${dayText(n.starts)} to ${dayText(n.ends)}`],
+    ['Applies to', appliesText(n)],
+    ...(shareLike ? ([['How it combines', n.combine ?? HIGHER]] as [string, string][]) : []),
+    ...(n.benefit === 'Tiered share' ? ([['Retrospective', n.retro ? 'Yes' : 'No']] as [string, string][]) : []),
+    ['Notice document', <DocLine key="d" file={n.doc} label={n.name} />, 'wide'],
+  ];
+}
 
 /**
  * A recruitment partner's Commission tab, GSP side (Jovial, 9 Nov): what the RP earns, for every GSP team that sees
@@ -36,6 +49,8 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
   const region = ctxRps().find((r) => r.id === rp.id)?.region;
   const notices = s.notices.filter((n) => n.rps.includes(rp.id) || (!n.rps.length && region && (n.regions ?? []).includes(region)));
   const today = todayIso();
+  const active = notices.filter((n) => noticeStatus(n, today) === 'Active');
+  const others = notices.filter((n) => !active.includes(n)).sort((a, b) => b.starts.localeCompare(a.starts));
   // Jovial, 2 Dec: its master partner's terms, when it has one
   const mpOn = mpTermsOn(s, ctxRps().find((r) => r.id === rp.id), today);
   const mpSec = mpOn ? (
@@ -82,30 +97,40 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
         />
       </Section>
       {/* Jovial, 18 Nov: no per-RP What the RP sees or share after year 1; fixed in the product */}
-      <Section title="Notices" id="crp-notices">
-        {notices.length ? (
+      {/* Finance, 2 Dec: the active notices with their own fields, so nobody opens a PDF; the rest in a line each */}
+      <Section title="Active notices" id="crp-notices" note={active.length ? `${active.length} in force today` : undefined}>
+        {active.length ? (
           <ul className="cnotes">
-            {notices.map((n) => (
+            {active.map((n) => (
               <li key={n.id}>
                 <div className="cnotes__top">
                   <span className="cnotes__name">{n.name}</span>
-                  <span className="dpill idpill--grey">{noticeStatus(n, today)}</span>
+                  <span className="dpill idpill--ok">{noticeStatus(n, today)}</span>
                 </div>
-                <Facts
-                  items={[
-                    ['Period', `${dayText(n.starts)} to ${dayText(n.ends)}`],
-                    ['Applies to', appliesText(n)],
-                    ['Benefit', benefitText(n, uniName)],
-                    ['Notice document', <DocLine key="d" file={n.doc} label={n.name} />, 'wide'],
-                  ]}
-                />
+                <Facts items={noticeFacts(n)} />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="iempty">No notices</p>
+          <p className="iempty">No notice in force today.</p>
         )}
       </Section>
+      {others.length > 0 && (
+        <Section title="Other notices" id="crp-notices-other" note="Upcoming and ended">
+          <ul className="cnotes cnotes--brief">
+            {others.map((n) => (
+              <li key={n.id}>
+                <details className="cnotes__more">
+                  <summary>
+                    <span className="cnotes__name">{n.name}</span> <span className="dpill idpill--grey">{noticeStatus(n, today)}</span> <span className="cmuted num">{dayText(n.starts)} to {dayText(n.ends)}</span>
+                  </summary>
+                  <Facts items={noticeFacts(n)} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </>
   );
 }

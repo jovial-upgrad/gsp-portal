@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { STATUS_ORDER, courseOf, statusText, type Application, type StatusKey } from '../data/applications';
+import { STATUS, STATUS_ORDER, courseOf, statusText, type Application, type StatusKey } from '../data/applications';
 import { sampleAppCountGroups, type AppCountGroup } from '../admin/data/config';
 import { Sheet } from './Sheet';
 
@@ -17,10 +17,14 @@ export const usePublishApps = (apps: Application[]) =>
 /** The portal's applications as last published (My work and an application's allocation read them too). */
 export const useAppList = () => useSyncExternalStore((cb) => (subs.add(cb), () => subs.delete(cb)), () => list);
 
-/** Which group an application falls in: closed, or the last group whose first status it has reached. */
+/**
+ * Which group an application falls in: closed, or the last group whose first status it has reached. A side branch
+ * (a refund, a document asked again) counts where its stage starts, not after the status it's listed behind.
+ */
 export function groupOf(a: Application, groups: AppCountGroup[]): string | undefined {
   if (a.status === 'closed') return groups.find((g) => g.closed)?.label;
-  const at = STATUS_ORDER.indexOf(a.status as StatusKey);
+  const def = STATUS[a.status as StatusKey];
+  const at = def?.branch ? STATUS_ORDER.findIndex((k) => STATUS[k].stage === def.stage) : STATUS_ORDER.indexOf(a.status as StatusKey);
   let hit: string | undefined;
   groups.filter((g) => !g.closed).forEach((g) => {
     if (!g.from || STATUS_ORDER.indexOf(g.from as StatusKey) <= at) hit = g.label;
@@ -28,24 +32,73 @@ export function groupOf(a: Application, groups: AppCountGroup[]): string | undef
   return hit;
 }
 
-/**
- * Four counts, each opening the applications behind it, on one slim line (Jovial, 18 Nov: the record's details show
- * without scrolling). `match`: the applications this page is about; `facts`: other counts shown first on the line.
- */
-export function AppCounts({ id, match, facts = [] }: { id: string; match: (a: Application) => boolean; facts?: (readonly [string, number])[] }) {
+/** The groups and the applications in each, for the applications `match` picks (all time). */
+export function useAppCounts(match: (a: Application) => boolean) {
   const apps = useAppList();
   const groups = useMemo(sampleAppCountGroups, []);
-  const mine = useMemo(() => apps.filter(match), [apps, match]);
   const by = useMemo(() => {
     const m = new Map<string, Application[]>(groups.map((g) => [g.label, []]));
-    mine.forEach((a) => {
+    apps.filter(match).forEach((a) => {
       const g = groupOf(a, groups);
       if (g) m.get(g)!.push(a);
     });
     return m;
-  }, [mine, groups]);
+  }, [apps, match, groups]);
+  return { groups, by };
+}
+
+/**
+ * The applications behind a count (Finance, 2 Dec: a count goes through to its applications), newest first; each opens
+ * its application when the page can open one.
+ */
+export function AppListSheet({ title, apps, onClose, onOpenApp }: { title: string | null; apps: Application[]; onClose: () => void; onOpenApp?: (id: string) => void }) {
+  const list = [...apps].sort((a, b) => b.since - a.since);
+  return (
+    <Sheet open={!!title} onClose={onClose} title={`${title ?? ''}: ${list.length} ${list.length === 1 ? 'application' : 'applications'}`}>
+      <ul className="appcounts__list">
+        {list.map((a) => {
+          const c = courseOf(a);
+          const body = (
+            <>
+              <span className="iw-strong num">{a.id}</span>
+              <span className="iw-sub">
+                {c.name} · {c.uni.name} · {a.intake} · {statusText(a)}
+              </span>
+            </>
+          );
+          return (
+            <li key={a.id}>
+              {onOpenApp ? (
+                <button
+                  type="button"
+                  className="appcounts__open"
+                  onClick={() => {
+                    onClose();
+                    onOpenApp(a.id);
+                  }}
+                >
+                  {body}
+                  <span className="vh"> (open the application)</span>
+                </button>
+              ) : (
+                body
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
+  );
+}
+
+/**
+ * Four counts, each opening the applications behind it, on one slim line (Jovial, 18 Nov: the record's details show
+ * without scrolling). `match`: the applications this page is about; `facts`: other counts shown first on the line;
+ * `onOpenApp`: a listed application opens (Finance, 2 Dec).
+ */
+export function AppCounts({ id, match, facts = [], onOpenApp }: { id: string; match: (a: Application) => boolean; facts?: (readonly [string, number])[]; onOpenApp?: (id: string) => void }) {
+  const { groups, by } = useAppCounts(match);
   const [open, setOpen] = useState<string | null>(null);
-  const shown = open ? by.get(open) ?? [] : [];
   return (
     <>
       <div className="card appstrip" role="group" aria-label="Applications" id={id}>
@@ -61,18 +114,7 @@ export function AppCounts({ id, match, facts = [] }: { id: string; match: (a: Ap
           </button>
         ))}
       </div>
-      <Sheet open={!!open} onClose={() => setOpen(null)} title={`${open ?? ''}: ${shown.length} ${shown.length === 1 ? 'application' : 'applications'}`}>
-        <ul className="appcounts__list">
-          {shown.map((a) => (
-            <li key={a.id}>
-              <span className="iw-strong num">{a.id}</span>
-              <span className="iw-sub">
-                {courseOf(a).name} · {courseOf(a).uni.name} · {a.intake} · {statusText(a)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
+      <AppListSheet title={open} apps={open ? by.get(open) ?? [] : []} onClose={() => setOpen(null)} onOpenApp={onOpenApp} />
     </>
   );
 }

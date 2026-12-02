@@ -429,7 +429,7 @@ export function Portal({
     ) : CONFIG.includes(section as ConfigSection) ? (
       <ConfigPage section={section as ConfigSection} cfg={cfg} setCfg={setCfg} me={GSP_USER.name} say={say} courses={db.courses} />
     ) : (
-      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} />
+      <RecruitmentPartners rps={rps} setRps={setRps} mps={mps} link={link} {...records} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     );
 
   return (
