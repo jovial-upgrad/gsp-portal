@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { HOME_RP } from '../rps';
 import type { Application } from '../../data/applications';
 import type { Member, Student } from '../../data/students';
 import type { RecordTab } from '../students/StudentRecord';
@@ -90,7 +91,7 @@ export function Applications({
           a={open}
           s={openStudent!}
           team={team}
-          agency={agency}
+          agency={open.rp && open.rp !== HOME_RP ? open.rp : agency}
           desk={desk!}
           setDesk={(fn) => setDesks((m) => ({ ...m, [open.id]: fn(m[open.id] ?? deskFor(open, openStudent!)) }))}
           tab={tab}
@@ -106,6 +107,7 @@ export function Applications({
           }}
           onOpenStudent={onOpenStudent}
           say={setMsg}
+          onOpenApp={(id) => openApp(id)}
         />
       ) : (
         <AppList apps={apps} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} />

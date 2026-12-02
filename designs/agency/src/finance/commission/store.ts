@@ -226,6 +226,10 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
   const handApps = new Set((state.manual ?? []).map((m) => m.app));
   const keptApps = new Set(Object.values(state.frozen).map((f) => f.app));
   const studentOf = (id: string) => students.find((x) => x.id === id);
+  // B8 (2 Dec): an application GSP holds whose enrolment Finance's seed also holds as a commission record (another RP's):
+  // the record stays the source of its lines, so they're made once and stay the same; what Admissions changes on the
+  // application after (its fees, or it ending) carries over
+  const recs = new Map(state.enrolments.map((e) => [e.app, e]));
   const out: Enrolment[] = [];
   for (const a of apps) {
     const ended = endedApp(a);
@@ -252,6 +256,13 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
       const day = addDays(e.fees.start, lapse);
       e.withdrawn = day;
       e.ended = `Not enrolled ${lapse} days after the course start (${dayText(e.fees.start)})`;
+    }
+    const rec = recs.get(a.id);
+    if (rec) {
+      const feesSame = JSON.stringify(a.fees ?? null) === JSON.stringify(rec.fees ?? null);
+      const late = ended && !rec.withdrawn ? { withdrawn: e.withdrawn, ended: e.ended } : {};
+      out.push({ ...rec, ...(feesSame ? {} : { fees: a.fees }), ...late, ...(only ? { only } : {}) });
+      continue;
     }
     out.push(e);
   }

@@ -1,4 +1,6 @@
 import { FeeRows } from '../../finance/commission/AppFees';
+import { HOME_RP } from '../rps';
+import { sampleRps } from '../../institution/data/records';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useHides } from '../../proto/viewOnly';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -48,7 +50,7 @@ import { NameDialog, nameFromFile } from './NameDialog';
 import { OWNER_TAG } from './owners';
 import { GSP_USER } from '../user';
 import { AppBdmRow, AppAllocatedRow } from '../../institution/applications/AppDetail';
-import { DeferBanner, DeferSheet } from './Defer';
+import { DeferBanner, DeferSheet, DeferredFoot } from './Defer';
 
 export type AppTab = 'chat' | 'mail' | 'documents' | 'submission' | 'activity';
 const TABS: [AppTab, string, IconName][] = [
@@ -134,7 +136,9 @@ export function AppDetail({
   // GSP's actions are the signed-in person's
   const gsp = GSP_USER;
   const counsellor = team.find((m) => m.id === s.counsellor);
-  const rp = rpContact(counsellor?.name ?? team[0].name, counsellor?.role ?? 'Admin', agency);
+  // B8: another partner's application shows that partner's own contact, from its record
+  const partnerContact = a.rp && a.rp !== HOME_RP ? sampleRps().find((r) => r.name === a.rp)?.contact : undefined;
+  const rp = partnerContact ? { ...partnerContact, first: partnerContact.name.split(' ')[0], role: `Contact, ${a.rp}` } : rpContact(counsellor?.name ?? team[0].name, counsellor?.role ?? 'Admin', agency);
   const earn = earnFor(a);
   const [withdraw, setWithdraw] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -393,10 +397,13 @@ export function AppDetail({
               <span className="ahead__st">{statusText(a)}</span>
               <span className="gstat__line">
                 <span className={`who who--${o === 'done' ? 'ok' : o}`}>{HEAD_TAG[o]}</span>
-                <button type="button" className="gstat__change" aria-label="Change status" onClick={() => setChanging(true)}>
-                  <Icon name="edit" size={14} />
-                  Change
-                </button>
+                {/* S17: a deferred application is history; its copy carries on */}
+                {!a.deferredTo && (
+                  <button type="button" className="gstat__change" aria-label="Change status" onClick={() => setChanging(true)}>
+                    <Icon name="edit" size={14} />
+                    Change
+                  </button>
+                )}
               </span>
             </div>
             <MoreMenu
@@ -572,7 +579,7 @@ export function AppDetail({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease }}
           >
-            {tab === 'chat' && <Chat a={a} s={s} agency={agency} update={update} onShare={(f) => addFile(f, 'chat')} ask={ask} say={say} />}
+            {tab === 'chat' && <Chat a={a} s={s} agency={agency} update={update} onShare={(f) => addFile(f, 'chat')} ask={ask} say={say} closed={a.deferredTo ? <DeferredFoot a={a} onOpenApp={onOpenApp} /> : undefined} />}
             {tab === 'mail' && <MailTab a={a} desk={desk} setDesk={setDesk} onLog={log} say={say} />}
             {tab === 'documents' && (
               <DocsTab
@@ -672,7 +679,7 @@ export function AppDetail({
                   <Row k="Deposit" v={<span className="num">{money(offer.deposit, c.currency)}</span>} />
                 </>
               )}
-              <Row k="Counsellor" v={counsellor?.name} />
+              {counsellor && <Row k="Counsellor" v={counsellor.name} />}
               {/* Jovial, 18 Nov: every Admissions user can change the application BDM (logged) */}
               {/* Jovial, 19 Nov: the queue's leader and members can reassign it within the queue (logged) */}
               <AppAllocatedRow a={a} me={GSP_USER.name} update={update} log={log} say={say} />

@@ -83,7 +83,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const contact = await p.inputValue('#obr-bdm');
     ok('…the BDM fills in from BDM assignment', contact && contact !== '—', contact);
     await sheet().getByRole('button', { name: 'Add branch' }).click(); await wait(p, 600);
-    ok('…added to the table', (await p.locator('.irsec:has(#orp-branches) tbody tr').count()) === 1 && (await p.locator('.irsec:has(#orp-branches)').innerText()).includes('Vijayawada branch'));
+    ok('…added to the table', (await p.locator('.irsec:has(#orp-branches) tbody tr').count()) === 1 && (await p.locator('.irsec:has(#orp-branches)').innerText()).includes('Vijayawada branch'), (await p.locator('.sheet').count()) ? (await p.locator('.sheet').last().innerText()).replace(/\s+/g, ' ').slice(0, 400) : '');
     // Documents
     await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
     const send = p.getByRole('button', { name: /^Send agreement$/ });

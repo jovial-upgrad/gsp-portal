@@ -457,6 +457,23 @@ const blank = (me: string) => ({
 });
 const doc = (name: string, file: string, status: DocStatus = 'verified'): Doc => ({ name, file, status });
 
+/**
+ * A student another recruitment partner added (B8, 2 Dec): a seeded record for GSP's side, with their RP, their
+ * passport and highest education on file, and the rest of the profile still to fill.
+ */
+export const partnerStudent = (
+  me: string,
+  p: { id: string; first: string; last: string; nationality: string; dial: string; email: string; phone: string; passport: string; rp: string; added: number },
+): Student => ({
+  ...blank(me),
+  ...p,
+  country: p.nationality,
+  eduCountry: p.nationality,
+  highest: 'ug' as const,
+  counsellor: '',
+  docs: { passport: doc('Passport', `${p.first.toLowerCase()}_${p.last.toLowerCase().replace(/\s+/g, '_')}_passport.pdf`) },
+});
+
 /** A Bengaluru agency's students: one just added (profile incomplete, no applications yet), four with complete profiles and applications, and three enrolled (9 Nov). */
 export function sampleStudents(me: string): Student[] {
   const now = Date.now();

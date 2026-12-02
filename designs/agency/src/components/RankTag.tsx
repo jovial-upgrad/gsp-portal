@@ -52,7 +52,8 @@ export function AppRank({
   return (
     <div className="ahead__rank">
       <RankTag rank={rank} />
-      {canMark && rank === 'Secondary' && (
+      {/* S17: a closed application (a deferred one) isn't made primary */}
+      {canMark && rank === 'Secondary' && a.status !== 'closed' && (
         <EditOnly>
           <button type="button" className="ahead__rankbtn" onClick={() => setAsking(true)}>
             Mark as Primary

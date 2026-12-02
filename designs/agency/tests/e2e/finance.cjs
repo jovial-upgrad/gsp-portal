@@ -56,7 +56,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Applications').click(); await wait(800);
   ok((await edits()).length === 0, 'Applications: view only ' + (await edits()).join(', '));
   await p.locator('main .arow, main tbody tr').first().click(); await wait(900);
-  ok([...(await tabNames())].sort().join('|') === 'Commission|Documents|Logs', 'Application: Commission, Documents (view and download, 18 Nov) and Logs (' + (await tabNames()).join(', ') + ')');
+  // QA round 3 (2 Dec, R211): Mail shows the mail Finance linked from its Inbox
+  ok([...(await tabNames())].sort().join('|') === 'Commission|Documents|Logs|Mail', 'Application: Mail (linked mail, QA round 3), Commission, Documents (view and download, 18 Nov) and Logs (' + (await tabNames()).join(', ') + ')');
   // Jovial, 18 Nov: Finance edits Key details (fee, scholarship, census dates, campus): commission depends on them
   // E32 (Jovial, 2 Dec): Add lines on the application's Commission tab, for what the rules don't make
   const appEdits = (await edits()).filter((l) => !/^Edit the commission$/.test(l) && !/^Edit$/.test(l) && !/^Add the /.test(l) && !/^Add lines$/.test(l));

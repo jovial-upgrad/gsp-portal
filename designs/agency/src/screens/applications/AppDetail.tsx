@@ -46,7 +46,7 @@ import { readMs } from '../students/ReadBox';
 import type { RecordTab } from '../students/StudentRecord';
 import { AssistMark, StageTrack, Thinking } from './parts';
 import { Assist } from './Assist';
-import { DeferBanner } from '../../gsp/applications/Defer';
+import { DeferBanner, DeferredFoot } from '../../gsp/applications/Defer';
 
 export type AppTab = 'chat' | 'documents' | 'activity';
 /** The tabs shown: the RP's Commission tab (9 Nov) is kept here, as other roles' review states share AppTab. */
@@ -471,7 +471,7 @@ export function AppDetail({
           >
             {shownTab === 'commission' && <AppCommissionTab a={a} s={s} rpOnly />}
             {shownTab === 'chat' && (
-              <Assist a={a} s={s} me={me} update={update} onNeedFile={(n, file) => takeFile(n, file)} onForm={setAnswering} say={say} />
+              <Assist a={a} s={s} me={me} update={update} onNeedFile={(n, file) => takeFile(n, file)} onForm={setAnswering} say={say} closed={a.deferredTo ? <DeferredFoot a={a} onOpenApp={onOpenApp} /> : undefined} />
             )}
             {shownTab === 'documents' && (
               <DocsTab

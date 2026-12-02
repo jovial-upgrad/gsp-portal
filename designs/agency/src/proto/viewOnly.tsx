@@ -30,6 +30,8 @@ export type Feature =
   | 'app.primary'
   | 'app.chat'
   | 'app.mail'
+  // S18 (QA, 2 Dec): a role with the Inbox but no university mail desk sees the mail it linked, on the application
+  | 'app.mail.linked'
   | 'app.documents'
   | 'app.submission'
   | 'app.commission'

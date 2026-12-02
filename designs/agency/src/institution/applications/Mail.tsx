@@ -11,7 +11,7 @@ import { APPLICATION_MAILBOX, appSubjectTag, groupOf, withAppTag } from '../../d
 import { UniMark } from '../courses/parts';
 import { AssistMark, Thinking } from './parts';
 import { longDate, summaryOf, type Desk, type Mail } from './desk';
-import { LinkedMail } from '../../mailbox/LinkedMail';
+import { LinkedMail, useLinkedMails } from '../../mailbox/LinkedMail';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const time = (t: number) =>
@@ -57,6 +57,7 @@ export function MailTab({
   const g = { name: box.name, email: box.email };
   const me = box.email;
   const [view, setView] = useState<View>({ mode: 'list' });
+  const linked = useLinkedMails(a.id).length;
   const mails = [...desk.mails].sort((x, y) => y.at - x.at);
   const open = view.mode === 'read' ? mails.find((m) => m.id === view.id) : undefined;
 
@@ -177,7 +178,11 @@ export function MailTab({
               </EditOnly>
             </header>
             <LinkedMail appId={a.id} />
-            {mails.length === 0 ? (
+            {/* S18: with mail linked from GSP's inboxes above, the university's own reads as its own part */}
+            {linked > 0 && <h3 className="gmail__part">With {c.uni.name}</h3>}
+            {mails.length === 0 && linked > 0 ? (
+              <p className="gmail__none">No mail with {c.uni.name} about this application yet. It lands here once the application is submitted.</p>
+            ) : mails.length === 0 ? (
               <div className="gmail__empty">
                 <span className="gmail__empty-ic" aria-hidden="true">
                   <Icon name="mail" size={22} />

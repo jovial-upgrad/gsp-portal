@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -37,6 +38,7 @@ export function Assist({
   onNeedFile,
   onForm,
   say,
+  closed,
 }: {
   a: Application;
   s: Student;
@@ -47,6 +49,8 @@ export function Assist({
   /** An offer's conditions, from their card: the form opens. */
   onForm: (n: Need) => void;
   say: (m: string) => void;
+  /** S17: what shows in place of the message box when the application can't take messages (a deferred one). */
+  closed?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
   const c = courseOf(a);
@@ -167,6 +171,7 @@ export function Assist({
         )}
       </ol>
 
+      {closed ? <div className="achat__closed">{closed}</div> : (
       <form
         className="achat__compose"
         onSubmit={(e) => {
@@ -194,6 +199,7 @@ export function Assist({
           Send
         </Button>
       </form>
+      )}
     </section>
   );
 }

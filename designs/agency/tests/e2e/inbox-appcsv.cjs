@@ -128,9 +128,46 @@ const pick = async (p, sel, label) => { await p.locator(sel).click(); await wait
     ok((await p.locator('#mb-topic').count()) === 1, 'Finance’s inbox has the Category filter');
     await p.locator('.mbx__row').first().click(); await wait(500);
     ok(await p.locator('.mbx__facts').isVisible(), 'and a mail shows its Category');
+    // S18 (QA round 3): the suggestion weighs the subject's words, and says which words
+    await p.locator('.mbx__row', { hasText: 'Commission claim for a July enrolment' }).first().click(); await wait(600);
+    const hint = await p.locator('.mbx__hint').innerText();
+    ok(/Commission inquiry/.test(hint) && /claim/.test(hint) && /subject/.test(hint), `S18 a commission claim looks like Commission inquiry, from its words (${hint.replace(/\s+/g, ' ')})`);
+    // link it (the student's application at Capital Career Abroad, now on GSP's side) and find it on the application
+    await p.locator('.mbx__nudge-row').first().locator('button').first().click(); await wait(300);
+    const srch = p.locator('.imp__panel .imp__search input');
+    if (await srch.count()) { await srch.fill('GSP-23615'); await wait(300); }
+    await p.locator('.imp__panel .imp__opt', { hasText: 'GSP-23615' }).first().click(); await wait(200);
+    await p.locator('.imp__panel').getByRole('button', { name: 'Done' }).click(); await wait(200);
+    await p.locator('.mbx__nudge').getByRole('button', { name: 'Link', exact: true }).click(); await wait(800);
+    await p.locator('.mbx__appchip', { hasText: 'GSP-23615' }).locator('.mbx__appchip-open').click(); await wait(1500);
+    const tabs = (await p.locator('.atabs [role=tab]').allInnerTexts()).map((x) => x.trim());
+    ok(tabs.some((t) => /^Mail/.test(t)), `S18 Finance has Mail on an application (${tabs.join(', ')})`);
+    await p.locator('.atabs [role=tab]', { hasText: /^Mail/ }).first().click(); await wait(700);
+    const card = await p.locator('#apanel').innerText();
+    ok(/Commission claim for a July enrolment/.test(card) && /From GSP’s inboxes, linked to this application/.test(card), 'S18 …showing the mail Finance linked, from GSP’s inboxes');
+    ok(!(await p.locator('#apanel .gmail__empty').count()) && !(await p.locator('#apanel').getByRole('button', { name: 'New mail' }).count()), 'S18 …with no university mail desk to write from');
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-fin-mail-1440.png` });
+    // the link is on the mail, so GSP · Admissions sees it on the same application
+    await p.locator('.proto__rolebtn').click(); await wait(500);
+    await p.locator('.proto__role', { hasText: 'GSP · Admissions' }).first().click(); await wait(3500);
+    await go('Applications'); await wait(1200);
+    await p.getByText('GSP-23615', { exact: true }).first().click(); await wait(1200);
+    await p.locator('.atabs [role=tab]', { hasText: /^Mail/ }).first().click(); await wait(700);
+    ok(/Commission claim for a July enrolment/.test(await p.locator('#apanel').innerText()), 'S18 GSP · Admissions sees the mail Finance linked, on the application');
+    const pad = await p.evaluate(() => { const c = document.querySelector('#apanel .gmail'); const l = document.querySelector('#apanel .lmail'); if (!c || !l) return -1; return l.getBoundingClientRect().left - c.getBoundingClientRect().left; });
+    ok(pad >= 12, `S18 the linked mail sits inside the card's padding (${Math.round(pad)}px)`);
+    ok(!(await p.locator('#apanel .gmail__empty').count()) && /With Flinders University/.test(await p.locator('#apanel .gmail__part').innerText()), 'S18 below it, the university’s own mail is its own part');
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-adm-mail-1440.png` });
+    // an application with linked mail and none from the university yet: one quiet line, not a second empty state
+    await go('Applications'); await wait(1000);
+    await p.getByText('GSP-24055', { exact: true }).first().click(); await wait(1200);
+    await p.locator('.atabs [role=tab]', { hasText: /^Mail/ }).first().click(); await wait(700);
+    if (await p.locator('#apanel .lmail').count()) ok(!(await p.locator('#apanel .gmail__empty').count()) && (await p.locator('#apanel .gmail__none').count()) === 1, 'S18 GSP-24055: linked mail, then one line that the university hasn’t written yet');
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-adm-mail2-1440.png` });
     await go('Applications'); await wait(900);
+    if (!(await p.getByRole('button', { name: 'Download', exact: true }).count())) { await go('Applications'); await wait(900); }
     await p.getByRole('button', { name: 'Download', exact: true }).click(); await wait(700);
-    ok(await p.locator('.xsheet').isVisible(), 'Finance’s Applications › Download opens the picker');
+    ok(await p.locator('.xsheet').isVisible(), 'Applications › Download opens the picker');
     ok(errs.length === 0, 'Finance: no page errors ' + errs.join(' | '));
     await ctx.close();
   }

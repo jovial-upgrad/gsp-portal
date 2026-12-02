@@ -560,6 +560,8 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 - [x] QA round 3, 2 Dec (My work, Home, phone menu; R211): SLA status from the working calendar in every role (B7); panels for T95, T99 and T100 (S6); only the queue's lead assigns (S7); T104 from the chat only (S8); line IDs in task panels open the line window (S9); Finance's own Home and Account (S13); More on the phone tab bar (S14); the pager's current page and the Waiting column's unit (P11, P17). (2 Dec, branch fix-mywork)
   - Open question for Jovial: should every GSP role's phone tab bar get More (today only Finance), and should only the lead assign in the other roles' My work (today anyone there can)?
 
+- [x] QA round 3, 2 Dec (fix-data): Defer reaches the RP and Finance when connected (One follows the deferral chain), the deferred original offers nothing live; other partners' applications on GSP's side (Recruitment partners counts); notice RPs by sales region; Finance and RP Ops see linked mail on an application; the Inbox's category suggestion; RP Earnings names the agency, dates and first year. R211. (2 Dec, branch fix-data)
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).

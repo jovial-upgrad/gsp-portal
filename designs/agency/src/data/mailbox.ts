@@ -134,10 +134,38 @@ export const sampleTopics = (): MailTopic[] => [
   { id: 'ip-q', name: 'IP inquiry', source: 'Portal', words: [] },
   { id: 'other', name: 'Other', source: 'Portal', words: [] },
 ];
-/** The category a mail's words suggest, if any (the first whose words appear in its subject or text). */
-export function suggestTopic(m: BoxMail, topics: MailTopic[]): MailTopic | undefined {
-  const text = ` ${[m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase()} `;
-  return topics.find((t) => t.words.some((w) => text.includes(w.toLowerCase())));
+/**
+ * The category a mail's words suggest, if any, and the words that suggest it (S18, QA 2 Dec). Each category scores
+ * by its words found in the mail: whole words only (so "claim" isn't found in "reclaimed"), a word in the subject
+ * counting three times one in the text, as the subject says what the mail is about. The highest score wins; a tie
+ * goes to the category listed first. Only the words in the categories' settings are used.
+ */
+export function suggestTopic(m: BoxMail, topics: MailTopic[]): (MailTopic & { why: string[]; inSubject: boolean }) | undefined {
+  const norm = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+  const subject = norm(m.subject);
+  // the latest message's own words: a reply's quoted mail isn't what it's about
+  const body = norm(messagesOf(m).map((x) => x.body.split(/\n>|\nOn .+ wrote:/)[0]).join(' '));
+  let best: { t: MailTopic; score: number; why: string[]; inSubject: boolean } | undefined;
+  for (const t of topics) {
+    let score = 0;
+    let inSubject = false;
+    const why: string[] = [];
+    for (const w of t.words) {
+      const k = norm(w).trim();
+      if (!k) continue;
+      // a word followed by "s" or "es" counts too (invoice, invoices)
+      const esc = k.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+      const re = new RegExp('\\s' + esc + '(e?s)?\\s');
+      const sub = re.test(subject);
+      const txt = re.test(body);
+      if (!sub && !txt) continue;
+      score += (sub ? 3 : 0) + (txt ? 1 : 0);
+      inSubject ||= sub;
+      why.push(w.trim());
+    }
+    if (score > 0 && (!best || score > best.score)) best = { t, score, why, inSubject };
+  }
+  return best && { ...best.t, why: best.why, inSubject: best.inSubject };
 }
 
 const MIN = 60_000;
@@ -328,9 +356,10 @@ const SEEDS: Record<string, Seed[]> = {
     // 5 Nov: a claim GSP couldn't match to an application
     {
       ago: 3 * HOUR,
-      from: { name: 'BrightPath Overseas', email: 'accounts@brightpathoverseas.in' },
+      // P18: Capital Career Abroad's student, enrolled at Flinders in July (GSP-23615 in GSP's applications)
+      from: { name: 'Capital Career Abroad', email: 'accounts@capitalcareerabroad.in' },
       subject: 'Commission claim for a July enrolment',
-      body: 'Hello GSP Commission,\n\nOur student Sneha Patil enrolled in July, but her commission is not on our statement. Could you check?\n\nThanks,\nAccounts\nBrightPath Overseas',
+      body: 'Hello GSP Commission,\n\nOur student Sneha Patil enrolled at Flinders University in July, but her commission is not on our statement. Could you check?\n\nThanks,\nAccounts\nCapital Career Abroad',
       read: false,
     },
     {

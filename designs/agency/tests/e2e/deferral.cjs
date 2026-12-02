@@ -63,6 +63,63 @@ const SHOT = process.env.SHOT;
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
+  // QA round 3 (B6, S17): with RP Admin and GSP connected (Prototype › Role › Connect: One, the deferred application),
+  // a deferral reaches the RP and Finance like any status change does: the closed original, its copy, the primary and
+  // the RP's notification; the original offers nothing live
+  for (const width of [1440, 390]) {
+    const ctx = await b.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: SHOT ? 2 : 1 });
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-team'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'one', app: 'GSP-23941' })); sessionStorage.setItem('init', '1'); } } catch {} });
+    const p = await ctx.newPage(); p.setDefaultTimeout(120000); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    const nav = async (t) => { await p.evaluate((t) => { const x = [...document.querySelectorAll('.pnav__item, .tabbar__item, .mnav__item')].find((x) => x.textContent.trim() === t); if (x) x.click(); else location.hash = ''; }, t); await wait(1500); };
+    const role = async (name) => { await p.locator('.proto__rolebtn').click(); await wait(500); await p.locator('.proto__role', { hasText: name }).first().click(); await wait(3000); };
+    const openApp = async (id) => { await p.getByText(id, { exact: true }).first().click(); await p.waitForSelector('.ahead', { timeout: 60000 }); await wait(900); };
+    await p.goto(URL + '#home'); await p.waitForSelector('.pnav__item', { timeout: 240000, state: 'attached' }); await wait(800);
+    await p.evaluate(() => [...document.querySelectorAll('.pnav__item')].find((x) => x.textContent.trim() === 'Applications').click()); await wait(1500);
+    await openApp('GSP-23941');
+    await p.locator('.defer-row__go').first().click(); await wait(700);
+    await p.selectOption('#defer-why', { index: 1 }); await wait(200);
+    await p.locator('.defer').getByRole('button', { name: /^Defer to/ }).click(); await wait(1500);
+    const copyId = ((await p.locator('.ahead__kicker').first().innerText()).match(/GSP-\d+/) || [''])[0];
+    ok(copyId && copyId !== 'GSP-23941', `${width}px connected: deferred, the copy is ${copyId}`);
+    await p.locator('.defer-band').getByRole('button', { name: 'Open GSP-23941' }).click(); await wait(1000);
+    ok(!(await p.locator('.gstat__change').count()), `${width}px S17: the deferred original has no Change status`);
+    ok(!/Mark as Primary/.test(await p.locator('.ahead').innerText()), `${width}px S17: …and no Mark as Primary`);
+    ok((await p.locator('.defer-foot').count()) === 1 && !(await p.locator('.gchat__tools').count()) && !(await p.locator('#achat-input').count()), `${width}px S17: …and its chat takes no message or request; it points to the copy`);
+    if (SHOT && width === 1440) await p.screenshot({ path: `${SHOT}-old-gsp-${width}.png` });
+    await p.locator('.defer-foot').getByRole('button', { name: `Open ${copyId}` }).click(); await wait(1000);
+    ok(new RegExp(copyId).test(await p.locator('.ahead__kicker').first().innerText()), `${width}px S17: the chat's Open goes to the copy`);
+
+    // the RP
+    await role('RP Admin');
+    await nav('Applications');
+    ok(await p.getByText(copyId, { exact: true }).count() > 0 || /GSP-\d+/.test(copyId) && (await p.locator('main').innerText()).includes('May 2027'), `${width}px B6: RP Admin has the copy in Applications`);
+    const bell = await p.evaluate(() => document.body.innerText);
+    ok(/Deferred to the May 2027 intake|deferred to the May 2027 intake/.test(bell), `${width}px B6: RP Admin is told (notification)`);
+    await openApp('GSP-23941');
+    ok(/Deferred/.test(await p.locator('.ahead').innerText()) && (await p.locator('.defer-band').count()) === 1, `${width}px B6: RP Admin sees the original closed as Deferred, linked to the copy`);
+    ok(/Secondary/.test(await p.locator('.ahead').innerText()), `${width}px B6: …no longer the primary`);
+    ok(!(await p.locator('#achat-input').count()) && (await p.locator('.defer-foot').count()) === 1, `${width}px S17: RP Admin can't message on the deferred original`);
+    if (SHOT && width === 1440) await p.screenshot({ path: `${SHOT}-old-rp-${width}.png` });
+    await p.locator('.defer-band').getByRole('button', { name: `Open ${copyId}` }).click(); await wait(1200);
+    ok(/Primary/.test(await p.locator('.ahead').innerText()) && /May 2027 intake/.test(await p.locator('.ahead').innerText()), `${width}px B6: the RP's copy is the primary, for May 2027`);
+
+    // Finance
+    await role('GSP · Finance');
+    await p.evaluate(() => { const x = [...document.querySelectorAll('.pnav__item')].find((x) => x.textContent.trim() === 'Applications'); if (x) x.click(); }); await wait(1500);
+    if (width === 1440) {
+      await openApp('GSP-23941');
+      ok((await p.locator('.defer-band').count()) === 1 && /Deferred to May 2027/.test(await p.locator('.defer-band').innerText()), `${width}px B6: Finance sees the deferral on the original`);
+      ok(!(await p.locator('.gstat__change').count()), `${width}px S17: Finance has no Change status on it`);
+      await p.locator('.defer-band').getByRole('button', { name: `Open ${copyId}` }).click(); await wait(1200);
+      ok(/Deferred from Jan 2027/.test(await p.locator('.defer-band').innerText()), `${width}px B6: Finance's copy says where it came from`);
+      await p.locator('.atabs__tab', { hasText: 'Commission' }).click(); await wait(1000);
+      const comm = await p.locator('#apanel').innerText();
+      ok(comm.length > 40 && !/undefined|NaN/.test(comm), `${width}px B6: the copy's Commission tab shows (${comm.replace(/\s+/g, ' ').slice(0, 90)}…)`);
+      if (SHOT) await p.screenshot({ path: `${SHOT}-copy-commission-${width}.png`, fullPage: false });
+    }
+    ok(!errs.length, `${width}px connected: no page errors ${errs.join(' | ')}`);
+    await ctx.close();
+  }
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

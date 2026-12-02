@@ -9,6 +9,7 @@ import { Fold, Pill } from '../../institution/records/parts';
 import type { Tx } from './engine';
 import { recordClass, READY_RP, READY_UNI, RP_ESTIMATE, STATUS_TONE, rpLabel, dayText, money, sizeText, type Band, type FileRef, type Log, type Step, type TxStatus } from './model';
 import { useComm } from './store';
+import { todayIso } from '../../institution/data/records';
 import './commission.css';
 
 /**
@@ -29,11 +30,11 @@ export function DocLine({ file, label }: { file: FileRef | null; label: string }
   const [open, setOpen] = useState(false);
   if (!file) return <span className="muted">No document uploaded</span>;
   return (
-    <span className="cdoc">
+    <span className="cdocln">
       <Icon name="file" size={18} />
-      <span className="cdoc__t">
+      <span className="cdocln__t">
         {file.name}
-        <span className="cdoc__sub">{sizeText(file.size)}</span>
+        <span className="cdocln__sub">{sizeText(file.size)}</span>
       </span>
       <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOpen(true)}>
         <Icon name="eye" size={16} /> Preview<span className="vh"> {file.name}</span>
@@ -218,6 +219,25 @@ export function HowWorked({ steps, id }: { steps?: Step[]; id: string }) {
 export const isEstimate = (t: Tx) => t.side === 'rp' && (RP_ESTIMATE as readonly string[]).includes(t.status) && t.status !== READY_RP;
 export const ESTIMATE = 'Estimate, can change until GSP is paid';
 
+/**
+ * S15 (QA, 2 Dec): an estimate's date, as the RP sees it. GSP pays the RP after the university pays GSP, so an
+ * estimate whose date has passed is waiting on the university: it says so, instead of an "about" date in the past.
+ */
+export function RpEstimateDue({ t }: { t: Pick<Tx, 'due' | 'uniName' | 'status'> }) {
+  if (!t.due) return <span className="muted">Date to come</span>;
+  if (t.status === READY_RP) return <>Soon</>;
+  if (t.due >= todayIso()) return <>About {dayText(t.due)}</>;
+  return (
+    <>
+      When {t.uniName} pays GSP
+      <span className="iw-sub">Was expected about {dayText(t.due)}</span>
+    </>
+  );
+}
+/** S15: the same, in a line of text (an application's card on Earnings). */
+export const rpDueText = (t: Pick<Tx, 'due' | 'uniName' | 'status'>, paid = false) =>
+  !t.due ? 'date to come' : paid || t.due >= todayIso() ? `due ${dayText(t.due)}` : t.status === READY_RP ? 'GSP asks you to invoice it soon' : `once ${t.uniName} pays GSP`;
+
 export function TxTable({ txs, rp, rpView, amountNote, caption, app }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean }) {
   const { history } = useComm();
   const changes = (id: string) => (history ?? []).filter((h) => h.tx === id);
@@ -264,6 +284,8 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app }: { txs: Tx
               <td>
                 {/* the RP's own view: what it's for in plain words, never GSP's rate or amount (9 Nov) */}
                 {rpView ? t.rpWhat : t.what}
+                {/* S15: which year of the course a study period falls in, so the RP can see its first year */}
+                {rpView && t.period != null && <span className="iw-sub">Year {t.year ?? 1} of the course</span>}
                 {t.override && !rpView && <span className="iw-sub">Overridden by {t.override.by}: {t.override.reason}</span>}
                 {t.heldWhy && !rpView && <span className="iw-sub">Held: {t.heldWhy}</span>}
                 {!rpView && t.side === 'rp' && t.rpSees === false && <span className="iw-sub">Not shown to the RP</span>}
@@ -275,13 +297,15 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app }: { txs: Tx
                 {!rpView && <HowWorked steps={t.trace} id={`chow-${t.id}`} />}
               </td>
               <td className="num iw-nowrap">
-                {rpView && rpLabel(t.status) === 'Estimate' ? (t.due ? `About ${dayText(t.due)}` : <span className="muted">Date to come</span>) : t.due ? dayText(t.due) : <span className="muted">Waiting for the date</span>}
+                {rpView && rpLabel(t.status) === 'Estimate' ? <RpEstimateDue t={t} /> : t.due ? dayText(t.due) : <span className="muted">Waiting for the date</span>}
                 {t.due && t.estimated && !(rpView && rpLabel(t.status) === 'Estimate') && <span className="iw-sub">Estimated date</span>}
               </td>
               <td className="num ctab__num">
                 {money(t.amount, t.currency)}
                 {!rpView && !!t.gst && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
                 {isEstimate(t) && <span className="iw-sub">{ESTIMATE}</span>}
+                {/* S15: shown to the RP as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
+                {rpView && t.side === 'rp' && t.status === READY_RP && <span className="iw-sub">GSP has been paid: this amount stands. GSP asks you to invoice it next.</span>}
                 {changes(t.id).map((h) => (
                   <span key={h.at} className="iw-sub">
                     Was {money(h.from, t.currency)} until {dayText(new Date(h.at).toISOString())}

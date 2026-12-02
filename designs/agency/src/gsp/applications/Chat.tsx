@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -46,6 +47,7 @@ export function Chat({
   ask,
   focusKey,
   say,
+  closed,
 }: {
   a: Application;
   s: Student;
@@ -57,6 +59,8 @@ export function Chat({
   /** Changes when something asks to write in the chat, which puts the cursor in the message box. */
   focusKey?: number;
   say: (m: string) => void;
+  /** S17: what shows in place of the message box when the application can't take messages (a deferred one). */
+  closed?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
   // GSP's messages are the signed-in person's
@@ -253,6 +257,7 @@ export function Chat({
         </AnimatePresence>
       </ol>
 
+      {closed ? <div className="gchat__foot">{closed}</div> : (
       <div className="gchat__foot">
         <AnimatePresence initial={false}>
           {conding && <CondRequestForm key="conds" onSend={requestConds} onCancel={() => setConding(false)} />}
@@ -333,6 +338,7 @@ export function Chat({
           </form>
         )}
       </div>
+      )}
       <CondDialog v={viewing ? condViews(a).find((v) => v.id === viewing) ?? null : null} s={s} onClose={() => setViewing(null)} />
     </section>
   );

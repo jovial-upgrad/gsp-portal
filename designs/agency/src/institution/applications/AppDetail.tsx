@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { DeferBanner, DeferredFoot } from '../../gsp/applications/Defer';
+import { HOME_RP } from '../rps';
+import { sampleRps } from '../../institution/data/records';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { AppCommissionTab } from '../../finance/commission/tabs';
 import { useCommFiles } from '../../finance/commission/store';
@@ -40,6 +43,7 @@ import type { RecordTab } from '../students/StudentRecord';
 import { AssistMark, StageTrack } from './parts';
 import { Chat, type AskSeed } from './Chat';
 import { MailTab } from './Mail';
+import { LinkedMailCard } from '../../mailbox/LinkedMail';
 import { SubmissionTab, isSubmitted } from './Submission';
 import { StatusDialog, type StatusPick } from './StatusDialog';
 import { ReviewDialog, whereFrom } from './ReviewDialog';
@@ -106,6 +110,7 @@ export function AppDetail({
   onBack,
   onOpenStudent,
   say,
+  onOpenApp,
 }: {
   a: Application;
   s: Student;
@@ -125,6 +130,8 @@ export function AppDetail({
   onBack: () => void;
   onOpenStudent: (id: string, tab?: RecordTab) => void;
   say: (m: string) => void;
+  /** Opens another application (the other end of a deferral). */
+  onOpenApp?: (id: string) => void;
 }) {
   const viewOnly = useViewOnly();
   // GSP · Global Ops (6 Nov): no commission on the application
@@ -138,7 +145,10 @@ export function AppDetail({
   // GSP · Finance (Jovial, 18 Nov): only the documents GSP or the university added, to look at and download
   const gspDocsOnly = useShows('app.documents.gsp-only');
   // GSP · Finance (6 Nov): no Chat, Mail, Documents or Submission; a Commission tab it can change
-  const hidden: Partial<Record<AppTab, boolean>> = { chat: useHides('app.chat'), mail: useHides('app.mail'), documents: useHides('app.documents'), submission: useHides('app.submission') };
+  // S18: a role with the Inbox but no university mail desk (Finance, RP Ops) keeps Mail for the mail it linked
+  const noMailDesk = useHides('app.mail');
+  const linkedMailOnly = useShows('app.mail.linked') && noMailDesk;
+  const hidden: Partial<Record<AppTab, boolean>> = { chat: useHides('app.chat'), mail: noMailDesk && !linkedMailOnly, documents: useHides('app.documents'), submission: useHides('app.submission') };
   // Jovial, 19 Nov: Commission sits between Submission and Logs
   const withComm = useShows('app.commission');
   const tabs: [AppTab, string, IconName][] = TABS.filter(([k]) => !hidden[k]).flatMap((t) => (t[0] === 'activity' && withComm ? [['commission', 'Commission', 'wallet'] as [AppTab, string, IconName], t] : [t]));
@@ -152,7 +162,9 @@ export function AppDetail({
   // 6 Nov (Nesil): GSP · Admin marks an application as the student's primary one
   const canMarkPrimary = useShows('app.primary');
   const counsellor = team.find((m) => m.id === s.counsellor);
-  const rp = rpContact(counsellor?.name ?? team[0].name, counsellor?.role ?? 'Admin', agency);
+  // B8: another partner's application shows that partner's own contact, from its record
+  const partnerContact = a.rp && a.rp !== HOME_RP ? sampleRps().find((r) => r.name === a.rp)?.contact : undefined;
+  const rp = partnerContact ? { ...partnerContact, first: partnerContact.name.split(' ')[0], role: `Contact, ${a.rp}` } : rpContact(counsellor?.name ?? team[0].name, counsellor?.role ?? 'Admin', agency);
   const earn = earnFor(a);
   const [withdraw, setWithdraw] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -169,7 +181,7 @@ export function AppDetail({
   const reviews = reviewsOf(a, s);
   const pending = reviews.filter((r) => toReview(r, a));
   const reached = stageDates(a);
-  const unreadMail = desk.mails.filter((m) => m.box === 'in' && !m.read).length;
+  const unreadMail = linkedMailOnly ? 0 : desk.mails.filter((m) => m.box === 'in' && !m.read).length;
   const refMissing = isOpen(a) && isSubmitted(a) && !a.uniRef && !a.noRef;
 
   // a request started from Documents is for this visit to the chat only
@@ -402,12 +414,15 @@ export function AppDetail({
               <span className="ahead__st">{statusText(a)}</span>
               <span className="gstat__line">
                 <span className={`who who--${o === 'done' ? 'ok' : o}`}>{HEAD_TAG[o]}</span>
+                {/* S17: a deferred application is history; its copy carries on */}
+                {!a.deferredTo && (
                 <EditOnly>
                 <button type="button" className="gstat__change" aria-label="Change status" onClick={() => setChanging(true)}>
                   <Icon name="edit" size={14} />
                   Change
                 </button>
                 </EditOnly>
+                )}
               </span>
             </div>
             <MoreMenu
@@ -513,7 +528,8 @@ export function AppDetail({
             </Button>
           </motion.section>
         )}
-        {a.status === 'closed' && a.end && (
+        {(a.deferredTo || a.deferredFrom) && <DeferBanner key="defer" a={a} apps={allApps ?? mine} onOpenApp={onOpenApp} />}
+        {a.status === 'closed' && a.end && !a.deferredTo && (
           <motion.section
             key="closed"
             className="aneed aneed--calm"
@@ -591,8 +607,8 @@ export function AppDetail({
                 <AppCommissionTab a={a} s={s} apps={allApps} students={allStudents} />
               </ViewOnlyProvider>
             )}
-            {shown === 'chat' && <ViewOnlyProvider on={viewOnly && !chatEdit}><Chat a={a} s={s} agency={agency} update={update} onShare={(f) => addFile(f, 'chat')} ask={ask} say={say} /></ViewOnlyProvider>}
-            {shown === 'mail' && <MailTab a={a} desk={desk} setDesk={setDesk} onLog={log} say={say} />}
+            {shown === 'chat' && <ViewOnlyProvider on={viewOnly && !chatEdit}><Chat a={a} s={s} agency={agency} update={update} onShare={(f) => addFile(f, 'chat')} ask={ask} say={say} closed={a.deferredTo ? <DeferredFoot a={a} onOpenApp={onOpenApp} /> : undefined} /></ViewOnlyProvider>}
+            {shown === 'mail' && (linkedMailOnly ? <LinkedMailCard a={a} /> : <MailTab a={a} desk={desk} setDesk={setDesk} onLog={log} say={say} />)}
             {shown === 'documents' && gspDocsOnly && <GspDocs a={a} s={s} />}
             {shown === 'documents' && !gspDocsOnly && (
               <DocsTab
@@ -678,7 +694,7 @@ export function AppDetail({
                   <Row k="Deposit" v={<span className="num">{money(offer.deposit, c.currency)}</span>} />
                 </>
               )}
-              {!noAdmFacts && <Row k="Counsellor" v={counsellor?.name} />}
+              {!noAdmFacts && counsellor && <Row k="Counsellor" v={counsellor.name} />}
               {/* Jovial, 18 Nov: the application BDM, kept when it's made; any Admissions user can change it (logged) */}
               <AppAllocatedRow a={a} me={GSP_USER.name} readOnly={viewOnly} update={update} log={log} say={say} />
               <AppBdmRow a={a} who={{ counsellor: counsellor?.name, country: s.country }} canEdit={!viewOnly} update={update} log={log} say={say} />

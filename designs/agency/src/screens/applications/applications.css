@@ -674,6 +674,7 @@
 .draft__acts a.btn { gap: 6px; text-decoration: none; display: inline-flex; align-items: center; }
 .draft__note { font-size: var(--t-micro); color: var(--text-3); }
 .achat__compose { display: flex; align-items: flex-end; gap: var(--sp-8); padding: var(--sp-12) var(--sp-20) var(--sp-16); border-top: 1px solid var(--line); }
+.achat__closed { padding: var(--sp-12) var(--sp-20) var(--sp-16); border-top: 1px solid var(--line); }
 .achat__compose textarea { flex: 1; min-height: 46px; max-height: 140px; padding: 12px var(--sp-16); border: 1px solid var(--line-input); border-radius: 22px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-input); line-height: 1.375rem; resize: none; field-sizing: content; }
 .achat__compose textarea:focus { outline: none; border-color: var(--focus); box-shadow: var(--input-glow); }
 .achat__compose .btn { height: 46px; }

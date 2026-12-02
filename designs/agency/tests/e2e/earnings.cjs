@@ -37,6 +37,23 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await card.click(); await wait(300);
     const rows = await p.locator('main table tbody tr').allInnerTexts();
     ok(rows.length > 0 && rows.every((r) => r.includes(who)), `${width}px: a student card narrows the lines to ${who}`);
+    // QA round 3 (S15): the RP's own view of its lines
+    await card.click(); await wait(300);
+    const lead = await p.locator('main .stu__lead').first().innerText();
+    const acct = await p.evaluate(() => document.body.innerText);
+    ok(!/Horizon Overseas/.test(lead) && /GSP test agency/.test(lead) && /GSP test agency/.test(acct), `${width}px S15: the page names the signed-in agency (${lead.slice(0, 50)}…)`);
+    const all = await p.locator('main table tbody tr').allInnerTexts();
+    const today = new Date(new Date().toDateString()).getTime();
+    const past = all.filter((r) => { const m = r.match(/About (\d{1,2} \w{3} \d{4})/); return m && new Date(m[1]).getTime() < today; });
+    ok(!past.length, `${width}px S15: no "About" date in the past (${past.length})`);
+    const waiting = all.filter((r) => /When .+ pays GSP/.test(r));
+    ok(waiting.every((r) => /Was expected about/.test(r)), `${width}px S15: an estimate past its date says it waits for the university to pay GSP (${waiting.length})`);
+    const est = all.filter((r) => /\bEstimate\b/.test(r.split('\t').slice(-2).join(' ')));
+    ok(est.every((r) => /Estimate, can change until GSP is paid|GSP has been paid: this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is (${est.length})`);
+    ok(/first year’s course commission as estimates/.test(await p.locator('main').innerText()), `${width}px S15: the page says the RP sees its first year before GSP asks for an invoice`);
+    const years = all.filter((r) => /Year \d+ of the course/.test(r) && /\bEstimate\b/.test(r));
+    ok(years.length > 0 && years.every((r) => /Year 1 of the course/.test(r)), `${width}px S15: each estimate's study period says its year: all year 1 (${years.length})`);
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-earn-lines-${width}.png`, fullPage: width < 900 });
     const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(ov <= 1, `${width}px: nothing wider than the page (${ov}px)`);
     if (width === 1440) {

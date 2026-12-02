@@ -171,7 +171,8 @@ export function Portal({
       go('courses');
     },
   });
-  useLinkedData(apps, setApps, students, setStudents, inbox.onIncoming);
+  // the agency takes only its own students and applications from GSP's side (B8: GSP also holds other partners')
+  useLinkedData(apps, setApps, students, setStudents, inbox.onIncoming, { app: (a) => !a.rp || a.rp === HOME_RP, student: (s) => !s.rp || s.rp === HOME_RP });
   const studentsView = useMemo(() => students.map((s) => ({ ...s, apps: studentApps(apps, s.id) })), [students, apps]);
   // the agency's team and branches: managed on Profile, and the team Students picks counsellors from
   const [team, setTeam] = useState<Member[]>(() => (seat ? seatTeam() : teamFor(acc.name, acc.email)));

@@ -237,6 +237,8 @@
 .mbx__hint:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mbx__hint strong { color: var(--text); font-weight: var(--fw-semi); }
 .mbx__hint-go { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--surface); color: var(--ai); font-weight: var(--fw-semi); }
+.mbx__hint-why { color: var(--text-3); }
+@media (max-width: 640px) { .mbx__hint { height: auto; min-height: 32px; flex-wrap: wrap; padding-block: var(--sp-4); } }
 .mbx__apps { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
 .mbx__appchip { display: inline-flex; align-items: stretch; border: 1px solid var(--gsp-line); border-radius: var(--r-pill); background: var(--gsp-bg); overflow: hidden; }
 .mbx__appchip-open { display: inline-flex; align-items: center; gap: var(--sp-6); height: 32px; padding: 0 var(--sp-10, 10px); border: 0; background: none; color: var(--gsp); font: inherit; font-size: var(--t-caption); cursor: pointer; }

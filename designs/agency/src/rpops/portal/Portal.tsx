@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AppShell } from '../../shell/AppShell';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -18,7 +19,7 @@ import { MyWork } from '../work/MyWork';
 import { FindCourses } from '../../institution/courses/FindCourses';
 import { newSearch, runSearch, setCatalogue, type CourseSearch } from '../../institution/courses/search';
 import { Students } from '../../institution/students/Students';
-import { fullName, sampleStudents, teamFor, type Student } from '../../data/students';
+import { fullName, teamFor, type Student } from '../../data/students';
 import type { AddState } from '../../institution/students/form';
 import type { RecordTab } from '../../institution/students/StudentRecord';
 import { Applications, type AppsStart } from '../../institution/applications/Applications';
@@ -105,9 +106,9 @@ export function Portal({
   const [section, setSection] = useState<Section>(sectionOf(start?.section));
   const country = join?.form.country || 'India';
   const [search, setSearch] = useState<CourseSearch>(() => start?.search ?? newSearch(country, join?.form.state || ''));
-  const [students, setStudents] = useState<Student[]>(() => start?.students ?? sampleStudents(acc.name));
-  const [apps, setApps] = useState<Application[]>(() => start?.apps ?? (start?.students ? (start.students.length ? sampleApplications() : []) : sampleApplications()));
-  usePublishApps(apps);
+  const [students, setStudents] = useState<Student[]>(() => start?.students ?? gspStudents(acc.name));
+  const [apps, setApps] = useState<Application[]>(() => start?.apps ?? (start?.students ? (start.students.length ? sampleApplications() : []) : gspApplications()));
+  usePublishApps(apps, students);
   const [desks, setDesks] = useState<Record<string, Desk>>({});
   const studentsView = useMemo(() => students.map((s) => ({ ...s, apps: studentApps(apps, s.id) })), [students, apps]);
   const [mailbox, setMailbox] = useState<Mailbox>(() => sampleMailbox('rp-ops', apps, students, GSP_USER));
@@ -209,7 +210,8 @@ export function Portal({
   // institution partner's or a university's); what an RP is shown is Finance's alone
   const HIDE: Feature[] = ['courses.commission', 'app.mail', 'app.submission', 'app.base-commission', 'uni.commission', 'ip.commission', 'mp.commission'];
   // Jovial, 2 Dec: RP Ops adds a Master Partner's users
-  const SHOW: Feature[] = ['mp.users.add'];
+  // S18 (QA, 2 Dec): the mail RP Ops links from its Inbox shows on the application
+  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked'];
   /** Link an RP to a Master Partner, or unlink it (null): the RP's Logs and both Master Partners' Logs say so. */
   const link = (rpId: string, mpId: string | null) => {
     const r = rps.find((x) => x.id === rpId);
