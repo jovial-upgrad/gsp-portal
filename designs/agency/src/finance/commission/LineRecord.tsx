@@ -363,7 +363,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
     <div className="lw-grid">
       <Card title="As used for this student" aside={<span className={`lw-tag${pick ? ' lw-tag--on' : ''}`}>Version {v.n} of {all.length}</span>}>
         <p className="lw-lead">
-          {pick ? `Finance put this application on version ${v.n} (${spanText(v)}): ${pick.reason}.` : `In force on the intake start, ${dayText(day)}: ${spanText(v).replace(/^From/, 'from')}${v.until ? '' : ', the version in force now'}.`}
+          {pick ? `Finance put this application on version ${v.n} (${spanText(v)}): ${pick.reason}.` : `${v.until ? `The version for intakes ${spanText(v).replace(/^From/, 'from')}` : `The version in force now${v.from ? `, from ${dayText(v.from)}` : ''}`}. This student starts on ${dayText(day)}.`}
         </p>
         <dl className="lw-dl">
           {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
