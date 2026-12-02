@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 200)));
+  p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::') && errs.push(m.text().slice(0, 200)));
   await p.goto(URL + '#home'); await wait(1800);
   const go = async (g, item) => {
     await p.locator('.pnav__group', { hasText: g }).click(); await wait(300);

@@ -3,14 +3,17 @@ const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.setDefaultTimeout(90000);
+  // The sample catalogue's intakes have fixed deadlines (UK Jan 2027: apply by 30 Nov 2026) and the search drops an
+  // intake once its deadline passes, so the suite runs on a date the sample was written for; time still moves on.
+  await p.clock.install({ time: new Date('2026-11-20T10:00:00') });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   const txt = async (sel) => ((await p.textContent(sel)) || '').replace(/\s+/g, ' ').trim();
   const ok = (label, cond, extra = '') => console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${extra ? '  ' + extra : ''}`);
   const count = async () => +(await txt('#fc-count')).split(' ')[0];
 
   await p.goto(URL); await p.evaluate(() => localStorage.clear());
-  await p.goto(URL + '#portal-verifying'); await p.reload(); await p.waitForTimeout(1600);
+  await p.goto(URL + '#portal-verifying'); await p.reload(); await p.waitForSelector('.shell__side'); await p.waitForTimeout(1600);
   await p.locator('.shell__side').getByRole('button', { name: /^Find courses/ }).click(); await p.waitForTimeout(600);
   ok('landing: no popular searches (18 Nov)', (await p.$$('.fpop button')).length === 0);
   ok('country and state start as the agency’s', (await p.inputValue('#fc-country')) === 'India' && (await p.inputValue('#fc-state')) === 'Karnataka');

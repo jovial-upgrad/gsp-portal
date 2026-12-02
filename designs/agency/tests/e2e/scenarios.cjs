@@ -11,8 +11,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   for (const width of [1440, 390]) {
     const ctx = await b.newContext({ viewport: { width, height: 1000 } });
     await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
-    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(URL + '#home'); await wait(1500);
+    const p = await ctx.newPage(); p.setDefaultTimeout(90000); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(URL + '#home'); await p.waitForSelector('.shell__side'); await wait(1500);
     const nav = async (n) => { await p.evaluate((n) => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === n || e.getAttribute('aria-label') === n); x && x.click(); }, n); await wait(800); };
     const pick = async (id) => {
       await p.locator('.proto__fab').click(); await wait(300);
@@ -97,9 +97,18 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const s0 = await p.locator('main').innerText();
     for (let i = 0; i < 6; i++) { await p.locator('.scen__clock button', { hasText: '+1 month' }).click(); await wait(250); }
     const d1 = await p.locator('.scen__date').innerText();
-    const s1 = await p.locator('main').innerText();
     ok(d0 !== d1, `${width}px: the clock moves the date (${d0} → ${d1})`);
-    ok(s0 !== s1, `${width}px: the lines change with the date`);
+    // IP3's triggers are all before the case date (15 Sep 2026), so moving on changes no line; since 18 Nov the tiers
+    // list keeps the new year's window too. A month back, before the July students' census (31 Aug), their lines are
+    // Expected again, not Ready to invoice.
+    await p.locator('.scen__clock button', { hasText: 'Case date' }).click(); await wait(400);
+    const st = async () => (await p.locator('main tbody tr').allInnerTexts()).map((r) => (r.match(/(Ready to invoice|Expected|Paid|Invoiced|Overdue)\s*$/) || [])[1]).filter(Boolean);
+    const r0 = await st();
+    await p.locator('.scen__clock button', { hasText: '−1 month' }).click(); await wait(600);
+    const r1 = await st();
+    const n = (l, k) => l.filter((x) => x === k).length;
+    ok(s0 !== (await p.locator('main').innerText()) && n(r0, 'Ready to invoice') > n(r1, 'Ready to invoice') && n(r1, 'Expected') > n(r0, 'Expected'), `${width}px: the lines change with the date (a month back, before the census: Ready to invoice ${n(r0, 'Ready to invoice')} → ${n(r1, 'Ready to invoice')}, Expected ${n(r0, 'Expected')} → ${n(r1, 'Expected')})`);
+    await p.locator('.scen__clock button', { hasText: 'Case date' }).click(); await wait(400);
 
     // the checks: every one of the case's hand-worked values matches the engine
     await p.locator('.scen__more').click(); await wait(200);

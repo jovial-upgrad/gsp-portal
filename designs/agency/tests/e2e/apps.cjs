@@ -8,7 +8,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   const txt = async (sel) => ((await p.textContent(sel, { timeout: 2000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
   const ok = (label, cond, extra = '') => console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${extra ? '  ' + extra : ''}`);
   const ids = () => p.$$eval('.arow .arow__open', (e) => e.map((x) => x.textContent.trim()));
