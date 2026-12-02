@@ -278,16 +278,20 @@ export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level,
   // not issued by RP Ops yet (R103): it applies to nobody
   if (!n.issued) return false;
   const listed = n.rps.length > 0;
+  // Jovial, 2 Dec: dates are when the application was created (a commission-only record: its enrolment day)
+  const made = e.created ?? e.enrolled;
   // an RP taken off a notice keeps it for enrolments before that day (Q65)
-  const who = listed ? n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on) : !!rp && (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region));
+  // Jovial, 2 Dec: listed RPs and sales regions together (either or both)
+  const who = (listed && (n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on))) || (!!rp && (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region)));
   const month = startOf(e).slice(0, 7);
-  return who && e.enrolled >= n.starts && e.enrolled <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  return who && made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
 /** Jovial, 2 Dec: a notice issued to a master partner covers its RPs' enrolments (dates, intakes, destinations, universities, levels as for an RP). */
 export const noticeCoversMp = (n: Notice, e: Enrolment, uni: CtxUni, level: Level, mp: string) => {
   if (!n.issued || !(n.mps ?? []).includes(mp)) return false;
   const month = startOf(e).slice(0, 7);
-  return e.enrolled >= n.starts && e.enrolled <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  const made = e.created ?? e.enrolled;
+  return made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
 /** Jovial, 2 Dec: the master partner an RP is linked to and its terms on a day (none before its terms' first From). */
 export function mpTermsOn(state: Pick<CommState, 'mpTerms'>, rp: Pick<CtxRp, 'mp'> | undefined, day: string): { mp: string; T: MpTermsBody; rec: MpTerms } | undefined {
@@ -1562,7 +1566,7 @@ export const unisWithoutTerms = <U extends { id: string }>(state: CommState, uni
 export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N21' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27'; title: string; text: string; at: number };
 /** Whether an RP is shown a line, by its view (Jovial, 11 Nov): its kind (a promotion is course commission; an adjustment
  * is what it adjusts) and its study period. */
-export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
+export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
   let base: TxType = t.type;
   let at: Pick<Tx, 'type' | 'adjusts'> | undefined = t;
   for (let i = 0; at && at.type === 'Adjustment' && i < 5; i++) {
@@ -1576,8 +1580,12 @@ export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period'> & {
   const kind = base === 'Promotion' ? 'Course commission' : base;
   if (!(v.kinds as readonly string[]).includes(kind)) return false;
   if (asked) return true;
-  // before that, only the first payment, as an estimate: study period 1's course commission, while it's still coming
-  return v.periods === 'First study period only' && kind === 'Course commission' && (t.period ?? 1) <= 1 && (!t.status || (RP_ESTIMATE as readonly string[]).includes(t.status));
+  // before that, as an estimate while it's still coming: the first year's course commission (Jovial, 2 Dec: e.g. both
+  // semesters of year 1), or only study period 1's, as the view says
+  const early = !t.status || (RP_ESTIMATE as readonly string[]).includes(t.status);
+  if (kind !== 'Course commission' || !early) return false;
+  if (v.periods === 'First year') return (t.year ?? 1) <= 1;
+  return v.periods === 'First study period only' && (t.period ?? 1) <= 1;
 }
 /** The RP's statuses that mean its invoice was asked for (a line can't reach them otherwise). */
 const AFTER_ASK = ['Invoice requested', 'Sent back', 'Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered'] as const;

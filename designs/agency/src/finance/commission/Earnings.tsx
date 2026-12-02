@@ -66,7 +66,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   // its terms: the agreement now and before (moves), and the issued notices it's on that haven't ended
   const rec = s.records.find((x) => x.rp === rp.id);
   const agName = (id: string) => s.agreements.find((a) => a.id === id)?.name ?? id;
-  const myNotices = s.notices.filter((n) => n.issued && n.ends >= today && (n.rps.includes(rp.id) || (!n.rps.length && (n.regions ?? []).some((g) => g === rp.region || (s.settings.regionGroups[g] ?? []).includes(rp.country)))));
+  const myNotices = s.notices.filter((n) => n.issued && n.ends >= today && (n.rps.includes(rp.id) || ((n.regions ?? []).some((g) => g === rp.region || (s.settings.regionGroups[g] ?? []).includes(rp.country)))));
   /* quarters: GSP's financial year (Settings), three months each */
   const qStart = (d: string) => {
     const m = Number(d.slice(5, 7));
@@ -204,7 +204,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
               <li key={n.id}>
                 <span className="iw-strong">Notice: {n.name}</span>
                 <span>
-                  {benefitText(n, uniName)}, {dayText(n.starts)} to {dayText(n.ends)}
+                  {benefitText(n, uniName)}, for applications created {dayText(n.starts)} to {dayText(n.ends)}
                 </span>
               </li>
             ))}

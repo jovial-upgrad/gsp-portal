@@ -61,7 +61,6 @@ export type Settings = {
   /** Q118/Q125 (Jovial, 13 Nov): days a recovery waits with nothing to set it against before Finance chases it with a debit note. */
   recoveryChaseDays?: number;
   /** A notice's source document types. */
-  docTypes: string[];
   /** Student types an Australian enrolment needs (new, progression, transfer). */
   studentTypes: string[];
   /** The countries whose universities need the student type (Jovial, 17 Nov: a setting, not written in the code). */
@@ -128,11 +127,12 @@ export type XeroSettings = {
 export const RP_VIEW_KINDS = ['Course commission', 'Tier top-up', 'Additional commission', 'Bonus'] as const;
 export type RpViewKind = (typeof RP_VIEW_KINDS)[number];
 /** R112 (13 Nov): what the RP is shown before its invoice is asked for: its first payment as an estimate, or nothing. */
-export const RP_VIEW_PERIODS = ['First study period only', 'Nothing'] as const;
+/** Jovial, 2 Dec: by default the RP sees its first year (every study period's course commission in year 1, e.g. two semesters) as estimates. */
+export const RP_VIEW_PERIODS = ['First year', 'First study period only', 'Nothing'] as const;
 export type RpViewPeriods = (typeof RP_VIEW_PERIODS)[number];
 export type RpView = { kinds: RpViewKind[]; periods: RpViewPeriods };
 /** In words, for a Commission tab and a log line. */
-export const rpViewText = (v: RpView) => `${v.kinds.length ? v.kinds.join(', ') : 'Nothing'}; before its invoice is asked for, ${v.periods === 'Nothing' ? 'nothing' : 'its first payment as an estimate'}`;
+export const rpViewText = (v: RpView) => `${v.kinds.length ? v.kinds.join(', ') : 'Nothing'}; before its invoice is asked for, ${v.periods === 'Nothing' ? 'nothing' : v.periods === 'First year' ? 'its first year’s commission as an estimate' : 'its first payment as an estimate'}`;
 export const ANNUITY_RULES = ['Same as year 1', 'Flat %', 'None'] as const;
 export type AnnuityRule = (typeof ANNUITY_RULES)[number];
 
@@ -224,11 +224,10 @@ export type NoticeStatus = (typeof NOTICE_STATUSES)[number];
 export type Notice = {
   id: string;
   name: string;
-  /** The source document: a notice, addendum, flyer or email (Settings' document types). */
-  docType?: string;
   doc: FileRef;
-  /** Only these intake months (YYYY-MM); empty: every intake between Starts and Ends. */
+  /** Only these intake months (YYYY-MM): the commencement filter; empty: every intake. */
   intakes?: string[];
+  /** Jovial, 2 Dec: applications created between these days (the application's created date, not its enrolment). */
   starts: string;
   ends: string;
   dests: Destination[];
@@ -248,7 +247,7 @@ export type Notice = {
   tuitionPct?: number | null;
   /** % of tuition per university (Jovial, 30 Nov): a chosen university's own %, in place of `tuitionPct`. */
   tuitionByUni?: { uni: string; pct: number }[];
-  /** The RPs (by id) that may use it; none listed: every RP in `regions` (sales regions). */
+  /** The RPs (by id) that may use it, alongside every RP in `regions` (Jovial, 2 Dec: either or both). */
   rps: string[];
   /** Master partners it's issued to (Jovial, 2 Dec): it raises only the MP's own lines, on its RPs' enrolments. */
   mps?: string[];
@@ -434,7 +433,7 @@ export type UniGroup = {
  * seeded records of other RPs' enrolments. `withdrawn`: the day the student withdrew, if they did.
  */
 /** `estimate` (Jovial, 17 Nov): the application is past Acceptance letter received but not enrolled yet: its lines are Expected, for the forecast, and it counts toward no tier or band. */
-export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[] };
+export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; /** Jovial, 2 Dec: the day the application was created (a notice's dates); a commission-only record: its enrolment day. */ created?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[] };
 
 /* ---------- transactions ---------- */
 
