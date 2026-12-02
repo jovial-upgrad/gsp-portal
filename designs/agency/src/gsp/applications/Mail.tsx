@@ -11,6 +11,7 @@ import { APPLICATION_MAILBOX, appSubjectTag, groupOf, withAppTag } from '../../d
 import { UniMark } from '../courses/parts';
 import { AssistMark, Thinking } from './parts';
 import { longDate, summaryOf, type Desk, type Mail } from './desk';
+import { LinkedMail } from '../../mailbox/LinkedMail';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const time = (t: number) =>
@@ -185,6 +186,7 @@ export function MailTab({
                 New mail
               </Button>
             </header>
+            <LinkedMail appId={a.id} />
             {mails.length === 0 ? (
               <div className="gmail__empty">
                 <span className="gmail__empty-ic" aria-hidden="true">

@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { SelectMenu } from '../components/SelectMenu';
 import { SelectInput } from '../components/forms';
+import { MultiPick } from '../components/MultiPick';
 import { Toast, type ToastMsg } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
 import { Paper, downloadDoc, openDoc } from '../components/DocView';
@@ -16,7 +17,11 @@ import { courseOf, type Application } from '../data/applications';
 import {
   CATEGORIES,
   MAIL_GROUPS,
+  appsOf,
   categoryOf,
+  sampleTopics,
+  suggestTopic,
+  type MailTopic,
   SINCE,
   connect,
   disconnect,
@@ -101,6 +106,9 @@ export function MailInbox({
   const [withFiles, setWithFiles] = useState(false);
   // 5 Nov: the categories GSP sorts mail into (All, Not linked, Linked to an application, Forwarded, Others)
   const [cat, setCat] = useState<MailCategory | ''>('');
+  // Jovial with Finance, 2 Dec: what each mail is about (a setting of the mailbox: GSP's own and Outlook's)
+  const [topic, setTopic] = useState('');
+  const topics = box.topics ?? sampleTopics();
   // view only (6 Nov): read and search; nothing to send, link, forward, archive or connect
   const viewOnly = useViewOnly();
   const [sel, setSel] = useState<string | null>(null);
@@ -120,6 +128,7 @@ export function MailInbox({
   useEffect(() => {
     setFolder('inbox');
     setCat('');
+    setTopic('');
     setSel(null);
     setCompose(null);
   }, [navKey]);
@@ -141,7 +150,11 @@ export function MailInbox({
         .sort((a, b) => b.at - a.at),
     [box, folder, group, withFiles, t], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const list = cat ? shown.filter((m) => categoryOf(m) === cat) : shown;
+  const NO_TOPIC = '-';
+  const topicIs = (m: BoxMail, k: string) => (k === NO_TOPIC ? !m.topic || !topics.some((x) => x.id === m.topic) : m.topic === k);
+  const list = shown.filter((m) => (!cat || categoryOf(m) === cat) && (!topic || topicIs(m, topic)));
+  const inTopic = (k: string) => shown.filter((m) => (!cat || categoryOf(m) === cat) && topicIs(m, k)).length;
+  const topicName = (id?: string) => topics.find((x) => x.id === id)?.name;
   const inCat = (k: MailCategory) => shown.filter((m) => categoryOf(m) === k).length;
   const open = sel ? box.mails.find((m) => m.id === sel) : undefined;
 
@@ -173,9 +186,20 @@ export function MailInbox({
     setSel(null);
   };
   // 5 Nov: a mail GSP couldn't place is linked to an application, or forwarded to the inbox it belongs in
-  const link = (m: BoxMail, appId: string) => {
-    setBox((b) => ({ ...b, mails: b.mails.map((x) => (x.id === m.id ? { ...x, app: appId } : x)) }));
-    say('Linked to an application', `${appId}: the mail now shows in Linked to an application.`, 'doc');
+  // Jovial with Finance, 2 Dec: a mail links to one application or several (a group invoice); unlinking the last one
+  // puts it back in Not linked
+  const link = (m: BoxMail, ids: string[]) => {
+    const before = appsOf(m);
+    setBox((b) => ({ ...b, mails: b.mails.map((x) => (x.id === m.id ? { ...x, apps: ids, app: ids.length ? x.app : undefined } : x)) }));
+    const added = ids.filter((x) => !before.includes(x));
+    const gone = before.filter((x) => !ids.includes(x));
+    if (!ids.length) say('Unlinked', 'The mail is back in Not linked.', 'close');
+    else if (added.length && !gone.length) say(added.length === 1 ? 'Linked to an application' : `Linked to ${added.length} applications`, `${added.join(', ')}: it shows on ${added.length === 1 ? 'that application' : 'each of them'} under Mail.`, 'doc');
+    else say('Links changed', `Linked to ${ids.join(', ')}.`, 'doc');
+  };
+  const setTopicOf = (m: BoxMail, id: string) => {
+    setBox((b) => ({ ...b, mails: b.mails.map((x) => (x.id === m.id ? { ...x, topic: id || undefined, topicBy: id ? { by: me.name, at: Date.now() } : undefined } : x)) }));
+    say(id ? `Category: ${topicName(id)}` : 'Category cleared', id ? 'Filter the inbox by it any time.' : undefined, 'tag');
   };
   const forward = (m: BoxMail, to: string) => {
     const now = Date.now();
@@ -362,14 +386,33 @@ export function MailInbox({
                 />
               </div>
               <div className="mbx__group mbx__cat">
-                <label htmlFor="mb-cat" className="vh">
+                <label htmlFor="mb-topic" className="vh">
                   Category
                 </label>
                 <SelectMenu
-                  id="mb-cat"
+                  id="mb-topic"
                   label="Category"
+                  value={topic}
+                  options={[
+                    { value: '', label: 'All categories', note: String(shown.filter((m) => !cat || categoryOf(m) === cat).length) },
+                    ...topics.map((x) => ({ value: x.id, label: x.name, note: String(inTopic(x.id)) })),
+                    { value: NO_TOPIC, label: 'No category yet', note: String(inTopic(NO_TOPIC)) },
+                  ]}
+                  onChange={(v) => {
+                    setTopic(v);
+                    setSel(null);
+                  }}
+                />
+              </div>
+              <div className="mbx__group mbx__cat">
+                <label htmlFor="mb-cat" className="vh">
+                  Linked or not
+                </label>
+                <SelectMenu
+                  id="mb-cat"
+                  label="Linked or not"
                   value={cat}
-                  options={[{ value: '', label: 'All categories', note: String(shown.length) }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label, note: String(inCat(c.key)) }))]}
+                  options={[{ value: '', label: 'Linked or not', note: String(shown.length) }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label, note: String(inCat(c.key)) }))]}
                   onChange={(v) => {
                     setCat(v as MailCategory | '');
                     setSel(null);
@@ -393,6 +436,7 @@ export function MailInbox({
               <p id="mb-count" className="mbx__count">
                 {FOLDERS.find((f) => f.key === folder)!.label}
                 {group ? ` · ${groupOf(group)?.name}` : ' · All inboxes'}
+                {topic ? ` · ${topic === NO_TOPIC ? 'No category yet' : topicName(topic)}` : ''}
                 {cat ? ` · ${CATEGORIES.find((c) => c.key === cat)!.label}` : ''}
                 <span className="mbx__count-n">{list.length === 1 ? '1 mail' : `${list.length} mails`}</span>
               </p>
@@ -401,7 +445,14 @@ export function MailInbox({
                   <span className="gmail__empty-ic" aria-hidden="true">
                     <Icon name={t || withFiles ? 'search' : FOLDERS.find((f) => f.key === folder)!.icon} size={22} />
                   </span>
-                  {cat && shown.length > 0 ? (
+                  {topic && shown.length > 0 && !(cat && !shown.some((m) => categoryOf(m) === cat)) ? (
+                    <>
+                      <p className="gmail__empty-t">{topic === NO_TOPIC ? 'Every mail here has a category' : `No mail in ${topicName(topic)}`}</p>
+                      <button type="button" className="btn btn--link" onClick={() => setTopic('')}>
+                        Show all categories
+                      </button>
+                    </>
+                  ) : cat && shown.length > 0 ? (
                     <>
                       <p className="gmail__empty-t">{cat === 'unlinked' ? 'Nothing waiting to be linked' : `No mail in ${CATEGORIES.find((c) => c.key === cat)!.label}`}</p>
                       <p className="acard__text">{cat === 'unlinked' ? 'GSP has placed every mail here: linked, forwarded or in Others.' : 'Mail GSP sorts here shows in this list.'}</p>
@@ -464,7 +515,18 @@ export function MailInbox({
                             <span className="mbx__tags">
                               {!group && <span className="mbx__tag">{groupOf(m.group)?.name}</span>}
                               {m.folder !== 'draft' && m.folder !== 'sent' && categoryOf(m) === 'unlinked' && <span className="mbx__tag mbx__tag--todo">Not linked</span>}
-                              {m.app && <span className="mbx__tag mbx__tag--app">{m.app}</span>}
+                              {topicName(m.topic) && (
+                                <span className="mbx__tag mbx__tag--topic">
+                                  <Icon name="tag" size={13} />
+                                  {topicName(m.topic)}
+                                </span>
+                              )}
+                              {appsOf(m).length > 0 && (
+                                <span className="mbx__tag mbx__tag--app" title={appsOf(m).join(', ')}>
+                                  {appsOf(m)[0]}
+                                  {appsOf(m).length > 1 && <span className="mbx__more num">+{appsOf(m).length - 1}</span>}
+                                </span>
+                              )}
                               {m.forwarded && (
                                 <span className="mbx__tag">
                                   <Icon name="forward" size={13} />
@@ -505,7 +567,8 @@ export function MailInbox({
                     key={`r-${open.id}`}
                     m={open}
                     me={me}
-                    app={open.app ? apps.find((a) => a.id === open.app) : undefined}
+                    topics={topics}
+                    onTopic={(id) => setTopicOf(open, id)}
                     students={students}
                     onOpenApp={onOpenApp}
                     onBack={() => setSel(null)}
@@ -513,7 +576,7 @@ export function MailInbox({
                     onMove={(to) => move(open, to)}
                     onUnread={() => markUnread(open)}
                     apps={apps}
-                    onLink={(id) => link(open, id)}
+                    onLink={(ids) => link(open, ids)}
                     onForward={(to) => forward(open, to)}
                     onNotNeeded={() => notNeeded(open)}
                     say={say}
@@ -566,7 +629,8 @@ export function MailInbox({
 function Reader({
   m,
   me,
-  app,
+  topics,
+  onTopic,
   students,
   onOpenApp,
   onBack,
@@ -581,7 +645,8 @@ function Reader({
 }: {
   m: BoxMail;
   me: Me;
-  app?: Application;
+  topics: MailTopic[];
+  onTopic: (id: string) => void;
   students: Student[];
   onOpenApp?: (id: string) => void;
   onBack: () => void;
@@ -589,7 +654,7 @@ function Reader({
   onMove: (to: Folder) => void;
   onUnread: () => void;
   apps: Application[];
-  onLink: (appId: string) => void;
+  onLink: (appIds: string[]) => void;
   onForward: (group: string) => void;
   onNotNeeded: () => void;
   say: (title: string, text?: string, icon?: IconName) => void;
@@ -603,7 +668,7 @@ function Reader({
   const g = groupOf(m.group);
   const out = m.folder === 'sent';
   const others = [...m.to, ...(m.cc ?? [])].filter((x) => x !== g?.email && x !== me.email);
-  const student = app ? students.find((s) => s.id === app.studentId) : undefined;
+  const linked = appsOf(m);
   const view = (f: Attachment) => {
     if (!openDoc({ name: f.name, file: f.file })) say('This browser won’t open a new tab here', 'Use Preview or Download instead.', 'alert');
   };
@@ -689,25 +754,14 @@ function Reader({
         </p>
       </div>
       {!isThread && meta(m)}
-      {app && onOpenApp && (
-        <button type="button" className="mbx__app" onClick={() => onOpenApp(app.id)}>
-          <Icon name="doc" size={18} />
-          <span>
-            <span className="mbx__app-k">About application {app.id}</span>
-            <span className="mbx__app-v">{student ? fullName(student) : 'Open it'}</span>
-          </span>
-          <span className="mbx__app-go">
-            Open application <Icon name="arrowRight" size={16} />
-          </span>
-        </button>
-      )}
+      {m.folder !== 'draft' && <Facts m={m} topics={topics} onTopic={onTopic} linked={linked} apps={apps} students={students} onOpenApp={onOpenApp} onLink={onLink} viewOnly={viewOnly} />}
       <div className="gmail__acts mbx__actions">
         <EditOnly>
         <Button size="sm" variant="secondary" iconLeft={<Icon name="reply" size={16} />} onClick={() => onReply('reply')}>
           Reply
         </Button>
-        {others.length > 0 && !out && (
-          <Button size="sm" variant="secondary" iconLeft={<Icon name="reply" size={16} />} onClick={() => onReply('all')}>
+        {!out && (
+          <Button size="sm" variant="secondary" iconLeft={<Icon name="replyAll" size={16} />} onClick={() => onReply('all')} title={others.length ? `To ${m.from.name} and ${others.length} more` : `To ${m.from.name}`}>
             Reply all
           </Button>
         )}
@@ -859,24 +913,130 @@ function Reader({
   );
 }
 
+/** Applications to link a mail to, labelled for the picker; those whose student the mail names first. */
+function appOptions(apps: Application[], students: Student[], text: string) {
+  return apps
+    .map((a) => {
+      const s = students.find((x) => x.id === a.studentId);
+      const name = s ? fullName(s) : 'Student';
+      return { id: a.id, label: `${a.id} · ${name} · ${courseOf(a).uni.name}`, named: !!s && text.includes(name.toLowerCase()) };
+    })
+    .sort((a, b) => Number(b.named) - Number(a.named) || a.label.localeCompare(b.label));
+}
+
+/**
+ * What a mail is (Jovial with Finance, 2 Dec), above its text: its category, picked from the mailbox's categories
+ * (GSP Assist offers one when the mail's words suggest it; a person picks), and the applications it's linked to, each
+ * opening it, with more to link or one to unlink.
+ */
+function Facts({
+  m,
+  topics,
+  onTopic,
+  linked,
+  apps,
+  students,
+  onOpenApp,
+  onLink,
+  viewOnly,
+}: {
+  m: BoxMail;
+  topics: MailTopic[];
+  onTopic: (id: string) => void;
+  linked: string[];
+  apps: Application[];
+  students: Student[];
+  onOpenApp?: (id: string) => void;
+  onLink: (ids: string[]) => void;
+  viewOnly: boolean;
+}) {
+  const id = `mb-facts-${m.id}`;
+  const current = topics.find((x) => x.id === m.topic);
+  const hint = !current ? suggestTopic(m, topics) : undefined;
+  const text = [m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase();
+  const opts = appOptions(apps, students, text);
+  const nameOf = (appId: string) => {
+    const a = apps.find((x) => x.id === appId);
+    const s = a && students.find((x) => x.id === a.studentId);
+    return s ? fullName(s) : '';
+  };
+  return (
+    <div className="mbx__facts">
+      <div className="mbx__fact">
+        <span className="mbx__fact-k" id={`${id}-t`}>
+          Category
+        </span>
+        <div className="mbx__fact-v">
+          {viewOnly ? (
+            <span className={`mbx__pill ${current ? '' : 'is-none'}`}>{current?.name ?? 'No category yet'}</span>
+          ) : (
+            <div className="mbx__topic">
+              <SelectMenu id={`${id}-topic`} label="Category" value={m.topic ?? ''} placeholder="Pick a category" options={[...topics.map((x) => ({ value: x.id, label: x.name, note: x.source === 'Outlook' ? 'From Outlook' : undefined })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
+            </div>
+          )}
+          {hint && !viewOnly && (
+            <button type="button" className="mbx__hint" onClick={() => onTopic(hint.id)}>
+              <AssistMark size={14} />
+              <span>
+                Looks like <strong>{hint.name}</strong>
+              </span>
+              <span className="mbx__hint-go">Use it</span>
+            </button>
+          )}
+          {m.topicBy && current && <span className="mbx__fact-by">{m.topicBy.by}, {when(m.topicBy.at)}</span>}
+        </div>
+      </div>
+      {linked.length > 0 && (
+        <div className="mbx__fact">
+          <span className="mbx__fact-k">{linked.length === 1 ? 'Application' : `${linked.length} applications`}</span>
+          <div className="mbx__fact-v">
+            <ul className="mbx__apps">
+              {linked.map((x) => (
+                <li key={x} className="mbx__appchip">
+                  {onOpenApp ? (
+                    <button type="button" className="mbx__appchip-open" onClick={() => onOpenApp(x)} title={`Open ${x}`}>
+                      <Icon name="doc" size={14} />
+                      <span className="mbx__appchip-id">{x}</span>
+                      {nameOf(x) && <span className="mbx__appchip-n">{nameOf(x)}</span>}
+                    </button>
+                  ) : (
+                    <span className="mbx__appchip-open">
+                      <span className="mbx__appchip-id">{x}</span>
+                      {nameOf(x) && <span className="mbx__appchip-n">{nameOf(x)}</span>}
+                    </span>
+                  )}
+                  {!viewOnly && (
+                    <button type="button" className="mbx__appchip-x" aria-label={`Unlink ${x}`} title={`Unlink ${x}`} onClick={() => onLink(linked.filter((y) => y !== x))}>
+                      <Icon name="close" size={14} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!viewOnly && (
+              <div className="mbx__linkmore">
+                {/* each one ticked links at once; the linked ones are the chips above */}
+                <MultiPick id={`${id}-more`} label="Link another application" value={[]} options={opts.filter((o) => !linked.includes(o.id)).map((o) => o.label)} onChange={(ls) => onLink([...linked, ...opts.filter((o) => ls.includes(o.label)).map((o) => o.id)])} empty="Link another application" search />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * The nudge on a mail GSP couldn't place (Nesil, 5 Nov), above its text: link it to an application, or forward it to
  * the inbox it belongs in. Applications whose student the mail names come first. Nothing picked shows an error.
  */
-function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: BoxMail; apps: Application[]; students: Student[]; onLink: (id: string) => void; onForward: (group: string) => void; onNotNeeded: () => void }) {
-  const [app, setApp] = useState('');
+function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: BoxMail; apps: Application[]; students: Student[]; onLink: (ids: string[]) => void; onForward: (group: string) => void; onNotNeeded: () => void }) {
+  const [picked, setPicked] = useState<string[]>([]);
   const [to, setTo] = useState('');
   const [tried, setTried] = useState<'' | 'link' | 'forward'>('');
   const text = [m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase();
-  const opts = apps
-    .map((a) => {
-      const s = students.find((x) => x.id === a.studentId);
-      const name = s ? fullName(s) : 'Student';
-      const named = !!s && text.includes(name.toLowerCase());
-      return { value: a.id, label: `${name} · ${courseOf(a).uni.name}`, note: a.id, group: named ? 'The mail names this student' : 'All applications', named };
-    })
-    .sort((a, b) => Number(b.named) - Number(a.named) || a.label.localeCompare(b.label))
-    .map(({ named: _n, ...o }) => o);
+  // applications whose student the mail names come first (Jovial, 2 Dec: one or several: a group invoice)
+  const opts = appOptions(apps, students, text);
   const boxes = MAIL_GROUPS.filter((g) => g.key !== m.group).map((g) => ({ value: g.key, label: g.name, note: g.email }));
   const id = `mb-nudge-${m.id}`;
   return (
@@ -899,19 +1059,21 @@ function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: Bo
       <div className="mbx__nudge-grid">
         <div className="mbx__nudge-col">
           <label className="field__label" htmlFor={`${id}-app`}>
-            Link it to an application
+            Link it to applications
           </label>
           <div className="mbx__nudge-row">
-            <SelectMenu id={`${id}-app`} label="Applications" value={app} options={opts} placeholder="Choose an application" invalid={tried === 'link' && !app} describedBy={tried === 'link' && !app ? `${id}-app-err` : undefined} onChange={setApp} />
-            <Button iconLeft={<Icon name="attach" size={16} />} onClick={() => (app ? onLink(app) : setTried('link'))}>
+            <MultiPick id={`${id}-app`} label="Applications" value={opts.filter((o) => picked.includes(o.id)).map((o) => o.label)} options={opts.map((o) => o.label)} onChange={(ls) => setPicked(opts.filter((o) => ls.includes(o.label)).map((o) => o.id))} empty="Choose one or more" search />
+            <Button iconLeft={<Icon name="attach" size={16} />} onClick={() => (picked.length ? onLink(picked) : setTried('link'))}>
               Link
             </Button>
           </div>
-          {tried === 'link' && !app && (
+          {tried === 'link' && !picked.length ? (
             <p className="field__msg field__msg--error" id={`${id}-app-err`} role="alert">
               <Icon name="alert" size={16} />
-              <span>Choose the application this mail is about.</span>
+              <span>Choose the application this mail is about, or several for a group invoice.</span>
             </p>
+          ) : (
+            <p className="field__hint">One, or several for a group invoice. The mail shows on each of them.</p>
           )}
         </div>
         <div className="mbx__or" aria-hidden="true">
