@@ -5,9 +5,9 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { DESTINATIONS, FLAG, type Destination } from '../../data/courses';
-import { PARTNER_STATUSES, PARTNER_TYPES, TEAM, agreementOf, contactName, dateText, endsText, inDays, stagesOf, stampBy, type InstitutionPartner, type PartnerStatus, type PartnerType, type Stage } from '../data/records';
-import { Filter, NoMatch, PageHead, Pager, Tiles, passes, usePaged, useRecord, type Tone } from './parts';
-import { PartnerPill, statusGroup } from './pills';
+import { PARTNER_STATUSES, PARTNER_TYPES, TEAM, agreementOf, agreementState, contactName, dateText, endsText, inDays, stagesOf, stampBy, type InstitutionPartner, type PartnerStatus, type PartnerType, type Stage } from '../data/records';
+import { Filter, NoMatch, PageHead, Pager, Tiles, downloadCsv, passes, usePaged, useRecord, type Tone } from './parts';
+import { AgreementPill, PartnerPill, statusGroup } from './pills';
 import { PartnerPage } from './PartnerPage';
 import type { PageProps } from '../portal/model';
 
@@ -64,6 +64,22 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
   return (
     <div className="ipage">
       <PageHead title="Institution partners" lead="Who GSP has an agreement with, or is working towards one. Each partner has one or more universities.">
+        {/* Finance, 2 Dec: the list as it's filtered, with each agreement's dates and whether it's in force */}
+        <Button
+          variant="secondary"
+          iconLeft={<Icon name="download" size={18} />}
+          onClick={() =>
+            downloadCsv('institution-partners.csv', [
+              ['Partner', 'Type', 'Country', 'Universities', 'Relationship manager', 'Status', 'Agreement starts', 'Agreement ends', 'Agreement'],
+              ...rows.map((p) => {
+                const a = agreementOf(p);
+                return [p.name, p.type, p.country, unisOf(p).map((u) => uniName(u.id)).join('; '), p.rm, p.status, a?.start ?? '', a?.end ?? '', agreementState(p)];
+              }),
+            ])
+          }
+        >
+          Export as CSV
+        </Button>
         <EditOnly>
           <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setAdding(true)}>
             Add a partner
@@ -103,7 +119,9 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
                   <th scope="col">Type</th>
                   <th scope="col">Universities</th>
                   <th scope="col">Relationship manager</th>
+                  <th scope="col">Agreement starts</th>
                   <th scope="col">Agreement ends</th>
+                  <th scope="col">Agreement</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -129,6 +147,7 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
                         {us.length === 1 && p.type !== 'Direct' && <span className="irow__sub">{uniName(us[0].id)}</span>}
                       </td>
                       <td>{p.rm === me ? `${p.rm} (you)` : p.rm}</td>
+                      <td>{a?.start ? <span className="num">{dateText(a.start)}</span> : <span className="muted">—</span>}</td>
                       <td>
                         {a ? (
                           <>
@@ -138,6 +157,9 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
                         ) : (
                           <span className="muted">No agreement yet</span>
                         )}
+                      </td>
+                      <td>
+                        <AgreementPill p={p} />
                       </td>
                       <td>
                         <PartnerPill p={p} />

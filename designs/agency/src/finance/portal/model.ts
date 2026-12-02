@@ -37,6 +37,9 @@ export const TABS: Section[] = ['home', 'inbox', 'work', 'lines', 'setup'];
 /** The pages Finance can use; every other page is to look at (with its commission still changeable). */
 export const EDIT: Section[] = ['inbox', 'work', 'students', 'courses', 'lines', 'setup', 'profile'];
 
-/** What Finance leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). */
-export const HIDE: Feature[] = ['app.admissions-facts', 'app.celebrate', 'app.chat', 'app.mail', 'app.submission', 'courses.commission', 'student.documents.view', 'uni.qs', 'uni.scholarships', 'uni.territory', 'uni.submission'];
+/**
+ * What Finance leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). Finance, 2 Dec: every
+ * university tab to look at (Scholarships, Territory, Submission and contacts too); only QS ranking stays out.
+ */
+export const HIDE: Feature[] = ['app.admissions-facts', 'app.celebrate', 'app.chat', 'app.mail', 'app.submission', 'courses.commission', 'student.documents.view', 'uni.qs'];
 export const SHOW: Feature[] = ['app.documents.gsp-only', 'app.commission', 'rp.commission', 'mp.commission.edit', 'rp.view.edit'];
