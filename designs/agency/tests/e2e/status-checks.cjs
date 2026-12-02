@@ -18,7 +18,8 @@ const pick = async (stageLabel, statusLabel) => {
   await p.locator('#gstat-status').click(); await wait(200); await p.locator('[role=option]', { hasText: statusLabel }).first().click(); await wait(300);
 };
 const dlgText = async () => (await p.locator('.gstat').first().innerText()).replace(/\s+/g,' ');
-const change = async () => { await p.locator('.gstat button', { hasText: /^Change status$/ }).click(); await wait(500); };
+// waits for the dialog to close (up to 8 s under load); a blocked change stays open
+const change = async () => { await p.locator('.gstat button', { hasText: /^Change status$/ }).click(); await wait(500); await p.waitForFunction(() => { const g = document.querySelector('.gstat'); return !g || !g.checkVisibility(); }, null, { timeout: 8000 }).catch(() => {}); };
 const open = async () => (await p.locator('.gstat').count()) && (await p.locator('.gstat').first().isVisible());
 // 1 Submitted to university
 await pick('Application', 'Submitted to university');
