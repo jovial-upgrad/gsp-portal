@@ -152,6 +152,8 @@ export type TaskRule = {
   on: boolean;
   when: string;
   param?: { label: string; n: number };
+  /** The words a message's text is matched on (T104: a university writing about commission), as the rule's When reads them. */
+  words?: string[];
   after: Span;
   afterEvent?: string;
   task: string;
@@ -164,18 +166,19 @@ export type TaskRule = {
   done: boolean;
 };
 /** A rule's When, with its number filled in. */
-export const whenText = (r: TaskRule) => (r.param ? r.when.replace('{days}', String(r.param.n)) : r.when);
+export const whenText = (r: TaskRule) => (r.param ? r.when.replace('{days}', String(r.param.n)) : r.when).replace('{words}', (r.words ?? []).map((w) => `“${w}”`).join(', '));
 const h = (n: number): Span => ({ n, unit: 'hours' });
 const d = (n: number): Span => ({ n, unit: 'days' });
-const r = (code: string, cat: RuleCat, record: RecordType, name: string, when: string, task: string, to: Destination, sla: Span, sharing: RuleSharing, closes: string, o: Partial<Pick<TaskRule, 'after' | 'afterEvent' | 'remind' | 'param'>> = {}): TaskRule => ({
+const r = (code: string, cat: RuleCat, record: RecordType, name: string, when: string, task: string, to: Destination, sla: Span, sharing: RuleSharing, closes: string, o: Partial<Pick<TaskRule, 'after' | 'afterEvent' | 'remind' | 'param' | 'words' | 'on'>> = {}): TaskRule => ({
   id: code,
   code,
   cat,
   record,
   name,
-  on: true,
+  on: o.on ?? true,
   when,
   param: o.param,
+  words: o.words,
   after: o.after ?? null,
   afterEvent: o.afterEvent,
   task,
@@ -202,30 +205,36 @@ export const sampleRules = (): TaskRule[] => [
   r('T42', 'Institution partners, universities, courses', 'Course', 'No next intake', 'The last intake’s deadline passed and there’s no next intake', 'Add the next intake for {course}', 'q-ip-ops', d(5), 'queue', 'An intake is added'),
   r('T27', 'Email', 'Email', 'Mail not linked', 'A mail to gsp.admissions@ can’t be linked to an application and isn’t forwarded (a student with no application yet, say)', 'Link this mail to an application', 'q-global-admissions', h(1), 'fewest', 'Linked, forwarded or marked Not needed'),
   // 9 Nov (Jovial, the PRD's Commissions tab): Commissions enters an RP's commission record and a university's terms
-  r('T80', 'Commission', 'RP', 'Commission record', 'RP Ops accepts an RP’s first signed agreement', 'Enter commission details for {RP}', 'q-comm-rp', d(2), 'fewest', 'The RP’s commission record is saved'),
+  r('T80', 'Commission', 'RP', 'Commission record', 'RP Ops accepts an RP’s first signed agreement', 'Enter commission details for {RP}', 'q-comm-rp', d(2), 'pool', 'The RP’s commission record is saved'),
   // 11 Nov (Jovial): T80 and T81 are the only commission task rules; exceptions, tier periods, continuing students and
   // notices to issue are worked from Commission lines and RP Ops › Notices, with no task
-  r('T81', 'Commission', 'University', 'Commission terms', 'A university is added', 'Enter commission terms for {university}', 'q-comm-ip', d(5), 'fewest', 'The university’s terms are saved'),
+  r('T81', 'Commission', 'University', 'Commission terms', 'A university is added', 'Enter commission terms for {university}', 'q-comm-ip', d(5), 'pool', 'The university’s terms are saved'),
   // Finance, 1 Dec: a new university makes Finance's set-up cases on its own (with T81), each opening the university
-  r('T99', 'Commission', 'University', 'GST and invoicing', 'A university is added on the portal', 'Set GST and invoicing details for {university}', 'q-comm-ip', d(5), 'fewest', 'The university’s terms are saved with its GST'),
-  r('T100', 'Commission', 'University', 'IP agreement', 'A university is added on the portal', 'Check {partner}’s agreement covers {university}', 'q-comm-ip', d(5), 'fewest', 'Done: the person marks it done'),
+  r('T99', 'Commission', 'University', 'GST and invoicing', 'A university is added on the portal', 'Set GST and invoicing details for {university}', 'q-comm-ip', d(5), 'pool', 'The university’s terms are saved with its GST'),
+  r('T100', 'Commission', 'University', 'IP agreement', 'A university is added on the portal', 'Check {partner}’s agreement covers {university}', 'q-comm-ip', d(5), 'pool', 'Done: the person marks it done'),
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, Fewest open, and the same person keeps an
   // IP or an RP. Replaces 11 Nov's "no commission tasks but T80 and T81" (R134)
-  r('T86', 'Commission', 'Institution partner', 'Ready to invoice', 'Lines for the IP’s universities are Ready to invoice', 'Raise invoices for {IP} ({lines})', 'q-comm-ip', d(2), 'keeper', 'No line for the IP is Ready to invoice'),
-  r('T87', 'Commission', 'Institution partner', 'Overdue or part paid', 'Lines for the IP’s universities are Overdue or Part paid', 'Chase {IP}: {lines} unpaid', 'q-comm-ip', d(3), 'keeper', 'No line for the IP is Overdue or Part paid'),
-  r('T88', 'Commission', 'Institution partner', 'Exceptions', 'Lines for the IP’s universities are held by an exception', 'Fix exceptions for {IP} ({lines})', 'q-comm-ip', d(2), 'keeper', 'No exception for the IP is left'),
-  r('T89', 'Commission', 'RP', 'Ready to request', 'GSP is paid for lines of the RP’s, and its invoice isn’t asked for yet', 'Request {RP}’s invoice ({lines})', 'q-comm-rp', d(2), 'keeper', 'No line for the RP is Ready to request'),
-  r('T90', 'Commission', 'RP', 'Invoice to check', 'The RP uploaded an invoice', 'Check {RP}’s invoice', 'q-comm-rp', d(2), 'keeper', 'The invoice is accepted or sent back'),
-  r('T91', 'Commission', 'RP', 'To pay', 'Lines of the RP’s are Approved or Overdue to pay', 'Pay {RP} ({lines})', 'q-comm-rp', d(3), 'keeper', 'No line for the RP is Approved or Overdue to pay'),
-  r('T92', 'Commission', 'RP', 'To recover', 'A recovery from the RP is To recover', 'Recover from {RP} ({lines})', 'q-comm-rp', d(10), 'keeper', 'No recovery from the RP is left'),
+  r('T86', 'Commission', 'Institution partner', 'Ready to invoice', 'Lines for the IP’s universities are Ready to invoice', 'Raise invoices for {IP} ({lines})', 'q-comm-ip', d(2), 'pool', 'No line for the IP is Ready to invoice'),
+  r('T87', 'Commission', 'Institution partner', 'Overdue or part paid', 'Lines for the IP’s universities are Overdue or Part paid', 'Chase {IP}: {lines} unpaid', 'q-comm-ip', d(3), 'pool', 'No line for the IP is Overdue or Part paid'),
+  // Jovial, 2 Dec: a setup problem is one task per university and problem, saying what to fix ('No terms' is T81)
+  r('T88', 'Commission', 'University', 'Setup to fix', 'A university’s lines are held by a setup problem in its terms or agreement (a rate missing, the contract ended, the agreement not yet in force)', 'Fix {university}’s commission setup: {problem} ({lines})', 'q-comm-ip', d(2), 'pool', 'The problem is fixed'),
+  r('T89', 'Commission', 'RP', 'Ready to request', 'GSP is paid for lines of the RP’s, and its invoice isn’t asked for yet', 'Request {RP}’s invoice ({lines})', 'q-comm-rp', d(2), 'pool', 'No line for the RP is Ready to request'),
+  r('T90', 'Commission', 'RP', 'Invoice to check', 'The RP uploaded an invoice', 'Check {RP}’s invoice', 'q-comm-rp', d(2), 'pool', 'The invoice is accepted or sent back'),
+  r('T91', 'Commission', 'RP', 'To pay', 'Lines of the RP’s are Approved or Overdue to pay', 'Pay {RP} ({lines})', 'q-comm-rp', d(3), 'pool', 'No line for the RP is Approved or Overdue to pay'),
+  r('T92', 'Commission', 'RP', 'To recover', 'A recovery from the RP is To recover', 'Recover from {RP} ({lines})', 'q-comm-rp', d(10), 'pool', 'No recovery from the RP is left'),
   // R160, R157 (Jovial, 18 Nov; built 30 Nov after the Finance checklist found them missing): commission mail and escalations
-  r('T93', 'Email', 'Email', 'Commission mail', 'A new mail thread comes into the GSP Commission mailbox', 'Answer a mail: {subject}', 'q-comm-mail', d(1), 'pool', 'Done: the person marks it done'),
-  r('T94', 'Email', 'Email', 'Commission reply', 'A new mail arrives on a thread someone at GSP answered', 'Reply to {sender}: {subject}', 'q-comm-mail', d(1), 'owner', 'Done: the person marks it done'),
+  r('T93', 'Email', 'Email', 'Commission mail', 'A new mail thread comes into the GSP Commission mailbox', 'Answer a mail: {subject}', 'q-comm-mail', d(1), 'pool', 'Done: the person marks it done', { on: false }),
+  r('T94', 'Email', 'Email', 'Commission reply', 'A new mail arrives on a thread someone at GSP answered', 'Reply to {sender}: {subject}', 'q-comm-mail', d(1), 'owner', 'Done: the person marks it done', { on: false }),
   r('T95', 'Commission', 'Institution partner', 'Escalated invoice', 'Finance marks an invoice Escalate (Receivables ageing › Follow up)', 'Escalated: {IP} invoice {invoice}', 'q-comm-ip', d(2), 'leader', 'The lead clears the escalation, or the invoice is paid'),
   // 1 Dec (Jovial with the commissions team): everything commission-related comes to My work, renewals and notices too
-  r('T96', 'Commission', 'Institution partner', 'Contract ends', '{days} days before the agreement of an IP whose universities have commission terms ends', 'Renew commission terms for {IP} (agreement ends {date})', 'q-comm-ip', d(5), 'keeper', 'A new agreement is uploaded for the IP', { param: { label: 'Days before the agreement ends', n: 60 } }),
-  r('T97', 'Commission', 'RP', 'Agreement changed or ends', 'RP Ops accepted a new agreement after the RP’s commission record was saved, or the record’s last day is within {days} days', 'Update {RP}’s commission record ({why})', 'q-comm-rp', d(3), 'keeper', 'The RP’s commission record is saved again', { param: { label: 'Days before the record’s last day', n: 30 } }),
+  r('T96', 'Commission', 'Institution partner', 'Contract ends', '{days} days before the agreement of an IP whose universities have commission terms ends', 'Renew commission terms for {IP} (agreement ends {date})', 'q-comm-ip', d(5), 'pool', 'A new agreement is uploaded for the IP', { param: { label: 'Days before the agreement ends', n: 60 } }),
+  r('T97', 'Commission', 'RP', 'Agreement changed or ends', 'RP Ops accepted a new agreement after the RP’s commission record was saved, or the record’s last day is within {days} days', 'Update {RP}’s commission record ({why})', 'q-comm-rp', d(3), 'pool', 'The RP’s commission record is saved again', { param: { label: 'Days before the record’s last day', n: 30 } }),
   // Jovial, 2 Dec: an RP's own share plus its master partner's % (on top) is over 100% of what GSP earns
-  r('T101', 'Commission', 'RP', 'Share over 100%', 'An RP’s share plus its master partner’s % (on top of it) comes to more than 100% of what GSP earns', 'Settle {RP}’s share with {MP} ({total} of what GSP earns)', 'q-comm-rp', d(3), 'keeper', 'The RP’s share or the MP’s terms are changed so they fit'),
+  r('T101', 'Commission', 'RP', 'Share over 100%', 'An RP’s share plus its master partner’s % (on top of it) comes to more than 100% of what GSP earns', 'Settle {RP}’s share with {MP} ({total} of what GSP earns)', 'q-comm-rp', d(3), 'pool', 'The RP’s share or the MP’s terms are changed so they fit'),
+  // Jovial with the commissions team, 2 Dec: My work holds all of Finance's commission work, in queues, unassigned
+  r('T102', 'Commission', 'Application', 'Check lines', 'An application becomes Student enrolled', 'Check all lines created for {student} ({app})', 'q-comm-ip', d(2), 'pool', 'Done: the person marks all lines checked'),
+  r('T103', 'Commission', 'RP', 'RP terms to fix', 'An RP’s lines are held because its commission terms aren’t in force for the intake', 'Fix {RP}’s commission record: {problem} ({lines})', 'q-comm-rp', d(2), 'pool', 'The RP’s terms cover the intake'),
+  r('T104', 'Commission', 'Application', 'University message', 'A university writes in an application’s chat about {words}', 'Answer {university} about {student}’s commission', 'q-comm-ip', d(1), 'pool', 'Done: the person marks it answered', { words: ['commission', 'invoice', 'remittance'] }),
+  r('T105', 'Commission', 'Institution partner', 'Invoice window closing', '{days} days before the invoice window of a line not yet invoiced closes', 'Invoice {IP} before the window closes ({lines})', 'q-comm-ip', d(2), 'pool', 'The lines are invoiced, or the window closes', { param: { label: 'Days before', n: 30 } }),
   r('T98', 'Commission', 'Notice', 'Notice to issue', 'Finance created a notice and it isn’t issued to RPs yet (and hasn’t ended)', 'Issue the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'The notice is issued, or it ends'),
 ];

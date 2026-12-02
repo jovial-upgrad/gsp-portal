@@ -1080,7 +1080,8 @@ export function sampleApplications(): Application[] {
           { at: t(made) + 2 * DAY, who: 'gsp', text: `Submitted to ${uni}. Reference ${uniRef}`, by: 'Meera Pillai' },
           { at: t(enrolled), who: 'gsp', text: 'Student enrolled', by: 'Meera Pillai' },
         ],
-        chat: [],
+        // 2 Dec (seeded record): a university writing about commission, placed in the chat by the email engine
+        chat: id === 'GSP-23663' ? [m('m-u1', t('2026-11-24'), 'uni', 'University of Hertfordshire, International Partnerships', `Hello GSP team, our records show semester 2 commission for ${name} (${uniRef}) as pending your invoice. Could you check the amount against your records before you send it?`, { via: 'email' })] : [],
       };
     }),
     // Jovial, 13 Nov: waiting for enrolment confirmation, its Key details half filled: Student enrolled is blocked until

@@ -15,7 +15,7 @@ try {
   const config = await vite.ssrLoadModule('/src/admin/data/config.ts');
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, T86–T92 (R134)
   // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
-  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95', 'T96', 'T97', 'T101', 'T98'];
+  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T98'];
   // 1 Dec (Finance): a new university also makes T99 (GST and invoicing) and T100 (the IP agreement)
   const KEPT = ['T5', 'T54', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
   const cfg = sampleCfg();
@@ -40,8 +40,8 @@ try {
   ok('every assignee is in the task’s queue (or a queue under it, 18 Nov)', outside.length === 0, outside.map((t) => `${t.id} ${t.assignee}`).join());
   // 30 Nov (the Finance checklist, CM-126, CM-132): commission mail and escalated invoices make their tasks
   const t93 = cfg.tasks.filter((t) => t.rule === 'T93'), t94 = cfg.tasks.filter((t) => t.rule === 'T94'), t95 = cfg.tasks.filter((t) => t.rule === 'T95');
-  ok('T93: a new commission mail thread waits in Commissions: Mail for a member to take', t93.length > 0 && t93.every((t) => t.queue === 'q-comm-mail' && t.assignee === '' && t.title.startsWith('Answer a mail: ')), t93.map((t) => `${t.title} ${t.assignee}`).join('; '));
-  ok('T94: a new mail on a thread GSP answered goes to the person who last replied', t94.length === 1 && t94[0].assignee === 'Nandini Sharma' && t94[0].title.startsWith('Reply to '), t94.map((t) => `${t.title} ${t.assignee}`).join('; '));
+  // 2 Dec (Jovial with the commissions team): emails make no tasks: T93 and T94 are off
+  ok('2 Dec: emails make no tasks (T93 and T94 are off)', !t93.length && !t94.length && cfg.taskRules.filter((r) => ['T93', 'T94'].includes(r.code)).every((r) => !r.on), `${t93.length} ${t94.length}`);
   ok('T95: an escalated invoice goes to the lead of Commissions: IP lines', t95.length === 1 && t95[0].assignee === 'Suman Verma' && t95[0].title.includes('GSP-WAIK-2026-001'), t95.map((t) => `${t.title} ${t.assignee}`).join('; '));
   const titles = cfg.tasks.filter((t) => /\{\w+\}/.test(t.title));
   ok('every title is its rule’s task, filled in', titles.length === 0, titles.map((t) => t.title).join('; '));
@@ -60,10 +60,25 @@ try {
   const ipQ = fts.filter((t) => ['T86', 'T87', 'T88'].includes(t.rule));
   const rpQ = fts.filter((t) => ['T89', 'T90', 'T91', 'T92'].includes(t.rule));
   ok('17 Nov IP work lands in Commissions: IP lines, RP work in Commissions: RP lines', ipQ.length > 0 && rpQ.length > 0 && ipQ.every((t) => t.queue === 'Commissions: IP lines') && rpQ.every((t) => t.queue === 'Commissions: RP lines'), fts.map((t) => `${t.rule} ${t.queue}`).join('; '));
-  const keeps = (xs) => { const m = new Map(); return xs.every((t) => (m.has(t.rp) ? m.get(t.rp) === t.assignee : (m.set(t.rp, t.assignee), true))); };
-  ok('17 Nov one person keeps an IP, and one an RP', keeps(ipQ) && keeps(rpQ));
-  const people = new Set(ipQ.map((t) => t.assignee));
-  ok('17 Nov IP work is shared out (Fewest open), not all to one person', people.size > 1, [...people].join());
+  // 2 Dec (Jovial with the commissions team): commission work lands in its queue unassigned; anyone in it picks it up
+  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105'].includes(t.rule));
+  ok('2 Dec: commission tasks land unassigned in their queue', pooled.length > 0 && pooled.every((t) => t.assignee === ''), pooled.filter((t) => t.assignee).map((t) => `${t.id} ${t.assignee}`).join('; '));
+  const t95f = fts.filter((t) => t.rule === 'T95');
+  ok('2 Dec: an escalated invoice still goes to the queue’s lead', t95f.length === 1 && t95f[0].assignee === 'Suman Verma');
+  // 2 Dec: a setup problem is one task per university and problem, saying what (T88); a university's message about commission (T104)
+  const t88 = fts.filter((t) => t.rule === 'T88');
+  ok('2 Dec: T88 names the university and the problem', t88.length > 0 && t88.every((t) => /^Fix .+’s commission setup: .+ \(\d+ applications?\)$/.test(t.title)), t88.map((t) => t.title).join('; '));
+  const t104 = fts.filter((t) => t.rule === 'T104');
+  ok('2 Dec: a university writing about commission in the chat makes a task (T104)', t104.length === 1 && t104[0].link?.kind === 'application', t104.map((t) => t.title).join('; '));
+  // 2 Dec (F46/Q19): an application reaching Student enrolled makes one Check all lines task, linked to it (T102)
+  const rec102 = mw.sampleRecords();
+  const before102 = mw.runRules(cfg.taskRules, rec102, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102').length;
+  const pick = rec102.apps.find((a) => a.status !== 'enrolled');
+  const enrolled = { ...rec102, apps: rec102.apps.map((a) => (a === pick ? { ...a, status: 'enrolled', since: Date.now() } : a)) };
+  const t102 = mw.runRules(cfg.taskRules, enrolled, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102');
+  ok('2 Dec: Student enrolled makes one Check all lines task for the application (T102)', t102.length === before102 + 1 && t102.some((t) => t.link?.id === pick.id && t.title.startsWith('Check all lines created for') && t.queue === 'q-comm-ip' && !t.assignee), t102.map((t) => `${t.title} ${t.queue} ${t.assignee}`).join('; '));
+  // 2 Dec (F49, Q14): emails make no tasks
+  ok('2 Dec: no task rule reads email (T93, T94 off)', cfg.taskRules.filter((r) => ['T93', 'T94'].includes(r.code)).every((r) => r.on === false));
   // 11 Nov (Jovial): no T82 to T85 (17 Nov: commission work is T86–T92 instead)
   ok('No task rule T82 to T85', !fts.some((t) => ['T82', 'T83', 'T84', 'T85'].includes(t.rule)));
   // 10 Nov (Q36): a task completed early doesn't come back for that record

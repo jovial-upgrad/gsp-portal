@@ -8,18 +8,26 @@
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { compute, settleAll, type Tx } from './engine';
-import { ACTION_FROM, CHASE, RP_INVOICE_STATES, TO_RECOVER, type CommState } from './model';
+import { ACTION_FROM, CHASE, EXCEPTIONS, RP_INVOICE_STATES, TO_RECOVER, type CommState } from './model';
+import { sampleRules } from '../../admin/data/work';
 import { ctxOf, ctxUnis, enrolmentsOf, ipName } from './store';
 
 /** The commission task rules this module answers, and what each is about. */
-export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92' } as const;
+export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105' } as const;
 export type CommRuleKey = keyof typeof COMM_RULES;
 export const commRuleOf = (code: string) => (Object.keys(COMM_RULES) as CommRuleKey[]).find((k) => COMM_RULES[k] === code);
 
 /** 1 Dec: the line statuses each rule's task opens Commission lines on (none: To do's worklists, for exceptions and RP invoices to check). */
-export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER] };
+export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER], rpfix: null, window: null };
+/**
+ * Jovial with the commissions team, 2 Dec: the rules whose task is worked in My work itself (its panel lists what to do,
+ * with the actions), rather than by opening Commission lines filtered.
+ */
+export const IN_PANEL: readonly CommRuleKey[] = ['fix', 'check', 'recover', 'rpfix', 'window'];
+/** The setup problems T88 makes a task of, by university ('No terms' is T81; 'RP terms not in force' is T103). */
+export const UNI_SETUP = EXCEPTIONS.filter((x) => x.fix !== 'rps' && x.type !== 'No terms').map((x) => x.type);
 
-export type CommHit = { key: string; since: number; ref: string; about: string; keep: string; vars: Record<string, string> };
+export type CommHit = { key: string; since: number; ref: string; about: string; keep: string; vars: Record<string, string>; /** What it's about, for the task's panel: the lines (or the applications held). */ txs?: string[]; apps?: string[] };
 
 const at0 = (iso: string) => new Date(`${(iso || '').slice(0, 10) || '2026-01-01'}T09:30`).getTime();
 // no clock starts before commissions went live on the portal (Settings)
@@ -29,14 +37,24 @@ const earliest = (xs: string[]) => xs.filter(Boolean).sort()[0] ?? '';
 const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
 
 /** The lines as the engine works them out for these records (the same path Commission lines takes). */
+const CACHE = new WeakMap<CommState, WeakMap<Application[], { today?: string; res: ReturnType<typeof compute> }>>();
 export function commLines(comm: CommState, apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[], today?: string) {
+  // every rule reads the same lines: work them out once per records
+  const hit = CACHE.get(comm)?.get(apps);
+  if (hit && hit.today === today) return hit.res;
+  const res = commLines0(comm, apps, students, today);
+  if (!CACHE.has(comm)) CACHE.set(comm, new WeakMap());
+  CACHE.get(comm)!.set(apps, { today, res });
+  return res;
+}
+function commLines0(comm: CommState, apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[], today?: string) {
   const ctx = ctxOf(today);
   const extra = enrolmentsOf(apps, students);
   return compute(settleAll(comm, ctx, extra), ctx, extra);
 }
 
 /** Each commission rule's condition: one hit per IP (University → GSP work) or per RP (GSP → RP work). */
-export function commHits(code: string, comm: CommState, apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[], today?: string): CommHit[] {
+export function commHits(code: string, comm: CommState, apps: Application[], students: Pick<Student, 'id' | 'first' | 'last' | 'oneName'>[], today?: string, /** the rule's own number (T105's days), as Admin keeps it */ param?: number): CommHit[] {
   const k = commRuleOf(code);
   if (!k) return [];
   live = comm.settings.liveFrom ? at0(comm.settings.liveFrom) : 0;
@@ -49,13 +67,13 @@ export function commHits(code: string, comm: CommState, apps: Application[], stu
     txs.forEach((t) => m.set(ipOfUni(t.uni), [...(m.get(ipOfUni(t.uni)) ?? []), t]));
     return [...m.entries()].map(([ip, xs]): CommHit => {
       const name = ipLabel(ip, xs[0].uniName);
-      return { key: `${rule}-${ip}`, since: at(earliest(xs.map(date))), ref: name, about: name, keep: `ip:${ip}`, vars: { IP: name, lines: lines(xs.length) } };
+      return { key: `${rule}-${ip}`, since: at(earliest(xs.map(date))), ref: name, about: name, keep: `ip:${ip}`, vars: { IP: name, lines: lines(xs.length) }, txs: xs.map((t) => t.id) };
     });
   };
-  const byRp = (txs: { rp: string; rpName: string; date: string }[], rule: CommRuleKey) => {
-    const m = new Map<string, { rp: string; rpName: string; date: string }[]>();
+  const byRp = (txs: { rp: string; rpName: string; date: string; id?: string }[], rule: CommRuleKey) => {
+    const m = new Map<string, { rp: string; rpName: string; date: string; id?: string }[]>();
     txs.forEach((t) => m.set(t.rp, [...(m.get(t.rp) ?? []), t]));
-    return [...m.entries()].map(([rp, xs]): CommHit => ({ key: `${rule}-${rp}`, since: at(earliest(xs.map((x) => x.date))), ref: xs[0].rpName, about: xs[0].rpName, keep: `rp:${rp}`, vars: { RP: xs[0].rpName, lines: lines(xs.length) } }));
+    return [...m.entries()].map(([rp, xs]): CommHit => ({ key: `${rule}-${rp}`, since: at(earliest(xs.map((x) => x.date))), ref: xs[0].rpName, about: xs[0].rpName, keep: `rp:${rp}`, vars: { RP: xs[0].rpName, lines: lines(xs.length) }, txs: xs.map((x) => x.id ?? '').filter(Boolean) }));
   };
   const uni = res.txs.filter((t) => t.side === 'uni');
   const rp = res.txs.filter((t) => t.side === 'rp');
@@ -66,24 +84,51 @@ export function commHits(code: string, comm: CommState, apps: Application[], stu
     case 'chase':
       return byIp(uni.filter((t) => has(CHASE, t)), (t) => t.due, k);
     case 'fix': {
+      // Jovial, 2 Dec: one task per university and setup problem, saying what to fix
       const enrolled = new Map(res.apps.map((a) => [a.app, a]));
-      const xs = res.exceptions.map((x) => ({ x, a: enrolled.get(x.app) })).filter((v) => v.a);
+      const xs = res.exceptions.filter((x) => (UNI_SETUP as readonly string[]).includes(x.type)).map((x) => ({ x, a: enrolled.get(x.app) })).filter((v) => v.a);
       const m = new Map<string, typeof xs>();
-      xs.forEach((v) => m.set(ipOfUni(v.a!.uni), [...(m.get(ipOfUni(v.a!.uni)) ?? []), v]));
-      return [...m.entries()].map(([ip, vs]): CommHit => {
-        const name = ipLabel(ip, vs[0].a!.uniName);
-        return { key: `${k}-${ip}`, since: at(earliest(vs.map((v) => v.a!.enrolled))), ref: name, about: name, keep: `ip:${ip}`, vars: { IP: name, lines: lines(vs.length) } };
+      xs.forEach((v) => m.set(`${v.a!.uni}|${v.x.type}`, [...(m.get(`${v.a!.uni}|${v.x.type}`) ?? []), v]));
+      return [...m.entries()].map(([key, vs]): CommHit => {
+        const { a, x } = vs[0];
+        const n = vs.length;
+        return { key: `${k}-${key.replace('|', '-').replace(/\s+/g, '-').toLowerCase()}`, since: at(earliest(vs.map((v) => v.a!.enrolled))), ref: a!.uniName, about: a!.uniName, keep: `ip:uni:${a!.uni}`, vars: { university: a!.uniName, problem: x.type.toLowerCase(), lines: `${n} ${n === 1 ? 'application' : 'applications'}` }, apps: vs.map((v) => v.x.app) };
       });
     }
+    case 'rpfix': {
+      // Jovial, 2 Dec: an RP whose terms don't cover an intake: one task per RP
+      const enrolled = new Map(res.apps.map((a) => [a.app, a]));
+      const xs = res.exceptions.filter((x) => x.type === 'RP terms not in force').map((x) => ({ x, a: enrolled.get(x.app) })).filter((v) => v.a);
+      const m = new Map<string, typeof xs>();
+      xs.forEach((v) => m.set(v.a!.rp, [...(m.get(v.a!.rp) ?? []), v]));
+      return [...m.entries()].map(([rpId, vs]): CommHit => {
+        const nm = rp.find((t) => t.rp === rpId)?.rpName ?? uni.find((t) => t.rp === rpId)?.rpName ?? rpId;
+        const n = vs.length;
+        return { key: `${k}-${rpId}`, since: at(earliest(vs.map((v) => v.a!.enrolled))), ref: nm, about: nm, keep: `rp:${rpId}`, vars: { RP: nm, problem: 'its terms aren’t in force for the intake', lines: `${n} ${n === 1 ? 'application' : 'applications'}` }, apps: vs.map((v) => v.x.app) };
+      });
+    }
+    case 'window': {
+      // Jovial, 2 Dec: a line not invoiced yet whose invoice window (R105) closes within the rule's days
+      const days = param ?? sampleRules().find((r) => r.code === code)?.param?.n ?? 0;
+      const now = today ?? new Date().toISOString().slice(0, 10);
+      const soon = new Date(`${now}T00:00`);
+      soon.setDate(soon.getDate() + days);
+      const until = soon.toISOString().slice(0, 10);
+      return byIp(
+        uni.filter((t) => !!t.claimEnds && !t.claimLapsed && t.claimEnds <= until && [...ACTION_FROM.raise, 'Expected'].includes(t.status)),
+        (t) => t.claimEnds ?? '',
+        k,
+      );
+    }
     case 'request':
-      return byRp(rp.filter((t) => has(ACTION_FROM.request, t)).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.trigger })), k);
+      return byRp(rp.filter((t) => has(ACTION_FROM.request, t)).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.trigger, id: t.id })), k);
     case 'check': {
       const toCheck = comm.rpInvoices.filter((i) => i.state === RP_INVOICE_STATES[0]);
       return byRp(toCheck.map((i) => ({ rp: i.rp, rpName: rp.find((t) => t.rp === i.rp)?.rpName ?? i.rp, date: new Date(i.at).toISOString().slice(0, 10) })), k);
     }
     case 'pay':
-      return byRp(rp.filter((t) => has(ACTION_FROM.pay, t)).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.due || t.trigger })), k);
+      return byRp(rp.filter((t) => has(ACTION_FROM.pay, t)).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.due || t.trigger, id: t.id })), k);
     case 'recover':
-      return byRp(rp.filter((t) => t.status === TO_RECOVER).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.trigger })), k);
+      return byRp(rp.filter((t) => t.status === TO_RECOVER).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.trigger, id: t.id })), k);
   }
 }

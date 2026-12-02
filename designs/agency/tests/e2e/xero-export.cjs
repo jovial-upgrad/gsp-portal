@@ -13,8 +13,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await p.waitForSelector('.shell__side', { timeout: 240000 }); await wait(1500);
-  await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1000);
-  await p.locator('main .itile', { hasText: /Overdue/ }).first().click(); await wait(800);
+  // 2 Dec (F44): the stages are on My work's Where everything is
+  await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1000); 
+  await p.locator('main .cov .itile', { hasText: /Overdue/ }).first().click();
+  await p.waitForSelector('main tbody tr .dpill', { timeout: 60000 }); await wait(1500);
   const rows = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) });
   ok(await rows.count() > 1, 'two invoiced university lines');
   // 1. Change amount: +100 on the first

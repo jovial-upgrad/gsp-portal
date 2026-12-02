@@ -20,9 +20,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   for (const width of [1440, 390]) {
     const { ctx, p, errs, nav } = await open('gsp-finance', width);
     await nav(width < 700 ? 'Lines' : 'Commission lines');
+    await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
     const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
-    ok(tabs.join('|') === 'To do|All lines|Tiers to unlock', `${width}px: Commission lines pages ${tabs.join('|')}`);
-    ok((await p.locator('main').innerText()).includes('Invoices to request'), `${width}px: To do has Invoices to request`);
+    // 2 Dec (F44): To do moved to My work
+    ok(tabs.join('|') === 'All lines|Review|Tiers to unlock', `${width}px: Commission lines pages ${tabs.join('|')}`);
     await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(300);
     await p.locator('.clines__switch button', { hasText: /^RPs/ }).click(); await wait(300);
     const row = p.locator('main tbody tr', { hasText: 'Ready to request' }).first();
