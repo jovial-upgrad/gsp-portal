@@ -284,3 +284,8 @@
 /* Where everything is (1 Dec): the supervisor's stages, one row a side */
 .cov__row + .cov__row { margin-top: var(--sp-16); }
 .cov__side { font-size: var(--t-label); font-weight: 600; color: var(--text-2); margin: 0 0 var(--sp-8); }
+
+/* Master partner terms (Jovial, 2 Dec): a share over 100% of what GSP earns */
+.cmp-warn { margin: 0 0 var(--sp-12); padding: var(--sp-8) var(--sp-12); border-radius: var(--r-8, 8px); background: var(--warning-bg, #fff7e0); color: var(--text); font-size: var(--t-small, 14px); }
+.cmp-warn__inline { color: var(--warning-text, #8a5a00); }
+.cmp-note { margin: 0 0 var(--sp-16); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-8, 8px); background: var(--surface-2, #f4f6fa); color: var(--text); }

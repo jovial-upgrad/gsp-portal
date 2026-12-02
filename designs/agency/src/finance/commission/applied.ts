@@ -8,12 +8,14 @@ import type { Application } from '../../data/applications';
 import { agreementOn, startOf, termsAt, type Result, type Tx } from './engine';
 import { periodsOf } from './pricing';
 import { roundMoney, type CommState, type Enrolment, type TermsBody, type UniTerms } from './model';
-import { ctxOf } from './store';
+import { ctxOf, mpName } from './store';
 
 /** The terms that priced a line, by name: a notice, an agreement (or the RP's own flat share), or the university's terms. */
 export function termsApplied(t: Tx, s: CommState, res: Result): string {
   const a = res.byApp.get(t.app);
   if (t.side === 'uni') return a?.terms ?? 'University terms';
+  // Jovial, 2 Dec: a master partner's line is priced by its MP terms (or a notice issued to it)
+  if (t.mp && !t.notice) return mpTermsName(t.rpName);
   if (t.notice) return s.notices.find((n) => n.id === t.notice)?.name ?? t.notice;
   const rpTerms = a?.summary.rpTerms ?? '';
   if (rpTerms.startsWith('Notice: ')) return rpTerms.slice('Notice: '.length);
@@ -22,8 +24,9 @@ export function termsApplied(t: Tx, s: CommState, res: Result): string {
   return (a && agreementOn(s, t.rp, a.enrolled)?.name) || rpTerms.split(',')[0] || '—';
 }
 
-/** Every name `termsApplied` can give an RP line, from the store: agreements, notices and the own flat share. */
-export const appliedOptions = (s: CommState) => [...s.agreements.map((a) => a.name), ...s.notices.map((n) => n.name), ...(s.records.some((r) => r.ownFlat != null) ? ['Own flat share'] : [])];
+const mpTermsName = (mp: string) => `Master partner terms: ${mp}`;
+/** Every name `termsApplied` can give an RP line, from the store: agreements, notices, the own flat share and MP terms. */
+export const appliedOptions = (s: CommState) => [...s.agreements.map((a) => a.name), ...s.notices.map((n) => n.name), ...(s.records.some((r) => r.ownFlat != null) ? ['Own flat share'] : []), ...(s.mpTerms ?? []).map((m) => mpTermsName(mpName(m.mp)))];
 
 /**
  * The tuition fee each line was worked out on: a study period's fee (net or gross as the terms say, × its chargeable

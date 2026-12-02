@@ -16,7 +16,7 @@ import './commission.css';
  * Finance) sees "Edit in Setup" and "Add RP record"; every other role reads the tabs without them.
  */
 export type CommNav = { setup: (tab: SetupTab, open?: string) => void; rp?: (id: string) => void; app?: (id: string) => void };
-export type SetupTab = 'rps' | 'agreements' | 'notices' | 'terms' | 'groups' | 'settings';
+export type SetupTab = 'rps' | 'agreements' | 'notices' | 'terms' | 'groups' | 'mps' | 'settings';
 const NavCtx = createContext<CommNav | null>(null);
 export const CommNavProvider = ({ nav, children }: { nav: CommNav; children: ReactNode }) => <NavCtx.Provider value={nav}>{children}</NavCtx.Provider>;
 export const useCommNav = () => useContext(NavCtx);

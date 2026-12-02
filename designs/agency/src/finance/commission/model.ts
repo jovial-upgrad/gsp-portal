@@ -250,11 +250,47 @@ export type Notice = {
   tuitionByUni?: { uni: string; pct: number }[];
   /** The RPs (by id) that may use it; none listed: every RP in `regions` (sales regions). */
   rps: string[];
+  /** Master partners it's issued to (Jovial, 2 Dec): it raises only the MP's own lines, on its RPs' enrolments. */
+  mps?: string[];
   regions?: string[];
   /** RPs taken off it, and the day (Jovial, 10 Nov, Q65): their enrolments before that day keep it. */
   removed: { rp: string; on: string }[];
   /** RP Ops (BAP) issues a notice Finance created (Jovial, 11 Nov, Q107, R103): until then it applies to nobody and no RP sees it. */
   issued?: Stamp | null;
+  created: Stamp;
+  updated: Stamp;
+};
+
+/* ---------- master partner terms (Jovial, 2 Dec) ---------- */
+
+/**
+ * How GSP pays a master partner (MP) and the RPs linked to it. A: GSP pays only the MP, at its %, on every enrolment of its
+ * RPs; they get no lines from GSP (the MP settles with them off the platform). B: the RP is paid as its agreement says, and
+ * the MP gets its own line at its %, on top (or, when `fromRp`, taken from the RP's share).
+ */
+export const MP_MODELS = ['All through the MP', 'MP on top'] as const;
+export type MpModel = (typeof MP_MODELS)[number];
+/** An MP's terms as they stand from a day: flat only (an MP has no tiers), % of what GSP earns from the university. */
+export type MpTermsBody = {
+  model: MpModel;
+  share: number;
+  /** % of a university's additional commission passed on (null: the flat %). */
+  addl: number | null;
+  /** Model B: the MP's % comes out of the RP's share instead of on top of it. */
+  fromRp: boolean;
+  /** Its payout currency (empty: the university's) and whether it's registered for GST. */
+  currency: string;
+  gst: boolean;
+  /** Days to pay the MP once its invoice is approved. */
+  payDays: number;
+};
+/** An MP's terms (Setup › Master partner terms): they change from a day (no back-dating) and never end. */
+export type MpTerms = MpTermsBody & {
+  id: string;
+  mp: string;
+  from: string;
+  /** Earlier versions, each until the day the next one started. */
+  earlier: (MpTermsBody & { from: string; until: string })[];
   created: Stamp;
   updated: Stamp;
 };
@@ -585,7 +621,7 @@ export type Confirm = { app: string; period: number; by: string; at: number };
 export type AmountChange = { tx: string; at: number; from: number; to: number };
 
 /** The Logs at each Setup tab's foot, and each line's history: who did what, when. */
-export const LOG_AREAS = ['rps', 'agreements', 'notices', 'terms', 'groups', 'settings', 'lines'] as const;
+export const LOG_AREAS = ['rps', 'agreements', 'notices', 'terms', 'groups', 'settings', 'lines', 'mps'] as const;
 export type LogArea = (typeof LOG_AREAS)[number];
 /** Commission review (1 Dec): Finance checked an application's COI, lines, terms and promotions, and marked it verified. */
 export type Review = { app: string; note: string; by: string; at: number };
@@ -599,7 +635,7 @@ export type Download = { id: string; at: number; who: string; email: string; rol
  * which later work-outs are compared with: any difference becomes an Adjustment line. `final`: it's Paid, and its
  * amount and due date are as paid, overrides and all.
  */
-export type Frozen = { key: string; app: string; side: Side; type: TxType; what: string; rpWhat: string; base: number; amount: number; currency: string; due: string; trigger: string; period?: number; matches?: string; notice?: string; adjusts?: string; final?: boolean; at: number; trace?: Step[]; gst?: number };
+export type Frozen = { key: string; app: string; side: Side; type: TxType; what: string; rpWhat: string; base: number; amount: number; currency: string; due: string; trigger: string; period?: number; matches?: string; notice?: string; adjusts?: string; final?: boolean; at: number; trace?: Step[]; gst?: number; /** Jovial, 2 Dec: kept for the master partner (its payee stays the MP). */ mp?: string };
 /** One step of how a line is worked out: a heading and plain words with the numbers (the sandbox's trace). GSP's views only. */
 export type Step = { h: string; t: string };
 
@@ -610,6 +646,8 @@ export type CommState = {
   records: RpRecord[];
   notices: Notice[];
   terms: UniTerms[];
+  /** Master partner terms (Jovial, 2 Dec). */
+  mpTerms?: MpTerms[];
   groups: UniGroup[];
   enrolments: Enrolment[];
   invoices: UniInvoice[];

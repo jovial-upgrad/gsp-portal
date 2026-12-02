@@ -6,12 +6,12 @@ import { EditOnly, useViewOnly } from '../../proto/viewOnly';
 import { Lines } from './Lines';
 import { Facts, Pill, Section } from '../../institution/records/parts';
 import { DocButtons } from '../../components/DocView';
-import { rpName, uniName } from './store';
+import { mpName, rpName, uniName } from './store';
 import { CURRENCY } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
-import { compute, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
+import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, useComm } from './store';
 import { COMM_LEVELS, groupOf, addlText, bandsText, benefitText, bonusText, condText, dayText, money, pct, type CommState, type Notice } from './model';
 import { rateRowsText } from './rules';
@@ -36,14 +36,31 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
   const region = ctxRps().find((r) => r.id === rp.id)?.region;
   const notices = s.notices.filter((n) => n.rps.includes(rp.id) || (!n.rps.length && region && (n.regions ?? []).includes(region)));
   const today = todayIso();
+  // Jovial, 2 Dec: its master partner's terms, when it has one
+  const mpOn = mpTermsOn(s, ctxRps().find((r) => r.id === rp.id), today);
+  const mpSec = mpOn ? (
+    <Section title="Master partner" id="crp-mp" action={<SetupButton tab="mps" open={mpOn.mp} />}>
+      <Facts
+        items={[
+          ['Master partner', mpName(mpOn.mp)],
+          ['How GSP pays', mpOn.T.model === 'All through the MP' ? `Commission is paid through ${mpName(mpOn.mp)}: ${rp.name} gets no lines from GSP` : `${mpName(mpOn.mp)} gets ${pct(mpOn.T.share)} ${mpOn.T.fromRp ? 'taken from' : 'on top of'} ${rp.name}’s share`],
+          ['MP’s %', `${pct(mpOn.T.share)} of what GSP earns`],
+          ['From', dayText(mpOn.rec.from)],
+        ]}
+      />
+    </Section>
+  ) : null;
   if (!rec || !ag)
-    return (
+    return mpOn?.T.model === 'All through the MP' ? (
+      mpSec
+    ) : (
       <Section title="Commission" id="crp-none" action={<SetupButton tab="rps" open={`new:${rp.id}`}>Add RP record</SetupButton>}>
         <p className="iempty">No commission record yet.</p>
       </Section>
     );
   return (
     <>
+      {mpSec}
       <Section title="Agreement" id="crp-ag" note={`Set by ${rec.updated.by} on ${dayText(new Date(rec.updated.at).toISOString())}`} action={<SetupButton tab="rps" open={rp.id} />}>
         <Facts
           items={[

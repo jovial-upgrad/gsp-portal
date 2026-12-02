@@ -17,7 +17,9 @@ import type { CourseRec, UniRec } from '../../institution/data/catalogue';
 import { HOME_RP } from '../../gsp/rps';
 import { agreementsOf, sampleOps, type OpsRp } from '../../rpops/records/data';
 import { sampleComm } from '../../finance/commission/seed';
-import { rpsWithoutRecord, unisWithoutTerms } from '../../finance/commission/engine';
+import { mpOver, rpsWithoutRecord, unisWithoutTerms } from '../../finance/commission/engine';
+import { sampleMps } from '../../rpops/records/masters';
+const mpNameOf = (id: string) => sampleMps().find((m) => m.id === id)?.name ?? id;
 import { commHits, commRuleOf } from '../../finance/commission/work';
 import type { CommState } from '../../finance/commission/model';
 
@@ -235,6 +237,16 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
         if (since === null) return [];
         const why = newer ? `new agreement ${newer.version}` : `its record ends ${new Date(`${cr.to}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
         return [{ key: r.id, since: Math.max(since, liveOf(rec)), region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name, why } }];
+      });
+    }
+    case 'T101': {
+      // 2 Dec: from the MP terms and the RP's own terms as they stand today (finance/commission/engine.ts, mpOver)
+      const today = new Date(now).toISOString().slice(0, 10);
+      return mpOver(rec.comm, { rps: rec.ops }, today).flatMap((o): Hit[] => {
+        const r = rec.ops.find((x) => x.id === o.rp);
+        const t = (rec.comm.mpTerms ?? []).find((m) => m.mp === o.mp);
+        if (!r || !t) return [];
+        return [{ key: r.id, since: Math.max(t.updated.at, liveOf(rec)), region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name, MP: mpNameOf(o.mp), total: `${o.rpShare + o.mpShare}%` } }];
       });
     }
     case 'T98': {

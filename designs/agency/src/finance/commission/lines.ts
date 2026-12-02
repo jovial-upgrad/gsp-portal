@@ -23,6 +23,8 @@ export type LineView = {
   applied?: string[];
   /** Finance, 1 Dec: only lines worked out on these promotions, additional commissions or notices. */
   promos?: string[];
+  /** Jovial, 2 Dec: only lines paid to these master partners. */
+  mps?: string[];
 };
 export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [], regions: [], types: [], statuses: [], from: '', to: '', q: '' });
 
@@ -41,6 +43,7 @@ export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string
     .filter((t) => !v.lapsed || !!t.claimLapsed)
     .filter((t) => !v.applied?.length || v.applied.includes(appliedOf(t)))
     .filter((t) => !v.promos?.length || v.promos.includes(t.promo ?? ''))
+    .filter((t) => !v.mps?.length || v.mps.includes(t.mp ?? ''))
     .filter((t) => (!v.from || t.due >= v.from) && (!v.to || t.due <= v.to))
     .filter((t) => !q || [t.student, t.app, t.id, invoiceNo(t), t.calc ?? ''].some((x) => x.toLowerCase().includes(q)))
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
@@ -56,6 +59,7 @@ export const viewText = (v: LineView, names: (id: string) => string) =>
     v.types.join(', '),
     v.statuses.join(', '),
     (v.promos ?? []).join(', '),
+    (v.mps ?? []).map(names).join(', '),
     v.from || v.to ? `Due ${v.from || '…'} to ${v.to || '…'}` : '',
     v.q ? `“${v.q}”` : '',
   ]
@@ -75,13 +79,15 @@ export function txDateOf(t: Tx, s: Pick<CommState, 'invoices' | 'rpInvoices'>): 
 export const gstOf = (t: Tx): number | '' => (t.currency === 'AUD' ? t.gst ?? 0 : '');
 /** Finance, 1 Dec: the amount with its GST, on AUD lines only (blank for other currencies). */
 export const totalOf = (t: Tx): number | '' => (t.currency === 'AUD' ? Math.round((t.amount + (t.gst ?? 0)) * 100) / 100 : '');
+/** Jovial, 2 Dec: the master partners the lines pay, for the Master partner filter. */
+export const mpOptions = (txs: Tx[]) => [...new Set(txs.filter((t) => t.mp).map((t) => t.mp!))].sort();
 /** The promotions, additional commissions and notices the lines were worked out on, for the Promotion filter. */
 export const promoOptions = (txs: Tx[], side: Side) => [...new Set(txs.filter((t) => t.side === side && t.promo).map((t) => t.promo!))].sort();
 
 /** commission-lines.csv: one row per transaction, with the table's columns (Finance, 1 Dec) and its references. */
 export function csvRows(txs: Tx[], s?: Pick<CommState, 'invoices' | 'rpInvoices'>): (string | number)[][] {
   return [
-    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden'],
-    ...txs.map((t) => [t.id, t.calc ?? '', t.type, SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '']),
+    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP'],
+    ...txs.map((t) => [t.id, t.calc ?? '', t.type, SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '']),
   ];
 }

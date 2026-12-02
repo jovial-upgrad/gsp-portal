@@ -13,7 +13,7 @@ import type { Student } from '../../data/students';
 import { CommOverview, type LinesStart } from './Overview';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, useCommNav, type SetupTab } from './parts';
 import { addDays, setOff, sumBy, totalsText, type Tx } from './engine';
-import { blankView, csvRows, filterLines, gstOf, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
+import { blankView, csvRows, filterLines, gstOf, mpOptions, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
 import { debitNote, uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -127,7 +127,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
   const canTick = (t: Tx) => groupOf(t.side, t.status) !== 'none';
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
-  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
+  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
   const onlyOne = (k: 'uni' | 'rp') => new Set(sel.map((t) => t[k])).size === 1;
   // GSP invoices the IP in all cases (Jovial, 17 Nov): one invoice per IP and currency can cover several of its universities
@@ -571,6 +571,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
             <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
+            {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
             {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
             <div className="clines__dates" role="group" aria-label="Due between">
               <TextInput id="clines-from" type="date" aria-label="Due from" value={v.from} onChange={(e) => set({ from: e.target.value })} />
@@ -732,6 +733,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       ) : (
                       <td>
                         {side === 'uni' ? t.uniName : t.rpName}
+                        {t.mp && <span className="iw-sub">{`Master partner · via ${t.viaRpName ?? ''}`}</span>}
                         <span className="iw-sub">
                           {side === 'uni' ? t.invoice ?? '' : [t.region, t.bill].filter(Boolean).join(' · ')}
                           {side === 'uni' && t.invoice && s.invoices.find((i) => i.number === t.invoice)?.sent ? ` · sent to ${s.invoices.find((i) => i.number === t.invoice)!.sent!.to}` : ''}

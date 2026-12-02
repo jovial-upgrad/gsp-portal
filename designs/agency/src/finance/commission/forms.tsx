@@ -10,10 +10,11 @@ import { sampleFx } from '../../admin/data/config';
 /** The currencies a bonus can be in: Admin › Currency exchange's (18 Nov). */
 const fxCodes = () => (sampleFx()[0]?.rows ?? []).map((r) => r.code);
 import { todayIso } from '../../institution/data/records';
+import { rpsBlockedByMp } from './mp';
 import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
 import { AddlEditor, RuleCard, RuleList, BandBonusEditor, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, milestoneBad, promoBad, rateRowBad, schemeBad } from './editors';
-import { acceptedOn, acceptedRps, saveRpView, ctxRps, ctxUnis, levelsOf, newAgreementId, newGroupId, newNoticeId, ipName, saveAgreement, saveGroup, saveNotice, saveRecord, saveSettings, saveTerms, termsEffect, uniName, useComm } from './store';
+import { acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, levelsOf, newAgreementId, newGroupId, newNoticeId, ipName, saveAgreement, saveGroup, saveNotice, saveRecord, saveSettings, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   EARN_KINDS,
   RP_VIEW_KINDS,
@@ -55,7 +56,7 @@ import {
 } from './model';
 
 /** A Setup form: a centred sheet with Cancel and Save on the right. */
-function FormSheet({ open, title, sub, onClose, onSave, children, saveLabel = 'Save' }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string }) {
+export function FormSheet({ open, title, sub, onClose, onSave, children, saveLabel = 'Save' }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string }) {
   return (
     <Sheet
       open={open}
@@ -425,7 +426,7 @@ export function RpPicker({ id, value, onChange }: { id: string; value: string[];
 /* ---------- Notice ---------- */
 
 type NtDraft = Omit<Notice, 'created' | 'updated' | 'doc' | 'benefit'> & { doc: FileRef | null; benefit: Benefit | '' };
-const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, docType: '', starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], regions: [], removed: [] });
+const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, docType: '', starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
 /** Which fields a benefit uses. */
 const USES: Record<Benefit, { amount?: boolean; share?: boolean; bands?: boolean; milestones?: boolean; tuition?: boolean; combine?: boolean }> = {
   'Bonus per enrolment': { amount: true },
@@ -452,6 +453,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   const set = (p: Partial<NtDraft>) => setV((x) => ({ ...x, ...p }));
   const unis = ctxUnis();
   const use = v.benefit ? USES[v.benefit] : {};
+  const blocked = rpsBlockedByMp(s, ctxOf(), v.rps);
   // Jovial, 30 Nov: a % of tuition per chosen university; the notice's own % covers every university without one
   const uniRates = (v.tuitionByUni ?? []).filter((r) => v.unis.includes(r.uni));
   const rateOf = (id: string) => uniRates.find((r) => r.uni === id)?.pct ?? null;
@@ -469,7 +471,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     milestones: use.milestones ? (!(v.milestones ?? []).length ? 'Add at least one milestone.' : (v.milestones ?? []).map(milestoneBad).find(Boolean) ?? null) : null,
     tuition: use.tuition && !allOwn && pctBad(v.tuitionPct ?? null, true) ? (uniRates.length ? 'A number from 0 to 100, for the universities without their own %.' : 'A number from 0 to 100.') : null,
     tuitionUni: use.tuition && uniRates.some((r) => pctBad(r.pct, true)) ? 'Each university’s % is a number from 0 to 100.' : null,
-    who: !v.rps.length ? 'List the RPs it’s for.' : null,
+    // Jovial, 2 Dec: a notice can be issued to master partners; never to an RP whose MP takes all its commission
+    who: !v.rps.length && !(v.mps ?? []).length ? 'List the RPs or master partners it’s for.' : blocked.length ? `${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.` : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
@@ -525,6 +528,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <FormSec title="Who it’s for" />
       <Field id="cnt-rps" label="RPs" required error={show('who')} className="iform__wide" hint="RPs with a commission record. An RP taken off keeps the notice for its enrolments before today.">
         <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} />
+      </Field>
+      <Field id="cnt-mps" label="Master partners" optional className="iform__wide" hint="It raises only the MP’s own lines, on its RPs’ students. A milestone counts the enrolments of all its RPs.">
+        <MultiPick id="cnt-mps" label="Master partners" value={(v.mps ?? []).map(mpName)} options={ctxMps().map((m) => m.name)} onChange={(x) => set({ mps: x.map((n) => ctxMps().find((m) => m.name === n)?.id ?? n) })} empty="None" />
       </Field>
 
       <FormSec title="Which enrolments" note="Leave a field empty for every one." />
