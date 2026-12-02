@@ -470,7 +470,7 @@ type Draft = { side: 'uni' | 'rp' | ''; type: (typeof TX_TYPES)[number]; amount:
  * Add lines (Jovial, 17 Nov, after the Finance demo): what the rules don't make, added to an application by hand, one
  * or several at once, with why. A University → GSP line gives the RP its usual share.
  */
-export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; side?: 'uni' | 'rp' }) {
+export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side, currency }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; side?: 'uni' | 'rp'; /** E32: an application with no lines yet: its university's currency. */ currency?: string }) {
   // Jovial and Suman, 19 Nov: the side follows where Add lines was opened from (an RP line: GSP → RP); otherwise it's chosen
   const blank = (): Draft => ({ side: side ?? '', type: TX_TYPES[0], amount: null, period: null, date: todayIso() });
   const [rows, setRows] = useState<Draft[]>([blank()]);
@@ -483,7 +483,7 @@ export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side }: { ap
   }, [app, side]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!app) return null;
   const a = res.byApp.get(app);
-  const cur = a?.summary.currency ?? '';
+  const cur = a?.summary.currency ?? currency ?? '';
   const rowErr = (r: Draft) => (!r.side ? 'Choose the side.' : r.amount == null || Number.isNaN(r.amount) || r.amount === 0 ? 'Enter the amount (a minus for a credit).' : !r.date ? 'Choose the date it’s due from.' : null);
   const err = { rows: rows.some(rowErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why the rules don’t make this line.' };
   const set = (i: number, p: Partial<Draft>) => setRows((x) => x.map((r, k) => (k === i ? { ...r, ...p } : r)));
@@ -564,7 +564,7 @@ export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side }: { ap
 }
 
 /** An application's own commission actions (17 Nov), on its Commission tab: Add lines and Student withdrew. Finance only. */
-export function AppActions({ app, res, by }: { app: string; res: Result; by: string }) {
+export function AppActions({ app, res, by, addOnly, currency }: { app: string; res: Result; by: string; /** E32: no lines yet, so only Add lines. */ addOnly?: boolean; currency?: string }) {
   const { ask, dialog } = useAsk();
   const [adding, setAdding] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -575,7 +575,7 @@ export function AppActions({ app, res, by }: { app: string; res: Result; by: str
       <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
         Add lines
       </Button>
-      {left ? (
+      {addOnly ? null : left ? (
         <span className="cmuted">
           Withdrew {dayText(left.date)}, recorded by {left.by}: {left.reason}
         </span>
@@ -589,7 +589,7 @@ export function AppActions({ app, res, by }: { app: string; res: Result; by: str
           {msg}
         </span>
       )}
-      {adding && <AddLinesSheet app={app} res={res} by={by} ask={ask} onClose={() => setAdding(false)} onDone={(m) => (setMsg(m), setAdding(false))} />}
+      {adding && <AddLinesSheet app={app} res={res} by={by} ask={ask} currency={currency} onClose={() => setAdding(false)} onDone={(m) => (setMsg(m), setAdding(false))} />}
       {leaving && <WithdrawSheet app={app} res={res} by={by} ask={ask} onClose={() => setLeaving(false)} onDone={(m) => (setMsg(m), setLeaving(false))} />}
       {dialog}
     </div>

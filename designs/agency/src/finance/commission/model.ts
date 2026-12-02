@@ -67,6 +67,8 @@ export type Settings = {
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
+  /** Jovial, 2 Dec: days after the course start that an application not enrolled yet stops being payable (its lines Not payable). */
+  lapseDays?: number;
   /**
    * Finance, 1 Dec: the gate on Admissions' fee details. From this status on (the first past the visa stage), the
    * application can't move until these Key details are in (0 counts: entered as none).
@@ -433,7 +435,9 @@ export type UniGroup = {
  * seeded records of other RPs' enrolments. `withdrawn`: the day the student withdrew, if they did.
  */
 /** `estimate` (Jovial, 17 Nov): the application is past Acceptance letter received but not enrolled yet: its lines are Expected, for the forecast, and it counts toward no tier or band. */
-export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; /** Jovial, 2 Dec: the day the application was created (a notice's dates); a commission-only record: its enrolment day. */ created?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[] };
+/** Jovial, 2 Dec (A11): the version of a university's terms an application uses instead of the one in force on its start (`until`: an earlier version's last day; null: the current terms). */
+export type TermsPick = { app: string; uni: string; until: string | null; reason: string; by: string; at: number };
+export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; /** Jovial, 2 Dec: the day the application was created (a notice's dates); a commission-only record: its enrolment day. */ created?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[]; /** Jovial, 2 Dec (E27): only lines already kept or added by hand show (a secondary application, or one that never reached the forecast); why. */ only?: string; /** Jovial, 2 Dec (E28): why its lines stopped being payable (the application closed, deferred, or not enrolled in time). */ ended?: string };
 
 /* ---------- transactions ---------- */
 
@@ -503,6 +507,8 @@ export const READY_UNI: UniStatus = 'Ready to invoice';
 export const OVERDUE_UNI: UniStatus = 'Overdue';
 /** Finance, 1 Dec: a university line can be paid early (before it's invoiced) from these statuses: Record payment raises its invoice first. */
 export const PAY_EARLY_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice'];
+/** E33 (Jovial, 2 Dec): a university line can be invoiced before its earned date too (an estimate included). */
+export const RAISE_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice'];
 /** GSP → RP lines GSP has approved and owes (D24: past Pay within, Overdue to pay). */
 export const TO_PAY: readonly RpStatus[] = ['Approved', 'Overdue to pay'];
 /** GSP → RP lines whose amount can still change until GSP is paid (D21). */
@@ -666,6 +672,8 @@ export type CommState = {
   credits?: CreditNote[];
   withdrawals?: Withdrawal[];
   manual?: ManualLine[];
+  /** Jovial, 2 Dec (A11): an application Finance put on another version of its university's terms, with why. */
+  termsPicks?: TermsPick[];
   /** Suman, 18 Nov: an RP line moved to follow another university line (its bill number and when it's payable), with why. */
   follows?: { tx: string; uni: string; reason: string; by: string; at: number }[];
   overrides: Override[];

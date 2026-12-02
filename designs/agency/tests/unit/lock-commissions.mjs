@@ -256,10 +256,11 @@ try {
       ok('17 Nov Student withdrew: a later line becomes Not payable with the reason', r3.byId.get(later.id)?.status === 'Not payable' && /withdrew/.test(r3.byId.get(later.id)?.nopayWhy ?? ''));
       ok('17 Nov no continuity check: no line waits for Finance to confirm the student continues', !r1.txs.some((t) => 'toConfirm' in t));
     }
-    // 16 Nov (Jovial): a Not payable line says why, from the withdrawal date and the trigger
+    // 16 Nov (Jovial): a Not payable line says why, from the withdrawal date and the trigger; 2 Dec (E28): or the
+    // application closing, being deferred, or not being enrolled in time
     const r0 = run(seed.sampleComm());
     const np = r0.txs.filter((t) => t.status === 'Not payable');
-    ok('16 Nov every Not payable line says why', np.length > 0 && np.every((t) => t.nopayWhy && /withdrew/.test(t.nopayWhy)), JSON.stringify(np.filter((t) => !t.nopayWhy).map((t) => t.id)));
+    ok('16 Nov every Not payable line says why', np.length > 0 && np.every((t) => t.nopayWhy && /withdrew|Application closed|Application deferred|Not enrolled/.test(t.nopayWhy)), JSON.stringify(np.filter((t) => !/withdrew|Application closed|Application deferred|Not enrolled/.test(t.nopayWhy ?? '')).map((t) => `${t.id}: ${t.nopayWhy}`)));
     const ro = np.filter((t) => t.app === 'GSP-23577').map((t) => t.nopayWhy);
     ok('16 Nov Rohit Bansal: withdrew before study period 2’s census date; no bonus', ro.some((w) => /study period 2’s census date \(12 Jun 2026\)/.test(w)) && ro.some((w) => /bonus/.test(w)), JSON.stringify(ro));
     // 16 Nov (Jovial): a group is an institution partner; its universities that count are some or all of the IP's own

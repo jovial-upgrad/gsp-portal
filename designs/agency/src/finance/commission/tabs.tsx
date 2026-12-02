@@ -12,7 +12,7 @@ import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
-import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, useComm } from './store';
+import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, uniCurrency, useComm } from './store';
 import { COMM_LEVELS, HIGHER, groupOf, addlText, bandsText, benefitText, bonusText, condText, dayText, money, pct, type CommState, type Notice } from './model';
 import { rateRowsText } from './rules';
 import { todayIso } from '../../institution/data/records';
@@ -363,7 +363,13 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
   if (!lines)
     return (
       <Section title="Commission" id="capp-none">
-        <p className="iempty">Commission is worked out once {fullName(s)} enrols.</p>
+        <p className="iempty">Commission is worked out from Acceptance letter received, once the tuition fee is in, as an estimate until {fullName(s)} enrols.</p>
+        {/* E32 (Jovial, 2 Dec): Finance can add a line by hand at any stage, even when the application doesn't earn */}
+        {!rpOnly && (
+          <EditOnly>
+            <AppActions app={a.id} res={res} by={FIN_USER.name} addOnly currency={uniCurrency(ctxOf().course(a.courseId)?.uni ?? '')} />
+          </EditOnly>
+        )}
       </Section>
     );
   return (

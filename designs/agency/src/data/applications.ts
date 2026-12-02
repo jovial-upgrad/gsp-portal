@@ -481,8 +481,17 @@ export function clock(a: Application) {
  */
 export function primaryOf(list: Application[], studentId: string, chosen?: string): string | undefined {
   const mine = list.filter((a) => a.studentId === studentId);
-  if (chosen && mine.some((a) => a.id === chosen)) return chosen;
-  return mine.reduce<Application | undefined>((p, a) => (!p || a.created < p.created ? a : p), undefined)?.id;
+  // Q10 (2 Dec): a deferred application's place passes to its copy, down the chain
+  const follow = (id: string | undefined) => {
+    for (let i = 0; id && i < 10; i++) {
+      const to = mine.find((a) => a.id === id)?.deferredTo;
+      if (!to || !mine.some((a) => a.id === to)) break;
+      id = to;
+    }
+    return id;
+  };
+  if (chosen && mine.some((a) => a.id === chosen)) return follow(chosen);
+  return follow(mine.reduce<Application | undefined>((p, a) => (!p || a.created < p.created ? a : p), undefined)?.id);
 }
 export type Rank = 'Primary' | 'Secondary';
 export const rankOf = (list: Application[], a: Application, chosen?: string): Rank => (primaryOf(list, a.studentId, chosen) === a.id ? 'Primary' : 'Secondary');

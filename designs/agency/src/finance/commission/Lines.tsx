@@ -17,9 +17,10 @@ import { blankView, csvRows, filterLines, gstOf, mpOptions, promoOptions, totalO
 import { debitNote, uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
-import { commState, enrolmentsOf, correctLine, deleteManualLine, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
+import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
+import { VersionSheet, versionsOf } from './lifecycle';
 import { setLineStatus, followUniLine, recordClawback, acceptRpInvoice, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, recordRepayment, requestInvoice, rpName, sendDebitNote, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
-import { recordClass, PAY_EARLY_FROM, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
+import { recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, EXCEPTIONS, IN_REVIEW, LINE_TABS, OVERDUE_UNI, PART_PAID, READY_UNI, TO_PAY, SIDES, STATUSES_OF, TX_TYPES, YES_NO, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, READY_RP, ASKED_RP, type RpPayment } from './model';
 import { Unlocks } from './Unlocks';
 import { Review, reviewCount } from './Review';
 import { xeroSettings } from './xero';
@@ -68,6 +69,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [short, setShort] = useState<{ items: ShortItem[]; date: string; bank?: { name: string; got: { amount: number; currency: string } } } | null>(null);
   const writing = writing0 ?? woQueue[0] ?? null;
   const [correcting, setCorrecting] = useState<Tx | null>(null);
+  const [editing, setEditing] = useState<Tx | null>(null);
+  const [versioning, setVersioning] = useState<Tx | null>(null);
+  const canEditInPlace = (t: Tx) => !!t.invoice && !t.credited && !t.adjusts && !t.reverses && t.amount > 0 && !t.received && t.status !== PART_PAID && groupOf(t.side, t.status) !== 'paid' && !exportedTx(s, t.id);
   const [addSide, setAddSide] = useState<'uni' | 'rp' | undefined>(undefined);
   const [clawing, setClawing] = useState<Tx | null>(null);
   // 17 Nov (after the Finance demo): Credit and re-invoice, and Student withdrew
@@ -138,7 +142,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // what the ticked lines allow, and why not
   // Jovial, 13 Nov: a credit (a negative line) is never invoiced on its own: it goes on GSP's next invoice to that
   // university as a minus line, so an invoice needs at least one line that isn't a credit
-  const raise = all(ACTION_FROM.raise) && onePayer() && sel.some((t) => t.amount > 0);
+  // E33 (Jovial, 2 Dec): an invoice can be raised before a line's earned date too, an estimate included
+  const raise = all(RAISE_FROM) && sel.every((t) => t.side === 'uni' && !t.invoice) && onePayer() && sel.some((t) => t.amount > 0);
   const creditsOf = (uni: string, cur = sel[0]?.currency) => res.txs.filter((t) => t.side === 'uni' && payerOf(t.uni) === payerOf(uni) && t.currency === cur && t.status === READY_UNI && t.amount < 0);
   const record = all(ACTION_FROM.record) && onePayer();
   const pay = all(ACTION_FROM.pay) && onlyOne('rp');
@@ -168,6 +173,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       sub: `${ids.length} ${ids.length === 1 ? 'line' : 'lines'}${new Set(lines.map((t) => t.uni)).size > 1 ? ` at ${new Set(lines.map((t) => t.uni)).size} universities` : ''}`,
       body: (
         <>
+          {lines.some(beforeEarned) && (
+            <p className="cmp-warn" role="note">
+              Not at the earned date yet: {lines.filter(beforeEarned).map((t) => `${t.id} (${t.trigger ? `earned ${dayText(t.trigger)}` : 'earned date not known yet'}${t.forecast ? ', an estimate' : ''})`).join('; ')}. The invoice goes out now; the lines stay as worked out.
+            </p>
+          )}
           <p>{totalsText(sumBy(lines))}{lines.some((t) => t.gst) ? ', plus GST' : ''}{credits.length ? `, after ${credits.length} ${credits.length === 1 ? 'credit' : 'credits'} (${totalsText(sumBy(credits))}) that ${credits.length === 1 ? 'goes' : 'go'} on this invoice` : ''}. Enter the invoice number: the lines are Invoiced, and the month’s Export for Xero takes the invoice to Xero, which sends it (R202).</p>
           {fees.length > 0 && (
             <ul className="cline">
@@ -274,6 +284,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                             ...(canCredit([t], payerOf) ? [{ id: 'credit1', label: 'Change amount', icon: 'refresh' as const, onPick: () => setCrediting([t]) }] : []),
                             ...(canCredit([t], payerOf) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: () => setCreditFor({ txs: [t], amounts: { [t.id]: 0 }, why: '' }) }] : []),
                             ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: () => setFollowing(t) }] : []),
+                            // E33: one line's own Raise invoice, before its earned date too
+                            ...(t.side === 'uni' && !t.invoice && t.amount > 0 && !t.adjusts && (RAISE_FROM as readonly string[]).includes(t.status) ? [{ id: 'raise1', label: beforeEarned(t) ? 'Raise invoice (before earned date)' : 'Raise invoice', icon: 'send' as const, onPick: () => doRaise([t]) }] : []),
+                            // E38 (Jovial, 2 Dec): an invoiced line not yet exported to Xero is edited in place
+                            ...(t.side === 'uni' && canEditInPlace(t) ? [{ id: 'edit-inv', label: 'Edit amount (not exported yet)', icon: 'edit' as const, onPick: () => setEditing(t) }] : []),
+                            // A11 (Jovial, 2 Dec): put the application on another version of the university's terms
+                            ...(t.side === 'uni' && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: () => setVersioning(t) }] : []),
                             // 19 Nov: a line Finance entered by hand, corrected until a payment is recorded on it
                             ...(isHandEntered(t) && !t.received && groupOf(t.side, t.status) !== 'paid' && t.status !== PART_PAID && !t.reverses ? [{ id: 'correct', label: 'Correct amount', icon: 'edit' as const, onPick: () => setCorrecting(t) }] : []),
                             ...(t.status === PART_PAID ? [{ id: 'writeoff', label: 'Write off the rest', icon: 'minus' as const, onPick: () => setWriting(t) }] : []),
@@ -893,6 +909,19 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           setBulkOut(false);
         }}
       />
+      <CorrectSheet
+        t={editing}
+        ask={ask}
+        mode="invoiced"
+        onClose={() => setEditing(null)}
+        onDone={(amount, why) => {
+          const t = editing!;
+          editInvoicedLine(t.id, amount, why, money(t.amount, t.currency), who.name);
+          setEditing(null);
+          say(`${t.id} is now ${money(amount, t.currency)}, on invoice ${t.invoice}.`);
+        }}
+      />
+      {versioning && <VersionSheet t={versioning} ask={ask} by={who.name} onClose={() => setVersioning(null)} onDone={(m) => (setVersioning(null), say(m))} />}
       <CorrectSheet t={correcting} ask={ask} onClose={() => setCorrecting(null)} onDone={(amount, why) => { const t = correcting!; correctLine(t.id, amount, why, money(t.amount, t.currency), who.name); setCorrecting(null); say(`${t.id} corrected to ${money(amount, t.currency)}.`); }} />
       <WriteOffSheet
         t={writing}
@@ -969,6 +998,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
 }
 
 /** Finance, 1 Dec: a university line paid before it was invoiced (Expected or Ready to invoice, the student enrolled). */
+/** E33: a line not yet at its earned date (its trigger is still ahead). */
+const beforeEarned = (t: Tx) => t.status !== READY_UNI && (RAISE_FROM as readonly string[]).includes(t.status);
 const canPayEarly = (t: Tx) => t.side === 'uni' && !t.invoice && !t.forecast && t.amount > 0 && !t.adjusts && (PAY_EARLY_FROM as readonly string[]).includes(t.status);
 type TileKey = 'ready' | 'overdue' | 'part' | 'request' | 'check' | 'chase' | 'approved' | 'recover' | 'lapsed';
 type AskFn = ReturnType<typeof useAsk>['ask'];
@@ -1090,7 +1121,7 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
 }
 
 /** Correct a line entered by hand (19 Nov): the right amount and why; the line itself changes, logged old and new. */
-function CorrectSheet({ t, onClose, onDone, ask }: { t: Tx | null; onClose: () => void; onDone: (amount: number, why: string) => void; ask: AskFn }) {
+function CorrectSheet({ t, onClose, onDone, ask, mode = 'hand' }: { t: Tx | null; onClose: () => void; onDone: (amount: number, why: string) => void; ask: AskFn; mode?: 'hand' | 'invoiced' }) {
   const [amount, setAmount] = useState<number | null>(null);
   const [why, setWhy] = useState('');
   const [tried, setTried] = useState(false);
@@ -1100,19 +1131,39 @@ function CorrectSheet({ t, onClose, onDone, ask }: { t: Tx | null; onClose: () =
     setTried(false);
   }, [t]);
   if (!t) return null;
-  const err = { amount: amount === null || Number.isNaN(amount) ? 'Enter the right amount.' : amount === t.amount ? 'It’s already this amount.' : null, why: why.trim() ? null : 'Say what was wrong.' };
+  const err = { amount: amount === null || Number.isNaN(amount) ? 'Enter the right amount.' : amount === t.amount ? 'It’s already this amount.' : null, why: why.trim() ? null : mode === 'invoiced' ? 'Say why it changes.' : 'Say what was wrong.' };
   const go = () => {
     setTried(true);
     if (err.amount || err.why) return;
-    ask(`Correct ${t.id} to ${money(amount!, t.currency)}?`, 'Correct', <p>It was {money(t.amount, t.currency)}. The line itself changes (it was entered by hand and nothing is paid on it); the RP's matching line follows. Logged with who, when and why.</p>, () => onDone(amount!, why.trim()));
+    const inv = mode === 'invoiced';
+    ask(
+      `${inv ? 'Edit' : 'Correct'} ${t.id} to ${money(amount!, t.currency)}?`,
+      inv ? 'Edit amount' : 'Correct',
+      inv ? (
+        <p>It was {money(t.amount, t.currency)}. The line and invoice {t.invoice} change in place: it hasn’t gone out in an Export for Xero yet, so no credit note is needed. The RP’s matching line follows. Logged with who, when and why.</p>
+      ) : (
+        <p>It was {money(t.amount, t.currency)}. The line itself changes (it was entered by hand and nothing is paid on it); the RP's matching line follows. Logged with who, when and why.</p>
+      ),
+      () => onDone(amount!, why.trim()),
+    );
   };
+  const inv = mode === 'invoiced';
   return (
-    <Sheet open onClose={onClose} center className="iform" title="Correct amount" sub={`${t.id} · ${t.student}: entered by hand, nothing paid on it yet`} footer={<Foot onClose={onClose} label="Correct" onGo={go} />}>
+    <Sheet
+      open
+      onClose={onClose}
+      center
+      className="iform"
+      title={inv ? 'Edit amount' : 'Correct amount'}
+      sub={inv ? `${t.id} · ${t.student}: on invoice ${t.invoice}, not exported to Xero yet` : `${t.id} · ${t.student}: entered by hand, nothing paid on it yet`}
+      footer={<Foot onClose={onClose} label={inv ? 'Edit amount' : 'Correct'} onGo={go} />}
+    >
+      {inv && <p className="cline">Until the month’s Export for Xero, an invoiced line can be changed here. After that, use Change amount or Credit note.</p>}
       <div className="iform__grid">
         <Field id="ccor-amt" label={`Right amount (${t.currency})`} required error={tried ? err.amount : null}>
           <TextInput id="ccor-amt" inputMode="decimal" value={numText(amount)} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
         </Field>
-        <Field id="ccor-why" label="What was wrong" required error={tried ? err.why : null} className="iform__wide">
+        <Field id="ccor-why" label={inv ? 'Why it changes' : 'What was wrong'} required error={tried ? err.why : null} className="iform__wide">
           <TextInput id="ccor-why" value={why} invalid={tried && !!err.why} onChange={(e) => setWhy(e.target.value)} />
         </Field>
       </div>

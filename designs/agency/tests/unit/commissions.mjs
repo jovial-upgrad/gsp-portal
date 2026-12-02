@@ -240,9 +240,9 @@ try {
     const apps3 = apps2.map((a) => (a.id === copy.id ? { ...a, status: 'acceptrec' } : a));
     const ex3 = store.enrolmentsOf(apps3, S1.sampleStudents(''));
     const r3 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex3), store.ctxOf(TODAY), ex3);
-    const oldLines = r3.txs.filter((x) => x.app === old.id && x.forecast);
+    const oldLines = r3.txs.filter((x) => x.app === old.id && x.forecast && x.status !== 'Not payable');
     const newLines = r3.txs.filter((x) => x.app === copy.id && x.side === 'uni');
-    ok('defer: no estimate on the deferred application; the copy estimates from its own intake', !oldLines.length && newLines.length > 0 && newLines.every((x) => x.intake === later[0].month), `${oldLines.length} old, ${newLines.length} new`);
+    ok('defer: the deferred application’s estimates are Not payable; the copy estimates from its own intake', !oldLines.length && newLines.length > 0 && newLines.every((x) => x.intake === later[0].month), `${oldLines.length} old, ${newLines.length} new`);
   }
   // the statuses seen in the seed, for a look
   const tally = {};
