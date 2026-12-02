@@ -17,21 +17,34 @@ import { UploadSheet } from './Earnings';
 import { mpName, uploadRpInvoice, useComm, useLines } from './store';
 import '../../institution/work/work.css';
 
-export function MpEarnings({ mp, me = '', apps = [], students = [] }: { mp: string; me?: string; apps?: Application[]; students?: Student[] }) {
-  const s = useComm();
+type MpTile = GroupKey | 'send';
+/** The MP's lines and its tiles (Expected, Ready to invoice, Paid, Invoices to send), from the engine's MP lines: one code path for Earnings and Home. */
+function useMpTiles(mp: string, apps: Application[], students: Student[]) {
   const res = useLines(apps, students);
-  const name = mpName(mp);
   const mine = useMemo(() => res.txs.filter((t) => t.side === 'rp' && t.mp === mp && t.rpSees !== false).sort((a, b) => b.due.localeCompare(a.due)), [res, mp]);
-  const [tile, setTile] = useState<GroupKey | 'send' | ''>('');
-  const [upload, setUpload] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
   const toSend = rpToSend(mine);
   const live = mine.filter((t) => groupOf('rp', t.status) !== 'none');
   const of = (k: GroupKey) => live.filter((t) => groupOf('rp', t.status) === k);
-  const tiles: { key: GroupKey | 'send'; n: number; label: string; sub: string; tone: 'you' | 'grey' }[] = [
+  const tiles: { key: MpTile; n: number; label: string; sub: string; tone: 'you' | 'grey' }[] = [
     ...GROUPS.filter((g) => g.tab).map((g) => ({ key: g.key as GroupKey, n: of(g.key).length, label: g.label, sub: totalsText(sumBy(of(g.key))), tone: (of(g.key).length ? 'you' : 'grey') as 'you' | 'grey' })),
-    { key: 'send', n: toSend.length, label: 'Invoices to send', sub: totalsText(sumBy(toSend)), tone: toSend.length ? 'you' : 'grey' },
+    { key: 'send' as const, n: toSend.length, label: 'Invoices to send', sub: totalsText(sumBy(toSend)), tone: (toSend.length ? 'you' : 'grey') as 'you' | 'grey' },
   ];
+  return { mine, toSend, of, tiles };
+}
+
+/** Jovial, 2 Dec: the MP's Home shows its commission tiles (per currency); each opens Earnings on that tile. */
+export function MpEarningTiles({ mp, onPick, apps = [], students = [] }: { mp: string; onPick: (k: MpTile) => void; apps?: Application[]; students?: Student[] }) {
+  const { tiles } = useMpTiles(mp, apps, students);
+  return <Tiles label="Your commission" value="" onPick={(k) => onPick(k as MpTile)} items={tiles} />;
+}
+
+export function MpEarnings({ mp, me = '', apps = [], students = [], start = '' }: { mp: string; me?: string; apps?: Application[]; students?: Student[]; /** The tile to open on (from Home). */ start?: MpTile | '' }) {
+  const s = useComm();
+  const name = mpName(mp);
+  const { mine, toSend, of, tiles } = useMpTiles(mp, apps, students);
+  const [tile, setTile] = useState<MpTile | ''>(start);
+  const [upload, setUpload] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
   const shown = tile === 'send' ? toSend : tile ? of(tile) : mine;
   const rps = [...new Set(mine.map((t) => t.viaRpName ?? ''))].filter(Boolean).sort();
   return (

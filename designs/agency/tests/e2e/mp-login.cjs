@@ -39,8 +39,23 @@ const ctxFor = async (b, role, width) => {
     const inv = await p.getByRole('dialog').innerText();
     ok(/Your upGrad GSP login for South Asia Study Alliance/.test(inv) && /priya@sasalliance.in/.test(inv), 'the invite goes to the user, about this Master Partner');
     await p.getByRole('dialog').getByRole('button', { name: /Close|Cancel/ }).first().click();
+    // Jovial, 2 Dec: GSP deactivates and reactivates a Master Partner user; the only user who can sign in stays
+    await row.getByRole('button', { name: /^Deactivate/ }).click(); await p.waitForTimeout(300);
+    ok(/only user who can sign in/.test(await p.getByRole('alertdialog').innerText()), 'GSP: the last user who can sign in can’t be deactivated');
+    await p.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click(); await p.waitForTimeout(300);
+    await p.getByRole('button', { name: 'Add user' }).click();
+    await p.fill('#mpu-name', 'Arjun Patil'); await p.fill('#mpu-email', 'arjun@sasalliance.in');
+    await p.locator('#mpu-phone').locator('input').last().fill('98220 11111').catch(async () => p.fill('#mpu-phone', '98220 11111'));
+    await p.getByRole('button', { name: 'Add and send invite' }).click(); await p.waitForTimeout(500);
+    await row.getByRole('button', { name: /^Deactivate/ }).click(); await p.waitForTimeout(300);
+    await p.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click(); await p.waitForTimeout(400);
+    ok(/Deactivated/.test(await row.innerText()) && /Can’t sign in/.test(await row.innerText()), 'GSP deactivates a user: Deactivated, can’t sign in');
+    await row.getByRole('button', { name: /^Reactivate/ }).click(); await p.waitForTimeout(300);
+    await p.getByRole('alertdialog').getByRole('button', { name: 'Reactivate' }).click(); await p.waitForTimeout(400);
+    ok(/Invited/.test(await row.innerText()) && !/Deactivated/.test(await row.innerText()), 'GSP reactivates it, back to Invited');
     await p.getByRole('tab', { name: /^Logs/ }).click();
     ok(/Added user Priya Deshmukh/.test(await p.locator('main').innerText()), 'the Logs record it');
+    ok(/Deactivated user Priya Deshmukh/.test(await p.locator('main').innerText()) && /Reactivated user Priya Deshmukh/.test(await p.locator('main').innerText()), 'the Logs record deactivating and reactivating');
     ok(!errs.length, `RP Ops: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -75,6 +90,11 @@ const ctxFor = async (b, role, width) => {
     const nav = width > 900 ? (await p.locator('.shell__side nav').innerText()) : (await p.locator('.tabbar').innerText());
     ok(/Home/.test(nav) && /(Recruitment partners|RPs)/.test(nav) && /Earnings/.test(nav) && /Users/.test(nav) && /Profile/.test(nav) && !/Students|Applications|Find courses|Course search/.test(nav), `${width}px: the menu is Home, Recruitment partners, Earnings, Users, Profile`);
     ok(/Hello, Ramesh/.test(await p.locator('main').innerText()), `${width}px: signed in as the Master Partner’s user`);
+    // Jovial, 2 Dec: Home's commission tiles, from the Earnings code path; a tile opens Earnings on it
+    const homeTiles = await p.locator('main').innerText();
+    ok(/Your commission[\s\S]*Not yet ready[\s\S]*In progress[\s\S]*Paid[\s\S]*Invoices to send/.test(homeTiles), `${width}px: Home shows the commission tiles`);
+    await p.locator('main button', { hasText: /In progress/ }).first().click(); await p.waitForTimeout(500);
+    ok(/Earnings/.test(await p.locator('main h1').first().innerText()), `${width}px: a Home tile opens Earnings`);
     await p.locator(width > 900 ? '.shell__side nav button' : '.tabbar button', { hasText: width > 900 ? /^Recruitment partners$/ : /^RPs$/ }).first().click();
     await p.waitForTimeout(500);
     const rows = await p.locator('main tbody tr').allInnerTexts();
@@ -91,6 +111,12 @@ const ctxFor = async (b, role, width) => {
       await u.getByRole('button', { name: /View invite/ }).click();
       ok(/Ramesh KC at Himalaya Partner Network has added you/.test(await p.getByRole('dialog').innerText()), 'the invite says who added them');
       await p.getByRole('dialog').getByRole('button', { name: /Close|Cancel/ }).first().click();
+      // the Master Partner's own user can't deactivate itself, and deactivates another
+      const meRow = p.locator('main tbody tr', { hasText: 'ramesh@himalayapartners.com.np' });
+      ok((await meRow.getByRole('button', { name: /^Deactivate/ }).count()) === 0, 'an MP user can’t deactivate themself');
+      await u.getByRole('button', { name: /^Deactivate/ }).click(); await p.waitForTimeout(300);
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click(); await p.waitForTimeout(400);
+      ok(/Deactivated/.test(await u.innerText()), 'the Master Partner’s user deactivates another user');
     }
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(over <= 1, `${width}px: no sideways scroll (${over})`);
