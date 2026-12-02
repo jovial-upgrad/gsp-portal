@@ -14,7 +14,11 @@ import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './par
 import { compute, mpTermsOn, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, uniCurrency, useComm } from './store';
 import { HIGHER, groupOf, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
-import { termsWords } from './words';
+import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
+import { UpcomingNote } from './Versions';
+import { mpVersions } from './MpTerms';
+import { agreementOn } from './engine';
+import type { AgreementTerms } from './model';
 import { todayIso } from '../../institution/data/records';
 
 /** Where a notice applies: its destinations, universities and program levels, or every course. */
@@ -56,14 +60,26 @@ export function noticeFacts(n: Notice): ([string, React.ReactNode] | [string, Re
 export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?: string }) {
   const s = useComm();
   const rec = s.records.find((r) => r.rp === rp.id);
-  const ag = rec && s.agreements.find((a) => a.id === rec.agreement);
+  const today = todayIso();
+  // QA r3 (B3): the agreement and version in force today; a move or a version still to start is shown under it, with its day
+  const agNow = rec ? agreementOn(s, rp.id, today) : undefined;
+  const ag = agNow ?? (rec && s.agreements.find((a) => a.id === rec.agreement));
+  const moves = rec ? [...rec.moves, { agreement: rec.agreement, from: rec.from }].sort((x, y) => x.from.localeCompare(y.from)) : [];
+  const onSince = ag ? moves.filter((m) => m.agreement === ag.id && m.from <= today).pop()?.from ?? rec?.from : undefined;
+  const nextMove = moves.find((m) => m.from > today);
+  const agVs = ag ? versionsOf<AgreementTerms>(agBodyOf(ag), ag.earlier) : [];
+  const agV = versionNow(agVs, today) ?? agVs[0];
+  const A = agV?.body;
+  const agUp = versionsUpcoming(agVs, today).filter((x) => x !== agV);
   const region = ctxRps().find((r) => r.id === rp.id)?.region;
   const notices = s.notices.filter((n) => n.rps.includes(rp.id) || (!!region && (n.regions ?? []).includes(region)));
-  const today = todayIso();
   const active = notices.filter((n) => noticeStatus(n, today) === 'Active');
   const others = notices.filter((n) => !active.includes(n)).sort((a, b) => b.starts.localeCompare(a.starts));
   // Jovial, 2 Dec: its master partner's terms, when it has one
   const mpOn = mpTermsOn(s, ctxRps().find((r) => r.id === rp.id), today);
+  const mpVs = mpOn ? mpVersions(mpOn.rec) : [];
+  const mpV = versionNow(mpVs, today);
+  const mpUp = versionsUpcoming(mpVs, today);
   const mpSec = mpOn ? (
     <Section title="Master partner" id="crp-mp" action={<SetupButton tab="mps" open={mpOn.mp} />}>
       <Facts
@@ -71,12 +87,12 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
           ['Master partner', mpName(mpOn.mp)],
           ['How GSP pays', mpOn.T.model === 'All through the MP' ? `Commission is paid through ${mpName(mpOn.mp)}: ${rp.name} gets no lines from GSP` : `${mpName(mpOn.mp)} gets ${pct(mpOn.T.share)} ${mpOn.T.fromRp ? 'taken from' : 'on top of'} ${rp.name}’s share`],
           ['MP’s %', `${pct(mpOn.T.share)} of what GSP earns`],
-          ['From', dayText(mpOn.rec.from)],
+          ['From', <span key="f" className="num">{mpV?.from ? dayText(mpV.from) : 'The start'}{mpUp.map((x) => <UpcomingNote key={x.n} v={x} detail={`${x.body.model}, ${pct(x.body.share)}`} />)}</span>],
         ]}
       />
     </Section>
   ) : null;
-  if (!rec || !ag)
+  if (!rec || !ag || !A)
     return mpOn?.T.model === 'All through the MP' ? (
       mpSec
     ) : (
@@ -91,19 +107,20 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
         <Facts
           items={[
             ['Agreement', ag.name],
-            ['From', <span key="f" className="num">{dayText(rec.from)}</span>],
-            ...(ag.shareType === 'Flat'
-              ? ([['Share', `${pct(ag.share ?? 0)} of GSP’s commission`]] as [string, string][])
+            ['On it since', <span key="f" className="num">{onSince ? dayText(onSince) : '—'}{nextMove && <UpcomingNote v={{ n: 0, from: nextMove.from }} text={`Moves to ${s.agreements.find((a) => a.id === nextMove.agreement)?.name ?? 'another agreement'}`} />}</span>],
+            ...(agVs.length > 1 && agV ? ([['Version', <span key="v">{`Version ${agV.n} of ${agVs.length}${agV.from ? `, in force since ${dayText(agV.from)}` : ''}`}{agUp.map((x) => <UpcomingNote key={x.n} v={x} detail={x.body.shareType === 'Flat' ? `${pct(x.body.share ?? 0)} flat` : bandsText(x.body.bands)} />)}</span>]] as [string, React.ReactNode][]) : []),
+            ...(A.shareType === 'Flat'
+              ? ([['Share', `${pct(A.share ?? 0)} of GSP’s commission`]] as [string, string][])
               : ([
-                  ['Share', `By enrolments: ${bandsText(ag.bands)}`],
-                  ['Counted per', ag.countedPer],
+                  ['Share', `By enrolments: ${bandsText(A.bands)}`],
+                  ['Counted per', A.countedPer],
                 ] as [string, string][])),
-            ['Retrospective', ag.retro ? (ag.retroTop ? 'Yes, once the top band is reached' : 'Yes') : 'No'],
+            ['Retrospective', A.retro ? (A.retroTop ? 'Yes, once the top band is reached' : 'Yes') : 'No'],
             ...(rec.abn ? ([['GST', `Registered, ABN ${rec.abn}`]] as [string, string][]) : []),
             ...(rec.ownFlat != null ? ([['Own flat share', `${pct(rec.ownFlat)} of GSP’s commission, instead of the agreement’s`]] as [string, string][]) : []),
-            ['Pay within', `${ag.payDays} days of GSP receiving the accepted invoice`],
-            ['Can claim for', `${ag.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${ag.claimMonths == null ? ' (Settings)' : ''}`],
-            ['Agreement document', <DocLine key="d" file={ag.doc} label={ag.name} />, 'wide'],
+            ['Pay within', `${A.payDays} days of GSP receiving the accepted invoice`],
+            ['Can claim for', `${A.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${A.claimMonths == null ? ' (Settings)' : ''}`],
+            ['Agreement document', <DocLine key="d" file={A.doc ?? ag.doc} label={ag.name} />, 'wide'],
           ]}
         />
       </Section>
@@ -162,7 +179,12 @@ export function termsFacts(t: CommState['terms'][number], cur: string): ([string
 export function UniCommissionTab({ uni }: { uni: { id: string; name: string; country: keyof typeof CURRENCY } }) {
   const s = useComm();
   const t = s.terms.find((x) => x.uni === uni.id);
-  const cur = t?.currency || CURRENCY[uni.country];
+  // QA r3 (B3): the version in force today; one still to start is named under it
+  const today = todayIso();
+  const vs = t ? termsVersions(t) : [];
+  const tv = versionNow(vs, today) ?? vs[0];
+  const up = versionsUpcoming(vs, today).filter((x) => x !== tv);
+  const cur = tv?.body.currency || t?.currency || CURRENCY[uni.country];
   const group = s.groups.find((g) => g.members.includes(uni.id));
   if (!t)
     return (
@@ -186,7 +208,8 @@ export function UniCommissionTab({ uni }: { uni: { id: string; name: string; cou
         items={[
           ['Currency', cur],
           ['Status', <Pill key="st" tone="ok">Entered</Pill>],
-          ...termsFacts(t, cur),
+          ...(vs.length > 1 && tv ? ([['Version', <span key="v">{`Version ${tv.n} of ${vs.length}${tv.from ? `, in force since ${dayText(tv.from)}` : ''}`}{up.map((x) => <UpcomingNote key={x.n} v={x} text={changesText(x.n, tv.body, x.body, cur)} />)}</span>]] as [string, React.ReactNode][]) : []),
+          ...termsFacts({ ...t, ...tv.body }, cur),
           ['Institution partner terms', group ? `${group.name}${group.bands.length ? `: tier ${bandsText(group.bands)}` : ''}${group.bonus.length ? `; ${group.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('; ')}` : ''}` : 'None', 'wide'],
         ]}
       />
@@ -422,3 +445,9 @@ function shownToRp(item: Item): Item {
 }
 
 export { StatusPill };
+
+/** An agreement's terms as one version (no id, name, status or stamps). */
+const agBodyOf = (a: { id: string; name: string; status: unknown; created: unknown; updated: unknown; earlier: unknown } & AgreementTerms): AgreementTerms => {
+  const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
+  return body;
+};

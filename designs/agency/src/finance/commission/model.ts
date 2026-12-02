@@ -771,7 +771,8 @@ export const roundMoney = (n: number, cur = 'AUD') => {
 export const money = (n: number, cur: string) => `${n < 0 ? '−' : ''}${cur} ${Math.abs(n).toLocaleString('en-GB', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
 export const pct = (n: number) => `${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
 /** "75% to 80%, by enrolments", "75% flat". */
-export const bandsText = (b: Band[], unit = '%', cur = '') => b.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${x.amt != null ? money(x.amt, cur) : `${x.pct}${unit}`}`).join(', ');
+/** QA r3 (S12): a band paid as an amount says what it's per: once a student, in place of the rate. */
+export const bandsText = (b: Band[], unit = '%', cur = '') => b.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${x.amt != null ? `${money(x.amt, cur)} a student` : `${x.pct}${unit}`}`).join(', ');
 export const shareText = (t: Pick<AgreementTerms, 'shareType' | 'share' | 'bands'>) =>
   t.shareType === 'Flat' ? `${pct(t.share ?? 0)} flat` : t.bands.length ? `${pct(Math.min(...t.bands.map((b) => b.pct)))} to ${pct(Math.max(...t.bands.map((b) => b.pct)))}, by enrolments` : 'No bands yet';
 /** "Abertay University 10%, University of Leeds 8%; 5% elsewhere": a % of tuition notice's rates (Jovial, 30 Nov). */
@@ -793,7 +794,7 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
           ? tuitionText(n, nameOf)
           : n.benefit === 'Share plus amount per enrolment'
             ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment`
-            : `Share ${pct(n.share ?? 0)}`) + (n.combine && n.combine !== HIGHER && ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit) ? ` (${n.combine.toLowerCase()})` : '');
+            : `Share ${pct(n.share ?? 0)}`) + (n.combine && n.combine !== HIGHER && ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit) ? ` (${n.combine.charAt(0).toLowerCase()}${n.combine.slice(1)})` : '');
 /** "3 Nov 2026". */
 export const dayText = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T00:00`);

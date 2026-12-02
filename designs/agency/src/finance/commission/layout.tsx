@@ -8,6 +8,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
+import { dayText } from './model';
+import { todayIso } from '../../institution/data/records';
 
 export type SecState = 'done' | 'todo' | 'error' | 'none';
 export type SecInfo = { id: string; title: string; summary: string; state: SecState; optional?: boolean };
@@ -270,15 +272,15 @@ export function Group({ title, children }: { title: string; children: ReactNode 
 }
 
 /** "This edit makes version n": the date it applies from, and what stays as it was. */
-export function VersionLead({ n, since, children, onVersions }: { n: number; since: string | null; children: ReactNode; onVersions?: () => void }) {
+export function VersionLead({ n, since, children, onVersions, replaces }: { n: number; since: string | null; children: ReactNode; onVersions?: () => void; /** Saving replaces version n (it starts the same day, today or later). */ replaces?: boolean }) {
   return (
-    <div className="ced__ver" role="group" aria-label="New version">
+    <div className={`ced__ver${replaces ? ' is-replace' : ''}`} role="group" aria-label={replaces ? 'Replace a version' : 'New version'}>
       <span className="ced__vbadge" aria-hidden="true">
         v{n}
       </span>
       <div className="ced__vtext">
         <p className="ced__vtitle">
-          Saving makes version {n}
+          {replaces ? `Saving replaces version ${n}` : `Saving makes version ${n}`}
           {onVersions && (
             <button type="button" className="btn btn--link ced__vlink" onClick={onVersions}>
               See versions
@@ -288,6 +290,43 @@ export function VersionLead({ n, since, children, onVersions }: { n: number; sin
         <p className="ced__vsub">{since}</p>
       </div>
       <div className="ced__vfield">{children}</div>
+    </div>
+  );
+}
+
+/** The version lead's line (QA r3, B2): the version now, and what saving does to it. `who`: Intakes, or Students. */
+export const sinceText = (count: number, start: string | null, replaces: boolean, who: string) =>
+  replaces
+    ? `Version ${count} ${start && start <= todayIso() ? 'starts today' : `starts ${start ? dayText(start) : 'from the start'}`}, so saving for that day replaces it. ${who} before it keep version ${count - 1}.`
+    : `Version ${count} applies ${start ? `from ${dayText(start)}` : 'from the start'}. ${who} before your date keep it; lines already invoiced never change.`;
+
+/** What saving a version does (QA r3, B2): a new version, one replaced on its own day, or one withdrawn. */
+export type SaveKind = 'new' | 'replaced' | 'withdrawn';
+/** The version editors' one confirm (QA r3, S10): its title and button, by what saving does. */
+export const versionAskTitle = (kind: SaveKind, n: number, from: string) =>
+  kind === 'withdrawn' ? `Withdraw version ${n}?` : kind === 'replaced' ? `Replace version ${n} from ${dayText(from)}?` : `Save version ${n} from ${dayText(from)}?`;
+export const versionAskOk = (kind: SaveKind) => (kind === 'withdrawn' ? 'Withdraw' : kind === 'replaced' ? 'Replace' : 'Save');
+/** The confirm's body: what changes (was and now), then what it does. */
+export function VersionConfirm({ kind, n, changes, effect }: { kind: SaveKind; n: number; changes: { label: string; was: string; now: string }[]; effect: ReactNode }) {
+  return (
+    <div className="ced__confirm">
+      {kind === 'withdrawn' ? (
+        <p>{`These are version ${n - 1}’s terms, so version ${n} is withdrawn and version ${n - 1} runs on. Nothing else changes.`}</p>
+      ) : (
+        <>
+          <p className="ced__cl">What changes</p>
+          <ul>
+            {changes.map((c) => (
+              <li key={c.label}>
+                <strong>{c.label}:</strong> {c.now}
+                <span className="ced__was">{` (was ${c.was})`}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="ced__cl">What it does to the lines</p>
+      {effect}
     </div>
   );
 }

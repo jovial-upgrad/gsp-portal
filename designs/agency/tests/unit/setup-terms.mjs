@@ -124,8 +124,93 @@ try {
   const mpv = words.versionsOf({ x: 2 }, [{ x: 1, from: '2026-03-01', until: '2026-06-01' }], '2026-06-01');
   ok('Versions: an MP’s versions keep their own From', mpv[0].from === '2026-03-01' && mpv[1].from === '2026-06-01');
 
+  /* ---------- QA r3: one version rule (B1, B2, B3, #13, S10–S12) ---------- */
+  const recs = await vite.ssrLoadModule('/src/institution/data/records.ts');
+  const today = recs.todayIso();
+  const plus = (n) => pricing.plusDays(today, n);
+  // B2: the day a new version starts
+  const nvToday = words.nextVersion({ latest: today, count: 2, today, backdate: true });
+  ok('B2: a version saved today can be replaced today: the default day is valid', nvToday.initial === today && nvToday.error(today) === null && nvToday.replaces(today) && nvToday.number(today) === 2);
+  ok('B2: and its hint says so', /Replaces version 2/.test(nvToday.hint(today)));
+  const nvPast = words.nextVersion({ latest: plus(-30), count: 2, today, backdate: true });
+  ok('B2: a version that has run can’t be replaced: its own day is refused, the day after is fine', !!nvPast.error(plus(-30)) && nvPast.error(plus(-29)) === null && !nvPast.replaces(plus(-30)) && nvPast.initial === today && nvPast.error(nvPast.initial) === null);
+  const nvFuture = words.nextVersion({ latest: plus(1), count: 3, today, backdate: true });
+  ok('B2: with a version from tomorrow, the default is tomorrow (it replaces it); today is refused, with the reason', nvFuture.initial === plus(1) && nvFuture.error(nvFuture.initial) === null && nvFuture.replaces(plus(1)) && /starts on/.test(nvFuture.error(today) ?? ''));
+  const nvMp = words.nextVersion({ latest: plus(-60), count: 1, today, backdate: false });
+  ok('B2: MP terms: today is the default and valid; yesterday is refused as back-dating', nvMp.initial === today && nvMp.error(today) === null && /back-dated/.test(nvMp.error(plus(-1)) ?? ''));
+  for (const nv of [nvToday, nvPast, nvFuture, nvMp]) ok(`B2: the default day passes its own check (latest ${nv.earliest || 'none'})`, nv.error(nv.initial) === null);
+
+  // B3: in force today, never a version that starts later
+  const three = words.versionsOf({ v: 3 }, [{ v: 1, until: plus(-10) }, { v: 2, until: plus(1) }]);
+  ok('B3: the version in force today is the one that started on or before today', words.versionNow(three, today)?.body.v === 2);
+  ok('B3: a version from tomorrow is upcoming, not in force', words.versionState(three[2], today) === 'upcoming' && words.versionsUpcoming(three, today).map((v) => v.body.v).join() === '3');
+  ok('B3: a version that has stopped is past', words.versionState(three[0], today) === 'past');
+  ok('B3: a version that starts today is in force today', words.versionState({ from: today, until: null }, today) === 'now');
+  const mpFirst = words.versionsOf({ s: 2 }, [{ s: 1, from: plus(-100), until: plus(1) }], plus(1));
+  ok('B3: an MP’s terms today are the version in force, with its own From', words.versionNow(mpFirst, today)?.body.s === 1 && words.versionNow(mpFirst, today)?.from === plus(-100));
+
+  // B1 and B2 through the store: a same-day version is replaced, and going back to the one before withdraws it
+  const getState = () => { let x; store.setComm((s) => ((x = s), s)); return x; };
+  const uniT = getState().terms.find((t) => !t.invoiceOn && t.earlier.length === 0) ?? getState().terms[0];
+  const { created: _c1, updated: _u1, earlier: _e1, ...v1 } = uniT;
+  store.saveTerms({ ...v1, invoiceOn: 'Census date', invoiceWeeks: 2, payDays: v1.payDays + 1 }, 'Test', today);
+  let now = getState().terms.find((t) => t.uni === uniT.uni);
+  ok('B1: saving from today makes version 2, version 1 kept until today', now.earlier.length === uniT.earlier.length + 1 && now.invoiceOn === 'Census date' && now.earlier.at(-1).until === today);
+  store.saveTerms({ ...v1, invoiceOn: 'Census date', invoiceWeeks: 2, payDays: v1.payDays + 2 }, 'Test', today);
+  now = getState().terms.find((t) => t.uni === uniT.uni);
+  ok('B2: saving again for today replaces version 2 (no version that runs no days)', now.earlier.length === uniT.earlier.length + 1 && now.payDays === v1.payDays + 2);
+  const restored = now.earlier.at(-1);
+  const { until: _un, saved: _sv, ...restoredBody } = restored;
+  store.saveTerms({ ...restoredBody, uni: uniT.uni }, 'Test', today);
+  now = getState().terms.find((t) => t.uni === uniT.uni);
+  ok('B1: restoring version 1 for today withdraws version 2: version 1 runs on, every field as it was', now.earlier.length === uniT.earlier.length && words.sameBody(restoredBody, (({ uni, created, updated, earlier, ...b }) => b)(now)) && (now.invoiceOn ?? null) === (uniT.invoiceOn ?? null) && now.payDays === uniT.payDays);
+  ok('B1: Invoice on is part of what a version restores', words.diffWords(words.termsWords(uniT, 'AUD'), words.termsWords(now, 'AUD')).length === 0);
+  ok('B2: the log says which version was withdrawn', getState().logs.some((l) => /withdrawn/.test(l.text) && l.uni === uniT.uni));
+
+  // B1: an agreement's earlier version keeps every field (Retrospective at the top band, the academic year's month)
+  const ag0 = getState().agreements[0];
+  store.saveAgreement({ ...ag0, retroTop: true, yearStart: 7 }, 'Test', today);
+  store.saveAgreement({ ...getState().agreements.find((a) => a.id === ag0.id), retroTop: false, payDays: ag0.payDays + 3 }, 'Test', plus(2));
+  const agNow = getState().agreements.find((a) => a.id === ag0.id);
+  const kept = agNow.earlier.at(-1);
+  ok('B1: an agreement’s earlier version keeps every field an edit can change', kept.retroTop === true && kept.yearStart === 7 && kept.until === plus(2), JSON.stringify(kept).slice(0, 160));
+  // MP terms: same-day replace
+  const mp0 = getState().mpTerms?.[0];
+  if (mp0) {
+    const { id: _mi, created: _mc, updated: _mu, earlier: _me, ...mpBody } = mp0;
+    store.saveMpTerms({ ...mpBody, share: mp0.share + 1, from: today }, 'Test');
+    store.saveMpTerms({ ...mpBody, share: mp0.share + 2, from: today }, 'Test');
+    const m1 = getState().mpTerms.find((x) => x.mp === mp0.mp);
+    ok('B2: MP terms saved twice for today: the second replaces the first', m1.earlier.length === mp0.earlier.length + 1 && m1.share === mp0.share + 2 && m1.from === today);
+    store.saveMpTerms({ ...mpBody, from: today }, 'Test');
+    const m2 = getState().mpTerms.find((x) => x.mp === mp0.mp);
+    ok('B2: and back to the version before withdraws it, with that version’s own From', m2.earlier.length === mp0.earlier.length && m2.share === mp0.share && m2.from === mp0.from);
+  }
+
+  // #13: the RP terms the engine used for an enrolment, only the notices that cover it
+  const withUsed = res.apps.filter((a) => a.rpUsed);
+  ok('#13: every application carries the RP terms the engine used', withUsed.length === res.apps.length && withUsed.length > 0);
+  const uniById = new Map(ctx.unis.map((u) => [u.id, u]));
+  const wrongDest = withUsed.flatMap((a) => a.rpUsed.notices.map((id) => base.notices.find((n) => n.id === id)).filter((n) => n && n.dests.length && !n.dests.includes(uniById.get(a.uni)?.country)).map((n) => `${a.app}: ${n.name}`));
+  ok('#13: no notice is listed for a student outside its destinations', wrongDest.length === 0, wrongDest.slice(0, 3).join('; '));
+  ok('#13: no notice that isn’t issued is listed', withUsed.every((a) => a.rpUsed.notices.every((id) => base.notices.find((n) => n.id === id)?.issued)));
+  ok('#13: the agreement’s start is on or before the intake start the engine went by', withUsed.every((a) => !a.rpUsed.agreementFrom || a.rpUsed.agreementFrom <= a.rpUsed.day));
+  const usedNotice = res.txs.filter((t) => t.notice && t.side === 'rp');
+  ok('#13: a notice used on a line is one that covers its enrolment', usedNotice.every((t) => { const a = res.byApp.get(t.app); return !a?.rpUsed || a.rpUsed.notices.includes(t.notice) || a.rpUsed.mpNotices.includes(t.notice); }), usedNotice.slice(0, 2).map((t) => t.id).join());
+
+  // S10–S12, P3: one wording
+  ok('S10: IP Versions use the IP editor’s names', words.groupWords({ members: [], bands: [], countedPer: 'Calendar year', tierRetro: false, tierPerCountry: false, tierLevels: [], bandBonuses: [], bonus: [], notes: '' }, 'AUD', (x) => x).map(([k]) => k).join('|').includes('IP tier|Band bonuses|IP bonus schemes'));
+  ok('S11: the confirm and the Working call an exception an Exception', /^Exception 1:/.test(pricing.rowLabel({ regions: ['India'], pct: 20, amt: null, src: 'row', idx: 1 }, 'AUD')));
+  const ed = await vite.ssrLoadModule('/src/finance/commission/editors.tsx');
+  const grp = Object.keys(S.regionGroups).find((k) => S.regionGroups[k].length > 1);
+  ok('S11: a region and its own countries aren’t kept together', !grp || ed.pruneRegions([grp, S.regionGroups[grp][0], 'Atlantis'], S.regionGroups).join() === `${grp},Atlantis`);
+  const oFrom = ed.condOpts(null, model.COMM_LEVELS, S.regionGroups, today, today);
+  ok('S11: an edited version doesn’t offer intakes before its day', oFrom.intakes.every((x) => x.value >= today.slice(0, 7)) && ed.condOpts(null, model.COMM_LEVELS, S.regionGroups, today).intakes.some((x) => x.value < today.slice(0, 7)));
+  ok('S12: a band paid as an amount says it’s per student', /AUD 2,500 a student/.test(model.bandsText([{ from: 11, to: null, pct: 0, amt: 2500 }], '%', 'AUD')));
+  ok('P3: chargeable for 1 year, not 1 years', words.chargeText({ unit: 'Years', n: 1 }, 'AUD') === '1 year' && words.chargeText({ unit: 'Semesters', n: 3 }, 'AUD') === '3 semesters');
+
   /* ---------- nothing hard-coded in the new screens ---------- */
-  const files = ['TermsEditor.tsx', 'layout.tsx', 'Versions.tsx', 'words.ts'].map((f) => [f, readFileSync(`${root}/src/finance/commission/${f}`, 'utf8')]);
+  const files = ['TermsEditor.tsx', 'layout.tsx', 'Versions.tsx', 'words.ts', 'MpTerms.tsx'].map((f) => [f, readFileSync(`${root}/src/finance/commission/${f}`, 'utf8')]);
   for (const [f, src] of files) {
     const lists = src.match(/\[\s*'[^']+'\s*,\s*'[^']+'[^\]]*\]/g) ?? [];
     ok(`${f}: no fixed list of options`, !/<option[^>]*>[A-Z][^<{]/.test(src) && lists.length === 0, lists.slice(0, 2).join(' '));

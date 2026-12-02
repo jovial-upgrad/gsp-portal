@@ -198,6 +198,11 @@ export type AppLines = {
   exceptions: Exc[];
   /** This application's terms in a few fields, for the top of its Commission tab (Deepesh, 10 Nov). */
   summary: AppSummary;
+  /**
+   * QA r3 (#13): the RP terms the engine used for this enrolment: the day it went by (the intake start), the agreement
+   * on that day and since when the RP was on it, and the notices that cover it (the RP's, and its master partner's).
+   */
+  rpUsed?: { day: string; agreement?: string; agreementFrom?: string; notices: string[]; mpNotices: string[] };
 };
 /**
  * The terms behind an application's lines, as the engine used them: the fee, how the university pays, its rate on the
@@ -818,7 +823,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const rt = pickRate(T, p.who, q.k, S);
         const row = rt.best;
         const steps: Step[] = [...head, step('Period', `${q.label}: ${q.chargeWhy}. Due on ${q.dateWhy}.`)];
-        steps.push(step('Rate', row ? `Uses ${rowLabel(row, cur)}${row.src === 'row' ? (rt.tie ? ' (rows match equally: the highest rate wins)' : ' (the most specific row that matches)') : ''}.${rt.no.length ? ` Not matching: ${rt.no.map((n) => `${rowLabel(n.x, cur)} (${n.why.join('; ')})`).join(' | ')}.` : ''}` : 'No rate matches this student: the line can’t be priced until a rate is added.'));
+        steps.push(step('Rate', row ? `Uses ${rowLabel(row, cur)}${row.src === 'row' ? (rt.tie ? ' (exceptions match equally: the highest rate wins)' : ' (the most specific exception that matches)') : ''}.${rt.no.length ? ` Not matching: ${rt.no.map((n) => `${rowLabel(n.x, cur)} (${n.why.join('; ')})`).join(' | ')}.` : ''}` : 'No rate matches this student: the line can’t be priced until a rate is added.'));
         if (!row) continue;
         let rate = row.pct;
         let fixed = row.amt;
@@ -846,7 +851,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
             rate = b.pct;
             fixed = null;
           }
-          steps.push(step('Rate row tiers', `The rate row has its own tiers, counted per ${windowWords(T.countedPer ?? 'Calendar year', T.yearStart ?? 1)}${T.tierPerCountry ? ' and per student nationality' : ''}: ${T.tierRetro ? `${pool.length} student${pool.length === 1 ? '' : 's'} in it, retrospective` : `this student is number ${rank}`}, so band ${bi + 1}, ${bandValue(b, cur)}.`));
+          steps.push(step('Rate row tiers', `The exception has its own tiers, counted per ${windowWords(T.countedPer ?? 'Calendar year', T.yearStart ?? 1)}${T.tierPerCountry ? ' and per student nationality' : ''}: ${T.tierRetro ? `${pool.length} student${pool.length === 1 ? '' : 's'} in it, retrospective` : `this student is number ${rank}`}, so band ${bi + 1}, ${bandValue(b, cur)}.`));
         }
         // a fixed amount without a study period is paid once, with the first period
         if (fixed != null && !row.period && q.k > 1) continue;
@@ -854,7 +859,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         // Jovial, 2 Dec (A4): a university tier band can pay a fixed amount per student, in place of the rate
         if (fixed == null && tier && !rowBand && tier.amt != null) {
           if (q.k > 1) continue;
-          steps.push(...tierSteps, step('Rate after tier', `Band ${tier.bi + 1} pays ${money(tier.amt, cur)} a student, in place of the ${row.src === 'level' ? 'rate by level' : 'rate row'}.`));
+          steps.push(...tierSteps, step('Rate after tier', `Band ${tier.bi + 1} pays ${money(tier.amt, cur)} a student, in place of the ${row.src === 'level' ? 'rate by level' : 'exception'}.`));
           fixed = tier.amt;
           rate = null;
         }
@@ -862,11 +867,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           steps.push(...tierSteps);
           if (row.pct != null && tier.pct > row.pct) {
             tierTp = tier.pct;
-            steps.push(step('Rate after tier', `Band ${tier.bi + 1} (${pct(tier.pct)}) is above the ${row.src === 'level' ? 'rate by level' : 'rate row'} (${pct(row.pct)}). This line stays at ${pct(row.pct)}; the difference is its own Tier bonus line.`));
+            steps.push(step('Rate after tier', `Band ${tier.bi + 1} (${pct(tier.pct)}) is above the ${row.src === 'level' ? 'rate by level' : 'exception'} (${pct(row.pct)}). This line stays at ${pct(row.pct)}; the difference is its own Tier bonus line.`));
           } else if (row.src === 'level') {
             rate = tier.pct;
             steps.push(step('Rate after tier', `The tier band replaces the rate by level: ${pct(tier.pct)}.`));
-          } else steps.push(step('Rate after tier', `The rate row (${pct(row.pct ?? 0)}) is not below the band (${pct(tier.pct)}), so it stays.`));
+          } else steps.push(step('Rate after tier', `The exception (${pct(row.pct ?? 0)}) is not below the band (${pct(tier.pct)}), so it stays.`));
         }
         const extraPromos: typeof promoStates = [];
         if (fixed == null && rate != null && promoStates.length) {
@@ -891,7 +896,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const amount = fixed != null ? fixed : ((baseFee * (rate ?? 0)) / 100);
         if (q.k === 1) {
           summary.uniRate = fixed != null ? `${money(fixed, cur)} fixed` : `${pct(rate ?? 0)} of the ${T.feeBasis === 'Tuition before scholarship' ? 'gross' : 'net'} tuition fee${tierUp > 0 ? `, plus a ${pct(tierUp)} tier bonus` : ''}`;
-          summary.uniRateWhy = [row.src === 'level' ? 'rate by level' : 'rate row', ...(rate !== row.pct && fixed == null ? ['after promotions and tier'] : []), ...(tierUp > 0 && tier ? [`${tier.spec.name} band ${tier.bi + 1}`] : [])].join(', ');
+          summary.uniRateWhy = [row.src === 'level' ? 'rate by level' : 'exception', ...(rate !== row.pct && fixed == null ? ['after promotions and tier'] : []), ...(tierUp > 0 && tier ? [`${tier.spec.name} band ${tier.bi + 1}`] : [])].join(', ');
         }
         steps.push(step('Amount', fixed != null ? `Fixed ${money(fixed, cur)}${row.period ? ` for study period ${row.period}` : ', once per student, with the first period'}.` : `${q.feeWhy}${q.frac < 1 ? `, × ${Math.round(q.frac * 1000) / 10}% chargeable` : ''} = ${money(baseFee, cur)}. ${money(baseFee, cur)} × ${pct(rate ?? 0)} = ${money(round2(amount, cur), cur)}${q.estimateFee ? ' (an estimate: no fee for this year on the application yet)' : ''}.`));
         // Jovial, 2 Dec (A7): the day GSP can invoice it, when the terms say Invoice on
@@ -1070,6 +1075,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const rec = state.records.find((x) => x.rp === e.rp);
     const rpView = rec?.view ?? state.settings.rpView;
     const ag = agreementOn(state, e.rp, startOf(e));
+    const onAg = rec && ag ? [...rec.moves, { agreement: rec.agreement, from: rec.from }].filter((m) => m.agreement === ag.id && m.from <= startOf(e)).sort((x, y) => x.from.localeCompare(y.from)).pop() : undefined;
+    const rpUsed: NonNullable<AppLines['rpUsed']> = { day: startOf(e), agreement: ag?.id, agreementFrom: onAg?.from, notices: [], mpNotices: [] };
     const rpDone = new Set<string>();
     let rpHold: string | undefined = rp?.status === 'Suspended' ? `${rp.name} is suspended: its commission is held until it’s reactivated (D23).` : undefined;
     if (viaMp) rpNote = `Commission is paid through ${mpNameOf(mpOn!.mp)}.`;
@@ -1081,6 +1088,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     } else {
       const A: AgreementTerms = termsAt<AgreementTerms>(ag, startOf(e));
       const covering = state.notices.filter((nt) => noticeCovers(nt, e, u, c.level, rp, S.regionGroups));
+      rpUsed.notices = covering.map((nt) => nt.id);
       const shareN = covering
         .filter((nt) => nt.benefit === 'Share' || nt.benefit === 'Tiered share' || nt.benefit === 'Share plus amount per enrolment')
         // a notice listing the RP beats a region-wide one; then the higher share
@@ -1226,6 +1234,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const mpName = mpNameOf(mpId);
       const underMp = (x: Enrolment) => rpOf.get(x.rp)?.mp === mpId;
       const mpCovering = state.notices.filter((nt) => noticeCoversMp(nt, e, u, c.level, mpId));
+      rpUsed.mpNotices = mpCovering.map((nt) => nt.id);
       const isShareN = (nt: Notice) => nt.benefit === 'Share' || nt.benefit === 'Tiered share' || nt.benefit === 'Share plus amount per enrolment';
       const ntM = mpCovering.filter(isShareN).sort((x, y) => (y.share ?? y.bands[0]?.pct ?? 0) - (x.share ?? x.bands[0]?.pct ?? 0))[0];
       let msh = M.share;
@@ -1420,6 +1429,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       progress,
       exceptions: exc,
       summary,
+      rpUsed,
     });
   }
   const byId = new Map(out.map((t) => [t.id, t]));

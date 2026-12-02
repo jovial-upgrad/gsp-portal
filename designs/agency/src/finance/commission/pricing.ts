@@ -114,8 +114,8 @@ export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Ro
 }
 export function rowLabel(x: Row, cur: string) {
   const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'regions' ? `students from ${rowRegions(x).join(', ')}` : k === 'intakes' ? `intakes ${x.intakes!.map(monthName).join(', ')}` : k === 'campus' ? `${x.campus} campus` : String(x[k])));
-  const tiers = x.bands?.length ? `, tiers ${x.bands.map((b) => `${b.from}${b.to == null ? '+' : `–${b.to}`}: ${b.amt != null ? money(b.amt, cur) : pct(b.pct)}`).join(', ')}` : '';
-  return `${x.src === 'level' ? 'Rates by level' : `Rate row ${x.idx}`}: ${keys.join(' · ') || 'any course'} → ${x.amt != null ? `${money(x.amt, cur)} fixed` : pct(x.pct ?? 0)}${tiers}`;
+  const tiers = x.bands?.length ? `, tiers ${x.bands.map((b) => `${b.from}${b.to == null ? '+' : `–${b.to}`}: ${bandValue(b, cur)}`).join(', ')}` : '';
+  return `${x.src === 'level' ? 'Rates by level' : `Exception ${x.idx}`}: ${keys.join(' · ') || 'any course'} → ${x.amt != null ? `${money(x.amt, cur)} fixed` : pct(x.pct ?? 0)}${tiers}`;
 }
 function rowTest(x: Row, w: Who, k: number, S: Pick<Settings, 'regionGroups'>) {
   const why: string[] = [];

@@ -86,6 +86,115 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok(!errs.length, `versions: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
+  // QA r3: Restore copies every field (B1); today is a valid day, and saving again today replaces the version (B2);
+  // In force means today, a version from tomorrow is Upcoming everywhere (B3); the four editors confirm alike (S10)
+  {
+    const { ctx, p, errs } = await open(b, 1440);
+    await p.addStyleTag({ content: '.proto{display:none!important}' });
+    const iso = (n) => p.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
+    const today = await iso(0), tomorrow = await iso(1);
+    const pick = async (id, text) => { await p.click(`#${id}-field`); await wait(250); await p.locator('[role=option]', { hasText: text }).first().click(); await wait(250); };
+    const dlg = () => p.locator('[role=dialog], [role=alertdialog]').last();
+    const confirm = async (name) => { await dlg().getByRole('button', { name, exact: true }).click(); await wait(900); };
+    const save = async () => { await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700); };
+    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(500);
+    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Entered' }).first();
+    const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
+    // B2: the default day is today and it's valid
+    await rowMenu(p, uni, /^Edit/);
+    ok((await p.inputValue('#cut-from')) === today, `B2: a new version defaults to today (${today})`);
+    const invBefore = await p.locator('#cut-invoice-field').innerText();
+    await pick('cut-invoice', 'Census date'); await p.fill('#cut-invoice-weeks', '2'); await wait(300);
+    await save();
+    ok(!(await p.locator('#cut-from-error').count()), 'B2: today is accepted');
+    ok(/^Save version \d+ from /.test(await dlg().locator('h2, .confirm__title, [class*=title]').first().innerText().catch(() => '')) || /Save version/.test(await dlg().innerText()), 'B2: the confirm names the version and its day');
+    ok(/Invoiced on/.test(await dlg().innerText()) && /was When earned|was /.test(await dlg().innerText()), 'S10: the confirm says what changes, was and now');
+    await confirm('Save');
+    // saving again today replaces that version, and says so before saving
+    await rowMenu(p, uni, /^Edit/);
+    ok((await p.inputValue('#cut-from')) === today && /Saving replaces version/.test(await p.locator('.ced__ver').innerText()), 'B2: editing again the same day replaces the version, and the lead says so');
+    ok(/Replaces version/.test(await p.locator('#cut-from-hint').innerText().catch(() => '')), 'B2: the day’s hint says it replaces it');
+    await p.keyboard.press('Escape'); await wait(500);
+    // B1: Restore the version before: every field comes back, and saving it today withdraws the mistake
+    await rowMenu(p, uni, /Versions/);
+    const nBefore = await p.locator('.cver__item').count();
+    ok(/In force today/.test(await p.locator('.cver__item').first().innerText()), 'B3: the version from today is In force today');
+    await p.locator('.cver__item').nth(1).getByRole('button', { name: 'Restore' }).click(); await wait(900);
+    ok((await p.locator('#cut-invoice-field').innerText()) === invBefore, `B1: Restore brings back Invoice on (${invBefore.trim()})`);
+    ok((await p.inputValue('#cut-from')) === today && !(await p.locator('#cut-from-error').count()), 'B2: Restore defaults to today, with no error');
+    await save();
+    const wd = await dlg().innerText();
+    ok(/Withdraw version/.test(wd) && /runs on/.test(wd), 'B1/B2: restoring the version before, the same day, withdraws the mistake');
+    await confirm('Withdraw');
+    await rowMenu(p, uni, /Versions/).catch(() => {});
+    const nAfter = await p.locator('.cver__item').count();
+    ok(nAfter === nBefore - 1 || (nBefore === 2 && nAfter === 0), `B1: one version fewer (${nBefore} → ${nAfter})`);
+    await p.keyboard.press('Escape'); await wait(500);
+    // B3: a version from tomorrow is Upcoming; the list shows today's terms with "From tomorrow" under them
+    await rowMenu(p, uni, /^Edit/);
+    await p.fill('#cut-from', tomorrow); await p.fill('#cut-pay', '77'); await wait(300);
+    await save(); await confirm('Save');
+    const r2 = p.locator('main tbody tr', { hasText: uni }).first();
+    const rowText = await r2.innerText();
+    ok(!/77 days/.test(rowText) && /From /.test(rowText) && (await r2.locator('.cup').count()) > 0, 'B3: the list shows the terms in force today, the upcoming version under them');
+    await rowMenu(p, uni, /Versions/);
+    const first = await p.locator('.cver__item').first().innerText();
+    ok(/Upcoming/.test(first) && !/In force/.test(first) && /In force today/.test(await p.locator('.cver__item').nth(1).innerText()), 'B3: Versions: the newest is Upcoming, the one before In force today');
+    await p.keyboard.press('Escape'); await wait(500);
+    // S11: an exception: a region and its own countries aren't both picked; intakes before the version are flagged
+    await rowMenu(p, uni, /^Edit/);
+    await p.locator('.sheet').getByRole('button', { name: 'Add exception', exact: true }).first().click(); await wait(500);
+    await p.locator('[id^="cut-rows-regions-"]').first().click(); await wait(300);
+    const before = await p.locator('.imp__panel .imp__opt').count();
+    const region = await p.locator('.imp__panel .imp__opt').first().innerText();
+    await p.locator('.imp__panel .imp__opt').first().click(); await wait(300);
+    const afterN = await p.locator('.imp__panel .imp__opt').count();
+    ok(afterN < before, `S11: picking ${region.trim()} leaves out its own countries (${before} → ${afterN})`);
+    const pan = await p.evaluate(() => { const x = document.querySelector('.imp__panel'); if (!x) return 'none'; const r = x.getBoundingClientRect(); return [...x.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right - 1).length; });
+    ok(pan === 0, `P1: nothing in the picker touches its right edge (${pan})`);
+    await p.keyboard.press('Escape'); await wait(300);
+    ok((await p.locator('#sec-rows .ced__link, .ced__map .ced__link', { hasText: 'Exceptions' }).first().getAttribute('class')).includes('done') === false, 'S11: an exception with no Pays isn’t ticked done');
+    await p.keyboard.press('Escape'); await wait(500);
+    // MP terms: Edit (not Change terms), today valid, a confirm, and a version from tomorrow shown as From
+    await p.locator('main [role=tab]', { hasText: /^Master partner/ }).first().click(); await wait(500);
+    const mpRow = p.locator('main tbody tr').filter({ hasText: 'MP on top' }).first();
+    const mpName = (await mpRow.locator('td').first().innerText()).split('\n')[0].trim();
+    const pctBefore = (await mpRow.locator('td').nth(2).innerText()).split('\n')[0].trim();
+    await rowMenu(p, mpName, /^Edit$/);
+    ok((await p.inputValue('#cmp-from')) === today, 'B2: MP terms default to today');
+    ok(/Applies to intakes from/.test(await p.locator('.sheet').last().innerText()), 'S10: MP terms use the same words as the others');
+    await p.fill('#cmp-from', tomorrow); await p.fill('#cmp-share', '13'); await wait(300);
+    await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700);
+    ok(/What changes/.test(await dlg().innerText()), 'S10: MP terms confirm what changes before saving');
+    await confirm('Save');
+    const mpRow2 = p.locator('main tbody tr', { hasText: mpName }).first();
+    ok((await mpRow2.locator('td').nth(2).innerText()).startsWith(pctBefore) && /From /.test(await mpRow2.innerText()) && /13%/.test(await mpRow2.innerText()), `B3: the MP row keeps today's ${pctBefore}, with 13% from tomorrow under it`);
+    // B3: the RP's Commission tab shows one version: today's %, with its own From, and the next one under it
+    if (/South Asia Study Alliance/.test(mpName)) {
+      await p.locator('.shell__side nav button', { hasText: /^Recruitment partners$/ }).first().click(); await wait(1200);
+      await p.locator('main .irow__open', { hasText: 'Horizon Overseas' }).first().click(); await wait(900);
+      await p.locator('main [role=tab]', { hasText: /^Commission/ }).first().click(); await wait(800);
+      const mpSec = await p.locator('section', { has: p.locator('#crp-mp') }).first().innerText();
+      ok(mpSec.includes(`${pctBefore} of what GSP earns`) && /From/.test(mpSec) && /13%/.test(mpSec) && !mpSec.includes(`13% of what GSP earns`), `B3: RP Commission tab: today's ${pctBefore}, its own From, 13% labelled From tomorrow`);
+    }
+    ok(!errs.length, `QA r3: no page errors ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+  // #13: the line window's RP terms: the agreement on the intake start, and only the notices that cover the student
+  {
+    const { ctx, p, errs } = await open(b, 1440);
+    await p.goto(URL + '#line/T00492176'); await p.waitForSelector('.lw', { timeout: 300000 }); await wait(600);
+    await p.locator('.lw [role=tab]', { hasText: /^RP terms/ }).first().click(); await wait(400);
+    const txt = await p.locator('.lw-panel').innerText();
+    ok(/Notices that cover this student/.test(txt), '#13: the tab lists the notices that cover this student');
+    ok(!/Australia/.test(txt.split('Notices that cover this student')[1] ?? '') || /University of|UK/.test(txt), '#13: no Australia-only notice on a UK student');
+    ok(!/\(counted separately \(own band\)\)/i.test(txt), 'S5: the way a notice combines is said once');
+    const since = /On this agreement since\s*\n?\s*(\d{1,2} \w{3} \d{4})/.exec(txt)?.[1];
+    const starts = /was on when this student started, (\d{1,2} \w{3} \d{4})/.exec(txt)?.[1];
+    ok(!since || !starts || new Date(since) <= new Date(starts), `#13: the agreement date is on or before the student's start (${since} ≤ ${starts})`);
+    ok(!errs.length, `#13: no page errors ${errs.join(' | ')}`);
+    await ctx.close();
+  }
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

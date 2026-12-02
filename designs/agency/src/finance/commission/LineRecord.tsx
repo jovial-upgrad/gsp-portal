@@ -12,13 +12,15 @@ import { DocButtons, Paper } from '../../components/DocView';
 import { RecordTabs } from '../../institution/records/parts';
 import { STATUS, courseOf, statusText, type Application } from '../../data/applications';
 import type { Student } from '../../data/students';
-import { agreementOn, noticeStatus, startOf, termsAt, type Result, type Tx } from './engine';
+import { agreementOn, mpTermsOn, noticeStatus, startOf, type Result, type Tx } from './engine';
+import { todayIso } from '../../institution/data/records';
+import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
 import { StatusPill } from './parts';
-import { markReviewed, rpName, uniName, unmarkReviewed, useComm } from './store';
+import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { workingOf, txDateOf } from './lines';
-import { spanText, termsVersionFor, termsVersions } from './words';
+import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
 import { CREDITED, QUICK, SIDES, bandsText, benefitText, dayText, money, pct, quickOf, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
 
@@ -363,7 +365,8 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
     <div className="lw-grid">
       <Card title="As used for this student" aside={<span className={`lw-tag${pick ? ' lw-tag--on' : ''}`}>Version {v.n} of {all.length}</span>}>
         <p className="lw-lead">
-          {pick ? `Finance put this application on version ${v.n} (${spanText(v)}): ${pick.reason}.` : `${v.until ? `The version for intakes ${spanText(v).replace(/^From/, 'from')}` : `The version in force now${v.from ? `, from ${dayText(v.from)}` : ''}`}. This student starts on ${dayText(day)}.`}
+          {/* QA r3 (B3): the version for the student's intake, never "in force now" for one that starts later */}
+          {pick ? `Finance put this application on version ${v.n} (${spanText(v)}): ${pick.reason}.` : `The version for intakes ${spanText(v).replace(/^From/, 'from').replace(/^the start/, 'from the start')}. This student starts on ${dayText(day)}.`}
         </p>
         <dl className="lw-dl">
           {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
@@ -380,7 +383,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
           <Row k="Fee basis">{T.feeBasis}</Row>
           <Row k="When earned">{T.trigger}{T.trigger === 'Withdrawal deadline' && T.triggerWeeks != null ? `, ${T.triggerWeeks} weeks after the start` : ''}</Row>
           <Row k="Paid per">{T.payUnit}</Row>
-          <Row k="Chargeable for">{T.charge.unit}{T.charge.n != null ? `: ${T.charge.n}` : ''}</Row>
+          <Row k="Chargeable for">{chargeText(T.charge, cur)}</Row>
           <Row k="Pays within">{T.payDays} days</Row>
           {T.claimMonths != null && <Row k="Invoice window">{T.claimMonths} months after the study period</Row>}
           {T.gst != null && <Row k="GST">{pct(T.gst)}</Row>}
@@ -413,74 +416,93 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
   );
 }
 
-/** The RP's agreement and the notices that reach it (or a master partner's terms), with their actual fields. */
+/**
+ * The RP's terms as this line used them (QA r3, #13): the agreement and its version on the intake start (the day the
+ * engine goes by), since when the RP was on it, its master partner's terms on that day, and only the notices that
+ * cover this enrolment (the engine's own noticeCovers), not every notice the RP has.
+ */
 function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
   const appRes = res.byApp.get(t.app);
   const rp = t.side === 'rp' ? t.viaRp ?? t.rp : appRes?.rp ?? t.rp;
-  const day = appRes?.enrolled ?? new Date().toISOString().slice(0, 10);
+  const used = appRes?.rpUsed;
+  const day = used?.day ?? appRes?.enrolled ?? todayIso();
   const rec = s.records.find((r) => r.rp === rp);
-  const ag = agreementOn(s, rp, day);
-  const A = ag ? termsAt<AgreementTerms>(ag, day) : undefined;
-  const mpT = t.mp ? (s.mpTerms ?? []).find((m) => m.mp === t.mp) : undefined;
-  const today = new Date().toISOString().slice(0, 10);
-  const region = res.txs.find((x) => x.app === t.app && x.side === 'rp')?.region ?? t.region;
+  const ag = used ? s.agreements.find((a) => a.id === used.agreement) : agreementOn(s, rp, day);
+  const agVs = ag ? versionsOf<AgreementTerms>(agTermsOf(ag), ag.earlier) : [];
+  const agV = agVs.find((v) => (!v.from || v.from <= day) && (!v.until || day < v.until)) ?? agVs[agVs.length - 1];
+  const A = agV?.body;
+  const mpId = t.mp ?? ctxRps().find((r) => r.id === rp)?.mp;
+  const mpOn = mpId ? mpTermsOn(s, { mp: mpId }, day) : undefined;
+  const mpVs = mpOn ? mpVersions(mpOn.rec) : [];
+  const mpV = mpVs.find((v) => (!v.from || v.from <= day) && (!v.until || day < v.until));
+  const today = todayIso();
+  const ids = new Set([...(used?.notices ?? []), ...(used?.mpNotices ?? []), ...(t.notice ? [t.notice] : [])]);
   const notices = s.notices
-    .filter((n) => n.rps.includes(rp) || (!!region && (n.regions ?? []).includes(region)) || (!!t.mp && (n.mps ?? []).includes(t.mp)))
-    .map((n) => ({ n, st: noticeStatus(n, today) }))
-    .filter((x) => x.st !== 'Ended' || x.n.id === t.notice)
+    .filter((n) => ids.has(n.id))
+    .map((n) => ({ n, st: noticeStatus(n, today), mp: !!used?.mpNotices.includes(n.id) }))
     .sort((x, y) => Number(y.n.id === t.notice) - Number(x.n.id === t.notice) || x.n.starts.localeCompare(y.n.starts));
+  const verTag = (v: { n: number } | undefined, total: number) => (v && total > 1 ? <span className="lw-tag">{`Version ${v.n} of ${total}`}</span> : undefined);
   return (
     <div className="lw-grid">
-      {mpT && (
-        <Card title={`Master partner terms · ${rpName(mpT.mp)}`}>
+      {mpOn && (
+        <Card title={`Master partner terms · ${mpName(mpOn.mp)}`} aside={verTag(mpV, mpVs.length)}>
           <dl className="lw-dl">
-            <Row k="How GSP pays">{mpT.model}</Row>
-            <Row k="Share">{pct(mpT.share)} of what GSP earns{mpT.fromRp ? ', taken from the RP’s share' : ''}</Row>
-            {mpT.addl != null && <Row k="Additional commission passed on">{pct(mpT.addl)}</Row>}
-            <Row k="From">{dayText(mpT.from)}</Row>
+            <Row k="How GSP pays">{mpOn.T.model}</Row>
+            <Row k="Share">{pct(mpOn.T.share)} of what GSP earns{mpOn.T.fromRp ? ', taken from the RP’s share' : ''}</Row>
+            {mpOn.T.addl != null && <Row k="Additional commission passed on">{pct(mpOn.T.addl)}</Row>}
+            {mpV && <Row k="This version">{spanText(mpV)}</Row>}
           </dl>
         </Card>
       )}
       <Card title={`Agreement · ${rpName(rp)}`} aside={ag ? <span className="lw-tag">{ag.name}</span> : undefined}>
-        {A ? (
-          <dl className="lw-dl">
-            <Row k="Share">{rec?.ownFlat != null ? `${pct(rec.ownFlat)}, the RP’s own flat share` : shareText(A)}</Row>
-            {A.shareType !== 'Flat' && <Row k="Bands counted per">{A.countedPer}{A.retro ? `, retrospective${A.retroTop ? ' at the top band' : ''}` : ''}</Row>}
-            {rec?.annuityPct != null && <Row k="After year 1">{pct(rec.annuityPct)}</Row>}
-            <Row k="Pays within">{A.payDays} days</Row>
-            {A.claimMonths != null && <Row k="Invoice window">{A.claimMonths} months</Row>}
-            {rec?.from && <Row k="On this agreement since">{dayText(rec.from)}{rec.to ? ` until ${dayText(rec.to)}` : ''}</Row>}
-            {A.details && <Row k="Details">{A.details}</Row>}
-          </dl>
+        {A && ag ? (
+          <>
+            <p className="lw-lead">{`The agreement ${rpName(rp)} was on when this student started, ${dayText(day)}${agV && agVs.length > 1 ? `: version ${agV.n} of ${agVs.length}, ${spanText(agV).replace(/^From/, 'from')}` : ''}.`}</p>
+            <dl className="lw-dl">
+              <Row k="Share">{rec?.ownFlat != null ? `${pct(rec.ownFlat)}, the RP’s own flat share` : shareText(A)}</Row>
+              {A.shareType !== 'Flat' && <Row k="Bands counted per">{A.countedPer}{A.retro ? `, retrospective${A.retroTop ? ' at the top band' : ''}` : ''}</Row>}
+              {rec?.annuityPct != null && <Row k="After year 1">{pct(rec.annuityPct)}</Row>}
+              <Row k="Pays within">{A.payDays} days</Row>
+              {A.claimMonths != null && <Row k="Invoice window">{A.claimMonths} months</Row>}
+              {used?.agreementFrom && <Row k="On this agreement since">{dayText(used.agreementFrom)}</Row>}
+              {A.details && <Row k="Details">{A.details}</Row>}
+            </dl>
+          </>
         ) : (
-          <p className="lw-lead cmuted">No agreement on file for this RP on {dayText(day)}.</p>
+          <p className="lw-lead cmuted">{mpOn?.T.model === 'All through the MP' ? `Commission is paid through ${mpName(mpOn.mp)}: ${rpName(rp)} gets no lines from GSP.` : `No agreement on file for ${rpName(rp)} on ${dayText(day)}.`}</p>
         )}
       </Card>
-      <Card title="Notices">
+      <Card title="Notices that cover this student">
         {notices.length ? (
           <ul className="lw-notices">
-            {notices.map(({ n, st }) => (
+            {notices.map(({ n, st, mp }) => (
               <li key={n.id} className={n.id === t.notice ? 'is-used' : ''}>
                 <div className="lw-notice__head">
                   <span className="iw-strong">{n.name}</span>
                   <span className="lw-notice__tags">
                     {n.id === t.notice && <span className="lw-tag lw-tag--on">Used on this line</span>}
+                    {mp && <span className="lw-tag">Master partner’s</span>}
                     <span className="lw-tag">{st}</span>
                   </span>
                 </div>
                 <p className="lw-quiet">
-                  {benefitText(n, uniName)}{n.combine ? ` · ${n.combine.toLowerCase()}` : ''} · {dayText(n.starts)} to {dayText(n.ends)}
+                  {benefitText(n, uniName)} · {dayText(n.starts)} to {dayText(n.ends)}
                 </p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="lw-lead cmuted">No active notice reaches this RP.</p>
+          <p className="lw-lead cmuted">No notice covers this student: none of the RP’s notices matches this enrolment’s dates, destination, university and level.</p>
         )}
       </Card>
     </div>
   );
 }
+/** An agreement's terms as one version (no id, name, status or stamps). */
+const agTermsOf = (a: { id: string; name: string; status: unknown; created: unknown; updated: unknown; earlier: unknown } & AgreementTerms): AgreementTerms => {
+  const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
+  return body;
+};
 
 function AppTab({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolment; res: Result }) {
   const appRes = res.byApp.get(t.app);

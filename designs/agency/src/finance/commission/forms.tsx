@@ -13,7 +13,8 @@ import { rpsBlockedByMp } from './mp';
 import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
 import { SALES_REGIONS } from '../../institution/data/announcements';
-import { VersionLead } from './layout';
+import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
+import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
 import { RuleCard, RuleList, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
 import { acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, ipName, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
@@ -90,16 +91,21 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   const [big, setBig] = useState(false);
   // Q41 (Jovial, 10 Nov): an edit has an Effective from date; enrolments whose intake starts before it keep the terms before
   const [from, setFrom] = useState(todayIso());
+  const { ask, dialog } = useAsk();
+  const lastFrom = edit ? [...edit.earlier].map((x) => x.until).sort().pop() ?? '' : '';
+  const vs = edit ? versionsOf<AgreementTerms>(agTerms(edit), edit.earlier) : [];
+  // QA r3 (B2): one rule for the day a version starts, in the four editors (words.ts)
+  const nv = nextVersion({ latest: lastFrom, count: vs.length, today: todayIso(), backdate: true });
   useEffect(() => {
     if (!open) return;
-    setV(edit ? { ...edit, ...(seed?.body ?? {}) } : blankAg());
+    // QA r3 (B1): Restore copies the whole version; the name and status are the agreement's, not a version's
+    setV(edit ? (seed ? { ...blankAg(), id: edit.id, name: edit.name, ...seed.body, doc: seed.body.doc ?? edit.doc } : { ...blankAg(), ...edit }) : blankAg());
     setTried(false);
     setBig(false);
-    setFrom(todayIso());
-  }, [open, edit, seed]);
+    setFrom(edit ? nv.initial : todayIso());
+  }, [open, edit, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<AgDraft>) => setV((x) => ({ ...x, ...p }));
   const flat = v.shareType === 'Flat';
-  const lastFrom = edit ? [...edit.earlier].map((x) => x.until).sort().pop() ?? '' : '';
   const err = {
     claim: v.claimMonths != null && !wholeIn(v.claimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     name: !v.name.trim() ? 'Name the agreement.' : s.agreements.some((a) => a.id !== v.id && a.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already an agreement with this name.' : null,
@@ -107,22 +113,47 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
     bands: !flat ? bandsError(v.bands) : null,
     payDays: !wholeIn(v.payDays, 1, 90) ? 'A whole number from 1 to 90.' : null,
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the agreement.' : null,
-    from: edit && (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from <= lastFrom) ? (lastFrom ? `A date after ${dayText(lastFrom)}, when the version in force started.` : 'Pick the date the new version starts.') : null,
+    from: edit ? nv.error(from) : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const n = edit ? nv.number(from) : 1;
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
     const name = v.name.trim();
-    saveAgreement({ ...v, addl: null, bonuses: [], name, id: v.id || newAgreementId(), share: flat ? v.share : null, bands: flat ? [] : v.bands, retro: flat ? false : v.retro, retroTop: flat ? false : v.retroTop, status: edit?.status ?? 'Active' }, me, from);
-    onSaved(name);
+    const next: Omit<Agreement, 'created' | 'updated' | 'earlier'> = { ...v, addl: null, bonuses: [], name, id: v.id || newAgreementId(), share: flat ? v.share : null, bands: flat ? [] : v.bands, retro: flat ? false : v.retro, retroTop: flat ? false : v.retroTop, status: edit?.status ?? 'Active' };
+    let withdraw = false;
+    const commit = () => {
+      saveAgreement(next, me, from, withdraw);
+      onSaved(name);
+    };
+    if (!edit) return commit();
+    // QA r3 (S10): what changes, before it saves, as University terms
+    const changes = diffWords(agreementWords(agTerms(edit)), agreementWords(agTerms(next)));
+    const renamed = name !== edit.name;
+    if (!changes.length && !renamed && v.doc === edit.doc) return onClose();
+    const kind: SaveKind = !nv.replaces(from) ? 'new' : vs.length > 1 && !diffWords(agreementWords(vs[vs.length - 2].body), agreementWords(agTerms(next))).length ? 'withdrawn' : 'replaced';
+    withdraw = kind === 'withdrawn';
+    const users = s.records.filter((r) => r.agreement === edit.id).length;
+    ask(
+      versionAskTitle(kind, n, from),
+      versionAskOk(kind),
+      <VersionConfirm
+        kind={kind}
+        n={n}
+        changes={[...(renamed ? [{ label: 'Name', was: edit.name, now: name }] : []), ...changes]}
+        effect={<p>{`${users === 1 ? '1 RP is' : `${users} RPs are`} on it. Their enrolments with an intake from ${dayText(from)} use ${kind === 'withdrawn' ? `version ${n - 1}` : 'these terms'}; earlier intakes keep version ${kind === 'new' ? vs.length : vs.length - 1}. Lines already invoiced never change.`}</p>}
+      />,
+      commit,
+    );
   };
   return (
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add Agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : undefined} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Save'}>
+    <>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : undefined} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Save'}>
       {edit && (
         <div className="iform__wide">
-          <VersionLead n={edit.earlier.length + 2} since={`Version ${edit.earlier.length + 1} applies ${lastFrom ? `from ${dayText(lastFrom)}` : 'from the start'}. Intakes before your date keep it; lines already invoiced never change.`} onVersions={edit.earlier.length ? onVersions : undefined}>
-            <Field id="cag-from" label="Applies to intakes from" required error={show('from')}>
+          <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
+            <Field id="cag-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
               <TextInput id="cag-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
             </Field>
           </VersionLead>
@@ -194,8 +225,16 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
       </Field>
       {/* 1 Dec (Finance): no additional commission or bonus on an agreement; notices cover both */}
     </FormSheet>
+    {dialog}
+    </>
   );
 }
+/** An agreement's terms as one version (no id, name, status or stamps). */
+const agTerms = (a: Omit<Agreement, 'created' | 'updated' | 'earlier'> | Agreement): AgreementTerms => {
+  const { id: _i, name: _n, status: _s, ...rest } = a as Agreement;
+  const { created: _c, updated: _u, earlier: _e, ...body } = rest;
+  return body;
+};
 
 /* ---------- RP record ---------- */
 

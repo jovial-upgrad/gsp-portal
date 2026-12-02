@@ -8,6 +8,9 @@ import { rowLabel } from './pricing';
 
 export type Words = [label: string, value: string][];
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }));
+/** "1 year", "3 semesters", "The whole course", "Fees up to AUD 30,000": what a university's commission is chargeable for (QA r3, P3). */
+export const chargeText = (c: { unit: string; n: number | null }, cur: string) =>
+  c.unit === 'Whole course' ? 'The whole course' : c.unit === 'Fees up to' ? `Fees up to ${money(c.n ?? 0, cur)}` : `${c.n} ${(c.n === 1 ? c.unit.replace(/s$/, '') : c.unit).toLowerCase()}`;
 const weeks = (n?: number | null) => (n ? `, plus ${n} week${n === 1 ? '' : 's'}` : '');
 
 /** A university's terms, in words. */
@@ -20,7 +23,7 @@ export function termsWords(t: TermsBody, cur: string): Words {
     ['Exceptions', t.rateRows.length ? t.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n') : 'None'],
     ['Cap per student', t.cap == null ? 'None' : `${money(t.cap, cur)}, the whole commission over the course`],
     ['Commission is paid', t.payUnit],
-    ['Chargeable for', t.charge.unit === 'Whole course' ? 'The whole course' : t.charge.unit === 'Fees up to' ? `Fees up to ${money(t.charge.n ?? 0, cur)}` : `${t.charge.n} ${t.charge.unit.toLowerCase()}`],
+    ['Chargeable for', chargeText(t.charge, cur)],
     ['Earned on', t.trigger === 'Withdrawal deadline' ? `${t.trigger}: ${t.triggerWeeks ?? 'Settings’'} weeks after the study period starts` : t.trigger],
     ['Invoiced on', t.invoiceOn ? `${t.invoiceOn}${weeks(t.invoiceWeeks)}` : 'When earned'],
     ['Pay within', `${t.payDays} days of GSP’s invoice`],
@@ -39,9 +42,9 @@ export function termsWords(t: TermsBody, cur: string): Words {
 export function groupWords(g: GroupTerms, cur: string, uniName: (id: string) => string): Words {
   return [
     ['Universities that count', g.members.map(uniName).join(', ')],
-    ['Volume tiers', g.bands.length ? `${bandsText(g.bands, '%', cur)}, counted per ${g.countedPer.toLowerCase()}${g.tierRetro ? ', retrospective' : ''}${g.tierPerCountry ? ', per student nationality' : ''}${g.tierLevels.length ? `, ${g.tierLevels.join(', ')} only` : ''}` : 'None'],
+    ['IP tier', g.bands.length ? `${bandsText(g.bands, '%', cur)}, counted per ${g.countedPer.toLowerCase()}${g.tierRetro ? ', retrospective' : ''}${g.tierPerCountry ? ', per student nationality' : ''}${g.tierLevels.length ? `, ${g.tierLevels.join(', ')} only` : ''}` : 'None'],
     ['Band bonuses', g.bandBonuses.length ? g.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],
-    ['GSP’s bonus schemes', g.bonus.length ? g.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('\n') : 'None'],
+    ['IP bonus schemes', g.bonus.length ? g.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('\n') : 'None'],
     ['Notes', g.notes || 'None'],
   ];
 }
@@ -115,5 +118,81 @@ export function termsVersionFor(rec: UniTerms, day: string, pick?: { until: stri
   if (pick) return vs.find((v) => v.until === pick.until) ?? vs[vs.length - 1];
   return vs.find((v) => v.until && day < v.until) ?? vs[vs.length - 1];
 }
+/* ---------- one rule for which version is current (QA r3, B3) ---------- */
+
+/**
+ * Where a version stands today: `now` when it started on or before today and hasn't stopped; `upcoming` when it starts
+ * after today; `past` when the next one has started. Lists, the Commission tabs, Versions and the line window all
+ * show the version in force today as current, and an upcoming one as "From {date}".
+ */
+export type VersionState = 'past' | 'now' | 'upcoming';
+export const versionState = (v: { from: string | null; until: string | null }, today: string): VersionState =>
+  v.from && v.from > today ? 'upcoming' : v.until && v.until <= today ? 'past' : 'now';
+/** The version in force today (none when every version is still to start). */
+export const versionNow = <T>(vs: Version<T>[], today: string): Version<T> | undefined => vs.find((v) => versionState(v, today) === 'now');
+/** The versions that start after today, soonest first. */
+export const versionsUpcoming = <T>(vs: Version<T>[], today: string): Version<T>[] => vs.filter((v) => versionState(v, today) === 'upcoming');
+/** "Version 3 from 3 Dec 2026": an upcoming version, in a list row or a tab. */
+export const upcomingText = (v: { n: number; from: string | null }) => `Version ${v.n} from ${v.from ? dayText(v.from) : 'the start'}`;
+
+/**
+ * The day a new version starts (QA r3, B2), one rule for the four editors. `latest`: the newest version's first day
+ * (empty when unknown); `count`: how many versions there are. The day defaults to today, or to the newest version's
+ * day when that is later. A version that hasn't started before today (it starts today or later) can be replaced on
+ * its own day: a mistake saved today is put right today. One that has already run can't be: the new one starts the
+ * day after it at the earliest. `backdate`: false for master partner terms (never before today).
+ */
+export function nextVersion({ latest, count, today, backdate }: { latest: string; count: number; today: string; backdate: boolean }) {
+  const canReplace = !!latest && latest >= today;
+  const dayAfter = (iso: string) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+  const byLatest = !latest ? '' : canReplace ? latest : dayAfter(latest);
+  const earliest = !backdate && today > byLatest ? today : byLatest;
+  const initial = latest && latest > today ? latest : today;
+  const replaces = (from: string) => canReplace && from === latest;
+  const error = (from: string): string | null => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return 'Pick the day the new version starts.';
+    if (!backdate && from < today) return `${dayText(today)} or later: these terms aren’t back-dated.`;
+    if (earliest && from < earliest) return `${dayText(earliest)} or later: version ${count} ${latest <= today ? 'started' : 'starts'} on ${dayText(latest)}.`;
+    return null;
+  };
+  const hint = (from: string) =>
+    replaces(from)
+      ? `Replaces version ${count}. A later day keeps it and adds version ${count + 1}.`
+      : earliest
+        ? `${dayText(earliest)} or later${canReplace ? ` (${dayText(latest)} replaces version ${count})` : ''}.`
+        : backdate
+          ? 'Any day. Intakes before it keep the version before.'
+          : 'Today or later.';
+  /** The version number saving makes. */
+  const number = (from: string) => (replaces(from) ? count : count + 1);
+  return { initial, earliest, replaces, error, hint, number };
+}
+
+/** Two versions' terms are the same (to fold a replaced version back into the one before). */
+export function sameBody(a: object, b: object): boolean {
+  const norm = (x: unknown): unknown =>
+    Array.isArray(x)
+      ? x.map(norm)
+      : x && typeof x === 'object'
+        ? Object.fromEntries(
+            Object.entries(x as Record<string, unknown>)
+              .filter(([k, v]) => v !== undefined && v !== null && v !== '' && v !== false && !(Array.isArray(v) && !v.length) && k !== 'until' && k !== 'saved' && k !== 'from')
+              .sort(([p], [q]) => p.localeCompare(q))
+              .map(([k, v]) => [k, norm(v)]),
+          )
+        : x;
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}
+
 /** "Version 2 of 3, 1 Jan 2025 – 31 Jan 2026" (lower-case span after the comma). */
 export const versionLabel = (v: Version<unknown>, total: number) => `Version ${v.n} of ${total}, ${spanText(v).replace(/^From/, 'from')}`;
+
+/** "Version 2 changes Pay within and Cap per student": what an upcoming version of University terms changes. */
+export const changesText = (n: number, now: TermsBody, next: TermsBody, cur: string) => {
+  const d = diffWords(termsWords(now, cur), termsWords(next, next.currency || cur)).map((x) => x.label);
+  return d.length ? `Version ${n} changes ${d.length > 1 ? `${d.slice(0, -1).join(', ')} and ${d[d.length - 1]}` : d[0]}` : `Version ${n}, the same terms`;
+};

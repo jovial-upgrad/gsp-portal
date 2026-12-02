@@ -42,8 +42,8 @@ import {
   type UniCountedPer,
   type UniGroup,
 } from './model';
-import { EditorSheet, ESection, Group, Row, Segmented, Toggle, VersionLead, type SecInfo, type SecState } from './layout';
-import { diffWords, groupWords, termsWords } from './words';
+import { EditorSheet, ESection, Group, Row, Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind, type SecInfo, type SecState } from './layout';
+import { diffWords, groupWords, nextVersion, termsVersions, termsWords, versionsOf } from './words';
 
 /** January to December, as the locale names them (for an academic year's start). */
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }));
@@ -55,7 +55,6 @@ const options = (list: readonly string[]) =>
     </option>
   ));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const isoOk = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 const chargeNeedsN = (u: ChargeUnit) => u !== CHARGE_UNITS[0].label;
 const state = (bad: boolean, filled: boolean, optional: boolean): SecState => (bad ? 'error' : filled ? 'done' : optional ? 'none' : 'todo');
 
@@ -184,14 +183,18 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const [from, setFrom] = useState(todayIso());
   useEffect(() => {
     if (!open) return;
-    setV(was ? { ...blankTerms(), ...was, ...(seed?.body ?? {}) } : blankTerms(preset ?? ''));
+    // QA r3 (B1): Restore copies the whole version, field by field: nothing of the current terms is kept but the contract file
+    setV(was ? (seed ? { ...blankTerms(was.uni), ...seed.body, contract: seed.body.contract ?? was.contract } : { ...blankTerms(), ...was }) : blankTerms(preset ?? ''));
     setTried(false);
     setKinds({});
-    setFrom(todayIso());
+    setFrom(was ? nv.initial : todayIso());
   }, [open, editUni, preset, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<TermsDraft>) => setV((x) => ({ ...x, ...p }));
   const tier = (p: Partial<TermsBody>) => set(p as Partial<TermsDraft>);
   const lastFrom = was ? [...was.earlier].map((x) => x.until).sort().pop() ?? '' : '';
+  const vs = was ? termsVersions(was) : [];
+  // QA r3 (B2): one rule for the day a version starts, in the four editors (words.ts)
+  const nv = nextVersion({ latest: lastFrom, count: vs.length, today: todayIso(), backdate: true });
   const all = ctxUnis();
   const pool = all.filter((x) => !s.terms.some((t) => t.uni === x.id));
   const u = all.find((x) => x.id === v.uni);
@@ -201,7 +204,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const drafted = COMM_LEVELS.filter((l) => v.rates[l] !== undefined || v.fixed[l] !== undefined);
   // Q147 (Jovial, 16 Nov): the levels are the university's own, from its courses
   const levels = v.uni ? COMM_LEVELS.filter((l) => levelsOf(v.uni).includes(l) || drafted.includes(l)) : [];
-  const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : COMM_LEVELS, s.settings.regionGroups, todayIso());
+  const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : COMM_LEVELS, s.settings.regionGroups, todayIso(), was ? from : undefined);
   const needWeeks = v.trigger === 'Withdrawal deadline';
   const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
   const chargeList = CHARGE_CHOICES.map((x) => x.label as string);
@@ -226,10 +229,12 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     promos: v.promos.map(promoBad).find(Boolean) ?? null,
     addl: v.addl.map(addlBad).find(Boolean) ?? null,
     schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
-    from: was && (!isoOk(from) || from <= lastFrom) ? (lastFrom ? `A date after ${dayText(lastFrom)}, when the version in force started.` : 'Pick the date the new version starts.') : null,
+    from: was ? nv.error(from) : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const bad = (...ks: (keyof typeof err)[]) => tried && ks.some((k) => !!err[k]);
+  // QA r3 (S11): a section with something still to fill in isn't ticked done, before Save as after
+  const st = (filled: boolean, optional: boolean, ...ks: (keyof typeof err)[]): SecState => (bad(...ks) ? 'error' : filled ? (ks.some((k) => !!err[k]) ? 'todo' : 'done') : optional ? 'none' : 'todo');
 
   const body = (): TermsBody => ({
     ...termsBody(v),
@@ -246,6 +251,9 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     notes: v.notes.trim(),
   });
   const changes = useMemo(() => (was && open ? diffWords(termsWords(termsBody(was), was.currency || home), termsWords(body(), cur)) : []), [was, v, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // saving on the day of a version that hasn't started replaces it; back to the version before, it's withdrawn
+  // the same terms as the version before, in words (what Finance reads): the same-day version is withdrawn
+  const kind: SaveKind = !was || !nv.replaces(from) ? 'new' : vs.length > 1 && open && !diffWords(termsWords(vs[vs.length - 2].body, vs[vs.length - 2].body.currency || home), termsWords(body(), cur)).length ? 'withdrawn' : 'replaced';
 
   const setLevel = (l: Level, kind: 'pct' | 'amt', n: number | null) => {
     const rates = { ...v.rates };
@@ -261,7 +269,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     if (Object.values(err).some(Boolean)) return;
     const t = { ...body(), uni: v.uni };
     const commit = () => {
-      saveTerms(t, me, from);
+      saveTerms(t, me, from, kind === 'withdrawn');
       onSaved(v.uni);
     };
     if (!was) return commit();
@@ -270,41 +278,37 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     const fx = termsEffect(t, from, me, extra);
     const none = !fx.repriced && !fx.adjusted && !fx.added;
     ask(
-      `Save version ${was.earlier.length + 2} from ${dayText(from)}?`,
-      'Save',
-      <div className="ced__confirm">
-        <p className="ced__cl">What changes</p>
-        <ul>
-          {changes.map((c) => (
-            <li key={c.label}>
-              <strong>{c.label}:</strong> {c.now}
-            </li>
-          ))}
-        </ul>
-        <p className="ced__cl">What it does to the lines</p>
-        {none ? (
-          <p>Nothing moves: no enrolment of this university’s with an intake from {dayText(from)} is priced differently.</p>
-        ) : (
-          <p>
-            {plural(fx.repriced, 'line')} not yet invoiced re-priced, {plural(fx.adjusted, 'kept line')} with an Adjustment line{fx.added ? `, ${plural(fx.added, 'new line')}` : ''}. University → GSP changes by {money(Math.round(fx.change * 100) / 100, fx.currency)}. RP lines follow.
-          </p>
-        )}
-      </div>,
+      versionAskTitle(kind, n, from),
+      versionAskOk(kind),
+      <VersionConfirm
+        kind={kind}
+        n={n}
+        changes={changes}
+        effect={
+          none ? (
+            <p>Nothing moves: no enrolment of this university’s with an intake from {dayText(from)} is priced differently.</p>
+          ) : (
+            <p>
+              {plural(fx.repriced, 'line')} not yet invoiced re-priced, {plural(fx.adjusted, 'kept line')} with an Adjustment line{fx.added ? `, ${plural(fx.added, 'new line')}` : ''}. University → GSP changes by {money(Math.round(fx.change * 100) / 100, fx.currency)}. RP lines follow.
+            </p>
+          )
+        }
+      />,
       commit,
     );
   };
 
-  const n = was ? was.earlier.length + 2 : 1;
+  const n = was ? nv.number(from) : 1;
   const start = was ? lastFrom || null : null;
   const secs: SecInfo[] = [
-    { id: 'uni', title: 'University', summary: u ? `${u.name} · ${cur}` : 'Choose the university', state: state(bad('uni'), !!u, false) },
-    { id: 'earn', title: 'What GSP earns', summary: priced.length ? `${priced.length} of ${plural(levels.length, 'level')} priced${v.cap ? `, cap ${money(v.cap, cur)}` : ''}` : 'Rates by level', state: state(bad('rates', 'cap'), priced.length > 0, false) },
-    { id: 'rows', title: 'Exceptions', summary: v.rateRows.length ? plural(v.rateRows.length, 'exception') : 'None', state: state(bad('rows'), v.rateRows.length > 0, true), optional: true },
-    { id: 'pay', title: 'When GSP is paid', summary: v.trigger ? `${v.trigger} · ${v.payDays ?? '–'} days` : 'When it’s earned and paid', state: state(bad('trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst'), !!v.trigger, false) },
-    { id: 'tiers', title: 'Volume tiers', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: state(bad('bands', 'bandBonuses'), v.bands.length > 0, true), optional: true },
-    { id: 'promos', title: 'Promotions', summary: v.promos.length ? v.promos.map((p) => p.name || 'Unnamed').join(', ') : 'None', state: state(bad('promos'), v.promos.length > 0, true), optional: true },
-    { id: 'addl', title: 'Additional commission', summary: v.addl.length ? plural(v.addl.length, 'rule') : 'None', state: state(bad('addl'), v.addl.length > 0, true), optional: true },
-    { id: 'bonus', title: 'GSP’s bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: state(bad('schemes'), v.bonus.length > 0, true), optional: true },
+    { id: 'uni', title: 'University', summary: u ? `${u.name} · ${cur}` : 'Choose the university', state: st(!!u, false, 'uni') },
+    { id: 'earn', title: 'What GSP earns', summary: priced.length ? `${priced.length} of ${plural(levels.length, 'level')} priced${v.cap ? `, cap ${money(v.cap, cur)}` : ''}` : 'Rates by level', state: st(priced.length > 0, false, 'rates', 'cap') },
+    { id: 'rows', title: 'Exceptions', summary: v.rateRows.length ? plural(v.rateRows.length, 'exception') : 'None', state: st(v.rateRows.length > 0, true, 'rows'), optional: true },
+    { id: 'pay', title: 'When GSP is paid', summary: v.trigger ? `${v.trigger}${v.invoiceOn ? `, invoiced on ${v.invoiceOn.toLowerCase()}${v.invoiceWeeks ? ` + ${plural(v.invoiceWeeks, 'week')}` : ''}` : ''} · ${v.payDays ?? '–'} days` : 'When it’s earned and paid', state: st(!!v.trigger, false, 'trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst') },
+    { id: 'tiers', title: 'Volume tiers', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: st(v.bands.length > 0, true, 'bands', 'bandBonuses'), optional: true },
+    { id: 'promos', title: 'Promotions', summary: v.promos.length ? v.promos.map((p) => p.name || 'Unnamed').join(', ') : 'None', state: st(v.promos.length > 0, true, 'promos'), optional: true },
+    { id: 'addl', title: 'Additional commission', summary: v.addl.length ? plural(v.addl.length, 'rule') : 'None', state: st(v.addl.length > 0, true, 'addl'), optional: true },
+    { id: 'bonus', title: 'GSP’s bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: st(v.bonus.length > 0, true, 'schemes'), optional: true },
     { id: 'notes', title: 'Notes', summary: v.notes.trim() ? v.notes.trim() : 'None', state: state(false, !!v.notes.trim(), true), optional: true },
   ];
   const sec = (id: string) => secs.find((x) => x.id === id)!;
@@ -319,11 +323,11 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
         onClose={onClose}
         onSave={save}
         saveLabel={was ? 'Save version' : 'Save'}
-        footNote={was ? (changes.length ? `${plural(changes.length, 'change')} from version ${n - 1}` : 'No changes yet') : undefined}
+        footNote={was ? (changes.length ? `${plural(changes.length, 'change')} from version ${vs.length}` : 'No changes yet') : undefined}
         lead={
           was && (
-            <VersionLead n={n} since={`Version ${n - 1} applies ${start ? `from ${dayText(start)}` : 'from the start'}. Intakes before your date keep it; lines already invoiced never change.`} onVersions={was.earlier.length ? onVersions : undefined}>
-              <Field id="cut-from" label="Applies to intakes from" required error={show('from')}>
+            <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, start, nv.replaces(from), 'Intakes')} onVersions={was.earlier.length ? onVersions : undefined}>
+              <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
                 <TextInput id="cut-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
               </Field>
             </VersionLead>
@@ -509,33 +513,38 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   const [v, setV] = useState<GroupDraft>(blankGroup);
   const [tried, setTried] = useState(false);
   const [from, setFrom] = useState(todayIso());
+  const { ask, dialog } = useAsk();
+  const lastFrom = edit ? [...(edit.earlier ?? [])].map((x) => x.until).sort().pop() ?? '' : '';
+  const vs = edit ? versionsOf<GroupTerms>(groupBody(edit), edit.earlier) : [];
+  const nv = nextVersion({ latest: lastFrom, count: vs.length, today: todayIso(), backdate: true });
   useEffect(() => {
     if (!open) return;
-    setV(edit ? { ...blankGroup(), ...edit, ...(seed?.body ?? {}) } : blankGroup());
+    // QA r3 (B1): Restore copies the whole version
+    setV(edit ? { ...blankGroup(), id: edit.id, ip: edit.ip, name: edit.name, ...groupBody(edit), ...(seed?.body ?? {}) } : blankGroup());
     setTried(false);
-    setFrom(todayIso());
-  }, [open, edit, seed]);
+    setFrom(edit ? nv.initial : todayIso());
+  }, [open, edit, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<GroupDraft>) => setV((x) => ({ ...x, ...p }));
   const unis = ctxUnis();
   const usedIps = new Set(s.groups.filter((g) => g.id !== v.id).map((g) => g.ip));
   const ipIds = [...new Set(unis.map((x) => x.ip).filter((x): x is string => !!x))].filter((ip) => !usedIps.has(ip) && unis.filter((x) => x.ip === ip).length >= 2).sort((a, b) => ipName(a).localeCompare(ipName(b)));
   const ipUnis = unis.filter((x) => v.ip && x.ip === v.ip);
-  const o = condOpts(v.members.length ? v.members : null, COMM_LEVELS, s.settings.regionGroups, todayIso());
+  const o = condOpts(v.members.length ? v.members : null, COMM_LEVELS, s.settings.regionGroups, todayIso(), edit ? from : undefined);
   const cur = (() => {
     const cs = [...new Set(v.members.map((m) => s.terms.find((t) => t.uni === m)?.currency || CURRENCY[unis.find((x) => x.id === m)?.country as keyof typeof CURRENCY]).filter(Boolean))];
     return cs.length === 1 ? cs[0]! : '';
   })();
-  const lastFrom = edit ? [...(edit.earlier ?? [])].map((x) => x.until).sort().pop() ?? '' : '';
   const err = {
     ip: !v.ip ? 'Choose the institution partner.' : null,
     members: v.ip && v.members.length < 2 ? 'Choose at least two of its universities.' : null,
     bands: v.bands.length ? bandsError(v.bands) : !v.bonus.length ? 'Add tier bands or a bonus scheme: IP terms need one.' : null,
     bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
     schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
-    from: edit && (!isoOk(from) || from <= lastFrom) ? (lastFrom ? `A date after ${dayText(lastFrom)}, when the version in force started.` : 'Pick the date the new version starts.') : null,
+    from: edit ? nv.error(from) : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const bad = (...ks: (keyof typeof err)[]) => tried && ks.some((k) => !!err[k]);
+  const st = (filled: boolean, optional: boolean, ...ks: (keyof typeof err)[]): SecState => (bad(...ks) ? 'error' : filled ? (ks.some((k) => !!err[k]) ? 'todo' : 'done') : optional ? 'none' : 'todo');
   const label = (id: string) => unis.find((x) => x.id === id)?.name ?? id;
   const clean = (): GroupDraft => ({ ...v, name: ipName(v.ip), id: v.id || newGroupId(), notes: v.notes.trim(), bonus: v.bonus.map((b) => ({ ...b, name: b.name.trim(), cond: cleanCond(b.cond) })) });
   const changes = useMemo(() => (edit && open ? diffWords(groupWords(groupBody(edit), cur, label), groupWords(groupBody(clean()), cur, label)) : []), [edit, v, open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -544,18 +553,27 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
     if (Object.values(err).some(Boolean)) return;
     if (edit && !changes.length) return onClose();
     const g = clean();
-    saveGroup(g, me, from);
-    onSaved(g.name);
+    let withdraw = false;
+    const commit = () => {
+      saveGroup(g, me, from, withdraw);
+      onSaved(g.name);
+    };
+    if (!edit) return commit();
+    // QA r3 (S10): every version editor confirms what changes before it saves, as University terms does
+    const kind: SaveKind = !nv.replaces(from) ? 'new' : vs.length > 1 && !diffWords(groupWords(vs[vs.length - 2].body, cur, label), groupWords(groupBody(g), cur, label)).length ? 'withdrawn' : 'replaced';
+    withdraw = kind === 'withdrawn';
+    ask(versionAskTitle(kind, n, from), versionAskOk(kind), <VersionConfirm kind={kind} n={n} changes={changes} effect={<p>{`Enrolments at ${g.members.length === 1 ? 'its university' : 'its universities'} with an intake from ${dayText(from)} are counted on it; earlier intakes keep version ${kind === 'new' ? vs.length : vs.length - 1}. Lines already invoiced never change.`}</p>} />, commit);
   };
-  const n = edit ? (edit.earlier?.length ?? 0) + 2 : 1;
+  const n = edit ? nv.number(from) : 1;
   const secs: SecInfo[] = [
-    { id: 'ip', title: 'Institution partner', summary: v.ip ? `${ipName(v.ip)} · ${plural(v.members.length, 'university', 'universities')}` : 'Choose the partner', state: state(bad('ip', 'members'), !!v.ip && v.members.length >= 2, false) },
-    { id: 'tier', title: 'IP tier', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: state(bad('bands', 'bandBonuses'), v.bands.length > 0, true), optional: true },
-    { id: 'bonus', title: 'IP bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: state(bad('schemes'), v.bonus.length > 0, true), optional: true },
+    { id: 'ip', title: 'Institution partner', summary: v.ip ? `${ipName(v.ip)} · ${plural(v.members.length, 'university', 'universities')}` : 'Choose the partner', state: st(!!v.ip && v.members.length >= 2, false, 'ip', 'members') },
+    { id: 'tier', title: 'IP tier', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: st(v.bands.length > 0, true, 'bands', 'bandBonuses'), optional: true },
+    { id: 'bonus', title: 'IP bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: st(v.bonus.length > 0, true, 'schemes'), optional: true },
     { id: 'notes', title: 'Notes', summary: v.notes.trim() || 'None', state: state(false, !!v.notes.trim(), true), optional: true },
   ];
   const sec = (id: string) => secs.find((x) => x.id === id)!;
   return (
+    <>
     <EditorSheet
       open={open}
       title={edit ? `${edit.name}’s IP terms` : 'Add IP terms'}
@@ -564,11 +582,11 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
       onClose={onClose}
       onSave={save}
       saveLabel={edit ? 'Save version' : 'Save'}
-      footNote={edit ? (changes.length ? `${plural(changes.length, 'change')} from version ${n - 1}` : 'No changes yet') : undefined}
+      footNote={edit ? (changes.length ? `${plural(changes.length, 'change')} from version ${vs.length}` : 'No changes yet') : undefined}
       lead={
         edit && (
-          <VersionLead n={n} since={`Version ${n - 1} applies ${lastFrom ? `from ${dayText(lastFrom)}` : 'from the start'}. Intakes before your date keep it; lines already invoiced never change.`} onVersions={edit.earlier?.length ? onVersions : undefined}>
-            <Field id="cgr-from" label="Applies to intakes from" required error={show('from')}>
+          <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier?.length ? onVersions : undefined}>
+            <Field id="cgr-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
               <TextInput id="cgr-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
             </Field>
           </VersionLead>
@@ -619,6 +637,8 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
         </Field>
       </ESection>
     </EditorSheet>
+    {dialog}
+    </>
   );
 }
 

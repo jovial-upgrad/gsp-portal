@@ -17,7 +17,7 @@ let seq = 0;
 export const newRowId = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
 
 /** What a condition can be chosen from, for one university (or every university, on a group). */
-export type CondOpts = { levels: string[]; courses: string[]; campuses: string[]; regions: string[]; intakes: { value: string; label: string }[] };
+export type CondOpts = { levels: string[]; courses: string[]; campuses: string[]; regions: string[]; intakes: { value: string; label: string }[]; /** Settings' region groups, so a region and its own countries aren't both picked (QA r3, S11). */ groups?: Record<string, string[]>; /** The day the version being edited starts: intakes before it never use it (QA r3, S11). */ from?: string };
 const MONTH = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 /** Intake months from last January to the end of the year after next (a calendar, not data). */
 const intakeMonths = (today: string) => {
@@ -29,7 +29,7 @@ const intakeMonths = (today: string) => {
   }
   return out;
 };
-export function condOpts(unis: string[] | null, levels: readonly string[], groups: Record<string, string[]>, today: string): CondOpts {
+export function condOpts(unis: string[] | null, levels: readonly string[], groups: Record<string, string[]>, today: string, from?: string): CondOpts {
   const cs = catalogue().filter((c) => !unis || unis.includes(c.uni));
   // Jovial, 2 Dec (A2): a university's intakes come from its courses: the months it takes students in, from last year to
   // the year after next (so past intakes can still be priced); with no course data, every month
@@ -40,9 +40,26 @@ export function condOpts(unis: string[] | null, levels: readonly string[], group
     courses: [...new Set(cs.map((c) => c.name))].sort(),
     campuses: [...new Set(cs.map((c) => c.campus).filter(Boolean))].sort(),
     regions: [...Object.keys(groups), ...COUNTRIES.map((c) => c.name)],
-    intakes: unis && months.size ? all.filter((x) => months.has(+x.value.slice(5, 7))) : all,
+    // QA r3 (S11): a version from a day can't price intakes before it, so they aren't offered
+    intakes: (unis && months.size ? all.filter((x) => months.has(+x.value.slice(5, 7))) : all).filter((x) => !from || x.value >= from.slice(0, 7)),
+    groups,
+    from,
   };
 }
+/** A region and a country inside it aren't picked together (QA r3, S11): the countries a chosen region covers drop out. */
+const inside = (groups: Record<string, string[]> | undefined, outer: string, x: string) => outer !== x && (groups?.[outer] ?? []).some((c) => c.toLowerCase() === x.toLowerCase());
+export const pruneRegions = (xs: string[], groups?: Record<string, string[]>) => xs.filter((x) => !xs.some((y) => inside(groups, y, x)));
+const regionChoices = (chosen: string[], all: string[], groups?: Record<string, string[]>) => [...new Set([...chosen, ...all])].filter((x) => chosen.includes(x) || !chosen.some((y) => inside(groups, y, x)));
+/** "Includes India, Nepal, …": what a chosen region already covers. */
+const regionHint = (chosen: string[], groups?: Record<string, string[]>) => {
+  const g = chosen.filter((x) => (groups?.[x] ?? []).length);
+  return g.length ? `${g.join(', ')} already ${g.length === 1 ? 'covers its' : 'cover their'} countries.` : undefined;
+};
+/** "Jul 2026 starts before this version (from 2 Dec 2026), so it can't use it." */
+const earlyIntakes = (intakes: string[] | undefined, from?: string) => {
+  const early = from ? (intakes ?? []).filter((m) => m < from.slice(0, 7)) : [];
+  return early.length ? `${early.map(MONTH).join(', ')} ${early.length === 1 ? 'starts' : 'start'} before this version, so ${early.length === 1 ? 'it' : 'they'} can’t use this exception. Remove ${early.length === 1 ? 'it' : 'them'}, or pick a later day for the version.` : null;
+};
 /** An intake month's words (Feb 2027), for a saved YYYY-MM. */
 export const intakeLabel = MONTH;
 
@@ -163,8 +180,8 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
               label={k.label}
               value={k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])}
               // values saved earlier stay on the list even when the catalogue no longer has them
-              options={[...new Set([...(k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])), ...list(k.key)])]}
-              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' || k.key === 'notLevels' ? (x as Level[]) : k.key === 'courseTypes' ? (x as CourseType[]) : x)}
+              options={k.key === 'regions' ? regionChoices(c.regions ?? [], o.regions, o.groups) : [...new Set([...(k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])), ...list(k.key)])]}
+              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' || k.key === 'notLevels' ? (x as Level[]) : k.key === 'courseTypes' ? (x as CourseType[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
               empty="Choose"
               search={list(k.key).length > 10}
             />
@@ -226,10 +243,10 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
             {one('level', 'Program level', o.levels, i, r)}
             {one('course', 'Course', o.courses, i, r)}
             {one('campus', 'Campus', o.campuses, i, r)}
-            <Field id={`${id}-regions-${i}`} label="Students from" optional>
-              <MultiPick id={`${id}-regions-${i}`} label="Students from" value={regs} options={[...new Set([...regs, ...o.regions])]} onChange={(x) => up(i, { regions: x, region: undefined })} empty="Anywhere" search />
+            <Field id={`${id}-regions-${i}`} label="Students from" optional hint={regionHint(regs, o.groups)} className="crule__wide">
+              <MultiPick id={`${id}-regions-${i}`} label="Students from" value={regs} options={regionChoices(regs, o.regions, o.groups)} onChange={(x) => up(i, { regions: pruneRegions(x, o.groups), region: undefined })} empty="Anywhere" search />
             </Field>
-            <Field id={`${id}-intakes-${i}`} label="Intakes" optional className="crule__wide">
+            <Field id={`${id}-intakes-${i}`} label="Intakes" optional className="crule__wide" hint={earlyIntakes(r.intakes, o.from) ? <span className="cfield-warn">{earlyIntakes(r.intakes, o.from)}</span> : undefined}>
               <MultiPick
                 id={`${id}-intakes-${i}`}
                 label="Intakes"
