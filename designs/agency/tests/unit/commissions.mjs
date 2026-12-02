@@ -205,6 +205,27 @@ try {
     ok('estimate from the tuition fee alone: university lines appear, Expected, as a forecast', uni0.length > 0 && uni0.every((x) => x.status === 'Expected' && x.forecast), `${uni0.length} lines`);
     ok('estimate says what it assumed', uni0.every((x) => (x.trace ?? []).some((st) => st.h === 'Estimate' && /no scholarship/.test(st.t))));
   }
+  {
+    // Q10 (Jovial, 2 Dec): deferring closes the application as Deferred and starts a linked copy for the new intake;
+    // the old one makes no estimate, the copy makes its own from the new intake
+    const A1 = await vite.ssrLoadModule('/src/data/applications.ts');
+    const S1 = await vite.ssrLoadModule('/src/data/students.ts');
+    const apps1 = A1.sampleApplications().map((a) => (a.id === 'GSP-24102' ? { ...a, status: 'acceptrec', fees: { tuition: 20000 } } : a));
+    const src = apps1.find((a) => a.id === 'GSP-24102');
+    const later = A1.deferIntakes(src);
+    ok('defer: an application with the university can be deferred, to a later intake of its course', A1.canDefer(src) && later.length > 0, later.map((i) => i.month).join(', '));
+    const [old, copy] = A1.deferApplication(src, { id: A1.nextId(apps1), intake: later[0].month, reason: 'Next intake', by: 'Test', at: Date.now() });
+    ok('defer: the old one closes as Deferred and links to the copy', old.status === 'closed' && old.end?.kind === 'Deferred' && old.deferredTo === copy.id && !A1.isOpen(old));
+    ok('defer: the copy starts at Submitted to university for the new intake, linked back, documents kept, old dates gone', copy.status === A1.DEFER_RESTART && copy.intake === later[0].month && copy.deferredFrom === src.id && copy.files.length === src.files.length && copy.fees?.start === '' && !copy.offer && !copy.uniRef);
+    const apps2 = [copy, ...apps1.map((a) => (a.id === old.id ? old : a))];
+    // the copy reaches Acceptance letter received again later; until then it makes no estimate, like any application
+    const apps3 = apps2.map((a) => (a.id === copy.id ? { ...a, status: 'acceptrec' } : a));
+    const ex3 = store.enrolmentsOf(apps3, S1.sampleStudents(''));
+    const r3 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex3), store.ctxOf(TODAY), ex3);
+    const oldLines = r3.txs.filter((x) => x.app === old.id && x.forecast);
+    const newLines = r3.txs.filter((x) => x.app === copy.id && x.side === 'uni');
+    ok('defer: no estimate on the deferred application; the copy estimates from its own intake', !oldLines.length && newLines.length > 0 && newLines.every((x) => x.intake === later[0].month), `${oldLines.length} old, ${newLines.length} new`);
+  }
   // the statuses seen in the seed, for a look
   const tally = {};
   res.txs.forEach((t) => (tally[`${t.side} ${t.status}`] = (tally[`${t.side} ${t.status}`] ?? 0) + 1));

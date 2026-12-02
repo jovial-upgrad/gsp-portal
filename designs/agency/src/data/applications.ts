@@ -361,6 +361,9 @@ export type Application = {
    * sharing picks (admin/data/mywork.ts).
    */
   officer?: string;
+  /** Q10 (Jovial, 2 Dec): the application this one continues after a deferral, and the one a deferred application continues as. */
+  deferredFrom?: string;
+  deferredTo?: string;
 };
 
 export const courseOf = (a: Pick<Application, 'courseId'>) => COURSES.find((c) => c.id === a.courseId)!;
@@ -393,6 +396,67 @@ export function ownerOf(a: Application): AppOwner {
 export const needsYou = (a: Application) => isOpen(a) && ownerOf(a) === 'you';
 export const statusText = (a: Application) => (a.status === 'closed' ? `${a.end?.kind ?? 'Closed'}: ${a.end?.reason ?? ''}`.replace(/: $/, '') : STATUS[a.status].text(destOf(a)));
 export const isOpen = (a: Application) => a.status !== 'closed' && a.status !== 'enrolled';
+
+/* ---------- deferring to a later intake (Q10, Jovial, 2 Dec) ---------- */
+
+/**
+ * Once an application is with the university, its intake isn't edited: it's deferred. The application closes as
+ * Deferred (kept as history) and a linked copy starts for the new intake at the status the university's new offer
+ * comes from. Deferred is one of the ways an application closes (CLOSE_AT), so everything that treats a closed
+ * application as finished (lists, counts, commission estimates and tiers) treats a deferred one the same way.
+ */
+export const DEFER_KIND: EndKind = 'Deferred';
+/** Where the copy starts: the university issues a new offer and acceptance for the new intake. */
+export const DEFER_RESTART: StatusKey = 'lodged';
+/** Submitted to the university and still open: the only applications that can be deferred. */
+export const canDefer = (a: Application) => isOpen(a) && (stageOf(a) > STATUS[DEFER_RESTART].stage || (stageOf(a) === STATUS[DEFER_RESTART].stage && a.status !== 'ready'));
+const monthAt = (m: string) => {
+  const t = new Date(`1 ${m}`).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
+/** The course's intakes after the application's own (ones the university has marked closed left out). */
+export const deferIntakes = (a: Application) => courseOf(a).intakes.filter((i) => i.status !== 'closed' && monthAt(i.month) > monthAt(a.intake));
+/**
+ * Defer: the application as it closes, and its copy for the new intake. The copy keeps the student, course, RP,
+ * documents and key details (the fees, without the old intake's dates); the offer, its conditions,
+ * the university reference and Finance's commission record start again with the university's new offer.
+ */
+export function deferApplication(a: Application, p: { id: string; intake: string; reason: string; by: string; at: number }): [Application, Application] {
+  const why = p.reason ? `: ${p.reason}` : '';
+  const old: Application = {
+    ...a,
+    status: 'closed',
+    since: p.at,
+    needs: [],
+    deferredTo: p.id,
+    end: { kind: DEFER_KIND, reason: p.reason, stage: stageOf(a), at: p.at },
+    history: [...a.history, { at: p.at, who: 'gsp', text: `Deferred to the ${p.intake} intake as ${p.id}${why}`, by: p.by }],
+  };
+  const copy: Application = {
+    ...a,
+    id: p.id,
+    intake: p.intake,
+    status: DEFER_RESTART,
+    created: p.at,
+    since: p.at,
+    needs: [],
+    conds: undefined,
+    offer: undefined,
+    uniRef: undefined,
+    noRef: undefined,
+    commission: undefined,
+    end: undefined,
+    chased: undefined,
+    unread: 0,
+    // the old intake's dates go; Admissions fills in the new intake's (the fee gate asks before enrolment)
+    fees: a.fees ? { ...a.fees, start: '', census: [], confirmed: [], paid: [] } : undefined,
+    deferredFrom: a.id,
+    deferredTo: undefined,
+    chat: [],
+    history: [{ at: p.at, who: 'gsp', text: `Started for the ${p.intake} intake, deferred from ${a.id} (${a.intake} intake)${why}`, by: p.by }],
+  };
+  return [old, copy];
+}
 
 /** The GSP admissions contact for a destination. The role doesn't name the destinations they cover. */
 export function gspContact(d: Destination) {
