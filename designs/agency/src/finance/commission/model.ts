@@ -434,7 +434,7 @@ export type UniGroup = {
  * seeded records of other RPs' enrolments. `withdrawn`: the day the student withdrew, if they did.
  */
 /** `estimate` (Jovial, 17 Nov): the application is past Acceptance letter received but not enrolled yet: its lines are Expected, for the forecast, and it counts toward no tier or band. */
-export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; estimate?: boolean };
+export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[] };
 
 /* ---------- transactions ---------- */
 

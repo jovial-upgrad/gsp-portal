@@ -192,6 +192,19 @@ try {
     const aud = uniL.find((t) => t.currency === 'AUD' && t.gst), other = uniL.find((t) => t.currency !== 'AUD');
     ok('1 Dec GST is its own figure on AUD lines, blank on others', !!aud && lines.gstOf(aud) === aud.gst && (!other || lines.gstOf(other) === ''), `${aud?.id} ${aud?.gst}`);
   }
+  {
+    // Jovial, 2 Dec: an estimate needs only the tuition fee; the rest is assumed and said so
+    const A0 = await vite.ssrLoadModule('/src/data/applications.ts');
+    const S0 = await vite.ssrLoadModule('/src/data/students.ts');
+    const apps0 = A0.sampleApplications();
+    const t0 = apps0.find((a) => a.courseId === 'deakin-5' && A0.STATUS_ORDER.indexOf(a.status) < A0.STATUS_ORDER.indexOf('acceptrec') && a.status !== 'closed') ?? apps0.find((a) => A0.STATUS_ORDER.indexOf(a.status) < A0.STATUS_ORDER.indexOf('acceptrec') && a.status !== 'closed');
+    const mod0 = apps0.map((a) => (a.id === t0.id ? { ...a, status: 'acceptrec', fees: { tuition: 20000 } } : a));
+    const ex0 = store.enrolmentsOf(mod0, S0.sampleStudents(''));
+    const r0 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex0), store.ctxOf(TODAY), ex0);
+    const uni0 = r0.txs.filter((x) => x.app === t0.id && x.side === 'uni');
+    ok('estimate from the tuition fee alone: university lines appear, Expected, as a forecast', uni0.length > 0 && uni0.every((x) => x.status === 'Expected' && x.forecast), `${uni0.length} lines`);
+    ok('estimate says what it assumed', uni0.every((x) => (x.trace ?? []).some((st) => st.h === 'Estimate' && /no scholarship/.test(st.t))));
+  }
   // the statuses seen in the seed, for a look
   const tally = {};
   res.txs.forEach((t) => (tally[`${t.side} ${t.status}`] = (tally[`${t.side} ${t.status}`] ?? 0) + 1));

@@ -965,6 +965,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (e.estimate) {
         t.forecast = true;
         if (t.status === 'Ready to invoice') t.status = 'Expected';
+        if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
       if (t.type === 'Clawback') t.status = 'Paid';
       if (t.status === 'Not payable' && e.withdrawn)
@@ -1268,6 +1269,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         // a forecast (17 Nov): the student isn't enrolled yet
         t.forecast = true;
         t.status = 'Expected';
+        if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
       if (t.status === 'Not payable') t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
       // R106: a recovery waits for the RP's next payment, which it's set against
