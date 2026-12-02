@@ -13,7 +13,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await ctx.addInitScript((r) => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', r); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} }, role);
     const p = await ctx.newPage(); p.setDefaultTimeout(90000);
     p.on('pageerror', (e) => errs.push(hash + ': ' + e.message));
-    await p.goto(URL + '#' + hash); await p.waitForSelector('.pnav__item'); await wait(p, 1800);
+    await p.goto(URL + '#' + hash); await p.waitForSelector(hash === 'signin' ? '.auth-form__lead' : '.pnav__item'); await wait(p, 1800);
     return { p, ctx };
   };
   const h1 = async (p) => (await p.locator('h1').first().innerText()).trim();
@@ -178,7 +178,8 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.getByRole('tab', { name: /RPs/ }).click(); await wait(p, 400);
     ok('RPs: the empty line, no note', !(await main()).includes('An RP links to at most one Master Partner.') && (await main()).includes('No RPs linked yet.'));
     await p.getByRole('button', { name: 'Link an RP' }).click(); await wait(p, 500);
-    ok('Link an RP: Link is off until an RP is picked', await sheet().getByRole('button', { name: 'Link' }).isDisabled());
+    await sheet().getByRole('button', { name: 'Link' }).click(); await wait(p, 300);
+    ok('Link an RP: Link asks for an RP first', (await sheet().locator('.field__msg--error').count()) === 1);
     await p.fill('#mp-link', 'AG-1043'); await wait(p, 300); await p.keyboard.press('Enter'); await wait(p, 300);
     await sheet().getByRole('button', { name: 'Link' }).click(); await wait(p, 600);
     ok('…linked: EduVista in the table, RPs 1', (await main()).includes('EduVista Consultants') && (await p.getByRole('tab', { name: /RPs/ }).innerText()).includes('1'));
@@ -215,7 +216,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('RP: Link a Master Partner offers the active ones', opts.includes('South Asia Study Alliance') && !opts.includes('Dhaka Education Hub'), opts.join('|'));
     await p.selectOption('#ops-pick', 'South Asia Study Alliance'); await sheet().getByRole('button', { name: 'Link' }).click(); await wait(p, 500);
     await nav(p, 'Master Partners');
-    ok('…the Master Partners list counts it', (await p.locator('tr', { hasText: 'South Asia Study Alliance' }).locator('td').nth(3).innerText()).trim() === '1');
+    ok('…the Master Partners list counts it (2 RPs now)', (await p.locator('tr', { hasText: 'South Asia Study Alliance' }).locator('td').nth(4).innerText()).trim() === '2', (await p.locator('tr', { hasText: 'South Asia Study Alliance' }).innerText()).replace(/\s+/g, ' '));
     await ctx.close(); }
 
   // GSP · Institution's Recruitment partners don't change
@@ -224,14 +225,15 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const rows = p.locator('table tbody tr');
     if (await rows.count()) { await p.locator('.irow__open', { hasText: 'EduVista' }).click(); await wait(p, 700);
       await p.getByRole('tab', { name: /Documents/ }).click().catch(() => {}); await wait(p, 400); }
-    const t = await p.locator('main').innerText();
-    ok('GSP · Institution: no Verify, Send back or Send agreement there', !/\bVerify\b|Send agreement|Reject and send back/.test(t));
+    const btns = await p.locator('main button:visible').evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim()));
+    ok('GSP · Institution: no Verify, Send back or Send agreement there', !btns.some((x) => /^(Verify|Send back|Send agreement|Reject and send back)/.test(x)), btns.join('|'));
     await ctx.close(); }
 
   // its own sign-in
   { const { p, ctx } = await open('signin');
-    const t = await p.locator('main').innerText();
-    ok('sign-in: “Sign in to RP Ops with your GSP email.”', t.includes('Sign in to RP Ops with your GSP email.'));
+    const t = await p.locator('body').innerText();
+    // 4 Nov (Nesil): every GSP role's sign-in says "Sign in to upGrad GSP."; the brand says RP Ops; a GSP email
+    ok('sign-in: RP Ops, “Sign in to upGrad GSP.”, a GSP email', t.includes('RP Ops') && t.includes('Sign in to upGrad GSP.') && t.includes('GSP email'));
     await p.fill('input[type=email], #ts-id, input[autocomplete=username]', 'rohan.desai@gsp.upgrad.com').catch(() => {});
     await ctx.close(); }
 

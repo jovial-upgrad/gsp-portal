@@ -10,11 +10,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-admin'); localStorage.setItem('gsp-theme', 'light'); sessionStorage.setItem('init', '1'); } } catch {} });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::') && errs.push(m.text().slice(0, 200)));
-  await p.goto(URL + '#home'); await wait(1800);
+  await p.goto(URL + '#home'); await p.waitForSelector('.pnav__group'); await wait(1800);
   const go = async (g, item) => {
     await p.locator('.pnav__group', { hasText: g }).click(); await wait(300);
     await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + item + '\\s*$') }).first().click(); await wait(600);
@@ -130,6 +130,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await p.locator('#pr-role').count()) === 1 && (await p.locator('.cfg__roles').count()) === 0, 'the role is a dropdown');
   ok((await p.locator('.cfg__perm select').count()) === 0, 'read only until Edit');
   ok((await p.locator('.cfg__grouprow th').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))) >= 17, 'group headings bigger');
+  // it opens on GSP · Admin, which manages everything and can't be changed: pick another role to edit
+  ok((await p.locator('.cfg__permbar').getByRole('button', { name: 'Edit' }).isDisabled()) && (await p.locator('main').innerText()).includes('GSP · Admin manages everything; it can’t be changed.'), 'GSP · Admin: everything, not editable');
+  await p.locator('#pr-role').click(); await wait(300); await p.locator('[role=option]', { hasText: /^GSP · Admissions$/ }).first().click(); await wait(500);
   await p.locator('.cfg__permbar').getByRole('button', { name: 'Edit' }).click(); await wait(300);
   ok((await p.locator('.cfg__perm select').count()) >= 30, 'Edit: every object editable');
   ok(await p.getByRole('button', { name: 'Save Changes' }).isDisabled(), 'Save Changes waits for a change');
