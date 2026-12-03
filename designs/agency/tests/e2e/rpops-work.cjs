@@ -18,14 +18,22 @@ const wait = (p, ms = 300) => p.waitForTimeout(ms);
   const views = (await p.locator('.rw-views .ichip').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
   ok('views: Assigned to me 1, My team 5, Waiting on others 0', views.join('|') === 'Assigned to me 1|My team 5|Waiting on others 0', views.join('|'));
   const mine = (await p.locator('.rw-tab tbody tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
-  ok('Assigned to me: Rohan’s one task, chase BrightPath’s signed agreement (T69)', mine.length === 1 && mine[0].includes('Chase BrightPath Overseas for its signed agreement') && mine[0].includes('T69') && mine[0].includes('Rohan Desai'), mine.join(' / ').slice(0, 200));
+  ok('Assigned to me: Rohan’s one task, chase BrightPath’s signed agreement (T69)', mine.length === 1 && mine[0].includes('Chase BrightPath Overseas for its signed agreement') && mine[0].includes('T69') && mine[0].includes('Me'), mine.join(' / ').slice(0, 200));
   await p.locator('.rw-views .ichip', { hasText: 'My team' }).click(); await wait(p);
   ok('My team: 5 tasks, Queues, SLA status and Assigned to filters', (await p.locator('.rw-tab tbody tr').count()) === 5 && (await p.locator('.rw-filter').count()) === 3);
   const first = (await p.locator('.rw-tab tbody tr').first().innerText()).replace(/\s+/g, ' ');
   ok('…most breached first: Issue the notice New Zealand bonus 2027 (T98), Global', first.includes('Issue the notice New Zealand bonus 2027') && first.includes('T98') && first.includes('Global') && first.includes('Breached'), first.slice(0, 160));
-  await p.locator('#rw-queues').click(); await wait(p);
-  ok('…the Queues filter offers RP Ops', (await p.locator('.imp__opt').allInnerTexts()).map((x) => x.trim()).join('|') === 'RP Ops');
-  await p.locator('.imp__acts .btn--secondary').click(); await wait(p);
+  // 3 Dec (R226): one queue filter, All my queues and the queues Rohan is in
+  await p.locator('#rw-queue').click(); await wait(p);
+  ok('…the queue filter offers All my queues and RP Ops', (await p.locator('[role=listbox] [role=option] .cbx__name').allInnerTexts()).map((x) => x.trim()).join('|') === 'All my queues|RP Ops');
+  await p.keyboard.press('Escape'); await wait(p);
+  // 3 Dec (R225): Rohan, a member, sets a team task's assignee to anyone in RP Ops from the row
+  const row2 = p.locator('.rw-tab tbody tr').nth(1);
+  await row2.locator('.wka__btn').click(); await wait(p);
+  const opts = (await p.locator('[role=listbox] [role=option] .cbx__name').allInnerTexts()).map((x) => x.trim());
+  ok('…the row’s dropdown: Unassigned, Me, then RP Ops’ people', opts[0] === 'Unassigned' && opts[1] === 'Me' && opts.includes('Leena Thomas') && opts.includes('Nisha Kapoor'), opts.join('|'));
+  await p.locator('[role=listbox] [role=option]', { hasText: 'Nisha Kapoor' }).click(); await wait(p, 400);
+  ok('…set to Nisha Kapoor, with a toast', (await row2.innerText()).includes('Nisha Kapoor') && (await p.locator('.toast').last().innerText()).includes('Assigned to Nisha Kapoor'));
   await p.locator('#rw-tick-all').click({ force: true }); await wait(p, 200);
   ok('tick all: 5 ticked, Assign 5', (await p.getByRole('button', { name: 'Assign 5' }).count()) === 1);
   await p.getByRole('button', { name: 'Assign 5' }).click(); await wait(p, 500);

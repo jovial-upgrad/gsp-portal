@@ -234,7 +234,9 @@ export const sampleRules = (): TaskRule[] => [
   // Jovial with the commissions team, 2 Dec: My work holds all of Finance's commission work, in queues, unassigned
   r('T102', 'Commission', 'Application', 'Check lines', 'An application becomes Student enrolled', 'Check all lines created for {student} ({app})', 'q-comm-ip', d(2), 'pool', 'Done: the person marks all lines checked'),
   r('T103', 'Commission', 'RP', 'RP terms to fix', 'An RP’s lines are held because its commission terms aren’t in force for the intake', 'Fix {RP}’s commission record: {problem} ({lines})', 'q-comm-rp', d(2), 'pool', 'The RP’s terms cover the intake'),
-  r('T104', 'Commission', 'Application', 'University message', 'A university writes in an application’s chat about {words}', 'Answer {university} about {student}’s commission', 'q-comm-ip', d(1), 'pool', 'Done: the person marks it answered', { words: ['commission', 'invoice', 'remittance'] }),
+  // Jovial, 3 Dec ("mentions should just be a notification perhaps"): off, like T27, T93 and T94. A university's chat
+  // message about commission notifies Commissions: IP lines instead (Finance › Setup › Settings › chat words, N28)
+  r('T104', 'Commission', 'Application', 'University message', 'A university writes in an application’s chat about {words}', 'Answer {university} about {student}’s commission', 'q-comm-ip', d(1), 'pool', 'Done: the person marks it answered', { words: ['commission', 'invoice', 'remittance'], on: false }),
   r('T105', 'Commission', 'Institution partner', 'Invoice window closing', '{days} days before the invoice window of a line not yet invoiced closes', 'Invoice {IP} before the window closes ({lines})', 'q-comm-ip', d(2), 'pool', 'The lines are invoiced, or the window closes', { param: { label: 'Days before', n: 30 } }),
   // Jovial, 3 Dec: a line whose invoice window has passed, still unclaimed: the university can refuse it, so Finance
   // adjusts it in Xero and marks it Not payable

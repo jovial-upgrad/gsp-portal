@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
 import { useCompleteTask } from '../../components/CompleteTask';
-import { Checkbox, Field, SelectInput } from '../../components/forms';
+import { Checkbox, Field } from '../../components/forms';
 import { PageHead } from '../../institution/records/parts';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { MultiPick } from '../../components/MultiPick';
-import { STANDING, slaLine, standing, taskStanding, whShort, whText, type Standing, type WorkTask } from '../data/mywork';
+import { STANDING, queueMembers, slaLine, standing, taskStanding, whShort, whText, type Standing, type WorkTask } from '../data/mywork';
+import { useNarrow } from '../../components/useNarrow';
+import { AssigneeSelect, QueueFilter, WorkCard, assignedText, useMoved } from '../../components/work/Assignee';
 import { peopleOf } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
 import { Pager, usePaged } from './parts';
@@ -19,14 +21,17 @@ const Pill = ({ s }: { s: Standing }) => <span className={`mw-pill mw-pill--${s}
  * My Work (Nesil, 5 Nov; Jovial, 9 Nov: every task from a task rule, its rule's ID under its title, no escalation):
  * the signed-in person's tasks at a glance (assigned, due soon, breached), then the tasks, soonest due first: **Assigned to me**, **All
  * work** (an admin sees every queue) or **Waiting on others** (records waiting on an RP or a university), filtered by
- * queues, SLA status (Completed too) and who it's assigned to, each a multi-select. Assign or Reassign picks someone in the task's queue; Mark as Completed closes one of yours whose rule closes on Done. No prototype clock.
+ * a queue (one choice, 3 Dec), SLA status (Completed too) and who it's assigned to. Who has a task is a dropdown of its
+ * queue's people on the row (Jovial, 3 Dec), Unassigned first; ticked tasks go to one person together; Mark as Completed closes one of yours whose rule closes on Done. No prototype clock.
  */
 export function MyWork({ cfg, change, say, me }: ConfigProps) {
   const [view, setView] = useState<View>('mine');
-  const [qs, setQs] = useState<string[]>([]);
+  // Jovial, 3 Dec: one queue filter; an admin's My Work holds every queue
+  const [queue, setQueue] = useState('');
+  const narrow = useNarrow();
+  const [moved, flash] = useMoved();
   const [sts, setSts] = useState<string[]>([]);
   const [whos, setWhos] = useState<string[]>([]);
-  const [assigning, setAssigning] = useState<WorkTask | null>(null);
   // Q36 (Jovial, 10 Nov): a Done rule's task completes with a click; any other completes early with a note, logged
   const completer = useCompleteTask((id, note) => {
     const t = cfg.tasks.find((x) => x.id === id);
@@ -44,13 +49,13 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
   const base = view === 'mine' ? cfg.tasks.filter((t) => t.assignee === me) : cfg.tasks;
   const list = base
     .filter((t) => (sts.length ? sts.includes(STANDING[taskStanding(t)]) : !t.done))
-    .filter((t) => !qs.length || qs.includes(qName(t.queue)))
+    .filter((t) => !queue || qName(t.queue) === queue)
     .filter((t) => !whos.length || whos.includes(t.assignee || NOONE))
     .sort((a, b) => Number(!!a.done) - Number(!!b.done) || byDue(a, b));
   const waits = [...cfg.waits].sort((a, b) => (a.left ?? 1e6) - (b.left ?? 1e6));
-  const pg = usePaged(list, [view, qs.join(), sts.join(), whos.join()]);
+  const pg = usePaged(list, [view, queue, sts.join(), whos.join()]);
   // ticks clear when the view or a filter changes; completed tasks can't be ticked
-  useEffect(() => setTicked([]), [view, qs.join(), sts.join(), whos.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setTicked([]), [view, queue, sts.join(), whos.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const tickable = list.filter((t) => !t.done).map((t) => t.id);
   const allTicked = tickable.length > 0 && tickable.every((id) => ticked.includes(id));
   const tick = (id: string, on: boolean) => setTicked((x) => (on ? [...x, id] : x.filter((y) => y !== id)));
@@ -64,7 +69,24 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
   ];
   const queueNames = cfg.queues.map((q) => q.name);
   const people = [NOONE, ...[...new Set(cfg.tasks.map((t) => t.assignee).filter(Boolean))].sort()];
-  const filtered = qs.length + sts.length + whos.length > 0;
+  const filtered = (queue ? 1 : 0) + sts.length + whos.length > 0;
+  // Jovial, 3 Dec: who has a task is a dropdown of its queue's people (Unassigned and Me first), set by anyone; here, the
+  // admin too, as the console over every queue. The queue's people come from the queue settings as Admin keeps them
+  const setWho = (t: WorkTask, who: string) => {
+    change('My work', '', (c) => ({ ...c, tasks: c.tasks.map((x) => (x.id === t.id ? { ...x, assignee: who } : x)) }));
+    say(`${assignedText(who, me)}: ${t.title}`);
+    flash(t.id);
+  };
+  const who = (t: WorkTask) => {
+    const crew = queueMembers(t.queue, cfg.queues, cfg.users);
+    return <AssigneeSelect id={`mw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={qName(t.queue)} me={me} onChange={(v) => setWho(t, v)} readOnly={!!t.done} />;
+  };
+  const complete = (t: WorkTask) =>
+    !t.done && t.assignee === me ? (
+      <button type="button" className="btn btn--link mw-complete" onClick={() => completer.start(t)}>
+        Mark as Completed<span className="vh"> {t.title}</span>
+      </button>
+    ) : null;
   return (
     <>
       <PageHead title="My Work" lead="Tasks waiting on you and your team, soonest due first." />
@@ -95,7 +117,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
           {view !== 'waiting' && (
             <div className="mw-filters">
               <div className="mw-filter">
-                <MultiPick id="mw-queues" label="Queues" value={qs} options={queueNames} onChange={setQs} empty="All queues" search />
+                <QueueFilter id="mw-queue" value={queue} queues={queueNames} all="All queues" count={(q) => open.filter((t) => (view !== 'mine' || t.assignee === me) && (!q || qName(t.queue) === q)).length} onChange={setQueue} />
               </div>
               <div className="mw-filter">
                 <MultiPick id="mw-status" label="SLA status" value={sts} options={Object.values(STANDING)} onChange={setSts} empty="Any SLA status" />
@@ -106,7 +128,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                 </div>
               )}
               {filtered && (
-                <button type="button" className="btn btn--link" onClick={() => (setQs([]), setSts([]), setWhos([]))}>
+                <button type="button" className="btn btn--link" onClick={() => (setQueue(''), setSts([]), setWhos([]))}>
                   Clear filters
                 </button>
               )}
@@ -175,88 +197,101 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                 </button>
               </div>
             )}
-            <div className="stab-wrap">
-              <table className="itab cfg__tab mw-tab">
-                <colgroup>
-                  <col className="mw-c-tick" />
-                  <col />
-                  <col className="mw-c-rec" />
-                  <col className="mw-c-q" />
-                  <col className="mw-c-who" />
-                  <col className="mw-c-n" />
-                  <col className="mw-c-sla" />
-                  <col className="mw-c-act" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col" className="mw-tick">
-                      <Checkbox id="mw-tick-all" checked={allTicked} onChange={(on) => setTicked(on ? tickable : [])}>
-                        <span className="vh">Tick all {tickable.length} tasks</span>
-                      </Checkbox>
-                    </th>
-                    <th scope="col">Task</th>
-                    <th scope="col">Record</th>
-                    <th scope="col">Queue</th>
-                    <th scope="col">Assigned to</th>
-                    <th scope="col">
-                      Waiting<span className="th-unit">working time</span>
-                    </th>
-                    <th scope="col">SLA</th>
-                    <th scope="col">
-                      <span className="vh">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pg.rows.map((t) => {
-                    const s = taskStanding(t);
-                    return (
-                      <tr key={t.id} className={ticked.includes(t.id) ? 'is-ticked' : ''}>
-                        <td className="mw-tick">
-                          {!t.done && (
-                            <Checkbox id={`mw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => tick(t.id, on)}>
-                              <span className="vh">Tick {t.title}</span>
-                            </Checkbox>
-                          )}
-                        </td>
-                        <td>
-                          <span className="cfg__strong">{t.title}</span>
-                          <span className="cfg__sub num">{t.rule}</span>
-                        </td>
-                        <td>
-                          <span className="num">{t.ref}</span>
-                          <span className="cfg__sub">
-                            {t.about} · {t.region}
-                          </span>
-                        </td>
-                        <td>{qName(t.queue)}</td>
-                        <td>{t.assignee || <span className="cfg__muted">Not assigned</span>}</td>
-                        <td className="num">{whShort(t.waited)}</td>
-                        <td>
-                          <Pill s={s} />
-                          <span className="cfg__sub">{slaLine(t)}</span>
-                        </td>
-                        <td className="cfg__acts mw-acts">
-                          {!t.done && (
-                          <>
-                          <button type="button" className="btn btn--link" onClick={() => setAssigning(t)}>
-                            {t.assignee ? 'Reassign' : 'Assign'}
-                            <span className="vh"> {t.title}</span>
-                          </button>
-                          {t.assignee === me && (
-                            <button type="button" className="btn btn--link mw-complete" onClick={() => completer.start(t)}>
-                              Mark as Completed<span className="vh"> {t.title}</span>
-                            </button>
-                          )}
-                          </>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            {narrow ? (
+              <ul className="wkc-list">
+                {pg.rows.map((t) => (
+                  <WorkCard
+                    key={t.id}
+                    ticked={ticked.includes(t.id)}
+                    moved={moved === t.id}
+                    top={
+                      <>
+                        {!t.done && (
+                          <Checkbox id={`mw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => tick(t.id, on)}>
+                            <span className="vh">Tick {t.title}</span>
+                          </Checkbox>
+                        )}
+                        <Pill s={taskStanding(t)} />
+                      </>
+                    }
+                    title={<p className="wkc__t">{t.title}</p>}
+                    sub={`${t.ref} · ${t.about} · ${t.rule} · ${slaLine(t)}`}
+                    queue={qName(t.queue)}
+                    assignee={who(t)}
+                    acts={complete(t)}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div className="stab-wrap">
+                <table className="itab cfg__tab mw-tab">
+                  <colgroup>
+                    <col className="mw-c-tick" />
+                    <col />
+                    <col className="mw-c-rec" />
+                    <col className="mw-c-q" />
+                    <col className="mw-c-who" />
+                    <col className="mw-c-n" />
+                    <col className="mw-c-sla" />
+                    <col className="mw-c-act" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="mw-tick">
+                        <Checkbox id="mw-tick-all" checked={allTicked} onChange={(on) => setTicked(on ? tickable : [])}>
+                          <span className="vh">Tick all {tickable.length} tasks</span>
+                        </Checkbox>
+                      </th>
+                      <th scope="col">Task</th>
+                      <th scope="col">Record</th>
+                      <th scope="col">Queue</th>
+                      <th scope="col">Assigned to</th>
+                      <th scope="col">
+                        Waiting<span className="th-unit">working time</span>
+                      </th>
+                      <th scope="col">SLA</th>
+                      <th scope="col">
+                        <span className="vh">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pg.rows.map((t) => {
+                      const s = taskStanding(t);
+                      return (
+                        <tr key={t.id} className={`${ticked.includes(t.id) ? 'is-ticked' : ''} ${moved === t.id ? 'wk-moved' : ''}`}>
+                          <td className="mw-tick">
+                            {!t.done && (
+                              <Checkbox id={`mw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => tick(t.id, on)}>
+                                <span className="vh">Tick {t.title}</span>
+                              </Checkbox>
+                            )}
+                          </td>
+                          <td>
+                            <span className="cfg__strong">{t.title}</span>
+                            <span className="cfg__sub num">{t.rule}</span>
+                          </td>
+                          <td>
+                            <span className="num">{t.ref}</span>
+                            <span className="cfg__sub">
+                              {t.about} · {t.region}
+                            </span>
+                          </td>
+                          <td>{qName(t.queue)}</td>
+                          <td>{who(t)}</td>
+                          <td className="num">{whShort(t.waited)}</td>
+                          <td>
+                            <Pill s={s} />
+                            <span className="cfg__sub">{slaLine(t)}</span>
+                          </td>
+                          <td className="cfg__acts mw-acts">{complete(t)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <Pager pg={pg} what="tasks" />
           </>
         ) : (
@@ -286,61 +321,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
         }}
       />
       {completer.dialog}
-      <AssignSheet
-        task={assigning}
-        cfg={cfg}
-        onClose={() => setAssigning(null)}
-        onSave={(who) => {
-          const t = assigning!;
-          change('My work', '', (c) => ({ ...c, tasks: c.tasks.map((x) => (x.id === t.id ? { ...x, assignee: who } : x)) }));
-          say(`${t.title}: assigned to ${who}.`);
-          setAssigning(null);
-        }}
-      />
     </>
-  );
-}
-
-/** Assign or reassign a task to someone in its queue (the leader first). */
-function AssignSheet({ task, cfg, onClose, onSave }: { task: WorkTask | null; cfg: ConfigProps['cfg']; onClose: () => void; onSave: (who: string) => void }) {
-  const [who, setWho] = useState('');
-  useEffect(() => setWho(task?.assignee ?? ''), [task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const q = cfg.queues.find((x) => x.id === task?.queue);
-  const name = (id: string) => cfg.users.find((u) => u.id === id)?.name ?? '';
-  const lead = q ? name(q.lead) : '';
-  const people = q ? [...new Set([lead, ...peopleOf(q, cfg.queues).map(name)])].filter(Boolean) : [];
-  // Q35 (Jovial, 10 Nov): a task's assignee is someone in its queue, so only members are offered
-  return (
-    <Sheet
-      open={!!task}
-      onClose={onClose}
-      center
-      className="iform cfg__sheet"
-      title={task?.assignee ? 'Reassign Task' : 'Assign Task'}
-      sub={task?.title}
-      footer={
-        <div className="asf">
-          <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button disabled={!who || who === task?.assignee} onClick={() => onSave(who)}>
-              {task?.assignee ? 'Reassign' : 'Assign'}
-            </Button>
-          </div>
-        </div>
-      }
-    >
-      <Field id="mw-who" label={`People in ${q?.name ?? 'the queue'}`} required>
-        <SelectInput id="mw-who" value={who} placeholder="Choose one person" onChange={(e) => setWho(e.target.value)}>
-          {people.map((p) => (
-            <option key={p} value={p}>
-              {p === lead ? `${p} (leader)` : p}
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
-    </Sheet>
   );
 }
 

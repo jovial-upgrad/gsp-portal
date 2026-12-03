@@ -61,12 +61,12 @@ export function FinanceHome({
     .sort((a, b) => a.due - b.due)
     .slice(0, 5);
   const lead = open.length
-    ? `${plural(open.length, 'task')} waiting on Finance in your queues${late.length ? `, ${late.length} past the SLA` : ''}. ${free.length ? `${free.length.toLocaleString('en-GB')} ${free.length === 1 ? 'is' : 'are'} up for anyone to pick up.` : 'Every one has someone on it.'}`
+    ? `${plural(open.length, 'task')} waiting on Finance in your queues${late.length ? `, ${late.length} past the SLA` : ''}. ${free.length ? `${free.length.toLocaleString('en-GB')} ${free.length === 1 ? 'is' : 'are'} unassigned: anyone in the queue can take one.` : 'Every one has someone on it.'}`
     : 'Nothing is waiting on Finance in your queues.';
   const tiles: { k: string; n: number; sub: string; cls: string; go: Omit<WorkStart, 'key'> }[] = [
     { k: 'Breached', n: late.length, sub: 'Past the SLA', cls: late.length ? 'is-bad' : '', go: { view: 'open', standing: 'late' } },
     { k: 'Due soon', n: soon.length, sub: 'Less than a working day left', cls: '', go: { view: 'open', standing: 'soon' } },
-    { k: 'Unassigned', n: free.length, sub: 'Up for anyone to pick up', cls: free.length ? 'is-you' : '', go: { view: 'free' } },
+    { k: 'Unassigned', n: free.length, sub: 'Anyone in the queue can take one', cls: free.length ? 'is-you' : '', go: { view: 'free' } },
     { k: 'Assigned to you', n: mine.length, sub: mine.filter((t) => standingOf(t) === 'late').length ? `${mine.filter((t) => standingOf(t) === 'late').length} breached` : 'None breached', cls: '', go: { view: 'mine' } },
   ];
   const card = (delay: number, children: ReactNode, label: string, cls = '') => (
@@ -129,7 +129,7 @@ export function FinanceHome({
               </ul>
             ) : (
               <div className="snone">
-                <p className="snone__title">Nothing to pick up</p>
+                <p className="snone__title">Nothing waiting on you</p>
                 <p className="snone__text">A task appears the moment a task rule’s condition holds.</p>
               </div>
             )}
@@ -150,7 +150,7 @@ export function FinanceHome({
                 <h2 className="irsec__title" id="fh-queues">
                   Your queues
                 </h2>
-                <p className="irsec__note">Each queue’s open tasks. The lead assigns; anyone in the queue picks up.</p>
+                <p className="irsec__note">Each queue’s open tasks. Anyone in a queue sets who has a task, from My work.</p>
               </div>
             </div>
             <ul className="fh-queues">

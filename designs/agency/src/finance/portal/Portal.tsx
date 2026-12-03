@@ -67,6 +67,7 @@ import { CommNavProvider, type CommNav } from '../commission/parts';
 import { commNotes } from '../commission/engine';
 import { ctxUnis, rpName as commRpName, useComm, useLines, whoIs } from '../commission/store';
 import type { Note } from '../../data/inbox';
+import { chatMentionNotes } from '../commission/mentions';
 import '../../screens/signup/signup.css';
 import '../../screens/portal/portal.css';
 import '../../institution/institution.css';
@@ -164,7 +165,14 @@ export function Portal({
   const comm = useComm();
   const lines = useLines(apps, students);
   // N17: an RP sent an invoice, to the Finance queue's members (bell)
-  const commExtra = useMemo<Note[]>(() => commNotes(comm, lines, commRpName, undefined, ctxUnis()).filter((n) => n.to === 'finance').map((n) => ({ id: n.id, kind: 'system', title: n.title, text: n.text, at: n.at, read: n.at < Date.now() - 2 * 86_400_000 })), [comm, lines]);
+  // N28 (Jovial, 3 Dec): a university's chat message about commission, to the people in the settings' queue (no task)
+  const commExtra = useMemo<Note[]>(
+    () => [
+      ...commNotes(comm, lines, commRpName, undefined, ctxUnis()).filter((n) => n.to === 'finance').map((n): Note => ({ id: n.id, kind: 'system', title: n.title, text: n.text, at: n.at, read: n.at < Date.now() - 2 * 86_400_000 })),
+      ...chatMentionNotes(apps, students, comm.settings, GSP_USER.name),
+    ],
+    [comm, lines, apps, students],
+  );
 
   // the bell and the megaphone, as in every role
   const ownAnns = useMemo(() => ({ list: db.anns, names: Object.fromEntries(db.unis.map((u) => [u.id, u.name])) }), [db.anns, db.unis]);
@@ -245,7 +253,7 @@ export function Portal({
     if (section === 'dashboards' && !dashOn) go(FIRST);
   }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const openNote = (t: NoteTarget) => {
-    if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
+    if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app, tab: t.tab } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });
     else go(t.page === 'profile' ? 'profile' : FIRST);
   };

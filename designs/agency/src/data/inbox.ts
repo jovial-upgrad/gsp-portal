@@ -20,7 +20,7 @@ export const NOTE_KINDS: [NoteKind, string][] = [
   ['mail', 'Mail'],
 ];
 /** Where a notification takes you: an application, a student's record, or a page. */
-export type NoteTarget = { app: string } | { student: string } | { page: 'home' | 'earnings' | 'profile' };
+export type NoteTarget = { app: string; /** The application's tab to open on (3 Dec: a chat mention opens the chat). */ tab?: 'chat' } | { student: string } | { page: 'home' | 'earnings' | 'profile' };
 export type Note = { id: string; kind: NoteKind; title: string; text: string; at: number; read?: boolean; to?: NoteTarget };
 
 const ago = (d: number, h = 0) => Date.now() - d * DAY - h * HOUR;

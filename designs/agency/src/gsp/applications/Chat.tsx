@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { SelectInput } from '../../components/forms';
-import { sampleCategories } from '../../admin/data/config';
+import { currentRequestDocs } from '../../admin/data/config';
 
 const OTHER_CATEGORY = 'Other';
 import { Icon } from '../../components/Icon';
@@ -348,7 +348,7 @@ export function Chat({
 function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: { title: string; text: string; due?: number }) => void; onCancel: () => void }) {
   const reduce = useReducedMotion();
   // What GSP can ask for comes from Admin's request categories (GSP · Admin › Document configuration); Other lets the officer type a name (Jovial, 11 Nov: restore the dropdown)
-  const cats = sampleCategories().filter((c) => c !== OTHER_CATEGORY);
+  const cats = currentRequestDocs().filter((c) => c !== OTHER_CATEGORY);
   const seedCat = init?.title ? (cats.find((c) => c.toLowerCase() === init.title!.trim().toLowerCase()) ?? OTHER_CATEGORY) : '';
   const [cat, setCat] = useState(seedCat);
   const [other, setOther] = useState(seedCat === OTHER_CATEGORY ? (init?.title ?? '') : '');

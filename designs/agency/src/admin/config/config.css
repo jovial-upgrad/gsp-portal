@@ -513,7 +513,7 @@
 .mw-acts .btn--link + .btn--link { margin-left: auto; margin-top: var(--sp-8); }
 .mw-tab .mw-c-rec { width: 120px; }
 .mw-tab .mw-c-q, .mw-tab .mw-c-who { width: 128px; }
-.mw-tab .mw-c-n { width: 76px; }
+.mw-tab .mw-c-n { width: 104px; }
 .mw-tab .mw-c-sla { width: 164px; }
 .mw-tab .mw-c-act { width: 156px; }
 .mw-tab td { overflow-wrap: anywhere; }
@@ -581,3 +581,35 @@
   .dax__card { gap: var(--sp-4); }
   .dax__card .dax__list { margin-top: var(--sp-8); }
 }
+.mw-tab .mw-c-who { width: 180px; }
+
+/* Emails › Mail Categories (Jovial, 3 Dec): numbered rows, the name and where it's from, its words as chips, how many
+   mails carry it, then up, down and ⋯ */
+.cfg__emails + .cfg__panel { margin-top: var(--sp-16); }
+.cfg__topics { list-style: none; margin: 0; padding: 0; }
+.cfg__topic { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-8) var(--sp-16); padding: var(--sp-12) var(--sp-20); border-top: 1px solid var(--line); }
+.cfg__topic-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-2); }
+.cfg__topic-t { display: grid; gap: 6px; min-width: 0; }
+.cfg__topic-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.cfg__src { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-8); border-radius: var(--r-pill); font-size: var(--t-micro, 11px); font-weight: var(--fw-medium); background: var(--neutral-bg); color: var(--text-2); }
+.cfg__src--ol { background: var(--uni-bg, var(--neutral-bg)); color: var(--uni, var(--text-2)); }
+.cfg__words { display: flex; flex-wrap: wrap; gap: 6px; }
+.cfg__word { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-8); border: 1px solid var(--line); border-radius: 6px; font-size: var(--t-caption); color: var(--text-2); background: var(--surface); }
+.cfg__topic-uses { font-size: var(--t-label); white-space: nowrap; }
+.cfg__topic-acts { display: inline-flex; align-items: center; gap: 2px; }
+.cfg__topic-move:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 640px) {
+  .cfg__topic { grid-template-columns: 28px minmax(0, 1fr) auto; padding: var(--sp-12) var(--sp-16); }
+  .cfg__topic-n { grid-row: 1 / span 2; align-self: start; }
+  .cfg__topic-t { grid-column: 2 / span 2; }
+  .cfg__topic-uses { grid-column: 2; grid-row: 2; }
+  .cfg__topic-acts { grid-column: 3; grid-row: 2; }
+}
+/* removing a category in use: two choices as cards */
+.cfg__choices { display: grid; gap: var(--sp-8); }
+.cfg__choice { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
+.cfg__choice:hover { border-color: var(--text-3); }
+.cfg__choice.is-on { border-color: var(--text); background: var(--surface-2); }
+.cfg__choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--text); }
+.cfg__choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cfg__choice-t { display: grid; gap: 2px; }

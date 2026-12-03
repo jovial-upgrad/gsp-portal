@@ -594,13 +594,43 @@ export function queueWork(name: string) {
 }
 
 /**
- * Who may assign a queue's tasks (Jovial with the commissions team, 2 Dec: "anyone picks up, the lead assigns"; QA round
- * 3, S7): the queue's lead as the queue settings name it, while active. Everyone else in the queue picks up.
+ * Whether this person leads the queue, as the queue settings name its lead, while active. 3 Dec (Jovial): leading no
+ * longer decides who assigns (anyone in the queue does, see `canSetAssignee`); the lead still clears an escalation (T95).
  */
-export function canAssign(queue: string, me: string, queues: Queue[] = base().queues, users: User[] = base().users): boolean {
+export function isQueueLead(queue: string, me: string, queues: Queue[] = base().queues, users: User[] = base().users): boolean {
   const q = queues.find((x) => x.id === queue || x.name === queue);
   const lead = q ? users.find((u) => u.id === q.lead) : undefined;
   return !!lead && lead.status !== 'Deactivated' && lead.name === me;
+}
+
+/**
+ * A queue's people a task in it can go to (Jovial, 3 Dec: "a dropdown of the queue members"): its leader and members,
+ * and those of the queues under it, while active, from the queue settings; the leader first, then by name.
+ */
+export function queueMembers(queue: string, queues: Queue[] = base().queues, users: User[] = base().users): { names: string[]; lead: string } {
+  const q = queues.find((x) => x.id === queue || x.name === queue);
+  if (!q) return { names: [], lead: '' };
+  const userOf = (id: string) => users.find((u) => u.id === id);
+  const lead = userOf(q.lead);
+  const names = peopleOf(q, queues)
+    .map(userOf)
+    .filter((u): u is User => !!u && u.status !== 'Deactivated')
+    .map((u) => u.name);
+  const leadName = lead && lead.status !== 'Deactivated' ? lead.name : '';
+  return { names: [...new Set([leadName, ...names.sort((a, b) => a.localeCompare(b))])].filter(Boolean), lead: leadName };
+}
+
+/** The queues a person is in (its leader or a member, or in a queue under it), by name, in the queue settings' order. */
+export function queuesOf(me: string, queues: Queue[] = base().queues, users: User[] = base().users): string[] {
+  return queues.filter((q) => queueMembers(q.id, queues, users).names.includes(me)).map((q) => q.name);
+}
+
+/**
+ * Who may set a task's assignee (Jovial, 3 Dec: "anybody can pick up and reassign to anybody"; reverses R211's "only the
+ * lead assigns"): anyone in the task's queue, to anyone in it, or back to Unassigned.
+ */
+export function canSetAssignee(queue: string, me: string, queues: Queue[] = base().queues, users: User[] = base().users): boolean {
+  return queueMembers(queue, queues, users).names.includes(me);
 }
 
 /**

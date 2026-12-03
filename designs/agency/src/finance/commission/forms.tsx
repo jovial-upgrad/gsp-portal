@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { QUEUE_REFS } from '../work/data';
 import { Sheet, SheetCancel } from '../../components/Sheet';
 import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
@@ -671,6 +672,8 @@ export { GroupForm, TermsForm } from './TermsEditor';
 
 const daysText = (d: number[]) => d.join(', ');
 const daysOf = (t: string) => t.split(/[\s,]+/).filter(Boolean).map(Number);
+/** Comma-separated words, trimmed, each once (any case). */
+const wordsOf = (t: string) => [...new Map(t.split(',').map((w) => w.trim()).filter(Boolean).map((w) => [w.toLowerCase(), w] as const)).values()];
 
 /** Edit Commission settings (Finance › Setup › Settings): the rules every line uses. */
 export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me: string; onClose: () => void; onSaved: () => void }) {
@@ -678,7 +681,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const [v, setV] = useState<Settings>(s.settings);
   const [gstRows, setGstRows] = useState<{ dest: string; pct: number | null }[]>([]);
   const [grpRows, setGrpRows] = useState<{ name: string; countries: string[] }[]>([]);
-  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', rpInvoice: '', uniPayment: '', rpPayment: '' });
+  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', rpInvoice: '', uniPayment: '', rpPayment: '', chatWords: '', chatQueue: '' });
   const [tried, setTried] = useState(false);
   const dirty = useDirty(open, { v, gstRows, grpRows, t });
   useEffect(() => {
@@ -694,6 +697,8 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       rpInvoice: daysText(x.reminders.rpInvoice),
       uniPayment: daysText(x.reminders.uniPayment),
       rpPayment: daysText(x.reminders.rpPayment),
+      chatWords: (x.chatAlert?.words ?? []).join(', '),
+      chatQueue: x.chatAlert?.queue ?? '',
     });
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -710,6 +715,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
     groups: grpRows.some((g) => !g.name.trim() || !g.countries.length) ? 'Name each group and choose its countries.' : new Set(grpRows.map((g) => g.name.trim().toLowerCase())).size < grpRows.length ? 'Each group name once.' : null,
     rpGst: t.rpGst.trim() !== '' && !(Number(t.rpGst) >= 0 && Number(t.rpGst) <= 100) ? 'A % from 0 to 100.' : null,
     days: ![t.rpInvoice, t.uniPayment, t.rpPayment].every(days) ? 'Days, like 0, 7, 14.' : null,
+    chatQueue: wordsOf(t.chatWords).length && !t.chatQueue ? 'Choose the queue to notify.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
@@ -724,6 +730,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         invPrefix: t.invPrefix.trim() || undefined,
         billPrefix: t.billPrefix.trim() || undefined,
         reminders: { rpInvoice: daysOf(t.rpInvoice), uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment) },
+        chatAlert: { words: wordsOf(t.chatWords), queue: t.chatQueue },
       },
       me,
       'Commission settings',
@@ -814,6 +821,20 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </Field>
       <Field id="cst-r3" label="Remind Finance to pay an RP (days)" required error={show('days')} hint="After Pay within, for Approved lines.">
         <TextInput id="cst-r3" value={t.rpPayment} invalid={!!show('days')} onChange={up('rpPayment')} />
+      </Field>
+      {/* Jovial, 3 Dec: a university's chat mention is a notification, not a task (T104 is off) */}
+      <FormSec title="A university’s chat message" note="When a university writes in an application’s chat with any of these words, the people in the queue are notified on the bell. No task." />
+      <Field id="cst-chatw" label="Words" optional hint="Separated by commas. Whole words, any case; a plural counts too. Empty: nobody is notified.">
+        <TextInput id="cst-chatw" value={t.chatWords} onChange={up('chatWords')} />
+      </Field>
+      <Field id="cst-chatq" label="Notify the people in" required={wordsOf(t.chatWords).length > 0} error={show('chatQueue')}>
+        <SelectInput id="cst-chatq" value={t.chatQueue} placeholder="Choose a queue" invalid={!!show('chatQueue')} onChange={(e) => setT((x) => ({ ...x, chatQueue: e.target.value }))}>
+          {QUEUE_REFS.map((q) => (
+            <option key={q.id} value={q.id}>
+              {q.name}
+            </option>
+          ))}
+        </SelectInput>
       </Field>
     </FormSheet>
   );

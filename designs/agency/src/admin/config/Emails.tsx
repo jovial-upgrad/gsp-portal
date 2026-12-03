@@ -10,6 +10,7 @@ import { MultiPick } from '../../institution/records/MultiPick';
 import type { EmailGroup, EmailPerm } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, Panel, useAsk } from './parts';
+import { MailCategories } from './MailCategories';
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 const dateText = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -21,7 +22,7 @@ const PERM: Record<EmailPerm, string> = { view: 'View only', send: 'View and Sen
  * for, whether it syncs, and the date the sync starts from. **Who can use it**: pick a group to see its people and
  * whether each can only view it or send from it too. 3 Nov (Nesil): it reads as it is until **Edit**; then people can
  * be added or taken off and their access changed, and **Save Changes** keeps it. 4 Nov (Nesil): access is View only
- * or View and Send, and taking someone off is asked first.
+ * or View and Send, and taking someone off is asked first. 3 Dec (Jovial): **Mail Categories** below (MailCategories).
  */
 export function Emails({ cfg, change, say }: ConfigProps) {
   const [cur, setCur] = useState(cfg.emails[0]?.id ?? '');
@@ -55,7 +56,7 @@ export function Emails({ cfg, change, say }: ConfigProps) {
   };
   return (
     <>
-      <PageHead title="Emails" lead="GSP’s shared mailboxes, and who can view each one or send from it.">
+      <PageHead title="Emails" lead="GSP’s shared mailboxes, who can view each one or send from it, and the categories mail is sorted into.">
         <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setEdit('new')}>
           Add Email Group
         </Button>
@@ -188,6 +189,8 @@ export function Emails({ cfg, change, say }: ConfigProps) {
           </Panel>
         )}
       </div>
+      {/* Jovial, 3 Dec: the mail categories every role's Inbox offers, kept here */}
+      <MailCategories change={change} say={say} />
       <History log={cfg.log} area="Emails" />
       {asking}
 

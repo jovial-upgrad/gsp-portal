@@ -82,8 +82,9 @@ try {
   }
   const t88 = fts.filter((t) => t.rule === 'T88');
   ok('2 Dec: T88 names the university and the problem', t88.length > 0 && t88.every((t) => /^Fix .+’s commission setup: .+ \(\d+ applications?\)$/.test(t.title)), t88.map((t) => t.title).join('; '));
+  // 3 Dec (Jovial): a university writing about commission is a notification, not a task: T104 is off
   const t104 = fts.filter((t) => t.rule === 'T104');
-  ok('2 Dec: a university writing about commission in the chat makes a task (T104)', t104.length === 1 && t104[0].link?.kind === 'application', t104.map((t) => t.title).join('; '));
+  ok('3 Dec: T104 is off, so a university’s chat message about commission makes no task', t104.length === 0 && cfg.taskRules.find((r) => r.code === 'T104').on === false, t104.map((t) => t.title).join('; '));
   // 2 Dec (F46/Q19): an application reaching Student enrolled makes one Check all lines task, linked to it (T102)
   const rec102 = mw.sampleRecords();
   const before102 = mw.runRules(cfg.taskRules, rec102, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102').length;
@@ -197,31 +198,54 @@ try {
     }
   }
 
-  // QA round 3 (S7): anyone in a queue picks up; only its lead (the queue settings) assigns
+  // Jovial, 3 Dec (reverses QA round 3's S7, R211): anyone in a queue sets a task's assignee, to anyone in the queue
   {
     const q = cfg.queues.find((x) => x.id === 'q-comm-ip');
     const lead = cfg.users.find((u) => u.id === q.lead);
     const member = cfg.users.find((u) => q.members.includes(u.id) && u.id !== q.lead);
-    ok('Assign: the queue’s lead can assign', mw.canAssign('q-comm-ip', lead.name, cfg.queues, cfg.users) && mw.canAssign(q.name, lead.name, cfg.queues, cfg.users));
-    ok('Assign: a member of the queue cannot (they pick up)', !mw.canAssign('q-comm-ip', member.name, cfg.queues, cfg.users), member.name);
-    ok('Assign: someone outside the queue cannot', !mw.canAssign('q-comm-ip', 'Someone Else', cfg.queues, cfg.users));
-    const moved = cfg.queues.map((x) => (x.id === q.id ? { ...x, lead: member.id } : x));
-    ok('Assign: follows the queue settings when the lead changes', mw.canAssign('q-comm-ip', member.name, moved, cfg.users) && !mw.canAssign('q-comm-ip', lead.name, moved, cfg.users));
-    ok('Assign: a deactivated lead cannot', !mw.canAssign('q-comm-ip', lead.name, cfg.queues, cfg.users.map((u) => (u.id === lead.id ? { ...u, status: 'Deactivated' } : u))));
-    const fin = await vite.ssrLoadModule('/src/finance/work/data.ts');
-    const { FIN_USER } = await vite.ssrLoadModule('/src/finance/user.ts');
-    ok('Assign: Finance’s signed-in person (not a lead) can’t assign in any Finance queue', fin.QUEUES.every((x) => !fin.leadsQueue(x, FIN_USER.name)) && fin.QUEUES.every((x) => fin.leadsQueue(x, fin.TEAM_OF[x].leader)));
+    ok('Assignee: the queue’s lead can set it', mw.canSetAssignee('q-comm-ip', lead.name, cfg.queues, cfg.users) && mw.canSetAssignee(q.name, lead.name, cfg.queues, cfg.users));
+    ok('Assignee: a member who isn’t the lead can set it too', mw.canSetAssignee('q-comm-ip', member.name, cfg.queues, cfg.users), member.name);
+    ok('Assignee: someone outside the queue cannot', !mw.canSetAssignee('q-comm-ip', 'Someone Else', cfg.queues, cfg.users));
+    const crew = mw.queueMembers('q-comm-ip', cfg.queues, cfg.users);
+    ok('Assignee: the choices are the queue’s people from the queue settings, the lead first', crew.lead === lead.name && crew.names[0] === lead.name && q.members.every((id) => crew.names.includes(cfg.users.find((u) => u.id === id).name)) && crew.names.length === new Set([q.lead, ...q.members]).size, crew.names.join(', '));
+    const off = cfg.users.map((u) => (u.id === member.id ? { ...u, status: 'Deactivated' } : u));
+    ok('Assignee: a deactivated member isn’t offered and can’t set it', !mw.queueMembers('q-comm-ip', cfg.queues, off).names.includes(member.name) && !mw.canSetAssignee('q-comm-ip', member.name, cfg.queues, off));
+    const added = cfg.queues.map((x) => (x.id === q.id ? { ...x, members: [...x.members, cfg.users.find((u) => u.name === 'Lav Likhi').id] } : x));
+    ok('Assignee: follows the queue settings when someone joins', mw.canSetAssignee('q-comm-ip', 'Lav Likhi', added, cfg.users) && !mw.canSetAssignee('q-comm-ip', 'Lav Likhi', cfg.queues, cfg.users));
+    ok('Queues: a person in several queues has each (Rhythm in both commission queues)', ['Commissions: IP lines', 'Commissions: RP lines'].every((n) => mw.queuesOf('Rhythm Jain', cfg.queues, cfg.users).includes(n)), mw.queuesOf('Rhythm Jain', cfg.queues, cfg.users).join(', '));
+    const { assigneeOptions } = await vite.ssrLoadModule('/src/components/work/Assignee.tsx');
+    const opts = assigneeOptions(crew.names, 'Rhythm Jain', crew.lead, '', q.name);
+    ok('Assignee: the dropdown lists Unassigned and Me first, then the queue’s other people', opts[0].value === '' && opts[0].label === 'Unassigned' && opts[1].value === 'Rhythm Jain' && opts[1].label === 'Me' && opts.length === crew.names.length + 1 && opts.slice(2).every((o) => crew.names.includes(o.value)), opts.map((o) => o.label).join(', '));
+    // the lead still clears an escalation (T95)
+    ok('Escalation: only the queue’s lead clears it (isQueueLead)', mw.isQueueLead('q-comm-ip', lead.name, cfg.queues, cfg.users) && !mw.isQueueLead('q-comm-ip', member.name, cfg.queues, cfg.users));
+    ok('Anna is Anna Ocampo (3 Dec)', cfg.users.some((u) => u.name === 'Anna Ocampo') && !cfg.users.some((u) => u.name === 'Anna') && crew.names.includes('Anna Ocampo'));
   }
 
-  // QA round 3 (S8): T104 reads the chat only; an email placed in an application's chat makes no task
+  // QA round 3 (S8) and 3 Dec: a university's chat message about commission notifies Commissions: IP lines (N28), from the chat
+  // only (an email placed in the chat doesn't), with the words in the commission settings; no task
   {
     const rec = mw.sampleRecords();
-    const t104 = mw.runRules(cfg.taskRules, rec, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T104');
-    const viaMail = { ...rec, apps: rec.apps.map((a) => ({ ...a, chat: a.chat.map((m) => (m.from === 'uni' ? { ...m, via: 'email' } : m)) })) };
-    const t104m = mw.runRules(cfg.taskRules, viaMail, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T104');
-    ok('T104: a university’s chat message makes the task; the same words by email make none', t104.length > 0 && t104m.length === 0, `${t104.length} ${t104m.length}`);
-    const msg = rec.apps.flatMap((a) => a.chat.filter((m) => t104.some((t) => t.id === `T104-${a.id}-${m.id}`)));
-    ok('T104: the seeded message is a chat message, not an email', msg.length === t104.length && msg.every((m) => m.via !== 'email'));
+    const { chatMentionNotes, mentionWords } = await vite.ssrLoadModule('/src/finance/commission/mentions.ts');
+    const S = rec.comm.settings;
+    ok('N28: the words are a commission setting, the queue Commissions: IP lines', S.chatAlert?.words.join() === 'commission,invoice,remittance' && S.chatAlert.queue === 'q-comm-ip');
+    const notes = chatMentionNotes(rec.apps, rec.students, S, 'Rhythm Jain');
+    ok('N28: a university’s chat message about commission notifies a member of the queue', notes.length > 0 && notes.every((n) => n.kind === 'chat' && n.to?.app), notes.map((n) => n.title).join('; '));
+    ok('N28: …and nobody outside it', chatMentionNotes(rec.apps, rec.students, S, 'Monika Shukla').length === 0);
+    const viaMail = rec.apps.map((a) => ({ ...a, chat: a.chat.map((m) => (m.from === 'uni' ? { ...m, via: 'email' } : m)) }));
+    ok('N28: the same words in an email placed in the chat notify no one', chatMentionNotes(viaMail, rec.students, S, 'Rhythm Jain').length === 0);
+    ok('N28: whole words from the settings, plurals too', mentionWords('Two invoices are due', ['invoice']).length === 1 && mentionWords('We reinvoiced it', ['invoice']).length === 0 && mentionWords('commission', []).length === 0);
+    ok('N28: no words in the settings, no notification', chatMentionNotes(rec.apps, rec.students, { ...S, chatAlert: { words: [], queue: 'q-comm-ip' } }, 'Rhythm Jain').length === 0);
+    const all = mw.runRules(cfg.taskRules, rec, cfg.queues, cfg.regions, cfg.users, cfg.calendars);
+    ok('N28: and no task for it', !all.some((t) => t.rule === 'T104'));
+  }
+
+  // 3 Dec: the chat's Request document lists come from Admin (Document configuration's request categories)
+  {
+    const before = config.currentRequestDocs();
+    ok('Request docs: Admin’s request categories are what the chat offers', JSON.stringify(cfg.categories) === JSON.stringify(before));
+    config.publishRequestDocs([...before, 'Proof of address']);
+    ok('Request docs: a category Admin adds is offered next', config.currentRequestDocs().includes('Proof of address'));
+    config.publishRequestDocs(before);
   }
 
   // QA round 3 (S6): T95 follows the invoice's latest follow-up, and closes when the lead clears it

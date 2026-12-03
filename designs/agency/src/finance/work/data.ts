@@ -4,7 +4,7 @@
  * admin/data/mywork.ts): its title is the rule's task, its ID is shown under it, and a late task is simply Breached.
  * A queue no rule sends work to has no tasks. Times are working hours (9 a working day).
  */
-import { canAssign, liveWork, queueWork, type TaskLink } from '../../admin/data/mywork';
+import { isQueueLead, liveWork, queueWork, type TaskLink } from '../../admin/data/mywork';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import type { CommState } from '../commission/model';
@@ -19,10 +19,12 @@ const WORKS = ['Finance', 'Commissions: IP lines', 'Commissions: RP lines'].map(
 const WORK = WORKS[0];
 export const QUEUE = WORK.queue;
 export const QUEUES = WORKS.map((w) => w.queue);
+/** Finance's queues with their IDs (the queue settings'), for a setting that names one (3 Dec: who hears of a chat mention). */
+export const QUEUE_REFS = WORKS.map((w) => ({ id: w.id, name: w.queue }));
 export const LEADER = WORK.leader;
 export const TEAM = [...new Set(WORKS.flatMap((w) => w.team))];
-/** QA round 3 (S7): only a queue's lead (queue settings) assigns its tasks; everyone else picks up. */
-export const leadsQueue = (queue: string, me: string) => canAssign(queue, me);
+/** Whether the person leads the queue (queue settings): the lead clears an escalation (T95). Assigning is anyone's (3 Dec). */
+export const leadsQueue = (queue: string, me: string) => isQueueLead(queue, me);
 /** Each queue's people, for assigning a task within its own queue. */
 export const TEAM_OF: Record<string, { leader: string; team: string[] }> = Object.fromEntries(WORKS.map((w) => [w.queue, { leader: w.leader, team: w.team }]));
 
@@ -42,7 +44,7 @@ export const liveIwTasks = (apps: Application[], students: Student[], comm: Comm
   });
 
 /**
- * What people did to tasks on this page (picked up, assigned, completed), kept while the prototype is open so it
+ * What people did to tasks on this page (who has it, completed), kept while the prototype is open so it
  * survives moving between pages: the rules make the tasks, people's choices sit on top.
  */
 export type TaskEdit = { assignee?: string; done?: boolean; note?: string };

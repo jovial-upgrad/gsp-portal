@@ -18,7 +18,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const team = async (find) => {
       await nav('Home');
       await nav('My work');
-      await p.getByRole('button', { name: /^All my queues/ }).first().click(); await wait(600);
+      // 3 Dec (R226): My work opens on the queue filter's All my queues
+      await p.waitForSelector('#fw-queue'); await wait(600);
       let all = '';
       for (let i = 0; i < 20; i++) {
         all += await p.locator('main').innerText();

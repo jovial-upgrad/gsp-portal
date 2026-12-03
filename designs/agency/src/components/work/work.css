@@ -1,0 +1,53 @@
+/* My work in every GSP role (Jovial, 3 Dec): the assignee dropdown, the queue filter and the phone cards. Prefixed wk- */
+
+/* the assignee: an avatar and a name in a quiet pill that reads as text until hovered; a chevron says it opens */
+.wka { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
+.wka__btn { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--sp-8); min-width: 0; height: 36px; margin: 0 0 0 calc(-1 * var(--sp-6)); padding: 0 var(--sp-32, 32px) 0 var(--sp-6); border: 1px solid transparent; border-radius: 999px; background: transparent; font: inherit; font-size: var(--t-label); color: var(--text); text-align: left; cursor: pointer; transition: background-color var(--dur-2, 0.15s) var(--ease-out, ease), border-color var(--dur-2, 0.15s) var(--ease-out, ease); }
+.wka__btn:hover { background: var(--surface-2); border-color: var(--line); }
+.wka__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.wka.is-open .wka__btn { background: var(--surface); border-color: var(--focus); box-shadow: var(--input-glow); }
+.wka .control__chevron { right: var(--sp-8); color: var(--text-3); opacity: 0.7; transition: opacity var(--dur-2, 0.15s) var(--ease-out, ease); }
+.wka .control__chevron svg { width: 16px; height: 16px; transition: transform var(--dur-2, 0.15s) var(--ease-out, ease); }
+.wka:hover .control__chevron, .wka.is-open .control__chevron { opacity: 1; }
+.wka.is-open .control__chevron svg { transform: rotate(180deg); }
+.wka--read { gap: var(--sp-8); font-size: var(--t-label); color: var(--text); }
+.wka-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wka-name.is-none { color: var(--text-3); }
+
+/* the avatar: initials on violet, the signed-in person's ringed; nobody yet is a dashed ring */
+.wka-av { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gsp-bg); color: var(--gsp); font-size: 11px; font-weight: var(--fw-semi); letter-spacing: 0.02em; line-height: 1; }
+.wka-av::before { content: attr(data-i); }
+.wka-av.is-me { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--gsp-dot); }
+.wka-av.is-none { background: transparent; border: 1.5px dashed var(--line-strong, var(--text-3)); }
+
+/* a row that just moved: a soft wash that fades, so the eye finds it */
+@keyframes wk-moved { from { background-color: var(--gsp-bg); } to { background-color: transparent; } }
+.wk-moved > td, .wk-moved.wkc { animation: wk-moved 1.2s var(--ease-out, ease) 1; }
+@media (prefers-reduced-motion: reduce) { .wk-moved > td, .wk-moved.wkc { animation: none; } }
+
+/* the queue filter sits with the other filters, as tall as them */
+.wkq .smenu__note { margin-left: auto; padding-left: var(--sp-8); font-variant-numeric: tabular-nums; }
+
+/* a phone: each task a card, its assignee in the foot */
+.wkc-list { display: grid; gap: var(--sp-12); margin: 0; padding: 0 var(--sp-16) var(--sp-16); list-style: none; }
+.wkc { display: grid; gap: var(--sp-6); padding: var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface, #fff); min-width: 0; }
+.wkc.is-ticked { border-color: var(--text); background: var(--primary-soft); }
+.wkc__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 28px; }
+.wkc__top-l { display: inline-flex; align-items: center; gap: var(--sp-8); min-width: 0; }
+.wkc__top-l > * { flex: none; }
+.wkc__top-l > .wkc__q { flex: 0 1 auto; }
+.wkc__t { margin: 0; font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
+.wkc__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); overflow-wrap: anywhere; }
+.wkc__foot { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-12); margin-top: var(--sp-6); padding-top: 10px; border-top: 1px solid var(--line); }
+.wkc__q { font-size: var(--t-caption); color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wkc__k { font-size: var(--t-caption); color: var(--text-3); }
+.wkc__acts { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-16); }
+.wkc__acts .btn--link { padding: 0; height: auto; min-height: 32px; }
+.wkc .wka { margin-left: auto; }
+.wkc__acts .btn--link, .wkc__acts .btn--link:hover { color: var(--ok); }
+
+/* a phone: the filters stack, full width, in every role's My work */
+@media (max-width: 760px) {
+  .iw-filters, .rw-filters, .gw-filters, .mw-filters { width: 100%; }
+  .iw-filter, .rw-filter, .gw-filter, .mw-filter { width: 100%; }
+}
