@@ -364,7 +364,9 @@ export type RpStatus = (typeof RP_STATUSES)[number];
  * turned down, or gone quiet), so no line is paid and no notice applies. One rule for the engine, a notice's RPs and
  * their count.
  */
-export const RP_STATUS_EARNING: Record<RpStatus, 'earns' | 'held' | 'none'> = {
+export type RpEarning = 'earns' | 'enrolled' | 'held' | 'none';
+/** Jovial, 3 Dec (Suman's doc): `enrolled` = a Dormant partner keeps earning on the students it has already enrolled (worked out and paid), but no new notice takes it on. */
+export const RP_STATUS_EARNING: Record<RpStatus, RpEarning> = {
   'Not activated': 'none',
   Verifying: 'none',
   'Documents sent back': 'none',
@@ -372,12 +374,14 @@ export const RP_STATUS_EARNING: Record<RpStatus, 'earns' | 'held' | 'none'> = {
   'Agreement signed': 'earns',
   Rejected: 'none',
   Suspended: 'held',
-  Dormant: 'none',
+  Dormant: 'enrolled',
 };
 /** How a status earns; a partner with no status known (a sandbox's) earns. */
-export const rpEarning = (status?: string): 'earns' | 'held' | 'none' => (status ? RP_STATUS_EARNING[status as RpStatus] ?? 'none' : 'earns');
+export const rpEarning = (status?: string): RpEarning => (status ? RP_STATUS_EARNING[status as RpStatus] ?? 'none' : 'earns');
 /** The partner's status lets it earn (paid or held). */
 export const rpCanEarn = (status?: string) => rpEarning(status) !== 'none';
+/** The partner can be put on a new notice: only a status that fully earns (not Dormant, Suspended or not yet a partner). */
+export const rpTakesNotices = (status?: string) => rpEarning(status) === 'earns';
 export type RpDoc = { name: string; state: 'With BAP' | 'Verified' | 'Sent back' | 'Missing'; file: string };
 export type RecruitmentPartner = {
   id: string;

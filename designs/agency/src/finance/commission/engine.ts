@@ -16,7 +16,7 @@
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { ADDS, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
-import { rpCanEarn, rpEarning } from '../../institution/data/records';
+import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, courseTypeOf, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
 import { termsVersions, versionLabel } from './words';
 
@@ -301,15 +301,15 @@ export const noticeRegionHas = (n: Pick<Notice, 'regions'>, rp: Pick<CtxRp, 'reg
  */
 export function noticeRpsOf<R extends Pick<CtxRp, 'id' | 'region' | 'status'>>(n: Pick<Notice, 'rps' | 'regions'>, rps: R[], groups: Record<string, string[]> = {}): { rp: R | undefined; id: string; via: 'listed' | 'region' }[] {
   // QA r3b (N8): only partners whose status can earn (RP_STATUS_EARNING); `noticeRpsListedIdle` names the others
-  const listed = n.rps.map((id) => ({ rp: rps.find((r) => r.id === id), id, via: 'listed' as const })).filter((x) => rpCanEarn(x.rp?.status));
-  const byRegion = rps.filter((r) => !n.rps.includes(r.id) && rpCanEarn(r.status) && noticeRegionHas(n, r, groups)).map((r) => ({ rp: r, id: r.id, via: 'region' as const }));
+  const listed = n.rps.map((id) => ({ rp: rps.find((r) => r.id === id), id, via: 'listed' as const })).filter((x) => rpTakesNotices(x.rp?.status));
+  const byRegion = rps.filter((r) => !n.rps.includes(r.id) && rpTakesNotices(r.status) && noticeRegionHas(n, r, groups)).map((r) => ({ rp: r, id: r.id, via: 'region' as const }));
   return [...listed, ...byRegion];
 }
 /** QA r3b (N8): the notice is open to this RP, by the same rule as `noticeRpsOf` and `noticeCovers`: its status can earn, and it's listed or in one of the notice's sales regions. */
 export const noticeHasRp = (n: Pick<Notice, 'rps' | 'regions'>, rp: Pick<CtxRp, 'id' | 'region' | 'status'>, groups: Record<string, string[]> = {}) => rpCanEarn(rp.status) && (n.rps.includes(rp.id) || noticeRegionHas(n, rp, groups));
 /** QA r3b (N8): RPs a notice lists that can't use it while their status can't earn (they can once it does). */
 export function noticeRpsListedIdle<R extends Pick<CtxRp, 'id' | 'status'>>(n: Pick<Notice, 'rps'>, rps: R[]): R[] {
-  return n.rps.map((id) => rps.find((r) => r.id === id)).filter((r): r is R => !!r && !rpCanEarn(r.status));
+  return n.rps.map((id) => rps.find((r) => r.id === id)).filter((r): r is R => !!r && !rpTakesNotices(r.status));
 }
 /**
  * A notice covers an enrolment: one of its RPs (none listed: every RP in its sales regions), enrolled in its period (and
