@@ -9,7 +9,7 @@ import { OTHER_REASON } from '../../admin/data/config';
 import { useCfg } from '../../admin/data/cfg';
 import { SelectMenu, type MenuOption } from '../../components/SelectMenu';
 import { useShows } from '../../proto/viewOnly';
-import { CLOSE_AT, DEFER_KIND, STAGES, STATUS, STATUS_NEEDS, courseOf, destOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
+import { CLOSE_AT, DEFER_KIND, END_HINT, STAGES, STATUS, STATUS_NEEDS, courseOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
 import './applications.css';
 
 /**
@@ -41,11 +41,13 @@ const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB`
  * lodges the visa (and the lodgement proof when GSP lodged it); Visa granted, the visa grant, when GSP lodged it.
  *
  * 2 Dec: an interview's Failed closes the application the way its status says (pre-deposit: Declined), asking why
- * with that reason picked; the visa's Deposit refund pending is offered only where Admin says the destination refunds;
- * the reasons are Admin's Closing reasons as last saved.
+ * with that reason picked; the reasons are Admin's Closing reasons as last saved.
+ *
+ * 3 Dec (Jovial): every status is the same for every destination, so Deposit refund pending is offered at Confirmation
+ * letter and at Visa everywhere, and the confirmation letter is just "Confirmation letter": the destination's own
+ * name for it (the CAS, the CoE…) is the hint under its upload. Withdrawn carries its line from END_HINT.
  */
 export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
-  const d = destOf(a);
   const c = courseOf(a);
   const [stage, setStage] = useState<number>(stageOf(a));
   const [k, setK] = useState<string>(a.status);
@@ -59,7 +61,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const [whyTried, setWhyTried] = useState(false);
   useEffect(() => {
     // an interview failed: its own reason, when Admin lists it, is picked already
-    const own = closing?.from ? STATUS[closing.from].text(d).toLowerCase() : '';
+    const own = closing?.from ? STATUS[closing.from].text.toLowerCase() : '';
     setWhy(own ? reasonsFor(closing!.end).find((r) => r.toLowerCase() === own) ?? '' : '');
     setWhyOther('');
     setWhyTried(false);
@@ -86,8 +88,8 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const back = useShows('app.stage-back');
   const stages: MenuOption[] = STAGES.map((st, i) => ({ value: String(i), label: `${i + 1}. ${st}`, note: i === stageOf(a) ? 'Now' : i < stageOf(a) && !back ? 'Only Global Ops can move back' : undefined, disabled: i < stageOf(a) && !back }));
   const statuses: MenuOption[] = [
-    ...statusesAt(stage, d, (x) => !!cfg.visaRefunds[x]).map((x) => ({ value: x, label: STATUS[x].text(d), note: x === a.status ? 'Now' : STATUS[x].closes ? `Closes as ${STATUS[x].closes!.toLowerCase()}` : undefined })),
-    ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : undefined, disabled: kind === DEFER_KIND && !!onDefer && !!deferBlocked })),
+    ...statusesAt(stage).map((x) => ({ value: x, label: STATUS[x].text, note: x === a.status ? 'Now' : STATUS[x].closes ? `Closes as ${STATUS[x].closes!.toLowerCase()}` : undefined })),
+    ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : END_HINT[kind], disabled: kind === DEFER_KIND && !!onDefer && !!deferBlocked })),
   ];
   const picked = k && !k.startsWith('end:') && k in STATUS ? (k as StatusKey) : undefined;
   const need = picked ? STATUS_NEEDS[picked] : undefined;
@@ -101,7 +103,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const enrolErr = picked === 'enrolled' && okStatus ? enrolBlock(a) : okStatus ? leaveBlock(a, k) : '';
   const clean = ref.trim().toUpperCase();
   const refErr = need?.reference && !noRef ? (!clean ? 'Add the university reference ID, or tick No reference ID.' : !REF.test(clean) ? 'Use 3 to 30 letters, numbers or dashes, as the university wrote it.' : '') : '';
-  const fileErr = mustUpload && !file ? bad || `Upload the ${letter!.label.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}.` : bad;
+  const fileErr = mustUpload && !file ? bad || `Upload the ${letter!.name.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}.` : bad;
   const visaErr = need?.lodger && !visaBy ? 'Pick who lodges the visa.' : '';
   const go = () => {
     setTried(true);
@@ -240,10 +242,10 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
             <div className="gstat__more">
               {onFile && !file ? (
                 <p className="small">
-                  {letter.label} is already in Documents ({onFile.file}). Upload a newer copy only if it changed.
+                  {letter.name} is already in Documents ({onFile.file}). Upload a newer copy only if it changed.
                 </p>
               ) : null}
-              <LetterField id="gstat-letter" label={letter.optional ? `${letter.label} (optional)` : letter.label} required={mustUpload} file={file} error={tried || bad ? fileErr : ''} onFile={pickFile} onRemove={() => setFile(null)} />
+              <LetterField id="gstat-letter" label={letter.optional ? `${letter.name} (optional)` : letter.name} hint={letter.hint} required={mustUpload} file={file} error={tried || bad ? fileErr : ''} onFile={pickFile} onRemove={() => setFile(null)} />
             </div>
           )}
         </div>
@@ -262,7 +264,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
       >
         {closing && (
           <p>
-            {closing.from ? `${STATUS[closing.from].text(d)}, so it ` : 'It '}closes as <strong>{closing.end.toLowerCase()}</strong>, at {STAGES[closing.stage]}. GSP and the RP both see it closed, and what’s still asked for goes.
+            {closing.from ? `${STATUS[closing.from].text}, so it ` : 'It '}closes as <strong>{closing.end.toLowerCase()}</strong>, at {STAGES[closing.stage]}. GSP and the RP both see it closed, and what’s still asked for goes.
           </p>
         )}
         {closing && (
@@ -289,7 +291,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
 }
 
 /** A letter to upload with the status: a drop zone until a file is in, then the file with Replace and Remove. */
-function LetterField({ id, label, required = true, file, error, onFile, onRemove }: { id: string; label: string; required?: boolean; file: { name: string; size: number } | null; error?: string; onFile: (f: File | null) => void; onRemove: () => void }) {
+function LetterField({ id, label, hint, required = true, file, error, onFile, onRemove }: { id: string; label: string; /** Helper text: what the destination calls it (3 Dec). */ hint?: string; required?: boolean; file: { name: string; size: number } | null; error?: string; onFile: (f: File | null) => void; onRemove: () => void }) {
   const [over, setOver] = useState(false);
   const drop = (e: DragEvent) => {
     e.preventDefault();
@@ -302,7 +304,7 @@ function LetterField({ id, label, required = true, file, error, onFile, onRemove
       className="vh"
       type="file"
       accept=".pdf,.jpg,.jpeg,.png"
-      aria-describedby={error ? `${id}-error` : undefined}
+      aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
       onChange={(e) => {
         onFile(e.target.files?.[0] ?? null);
         e.target.value = '';
@@ -365,6 +367,11 @@ function LetterField({ id, label, required = true, file, error, onFile, onRemove
           </span>
           {picker}
         </label>
+      )}
+      {hint && !error && (
+        <p className="field__msg" id={`${id}-hint`}>
+          {hint}
+        </p>
       )}
       {error && (
         <p className="field__msg field__msg--error" id={`${id}-error`} role="alert">

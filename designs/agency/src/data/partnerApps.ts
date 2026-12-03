@@ -140,7 +140,7 @@ export function partnerApplications(): Application[] {
       history: [
         { at: made, who: 'you', text: `Application started for ${name}`, by: counsellorOf(x.rp) },
         ...(x.uniRef ? [{ at: made + 3 * DAY, who: 'gsp' as const, text: `Submitted to ${uni}. Reference ${x.uniRef}`, by: 'Meera Pillai' }] : []),
-        { at: since, who: 'gsp' as const, text: x.end ? `Closed, ${x.end.kind.toLowerCase()}: ${x.end.reason}` : STATUS[x.status].text(courseOf({ courseId: x.course }).uni.country), by: 'Meera Pillai' },
+        { at: since, who: 'gsp' as const, text: x.end ? `Closed, ${x.end.kind.toLowerCase()}: ${x.end.reason}` : STATUS[x.status].text, by: 'Meera Pillai' },
       ],
       chat: [],
     };

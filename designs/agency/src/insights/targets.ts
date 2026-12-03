@@ -1,6 +1,6 @@
 /**
  * Targets (Jovial, 18 Nov): what the business aims for, by BDM, sales region, destination, university or IP, per
- * month or quarter of the course start, for each stage (applications, submitted, offers, deposits, CoE/CAS,
+ * month or quarter of the course start, for each stage (applications, submitted, offers, deposits, confirmation letter,
  * enrolments) and revenue. The business shares them as a table; Admin uploads it as a CSV into a named version
  * (AOP, SL Offsite, a revision …); one version is current, and the dashboards compare with it.
  */
@@ -14,12 +14,13 @@ import { peopleOf } from '../admin/data/config';
 export const TARGET_LEVELS = ['Company', 'Sales region', 'BDM', 'Destination', 'University'] as const;
 export type TargetLevel = (typeof TARGET_LEVELS)[number];
 /** What a target counts: a milestone of the dashboards (by its key), or revenue in AUD. */
-export const TARGET_METRICS: { col: string; key: string }[] = [
+/** `was`: an earlier column name a file may still use (CoE/CAS until 3 Dec: no stage is named for a destination). */
+export const TARGET_METRICS: { col: string; key: string; was?: string }[] = [
   { col: 'Applications', key: 'received' },
   { col: 'Submitted', key: 'submitted' },
   { col: 'Offers', key: 'offer' },
   { col: 'Deposits', key: 'deposit' },
-  { col: 'CoE/CAS', key: 'enroldoc' },
+  { col: 'Confirmation letter', key: 'enroldoc', was: 'CoE/CAS' },
   { col: 'Enrolments', key: 'enrolled' },
   { col: 'Revenue (AUD)', key: 'revenue' },
 ];
@@ -85,7 +86,7 @@ export function readTargets(text: string, names: Record<TargetLevel, string[]>):
   const col = (w: string) => head.findIndex((h) => h === w.toLowerCase());
   const cLevel = col('Level'), cName = col('Name'), cPeriod = col('Period');
   if (cLevel < 0 || cName < 0 || cPeriod < 0) return { rows: [], error: 'The file needs Level, Name and Period columns.' };
-  const cMetric = TARGET_METRICS.map((m) => [m, col(m.col)] as const).filter(([, i]) => i >= 0);
+  const cMetric = TARGET_METRICS.map((m) => [m, col(m.col) >= 0 || !m.was ? col(m.col) : col(m.was)] as const).filter(([, i]) => i >= 0);
   if (!cMetric.length) return { rows: [], error: `The file needs at least one of: ${TARGET_METRICS.map((m) => m.col).join(', ')}.` };
   const seen = new Set<string>();
   return {
@@ -148,7 +149,7 @@ export function targetFor(v: TargetVersion | undefined, level: TargetLevel, name
 }
 
 /** The seeded versions (sample records, as the business might share them). */
-const AOP = `Level,Name,Period,Applications,Submitted,Offers,Deposits,CoE/CAS,Enrolments,Revenue (AUD)
+const AOP = `Level,Name,Period,Applications,Submitted,Offers,Deposits,Confirmation letter,Enrolments,Revenue (AUD)
 Company,{company},AMJ 26,2600,1700,1150,380,330,250,1000000
 Company,{company},JAS 26,3300,2100,1450,480,410,310,1250000
 Company,{company},OND 26,4200,2700,1850,600,520,400,1600000

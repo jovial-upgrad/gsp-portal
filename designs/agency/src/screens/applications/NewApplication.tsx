@@ -492,7 +492,7 @@ export function NewApplication({
                   {dupe && (
                     <div className="dupe">
                       <p className="dupe__t">
-                        {s?.first} already has this application: <strong className="num">{dupe.id}</strong>, {STATUS[dupe.status].text(c.uni.country).toLowerCase()}.
+                        {s?.first} already has this application: <strong className="num">{dupe.id}</strong>, {STATUS[dupe.status].text.toLowerCase()}.
                       </p>
                       <Button variant="secondary" size="sm" onClick={() => onOpenApp(dupe.id)}>
                         Open {dupe.id}

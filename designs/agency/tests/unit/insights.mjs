@@ -25,7 +25,7 @@ try {
   ok('Drop = every application of the student closed', st.drop.every((id) => d.apps.filter((a) => a.student === id).every((a) => !!a.end)));
   // the dashboards name each checkpoint as the application lifecycle does (no Stages setting)
   const appsMod = await vite.ssrLoadModule('/src/data/applications.ts');
-  ok('checkpoint names are the lifecycle’s', s.milestones.every((x) => appsMod.STAGES.includes(x.label) || Object.values(appsMod.STATUS).some((st2) => st2.text(undefined) === x.label)), s.milestones.map((x) => x.label).join(', '));
+  ok('checkpoint names are the lifecycle’s', s.milestones.every((x) => appsMod.STAGES.includes(x.label) || Object.values(appsMod.STATUS).some((st2) => st2.text === x.label)), s.milestones.map((x) => x.label).join(', '));
   // filters: a regional manager sees only their own BDMs' applications
   const rms = m.regionalManagers(d.queues, d.users, d.regions);
   ok('regional managers lead queues under a Recruitment queue only', rms.size > 0);

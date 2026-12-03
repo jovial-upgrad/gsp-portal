@@ -15,7 +15,7 @@ import { CopyButton } from '../../institution/students/parts';
 import { RP_STATUSES, dateText, todayIso, type RpStatus } from '../../institution/data/records';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
-import { BDMS, agreementsOf, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
+import { BDMS, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { TeamSections } from './Team';
@@ -705,6 +705,7 @@ function RpPage({
       <SendSheet
         open={pop?.kind === 'send'}
         draft={pop?.kind === 'send' ? pop.draft : undefined}
+        version={pop?.kind === 'send' && pop.draft ? pop.draft.version : nextAgreementVersion(r.agreements, now())}
         onClose={close}
         onSave={(a, send) => {
           update((x) => {
@@ -802,23 +803,26 @@ function ReasonSheet({ open, title, cta, onClose, onSave }: { open: boolean; tit
   );
 }
 
-/** Send the agreement (as in the reference): the file, its version, when it takes effect and what changed. */
-function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: OpsAgreement; onClose: () => void; onSave: (a: OpsAgreement, send: boolean) => void }) {
-  const blank = { file: null as FileMeta | null, version: '', effective: '', notes: '' };
+/**
+ * Send the agreement (as in the reference): the file, when it takes effect and what changed. The version is the
+ * system's (Jovial, 3 Dec: generated, never typed): the RP's next number, shown read-only; a draft keeps its own.
+ */
+function SendSheet({ open, draft, version, onClose, onSave }: { open: boolean; draft?: OpsAgreement; version: string; onClose: () => void; onSave: (a: OpsAgreement, send: boolean) => void }) {
+  const blank = { file: null as FileMeta | null, effective: '', notes: '' };
   const [v, setV] = useState(blank);
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [seen, setSeen] = useState(open);
   if (open !== seen) {
     setSeen(open);
-    if (open) (setV(draft ? { file: draft.file, version: draft.version, effective: draft.effective ?? '', notes: draft.notes ?? '' } : blank), setTried(false), setFileErr(null));
+    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', notes: draft.notes ?? '' } : blank), setTried(false), setFileErr(null));
   }
-  const err = { file: !v.file ? 'Upload the agreement.' : null, version: !v.version.trim() ? 'Enter the version the RP sees.' : null };
+  const err = { file: !v.file ? 'Upload the agreement.' : null };
   const save = (send: boolean) => {
     setTried(true);
     if (send && Object.values(err).some(Boolean)) return;
     if (!send && !v.file) return;
-    onSave({ id: draft?.id ?? '', version: v.version.trim() || 'Draft', file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, status: 'draft' }, send);
+    onSave({ id: draft?.id ?? '', version, file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, status: 'draft' }, send);
   };
   return (
     <Sheet
@@ -861,8 +865,8 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
             onFile={(f) => setV((p) => ({ ...p, file: f }))}
           />
         </Field>
-        <Field id="ops-agr-version" label="Version" required error={tried ? err.version : null}>
-          <TextInput id="ops-agr-version" value={v.version} placeholder="Like v4 · Nov 2026" invalid={tried && !!err.version} onChange={(e) => setV({ ...v, version: e.target.value })} />
+        <Field id="ops-agr-version" label="Version">
+          <TextInput id="ops-agr-version" value={version} readOnly aria-readonly="true" />
         </Field>
         <Field id="ops-agr-from" label="Effective from" optional>
           <TextInput id="ops-agr-from" type="date" value={v.effective} onChange={(e) => setV({ ...v, effective: e.target.value })} />

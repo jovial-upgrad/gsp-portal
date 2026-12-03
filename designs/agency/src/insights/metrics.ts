@@ -4,8 +4,7 @@
  */
 import { STAGES, STATUS, STATUS_ORDER, type EndKind, type StatusKey } from '../data/applications';
 import type { CloseReasons } from '../admin/data/config';
-import { ENROL_DOC } from '../data/applications';
-import { COURSES, UNIVERSITIES, type Destination } from '../data/courses';
+import { COURSES, UNIVERSITIES } from '../data/courses';
 import { queueTree, type Queue, type Region, type User } from '../admin/data/config';
 import type { RepApp, Reporting } from './data';
 
@@ -19,8 +18,8 @@ import type { RepApp, Reporting } from './data';
 export type Milestone = { key: string; label: string; status: StatusKey };
 const stageFirst = (k: StatusKey) => STATUS_ORDER.find((x) => STATUS[x].stage === STATUS[k].stage) === k;
 /** The lifecycle's name for a checkpoint's status: the stage's name when it opens its stage, else the status. */
-export const lifecycleName = (k: StatusKey) => (stageFirst(k) && STATUS[k].stage !== STATUS.enrolled.stage ? STAGES[STATUS[k].stage] : STATUS[k].text(undefined as never));
-const checkpoint = (key: string, status: StatusKey, asStatus = false): Milestone => ({ key, status, label: asStatus ? STATUS[status].text(undefined as never) : lifecycleName(status) });
+export const lifecycleName = (k: StatusKey) => (stageFirst(k) && STATUS[k].stage !== STATUS.enrolled.stage ? STAGES[STATUS[k].stage] : STATUS[k].text);
+const checkpoint = (key: string, status: StatusKey, asStatus = false): Milestone => ({ key, status, label: asStatus ? STATUS[status].text : lifecycleName(status) });
 /**
  * An interview track the Interview tracker counts (2 Dec: two named interviews, pre-deposit at Offer received and
  * post-deposit at Deposit): its statuses, and which of them are the outcomes.
@@ -130,8 +129,6 @@ export const lastChange = (a: RepApp) => a.moves[a.moves.length - 1].at;
 export const daysSince = (at: number, now: number) => Math.max(0, Math.floor((now - at) / 86_400_000));
 /** The furthest milestone it has reached. */
 export const milestoneOf = (a: RepApp, ms: Milestone[]) => [...ms].reverse().find((m) => reachedAt(a, m.status) !== undefined) ?? ms[0];
-/** The confirmation document a destination issues (CoE, CAS, I-20 …). */
-export const enrolDocOf = (d: Destination) => ENROL_DOC[d];
 
 /* ---------- filters ---------- */
 export type Filters = {

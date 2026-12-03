@@ -169,7 +169,7 @@ export type TaskRule = {
 /** A rule's When, with its number filled in. */
 export const whenText = (r: TaskRule) => (r.param ? r.when.replace('{days}', String(r.param.n)) : r.when).replace('{words}', (r.words ?? []).map((w) => `“${w}”`).join(', '));
 /** A status as the application names it, for a rule's When (none of these depends on the destination). */
-const said = (k: StatusKey) => STATUS[k].text('Australia');
+const said = (k: StatusKey) => STATUS[k].text;
 const h = (n: number): Span => ({ n, unit: 'hours' });
 const d = (n: number): Span => ({ n, unit: 'days' });
 const r = (code: string, cat: RuleCat, record: RecordType, name: string, when: string, task: string, to: Destination, sla: Span, sharing: RuleSharing, closes: string, o: Partial<Pick<TaskRule, 'after' | 'afterEvent' | 'remind' | 'param' | 'words' | 'on'>> = {}): TaskRule => ({

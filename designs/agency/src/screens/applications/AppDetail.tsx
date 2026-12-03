@@ -264,11 +264,11 @@ export function AppDetail({
           ...y.history,
           { at: now, who: 'you', text: sent.length ? `Sent ${sent.length === 1 ? `the ${named(sent[0].title)}` : `${sent.length} documents`} to GSP` : 'Sent to GSP', by: me },
           ...(sent.length ? [{ at: now, who: 'ai' as const, text: 'GSP Assist checked the files first: right documents, names match' }] : []),
-          { at: now, who: 'system', text: STATUS[next].text(d) },
+          { at: now, who: 'system', text: STATUS[next].text },
         ],
       };
     });
-    say(`Sent. ${STATUS[next].text(d)}.`);
+    say(`Sent. ${STATUS[next].text}.`);
   };
 
   const chase = () => {

@@ -211,7 +211,7 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
   );
 }
 /** The status in words: the portal's own status text, or the closing reason. */
-export const statusOf = (a: RepApp) => (a.end ? `Closed: ${a.end.kind}` : STATUS[a.moves[a.moves.length - 1].s].text(a.dest));
+export const statusOf = (a: RepApp) => (a.end ? `Closed: ${a.end.kind}` : STATUS[a.moves[a.moves.length - 1].s].text);
 
 /* ---------- a table: columns say how to show and how to export each cell ---------- */
 export type Col<R> = { h: string; n?: boolean; v: (r: R) => ReactNode; csv?: (r: R) => string | number };
@@ -301,7 +301,7 @@ export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number })
     ['Application BDM', a.bdm],
     ['Sales region', a.region],
     ['Admissions officer', a.officer],
-    ['Stage', `${STAGES[stageNow(a)]}: ${STATUS[a.moves[a.moves.length - 1].s].text(a.dest)}`],
+    ['Stage', `${STAGES[stageNow(a)]}: ${STATUS[a.moves[a.moves.length - 1].s].text}`],
     ...(a.end ? ([['Closed', `${a.end.kind}: ${a.end.reason}, ${day(a.end.at)}`]] as [string, ReactNode][]) : []),
   ];
   return (
@@ -336,7 +336,7 @@ export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number })
                 <tr key={`${m.s}-${m.at}`}>
                   <td>{day(m.at)}</td>
                   <td>{STATUS[m.s].owner === 'end' ? '' : STAGES[STATUS[m.s].stage]}</td>
-                  <td>{STATUS[m.s].owner === 'end' ? `${STATUS[m.s].text(a.dest)}: ${a.end?.kind ?? ''}` : STATUS[m.s].text(a.dest)}</td>
+                  <td>{STATUS[m.s].owner === 'end' ? `${STATUS[m.s].text}: ${a.end?.kind ?? ''}` : STATUS[m.s].text}</td>
                   <td className="n">{daysSince(m.at, a.moves[i + 1]?.at ?? now)}</td>
                 </tr>
               ))}

@@ -268,6 +268,8 @@ No changes from the 27 Oct review.
 - [x] Jovial, 3 Dec ("build it"; R245–R257): **the nine stages and their statuses**, from the GLOBAL stage names (Nippun's proposal, 2 Dec, with Ali's reply): Application initiated, Quality check, Submitted to university, Offer received, Verification, Deposit (new), Confirmation letter, Visa, Enrolment. Ready to submit moves to Quality check; Submitted to university's entry status reads With the university; Additional documents sent to university is back; two named interviews (pre-deposit at Offer received, post-deposit at Deposit; a Fail closes the application); Finance and background check done and Conditions submitted to university (GS) at Verification; the unconditional offer only at Deposit; Tuition or deposit paid replaces the two payment-proof statuses and Payment proof under review is gone; Confirmation letter received keeps the destination's name (CoE, CAS); Visa lodgement pending is gone (who lodges, and the proof, at Visa decision pending); Deposit refund pending at Visa only where Admin says the destination refunds (New Zealand off); Declined replaces Not eligible and Withdrawn is new; Student withdrawn at Enrolment. Older records land on the nearest status. Defer restarts at With the university. (3 Dec, commit “Stages v2: the nine GLOBAL stages and their statuses”)
   - Against the 28 Oct item above (Nesil's 8-stage concept) and 4 Nov's Acceptance and visa statuses: both are replaced; REGRESSION lists each (R245–R257).
   - Open question (for Jovial, in the chat): the order inside Submitted to university, and who has the post-deposit interview's Fail.
+    - Answered, 3 Dec (Jovial, "rest all okay"; R263): the order stays requested → verifying → sent to university, and a failed post-deposit interview still closes as Refused after assessment.
+- [x] Jovial, 3 Dec (R258–R263): **stage and status names are common to every destination**: both "Conditions submitted to university" lose (GS)/(Non GS); the confirmation letter is **Confirmation letter** everywhere (statuses, Change status, Documents, requests, dashboards), with the destination's own name (CAS, CoE …) only as the hint under its upload; **Deposit refund pending** at Confirmation letter and Visa for every destination; **Visa decision pending** waits on the decision once the lodgement proof is checked; **Withdrawn** says "GSP or the university withdrew it" in Change status. (3 Dec, branch stages-common)
 - [x] Jovial, 3 Dec (R230): the chat's **Request document** picker lists Admin's Request Categories, then the documents Admin's rules ask applications for, then Other; no fixed list. Within the chat Decision (the document request stays the only structured template). (3 Dec, branch r3-answers-work)
 
 ## Profile (RP Admin)
@@ -483,6 +485,7 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Jovial, 3 Dec (R229): **Emails › Mail Categories**: add, rename, reorder and remove the Inbox's categories and their suggestion words; removing one in use asks where its mails go. (3 Dec, branch r3-answers-work)
 - [x] Jovial, 3 Dec (R230): **Document Configuration › Request Categories** now feed the chat's Request document in every role. (3 Dec, branch r3-answers-work)
 - [x] Jovial, 3 Dec (R228): Anna is **Anna Ocampo**. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec (R260, R262): **Closing Reasons** drops the per-destination "Deposit refund after a visa refusal" setting (Deposit refund pending is offered for every destination), and **Withdrawn** shows its line "GSP or the university withdrew it"; the request category reads **Confirmation letter** (R259). (3 Dec, branch stages-common)
 
 ## RP Ops
 
@@ -508,6 +511,8 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Nesil, 6 Nov: **GSP · RP Ops checked against the access sheet** (E edit, V view, – not shown) and changed to match: **Mail V** (Inbox read only), **Students V**, **Applications V** (Chat and Documents V; Mail, Submission and commission –), **no commission in Course search**, a recruitment partner's **Commission E** (new tab), and **Institution partners E** added to the menu (Documents and Commission E). Master Partners and the rest of Recruitment partners were already E; Universities, Courses and Announcements already –. (6 Nov, commit “GSP · RP Ops: access as the sheet says”)
   - Chosen in the build, for Nesil to confirm: Home isn't on the sheet, so it stays RP Ops' queue; Course search's Apply still opens the new application form, though Applications is V.
 - [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
+
+- [x] Jovial, 3 Dec (R264): **RP agreement versions are generated**: Send the agreement shows the version read-only (the RP's next number and the month, like "v4 · Dec 2026"); nobody types it. (3 Dec, branch stages-common)
 
 ## GSP · Institution Ops
 

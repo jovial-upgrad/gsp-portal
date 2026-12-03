@@ -890,6 +890,8 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 - **Stage path (`.strack`):** one column a stage; a stage's name wraps to at most two lines (`text-wrap: balance`, clamped at two, the row reserving both so the dates under them line up); on phones only the current stage's name shows, under its dot.
 - **A status that closes** (an interview's Failed) is listed with the stage's statuses, with a grey note "Closes as declined"; picking it opens the close confirmation with its reason picked.
 - **Every status** has one owner (`you`, `gsp` or `uni`, or `done` or `end`) and plain words.
+- **Names are common to every destination** (Jovial, 3 Dec): no stage, status, filter, count group, chip, task title, notification or dashboard label names a destination's document (CAS, CoE, I-20, LOA) or carries a qualifier like "(GS)". The destination's own name may appear only as **helper text**, such as the hint under an upload field ("In the UK this is the Confirmation of Acceptance for Studies (CAS)").
+- **A way of closing whose name doesn't say who closed it** carries a one-line note from the data (`END_HINT`): Withdrawn, "GSP or the university withdrew it", as the grey note in Change status's list and under its title in Admin › Closing Reasons.
 - **In tables:** the owner word with its dot, then the status, then the stage meter (`.astat`, `.smeter`).
 - **On the application page:** the header names the next step and who has it. The chat shows the same.
 - **Agencies never see internal statuses or staff checks.**

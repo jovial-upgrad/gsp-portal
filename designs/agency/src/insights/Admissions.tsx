@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PageHead } from '../institution/records/parts';
-import { ENROL_DOC, STAGES, STATUS } from '../data/applications';
+import { CONFIRM_DOC, ENROL_DOC, STAGES, STATUS } from '../data/applications';
 import { COURSE_STATUSES, type CourseRec } from '../institution/data/catalogue';
 /** A course students can apply to: the catalogue's first status. */
 const LIVE = COURSE_STATUSES[0];
@@ -19,7 +19,7 @@ const TABS: [Tab, string][] = [
   ['pre', 'Pre-submission'],
   ['post', 'Post-submission'],
   ['offers', 'Offers'],
-  ['docs', 'CAS / I-20 / CoE'],
+  ['docs', CONFIRM_DOC],
   ['visa', 'Deposit → visa'],
   ['interview', 'Interview tracker'],
   ['reports', 'Reports'],
@@ -27,7 +27,7 @@ const TABS: [Tab, string][] = [
 
 /**
  * Admissions dashboards (round 2, 18 Nov): Ramish's university tracker, the India team's pipeline, submission, offer,
- * CoE and visa views, the Interview tracker and Ali's four reports. Every number opens its students.
+ * confirmation letter and visa views, the Interview tracker and Ali's four reports. Every number opens its students.
  */
 export function Admissions({ d, s, f, setF, now, unlocks, courses, target, closeReasons }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; target?: TargetVersion; closeReasons: CloseReasons[] }) {
   const rejects = useMemo(() => rejectionKinds(closeReasons), [closeReasons]);
@@ -78,7 +78,7 @@ function Tracker({ apps, s, n, unlocks, target }: { apps: RepApp[]; s: InsightSe
     { h: 'App → offer', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
     { h: 'Deposits', n: true, v: (r) => n(r.c.deposits, `${r.name}: deposits`), csv: (r) => r.c.deposits.length },
     { h: 'App → deposit', n: true, v: (r) => pct(rate(r.c.deposits.length, r.c.apps.length)) },
-    { h: msOf(s, 'enroldoc').label, n: true, v: (r) => n(r.c.enroldoc, `${r.name}: ${ENROL_DOC[r.dest]} issued`), csv: (r) => r.c.enroldoc.length },
+    { h: msOf(s, 'enroldoc').label, n: true, v: (r) => n(r.c.enroldoc, `${r.name}: ${CONFIRM_DOC.toLowerCase()} issued`), csv: (r) => r.c.enroldoc.length },
     { h: 'Enrolments', n: true, v: (r) => n(r.c.enrolled, `${r.name}: enrolled`), csv: (r) => r.c.enrolled.length },
     { h: 'Enrolment target', n: true, v: (r) => (r.tgt === null ? '—' : r.tgt.toLocaleString('en-GB')), csv: (r) => r.tgt ?? '' },
     { h: 'Needed for top slab', n: true, v: (r) => (r.need === null ? <span className="ins-note">No tiers</span> : <span title={`Top slab from ${r.top} enrolments · ${r.tier}`}>{r.need}</span>), csv: (r) => r.need ?? '' },
@@ -127,7 +127,7 @@ function Pipeline({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSett
     { h: 'RP', v: (a) => rp.get(a.rp) ?? '' },
     { h: 'RP counsellor', v: (a) => a.counsellor },
     { h: 'Stage', v: (a) => STAGES[stageNow(a)] },
-    { h: 'Status', v: (a) => STATUS[a.moves[a.moves.length - 1].s].text(a.dest) },
+    { h: 'Status', v: (a) => STATUS[a.moves[a.moves.length - 1].s].text },
     { h: 'Days', n: true, v: (a) => ageOf(a) },
   ];
   return (
@@ -288,7 +288,7 @@ function Offers({ apps, s, n, open }: { apps: RepApp[]; s: InsightSettings; n: N
   );
 }
 
-/* CAS / I-20 / CoE by destination: the document each destination issues */
+/* The confirmation letter by destination (3 Dec: one name everywhere; the destination's own name for it is a helper column) */
 function EnrolDocs({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettings; now: number; n: N; open: (t: string, a: RepApp[]) => void }) {
   const doc = msOf(s, 'enroldoc'), off = msOf(s, 'offer'), dep = msOf(s, 'deposit');
   const all = convRow(apps, s);
@@ -302,13 +302,13 @@ function EnrolDocs({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettin
   type R = (typeof rows)[number];
   const cols: Col<R>[] = [
     { h: 'Destination', v: (r) => r.k },
-    { h: 'Document', v: (r) => r.doc },
+    { h: 'Called there', v: (r) => r.doc },
     { h: 'Offers', n: true, v: (r) => n(r.c.offers, `${r.k}: offers`), csv: (r) => r.c.offers.length },
     { h: 'Unconditional', n: true, v: (r) => n(r.c.uncond, `${r.k}: unconditional`), csv: (r) => r.c.uncond.length },
     { h: 'Deposits', n: true, v: (r) => n(r.c.deposits, `${r.k}: deposits`), csv: (r) => r.c.deposits.length },
-    { h: 'Issued', n: true, v: (r) => n(r.c.enroldoc, `${r.k}: ${r.doc} issued`), csv: (r) => r.c.enroldoc.length },
+    { h: 'Issued', n: true, v: (r) => n(r.c.enroldoc, `${r.k}: ${CONFIRM_DOC.toLowerCase()} issued`), csv: (r) => r.c.enroldoc.length },
     { h: 'Offer → issued', n: true, v: (r) => pct(rate(r.c.enroldoc.length, r.c.offers.length)) },
-    { h: 'Not received', n: true, v: (r) => n(r.nr, `${r.k}: offer, ${r.doc} not received`), csv: (r) => r.nr.length },
+    { h: 'Not received', n: true, v: (r) => n(r.nr, `${r.k}: offer, ${CONFIRM_DOC.toLowerCase()} not received`), csv: (r) => r.nr.length },
     { h: `of which ${s.idleDays}+ d`, n: true, v: (r) => n(r.late, `${r.k}: ${s.idleDays}+ days`), csv: (r) => r.late.length },
     { h: 'Median offer → issued', n: true, v: (r) => (r.med === null ? '—' : `${Math.round(r.med)} d`) },
   ];
@@ -317,10 +317,10 @@ function EnrolDocs({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettin
       <div className="ins-stats">
         <Stat title="Offers" apps={all.offers} sub="Conditional and unconditional" open={open} />
         <Stat title={doc.label} apps={all.enroldoc} sub={`${pct(rate(all.enroldoc.length, all.offers.length))} of offers`} open={open} />
-        <Stat title="Offer, document not received" apps={notYet} sub="Live offers without it" open={open} />
-        <Stat title="Deposited, document pending" apps={depNo} sub="Deposit paid, not issued" open={open} />
+        <Stat title={`Offer, ${CONFIRM_DOC.toLowerCase()} not received`} apps={notYet} sub="Live offers without it" open={open} />
+        <Stat title={`Deposited, ${CONFIRM_DOC.toLowerCase()} pending`} apps={depNo} sub="Deposit paid, not issued" open={open} />
       </div>
-      <Card title="By destination" sub="Each destination's document: the destination's setting · issued = this stage or later" flush action={<CsvButton name="enrolment-documents" rows={rows} cols={cols} />}>
+      <Card title="By destination" sub="Called there: what the destination names the confirmation letter · issued = this stage or later" flush action={<CsvButton name="enrolment-documents" rows={rows} cols={cols} />}>
         <Table rows={rows} cols={cols} rowKey={(r) => r.k} />
       </Card>
       <p className="ins-note">{`A deposit is "${dep.label}" reached.`}</p>
@@ -373,7 +373,7 @@ function Visa({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSettings
     { h: 'RP', v: (a) => rp.get(a.rp) ?? '' },
     { h: 'RP counsellor', v: (a) => a.counsellor },
     { h: 'Stage', v: (a) => STAGES[stageNow(a)] },
-    { h: 'Status', v: (a) => STATUS[a.moves[a.moves.length - 1].s].text(a.dest) },
+    { h: 'Status', v: (a) => STATUS[a.moves[a.moves.length - 1].s].text },
     { h: 'Deposit', v: (a) => new Date(reachedAt(a, M('deposit').status)!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) },
     { h: 'Days since', n: true, v: (a) => daysSince(reachedAt(a, M('deposit').status)!, now) },
   ];
@@ -420,14 +420,14 @@ function Interviews({ apps, s, now, d }: { apps: RepApp[]; s: InsightSettings; n
   const since = (a: RepApp) => daysSince(a.moves.find((m) => trackOf(a).t.statuses.includes(m.s))!.at, now);
   const here = tracks.flatMap((x) => x.current);
   const stepOf = (a: RepApp) => {
-    const t = STATUS[last(a)].text(a.dest).replace(new RegExp(`^${trackOf(a).t.label}\\s*`, 'i'), '');
+    const t = STATUS[last(a)].text.replace(new RegExp(`^${trackOf(a).t.label}\\s*`, 'i'), '');
     return t.charAt(0).toUpperCase() + t.slice(1);
   };
   const cols: Col<RepApp>[] = [
     { h: 'Application', v: (a) => <AppLink a={a} d={d} now={now} />, csv: (a) => a.id },
     // the track, then where in it: "Pre-deposit", "Outcome awaited" (the status without its track's name)
     { h: 'Interview', v: (a) => trackOf(a).t.label.replace(/ interview$/i, ''), csv: (a) => trackOf(a).t.label },
-    { h: 'Status', v: (a) => stepOf(a), csv: (a) => STATUS[last(a)].text(a.dest) },
+    { h: 'Status', v: (a) => stepOf(a), csv: (a) => STATUS[last(a)].text },
     { h: 'University', v: (a) => uniOf(a.uni) },
     { h: 'Course', v: (a) => courseOf(a.course) },
     { h: 'Destination', v: (a) => a.dest },

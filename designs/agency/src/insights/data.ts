@@ -168,7 +168,7 @@ export function sampleReporting(seed = 18_11_2026): Reporting {
     const officers = qAdm ? peopleOf(qAdm, queues).map(nameOf).filter(Boolean) : [];
     for (let k = 0; k < count && apps.length < 3000; k++) {
       const c = pick(byDest.get(dest)!);
-      const a = journey(r, Math.min(today - DAY / 4, created + k * r() * 3 * DAY), `${intake}-01`, today, c.uni.country as Destination);
+      const a = journey(r, Math.min(today - DAY / 4, created + k * r() * 3 * DAY), `${intake}-01`, today);
       apps.push({
         id: `E00${String(110_000 + apps.length).padStart(6, '0')}`,
         student: st.id,
@@ -224,7 +224,7 @@ const INTERVIEWS: { before: StatusKey; share: number; todo: StatusKey; awaiting:
   { before: 'uol', share: 0.2, todo: 'postint', awaiting: 'postawait', pass: 'postpass', resit: 'postresit', fail: 'postfail' },
 ];
 
-function journey(r: () => number, created: number, start: string, today: number, dest: Destination) {
+function journey(r: () => number, created: number, start: string, today: number) {
   const moves: Move[] = [{ s: 'docs', at: created }];
   let at = created;
   const begins = new Date(`${start}T09:00:00`).getTime();
@@ -268,7 +268,7 @@ function journey(r: () => number, created: number, start: string, today: number,
         if (!step(iv.fail, 1, 3)) return { moves };
         const kind = STATUS[iv.fail].closes!;
         const why = CLOSE_REASONS[kind] ?? [OTHER_REASON];
-        const reason = why.find((w) => w.toLowerCase() === STATUS[iv.fail].text(dest).toLowerCase()) ?? why[0];
+        const reason = why.find((w) => w.toLowerCase() === STATUS[iv.fail].text.toLowerCase()) ?? why[0];
         moves.push({ s: 'closed', at });
         return { moves, end: { kind, at, reason } };
       }

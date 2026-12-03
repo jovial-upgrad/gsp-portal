@@ -34,8 +34,8 @@ else { await change(); ok(await open(), 'CoL: blocked without the letter'); awai
 // UoL: no copy on file yet; 2 Dec: it lives at Deposit
 await pick('Deposit', 'Unconditional offer'); t = await dlgText(); ok(/Unconditional offer letter/.test(t), 'UoL: asks for the letter'); await change(); ok(await open(), 'UoL: blocked without the letter');
 await p.setInputFiles('#gstat-letter', { name: 'uol.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change(); ok(!(await open()), 'UoL: moves once uploaded');
-// Confirmation letter (2 Dec: was the acceptance letter), with the destination's name for it
-await pick('Confirmation letter', 'Confirmation letter received'); t = await dlgText(); ok(/Confirmation letter \(CAS\)/.test(t), 'Confirmation letter: asks for the letter, by the destination’s name (CAS)'); await change(); ok(await open(), 'Confirmation letter: blocked without it');
+// Confirmation letter (2 Dec: was the acceptance letter); 3 Dec: one name everywhere, the destination's own is the hint
+await pick('Confirmation letter', 'Confirmation letter received'); t = await dlgText(); ok(/Confirmation letter/.test(t) && !/Confirmation letter \(/.test(t) && /In the UK this is the Confirmation of Acceptance for Studies \(CAS\)/.test(t), 'Confirmation letter: asks for the Confirmation letter, the CAS only as the hint under it'); await change(); ok(await open(), 'Confirmation letter: blocked without it');
 await p.setInputFiles('#gstat-letter', { name: 'coe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change();
 // 17 Nov (after the Finance demo): commission is forecast from Confirmation letter received, so Key details' fees come first
 t = await dlgText(); ok((await open()) && /Add the tuition fee, scholarship and course start date in Key details first/.test(t), 'Confirmation letter: with the letter, still waits for the fees in Key details (commission is forecast from here)');

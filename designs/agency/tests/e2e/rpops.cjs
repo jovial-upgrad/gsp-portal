@@ -113,13 +113,14 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     // no subtext or hints (4 Nov)
     ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && st.includes('PDF, up to 20 MB') && ['Agreement', 'Version', 'Effective from (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 300);
-    ok('…empty: the file and the version are required', (await sheet().locator('.field__msg--error').count()) === 2);
+    ok('…empty: the file is required; the version is the system’s (3 Dec), read-only', (await sheet().locator('.field__msg--error').count()) === 1 && /^v\d+ · \w{3} \d{4}$/.test(await p.inputValue('#ops-agr-version')) && (await p.locator('#ops-agr-version').getAttribute('readonly')) !== null);
+    const agrV = await p.inputValue('#ops-agr-version');
     await p.setInputFiles('#ops-agr-file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); await wait(p, 200);
     ok('…a file that isn’t a PDF is refused', (await sheet().innerText()).includes('can’t be used here'));
     await p.setInputFiles('#ops-agr-file', { name: 'GSP-Partner-Agreement-v4.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2048) }); await wait(p, 200);
-    await p.fill('#ops-agr-version', 'v4 · Nov 2026'); await p.fill('#ops-agr-notes', 'First agreement.');
+    await p.fill('#ops-agr-notes', 'First agreement.');
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 600);
-    ok('…sent: “With the RP”; the button is off while it’s open', (await main()).includes('With the RP') && (await main()).includes('v4 · Nov 2026: with the RP to sign') && await p.getByRole('button', { name: /Send new agreement/ }).isDisabled());
+    ok('…sent: “With the RP”; the button is off while it’s open', (await main()).includes('With the RP') && (await main()).includes(`${agrV}: with the RP to sign`) && await p.getByRole('button', { name: /Send new agreement/ }).isDisabled());
     await p.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
     ok('Prototype: the signed copy comes in, to Accept or Send back', (await main()).includes('Signed copy in') && /uploaded by Kiran Reddy/.test(await main()));
     await p.getByRole('button', { name: /^Accept$/ }).click(); await wait(p, 600);

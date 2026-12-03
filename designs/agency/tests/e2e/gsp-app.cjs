@@ -150,12 +150,12 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.locator('#gname-name').fill('');
     await p.locator('.gname').getByRole('button', { name: 'Add to documents' }).click();
     ok(await p.getByText('Give it a name').isVisible(), 'a name is needed');
-    await p.locator('.gname').getByRole('button', { name: 'Confirmation of Enrolment (CoE)' }).click();
-    ok((await p.locator('#gname-name').inputValue()) === 'Confirmation of Enrolment (CoE)', 'a usual name fills it');
+    await p.locator('.gname').getByRole('button', { name: 'Confirmation letter' }).click();
+    ok((await p.locator('#gname-name').inputValue()) === 'Confirmation letter', 'a usual name fills it');
     await p.locator('.gname').getByRole('button', { name: 'Add to documents' }).click();
     await p.waitForTimeout(500);
     const added = p.locator('.adoc', { hasText: 'Deakin_CoE_Priya_Raman.pdf' });
-    ok((await added.isVisible()) && (await added.locator('.adoc__name').innerText()) === 'Confirmation of Enrolment (CoE)' && (await gspList.count()) === byGsp + 1, 'GSP upload listed by the name given');
+    ok((await added.isVisible()) && (await added.locator('.adoc__name').innerText()) === 'Confirmation letter' && (await gspList.count()) === byGsp + 1, 'GSP upload listed by the name given');
 
     const act = await activity(p);
     ok(act.includes('Asked the RP for the passport copy, all pages'), 'activity: request');
@@ -315,7 +315,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     const stages = await menuOpts(p, 'gstat-stage');
     ok(stages.join('|') === '1. Application initiated|2. Quality check|3. Submitted to university|4. Offer received|5. Verification|6. Deposit|7. Confirmation letter|8. Visa|9. Enrolment', 'Stage: the 9 stages (2 Dec): ' + stages.join('|'));
     const sts = await menuOpts(p, 'gstat-status');
-    ok(sts.join('|') === 'Conditional offer received – conditions pending|Conditions submitted to university (Non GS)|Document re-upload pending|Pre-deposit interview to be done|Pre-deposit interview outcome awaited|Pre-deposit interview passed|Pre-deposit interview resit|Pre-deposit interview failed|Offer declined|Declined|Withdrawn|Student withdrawn|Deferred', 'Status: the stage’s statuses and how it can close: ' + sts.join('|'));
+    ok(sts.join('|') === 'Conditional offer received – conditions pending|Conditions submitted to university|Document re-upload pending|Pre-deposit interview to be done|Pre-deposit interview outcome awaited|Pre-deposit interview passed|Pre-deposit interview resit|Pre-deposit interview failed|Offer declined|Declined|Withdrawn|Student withdrawn|Deferred', 'Status: the stage’s statuses and how it can close: ' + sts.join('|'));
     await p.locator('#gstat-status').click();
     await p.waitForTimeout(150);
     ok((await p.locator('.smenu__list [aria-selected=true] .cbx__dial').innerText()) === 'Now' && (await p.locator('.smenu__list [role=option].is-active').innerText()).startsWith('Conditional offer'), 'current status marked Now, and where the list starts');
@@ -323,13 +323,13 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.keyboard.press('ArrowDown');
     await p.keyboard.press('Enter');
     await p.waitForTimeout(200);
-    ok((await p.locator('.smenu__list').count()) === 0 && (await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditions submitted to university (Non GS)', 'arrow keys and Enter pick');
+    ok((await p.locator('.smenu__list').count()) === 0 && (await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditions submitted to university', 'arrow keys and Enter pick');
     await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click();
     await p.waitForTimeout(500);
-    ok((await p.locator('.ahead__st').innerText()) === 'Conditions submitted to university (Non GS)', 'status changed in the header');
+    ok((await p.locator('.ahead__st').innerText()) === 'Conditions submitted to university', 'status changed in the header');
     ok((await p.locator('.ahead__status .who').innerText()) === 'University', 'tag follows the status: ' + (await p.locator('.ahead__status .who').innerText()));
     const act = await activity(p);
-    ok(act.includes('Changed the status from “Conditional offer received – conditions pending” to “Conditions submitted to university (Non GS)”'), 'activity: the status change');
+    ok(act.includes('Changed the status from “Conditional offer received – conditions pending” to “Conditions submitted to university”'), 'activity: the status change');
     ok(act.includes('Changed the university reference from DKN-2611407 to DKN-2611470'), 'activity: reference');
     ok(act.includes('Set the census date for study period 1 to 15 Mar 2027'), 'activity: census');
     ok(act.includes('Set the tuition fee to AUD 32,500 a year'), 'activity: fee');

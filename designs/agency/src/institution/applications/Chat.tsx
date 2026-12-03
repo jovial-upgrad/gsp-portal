@@ -6,8 +6,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
-import type { Destination } from '../../data/courses';
-import { ENROL_DOC_LONG, courseOf, destOf, named, type Application, type Cond, type Msg, type Need } from '../../data/applications';
+import { CONFIRM_DOC, courseOf, named, type Application, type Cond, type Msg, type Need } from '../../data/applications';
 import { DocButtons } from '../../components/DocView';
 import { SelectMenu, type MenuOption } from '../../components/SelectMenu';
 import { GSP_USER } from '../user';
@@ -271,7 +270,6 @@ export function Chat({
             <RequestForm
               key={`req-${seed?.key ?? 0}`}
               init={seed}
-              dest={destOf(a)}
               onSend={request}
               onCancel={() => {
                 setAsking(false);
@@ -355,11 +353,11 @@ export function Chat({
 /**
  * What GSP can ask the RP for (Jovial, 3 Dec: from Admin, not a list here): GSP · Admin's request categories (Document
  * configuration), then the documents Admin's document rules ask applications for; Other takes a name. A confirmation
- * letter is named as the destination names it (a CoE, a CAS, an I-20).
+ * letter is the Confirmation letter for every destination (3 Dec).
  */
 const OTHER = '__other';
-function requestTypes(d: Destination): MenuOption[] {
-  const asked = currentRequestDocs().map((c) => (/^(confirmation|acceptance) letter\b/i.test(c) ? { value: ENROL_DOC_LONG[d], label: c } : { value: c, label: c }));
+function requestTypes(): MenuOption[] {
+  const asked = currentRequestDocs().map((c) => (/^(confirmation|acceptance) letter\b/i.test(c) ? { value: CONFIRM_DOC, label: c } : { value: c, label: c }));
   const taken = new Set(asked.map((x) => x.value.toLowerCase()));
   const own = [...new Set(currentDocRules().filter((r) => r.on).map((r) => r.doc))].filter((x) => !taken.has(x.toLowerCase()));
   return [...asked, ...own.map((x) => ({ value: x, label: x })), { value: OTHER, label: 'Other (type its name)' }];
@@ -367,9 +365,9 @@ function requestTypes(d: Destination): MenuOption[] {
 type Row = { type: string; name: string };
 
 /** The Request document template: the documents (one or more, each a type from the list, or Other with its name), what's needed, and when by (optional). */
-function RequestForm({ init, dest, onSend, onCancel }: { init?: AskSeed; dest: Destination; onSend: (r: { titles: string[]; text: string; due?: number }) => void; onCancel: () => void }) {
+function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: { titles: string[]; text: string; due?: number }) => void; onCancel: () => void }) {
   const reduce = useReducedMotion();
-  const types = requestTypes(dest);
+  const types = requestTypes();
   // a request started from Documents names its document: one of the list's, or an Other
   const first = (): Row => {
     const t = init?.title.trim();

@@ -29,7 +29,7 @@ export type FileMeta = { name: string; size: number };
 export type AgreementStatus = 'draft' | 'sent' | 'signed' | 'sent-back' | 'accepted' | 'replaced';
 export type OpsAgreement = {
   id: string;
-  /** What the RP sees, like "v4 · Nov 2026". */
+  /** What the RP sees, like "v4 · Nov 2026": generated, never typed (Jovial, 3 Dec; `nextAgreementVersion`). */
   version: string;
   file: FileMeta;
   notes?: string;
@@ -41,6 +41,14 @@ export type OpsAgreement = {
   signed?: { file: FileMeta; on: string; by: string; at: number };
   decision?: { by: string; at: number; reason?: string };
 };
+/** An agreement version's number: 4 for "v4 · Nov 2026" (0 when it has none). */
+export const versionNo = (v: string) => Number(/^v(\d+)/i.exec(v.trim())?.[1] ?? 0);
+/**
+ * The version a new agreement gets (Jovial, 3 Dec: generated, never typed): the RP's next number after the highest it
+ * has (v1, v2 …), with the month it's made, as the RP sees it: "v4 · Dec 2026".
+ */
+export const nextAgreementVersion = (list: Pick<OpsAgreement, 'version'>[], at: number) =>
+  `v${Math.max(0, ...list.map((a) => versionNo(a.version))) + 1} · ${new Date(at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
 /** One of the RP's offices, with its BDM (set by the system from BDM assignment). The head office comes from the business details. */
 export type Branch = { id: string; name: string; country: string; state: string; city: string; contact: string; head?: boolean };
 /** Someone on the RP's team, as its Profile lists them: their contact, role and branch; `invited` until they accept. */

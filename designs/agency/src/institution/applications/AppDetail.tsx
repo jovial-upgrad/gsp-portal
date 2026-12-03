@@ -21,7 +21,7 @@ import { FLAG, money } from '../../data/courses';
 import { shortDate } from '../../data/dates';
 import { fullName, readiness, TESTS, type Member, type Student } from '../../data/students';
 import {
-  ENROL_DOC_LONG,
+  CONFIRM_DOC,
   REUPLOAD_AT,
   STAGES,
   STATUS,
@@ -239,7 +239,7 @@ export function AppDetail({
     const { k, ref, noRef, letter, visaBy } = pick;
     const now = Date.now();
     const from = statusText(a);
-    const to = STATUS[k].text(d);
+    const to = STATUS[k].text;
     const line = (text: string) => ({ at: now, who: 'gsp' as const, text, by: gsp.name });
     update((x) => {
       const y: Application = {
@@ -325,7 +325,7 @@ export function AppDetail({
       history: [
         ...x.history,
         { at: now, who: 'gsp', text: `Sent back the ${r.name.toLowerCase()}: ${reason}`, by: gsp.name },
-        ...(back && back !== x.status ? [{ at: now, who: 'system' as const, text: STATUS[back].text(d) }] : []),
+        ...(back && back !== x.status ? [{ at: now, who: 'system' as const, text: STATUS[back].text }] : []),
       ],
     }));
     afterDecision(r);
@@ -359,7 +359,7 @@ export function AppDetail({
   // 2 Dec: an interview's Failed closes it (`from`): the status goes into Logs first, then how it closed
   const close = (kind: EndKind, reason: string, stage = stageOf(a), from?: StatusKey) => {
     const now = Date.now();
-    const failed = from ? [{ at: now, who: 'gsp' as const, text: `Changed the status from “${statusText(a)}” to “${STATUS[from].text(d)}”`, by: gsp.name }] : [];
+    const failed = from ? [{ at: now, who: 'gsp' as const, text: `Changed the status from “${statusText(a)}” to “${STATUS[from].text}”`, by: gsp.name }] : [];
     update((x) => ({ ...x, status: 'closed', since: now, needs: [], end: { kind, reason, stage, at: now, ...(from ? { from } : {}) }, history: [...x.history, ...failed, { at: now, who: 'gsp', text: `Closed, ${kind.toLowerCase()}${reason ? `: ${reason}` : ''}`, by: gsp.name }] }));
     say(`${a.id} closed: ${kind.toLowerCase()}.`);
   };
@@ -723,7 +723,7 @@ export function AppDetail({
       />
       <NameDialog
         file={naming}
-        usual={['Conditional offer letter', 'Unconditional offer letter', ENROL_DOC_LONG[d], 'Visa grant letter', 'Proof of enrolment']}
+        usual={['Conditional offer letter', 'Unconditional offer letter', CONFIRM_DOC, 'Visa grant letter', 'Proof of enrolment']}
         onCancel={() => setNaming(null)}
         onAdd={(name) => {
           if (naming) addFile(naming.name, undefined, name);

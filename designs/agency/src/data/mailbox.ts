@@ -1,4 +1,4 @@
-import { courseOf, type Application } from './applications';
+import { CONFIRM_DOC, ENROL_DOC, ENROL_DOC_LONG, courseOf, type Application } from './applications';
 import { fullName, type Student } from './students';
 
 /**
@@ -341,11 +341,11 @@ function admission(c: Ctx): BoxMail[] {
       folder: 'inbox',
       from: { name: `${co.uni.name} Admissions`, email: uniMail(visa, 'admissions') },
       to: [g.email],
-      subject: `Confirmation of Enrolment issued: ${fullName(s)}`,
-      body: `Dear GSP Admissions team,\n\nPlease find attached the Confirmation of Enrolment for ${fullName(s)}, ${co.name}, ${visa.intake}. The student can now apply for the visa.\n\nKind regards,\nInternational Admissions\n${co.uni.name}`,
+      subject: `${CONFIRM_DOC} issued: ${fullName(s)}`,
+      body: `Dear GSP Admissions team,\n\nPlease find attached the ${ENROL_DOC_LONG[co.uni.country]} for ${fullName(s)}, ${co.name}, ${visa.intake}. The student can now apply for the visa.\n\nKind regards,\nInternational Admissions\n${co.uni.name}`,
       at: at(DAY),
       read: true,
-      files: [{ name: 'Confirmation of Enrolment', file: `CoE_${slug(fullName(s))}.pdf`, kb: 182 }],
+      files: [{ name: CONFIRM_DOC, file: `${ENROL_DOC[co.uni.country].replace(/\s+/g, '_')}_${slug(fullName(s))}.pdf`, kb: 182 }],
       app: visa.id,
     });
   }

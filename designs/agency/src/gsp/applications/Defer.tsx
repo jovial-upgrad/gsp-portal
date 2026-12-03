@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { OTHER_REASON } from '../../admin/data/config';
 import { cfgState } from '../../admin/data/cfg';
-import { DEFER_KIND, DEFER_RESTART, STAGES, STATUS, courseOf, deferIntakes, destOf, type Application } from '../../data/applications';
+import { DEFER_KIND, DEFER_RESTART, STAGES, STATUS, courseOf, deferIntakes, type Application } from '../../data/applications';
 import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
 import './defer.css';
@@ -63,7 +63,7 @@ export function DeferSheet({
     onConfirm({ intake, reason });
   };
   // 2 Dec: the stage, then its entry status (Submitted to university, With the university)
-  const restart = `${STAGES[STATUS[DEFER_RESTART].stage]} (${STATUS[DEFER_RESTART].text(destOf(a))})`;
+  const restart = `${STAGES[STATUS[DEFER_RESTART].stage]} (${STATUS[DEFER_RESTART].text})`;
   const steps: { icon: IconName; title: string; text: string }[] = intake
     ? [
         { icon: 'archive' as IconName, title: `${a.id} closes as Deferred`, text: `It stays as history, with its documents, chat and Logs.` },

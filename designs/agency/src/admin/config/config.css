@@ -615,7 +615,5 @@
 .cfg__choice-t { display: grid; gap: 2px; }
 
 /* Closing reasons (2 Dec): the destinations that refund the deposit after a visa refusal */
-.cfg-refunds { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--sp-8) var(--sp-16); }
-.cfg-refunds--read { list-style: none; }
-.cfg-refunds--read li { display: flex; align-items: center; gap: var(--sp-8); min-height: 32px; font-size: var(--t-label); color: var(--text); }
-.cfg-refunds--read .cfg__tag { margin-left: auto; }
+/* a way of closing's own line, from END_HINT (Jovial, 3 Dec) */
+.cfg__khint { display: block; margin-bottom: var(--sp-4); color: var(--text); }

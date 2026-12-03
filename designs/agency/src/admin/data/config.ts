@@ -410,13 +410,6 @@ export const sampleCloseReasons = (): CloseReasons[] => [
 ];
 /** The reason GSP picks when nothing on the list fits; it asks for words. */
 export const OTHER_REASON = 'Other';
-/**
- * Whether a destination refunds the deposit after a visa refusal (Ali, 2 Dec: "not all destinations require a refund,
- * like NZ"): where it does, GSP can move a refused visa to Deposit refund pending; elsewhere it closes as Visa refused.
- * Admin › Application configuration › Closing reasons.
- */
-export const sampleVisaRefunds = (): Record<Destination, boolean> => ({ Australia: true, UK: true, Canada: true, 'New Zealand': false, Ireland: true, USA: true });
-
 /* ---------- currency exchange (Nesil, 3 Nov): a week's rates, each currency in AUD, Finance's base ---------- */
 export type FxRow = { code: string; name: string; aud: number; usedFor: string; updated: number; by: string };
 /** A week's rates: each currency in AUD, and one AUD in rupees (the rupee column follows from it). */
@@ -645,7 +638,7 @@ export const docRuleApplies = (r: DocRule, a: { level: string; area: string; uni
  * payment, and the visa lodgement proof.
  */
 // Jovial, 2 Nov (restored 11 Nov): the document types GSP picks from in Request a document; Other is always offered after them
-export const sampleCategories = (): string[] => ['ITR', 'Loan', 'Marriage certificate', 'Visa lodgement proof', 'Visa', 'Confirmation letter (CoE, CAS, I-20)', 'Bank statement'];
+export const sampleCategories = (): string[] => ['ITR', 'Loan', 'Marriage certificate', 'Visa lodgement proof', 'Visa', 'Confirmation letter', 'Bank statement'];
 /**
  * The request categories as Admin last saved them (Jovial, 3 Dec: the chat's Request document lists them, every role's
  * copy), the same way Add application reads the document rules.

@@ -187,7 +187,7 @@ export const uniName = (id: string) => ctxUnis().find((u) => u.id === id)?.name 
 
 /** The portal's own applications at Student enrolled, as the engine reads them (their RP: the one on it, else the prototype's agency). */
 /** The status commission is forecast from, as the application names it (Settings: Confirmation letter received, 2 Dec). */
-export const forecastName = () => STATUS[state.settings.forecastFrom as StatusKey]?.text('Australia') ?? state.settings.forecastFrom;
+export const forecastName = () => STATUS[state.settings.forecastFrom as StatusKey]?.text ?? state.settings.forecastFrom;
 /** At or after the forecast status (Confirmation letter received) in the journey, and not closed (17 Nov): commission is forecast from here. */
 export const pastAcceptance = (status: string) => status !== 'closed' && STATUS_ORDER.indexOf(status as never) >= STATUS_ORDER.indexOf(state.settings.forecastFrom as never);
 /**
