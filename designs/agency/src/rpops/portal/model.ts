@@ -8,7 +8,7 @@ import type { IconName } from '../../components/Icon';
  * Partners** is RP Ops' own page. 4 Nov (later): **Home**, RP Ops' own queue, comes first and the portal opens on it.
  * `profile` is the account page, opened from the initials.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'mps' | 'ips' | 'notices' | 'commsetup' | 'profile';
+export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'mps' | 'ips' | 'notices' | 'commsetup' | 'profile' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 
@@ -40,3 +40,6 @@ export const TABS: Section[] = ['home', 'inbox', 'applications', 'rps', 'mps'];
 
 /** Where the portal opens. */
 export const FIRST: Section = 'home';
+
+/** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
+export const DASH_AFTER: Section = 'work';

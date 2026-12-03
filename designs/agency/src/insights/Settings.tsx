@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Field, SelectInput, TextInput } from '../components/forms';
 import { PageHead } from '../institution/records/parts';
@@ -16,7 +16,7 @@ const okNums = (t: string, min = 0) => nums(t).length > 0 && nums(t).every((x, i
  * Outcomes (Drop = closed; a rejection is marked on Admin's Closing reasons), no deposit deadlines (each course
  * intake has its own), and the incentive currency is picked from Currency exchange.
  */
-export function DashSettings({ s, set, me, say, currencies }: { s: InsightSettings; set: (s: InsightSettings) => void; me: string; say: (t: string) => void; currencies: string[] }) {
+export function DashSettings({ s, set, me, say, currencies, readOnly = false, note }: { s: InsightSettings; set: (s: InsightSettings) => void; me: string; say: (t: string) => void; currencies: string[]; /** 3 Dec: without Edit in the dashboard access, the settings are shown, not changed. */ readOnly?: boolean; note?: ReactNode }) {
   const [v, setV] = useState(() => draft(s));
   const [tried, setTried] = useState(false);
   useEffect(() => setV(draft(s)), [s]);
@@ -58,8 +58,10 @@ export function DashSettings({ s, set, me, say, currencies }: { s: InsightSettin
   return (
     <div className="ins">
       <PageHead title="Dashboard settings" lead="What every dashboard counts with. A change shows on every dashboard at once.">
-        <Button onClick={save}>Save settings</Button>
+        {!readOnly && <Button onClick={save}>Save settings</Button>}
       </PageHead>
+      {note}
+      <fieldset className="ins-fields" disabled={readOnly}>
       <Card title="Waiting and ageing">
         <div className="iform__grid">
           <Field id="ds-idle" label="Idle after (days)" required error={show('idle')} hint="No status change for this long counts as idle.">
@@ -140,6 +142,7 @@ export function DashSettings({ s, set, me, say, currencies }: { s: InsightSettin
           </Field>
         </div>
       </Card>
+      </fieldset>
     </div>
   );
 }

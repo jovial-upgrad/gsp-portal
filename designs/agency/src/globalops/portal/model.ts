@@ -9,7 +9,7 @@ import type { Feature } from '../../proto/viewOnly';
  * commission), Institution partners (no Commission), the Universities list (no Update QS ranking or Add), Courses (its
  * Academic and English rules to change). `profile` is the account page, opened from the initials.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile';
+export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 
@@ -50,3 +50,6 @@ export const HIDE: Feature[] = [
   'uni.territory.view',
 ];
 export const SHOW: Feature[] = ['course.academic', 'course.english', 'app.stage-back'];
+
+/** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
+export const DASH_AFTER: Section = 'work';

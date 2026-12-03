@@ -218,7 +218,7 @@ const P: [string, string][] = [
   ['Invoices and receipts', 'N N N N N N V M M V N N N N'],
   ['Payout runs and statements', 'N N N N N N V M M V V N N V'],
   // 18 Nov (Ali): GSP doesn't keep RPs' bank details; each RP puts them on its invoice, so they can change per payment
-  ['Overview dashboard', 'N V N N N N V V M V N N N N'],
+  // 3 Dec (Jovial): the dashboards have their own access (Permission Roles › Dashboards), section by section
   ['GSP users and roles', 'N N N N N N N N M V N N N N'],
   ['Settings', 'N N N N N N N N M V N N N N'],
   ['Download log and audit logs', 'N N N N N N N N M V N N N N'],

@@ -10,7 +10,9 @@ import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { Notices } from '../../finance/commission/Notices';
 import { Setup } from '../../finance/commission/Setup';
-import { FIRST, NAV, TABS, VIEW, type NavItem, type Section } from './model';
+import { FIRST, NAV as MENU, DASH_AFTER, TABS, VIEW, type NavItem, type Section } from './model';
+import { Dashboards } from '../../insights/Dashboards';
+import { useDashMenu } from '../../insights/nav';
 import { AccessProvider, ViewOnlyNote, ViewOnlyProvider, type Feature } from '../../proto/viewOnly';
 import { InstitutionPartners } from '../../institution/records/InstitutionPartners';
 import type { Focus, PageProps, Target } from '../../institution/portal/model';
@@ -53,7 +55,7 @@ import { usePublishApps } from '../../components/AppCounts';
 import { usePageLink } from '../../proto/pageLink';
 
 /** S23: every page this portal has, for its address (the menu's, and the account page). */
-const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
+const PAGES: readonly string[] = [...new Set([...MENU.map((n) => n.key as string), 'dashboards', 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const lensSpring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.9 } as const;
@@ -189,6 +191,11 @@ export function Portal({
   };
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
+  // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
+  const { nav: NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, 'rp-ops', GSP_USER.email, {});
+  useEffect(() => {
+    if (section === 'dashboards' && !dashOn) go('home');
+  }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });
@@ -296,6 +303,8 @@ export function Portal({
   const content =
     section === 'home' ? (
       <OpsHome first={GSP_USER.first} rps={rps} open={openRecord} />
+    ) : section === 'dashboards' ? (
+      <Dashboards role={'rp-ops'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
     ) : section === 'work' ? (
       <MyWork />
     ) : section === 'inbox' ? (

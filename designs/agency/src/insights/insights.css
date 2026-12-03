@@ -118,3 +118,28 @@
 .ins-facts dd { margin: 2px 0 0; }
 .ins-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; }
 .ins-steps ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* 3 Dec: who sees which dashboard. A role with more than one section picks it here (a dropdown, not tabs: the
+   sections have tabs of their own); read-only settings sit in a disabled fieldset. */
+.dash-pick { display: flex; align-items: center; gap: var(--sp-12); margin: 0 0 var(--sp-20); }
+.dash-pick__k { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text-2); }
+.dash-pick .control { width: 260px; }
+.ins-fields { display: grid; gap: var(--sp-20); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ins-fields:disabled .control { background: var(--surface-2); }
+@media (max-width: 760px) {
+  .dash-pick { display: grid; gap: var(--sp-6); }
+  .dash-pick .control { width: 100%; }
+}
+/* 3 Dec: the dashboards open in every role, on phones too: nothing pushes the page sideways; a wide table scrolls in its card */
+.ins { grid-template-columns: minmax(0, 1fr); }
+.ins > *, .ins__grid > *, .ins-card { min-width: 0; }
+@media (max-width: 760px) {
+  .ins-card > table { display: block; overflow-x: auto; }
+}
+@media (max-width: 760px) {
+  .ins-filters { position: static; }
+  .ins-filters__dates { flex-wrap: wrap; }
+  .ins-filters__dates input { min-width: 0; flex: 1 1 120px; }
+  .ins-funnel__row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 56px 48px; gap: var(--sp-8); }
+  .ins-funnel__row > :nth-child(5) { display: none; }
+}

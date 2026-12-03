@@ -46,7 +46,7 @@ Open the prototype with `npm run build:artifact` and then open `dist-artifact/gs
 3. [Layout and grid](#3-layout-and-grid)
 4. [Page anatomy](#4-page-anatomy)
 5. [Components](#5-components)
-6. [Patterns](#6-patterns): who has it, status, SLA, tiles, filters, tables, settings, confirmations, logs, mail threads
+6. [Patterns](#6-patterns): who has it, status, SLA, tiles, filters, tables, settings, confirmations, logs, mail threads, dashboard access
 7. [Writing](#7-writing)
 8. [Roles and pages](#8-roles-and-pages)
 9. [Accessibility](#9-accessibility)
@@ -990,6 +990,20 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 
 ---
 
+### 6.13 Dashboard access (every GSP role, 3 Dec)
+
+Who sees which dashboard is one setting, Admin › User Roles › Permission Roles › **Dashboards** (`src/admin/config/DashAccess.tsx`, `dax__`), read by every portal through `effectiveAccess` (`src/insights/access.ts`). Nothing in a page decides it.
+
+- **The matrix (By Role):** GSP roles as rows (Permission Roles' order), the seven sections as columns (Overview, Admissions, Sales, Finance, Leadership, Targets, Dashboard settings).
+  - Read mode: a level pill per cell, the `.cfg__lv` colours: **View** blue (`--uni`), **Edit** green (`--ok`), nothing as a grey "—" (with "No Access" for screen readers). A legend sits under the table.
+  - Edit mode (`EditActions`): each cell becomes a small segmented choice (`.dax__seg`, `role="radiogroup"`): **Off / View** for a section with nothing to change, **Off / View / Edit** for Targets and Dashboard settings. The picked View is blue, Edit green. Changed cells are tinted `--primary-soft`.
+  - The full role (GSP · Admin) is a fixed, tinted row: every section, Edit where allowed.
+  - Phones (≤ 760 px): a card per role, its sections in two columns (one while editing).
+- **By Person:** a `SearchPick` of GSP people (name, role, email). The person's table reads **Dashboard · Their role · Their own · Sees**, and Sees carries a tag: **From role** (grey) or **Own access** (`.cfg__tag--soft`). Edit turns Their own into a dropdown: "As their role (level)", No Access, View, View and Edit. A level equal to the role's isn't kept. Phones: a card per section.
+- **People With Their Own Access (N):** every person with access of their own; a row opens them in By Person.
+- **In a role's portal:** a **Dashboards** menu item (`chart` icon) only while the person has a section; it sits after My work (after Setup in GSP · Finance, so under More on phones). With more than one section, the page opens with a **Dashboard** dropdown (`.dash-pick`, `SelectInput`) above the section's own page head, not tabs, as Admissions, Sales, Finance and Leadership have tabs of their own. One section: no dropdown. GSP · Admin keeps its Dashboards menu group, listing the sections it may open.
+- **Read only:** Targets without Edit has no template, Upload targets, Make current or Delete (versions still open and download); Dashboard settings without Edit sits in a disabled fieldset with no Save. Both carry the view-only line: "View only: you can look at … , not change them."
+
 ## 7. Writing
 
 - **Plain, short words, in UK spelling:** colour, organise, enrolment.
@@ -1119,6 +1133,7 @@ The group holding the current page wears the lens.
 | User Modules, Institution | GSP · Institution's own pages (sentence case) |
 | Every configuration page (`src/admin/config/*`) | Page head, `Panel`, table, `EditActions` (Edit → Cancel and Save Changes), Logs fold, Pager, confirmations |
 | Sales Regions | Tabs Sales Regions and Nationality Map |
+| Permission Roles | Tabs **Permissions** (a role's access to each object) and **Dashboards** (3 Dec, section 6.13) |
 | Queues, SLA and Escalation | Tabs Queues (3 groups; Create and Edit Queue pop-ups listing members), Kinds of Work (Add and Edit pop-ups with a Due in stepper), Working Days (one full-width card per calendar: days, regions, holidays), Reminders and Escalation (5 steps, read-only until Edit, steppers) |
 | Task Rules | Area chips (filters); a table per area (#, when and task, goes to, starts after, SLA, RP reminded, On switch, Edit); short Edit pop-up with time fields (working hours, working days or calendar days); Requests People Can Raise |
 | Logs | Table with Source, Role and Sales region filters; CSV |

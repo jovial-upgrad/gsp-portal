@@ -7,7 +7,7 @@ import type { Feature } from '../../proto/viewOnly';
  * commission; with no students, no student picker, shortlist or Apply), Universities, Courses, Announcements.
  * V: Institution partners (Documents and Commission too). Home is GSP · Institution's.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'courses' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | Hidden;
+export type Section = 'home' | 'inbox' | 'work' | 'courses' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | Hidden | 'dashboards';
 /** Pages the shared code can link to (a notification about an application, a partner) that Institution Ops doesn't have: they open Home. */
 export type Hidden = 'students' | 'applications' | 'rps' | 'mps';
 export const HIDDEN: Section[] = ['students', 'applications', 'rps', 'mps'];
@@ -34,3 +34,6 @@ export const VIEW: Section[] = ['ips'];
 /** What Institution Ops leaves out of the pages it shares (src/proto/viewOnly.tsx). */
 export const HIDE: Feature[] = ['courses.commission', 'courses.students'];
 export const SHOW: Feature[] = [];
+
+/** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
+export const DASH_AFTER: Section = 'work';

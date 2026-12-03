@@ -1,0 +1,152 @@
+/**
+ * GSP · Admin's configuration as one shared store (3 Dec, dashboard access): it stands in for the product's settings
+ * service, so a change Admin saves reaches every role at once (the dashboards read their access, people, queues and
+ * regions from it). Admin's pages change it through `ConfigPage`'s `change`, which logs each change.
+ */
+import { useSyncExternalStore } from 'react';
+import {
+  sampleBdm,
+  sampleEmails,
+  sampleQueues,
+  sampleUsers,
+  sampleDocRules,
+  sampleLists,
+  sampleLiving,
+  sampleLog,
+  samplePerms,
+  sampleFx,
+  sampleGrades,
+  sampleEnglish,
+  sampleRegions,
+  sampleTags,
+  sampleLevels,
+  sampleAreas,
+  sampleRpDocs,
+  sampleRules,
+  sampleCategories,
+  sampleCloseReasons,
+  REGION_BDM,
+  type BdmRow,
+  type CloseReasons,
+  type DocRule,
+  type EmailGroup,
+  type Living,
+  type LogEntry,
+  type Perms,
+  type Queue,
+  type FxWeek,
+  type GradeSystem,
+  type EnglishRow,
+  type ProgramLevel,
+  type Region,
+  type StudyArea,
+  type Tag,
+  type RouteRule,
+  type RpDocRule,
+  type User,
+} from './config';
+import { runRules, sampleRecords, waitsFor, type Wait, type WorkTask } from './mywork';
+import { sampleCalendars, sampleRules as sampleTaskRules, type Calendar, type TaskRule } from './work';
+import { sampleNationalities, type NationalityRow } from './nationalities';
+import { TAGS } from '../../institution/data/catalogue';
+import { REJECT_REASONS } from '../../institution/applications/review';
+import { GSP_USER } from '../user';
+import { sampleDashAccess, type DashAccess } from '../../insights/access';
+
+/** Everything GSP Admin configures, kept in one shared store; each change is logged. */
+export type Cfg = {
+  users: User[];
+  regions: Region[];
+  /** Which sales region each student nationality goes to (Sales Regions › Nationality Map, 4 Nov). */
+  nationalities: NationalityRow[];
+  perms: Perms;
+  queues: Queue[];
+  /** Work (9 Nov): the working calendars every SLA counts on, and the task rules that make every task (each says
+   *  where its task goes and its SLA). */
+  calendars: Calendar[];
+  taskRules: TaskRule[];
+  /** My Work: the open tasks the task rules made from the records, and the records waiting on others. */
+  tasks: WorkTask[];
+  waits: Wait[];
+  emails: EmailGroup[];
+  bdm: BdmRow[];
+  /** Weekly exchange rates, this week first. */
+  fx: FxWeek[];
+  living: Living[];
+  tags: Tag[];
+  levels: ProgramLevel[];
+  areas: StudyArea[];
+  rules: RouteRule[];
+  lists: Record<string, string[]>;
+  regionBdm: Record<string, string>;
+  docRules: DocRule[];
+  /** Why GSP sends a document back (Nesil, 3 Nov). */
+  reasons: string[];
+  /** What GSP asks a recruitment partner for (Nesil, 4 Nov). */
+  categories: string[];
+  grades: GradeSystem[];
+  english: EnglishRow[];
+  rpDocs: RpDocRule[];
+  /** Why an application closed, per way of closing (Jovial, 18 Nov). */
+  closeReasons: CloseReasons[];
+  /** Who sees which dashboard, by role and by person (Jovial, 3 Dec). */
+  dashAccess: DashAccess;
+  log: LogEntry[];
+};
+export const sampleCfg = (): Cfg => {
+  const users = sampleUsers();
+  const queues = sampleQueues(users);
+  const regions = sampleRegions(queues);
+  const taskRules = sampleTaskRules();
+  const calendars = sampleCalendars(regions.map((r) => r.name));
+  return {
+    users,
+    regions,
+    nationalities: sampleNationalities(regions),
+    perms: samplePerms(),
+    queues,
+    calendars,
+    taskRules,
+    tasks: runRules(taskRules, sampleRecords(GSP_USER), queues, regions, users, calendars),
+    waits: waitsFor(),
+    emails: sampleEmails(users),
+    bdm: sampleBdm(),
+    fx: sampleFx(),
+    living: sampleLiving(),
+    tags: sampleTags(TAGS),
+    levels: sampleLevels(),
+    areas: sampleAreas(),
+    rules: sampleRules(),
+    lists: sampleLists(),
+    regionBdm: { ...REGION_BDM },
+    docRules: sampleDocRules(),
+    reasons: [...REJECT_REASONS],
+    categories: sampleCategories(),
+    grades: sampleGrades(),
+    english: sampleEnglish(),
+    rpDocs: sampleRpDocs(),
+    closeReasons: sampleCloseReasons(),
+    dashAccess: sampleDashAccess(users),
+    log: sampleLog(),
+  };
+};
+
+
+let cfg: Cfg | null = null;
+const subs = new Set<() => void>();
+/** The configuration as it stands (seeded the first time it's read). */
+export const cfgState = (): Cfg => (cfg ??= sampleCfg());
+export function setCfg(fn: (c: Cfg) => Cfg) {
+  const next = fn(cfgState());
+  if (next === cfg) return;
+  cfg = next;
+  subs.forEach((f) => f());
+}
+/** Back to the seeded configuration (tests). */
+export const resetCfg = () => setCfg(() => sampleCfg());
+const subscribe = (f: () => void) => {
+  subs.add(f);
+  return () => void subs.delete(f);
+};
+/** The configuration, for any role's page: it redraws when Admin saves a change. */
+export const useCfg = (): [Cfg, (fn: (c: Cfg) => Cfg) => void] => [useSyncExternalStore(subscribe, cfgState, cfgState), setCfg];

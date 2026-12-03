@@ -15,6 +15,7 @@ import { COUNTRIES } from '../../data/partners';
 import { SelectMenu } from '../../components/SelectMenu';
 import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, PER_PAGE, Pager, Panel, useAsk, usePaged } from './parts';
+import { DashAccessTab } from './DashAccess';
 
 /** "Nigeria, Kenya, Ghana and 50 more": a long list cut short for the table. */
 const short = (list: string[], n = 3) => (list.length <= n + 1 ? list.join(', ') : `${list.slice(0, n).join(', ')} and ${list.length - n} more`);
@@ -510,7 +511,30 @@ const LEVEL_NAME = Object.fromEntries(LEVELS) as Record<Level, string>;
  * Edit, then Save Changes. Super Admin manages all and can't be changed. 4 Nov (Nesil): three levels, No Access, View
  * and View and Edit; each group is a section that opens and closes.
  */
-export function Permissions({ cfg, change, say }: ConfigProps) {
+/** 3 Dec (Jovial): two tabs, **Permissions** (each role's access, as it was) and **Dashboards** (who sees which dashboard). */
+export function Permissions(props: ConfigProps) {
+  const [tab, setTab] = useState<'perms' | 'dash'>('perms');
+  return (
+    <>
+      <PageHead title="Permission Roles" lead={`What each role can see and change. ${ROLES[0]} can do everything.`} />
+      <RecordTabs
+        id="prtab"
+        label="Permission Roles"
+        tab={tab}
+        setTab={setTab}
+        tabs={[
+          { key: 'perms', label: 'Permissions' },
+          { key: 'dash', label: 'Dashboards' },
+        ]}
+      />
+      <TabPanel id="prtab" tab={tab}>
+        {tab === 'dash' ? <DashAccessTab {...props} /> : <RolePerms {...props} />}
+      </TabPanel>
+    </>
+  );
+}
+
+function RolePerms({ cfg, change, say }: ConfigProps) {
   const [role, setRole] = useState<string>(ROLES[0]);
   const [draft, setDraft] = useState<Perms | null>(null);
   const [shut, setShut] = useState<Record<string, boolean>>({});
@@ -519,7 +543,6 @@ export function Permissions({ cfg, change, say }: ConfigProps) {
   const diff = draft ? OBJECTS.filter((o) => draft[o][role] !== cfg.perms[o][role]) : [];
   return (
     <>
-      <PageHead title="Permission Roles" lead={`What each role can see and change. ${ROLES[0]} can do everything.`} />
       <Panel
         flush
         title={role}

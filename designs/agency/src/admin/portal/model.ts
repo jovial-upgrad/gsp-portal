@@ -1,4 +1,5 @@
 import type { IconName } from '../../components/Icon';
+import type { DashKey } from '../../insights/access';
 import type { Section as InstitutionSection } from '../../institution/portal/model';
 
 /**
@@ -16,7 +17,8 @@ export type ConfigSection = 'mywork' | 'users' | 'regions' | 'permissions' | 'qu
 /** 18 Nov (Jovial): Dashboards, round 1: the Overview and Targets. */
 export type Section = InstitutionSection | ConfigSection | 'commlines' | 'commsetup' | 'dash' | 'targets' | 'dadm' | 'dsales' | 'dfin' | 'dlead' | 'dset';
 
-export type NavItem = { key: Section; label: string; short: string; icon: IconName };
+/** `dash` (3 Dec): the dashboard section a Dashboards page shows; the menu lists it only for those who may open it. */
+export type NavItem = { key: Section; label: string; short: string; icon: IconName; dash?: DashKey };
 export type NavGroup = { key: string; label: string; icon: IconName; items: NavItem[] };
 
 export const HOME: NavItem = { key: 'home', label: 'Home', short: 'Home', icon: 'home' };
@@ -56,13 +58,13 @@ export const GROUPS: NavGroup[] = [
     label: 'Dashboards',
     icon: 'chart',
     items: [
-      { key: 'dash', label: 'Overview', short: 'Overview', icon: 'chart' },
-      { key: 'dadm', label: 'Admissions', short: 'Admissions', icon: 'doc' },
-      { key: 'dsales', label: 'Sales', short: 'Sales', icon: 'partner' },
-      { key: 'dfin', label: 'Finance', short: 'Finance', icon: 'wallet' },
-      { key: 'dlead', label: 'Leadership', short: 'Leadership', icon: 'briefcase' },
-      { key: 'targets', label: 'Targets', short: 'Targets', icon: 'award' },
-      { key: 'dset', label: 'Dashboard settings', short: 'Settings', icon: 'sliders' },
+      { key: 'dash', label: 'Overview', short: 'Overview', icon: 'chart', dash: 'overview' },
+      { key: 'dadm', label: 'Admissions', short: 'Admissions', icon: 'doc', dash: 'admissions' },
+      { key: 'dsales', label: 'Sales', short: 'Sales', icon: 'partner', dash: 'sales' },
+      { key: 'dfin', label: 'Finance', short: 'Finance', icon: 'wallet', dash: 'finance' },
+      { key: 'dlead', label: 'Leadership', short: 'Leadership', icon: 'briefcase', dash: 'leadership' },
+      { key: 'targets', label: 'Targets', short: 'Targets', icon: 'award', dash: 'targets' },
+      { key: 'dset', label: 'Dashboard settings', short: 'Settings', icon: 'sliders', dash: 'settings' },
     ],
   },
   {

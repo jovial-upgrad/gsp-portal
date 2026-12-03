@@ -9,7 +9,9 @@ import { AccountMenu } from '../../components/AccountMenu';
 import { Icon } from '../../components/Icon';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
-import { EDIT, HIDE, NAV, SHOW, TABS, type NavItem, type Section } from './model';
+import { DASH_AFTER, EDIT, HIDE, NAV as MENU, SHOW, TABS, type NavItem, type Section } from './model';
+import { Dashboards } from '../../insights/Dashboards';
+import { useDashMenu } from '../../insights/nav';
 import { MyWork } from '../work/MyWork';
 import { FinanceHome, type WorkStart } from '../work/Home';
 import { TabMore } from '../../shell/TabMore';
@@ -72,7 +74,7 @@ import { usePublishApps } from '../../components/AppCounts';
 import { usePageLink } from '../../proto/pageLink';
 
 /** S23: every page this portal has, for its address (the menu's, and the account page). */
-const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
+const PAGES: readonly string[] = [...new Set([...MENU.map((n) => n.key as string), 'dashboards', 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const lensSpring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.9 } as const;
@@ -237,6 +239,11 @@ export function Portal({
   };
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
+  // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
+  const { nav: NAV, on: dashOn } = useDashMenu<NavItem>(MENU, DASH_AFTER, 'gsp-finance', GSP_USER.email, {});
+  useEffect(() => {
+    if (section === 'dashboards' && !dashOn) go(FIRST);
+  }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });
@@ -420,6 +427,8 @@ export function Portal({
       />
     ) : section === 'lines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
+    ) : section === 'dashboards' ? (
+      <Dashboards role="gsp-finance" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
     ) : section === 'setup' ? (
       <Setup page="setup" me={GSP_USER.name} say={say} start={setupStart} apps={apps} students={students} openRp={(id) => openRecord({ section: 'rps', id, tab: 'commission' })} />
     ) : section === 'inbox' ? (
