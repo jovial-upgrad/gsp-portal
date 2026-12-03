@@ -4,7 +4,7 @@ import type { Account } from '../../screens/signin/model';
 import { SAMPLE, accountCreated, type SignupState } from '../../screens/signup/model';
 import { SAMPLE_FILES, docsFor } from '../../screens/signup/docs';
 
-export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'universities' | 'catalogue' | 'earnings' | 'profile';
+export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'universities' | 'catalogue' | 'earnings' | 'profile' | 'dashboards';
 
 /**
  * setup: the account exists, but the business details and documents haven't gone to GSP; only Home is open.
@@ -228,3 +228,6 @@ export function expectedBy(ts?: number) {
   if (d.getDay() === 0) d.setDate(d.getDate() + 1);
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
+
+/** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
+export const DASH_AFTER: Section = 'work';

@@ -8,7 +8,7 @@ import type { Feature } from '../../proto/viewOnly';
  * agreements and commission V), an application's Chat. V: Students, Applications (Documents and Commission V; Mail and
  * Submission –), Master Partners, Institution partners. Home is RP Ops' queue of partners.
  */
-export type Section = 'home' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'profile';
+export type Section = 'home' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'profile' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 
@@ -32,3 +32,6 @@ export const VIEW: Section[] = ['students', 'applications', 'mps', 'ips'];
 /** What Recruitment leaves out or keeps view only, and what it adds or re-opens (src/proto/viewOnly.tsx). */
 export const HIDE: Feature[] = ['courses.commission', 'app.mail', 'app.submission', 'app.commission.view', 'rp.documents.view', 'rp.commission.view'];
 export const SHOW: Feature[] = ['app.commission', 'app.chat.edit', 'rp.commission'];
+
+/** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
+export const DASH_AFTER: Section = 'work';

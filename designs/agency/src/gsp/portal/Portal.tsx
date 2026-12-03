@@ -9,7 +9,9 @@ import { Icon } from '../../components/Icon';
 import { partnerManagerFor } from '../../data/partners';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
-import { NAV, VIEW, accessOf, expectedBy, phaseOf, sentDocs, type Section } from './model';
+import { NAV as MENU, DASH_AFTER, VIEW, accessOf, expectedBy, phaseOf, sentDocs, type Section } from './model';
+import { Dashboards } from '../../insights/Dashboards';
+import { useDashMenu } from '../../insights/nav';
 // 6 Nov (Nesil's access sheet): Recruitment partners (RP Ops' page), Universities and Courses (GSP · Institution's), to look at
 import { AccessProvider, ViewOnlyNote, ViewOnlyProvider, type Feature } from '../../proto/viewOnly';
 import { RecruitmentPartners } from '../../rpops/records/RecruitmentPartners';
@@ -53,7 +55,7 @@ import { usePublishApps } from '../../components/AppCounts';
 import { usePageLink } from '../../proto/pageLink';
 
 /** S23: every page this portal has, for its address (the menu's, and the account page). */
-const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
+const PAGES: readonly string[] = [...new Set([...MENU.map((n) => n.key as string), 'dashboards', 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -196,7 +198,7 @@ export function Portal({
   const back = join ? returnedDocs(needs, join.docs).length : 0;
   const left = join ? stillToReplace(needs, join.docs).length : 0;
   // while registering, only Home is open; while GSP verifies, the sections marked locked wait
-  const isLocked = (k: Section) => (access === 'setup' ? k !== 'home' : access === 'verifying' && !!NAV.find((n) => n.key === k)?.locked);
+  const isLocked = (k: Section) => (access === 'setup' ? k !== 'home' : access === 'verifying' && !!MENU.find((n) => n.key === k)?.locked);
   const toDo = join && access === 'setup' ? (join.detailsDone ? 0 : 1) + missingRequired(docsFor(join.form.country), join.docs).length : 0;
   const manager = join ? partnerManagerFor(join.form.country, join.form.city, join.form.ref) : partnerManagerFor('India', 'Bengaluru', '');
 
@@ -226,6 +228,11 @@ export function Portal({
   };
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
+  // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
+  const { nav: NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, 'gsp-team', GSP_USER.email, { locked: false });
+  useEffect(() => {
+    if (section === 'dashboards' && !dashOn) go('home');
+  }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
   // 6 Nov: the records Admissions looks at; Master Partners, institution partners and announcements aren't its
   const say = (text: string) => setMsg({ text, key: Date.now() });
   const openRecord = (t: OpsTarget) => {
@@ -368,6 +375,8 @@ export function Portal({
       <Home acc={{ ...acc, first: GSP_USER.first }} join={join} access={access} manager={manager} onDocs={openDocs} go={go} set={set} scrollTop={scrollTop} startKey={start?.key} />
     ) : isLocked(section) && join ? (
       <LockedSection section={section} join={join} onDocs={openDocs} go={go} />
+    ) : section === 'dashboards' ? (
+      <Dashboards role={'gsp-team'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
     ) : section === 'work' ? (
       <MyWork apps={apps} onReassignApp={(id, who) => setApps((xs) => xs.map((x) => (x.id === id ? { ...x, officer: who } : x)))} />
     ) : section === 'inbox' ? (

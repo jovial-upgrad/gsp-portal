@@ -8,7 +8,9 @@ import { AccountMenu } from '../../components/AccountMenu';
 import { Icon } from '../../components/Icon';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
-import { NAV, TABS, VIEW, type Focus, type PageProps, type Section, type Target } from './model';
+import { NAV as MENU, DASH_AFTER, TABS, VIEW, type Focus, type PageProps, type Section, type Target } from './model';
+import { Dashboards } from '../../insights/Dashboards';
+import { useDashMenu } from '../../insights/nav';
 // 6 Nov (Nesil's access sheet): RP Ops' Recruitment partners (agreements, branches and team) and Master Partners, to look at
 import { RecruitmentPartners as OpsRecruitmentPartners } from '../../rpops/records/RecruitmentPartners';
 import { MasterPartners } from '../../rpops/records/MasterPartners';
@@ -54,7 +56,7 @@ import { usePublishApps } from '../../components/AppCounts';
 import { usePageLink } from '../../proto/pageLink';
 
 /** S23: every page this portal has, for its address (the menu's, and the account page). */
-const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
+const PAGES: readonly string[] = [...new Set([...MENU.map((n) => n.key as string), 'dashboards', 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -194,6 +196,11 @@ export function Portal({
   };
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
+  // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
+  const { nav: NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, viewOnly ? 'gsp-view' : 'institution-partner', GSP_USER.email, {});
+  useEffect(() => {
+    if (section === 'dashboards' && !dashOn) go('home');
+  }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });
@@ -260,6 +267,8 @@ export function Portal({
   const content =
     section === 'home' ? (
       <TeamHome first={GSP_USER.first} db={db} open={openRecord} me={GSP_USER.name} />
+    ) : section === 'dashboards' ? (
+      <Dashboards role={viewOnly ? 'gsp-view' : 'institution-partner'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
     ) : section === 'work' ? (
       <MyWork />
     ) : section === 'inbox' ? (
@@ -365,8 +374,8 @@ export function Portal({
           transition={{ duration: 0.22, ease }}
         >
           <AccessProvider hide={viewOnly ? [] : HIDE}>
-            <ViewOnlyProvider on={viewOnly ? section !== 'courses' : VIEW.includes(section)}>
-              {viewOnly && section !== 'courses' && section !== 'profile' && (
+            <ViewOnlyProvider on={viewOnly ? section !== 'courses' && section !== 'dashboards' : VIEW.includes(section)}>
+              {viewOnly && section !== 'courses' && section !== 'profile' && section !== 'dashboards' && (
                 <ViewOnlyNote page>View only: you can look at everything here. Course search is the one page you can use.</ViewOnlyNote>
               )}
               {!viewOnly && VIEW.includes(section) && <ViewOnlyNote page>View only: the Institution Team can look at this page, not change it.</ViewOnlyNote>}

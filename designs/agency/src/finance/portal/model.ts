@@ -10,7 +10,7 @@ import type { Feature } from '../../proto/viewOnly';
  * pages Finance looks at; Nesil's earlier commission fields on an application and a partner are replaced by the
  * Commission tabs, read only, with Edit in Setup.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'lines' | 'setup' | 'profile';
+export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'lines' | 'setup' | 'profile' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 
@@ -37,8 +37,11 @@ export const NAV: NavItem[] = [
  */
 export const TABS: Section[] = ['home', 'inbox', 'work', 'lines'];
 
+/** Dashboards (3 Dec), when the dashboard access gives Finance a section: after Setup, with Commissions' pages. */
+export const DASH_AFTER: Section = 'setup';
+
 /** The pages Finance can use; every other page is to look at (with its commission still changeable). */
-export const EDIT: Section[] = ['home', 'inbox', 'work', 'students', 'courses', 'lines', 'setup', 'profile'];
+export const EDIT: Section[] = ['home', 'inbox', 'work', 'students', 'courses', 'lines', 'setup', 'profile', 'dashboards'];
 
 /**
  * What Finance leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). Finance, 2 Dec: every

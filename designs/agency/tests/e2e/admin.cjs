@@ -137,7 +137,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await p.locator('.cfg__permbar').getByRole('button', { name: 'Edit' }).isDisabled()) && (await p.locator('main').innerText()).includes('GSP · Admin manages everything; it can’t be changed.'), 'GSP · Admin: everything, not editable');
   await p.locator('#pr-role').click(); await wait(300); await p.locator('[role=option]', { hasText: /^GSP · Admissions$/ }).first().click(); await wait(500);
   await p.locator('.cfg__permbar').getByRole('button', { name: 'Edit' }).click(); await wait(300);
-  ok((await p.locator('.cfg__perm select').count()) >= 30, 'Edit: every object editable');
+  // 3 Dec: 29 objects (Overview dashboard moved to Permission Roles › Dashboards)
+  ok((await p.locator('.cfg__perm select').count()) >= 29, 'Edit: every object editable');
   ok(await p.getByRole('button', { name: 'Save Changes' }).isDisabled(), 'Save Changes waits for a change');
   await p.locator('.cfg__perm select').first().selectOption('N'); await wait(200);
   await p.getByRole('button', { name: 'Save Changes' }).click(); await wait(300);

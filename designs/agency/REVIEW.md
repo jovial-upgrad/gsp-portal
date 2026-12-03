@@ -464,6 +464,10 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Jovial, 18 Nov: queues can sit under a queue (India's regional managers under India Recruitment); Dashboards round 1 (Overview, Targets) for review before the PRD. REGRESSION R149–R150. (18 Nov, branch dashboards-r1)
 - [x] Jovial, 18 Nov: Dashboards rounds 2–5 in Admin only (Admissions, Sales, Finance, Leadership with Download the pack, Dashboard settings); a daily job feeds the reporting tables. REGRESSION R154–R156. (18 Nov, a4262bd, branch dashboards-r2-5)
 
+- [x] Jovial, 3 Dec: **who sees which dashboard, by role and by person**, configured in Admin (Permission Roles › Dashboards), and **Dashboards in every GSP role** that has a section, Targets and Dashboard settings read only without Edit. REGRESSION R235–R238. (3 Dec, branch dash-access)
+  - Chosen in the build, for Jovial to confirm: a dropdown picks the section in a role's Dashboards (tabs would sit over the sections' own tabs: the "No tabs inside tabs" Decision); GSP · Admin's row is fixed, as on Permission Roles; Global Ops gets Admissions' defaults and RP Ops none; a person is matched to Admin's users by email.
+  - Open question: should a section narrow its data to the viewer (a BDM their RPs, a regional manager their BDMs)? Today everyone sees all of it.
+
 - [x] Ali, 18 Nov call: **no RP bank details on the portal** (they come on the RP's invoice; the permission row is gone). REGRESSION R151. (18 Nov, branch ali-18nov)
 - [x] (18 Nov, 488a598: application BDM rule, R186) Ali, 18 Nov call: **enrolment BDM** = the RP's BDM, the branch's BDM for a branch's applications, the onshore region's BDM for a head office's onshore students. REGRESSION R152 (dashboards round 3).
 - [x] (18 Nov, c00ab73: decided with the Admissions heads: to the leader, else Fewest open; no shares, R193) Ali, 18 Nov call: **Admissions assignment by shares** the manager sets per destination and stage (offer, GS, visa lodgement), the incentive being per team. Talk to Sabrina, Nahar, Jess, Manikandan, Supriya first. REGRESSION R153.

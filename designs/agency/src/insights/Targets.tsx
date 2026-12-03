@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Sheet } from '../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../components/forms';
@@ -12,7 +12,7 @@ import { TARGET_LEVELS, TARGET_METRICS, TEMPLATE_GRAINS, type TemplateGrain, rea
  * named version. One version is current: the dashboards compare with it. Versions stay, so a plan and its revisions
  * can be compared.
  */
-export function Targets({ names, versions, setVersions, me, say, fyStart = 4, nextFrom = 2 }: { fyStart?: number; nextFrom?: number; names: Record<TargetLevel, string[]>; versions: TargetVersion[]; setVersions: (f: (v: TargetVersion[]) => TargetVersion[]) => void; me: string; say: (t: string) => void }) {
+export function Targets({ names, versions, setVersions, me, say, fyStart = 4, nextFrom = 2, readOnly = false, note }: { fyStart?: number; nextFrom?: number; names: Record<TargetLevel, string[]>; versions: TargetVersion[]; setVersions: (f: (v: TargetVersion[]) => TargetVersion[]) => void; me: string; say: (t: string) => void; /** 3 Dec: without Edit in the dashboard access, versions are looked at and downloaded, never uploaded or changed. */ readOnly?: boolean; note?: ReactNode }) {
   const [pick, setPick] = useState(versions.find((v) => v.current)?.id ?? versions[0]?.id ?? '');
   const [up, setUp] = useState(false);
   const [levels, setLevels] = useState<string[]>([]);
@@ -45,7 +45,7 @@ export function Targets({ names, versions, setVersions, me, say, fyStart = 4, ne
   return (
     <div className="ins">
       <PageHead title="Targets" lead="What the business aims for, for the company, by sales region, BDM, destination or university, per month or quarter of the course start. The dashboards compare with the current version.">
-        {fys.length > 1 && (
+        {!readOnly && fys.length > 1 && (
           <SelectInput id="tg-fy" aria-label="Template year" value={String(fy)} onChange={(e) => setTfy(+e.target.value)}>
             {fys.map((y) => (
               <option key={y} value={y}>
@@ -54,6 +54,8 @@ export function Targets({ names, versions, setVersions, me, say, fyStart = 4, ne
             ))}
           </SelectInput>
         )}
+        {!readOnly && (
+          <>
         <SelectInput id="tg-grain" aria-label="Template rows per" value={grain} onChange={(e) => setGrain(e.target.value as TemplateGrain)}>
           {TEMPLATE_GRAINS.map((g) => (
             <option key={g} value={g}>
@@ -74,7 +76,10 @@ export function Targets({ names, versions, setVersions, me, say, fyStart = 4, ne
         <Button iconLeft={<Icon name="upload" size={18} />} onClick={() => setUp(true)}>
           Upload targets
         </Button>
+          </>
+        )}
       </PageHead>
+      {note}
       <section className="ins-card">
         <h2 className="ins-card__t">How targets get in, and where they show</h2>
         <ol className="ins-steps">
@@ -122,7 +127,7 @@ export function Targets({ names, versions, setVersions, me, say, fyStart = 4, ne
               <Button variant="secondary" size="sm" onClick={() => downloadCsv(`${v.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`, versionRows(v))}>
                 Download
               </Button>
-              {!v.current && (
+              {!v.current && !readOnly && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => makeCurrent(v.id)}>
                     Make current
@@ -170,7 +175,7 @@ export function Targets({ names, versions, setVersions, me, say, fyStart = 4, ne
       )}
       {dialog}
       <UploadSheet
-        open={up}
+        open={up && !readOnly}
         names={names}
         versions={versions}
         onClose={() => setUp(false)}

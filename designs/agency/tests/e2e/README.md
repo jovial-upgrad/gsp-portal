@@ -37,7 +37,8 @@ They need Playwright with Chromium: `npm i -D playwright && npx playwright insta
 | `nat.cjs` | GSP · Admin's Nationality Map and its link to routing | 20/21: the map changed on 4 Nov (nationalities added and deleted) |
 | `onb4.cjs` | RP Admin's onboarding: Become a partner, the GSP contact, documents, the agreement, Home as a summary | 47/52: the city picker and Home changed on 4 Nov |
 | `rpops.cjs` | GSP · RP Ops: role, menu, Recruitment partners (overview, branches, documents, the agreement), Master Partners | 69/69 (3 Dec) |
-| `admin.cjs` | GSP · Admin's configuration pages (Title Case, Edit then Save Changes, pages, Logs) | 86/86 (3 Dec) |
+| `dash-access.cjs` | Who sees which dashboard (3 Dec): Admin's matrix (seeded defaults, Off/View/Edit, saved and logged), a person's own access with where each part comes from, each role's Dashboards menu item and sections, a change in Admin showing in the role at once, read-only Targets and Dashboard settings, View Only, roles with none, phones at 390 | 46/46 (3 Dec) |
+| `admin.cjs` | GSP · Admin's configuration pages (Title Case, Edit then Save Changes, pages, Logs) | 86/86 (3 Dec; 29 permission objects since dash-access) |
 | `roles.cjs` | The Role switch and each role's portal | 23/23 (3 Dec) |
 | `gsp-app.cjs`, `inbox.cjs`, `inst-parity.cjs` | GSP · Admissions' application page; the Inbox; GSP · Institution's application page against GSP · Admissions (view only since 6 Nov) | 136/136, 107/107, 28/28 (3 Dec) |
 

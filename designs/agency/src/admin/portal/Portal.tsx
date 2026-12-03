@@ -50,18 +50,9 @@ import { MailInbox } from '../../mailbox/MailInbox';
 import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 import { ConfigPage, useCfg } from '../config/ConfigPage';
-// 18 Nov (Jovial): the dashboards, round 1
-import { sampleReporting } from '../../insights/data';
-import { noFilters, sampleInsightSettings, type Filters } from '../../insights/metrics';
-import { namesFor, sampleTargets, type TargetVersion } from '../../insights/targets';
-import { Overview } from '../../insights/Overview';
-import { Targets } from '../../insights/Targets';
-import { Admissions as DashAdmissions } from '../../insights/Admissions';
-import { Sales as DashSales } from '../../insights/Sales';
-import { Finance as DashFinance } from '../../insights/Finance';
-import { Leadership as DashLeadership } from '../../insights/Leadership';
-import { DashSettings } from '../../insights/Settings';
-import { commState, useComm, useLines } from '../../finance/commission/store';
+// 18 Nov (Jovial): the dashboards; 3 Dec: one page for every role, showing what the dashboard access allows
+import { Dashboards, useDashAccess } from '../../insights/Dashboards';
+import { allowed } from '../../insights/access';
 import '../../insights/insights.css';
 import { Flyout } from './Flyout';
 import '../../screens/signup/signup.css';
@@ -155,18 +146,12 @@ export function Portal({
   const say = (text: string) => setMsg({ text, key: Date.now() });
   // what GSP Admin configures, with its log
   const [cfg, setCfg] = useCfg();
-  // the dashboards: the reporting records, read with Admin's own queues, people and regions (so a regional queue
-  // added or moved here changes who rolls up to whom), their settings, the targets and the filters picked
-  const base = useMemo(() => sampleReporting(), []);
-  const rep = useMemo(() => ({ ...base, users: cfg.users, queues: cfg.queues, regions: cfg.regions }), [base, cfg.users, cfg.queues, cfg.regions]);
-  const [ins, setIns] = useState(sampleInsightSettings);
-  const tnames = useMemo(() => namesFor(rep, commState().settings.gsp.name), [rep]);
-  const [targets, setTargets] = useState<TargetVersion[]>(() => sampleTargets(base, commState().settings.gsp.name));
-  const [dfil, setDfil] = useState<Filters>(noFilters);
-  const current = targets.find((t) => t.current);
-  const comm = useComm();
-  const cres = useLines(apps, students);
-  const now = useMemo(() => new Date(`${todayIso()}T12:00:00`).getTime(), []);
+  // 3 Dec: the dashboard sections the menu lists, from Admin's dashboard access (GSP · Admin has them all)
+  const dash = useDashAccess('gsp-admin', GSP_USER.email);
+  const groups = useMemo(() => {
+    const ok = new Set(allowed(dash).map((x) => x.key));
+    return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.dash || ok.has(i.dash)) })).filter((g) => g.items.length);
+  }, [dash]);
 
   // the bell and the megaphone (30 Oct): GSP's notifications, real ones from the RP while connected, and the live
   // announcements this team publishes (they stay in this role, by Nesil's 29 Oct rule)
@@ -297,7 +282,7 @@ export function Portal({
         {item(HOME)}
         {item(INBOX)}
         {item(MY_WORK)}
-        {GROUPS.map((g) => {
+        {groups.map((g) => {
           const here = g.items.some((i) => i.key === section);
           const open = fly?.key === g.key;
           return (
@@ -322,7 +307,7 @@ export function Portal({
         })}
       </ul>
       <Flyout
-        group={GROUPS.find((g) => g.key === fly?.key) ?? null}
+        group={groups.find((g) => g.key === fly?.key) ?? null}
         anchor={fly?.el ?? null}
         section={section}
         onPick={go}
@@ -429,20 +414,8 @@ export function Portal({
       <MasterPartners mps={mps} setMps={setMps} rps={rps} link={link} {...records} />
     ) : section === 'announcements' ? (
       <Announcements {...page} />
-    ) : section === 'dash' ? (
-      <Overview d={rep} s={ins} f={dfil} setF={setDfil} now={now} target={current} company={commState().settings.gsp.name} />
-    ) : section === 'dadm' ? (
-      <DashAdmissions d={rep} s={ins} f={dfil} setF={setDfil} now={now} unlocks={cres.unlocks} courses={db.courses} target={current} closeReasons={cfg.closeReasons} />
-    ) : section === 'dsales' ? (
-      <DashSales d={rep} s={ins} f={dfil} setF={setDfil} now={now} target={current} bdmRows={cfg.bdm} />
-    ) : section === 'dfin' ? (
-      <DashFinance res={cres} comm={comm} fx={cfg.fx} s={ins} now={now} me={GSP_USER.name} say={say} />
-    ) : section === 'dlead' ? (
-      <DashLeadership d={rep} s={ins} f={dfil} setF={setDfil} now={now} target={current} versions={targets} res={cres} ips={db.ips} fx={cfg.fx} />
-    ) : section === 'dset' ? (
-      <DashSettings s={ins} set={setIns} me={GSP_USER.name} say={say} currencies={["AUD", ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
-    ) : section === 'targets' ? (
-      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} setVersions={setTargets} me={GSP_USER.name} say={say} />
+    ) : NAV.find((n) => n.key === section)?.dash ? (
+      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash} />
     ) : section === 'commlines' ? (
       <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'commsetup' ? (
