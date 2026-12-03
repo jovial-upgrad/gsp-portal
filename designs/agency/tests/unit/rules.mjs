@@ -17,7 +17,8 @@ try {
   // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
   const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T106', 'T98'];
   // 1 Dec (Finance): a new university also makes T99 (GST and invoicing) and T100 (the IP agreement)
-  const KEPT = ['T5', 'T54', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
+  // 3 Dec (stages v2): T107, the post-deposit interview, beside T54's pre-deposit one
+  const KEPT = ['T5', 'T54', 'T107', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
   const cfg = sampleCfg();
   ok('the task rules are exactly the kept ones', cfg.taskRules.map((r) => r.code).join() === KEPT.join(), cfg.taskRules.map((r) => r.code).join());
   ok('no kinds of work, reminders or requests in the settings', !('kinds' in cfg) && !('ladder' in cfg) && !('requests' in cfg));

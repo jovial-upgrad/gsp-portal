@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -19,6 +19,7 @@ import {
   type AppOwner,
   type Application,
   rankOf,
+  PROGRESS as STEPS, STATUS, progressOf
 } from '../../data/applications';
 import { RankTag } from '../../components/RankTag';
 import { StageMeter } from './parts';
@@ -36,13 +37,10 @@ export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', w
  * Each open application is in exactly one; closed ones are in none.
  */
 const PROGRESS: [Progress, string, string, (a: Application) => boolean][] = [
-  ['new', 'New', 'Waiting for documents, or GSP checking them', (a) => isOpen(a) && stageOf(a) <= 1],
-  ['applied', 'Applied', 'Submitted to the university, waiting for a decision', (a) => isOpen(a) && stageOf(a) === 2],
-  ['offer', 'Offer received', 'An offer, and the deposit not paid yet', (a) => isOpen(a) && (stageOf(a) === 3 || stageOf(a) === 4 || a.status === 'deposit')],
-  ['deposit', 'Deposit paid', 'The tuition or deposit paid, through to the visa and enrolment', (a) => isOpen(a) && ((stageOf(a) === 5 && a.status !== 'deposit') || stageOf(a) >= 6)],
-  ['enrolled', 'Enrolled', 'The student is enrolled', (a) => a.status === 'enrolled'],
-  // 3 Nov (Nesil): the ones that ended (withdrawn, rejected, refused, deferred, not eligible…)
-  ['closed', 'Closed', 'Ended before enrolment: withdrawn, rejected, refused, deferred or not eligible', (a) => a.status === 'closed'],
+  // 2 Dec: from the data module's progress steps, each from the status it starts at
+  ...STEPS.map((p): [Progress, string, string, (a: Application) => boolean] => [p.key, p.label, p.hint, (a) => progressOf(a) === p.key]),
+  // 3 Nov (Nesil): the ones that ended (withdrawn, rejected, refused, declined, deferred…)
+  ['closed', 'Closed', 'Ended before enrolment: withdrawn, declined, rejected, refused or deferred', (a) => a.status === 'closed'],
 ];
 
 /** A yyyy-mm-dd day from a date input, as the start or the end of that day. */
@@ -364,7 +362,7 @@ export function AppList({
                       <td role="cell" className="arow__stage">
                         <StageMeter stage={stageOf(a)} owner={o} />
                         <span className="arow__sname">
-                          {STAGES[stageOf(a)]} <span className="muted num">{stageOf(a) + 1}/8</span>
+                          {STAGES[stageOf(a)]} <span className="muted num">{stageOf(a) + 1}/{STAGES.length}</span>
                         </span>
                       </td>
                       <td role="cell" className="arow__status">
@@ -399,14 +397,14 @@ function Empty({ hasStudents, onAdd, onFindCourses }: { hasStudents: boolean; on
         </div>
       </header>
       <section className="card aempty" aria-labelledby="aempty-title">
-        <ol className="aempty__path" aria-label="The eight stages of an application">
+        <ol className="aempty__path" aria-label={`The ${STAGES.length} stages of an application`} style={{ '--stages': STAGES.length } as CSSProperties}>
           {STAGES.map((s, i) => (
             <motion.li
               key={s}
               initial={reduce ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease, delay: 0.08 + i * 0.07 }}
-              className={`aempty__stop aempty__stop--${i < 1 ? 'you' : i < 3 ? 'gsp' : i < 7 ? 'uni' : 'done'}`}
+              className={`aempty__stop aempty__stop--${i < 1 ? 'you' : i < STATUS.lodged.stage ? 'gsp' : i < STAGES.length - 1 ? 'uni' : 'done'}`}
             >
               <span className="aempty__dot">{i + 1}</span>
               <span className="aempty__name">{s}</span>

@@ -1,6 +1,6 @@
 // Records for the commissions team (Finance, 2 Dec): an institution partner's agreement start, end and whether it's in
 // force, as columns and in the export; every university tab to look at for Finance; an RP's Commission tab with its
-// active agreement and active notices as fields; each RP's applications, all time, by where they are (acceptance letter
+// active agreement and active notices as fields; each RP's applications, all time, by where they are (confirmation letter
 // and visa granted apart), each count opening its applications, and each of those opening the application.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -84,10 +84,10 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
       ok(edits.length === 0, `${width}px university › ${t}: view only ${edits.join(', ')}`);
     }
 
-    // 3. Recruitment partners: all-time counts by where they are, acceptance letter and visa granted apart
+    // 3. Recruitment partners: all-time counts by where they are, confirmation letter and visa granted apart
     await go('Recruitment partners');
     const rh = (await p.locator('main table thead th').allInnerTexts()).map((x) => x.trim());
-    ok(['In process', 'Acceptance letter', 'Visa granted', 'Commenced', 'Not proceeding'].every((h) => rh.includes(h)), `${width}px RP list: counts by where they are (${rh.join(', ')})`);
+    ok(['In process', 'Confirmation letter', 'Visa granted', 'Commenced', 'Not proceeding'].every((h) => rh.includes(h)), `${width}px RP list: counts by where they are (${rh.join(', ')})`);
     const count = p.locator('main table .orp-count').first();
     ok((await count.count()) > 0, `${width}px RP list: counts go through to their applications`);
     const n = Number((await count.innerText()).replace(/,/g, ''));

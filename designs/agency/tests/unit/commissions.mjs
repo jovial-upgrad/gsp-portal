@@ -28,9 +28,9 @@ try {
   console.log(`${res.apps.length} enrolled applications, ${uni.length} University → GSP and ${rp.length} GSP → RP lines`);
   ok('there are lines on both sides', uni.length > 0 && rp.length > 0);
   ok('the prototype’s own enrolled applications are read', extra.filter((e) => !e.estimate).length === appsMod.sampleApplications().filter((a) => a.status === 'enrolled').length && extra.length >= 9 && extra.every((e) => res.byApp.has(e.app)), extra.map((e) => e.app).join());
-  // 17 Nov: an application past Acceptance letter received, with its fee, is forecast: Expected lines, counted toward nothing
+  // 17 Nov: an application past Confirmation letter received, with its fee, is forecast: Expected lines, counted toward nothing
   const fc = extra.filter((e) => e.estimate);
-  ok('17 Nov applications past Acceptance letter received are forecast, never ready to invoice', fc.every((e) => res.txs.filter((t) => t.app === e.app && t.side === 'uni').every((t) => t.forecast && !['Ready to invoice', 'Invoiced'].includes(t.status))), fc.map((e) => e.app).join());
+  ok('17 Nov applications past Confirmation letter received are forecast, never ready to invoice', fc.every((e) => res.txs.filter((t) => t.app === e.app && t.side === 'uni').every((t) => t.forecast && !['Ready to invoice', 'Invoiced'].includes(t.status))), fc.map((e) => e.app).join());
 
   // every RP line has a matching university line, or comes from a notice
   const orphan = rp.filter((t) => (t.matches ? !res.byId.has(t.matches) : !t.notice && !t.key.includes('|rp|ab:')));
@@ -236,7 +236,7 @@ try {
     ok('defer: the old one closes as Deferred and links to the copy', old.status === 'closed' && old.end?.kind === 'Deferred' && old.deferredTo === copy.id && !A1.isOpen(old));
     ok('defer: the copy starts at Submitted to university for the new intake, linked back, documents kept, old dates gone', copy.status === A1.DEFER_RESTART && copy.intake === later[0].month && copy.deferredFrom === src.id && copy.files.length === src.files.length && copy.fees?.start === '' && !copy.offer && !copy.uniRef);
     const apps2 = [copy, ...apps1.map((a) => (a.id === old.id ? old : a))];
-    // the copy reaches Acceptance letter received again later; until then it makes no estimate, like any application
+    // the copy reaches Confirmation letter received again later; until then it makes no estimate, like any application
     const apps3 = apps2.map((a) => (a.id === copy.id ? { ...a, status: 'acceptrec' } : a));
     const ex3 = store.enrolmentsOf(apps3, S1.sampleStudents(''));
     const r3 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex3), store.ctxOf(TODAY), ex3);

@@ -131,7 +131,7 @@ export type Tx = {
   bill?: string;
   /** Suman, 18 Nov: GSP → RP moved by hand to follow another university line: why. */
   followsWhy?: string;
-  /** A forecast (17 Nov): the student has an acceptance letter but isn't enrolled yet, so the line stays Expected. */
+  /** A forecast (17 Nov): the student has a confirmation letter but isn't enrolled yet, so the line stays Expected. */
   forecast?: boolean;
   /** Its trigger date is estimated (no census date on the application: start + fallback weeks). */
   estimated?: boolean;

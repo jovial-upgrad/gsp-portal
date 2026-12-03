@@ -1,0 +1,111 @@
+// Application stages and statuses, v2 (GLOBAL stage names, 2 Dec: Nippun's proposal with Ali's reply; Jovial: "build it").
+// Pins the journey to the agreed table, and checks every seeded record, setting and rule lands on it.
+//   cd designs/agency && node tests/unit/stages.mjs
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+let pass = 0, fail = 0;
+const ok = (name, cond, more = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${cond || !more ? '' : `: ${more}`}`); };
+try {
+  const A = await vite.ssrLoadModule('/src/data/applications.ts');
+  const P = await vite.ssrLoadModule('/src/data/partnerApps.ts');
+  const C = await vite.ssrLoadModule('/src/admin/data/config.ts');
+  const W = await vite.ssrLoadModule('/src/admin/data/work.ts');
+  const M = await vite.ssrLoadModule('/src/insights/metrics.ts');
+  const F = await vite.ssrLoadModule('/src/finance/commission/seed.ts');
+
+  // the agreed table: stage, its statuses in order, its ways of closing
+  const TABLE = [
+    ['Application initiated', ['Waiting for documents'], ['Student withdrawn']],
+    ['Quality check', ['Pending verification', 'Document re-upload pending', 'Ready to submit'], ['Declined', 'Withdrawn', 'Student withdrawn']],
+    ['Submitted to university', ['With the university', 'Additional documents requested', 'Verifying additional documents', 'Additional documents sent to university'], ['University rejected', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred']],
+    ['Offer received', ['Conditional offer received – conditions pending', 'Conditions submitted to university (Non GS)', 'Document re-upload pending', 'Pre-deposit interview to be done', 'Pre-deposit interview outcome awaited', 'Pre-deposit interview passed', 'Pre-deposit interview resit', 'Pre-deposit interview failed'], ['Offer declined', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred']],
+    ['Verification', ['Background/Financial documents upload pending', 'Finance check in progress', 'Finance and background check done', 'Conditions submitted to university (GS)', 'Document re-upload pending'], ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred']],
+    ['Deposit', ['Financial documents upload pending', 'Financial document check', 'Post-deposit interview to be given', 'Post-deposit interview outcome awaited', 'Post-deposit interview passed', 'Post-deposit interview resit', 'Post-deposit interview failed', 'Unconditional offer letter received', 'Document re-upload pending'], ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred']],
+    ['Confirmation letter', ['Tuition or deposit pending', 'Tuition or deposit paid', 'Awaiting confirmation letter from university', 'Confirmation letter received', 'Deposit refund pending', 'Document re-upload pending'], ['Withdrawn', 'Declined', 'Student withdrawn', 'Deferred']],
+    ['Visa', ['Visa decision pending', 'Visa granted', 'Deposit refund pending', 'Document re-upload pending'], ['Visa refused', 'Student withdrawn', 'Deferred']],
+    ['Enrolment', ['Enrolment confirmation pending', 'Student enrolled'], ['Student withdrawn', 'Deferred']],
+  ];
+  ok('nine stages, named as agreed', A.STAGES.join('|') === TABLE.map((t) => t[0]).join('|'), A.STAGES.join(', '));
+  ok('a hint for every stage', A.STAGE_HINT.length === A.STAGES.length && A.STAGE_HINT.every(Boolean));
+  TABLE.forEach(([name, statuses, closes], i) => {
+    const got = A.STATUS_ORDER.filter((k) => A.STATUS[k].stage === i).map((k) => A.STATUS[k].text('Australia'));
+    ok(`${name}: its statuses, in order`, got.join('|') === statuses.join('|'), got.join(', '));
+    ok(`${name}: its ways of closing`, A.CLOSE_AT[i].join('|') === closes.join('|'), A.CLOSE_AT[i].join(', '));
+  });
+  ok('Document re-upload pending in every stage but Application initiated, Submitted to university and Enrolment', A.REUPLOAD_AT.map((k) => (k ? 1 : 0)).join('') === '010111110');
+
+  // keys kept where the meaning did not change; dropped ones migrate to the nearest status
+  ok('kept keys: acceptrec is Confirmation letter received, uol the unconditional offer, lodged the stage entry', A.STATUS.acceptrec.text('UK') === 'Confirmation letter received' && A.STATUS.uol.text('UK') === 'Unconditional offer letter received' && A.stageEntry(2) === 'lodged');
+  ok('dropped statuses are gone from the journey', ['interview', 'tuitionproof', 'depositproof', 'payreview', 'visa', 'reenrol'].every((k) => !(k in A.STATUS)));
+  ok('every migration lands on a status of the journey', Object.values(A.STATUS_MIGRATION).every((k) => k in A.STATUS && k !== 'closed'));
+  ok('migration: University assessment or interview → Post-deposit interview to be given; payment proof → paid; visa lodgement → decision pending', A.STATUS_MIGRATION.interview === 'postint' && A.STATUS_MIGRATION.payreview === 'paid' && A.STATUS_MIGRATION.tuitionproof === 'paid' && A.STATUS_MIGRATION.depositproof === 'paid' && A.STATUS_MIGRATION.visa === 'visasub');
+  const old = A.migrateApplication({ status: 'closed', end: { kind: 'Not eligible', stage: 1 } });
+  ok('migration: Not eligible closes as Declined, University withdrawn as Withdrawn', old.end.kind === 'Declined' && A.migrateApplication({ status: 'closed', end: { kind: 'University withdrawn', stage: 6 } }).end.kind === 'Withdrawn');
+  ok('migration leaves a current record as it is', (() => { const x = { status: 'lodged' }; return A.migrateApplication(x) === x; })());
+
+  // every seeded application lands on a valid status, and closes only in a way its stage allows
+  const apps = [...A.sampleApplications(), ...P.partnerApplications()];
+  const bad = apps.filter((a) => !(a.status in A.STATUS));
+  ok(`every seeded application (${apps.length}) is on a status of the journey`, bad.length === 0, bad.map((a) => `${a.id} ${a.status}`).join('; '));
+  const badEnd = apps.filter((a) => a.end && !(A.CLOSE_AT[a.end.stage] ?? []).includes(a.end.kind));
+  ok('every seeded closed application closed in a way its stage allows', badEnd.length === 0, badEnd.map((a) => `${a.id} ${a.end.kind}@${a.end.stage}`).join('; '));
+  ok('the visa sample waits on its lodgement proof at Visa decision pending', (() => { const v = apps.find((a) => a.id === 'GSP-23710'); return v.status === 'visasub' && v.needs.some((n) => n.id === 'visa' && n.step === 'visasub'); })());
+
+  // interview fails close the application the way the status says
+  ok('a failed pre-deposit interview closes as Declined', A.STATUS.prefail.closes === 'Declined' && A.CLOSE_AT[A.STATUS.prefail.stage].includes('Declined'));
+  ok('a failed post-deposit interview closes in a way the Deposit stage allows', A.CLOSE_AT[A.STATUS.postfail.stage].includes(A.STATUS.postfail.closes));
+
+  // Admin's settings
+  const cr = C.sampleCloseReasons();
+  const kinds = [...new Set(A.CLOSE_AT.flat())];
+  ok('Admin has closing reasons for every way of closing, and none for Not eligible', kinds.every((k) => cr.some((x) => x.kind === k && x.reasons.length)) && !cr.some((x) => x.kind === 'Not eligible'), kinds.filter((k) => !cr.some((x) => x.kind === k)).join());
+  ok('Declined’s reasons name the failed pre-deposit interview; Refused after assessment’s the post-deposit one', cr.find((x) => x.kind === 'Declined').reasons.some((r) => r.toLowerCase() === A.STATUS.prefail.text('UK').toLowerCase()) && cr.find((x) => x.kind === 'Refused after assessment').reasons.some((r) => r.toLowerCase() === A.STATUS.postfail.text('UK').toLowerCase()));
+  ok('Withdrawn: the intake is over, or the university is unavailable', cr.find((x) => x.kind === 'Withdrawn').reasons.join('|') === 'Intake is over|University unavailable');
+  const refunds = C.sampleVisaRefunds();
+  ok('the visa refund setting: New Zealand off, the rest on', refunds['New Zealand'] === false && Object.entries(refunds).filter(([k]) => k !== 'New Zealand').every(([, v]) => v));
+  const at = (d) => A.statusesAt(A.STATUS.visasub.stage, d, (x) => !!refunds[x]);
+  ok('Deposit refund pending at Visa only where the destination refunds', !at('New Zealand').includes('visarefund') && at('Australia').includes('visarefund'));
+  ok('Admin’s document rules name the journey’s stages', C.sampleDocRules().every((r) => A.STAGES.includes(r.stage)) && C.STAGES.join() === A.STAGES.join());
+  const groups = C.sampleAppCountGroups();
+  ok('count groups: In process, Confirmation letter, Visa granted, Commenced, Not proceeding', groups.map((g) => g.label).join('|') === 'In process|Confirmation letter|Visa granted|Commenced|Not proceeding' && groups.every((g) => !g.from || g.from in A.STATUS));
+  ok('the request categories name the confirmation letter, not the acceptance letter', C.sampleCategories().some((c) => /^Confirmation letter/.test(c)) && !C.sampleCategories().some((c) => /acceptance/i.test(c)));
+
+  // the rules, commission and dashboards read statuses that exist
+  ok('commission is forecast from Confirmation letter received', F.sampleComm().settings.forecastFrom === 'acceptrec');
+  const s = M.sampleInsightSettings();
+  ok('every dashboard milestone is a status of the journey', s.milestones.every((m) => m.status in A.STATUS), s.milestones.map((m) => m.status).join());
+  ok('dashboard milestones: Deposit is Tuition or deposit paid, the CoE/CAS one Confirmation letter received, visa lodged Visa decision pending', ['deposit:Tuition or deposit paid', 'enroldoc:Confirmation letter received', 'visalodged:Visa decision pending'].every((x) => { const [k, l] = x.split(':'); return s.milestones.find((m) => m.key === k)?.label === l; }), s.milestones.map((m) => `${m.key}:${m.label}`).join(', '));
+  ok('every interview track names statuses of the journey', s.interviewStatus.every((t) => t.statuses.every((k) => k in A.STATUS)));
+  const rules = W.sampleRules().filter((r) => r.record === 'Application' && r.cat === 'Applications');
+  ok('the application task rules name statuses as the application does', rules.every((r) => A.STATUS_ORDER.some((k) => r.when.endsWith(A.STATUS[k].text('Australia')))), rules.map((r) => r.when).join(' | '));
+
+  // deferral restarts at Submitted to university's entry status
+  ok('Defer restarts at With the university, in Submitted to university', A.DEFER_RESTART === 'lodged' && A.STATUS.lodged.text('UK') === 'With the university' && A.STAGES[A.STATUS.lodged.stage] === 'Submitted to university');
+
+  // progress filters run in journey order and cover every open status once
+  ok('the list’s progress filters: New, Applied, Offer received, Deposit paid, Enrolled', A.PROGRESS.map((p) => p.label).join('|') === 'New|Applied|Offer received|Deposit paid|Enrolled');
+  ok('every status falls under one progress filter', A.STATUS_ORDER.every((k) => !!A.progressOf({ status: k })));
+  ok('Deposit paid starts at Tuition or deposit paid', A.progressOf({ status: 'deposit' }) === 'offer' && A.progressOf({ status: 'paid' }) === 'deposit');
+
+  // hard-coded scan: no source compares or seeds a dropped status key, nor names a stage by its old name
+  const files = [];
+  const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) && files.push(p); });
+  walk(join(root, 'src'));
+  const DROPPED = /(status|\bs|\bk)\s*[!=]==?\s*'(interview|tuitionproof|depositproof|payreview|visa|reenrol)'|status: '(interview|tuitionproof|depositproof|payreview|visa|reenrol)'/;
+  const OLD = /['"`](Pre-screening|Pre-Screening|Acceptance letter received|Awaiting acceptance letter|Visa lodgement pending|Payment proof under review|University assessment or interview|Visa granted: waiting for start date)['"`]/;
+  const hits = files.flatMap((f) => { const src = readFileSync(f, 'utf8'); return [DROPPED.test(src) && `${f}: a dropped status`, OLD.test(src) && `${f}: an old stage or status name`].filter(Boolean); });
+  ok('no source compares, seeds or names a dropped status or an old stage name', hits.length === 0, hits.join('; '));
+  ok('no component counts stages by hand (“/8”)', !files.some((f) => /\{stageOf\(a\) \+ 1\}\/8/.test(readFileSync(f, 'utf8'))));
+} catch (e) {
+  fail++;
+  console.log('FAIL', e.stack ?? e);
+} finally {
+  await vite.close();
+  console.log(`${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}

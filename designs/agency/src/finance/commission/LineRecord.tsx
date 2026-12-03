@@ -327,7 +327,7 @@ function DocsTab({ t, a, docs, students }: { t: Tx; a?: Application; docs: Appli
   const [pick, setPick] = useState(0);
   const st = a ? students.find((x) => x.id === a.studentId) : undefined;
   if (!a) return <Empty icon="doc" title="No application in the portal" text={`${t.app} was entered as a commission record only, so there are no documents to show.`} />;
-  if (!docs.length) return <Empty icon="doc" title="No GSP documents yet" text={`GSP hasn’t uploaded a document to ${t.app} yet. The offer, acceptance letter, COE and others appear here once uploaded.`} />;
+  if (!docs.length) return <Empty icon="doc" title="No GSP documents yet" text={`GSP hasn’t uploaded a document to ${t.app} yet. The offer, the confirmation letter (CoE, CAS, I-20) and others appear here once uploaded.`} />;
   const cur = docs[Math.min(pick, docs.length - 1)];
   return (
     <div className="lw-docs">

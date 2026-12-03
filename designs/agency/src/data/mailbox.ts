@@ -331,7 +331,7 @@ function admission(c: Ctx): BoxMail[] {
       app: check.id,
     });
   }
-  const visa = pick((a) => ['visa', 'visasub', 'startdate'].includes(a.status));
+  const visa = pick((a) => ['visasub', 'startdate'].includes(a.status));
   if (visa) {
     const s = who(visa)!;
     const co = courseOf(visa);

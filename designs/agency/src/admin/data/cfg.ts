@@ -25,6 +25,7 @@ import {
   sampleRules,
   currentRequestDocs,
   sampleCloseReasons,
+  sampleVisaRefunds,
   REGION_BDM,
   type BdmRow,
   type CloseReasons,
@@ -89,6 +90,8 @@ export type Cfg = {
   rpDocs: RpDocRule[];
   /** Why an application closed, per way of closing (Jovial, 18 Nov). */
   closeReasons: CloseReasons[];
+  /** Ali, 2 Dec: which destinations refund the deposit after a visa refusal (Deposit refund pending is offered there only). */
+  visaRefunds: Record<string, boolean>;
   /** Who sees which dashboard, by role and by person (Jovial, 3 Dec). */
   dashAccess: DashAccess;
   log: LogEntry[];
@@ -126,6 +129,7 @@ export const sampleCfg = (): Cfg => {
     english: sampleEnglish(),
     rpDocs: sampleRpDocs(),
     closeReasons: sampleCloseReasons(),
+    visaRefunds: sampleVisaRefunds(),
     dashAccess: sampleDashAccess(users),
     log: sampleLog(),
   };

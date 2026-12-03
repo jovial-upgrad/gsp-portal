@@ -1,7 +1,7 @@
 import { money, type Destination } from '../../data/courses';
 import { shortDate } from '../../data/dates';
 import { fullName, type Student } from '../../data/students';
-import { ENROL_DOC, ENROL_DOC_LONG, VISA_NAME, courseOf, destOf, gspContact, stageOf, type Application, type StatusKey } from '../../data/applications';
+import { ENROL_DOC, ENROL_DOC_LONG, VISA_NAME, courseOf, destOf, gspContact, reached, type Application, type StatusKey } from '../../data/applications';
 
 /**
  * What only GSP's team keeps for an application: the university's mail about it, where and how it's
@@ -127,17 +127,18 @@ function mailsFor(a: Application, s: Student): Mail[] {
   }
   const doc = statusMail(a, s, a.status, Date.now() - 2 * 3_600_000);
   if (doc) out.push(doc);
-  if (stageOf(a) >= 5 && a.status !== 'closed') {
+  // the university's word that the tuition or deposit is in: from Tuition or deposit paid (2 Dec)
+  if (reached(a, 'paid')) {
     out.push({
       id: `${a.id}-m5`,
       at: a.since,
       from: { name: `${u.name} Admissions`, email: `admissions@${web}` },
       to: [gspMail],
       subject: `Deposit and acceptance received: ${name} (${a.uniRef})`,
-      body: `Dear ${g.first},\n\nWe have received ${name}'s signed acceptance and deposit. The acceptance document will follow by email.\n\nKind regards,\nInternational Admissions\n${u.name}`,
+      body: `Dear ${g.first},\n\nWe have received ${name}'s signed acceptance and deposit. The ${ENROL_DOC[u.country]} will follow by email.\n\nKind regards,\nInternational Admissions\n${u.name}`,
       box: 'in',
       read: true,
-      summary: [`${u.name} has ${s.first}'s acceptance and deposit.`, 'The acceptance document follows by mail.'],
+      summary: [`${u.name} has ${s.first}'s acceptance and deposit.`, `The confirmation letter (${ENROL_DOC[u.country]}) follows by mail.`],
     });
   }
   return out.sort((x, y) => y.at - x.at);
@@ -155,7 +156,7 @@ const VISA_BODY: Record<Destination, { name: string; email: string }> = {
 
 /**
  * The document a status comes with, by mail, for GSP Assist to offer to add to Documents (Nesil, 28 Oct): the
- * conditional offer letter, the unconditional offer letter, the acceptance letter (CoE, CAS, I-20, LOA) and the
+ * conditional offer letter, the unconditional offer letter, the confirmation letter (CoE, CAS, I-20, LOA) and the
  * visa grant. None when the offer that came already is this one.
  */
 export function statusMail(a: Application, s: Student, k: StatusKey, at: number): Mail | undefined {
@@ -241,17 +242,17 @@ export function rpContact(name: string, role: string, agency: string) {
 
 /** A university document that came in GSP's mail and isn't in Documents yet: GSP Assist offers to add it for the RP. `org`: who sent it. */
 export type MailDoc = { mail: Mail; file: string; name: string; org: string };
-/** What a university document is, from its file name: offer letters, the acceptance letter (CoE, CAS, I-20, LOA), the visa. */
+/** What a university document is, from its file name: offer letters, the confirmation letter (CoE, CAS, I-20, LOA), the visa. */
 function uniDocName(file: string, a: Application) {
   const d = courseOf(a).uni.country;
   if (/uncond/i.test(file)) return 'Unconditional offer letter';
   if (/conditional/i.test(file)) return 'Conditional offer letter';
-  if (/(^|[^a-z])(coe|cas|i-?20|loa)([^a-z]|$)|acceptance|confirmation[-_ ]of[-_ ]enrol|offer[-_ ]of[-_ ]place/i.test(file)) return ENROL_DOC_LONG[d];
+  if (/(^|[^a-z])(coe|cas|i-?20|loa)([^a-z]|$)|acceptance|confirmation[-_ ](of[-_ ]enrol|letter)|offer[-_ ]of[-_ ]place/i.test(file)) return ENROL_DOC_LONG[d];
   if (/visa|grant/i.test(file)) return 'Visa grant letter';
   if (/offer/i.test(file)) return a.offer?.file === file ? (a.offer.kind === 'conditional' ? 'Conditional offer letter' : 'Unconditional offer letter') : 'Offer letter';
   return undefined;
 }
-/** The document each status waits on from the mail: the offer letters, the acceptance letter, the visa grant. */
+/** The document each status waits on from the mail: the offer letters, the confirmation letter, the visa grant. */
 function nudgeFor(a: Application) {
   const d = courseOf(a).uni.country;
   return a.status === 'conditions' ? 'Conditional offer letter' : a.status === 'uol' ? 'Unconditional offer letter' : a.status === 'waitad' ? ENROL_DOC_LONG[d] : a.status === 'startdate' ? 'Visa grant letter' : undefined;

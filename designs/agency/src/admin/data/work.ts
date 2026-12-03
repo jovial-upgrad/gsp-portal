@@ -4,6 +4,7 @@
  * Recruitment queue), how it's **shared** there and its **SLA**; the working days of the record's sales region say when
  * it's due. No kinds of work, no reminders and no escalation: a late task shows as Breached. Sample settings.
  */
+import { STAGES, STATUS, type StatusKey } from '../../data/applications';
 
 /** How a queue shares a new task (9 Nov: three ways; no "Members pick" or "Leader assigns"). */
 export type Sharing = 'fewest' | 'owner' | 'leader' | 'pool';
@@ -167,6 +168,8 @@ export type TaskRule = {
 };
 /** A rule's When, with its number filled in. */
 export const whenText = (r: TaskRule) => (r.param ? r.when.replace('{days}', String(r.param.n)) : r.when).replace('{words}', (r.words ?? []).map((w) => `“${w}”`).join(', '));
+/** A status as the application names it, for a rule's When (none of these depends on the destination). */
+const said = (k: StatusKey) => STATUS[k].text('Australia');
 const h = (n: number): Span => ({ n, unit: 'hours' });
 const d = (n: number): Span => ({ n, unit: 'days' });
 const r = (code: string, cat: RuleCat, record: RecordType, name: string, when: string, task: string, to: Destination, sla: Span, sharing: RuleSharing, closes: string, o: Partial<Pick<TaskRule, 'after' | 'afterEvent' | 'remind' | 'param' | 'words' | 'on'>> = {}): TaskRule => ({
@@ -191,11 +194,14 @@ const r = (code: string, cat: RuleCat, record: RecordType, name: string, when: s
 });
 /** The task rules (Jovial, 9 Nov), with their IDs. Team queues by id: see `sampleQueues` in config.ts. */
 export const sampleRules = (): TaskRule[] => [
-  r('T5', 'Applications', 'Application', 'No decision yet', 'Submitted to university', 'Chase {university} for a decision on {student}', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(2) }),
-  r('T54', 'Applications', 'Application', 'Assessment or interview', 'University assessment or interview', 'Chase {university} about {student}’s assessment or interview', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(5) }),
-  r('T16', 'Applications', 'Application', 'Acceptance letter', 'Awaiting acceptance letter from university', 'Chase {university} for the acceptance letter for {student}', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(3) }),
-  r('T57', 'Applications', 'Application', 'Course started', 'Visa granted', 'Confirm {student} has started', REGION_ADMISSIONS, h(18), 'officer', 'The status changes', { afterEvent: 'the course start date' }),
-  r('T20', 'Applications', 'Application', 'Enrolment confirmation', 'Enrolment confirmation pending', 'Confirm {student}’s enrolment with {university}', REGION_ADMISSIONS, d(3), 'officer', 'The status moves to Student enrolled'),
+  // the application rules' When is the status they wait on, as the application names it (2 Dec stage names)
+  r('T5', 'Applications', 'Application', 'No decision yet', `${STAGES[STATUS.lodged.stage]}: ${said('lodged')}`, 'Chase {university} for a decision on {student}', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(2) }),
+  // 2 Dec: the university's assessment or interview is two named interviews, before and after the deposit (T54, T107)
+  r('T54', 'Applications', 'Application', 'Pre-deposit interview', said('preawait'), 'Chase {university} for {student}’s pre-deposit interview outcome', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(5) }),
+  r('T107', 'Applications', 'Application', 'Post-deposit interview', said('postawait'), 'Chase {university} for {student}’s post-deposit interview outcome', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(5) }),
+  r('T16', 'Applications', 'Application', 'Confirmation letter', said('waitad'), 'Chase {university} for the confirmation letter for {student}', REGION_ADMISSIONS, h(12), 'officer', 'Done, or the status changes', { after: d(3) }),
+  r('T57', 'Applications', 'Application', 'Course started', said('startdate'), 'Confirm {student} has started', REGION_ADMISSIONS, h(18), 'officer', 'The status changes', { afterEvent: 'the course start date' }),
+  r('T20', 'Applications', 'Application', 'Enrolment confirmation', said('enrolconf'), 'Confirm {student}’s enrolment with {university}', REGION_ADMISSIONS, d(3), 'officer', `The status moves to ${said('enrolled')}`),
   r('T32', 'RPs', 'RP', 'Onboarding documents', 'Every onboarding document uploaded', 'Verify {RP}', 'q-rp-ops', h(12), 'fewest', 'Verified or sent back'),
   r('T69', 'RPs', 'RP', 'Signed agreement', 'An agreement was sent to the RP and no signed copy is uploaded yet (Sent)', 'Chase {RP} for its signed agreement', 'q-rp-ops', h(18), 'fewest', 'A signed copy is uploaded, or the agreement is withdrawn', { after: d(10), remind: [d(3), d(7)] }),
   r('T37', 'RPs', 'RP', 'No new application', 'No new application', 'Check in with {RP}', REGION_RECRUITMENT, h(45), 'owner', 'An application is added, or the Recruitment contact notes why', { after: { n: 90, unit: 'calendar' } }),

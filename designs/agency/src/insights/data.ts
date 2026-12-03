@@ -196,21 +196,35 @@ export function sampleReporting(seed = 18_11_2026): Reporting {
 /** Why applications close: Admin's Closing reasons for each way of closing (Jovial, 18 Nov). */
 const CLOSE_REASONS = Object.fromEntries(sampleCloseReasons().map((x) => [x.kind, x.reasons])) as Partial<Record<EndKind, string[]>>;
 
-/** The main path an application takes, each step with the chance it happens and the days it takes (sample). */
+/**
+ * The main path an application takes, each step with the chance it happens and the days it takes (sample), along the
+ * nine stages of 2 Dec: Quality check, Submitted to university, Offer received, Verification, Deposit (the
+ * unconditional offer), Confirmation letter (paid, then the letter), Visa, Enrolment.
+ */
 const PATH: [StatusKey, number, number, number][] = [
   ['checking', 0.86, 1, 6],
   ['ready', 0.9, 1, 8],
   ['lodged', 0.9, 1, 12],
   ['conditions', 0.72, 3, 40],
-  ['uol', 0.28, 10, 70],
-  ['payreview', 0.5, 5, 35],
+  ['finance', 0.8, 3, 25],
+  ['uol', 0.36, 7, 45],
+  ['paid', 0.5, 5, 35],
   ['acceptrec', 0.82, 5, 35],
   ['visasub', 0.86, 5, 30],
   ['startdate', 0.78, 14, 45],
   ['enrolled', 0.9, 0, 0],
 ];
+/**
+ * The two named interviews (2 Dec), each taken by some applications just before a step on the path: the pre-deposit
+ * interview before Verification, the post-deposit one before the unconditional offer. Each goes to be done, outcome
+ * awaited, then passed, a resit (and again) or failed; a fail closes the application the way its status says.
+ */
+const INTERVIEWS: { before: StatusKey; share: number; todo: StatusKey; awaiting: StatusKey; pass: StatusKey; resit: StatusKey; fail: StatusKey }[] = [
+  { before: 'finance', share: 0.16, todo: 'preint', awaiting: 'preawait', pass: 'prepass', resit: 'preresit', fail: 'prefail' },
+  { before: 'uol', share: 0.2, todo: 'postint', awaiting: 'postawait', pass: 'postpass', resit: 'postresit', fail: 'postfail' },
+];
 
-function journey(r: () => number, created: number, start: string, today: number, _dest: Destination) {
+function journey(r: () => number, created: number, start: string, today: number, dest: Destination) {
   const moves: Move[] = [{ s: 'docs', at: created }];
   let at = created;
   const begins = new Date(`${start}T09:00:00`).getTime();
@@ -231,15 +245,35 @@ function journey(r: () => number, created: number, start: string, today: number,
       }
       return { moves };
     }
-    // some offers go through an assessment or interview first (the Interview tracker's)
-    if (s === 'uol' && r() < 0.18) {
-      const iv = at + (2 + r() * 10) * DAY;
-      if (iv > today) return { moves };
-      moves.push({ s: 'interview', at: iv });
-      at = iv;
+    // some universities interview first, before or after the deposit (the Interview tracker's two tracks)
+    const iv = INTERVIEWS.find((x) => x.before === s);
+    if (iv && r() < iv.share) {
+      const step = (k: StatusKey, lo: number, hi: number) => {
+        const t = at + (lo + r() * (hi - lo)) * DAY;
+        if (t > today) return false;
+        moves.push({ s: k, at: t });
+        at = t;
+        return true;
+      };
+      if (!step(iv.todo, 1, 6) || !step(iv.awaiting, 2, 8)) return { moves };
       // a recent interview is often still waiting for its outcome
-      if (today - iv < 25 * DAY && r() < 0.6) return { moves };
-      next = Math.max(next, iv + 3 * DAY);
+      if (today - at < 20 * DAY && r() < 0.5) return { moves };
+      let outcome = r();
+      if (outcome > 0.72 && outcome <= 0.86) {
+        // a resit, then its outcome: passed or failed
+        if (!step(iv.resit, 2, 6) || !step(iv.awaiting, 3, 10)) return { moves };
+        outcome = r() < 0.7 ? 0 : 1;
+      }
+      if (outcome > 0.86) {
+        if (!step(iv.fail, 1, 3)) return { moves };
+        const kind = STATUS[iv.fail].closes!;
+        const why = CLOSE_REASONS[kind] ?? [OTHER_REASON];
+        const reason = why.find((w) => w.toLowerCase() === STATUS[iv.fail].text(dest).toLowerCase()) ?? why[0];
+        moves.push({ s: 'closed', at });
+        return { moves, end: { kind, at, reason } };
+      }
+      if (!step(iv.pass, 1, 4)) return { moves };
+      next = Math.max(next, at + DAY);
       if (next > today) return { moves };
     }
     moves.push({ s, at: next });

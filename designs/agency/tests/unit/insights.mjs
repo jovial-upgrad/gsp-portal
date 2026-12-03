@@ -60,7 +60,16 @@ try {
   const fy = m.fyOf('2026-11', 4), fy2 = m.fyOf('2027-02', 4), fy3 = m.fyOf('2026-04', 4);
   ok('financial year April–March: Nov 26 is FY27 OND, Feb 27 FY27 JFM, Apr 26 FY27 AMJ', fy.fy === 'FY27' && fy.q === 'OND' && fy2.fy === 'FY27' && fy2.q === 'JFM' && fy3.fy === 'FY27' && fy3.q === 'AMJ');
   ok('the financial year has 12 months, April first', m.fyMonths(2027, 4).length === 12 && m.fyMonths(2027, 4)[0] === '2026-04' && m.fyMonths(2027, 4)[11] === '2027-03');
-  ok('some applications are in assessment or interview now (Interview tracker)', d.apps.some((a) => !a.end && a.moves.at(-1).s === s.interviewStatus));
+  // 2 Dec (stages v2): two named interview tracks, pre-deposit and post-deposit, each with Pass, Resit and Fail
+  ok('the Interview tracker counts two tracks, pre- and post-deposit', s.interviewStatus.map((t) => t.key).join() === 'pre,post');
+  for (const t of s.interviewStatus) {
+    const live = d.apps.filter((a) => !a.end && t.statuses.includes(a.moves.at(-1).s) && ![t.pass, t.fail].includes(a.moves.at(-1).s));
+    ok(`${t.label}: some applications are in it now`, live.length > 0);
+    for (const k of [t.pass, t.resit, t.fail]) ok(`${t.label}: some applications reached ${k}`, d.apps.some((a) => a.moves.some((m2) => m2.s === k)));
+    const failed = d.apps.filter((a) => a.moves.some((m2) => m2.s === t.fail));
+    ok(`${t.label}: a fail closes the application the way its status says`, failed.length > 0 && failed.every((a) => a.end && a.end.kind === appsMod.STATUS[t.fail].closes && a.moves.at(-1).s === 'closed'));
+  }
+  ok('no application is on a status dropped on 2 Dec', d.apps.every((a) => a.moves.every((m2) => m2.s in appsMod.STATUS)));
   const cfgMod = await vite.ssrLoadModule('/src/admin/data/config.ts');
   const cr = cfgMod.sampleCloseReasons();
   const rej = m.rejectionKinds(cr);

@@ -248,7 +248,9 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T5':
       return app('lodged');
     case 'T54':
-      return app('interview');
+      return app('preawait');
+    case 'T107':
+      return app('postawait');
     case 'T16':
       return app('waitad');
     case 'T57':

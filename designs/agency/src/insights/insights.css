@@ -43,6 +43,11 @@
 
 /* stat tiles */
 .ins-stats { display: grid; gap: var(--sp-12); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+/* Interview tracker (2 Dec): the two interview tracks side by side, each with its own four numbers */
+.ins-tracks { display: grid; gap: var(--sp-16); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.ins-stats--track { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-8); }
+.ins-stats--track .ins-stat { align-content: start; }
+@media (max-width: 520px) { .ins-stats--track { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ins-stat { display: grid; gap: 2px; padding: var(--sp-16); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .ins-stat:hover { border-color: var(--line-strong); }
 .ins-stat:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

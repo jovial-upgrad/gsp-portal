@@ -103,7 +103,11 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   // Task Rules: the only rules that make tasks, in tabs a group
   await go('Work', 'Task Rules', 'Task Rules');
   const chips = (await p.getByRole('tab').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
-  ok('Task Rules: tabs All 35, Applications 5, RPs 3, Institution partners… 4, Email 3, Commission 20', chips.join('|') === 'All 35|Applications 5|RPs 3|Institution partners, universities, courses 4|Email 3|Commission 20', chips.join('|'));
+  // 3 Dec (stages v2, R257): T107, the post-deposit interview, beside T54's pre-deposit one
+  ok('Task Rules: tabs All 37, Applications 6, RPs 3, Institution partners… 4, Email 3, Commission 21 (T106, 3 Dec)', chips.join('|') === 'All 37|Applications 6|RPs 3|Institution partners, universities, courses 4|Email 3|Commission 21', chips.join('|'));
+  await tab('^Applications').click(); await wait(p, 400);
+  const appRules = (await p.locator('main table tbody tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+  ok('…Applications: T5, T54, T107, T16, T57, T20, each When the status as the application names it', ['T5', 'T54', 'T107', 'T16', 'T57', 'T20'].every((id, i) => appRules[i]?.startsWith(id)) && /Pre-deposit interview outcome awaited/.test(appRules[1]) && /Post-deposit interview outcome awaited/.test(appRules[2]) && /Awaiting confirmation letter from university/.test(appRules[3]), appRules.map((r) => r.slice(0, 70)).join(' | '));
   ok('…columns ID, When and the task, Goes to, Starts after, SLA, RP reminded, On', (await p.locator('main table').first().locator('thead th').allInnerTexts()).slice(0, 7).join('|') === 'ID|When, and the task|Goes to|Starts after|SLA|RP reminded|On');
   await tab('^RPs').click(); await wait(p, 400);
   const rps = (await p.locator('main table tbody tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));

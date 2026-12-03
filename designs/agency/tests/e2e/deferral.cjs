@@ -52,7 +52,7 @@ const SHOT = process.env.SHOT;
     ok(intakes.length >= 1 && !intakes.includes('Feb 2027'), `${width}px: only later intakes of the course are offered (${intakes.join(', ')})`);
     ok(/Defer to Jul 2027/.test(await sheet.locator('.asf').innerText()), `${width}px: the button names the intake`);
     const steps = await sheet.locator('.defer__step').allInnerTexts();
-    ok(steps.length === 4 && /GSP-24102 closes as Deferred/.test(steps[0]) && /starts for Jul 2027/.test(steps[1]), `${width}px: what happens, before it happens`);
+    ok(steps.length === 4 && /GSP-24102 closes as Deferred/.test(steps[0]) && /starts for Jul 2027/.test(steps[1]) && /At Submitted to university \(With the university\)/.test(steps[1]), `${width}px: what happens, before it happens`);
     // why is required
     await sheet.getByRole('button', { name: /^Defer to/ }).click(); await wait(400);
     ok(/Choose why it’s deferred/.test(await sheet.innerText()), `${width}px: why is required`);
@@ -72,7 +72,7 @@ const SHOT = process.env.SHOT;
     const kicker = await p.locator('.ahead__kicker').first().innerText();
     const newId = (kicker.match(/GSP-\d+/) || [''])[0];
     ok(newId && newId !== 'GSP-24102', `${width}px: lands on the copy (${newId})`);
-    ok(/Submitted to university/.test(await p.locator('.ahead__st').innerText()), `${width}px: the copy starts at Submitted to university`);
+    ok(/^With the university$/.test(await p.locator('.ahead__st').innerText()) && (await p.locator('.strack__step.is-now .strack__name').innerText()) === 'Submitted to university', `${width}px: the copy starts at Submitted to university, With the university (2 Dec)`);
     ok(/Jul 2027 intake/.test(await p.locator('.ahead__meta').innerText()), `${width}px: for the new intake`);
     ok(/Primary/.test(await p.locator('.ahead').innerText()) && !/Mark as Primary/.test(await p.locator('.ahead').innerText()), `${width}px: the copy takes the deferred one's place as primary`);
     const band = p.locator('.defer-band');

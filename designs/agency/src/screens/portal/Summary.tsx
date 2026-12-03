@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '../../components/Icon';
-import { STAGES, clock, courseOf, isOpen, needsYou, stageOf, statusText, type Application } from '../../data/applications';
+import { STAGES, clock, courseOf, isOpen, needsYou, progressOf, stageOf, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
 import type { Section } from './model';
 
@@ -27,7 +27,8 @@ export function Summary({
   const reduce = useReducedMotion();
   const open = apps.filter(isOpen);
   const mine = open.filter(needsYou).sort((a, b) => Number(clock(b).late) - Number(clock(a).late) || a.since - b.since);
-  const offers = open.filter((a) => stageOf(a) >= 3 && stageOf(a) <= 5).length;
+  // an offer in hand, the tuition or deposit not paid yet (2 Dec stages)
+  const offers = open.filter((a) => progressOf(a) === 'offer').length;
   const enrolled = apps.filter((a) => a.status === 'enrolled').length;
   // an application shared from GSP's side can name a student the agency's list doesn't have yet: the sample pool knows them
   const pool = sampleStudents('');
@@ -43,7 +44,7 @@ export function Summary({
       <motion.ul className="hsum__kpis" aria-label="At a glance" {...rise(0)}>
         <Kpi icon="alert" tone="you" n={mine.length} label="Pending on you" note={mine.length ? 'Applications waiting for you' : 'Nothing waiting'} onClick={() => go('applications')} />
         <Kpi icon="doc" n={open.length} label="Applications in progress" note={enrolled ? `${enrolled} enrolled so far` : 'With you, GSP or the university'} onClick={() => go('applications')} />
-        <Kpi icon="award" n={offers} label="Offers" note="Offer, verification or acceptance" onClick={() => go('applications')} />
+        <Kpi icon="award" n={offers} label="Offers" note="Offer in hand, tuition or deposit not paid yet" onClick={() => go('applications')} />
         <Kpi icon="people" n={students.length} label="Students" note={students.length ? `${plural(new Set(apps.map((a) => a.studentId)).size, 'student')} applying` : 'Add your first student'} onClick={() => go('students')} />
       </motion.ul>
 

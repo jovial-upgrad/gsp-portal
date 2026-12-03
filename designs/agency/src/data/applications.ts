@@ -1,8 +1,8 @@
 /**
- * Applications: one student, one course intake, moving through eight stages and the statuses inside them.
+ * Applications: one student, one course intake, moving through nine stages and the statuses inside them.
  * Each status says who has the application (the agency, GSP, the university, or the agency and GSP
- * together) and which document arrives there. Wording follows the destination for the acceptance
- * document: a CoE in Australia, a CAS in the UK, an I-20 in the USA, an LOA in Canada.
+ * together) and which document arrives there. Wording follows the destination for the confirmation
+ * letter: a CoE in Australia, a CAS in the UK, an I-20 in the USA, an LOA in Canada.
  *
  * GSP can ask for a document at any stage. A request shows in the chat, in Documents and as "Pending on you",
  * and can be answered from any of them.
@@ -14,64 +14,78 @@
 import { COURSES, blockedFor, daysTo, earnOf, earnText, intakeState, money, type Course, type Destination } from './courses';
 import { eduDocKey, fullName, pctOf, type DocStatus, type Level as EduLevel, type Owner, type Student, type StudentApp } from './students';
 import { shortDate } from './dates';
-import { STAGES as STAGES_CFG, currentDocRules, docRuleApplies, whenText } from '../admin/data/config';
+import { STAGES } from './stages';
+import { currentDocRules, docRuleApplies, whenText } from '../admin/data/config';
 
 export const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
 /* ---------- stages and statuses ---------- */
 
-export const STAGES = ['New', 'Pre-screening', 'Application', 'Offer', 'Verification', 'Acceptance', 'Visa', 'Enrolment'] as const;
-/** What each stage means, in a line. */
-export const STAGE_HINT = [
-  'You add the application and its documents',
-  'GSP verifies the documents',
-  'GSP submits to the university, which decides',
-  'The offer, and its conditions',
-  'Finance and background check, assessment, the unconditional offer',
-  'Tuition or deposit, then the acceptance letter',
-  'The visa',
-  'Enrolment',
-];
+/**
+ * The nine stages (GLOBAL stage names, 2 Dec: Nippun's proposal with Ali's reply; Jovial: "build it"). Their names
+ * and hints live in data/stages.ts, which Admin's document rules read too.
+ */
+export { STAGES, STAGE_HINT } from './stages';
 
 /** Who has it now. done: enrolled. end: closed early. */
 export type AppOwner = Owner | 'done' | 'end';
 
 export type StatusKey =
+  // Application initiated
   | 'docs'
+  // Quality check
   | 'checking'
   | 'reupload'
   | 'ready'
+  // Submitted to university
   | 'lodged'
   | 'moreinfo'
   | 'addverify'
+  | 'addsent'
+  // Offer received
   | 'conditions'
   | 'condsent'
   | 'reoffer'
+  | 'preint'
+  | 'preawait'
+  | 'prepass'
+  | 'preresit'
+  | 'prefail'
+  // Verification
   | 'bgdocs'
   | 'finance'
-  | 'interview'
-  | 'uol'
+  | 'findone'
+  | 'gscond'
   | 'rever'
+  // Deposit
+  | 'findocs'
+  | 'fincheck'
+  | 'postint'
+  | 'postawait'
+  | 'postpass'
+  | 'postresit'
+  | 'postfail'
+  | 'uol'
+  | 'redep'
+  // Confirmation letter
   | 'deposit'
-  | 'tuitionproof'
-  | 'depositproof'
-  | 'payreview'
+  | 'paid'
   | 'waitad'
   | 'acceptrec'
   | 'accrefund'
   | 'reacc'
-  | 'visa'
+  // Visa
   | 'visasub'
   | 'startdate'
   | 'visarefund'
   | 'revisa'
+  // Enrolment
   | 'enrolconf'
-  | 'reenrol'
   | 'enrolled'
   | 'closed';
 
-/** The acceptance document, by destination. */
+/** The confirmation letter, by destination (its own name there: a CoE, a CAS, an I-20, an LOA). */
 export const ENROL_DOC: Record<Destination, string> = { Australia: 'CoE', UK: 'CAS', USA: 'I-20', Canada: 'LOA', 'New Zealand': 'Offer of Place', Ireland: 'letter of acceptance' };
 export const ENROL_DOC_LONG: Record<Destination, string> = {
   Australia: 'Confirmation of Enrolment (CoE)',
@@ -82,6 +96,9 @@ export const ENROL_DOC_LONG: Record<Destination, string> = {
   Ireland: 'Letter of acceptance',
 };
 export const VISA_NAME: Record<Destination, string> = { Australia: 'student visa (subclass 500)', UK: 'Student visa', USA: 'F-1 visa', Canada: 'study permit', 'New Zealand': 'student visa', Ireland: 'study visa' };
+
+/** How an application can close, by where it is. Deferred can happen at any stage once it's with the university. */
+export type EndKind = 'Student withdrawn' | 'Declined' | 'Withdrawn' | 'University rejected' | 'Offer declined' | 'Refused after assessment' | 'Rejected by university' | 'Visa refused' | 'Deferred';
 
 type StatusDef = {
   stage: number;
@@ -95,60 +112,109 @@ type StatusDef = {
   doc?: { by: 'gsp' | 'you' | 'lodger'; name: (d: Destination) => string };
   /** The agency's part here is what GSP asks for: once it's all in, it's with GSP until GSP moves it on. */
   asks?: true;
+  /** Document re-upload pending: where GSP's rejection of a document puts the application in this stage. */
+  reupload?: true;
+  /** An interview's outcome that ends the application (2 Dec): picking it closes the application this way. */
+  closes?: EndKind;
+  /** Offered only where Admin says the destination refunds the deposit after a visa refusal (Ali, 2 Dec). */
+  refund?: 'visa';
 };
 
 /**
- * The journey, stage by stage, as GSP runs it (Nesil's stage and status concept, 28 Oct 2026). Only New to
- * Pre-screening moves on its own, when the agency sends the documents; GSP's team moves every other status.
- * The university has the statuses where it's deciding.
- *
- * 4 Nov (Nesil): no Document re-upload pending at Application; Background/Financial documents upload pending at
- * Verification (with the RP: GSP asks for them in the chat); at Acceptance, the tuition or the deposit paid with its
- * proof still to come (with the RP, asked for), Acceptance letter received (with GSP, to move on to the visa) and
- * Deposit refund pending (with the university, which refunds it); Deposit refund pending at Visa too.
+ * The journey, stage by stage, as GSP runs it (2 Dec GLOBAL list; before it, Nesil's concept of 28 Oct and 4 Nov).
+ * Only Application initiated to Quality check moves on its own, when the agency sends the documents; GSP's team moves
+ * every other status. The university has the statuses where it's deciding; the agency the ones where it uploads,
+ * pays or the student sits an interview. Keys stay where the meaning did not change (`acceptrec` is the confirmation
+ * letter, `uol` the unconditional offer), so older records and settings still read.
  */
 export const STATUS: Record<StatusKey, StatusDef> = {
+  // 1. Application initiated
   docs: { stage: 0, owner: 'you', text: () => 'Waiting for documents' },
+  // 2. Quality check
   checking: { stage: 1, owner: 'gsp', text: () => 'Pending verification', usual: 0 },
-  reupload: { stage: 1, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true },
-  ready: { stage: 2, owner: 'gsp', text: () => 'Ready to submit', usual: 1 },
-  lodged: { stage: 2, owner: 'uni', text: () => 'Submitted to university' },
+  reupload: { stage: 1, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
+  ready: { stage: 1, owner: 'gsp', text: () => 'Ready to submit', usual: 1 },
+  // 3. Submitted to university: the stage name says submitted, so its entry status says where it is
+  lodged: { stage: 2, owner: 'uni', text: () => 'With the university' },
   moreinfo: { stage: 2, owner: 'you', text: () => 'Additional documents requested', branch: 'If the university asks for more', asks: true },
   addverify: { stage: 2, owner: 'gsp', text: () => 'Verifying additional documents', usual: 1, branch: 'After additional documents' },
-  conditions: { stage: 3, owner: 'you', text: () => 'Conditional offer received, conditions pending', doc: { by: 'gsp', name: () => 'Conditional offer letter' }, asks: true },
-  condsent: { stage: 3, owner: 'uni', text: () => 'Conditions submitted to university', usual: 5 },
-  reoffer: { stage: 3, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true },
+  addsent: { stage: 2, owner: 'uni', text: () => 'Additional documents sent to university', usual: 5, branch: 'After additional documents' },
+  // 4. Offer received, with the pre-deposit interview (some universities)
+  conditions: { stage: 3, owner: 'you', text: () => 'Conditional offer received – conditions pending', doc: { by: 'gsp', name: () => 'Conditional offer letter' }, asks: true },
+  condsent: { stage: 3, owner: 'uni', text: () => 'Conditions submitted to university (Non GS)', usual: 5 },
+  reoffer: { stage: 3, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
+  preint: { stage: 3, owner: 'you', text: () => 'Pre-deposit interview to be done', usual: 7, branch: 'If the university interviews before the deposit' },
+  preawait: { stage: 3, owner: 'uni', text: () => 'Pre-deposit interview outcome awaited', usual: 5, branch: 'If the university interviews before the deposit' },
+  prepass: { stage: 3, owner: 'gsp', text: () => 'Pre-deposit interview passed', usual: 1, branch: 'If the university interviews before the deposit' },
+  preresit: { stage: 3, owner: 'you', text: () => 'Pre-deposit interview resit', usual: 7, branch: 'If the university asks for a resit' },
+  prefail: { stage: 3, owner: 'gsp', text: () => 'Pre-deposit interview failed', branch: 'If the student fails the interview', closes: 'Declined' },
+  // 5. Verification: GSP's finance and background check, then the Genuine Student conditions
   bgdocs: { stage: 4, owner: 'you', text: () => 'Background/Financial documents upload pending', asks: true },
-  finance: { stage: 4, owner: 'gsp', text: () => 'Finance and background check', usual: 2 },
-  interview: { stage: 4, owner: 'you', text: () => 'University assessment or interview', usual: 7, branch: 'If the university assesses or interviews' },
-  uol: { stage: 4, owner: 'gsp', text: () => 'Unconditional offer letter received', usual: 1, doc: { by: 'gsp', name: () => 'Unconditional offer letter' } },
-  rever: { stage: 4, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true },
-  deposit: { stage: 5, owner: 'you', text: () => 'Tuition or deposit pending', asks: true },
-  tuitionproof: { stage: 5, owner: 'you', text: () => 'Tuition paid, payment proof pending', asks: true },
-  depositproof: { stage: 5, owner: 'you', text: () => 'Deposit paid, payment proof pending', asks: true },
-  payreview: { stage: 5, owner: 'gsp', text: () => 'Payment proof under review', usual: 1, doc: { by: 'you', name: () => 'Payment proof' } },
-  waitad: { stage: 5, owner: 'gsp', text: () => 'Awaiting acceptance letter from university', usual: 5 },
-  acceptrec: { stage: 5, owner: 'gsp', text: () => 'Acceptance letter received', usual: 1, doc: { by: 'gsp', name: (d) => ENROL_DOC_LONG[d] } },
-  accrefund: { stage: 5, owner: 'uni', text: () => 'Deposit refund pending', branch: 'If the student doesn’t go ahead after paying' },
-  reacc: { stage: 5, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true },
-  // the visa is lodged by the agency or by GSP, never both: these two follow whoever lodges it (see ownerAt)
-  visa: { stage: 6, owner: 'you', text: () => 'Visa lodgement pending', asks: true },
-  visasub: { stage: 6, owner: 'you', text: () => 'Visa decision pending', usual: 28, doc: { by: 'lodger', name: () => 'Visa lodgement proof' } },
-  startdate: { stage: 6, owner: 'gsp', text: () => 'Visa granted: waiting for start date', doc: { by: 'lodger', name: () => 'Visa' } },
-  visarefund: { stage: 6, owner: 'uni', text: () => 'Deposit refund pending', branch: 'If the visa is refused' },
-  revisa: { stage: 6, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true },
-  enrolconf: { stage: 7, owner: 'gsp', text: () => 'Enrolment confirmation pending', usual: 7, doc: { by: 'gsp', name: () => 'Proof of enrolment' } },
-  reenrol: { stage: 7, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true },
-  enrolled: { stage: 7, owner: 'done', text: () => 'Student enrolled' },
+  finance: { stage: 4, owner: 'gsp', text: () => 'Finance check in progress', usual: 2 },
+  findone: { stage: 4, owner: 'gsp', text: () => 'Finance and background check done', usual: 1 },
+  gscond: { stage: 4, owner: 'uni', text: () => 'Conditions submitted to university (GS)', usual: 5 },
+  rever: { stage: 4, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
+  // 6. Deposit: the university's own financial check, the post-deposit interview, the unconditional offer
+  findocs: { stage: 5, owner: 'you', text: () => 'Financial documents upload pending', asks: true },
+  fincheck: { stage: 5, owner: 'gsp', text: () => 'Financial document check', usual: 2 },
+  postint: { stage: 5, owner: 'you', text: () => 'Post-deposit interview to be given', usual: 7, branch: 'If the university interviews after the deposit' },
+  postawait: { stage: 5, owner: 'uni', text: () => 'Post-deposit interview outcome awaited', usual: 5, branch: 'If the university interviews after the deposit' },
+  postpass: { stage: 5, owner: 'gsp', text: () => 'Post-deposit interview passed', usual: 1, branch: 'If the university interviews after the deposit' },
+  postresit: { stage: 5, owner: 'you', text: () => 'Post-deposit interview resit', usual: 7, branch: 'If the university asks for a resit' },
+  postfail: { stage: 5, owner: 'gsp', text: () => 'Post-deposit interview failed', branch: 'If the student fails the interview', closes: 'Refused after assessment' },
+  uol: { stage: 5, owner: 'gsp', text: () => 'Unconditional offer letter received', usual: 1, doc: { by: 'gsp', name: () => 'Unconditional offer letter' } },
+  redep: { stage: 5, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
+  // 7. Confirmation letter: the payment, then the university's confirmation (CoE, CAS, I-20, LOA)
+  deposit: { stage: 6, owner: 'you', text: () => 'Tuition or deposit pending', asks: true },
+  paid: { stage: 6, owner: 'gsp', text: () => 'Tuition or deposit paid', usual: 1, doc: { by: 'you', name: () => 'Payment proof' } },
+  waitad: { stage: 6, owner: 'gsp', text: () => 'Awaiting confirmation letter from university', usual: 5 },
+  acceptrec: { stage: 6, owner: 'gsp', text: () => 'Confirmation letter received', usual: 1, doc: { by: 'gsp', name: (d) => ENROL_DOC_LONG[d] } },
+  accrefund: { stage: 6, owner: 'uni', text: () => 'Deposit refund pending', branch: 'If the student doesn’t go ahead after paying' },
+  reacc: { stage: 6, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
+  // 8. Visa: lodged by the agency or by GSP, never both; the lodgement proof comes in at Visa decision pending
+  visasub: { stage: 7, owner: 'you', text: () => 'Visa decision pending', usual: 28, doc: { by: 'lodger', name: () => 'Visa lodgement proof' } },
+  startdate: { stage: 7, owner: 'gsp', text: () => 'Visa granted', doc: { by: 'lodger', name: () => 'Visa' } },
+  visarefund: { stage: 7, owner: 'uni', text: () => 'Deposit refund pending', branch: 'If the visa is refused and the destination refunds the deposit', refund: 'visa' },
+  revisa: { stage: 7, owner: 'you', text: () => 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
+  // 9. Enrolment
+  enrolconf: { stage: 8, owner: 'gsp', text: () => 'Enrolment confirmation pending', usual: 7, doc: { by: 'gsp', name: () => 'Proof of enrolment' } },
+  enrolled: { stage: 8, owner: 'done', text: () => 'Student enrolled' },
   closed: { stage: 0, owner: 'end', text: () => 'Closed' },
 };
-/**
- * Document re-upload pending, in each stage from Pre-screening: where GSP's rejection of a document puts the
- * application. Application has none (4 Nov): a rejection there is a request, and the status stays.
- */
-export const REUPLOAD_AT: (StatusKey | undefined)[] = [undefined, 'reupload', undefined, 'reoffer', 'rever', 'reacc', 'revisa', 'reenrol'];
 /** The statuses in journey order (GSP's status list follows it). */
 export const STATUS_ORDER = Object.keys(STATUS).filter((k) => k !== 'closed') as StatusKey[];
+/** Document re-upload pending, in each stage that has one (none at Application initiated, Submitted to university or Enrolment). */
+export const REUPLOAD_AT: (StatusKey | undefined)[] = STAGES.map((_, i) => STATUS_ORDER.find((k) => STATUS[k].stage === i && STATUS[k].reupload));
+/** The status a stage starts at: where an application arrives when GSP moves it into the stage. */
+export const stageEntry = (stage: number) => STATUS_ORDER.find((k) => STATUS[k].stage === stage)!;
+
+/**
+ * Statuses dropped from the journey (2 Dec) and the status each now reads as: an older record, a setting or a saved
+ * filter naming one lands on the nearest status of the new list.
+ * - University assessment or interview: the named post-deposit interview, before the unconditional offer (as it was).
+ * - Tuition paid / Deposit paid, payment proof pending and Payment proof under review: Tuition or deposit paid.
+ * - Visa lodgement pending: Visa decision pending, where the lodgement proof now comes in.
+ * - Enrolment's Document re-upload pending: Enrolment confirmation pending (the stage has no re-upload now).
+ */
+export const STATUS_MIGRATION: Record<string, StatusKey> = {
+  interview: 'postint',
+  tuitionproof: 'paid',
+  depositproof: 'paid',
+  payreview: 'paid',
+  visa: 'visasub',
+  reenrol: 'enrolconf',
+};
+/** Ways of closing renamed on 2 Dec: Not eligible is Declined; University withdrawn is Withdrawn. */
+export const END_MIGRATION: Record<string, EndKind> = { 'Not eligible': 'Declined', 'University withdrawn': 'Withdrawn' };
+/** A status key as the journey reads it now (unknown keys are left for the caller to reject). */
+export const migrateStatus = (k: string): StatusKey => (STATUS_MIGRATION[k] ?? k) as StatusKey;
+/** An application written against the earlier journey, read against this one: its status, how it closed and its stage. */
+export function migrateApplication<T extends { status: string; end?: { kind: string; stage: number } }>(a: T): T {
+  const status = migrateStatus(a.status);
+  const kind = a.end ? END_MIGRATION[a.end.kind] : undefined;
+  if (status === a.status && !kind) return a;
+  return { ...a, status, ...(a.end && kind ? { end: { ...a.end, kind } } : {}) };
+}
 
 /**
  * What a status needs when GSP sets it by hand in Change status (slice 3 PRD: "fills in what that status needs:
@@ -164,16 +230,17 @@ export type StatusNeed = {
   lodger?: true;
   letter?: { name: (d: Destination) => string; label?: (d: Destination) => string; ifGspLodged?: true; optional?: true };
 };
-/** The acceptance letter, with the destination's own short name where it has one: "Acceptance letter (CoE)". */
-export const acceptLabel = (d: Destination) => (['CoE', 'CAS', 'I-20', 'LOA'].includes(ENROL_DOC[d]) ? `Acceptance letter (${ENROL_DOC[d]})` : 'Acceptance letter');
+/** The confirmation letter, with the destination's own short name where it has one: "Confirmation letter (CoE)". */
+export const confirmLabel = (d: Destination) => (['CoE', 'CAS', 'I-20', 'LOA'].includes(ENROL_DOC[d]) ? `Confirmation letter (${ENROL_DOC[d]})` : 'Confirmation letter');
 export const STATUS_NEEDS: Partial<Record<StatusKey, StatusNeed>> = {
   lodged: { reference: true },
   conditions: { letter: { name: () => 'Conditional offer letter' } },
   uol: { letter: { name: () => 'Unconditional offer letter' } },
-  acceptrec: { letter: { name: (d) => ENROL_DOC_LONG[d], label: acceptLabel } },
-  visa: { lodger: true },
+  acceptrec: { letter: { name: (d) => ENROL_DOC_LONG[d], label: confirmLabel } },
+  // the visa lodgement proof comes in here (2 Dec): from the RP in the chat, or with the status when GSP lodged it
+  visasub: { lodger: true, letter: { name: () => 'Visa lodgement proof', ifGspLodged: true } },
   startdate: { letter: { name: () => 'Visa grant letter', ifGspLodged: true } },
-  enrolled: { letter: { name: (d) => ENROL_DOC_LONG[d], label: acceptLabel, optional: true } },
+  enrolled: { letter: { name: (d) => ENROL_DOC_LONG[d], label: confirmLabel, optional: true } },
 };
 /** The letter a status asks for on this application (none when the visa letter is the RP's to upload). */
 export function letterFor(k: StatusKey, a: Application, lodger?: 'you' | 'gsp'): { name: string; label: string; optional: boolean } | undefined {
@@ -192,19 +259,53 @@ export function letterOnFile(a: Pick<Application, 'files'>, name: string) {
 export const OWNER_WORD: Record<AppOwner, string> = { you: 'Pending on you', gsp: 'With GSP', uni: 'With university', done: 'Enrolled', end: 'Closed' };
 /** The short tag for who has a status: in the journey and the stage path. */
 export const OWNER_TAG: Record<AppOwner, string> = { you: 'You', gsp: 'GSP', uni: 'University', done: 'Done', end: 'Closed' };
-/** How an application can close, by where it is. Deferred can happen at any stage once it's with the university. */
-export type EndKind = 'Not eligible' | 'Student withdrawn' | 'University rejected' | 'Offer declined' | 'Refused after assessment' | 'Rejected by university' | 'Visa refused' | 'Deferred';
-/** The ways an application closes at each stage (index), for GSP's status list. */
+/**
+ * The ways an application closes at each stage (index), for GSP's status list (2 Dec, with Ali's reply): Declined
+ * (requirements not met) and Withdrawn (GSP or the university withdrew it: the intake is over, or the university is
+ * unavailable) from Quality check to Confirmation letter; Deferred once it's with the university.
+ */
 export const CLOSE_AT: EndKind[][] = [
   ['Student withdrawn'],
-  ['Not eligible', 'Student withdrawn'],
-  ['University rejected', 'Student withdrawn', 'Deferred'],
-  ['Offer declined', 'Student withdrawn', 'Deferred'],
-  ['Refused after assessment', 'Rejected by university', 'Student withdrawn', 'Deferred'],
-  ['Student withdrawn', 'Deferred'],
+  ['Declined', 'Withdrawn', 'Student withdrawn'],
+  ['University rejected', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
+  ['Offer declined', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
+  ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
+  ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
+  ['Withdrawn', 'Declined', 'Student withdrawn', 'Deferred'],
   ['Visa refused', 'Student withdrawn', 'Deferred'],
-  ['Deferred'],
+  ['Student withdrawn', 'Deferred'],
 ];
+/**
+ * The statuses GSP can pick at a stage, in journey order: the visa's deposit refund only where the destination
+ * refunds it (Admin › Closing reasons, per destination; `refunds`).
+ */
+export const statusesAt = (stage: number, d: Destination, refunds: (d: Destination) => boolean) => STATUS_ORDER.filter((k) => STATUS[k].stage === stage && (STATUS[k].refund !== 'visa' || refunds(d)));
+/** How far through the journey a status is (its place in STATUS_ORDER); -1 for closed. */
+export const journeyAt = (k: StatusKey) => STATUS_ORDER.indexOf(k);
+/** The application is open and has reached a status (or any later one) in the journey. */
+export const reached = (a: Pick<Application, 'status'>, k: StatusKey) => a.status !== 'closed' && journeyAt(a.status) >= journeyAt(k);
+
+/**
+ * The Applications list's progress filters (27 Oct; 2 Dec stages): how far an application has got, read from its
+ * status. Each runs from its `from` status to the one before the next filter's.
+ */
+export const PROGRESS = [
+  { key: 'new', label: 'New', hint: 'Waiting for documents, or GSP checking them', from: 'docs' },
+  { key: 'applied', label: 'Applied', hint: 'Submitted to the university, waiting for a decision', from: 'lodged' },
+  { key: 'offer', label: 'Offer received', hint: 'An offer, and the tuition or deposit not paid yet', from: 'conditions' },
+  { key: 'deposit', label: 'Deposit paid', hint: 'The tuition or deposit paid, through to the visa and enrolment', from: 'paid' },
+  { key: 'enrolled', label: 'Enrolled', hint: 'The student is studying', from: 'enrolled' },
+] as const satisfies readonly { key: string; label: string; hint: string; from: StatusKey }[];
+export type ProgressKey = (typeof PROGRESS)[number]['key'];
+/** Which progress filter an open or enrolled application falls under (closed ones have none). */
+export function progressOf(a: Pick<Application, 'status'>): ProgressKey | undefined {
+  if (a.status === 'closed') return undefined;
+  let hit: ProgressKey | undefined;
+  PROGRESS.forEach((p) => {
+    if (journeyAt(a.status) >= journeyAt(p.from)) hit = p.key;
+  });
+  return hit;
+}
 
 /* ---------- the application ---------- */
 
@@ -346,8 +447,11 @@ export type Application = {
   offer?: Offer;
   /** The financial documents' total, once GSP verified them (in the destination's currency). */
   funds?: number;
-  /** `intake`: for a deferral, the intake the application continues in (as `deferredTo`). */
-  end?: { kind: EndKind; reason: string; stage: number; at: number; intake?: string };
+  /**
+   * `intake`: for a deferral, the intake the application continues in (as `deferredTo`). `from`: the status it closed
+   * with, where the status itself closes it (an interview failed, 2 Dec).
+   */
+  end?: { kind: EndKind; reason: string; stage: number; at: number; intake?: string; from?: StatusKey };
   /** GSP chased the university about a late decision. */
   chased?: number;
   /** Unread chat messages for the agency. */
@@ -372,7 +476,7 @@ export const destOf = (a: Pick<Application, 'courseId'>) => courseOf(a).uni.coun
 export const stageOf = (a: Application) => (a.status === 'closed' ? a.end?.stage ?? 0 : STATUS[a.status].stage);
 export const openRequests = (a: Application) => a.needs.filter((n) => n.request);
 /** Who has a status on this application: the visa steps belong to whoever lodges the visa. */
-export const ownerAt = (k: StatusKey, a: Pick<Application, 'visaBy'>): AppOwner => (k === 'visa' || k === 'visasub' ? a.visaBy ?? 'you' : STATUS[k].owner);
+export const ownerAt = (k: StatusKey, a: Pick<Application, 'visaBy'>): AppOwner => (k === 'visasub' ? a.visaBy ?? 'you' : STATUS[k].owner);
 /** The agency's documents GSP hasn't checked yet: the latest copy of each, sent and not verified. */
 export function toCheck(a: Application) {
   if (a.status === 'docs') return [];
@@ -393,6 +497,24 @@ export function ownerOf(a: Application): AppOwner {
   const o = ownerAt(a.status, a);
   return o === 'you' && STATUS[a.status].asks && !a.needs.length ? 'gsp' : o;
 }
+/**
+ * When each stage was reached, from the application's Logs: a status change into the stage ("Changed the status from
+ * … to “Visa granted”"), else the line that marks it in older records (submitted, the offers, the financial check, the
+ * deposit, the confirmation letter). Stage 1 is the day it was added.
+ */
+const STAGE_SIGNS: (RegExp | undefined)[] = [undefined, /checked the documents|Sent to GSP/i, /^Submitted to/i, /\bconditional offer/i, /Verified the financial|background check/i, /unconditional offer/i, /Deposit (proof|confirmed)|Tuition or deposit paid/i, /uploaded the (CoE|CAS|I-20|LOA)|Visa/, undefined];
+export function stageDatesOf(a: Application): (number | undefined)[] {
+  const d = destOf(a);
+  const stageNamed = (text: string) => {
+    const to = /to “(.+)”$/.exec(text)?.[1];
+    return to === undefined ? -1 : STATUS[STATUS_ORDER.find((k) => STATUS[k].text(d) === to) ?? 'closed'].stage;
+  };
+  return STAGES.map((_, i) => {
+    if (i === 0) return a.created;
+    const sign = STAGE_SIGNS[i];
+    return a.history.find((e) => (stageNamed(e.text) === i && i > 0) || (!!sign && sign.test(e.text)))?.at;
+  });
+}
 /** Needs the agency: its own statuses, or a document GSP asked for. */
 export const needsYou = (a: Application) => isOpen(a) && ownerOf(a) === 'you';
 export const statusText = (a: Application) => (a.status === 'closed' ? `${a.end?.kind ?? 'Closed'}: ${a.end?.reason ?? ''}`.replace(/: $/, '') : STATUS[a.status].text(destOf(a)));
@@ -407,10 +529,13 @@ export const isOpen = (a: Application) => a.status !== 'closed' && a.status !== 
  * application as finished (lists, counts, commission estimates and tiers) treats a deferred one the same way.
  */
 export const DEFER_KIND: EndKind = 'Deferred';
-/** Where the copy starts: the university issues a new offer and acceptance for the new intake. */
-export const DEFER_RESTART: StatusKey = 'lodged';
+/**
+ * Where the copy starts: Submitted to university's entry status, With the university (2 Dec); the university issues
+ * a new offer and confirmation letter for the new intake.
+ */
+export const DEFER_RESTART: StatusKey = stageEntry(STAGES.indexOf('Submitted to university'));
 /** Submitted to the university and still open: the only applications that can be deferred. */
-export const canDefer = (a: Application) => isOpen(a) && (stageOf(a) > STATUS[DEFER_RESTART].stage || (stageOf(a) === STATUS[DEFER_RESTART].stage && a.status !== 'ready'));
+export const canDefer = (a: Application) => isOpen(a) && stageOf(a) >= STATUS[DEFER_RESTART].stage;
 const monthAt = (m: string) => {
   const t = new Date(`1 ${m}`).getTime();
   return Number.isNaN(t) ? 0 : t;
@@ -560,14 +685,14 @@ const RULE_DOC: [RegExp, (need: AppDoc['need']) => AppDoc][] = [
 
 /**
  * The documents an application asks for, decided when it's added (Jovial, 18 Nov): Admin › Application configuration's
- * document rules at the New stage, uploaded by the RP, whose program levels, study areas, university countries and
+ * document rules at the Application initiated stage, uploaded by the RP, whose program levels, study areas, university countries and
  * student's current countries all match this application. Mandatory ones are required; Optional ones optional.
  * Nobody sets documents on a course; what's needed later GSP asks for when it's needed.
  */
 export function docsFor(s: Student, c: Course): AppDoc[] {
   const at = { level: c.level, area: c.area, uni: c.uni.country, now: s.country };
   return currentDocRules()
-    .filter((r) => r.stage === STAGES_CFG[0] && r.by === 'RP' && docRuleApplies(r, at))
+    .filter((r) => r.stage === STAGES[0] && r.by === 'RP' && docRuleApplies(r, at))
     .map((r) => {
       const need: AppDoc['need'] = r.setting === 'Mandatory' ? 'required' : 'optional';
       const known = RULE_DOC.find(([re]) => re.test(r.doc));
@@ -750,7 +875,7 @@ export const earnFor = (a: Application) => {
 
 /* ---------- moving an application on ---------- */
 
-/** The one move that happens on its own: the agency sends the documents and the application goes to GSP's pre-screening. GSP's team moves every other. */
+/** The one move that happens on its own: the agency sends the documents and the application goes to GSP's quality check. GSP's team moves every other. */
 export const NEXT_AFTER_YOU: Partial<Record<StatusKey, StatusKey>> = { docs: 'checking' };
 
 /** What the agency has to do at a status it arrives at: documents (which GSP asks for in the chat) or something to confirm. */
@@ -758,10 +883,8 @@ export function needsAt(k: StatusKey, a: Application): Need[] {
   const c = courseOf(a);
   if (k === 'deposit')
     return [{ id: 'payment-proof', title: 'Payment proof', why: `Pay ${money(a.offer?.deposit ?? c.deposit, c.currency)} (tuition or deposit) to ${c.uni.name}, then upload the receipt.` }];
-  // paid already: only the receipt is still to come
-  if (k === 'tuitionproof' || k === 'depositproof')
-    return [{ id: 'payment-proof', title: 'Payment proof', why: `Upload the receipt for the ${k === 'tuitionproof' ? 'tuition' : 'deposit'} paid to ${c.uni.name}.` }];
-  if (k === 'visa' && a.visaBy !== 'gsp') return [{ id: 'visa', title: 'Visa lodgement proof', why: `Lodge the ${VISA_NAME[c.uni.country]}, then upload the lodgement receipt here.` }];
+  // the visa lodgement proof comes in at Visa decision pending (2 Dec): the RP's to upload, unless GSP lodges it
+  if (k === 'visasub' && a.visaBy !== 'gsp') return [{ id: 'visa', title: 'Visa lodgement proof', why: `Lodge the ${VISA_NAME[c.uni.country]}, then upload the lodgement receipt here.` }];
   return [];
 }
 
@@ -1067,12 +1190,12 @@ export function sampleApplications(): Application[] {
       studentId: 'S-24781',
       courseId: 'rmit-10',
       intake: 'Feb 2027',
-      status: 'visa',
+      status: 'visasub',
       created: ago(46),
       since: ago(2, 6),
       uniRef: 'RMIT-77120554',
       funds: 92400,
-      needs: [{ id: 'visa', title: 'Visa lodgement proof', why: 'Lodge the student visa (subclass 500) in ImmiAccount, then upload the lodgement receipt here.', due: now + 12 * DAY, request: { by: 'Meera Pillai', at: ago(2, 5) }, step: 'visa' }],
+      needs: [{ id: 'visa', title: 'Visa lodgement proof', why: 'Lodge the student visa (subclass 500) in ImmiAccount, then upload the lodgement receipt here.', due: now + 12 * DAY, request: { by: 'Meera Pillai', at: ago(2, 5) }, step: 'visasub' }],
       files: [f('10th marksheet', 'fatima_10th_marksheet.pdf', 'you', ago(46), 'verified'), f('12th marksheet', 'fatima_12th_marksheet.pdf', 'you', ago(46), 'verified'), f('UG marksheet', 'fatima_btech_marksheets.pdf', 'you', ago(46), 'verified'), 
         f('Statement of purpose', 'fatima_sop_rmit.pdf', 'you', ago(46)),
         f('CV', 'fatima_sheikh_cv.pdf', 'you', ago(46)),
@@ -1089,6 +1212,7 @@ export function sampleApplications(): Application[] {
         { at: ago(20), who: 'gsp', text: 'GSP uploaded the unconditional offer letter', by: 'Meera Pillai' },
         { at: ago(9), who: 'you', text: 'Deposit proof uploaded: AUD 11,000', by: 'Divya Shetty' },
         { at: ago(2, 6), who: 'gsp', text: 'GSP uploaded the CoE', by: 'Meera Pillai' },
+        { at: ago(2, 5), who: 'gsp', text: 'Visa decision pending', by: 'Meera Pillai' },
         { at: ago(2, 5), who: 'gsp', text: 'Asked for the visa lodgement proof', by: 'Meera Pillai' },
       ],
       chat: [m('m1', ago(2, 6), 'gsp', 'Meera Pillai', 'Fatima’s CoE is here (in Documents). She can lodge the visa now; lodging in the next 2 weeks keeps her well ahead of February. I can lodge it with you if you’d like.', { files: ['CoE_Fatima_Sheikh.pdf'] }),

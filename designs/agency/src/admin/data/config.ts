@@ -12,6 +12,7 @@ import { INR_PER } from '../../screens/courses/search';
 import { REGIONS_OF } from '../../institution/records/CountryPicker';
 import type { Sharing } from './work';
 import type { EndKind } from '../../data/applications';
+import { STAGES as JOURNEY_STAGES } from '../../data/stages';
 
 /** `area` is the source: the page a change was made on, or where a download came from. `records`: how many rows a
  *  download had. */
@@ -377,10 +378,11 @@ export const sampleBdm = (): BdmRow[] => [
  * runs from a status to the one before the next group's, in journey order; `closed` counts closed applications.
  */
 export type AppCountGroup = { label: string; from?: string; closed?: boolean };
-// Finance, 2 Dec: Accepted split in two, the acceptance letter (COE, I-20, CAS: whatever the destination's) and visa granted
+// Finance, 2 Dec: Accepted split in two, the confirmation letter (COE, I-20, CAS: whatever the destination's) and visa
+// granted; 2 Dec (GLOBAL stage names): "Acceptance letter" is the Confirmation letter
 export const sampleAppCountGroups = (): AppCountGroup[] => [
   { label: 'In process' },
-  { label: 'Acceptance letter', from: 'acceptrec' },
+  { label: 'Confirmation letter', from: 'acceptrec' },
   { label: 'Visa granted', from: 'startdate' },
   { label: 'Commenced', from: 'enrolled' },
   { label: 'Not proceeding', closed: true },
@@ -393,10 +395,13 @@ export const REGION_ROWS = ['Latin America and Europe', 'Africa'];
  * words), and whether it counts as a rejection (the Rejections report). Admin › Application configuration › Closing reasons.
  */
 export type CloseReasons = { kind: EndKind; rejection: boolean; reasons: string[] };
+// 2 Dec (GLOBAL stage names, Ali): Declined replaces Not eligible (requirements not met, a pre-deposit interview failed);
+// Withdrawn is GSP or the university withdrawing it (the intake is over, the university is unavailable)
 export const sampleCloseReasons = (): CloseReasons[] => [
-  { kind: 'Not eligible', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Age or gap in studies'] },
+  { kind: 'Declined', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Age or gap in studies', 'Financial requirements not met', 'Pre-deposit interview failed'] },
+  { kind: 'Withdrawn', rejection: false, reasons: ['Intake is over', 'University unavailable'] },
   { kind: 'University rejected', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Course full', 'Gap in studies', 'Previous visa refusal'] },
-  { kind: 'Refused after assessment', rejection: true, reasons: ['Genuine student concerns', 'Interview not passed'] },
+  { kind: 'Refused after assessment', rejection: true, reasons: ['Genuine student concerns', 'Post-deposit interview failed'] },
   { kind: 'Rejected by university', rejection: true, reasons: ['Genuine student concerns', 'Financial capacity not shown', 'Interview not passed'] },
   { kind: 'Offer declined', rejection: false, reasons: ['Chose another offer', 'Scholarship too low', 'Fees too high'] },
   { kind: 'Visa refused', rejection: false, reasons: ['Genuine student', 'Financial capacity', 'Ties to home country', 'Document authenticity'] },
@@ -405,6 +410,12 @@ export const sampleCloseReasons = (): CloseReasons[] => [
 ];
 /** The reason GSP picks when nothing on the list fits; it asks for words. */
 export const OTHER_REASON = 'Other';
+/**
+ * Whether a destination refunds the deposit after a visa refusal (Ali, 2 Dec: "not all destinations require a refund,
+ * like NZ"): where it does, GSP can move a refused visa to Deposit refund pending; elsewhere it closes as Visa refused.
+ * Admin › Application configuration › Closing reasons.
+ */
+export const sampleVisaRefunds = (): Record<Destination, boolean> => ({ Australia: true, UK: true, Canada: true, 'New Zealand': false, Ireland: true, USA: true });
 
 /* ---------- currency exchange (Nesil, 3 Nov): a week's rates, each currency in AUD, Finance's base ---------- */
 export type FxRow = { code: string; name: string; aud: number; usedFor: string; updated: number; by: string };
@@ -578,7 +589,8 @@ export function route(rules: RouteRule[], lists: Record<string, string[]>, a: { 
 }
 
 /* ---------- document configuration (PM: Settings › Document rules and Agency documents) ---------- */
-export const STAGES = ['New', 'Pre-Screening', 'Application', 'Offer', 'Verification', 'Acceptance', 'Visa', 'Enrolled'] as const;
+/** The application's stages a document rule can name: the journey's own (data/stages.ts). */
+export const STAGES = JOURNEY_STAGES;
 /**
  * An application document rule. 4 Nov (Nesil): when it applies is four lists, each picked from several (an empty one
  * is any): the **program levels**, the **study areas**, the **university's country** and the **student's current
@@ -593,15 +605,15 @@ const dr = (doc: string, stage: DocRule['stage'], when: When, setting: DocRule['
 const PG_UP = ['Postgraduate diploma', 'Master’s degree', 'PhD or research'];
 /** Jovial, 18 Nov: Application configuration starts with these nine; they decide what a new application asks for. */
 export const sampleDocRules = (): DocRule[] => [
-  dr('Passport', 'New', {}, 'Mandatory', 'RP'),
-  dr('Class 10 marksheet', 'New', {}, 'Mandatory', 'RP'),
-  dr('Class 12 marksheet', 'New', {}, 'Mandatory', 'RP'),
-  dr('UG degree and transcripts', 'New', { levels: PG_UP }, 'Mandatory', 'RP'),
-  dr('PG degree and transcripts', 'New', { levels: ['PhD or research'] }, 'Mandatory', 'RP'),
-  dr('SOP', 'New', { uni: ['UK'] }, 'Mandatory', 'RP'),
-  dr('LORs', 'New', { uni: ['UK'] }, 'Mandatory', 'RP'),
-  dr('IP transfer proof', 'New', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
-  dr('RPL proof', 'New', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
+  dr('Passport', 'Application initiated', {}, 'Mandatory', 'RP'),
+  dr('Class 10 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
+  dr('Class 12 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
+  dr('UG degree and transcripts', 'Application initiated', { levels: PG_UP }, 'Mandatory', 'RP'),
+  dr('PG degree and transcripts', 'Application initiated', { levels: ['PhD or research'] }, 'Mandatory', 'RP'),
+  dr('SOP', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
+  dr('LORs', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
+  dr('IP transfer proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
+  dr('RPL proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
 ];
 /** The rules as Admin last saved them (the same store Add application reads, 18 Nov). */
 let liveDocRules: DocRule[] | null = null;
@@ -629,11 +641,11 @@ export const docRuleApplies = (r: DocRule, a: { level: string; area: string; uni
 /**
  * Request categories (Nesil, 4 Nov): what GSP asks a recruitment partner for on an application, from the requests GSP
  * already makes: a document it needs (the chat's Request document), more the university asks for (Additional
- * documents requested), an offer's conditions (Request conditions), an assessment or interview, the tuition or deposit
+ * documents requested), an offer's conditions (Request conditions), an interview, the tuition or deposit
  * payment, and the visa lodgement proof.
  */
 // Jovial, 2 Nov (restored 11 Nov): the document types GSP picks from in Request a document; Other is always offered after them
-export const sampleCategories = (): string[] => ['ITR', 'Loan', 'Marriage certificate', 'Visa lodgement proof', 'Visa', 'Acceptance letter (CoE, CAS, I-20)', 'Bank statement'];
+export const sampleCategories = (): string[] => ['ITR', 'Loan', 'Marriage certificate', 'Visa lodgement proof', 'Visa', 'Confirmation letter (CoE, CAS, I-20)', 'Bank statement'];
 /**
  * The request categories as Admin last saved them (Jovial, 3 Dec: the chat's Request document lists them, every role's
  * copy), the same way Add application reads the document rules.

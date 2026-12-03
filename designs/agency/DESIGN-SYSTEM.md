@@ -884,9 +884,11 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 
 ## 6. Patterns
 
-### 6.1 Who has it, and the 8 stages
+### 6.1 Who has it, and the 9 stages
 
-- **The stages:** New → Pre-screening → Application → Offer → Verification → Acceptance → Visa → Enrolment (`STAGES`, `data/applications.ts`).
+- **The stages** (GLOBAL stage names, 2 Dec): Application initiated → Quality check → Submitted to university → Offer received → Verification → Deposit → Confirmation letter → Visa → Enrolment (`STAGES`, `data/stages.ts`, read through `data/applications.ts`). No component counts them: the stage path, the stage meter and the empty state take the number from the data (`--stages` on the element; `repeat(var(--stages), minmax(0, 1fr))`).
+- **Stage path (`.strack`):** one column a stage; a stage's name wraps to at most two lines (`text-wrap: balance`, clamped at two, the row reserving both so the dates under them line up); on phones only the current stage's name shows, under its dot.
+- **A status that closes** (an interview's Failed) is listed with the stage's statuses, with a grey note "Closes as declined"; picking it opens the close confirmation with its reason picked.
 - **Every status** has one owner (`you`, `gsp` or `uni`, or `done` or `end`) and plain words.
 - **In tables:** the owner word with its dot, then the status, then the stage meter (`.astat`, `.smeter`).
 - **On the application page:** the header names the next step and who has it. The chat shows the same.
@@ -1345,4 +1347,4 @@ These were found while writing this page. Fix them while building, following thi
 
 ---
 
-*Last updated 5 Nov 2026. Keep this page in step with `tokens.css` and the components (see "Keeping this page current" at the top).*
+*Last updated 3 Dec 2026 (the nine stages, 6.1). Keep this page in step with `tokens.css` and the components (see "Keeping this page current" at the top).*

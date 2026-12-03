@@ -64,7 +64,7 @@ export function leaveBlock(a: Pick<Application, 'id' | 'status'> & Partial<Pick<
     const miss = gateMissing({ courseId: a.courseId, fees: a.fees ?? blankFees() });
     if (miss.length) return `Add the ${listText(miss)} in Key details first: past the visa stage, Finance checks commission from them.`;
   }
-  // 17 Nov (Jovial): from Acceptance letter received (Settings), commission is forecast, so the fee, the scholarship and
+  // 17 Nov (Jovial): from Confirmation letter received (Settings), commission is forecast, so the fee, the scholarship and
   // the course start are needed before the move; the rest (census dates, units, student type) by Student enrolled
   if (to && to !== 'enrolled' && a.courseId && !pastAcceptance(a.status) && pastAcceptance(to)) {
     const { terms } = termsForCourse(a.courseId);

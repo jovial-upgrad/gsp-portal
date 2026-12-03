@@ -53,7 +53,7 @@ try {
     const rp = mine(r).filter((t) => t.side === 'rp' && t.type === 'Course commission').length;
     ok('CM-008', 'and a matching GSP → RP line for each', rp === n, `${rp} RP lines`);
   }
-  // CM-012: an application before Acceptance letter received has no lines
+  // CM-012: an application before Confirmation letter received has no lines
   {
     const early = apps.filter((a) => a.status !== 'enrolled' && !store.pastAcceptance(a.status));
     ok('CM-012', `applications at earlier stages have no lines (${early.length} checked)`, early.length > 0 && early.every((a) => !r0.txs.some((t) => t.app === a.id)));

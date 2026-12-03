@@ -35,6 +35,7 @@ import {
   type AppOwner,
   type EndKind,
   type Need,
+  reached as hasReached, stageDatesOf,
 } from '../../data/applications';
 import { campusLabel, duration, UniMark } from '../courses/parts';
 import { Avatar, CopyButton } from '../students/parts';
@@ -301,13 +302,13 @@ export function AppDetail({
   };
 
   // the offer's facts sit in Key details until the deposit is paid; its conditions are needs, in Documents
-  const offer = a.offer && isOpen(a) && stageOf(a) <= 5 ? a.offer : undefined;
+  const offer = a.offer && isOpen(a) && !hasReached(a, 'paid') ? a.offer : undefined;
   const acceptLeft = offer ? Math.max(0, Math.ceil((offer.acceptBy - Date.now()) / 86_400_000)) : 0;
   const chaseable = isOpen(a) && STATUS[a.status].owner === 'uni' && clock(a).late && !a.chased;
   // older applications may still carry profile details as to-dos: they don't show, and don't hold Send to GSP
   const sendable = isOpen(a) && !!NEXT_AFTER_YOU[a.status] && a.needs.some((n) => !n.request);
   // the visa: the agency lodges it and uploads the proof GSP asked for, or hands it to GSP
-  const handOver = isOpen(a) && a.status === 'visa' && a.visaBy !== 'gsp' && !!a.needs.find((n) => n.id === 'visa' && !n.file);
+  const handOver = isOpen(a) && a.status === 'visasub' && a.visaBy !== 'gsp' && !!a.needs.find((n) => n.id === 'visa' && !n.file);
   const blocked = todo.filter((n) => !n.request && (!needMet(n, s) || n.check === 'flag'));
   const needRow = (n: Need) => (
     <NeedRow
@@ -599,10 +600,9 @@ export function AppDetail({
   );
 }
 
-/** When each stage was reached, from the activity: submitted, offer, deposit, acceptance document and so on. */
+/** When each stage was reached, from the activity (data/applications.ts `stageDatesOf`). */
 function stageDates(a: Application): (number | undefined)[] {
-  const at = (re: RegExp) => a.history.find((e) => re.test(e.text))?.at;
-  return [a.created, at(/checked the documents|Sent to GSP/i), at(/^Submitted to/i), at(/conditional offer/i), at(/Verified the financial|unconditional offer/i), at(/Deposit/i), at(/uploaded the (CoE|CAS|I-20|LOA)|Visa/i), undefined];
+  return stageDatesOf(a);
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {

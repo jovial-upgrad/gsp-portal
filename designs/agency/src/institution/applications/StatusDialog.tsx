@@ -5,20 +5,21 @@ import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
-import { OTHER_REASON, sampleCloseReasons } from '../../admin/data/config';
+import { OTHER_REASON } from '../../admin/data/config';
+import { useCfg } from '../../admin/data/cfg';
 import { SelectMenu, type MenuOption } from '../../components/SelectMenu';
 import { useShows } from '../../proto/viewOnly';
-import { CLOSE_AT, DEFER_KIND, STAGES, STATUS, STATUS_NEEDS, STATUS_ORDER, courseOf, destOf, letterFor, letterOnFile, stageOf, statusText, type Application, type EndKind, type StatusKey } from '../../data/applications';
+import { CLOSE_AT, DEFER_KIND, STAGES, STATUS, STATUS_NEEDS, courseOf, destOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
 import './applications.css';
 
 /**
  * Where the application goes: a status, or closed at a stage, and how. A status can bring what it needs with it
  * (4 Nov): the university's reference (or that there's none), the letter that came (an offer letter, the
- * acceptance letter, the visa grant), and who lodges the visa.
+ * confirmation letter, the visa grant), and who lodges the visa.
  */
 export type StatusPick =
   | { k: StatusKey; ref?: string; noRef?: boolean; letter?: { name: string; file: string }; visaBy?: 'you' | 'gsp' }
-  | { end: EndKind; stage: number; reason: string };
+  | { end: EndKind; stage: number; reason: string; /** The status that closed it (an interview failed, 2 Dec). */ from?: StatusKey };
 
 export { letterFor };
 
@@ -28,16 +29,20 @@ const TYPES = /\.(pdf|jpe?g|png)$/i;
 const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 /**
- * Changing the status by hand: GSP's team moves every status but the first (New to Pre-screening happens when
- * the RP sends the documents). Two fields (Nesil, 28 Oct): the **stage**, then the **status** within it (its
- * statuses, then how it can close: not eligible, rejected, declined, refused, withdrawn, deferred). Both drop
+ * Changing the status by hand: GSP's team moves every status but the first (Application initiated to Quality check
+ * happens when the RP sends the documents). Two fields (Nesil, 28 Oct): the **stage**, then the **status** within it
+ * (its statuses, then how it can close: declined, withdrawn, rejected, refused, deferred; 2 Dec). Both drop
  * down from the field and start at where the application is now. No remarks; the change goes into Logs (4 Nov: Activity is Logs).
  * Closing asks first. The ways to close are listed under "Close the application", in grey, without "Closed:" (4 Nov).
  *
  * Some statuses ask for more in the same pop-up (Nesil, 4 Nov): Submitted to university, the university
- * reference ID (or No reference ID); the conditional and unconditional offer letters and Acceptance letter
- * received, the letter (PDF, JPG or PNG, up to 20 MB), which goes into Documents; Visa lodgement pending, who
- * lodges the visa (the RP unless GSP is picked); Visa granted, the visa grant, when GSP lodged it.
+ * reference ID (or No reference ID); the conditional and unconditional offer letters and Confirmation letter
+ * received, the letter (PDF, JPG or PNG, up to 20 MB), which goes into Documents; Visa decision pending, who
+ * lodges the visa (and the lodgement proof when GSP lodged it); Visa granted, the visa grant, when GSP lodged it.
+ *
+ * 2 Dec: an interview's Failed closes the application the way its status says (pre-deposit: Declined), asking why
+ * with that reason picked; the visa's Deposit refund pending is offered only where Admin says the destination refunds;
+ * the reasons are Admin's Closing reasons as last saved.
  */
 export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
   const d = destOf(a);
@@ -45,17 +50,20 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const [stage, setStage] = useState<number>(stageOf(a));
   const [k, setK] = useState<string>(a.status);
   const [tried, setTried] = useState(false);
-  const [closing, setClosing] = useState<{ end: EndKind; stage: number } | null>(null);
+  const [closing, setClosing] = useState<{ end: EndKind; stage: number; from?: StatusKey } | null>(null);
   // Jovial, 18 Nov: every way of closing asks why, from Admin's Closing reasons (and Other, with words)
+  const [cfg] = useCfg();
+  const reasonsFor = (k: EndKind) => [...(cfg.closeReasons.find((x) => x.kind === k)?.reasons ?? []), OTHER_REASON];
   const [why, setWhy] = useState('');
   const [whyOther, setWhyOther] = useState('');
   const [whyTried, setWhyTried] = useState(false);
   useEffect(() => {
-    setWhy('');
+    // an interview failed: its own reason, when Admin lists it, is picked already
+    const own = closing?.from ? STATUS[closing.from].text(d).toLowerCase() : '';
+    setWhy(own ? reasonsFor(closing!.end).find((r) => r.toLowerCase() === own) ?? '' : '');
     setWhyOther('');
     setWhyTried(false);
-  }, [closing]);
-  const reasonsFor = (k: EndKind) => [...(sampleCloseReasons().find((x) => x.kind === k)?.reasons ?? []), OTHER_REASON];
+  }, [closing]); // eslint-disable-line react-hooks/exhaustive-deps
   const reason = why === OTHER_REASON ? whyOther.trim() : why;
   const [ref, setRef] = useState('');
   const [noRef, setNoRef] = useState(false);
@@ -78,12 +86,13 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const back = useShows('app.stage-back');
   const stages: MenuOption[] = STAGES.map((st, i) => ({ value: String(i), label: `${i + 1}. ${st}`, note: i === stageOf(a) ? 'Now' : i < stageOf(a) && !back ? 'Only Global Ops can move back' : undefined, disabled: i < stageOf(a) && !back }));
   const statuses: MenuOption[] = [
-    ...STATUS_ORDER.filter((x) => STATUS[x].stage === stage).map((x) => ({ value: x, label: STATUS[x].text(d), note: x === a.status ? 'Now' : undefined })),
+    ...statusesAt(stage, d, (x) => !!cfg.visaRefunds[x]).map((x) => ({ value: x, label: STATUS[x].text(d), note: x === a.status ? 'Now' : STATUS[x].closes ? `Closes as ${STATUS[x].closes!.toLowerCase()}` : undefined })),
     ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : undefined, disabled: kind === DEFER_KIND && !!onDefer && !!deferBlocked })),
   ];
   const picked = k && !k.startsWith('end:') && k in STATUS ? (k as StatusKey) : undefined;
   const need = picked ? STATUS_NEEDS[picked] : undefined;
-  const letter = picked ? letterFor(picked, a) : undefined;
+  // the lodger just picked here counts (Visa decision pending asks who lodges, then the proof when it's GSP)
+  const letter = picked ? letterFor(picked, a, visaBy || undefined) : undefined;
   // a copy already in Documents (from GSP or the university) counts, so it isn't asked for again
   const onFile = letter ? letterOnFile(a, letter.name) : undefined;
   const mustUpload = !!letter && !letter.optional && !onFile;
@@ -100,6 +109,8 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
     const [, at, kind] = k.split(':');
     if (k.startsWith('end:') && kind === DEFER_KIND && onDefer) return onDefer();
     if (k.startsWith('end:')) return setClosing({ end: kind as EndKind, stage: Number(at) });
+    const ends = picked && STATUS[picked].closes;
+    if (ends) return setClosing({ end: ends, stage, from: picked });
     if (refErr || fileErr || visaErr) return;
     const to = k as StatusKey;
     onConfirm({
@@ -251,7 +262,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
       >
         {closing && (
           <p>
-            It closes as <strong>{closing.end.toLowerCase()}</strong>, at {STAGES[closing.stage]}. GSP and the RP both see it closed, and what’s still asked for goes.
+            {closing.from ? `${STATUS[closing.from].text(d)}, so it ` : 'It '}closes as <strong>{closing.end.toLowerCase()}</strong>, at {STAGES[closing.stage]}. GSP and the RP both see it closed, and what’s still asked for goes.
           </p>
         )}
         {closing && (

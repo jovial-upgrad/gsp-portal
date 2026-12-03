@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
-import { courseOf, stageOf, statusText, type Application } from '../../data/applications';
+import { courseOf, reached, statusText, type Application } from '../../data/applications';
 import { CopyButton } from '../students/parts';
 import { CHANNEL_NAME, type Desk } from './desk';
 
 /** Submitted to the university: past "Ready to submit", or closed after it had a reference. */
-export const isSubmitted = (a: Application) => (a.status === 'closed' ? !!a.uniRef : stageOf(a) > 2 || (stageOf(a) === 2 && a.status !== 'ready'));
+// 2 Dec: Ready to submit is Quality check's; submitted is the Submitted to university stage or later
+export const isSubmitted = (a: Application) => (a.status === 'closed' ? !!a.uniRef : reached(a, 'lodged'));
 const REF = /^[A-Za-z0-9][A-Za-z0-9/_-]{2,29}$/;
 
 /**

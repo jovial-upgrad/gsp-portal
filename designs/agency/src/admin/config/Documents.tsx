@@ -396,7 +396,7 @@ function RpDocs({ rules, editing, ask, set }: { rules: RpDocRule[]; editing: boo
  * **student's current countries**, several of each (none picked: any).
  */
 function AddRule({ open, levels, areas, onClose, onSave }: { open: boolean; levels: string[]; areas: string[]; onClose: () => void; onSave: (r: DocRule) => void }) {
-  const blank = { doc: '', stage: 'New' as DocRule['stage'], levels: [] as string[], areas: [] as string[], uni: [] as string[], now: [] as string[], setting: 'Mandatory' as DocRule['setting'], by: 'RP' as DocRule['by'] };
+  const blank = { doc: '', stage: STAGES[0] as DocRule['stage'], levels: [] as string[], areas: [] as string[], uni: [] as string[], now: [] as string[], setting: 'Mandatory' as DocRule['setting'], by: 'RP' as DocRule['by'] };
   const [v, setV] = useState(blank);
   const [tried, setTried] = useState(false);
   useEffect(() => {

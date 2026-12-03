@@ -5,7 +5,8 @@ import { sampleRps } from '../../institution/data/records';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { AppCommissionTab } from '../../finance/commission/tabs';
 import { useCommFiles } from '../../finance/commission/store';
-import { OTHER_REASON, sampleCloseReasons, sampleUsers } from '../../admin/data/config';
+import { OTHER_REASON, sampleUsers } from '../../admin/data/config';
+import { cfgState } from '../../admin/data/cfg';
 import { appBdmOf } from './columns';
 import { FeeRows } from '../../finance/commission/AppFees';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -34,7 +35,9 @@ import {
   statusText,
   type Application,
   type EndKind,
+  type StatusKey,
   type Need,
+  reached as hasReached, stageDatesOf,
 } from '../../data/applications';
 import { campusLabel, duration, UniMark } from '../courses/parts';
 import { Avatar, CopyButton } from '../students/parts';
@@ -226,13 +229,13 @@ export function AppDetail({
 
   // GSP sets the status by hand: the old status's needs are done (requests stay), and a document the new one
   // needs from the RP (the payment proof, the visa lodgement proof) is asked for in the chat, by GSP. Or it closes.
-  // A status that comes with a document by mail (an offer letter, the acceptance letter, the visa grant) has
+  // A status that comes with a document by mail (an offer letter, the confirmation letter, the visa grant) has
   // its mail in, for GSP Assist to offer to add it to Documents.
   // What the pop-up asked for comes with it (4 Nov): the university reference (or none), who lodges the visa
   // (before the visa's needs are worked out), and the letter GSP uploaded, into Documents
   const changeStatus = (pick: StatusPick) => {
     setChanging(false);
-    if ('end' in pick) return close(pick.end, pick.reason, pick.stage);
+    if ('end' in pick) return close(pick.end, pick.reason, pick.stage, pick.from);
     const { k, ref, noRef, letter, visaBy } = pick;
     const now = Date.now();
     const from = statusText(a);
@@ -353,14 +356,16 @@ export function AppDetail({
     say(`${m.name} left in the mail.`);
   };
 
-  const close = (kind: EndKind, reason: string, stage = stageOf(a)) => {
+  // 2 Dec: an interview's Failed closes it (`from`): the status goes into Logs first, then how it closed
+  const close = (kind: EndKind, reason: string, stage = stageOf(a), from?: StatusKey) => {
     const now = Date.now();
-    update((x) => ({ ...x, status: 'closed', since: now, needs: [], end: { kind, reason, stage, at: now }, history: [...x.history, { at: now, who: 'gsp', text: `Closed, ${kind.toLowerCase()}${reason ? `: ${reason}` : ''}`, by: gsp.name }] }));
+    const failed = from ? [{ at: now, who: 'gsp' as const, text: `Changed the status from “${statusText(a)}” to “${STATUS[from].text(d)}”`, by: gsp.name }] : [];
+    update((x) => ({ ...x, status: 'closed', since: now, needs: [], end: { kind, reason, stage, at: now, ...(from ? { from } : {}) }, history: [...x.history, ...failed, { at: now, who: 'gsp', text: `Closed, ${kind.toLowerCase()}${reason ? `: ${reason}` : ''}`, by: gsp.name }] }));
     say(`${a.id} closed: ${kind.toLowerCase()}.`);
   };
 
   // the offer's facts sit in Key details until the deposit is paid; its conditions are needs, in Documents
-  const offer = a.offer && isOpen(a) && stageOf(a) <= 5 ? a.offer : undefined;
+  const offer = a.offer && isOpen(a) && !hasReached(a, 'paid') ? a.offer : undefined;
   const acceptLeft = offer ? Math.max(0, Math.ceil((offer.acceptBy - Date.now()) / 86_400_000)) : 0;
 
   return (
@@ -731,10 +736,9 @@ export function AppDetail({
   );
 }
 
-/** When each stage was reached, from the activity: submitted, offer, deposit, acceptance document and so on. */
+/** When each stage was reached, from the activity (data/applications.ts `stageDatesOf`). */
 function stageDates(a: Application, from?: Application): (number | undefined)[] {
-  const at = (re: RegExp) => a.history.find((e) => re.test(e.text))?.at;
-  const own = [a.created, at(/checked the documents|Sent to GSP/i), at(/^Submitted to/i), at(/conditional offer/i), at(/Verified the financial|unconditional offer/i), at(/Deposit/i), at(/uploaded the (CoE|CAS|I-20|LOA)|Visa/i), undefined];
+  const own = stageDatesOf(a);
   // QA r3b (P-f): a deferred copy reached its first stages in the application it continues; their days are that one's
   if (!from) return own;
   const was = stageDates(from);
@@ -1153,7 +1157,7 @@ function Activity({ a, agency }: { a: Application; agency: string }) {
 /* ---------- withdrawing ---------- */
 
 // Jovial, 18 Nov: the Student withdrawn reasons from Admin's Closing reasons, then Other
-const withdrawReasons = () => [...(sampleCloseReasons().find((x) => x.kind === 'Student withdrawn')?.reasons ?? []), OTHER_REASON];
+const withdrawReasons = () => [...(cfgState().closeReasons.find((x) => x.kind === 'Student withdrawn')?.reasons ?? []), OTHER_REASON];
 
 function WithdrawDialog({ open, a, s, agency, onCancel, onConfirm }: { open: boolean; a: Application; s: Student; agency: string; onCancel: () => void; onConfirm: (reason: string) => void }) {
   const reasons = withdrawReasons();

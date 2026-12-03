@@ -5,8 +5,9 @@ import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
-import { OTHER_REASON, sampleCloseReasons } from '../../admin/data/config';
-import { DEFER_KIND, DEFER_RESTART, STATUS, courseOf, deferIntakes, destOf, type Application } from '../../data/applications';
+import { OTHER_REASON } from '../../admin/data/config';
+import { cfgState } from '../../admin/data/cfg';
+import { DEFER_KIND, DEFER_RESTART, STAGES, STATUS, courseOf, deferIntakes, destOf, type Application } from '../../data/applications';
 import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
 import './defer.css';
@@ -40,7 +41,7 @@ export function DeferSheet({
 }) {
   const c = courseOf(a);
   const intakes = deferIntakes(a);
-  const reasons = [...(sampleCloseReasons().find((x) => x.kind === DEFER_KIND)?.reasons ?? []), OTHER_REASON];
+  const reasons = [...(cfgState().closeReasons.find((x) => x.kind === DEFER_KIND)?.reasons ?? []), OTHER_REASON];
   const [intake, setIntake] = useState('');
   const [why, setWhy] = useState('');
   const [other, setOther] = useState('');
@@ -61,11 +62,12 @@ export function DeferSheet({
     if (!intake || whyErr) return;
     onConfirm({ intake, reason });
   };
-  const restart = STATUS[DEFER_RESTART].text(destOf(a));
+  // 2 Dec: the stage, then its entry status (Submitted to university, With the university)
+  const restart = `${STAGES[STATUS[DEFER_RESTART].stage]} (${STATUS[DEFER_RESTART].text(destOf(a))})`;
   const steps: { icon: IconName; title: string; text: string }[] = intake
     ? [
         { icon: 'archive' as IconName, title: `${a.id} closes as Deferred`, text: `It stays as history, with its documents, chat and Logs.` },
-        { icon: 'plus' as IconName, title: `${nextId} starts for ${intake}`, text: `At ${restart}, with ${s.first}’s documents, key details and ${agency} carried over. The university sends a new offer and acceptance.` },
+        { icon: 'plus' as IconName, title: `${nextId} starts for ${intake}`, text: `At ${restart}, with ${s.first}’s documents, key details and ${agency} carried over. The university sends a new offer and confirmation letter.` },
         { icon: 'wallet' as IconName, title: 'Commission follows the new intake', text: `Lines on ${a.id} that aren’t invoiced stop; ${nextId} gets its own estimate from its start date.` },
         { icon: 'mail' as IconName, title: `${agency} is told`, text: 'Both applications link to each other, so everyone sees the chain.' },
       ]
@@ -210,7 +212,7 @@ export function DeferBanner({ a, apps, onOpenApp }: { a: Application; apps: Pick
             <>
               <p className="aneed__title">Deferred from {from?.intake ?? 'an earlier intake'}</p>
               <p className="aneed__text">
-                This application continues <span className="num">{a.deferredFrom}</span> for the {a.intake} intake. The university sends a new offer and acceptance for it.
+                This application continues <span className="num">{a.deferredFrom}</span> for the {a.intake} intake. The university sends a new offer and confirmation letter for it.
               </p>
             </>
           )}

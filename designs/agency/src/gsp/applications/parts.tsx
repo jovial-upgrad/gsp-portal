@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { STAGES, STAGE_HINT, type AppOwner } from '../../data/applications';
 import { OWNER_TAG, OWNER_WORD } from './owners';
@@ -74,7 +74,7 @@ export function Thinking({ text }: { text: string }) {
   );
 }
 
-/** Eight short segments, filled to the current stage in the owner's colour. */
+/** One short segment a stage (nine since 2 Dec), filled to the current stage in the owner's colour. */
 export function StageMeter({ stage, owner }: { stage: number; owner: AppOwner }) {
   return (
     <span className={`smeter smeter--${owner}`} aria-hidden="true">
@@ -86,7 +86,7 @@ export function StageMeter({ stage, owner }: { stage: number; owner: AppOwner })
 }
 
 /**
- * The eight stages as a path: checks for the stages passed, the current one in the owner's colour with
+ * The stages as a path (nine since 2 Dec): checks for the stages passed, the current one in the owner's colour with
  * a slow pulse, the rest waiting. Each stage says what it means on hover and to screen readers. Under the
  * current one, who has it; or just "Now" where the page already says who (`who={false}`).
  */
@@ -95,7 +95,7 @@ export function StageTrack({ stage, owner, dates = [], who = true }: { stage: nu
   const ended = owner === 'end';
   const pct = (Math.min(stage, STAGES.length - 1) / (STAGES.length - 1)) * 100;
   return (
-    <div className={`strack strack--${owner}`}>
+    <div className={`strack strack--${owner}`} style={{ '--stages': STAGES.length } as CSSProperties}>
       <div className="strack__rail" aria-hidden="true">
         <motion.span className="strack__fill" initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: pct / 100 }} transition={{ duration: 0.9, ease, delay: 0.15 }} />
       </div>

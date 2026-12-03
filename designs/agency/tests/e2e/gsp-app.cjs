@@ -43,7 +43,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
   };
   const pickStatus = async (p, k) => {
     const m = /^end:(\d+):/.exec(k);
-    for (let i = m ? Number(m[1]) : 0; i < 8; i++) {
+    for (let i = m ? Number(m[1]) : 0; i < 9; i++) {
       // 18 Nov (R189–R196): stages move one way, so an earlier stage is off
       await p.locator('#gstat-stage').click(); await wait(150);
       if ((await p.locator(`.smenu__list [data-value="${i}"]`).getAttribute('aria-disabled')) === 'true') { await p.locator('#gstat-stage').press('Escape'); await wait(100); continue; }
@@ -308,14 +308,14 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.waitForTimeout(400);
     ok(await p.getByRole('heading', { name: 'Change status' }).isVisible(), 'status dialog');
     ok((await p.locator('#gstat-reason').count()) === 0, 'no remarks (28 Oct, 3rd round)');
-    ok((await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditional offer received, conditions pending', 'Status: starts as the current one');
+    ok((await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditional offer received – conditions pending', 'Status: starts as the current one');
     await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click();
     ok(await p.getByText('That’s the status it’s at now. Pick another.').isVisible(), 'unchanged: pick another');
-    ok((await p.locator('#gstat-stage .smenu__value').innerText()) === '4. Offer' && (await p.locator('#gstat-stage .smenu__note').innerText()) === 'Now', 'Stage: starts on the current one');
+    ok((await p.locator('#gstat-stage .smenu__value').innerText()) === '4. Offer received' && (await p.locator('#gstat-stage .smenu__note').innerText()) === 'Now', 'Stage: starts on the current one');
     const stages = await menuOpts(p, 'gstat-stage');
-    ok(stages.length === 8 && stages[0] === '1. New' && stages[3] === '4. Offer', 'Stage: the 8 stages: ' + stages.join('|'));
+    ok(stages.join('|') === '1. Application initiated|2. Quality check|3. Submitted to university|4. Offer received|5. Verification|6. Deposit|7. Confirmation letter|8. Visa|9. Enrolment', 'Stage: the 9 stages (2 Dec): ' + stages.join('|'));
     const sts = await menuOpts(p, 'gstat-status');
-    ok(sts.join('|') === 'Conditional offer received, conditions pending|Conditions submitted to university|Document re-upload pending|Offer declined|Student withdrawn|Deferred', 'Status: the stage’s statuses and how it can close: ' + sts.join('|'));
+    ok(sts.join('|') === 'Conditional offer received – conditions pending|Conditions submitted to university (Non GS)|Document re-upload pending|Pre-deposit interview to be done|Pre-deposit interview outcome awaited|Pre-deposit interview passed|Pre-deposit interview resit|Pre-deposit interview failed|Offer declined|Declined|Withdrawn|Student withdrawn|Deferred', 'Status: the stage’s statuses and how it can close: ' + sts.join('|'));
     await p.locator('#gstat-status').click();
     await p.waitForTimeout(150);
     ok((await p.locator('.smenu__list [aria-selected=true] .cbx__dial').innerText()) === 'Now' && (await p.locator('.smenu__list [role=option].is-active').innerText()).startsWith('Conditional offer'), 'current status marked Now, and where the list starts');
@@ -323,13 +323,13 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.keyboard.press('ArrowDown');
     await p.keyboard.press('Enter');
     await p.waitForTimeout(200);
-    ok((await p.locator('.smenu__list').count()) === 0 && (await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditions submitted to university', 'arrow keys and Enter pick');
+    ok((await p.locator('.smenu__list').count()) === 0 && (await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditions submitted to university (Non GS)', 'arrow keys and Enter pick');
     await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click();
     await p.waitForTimeout(500);
-    ok((await p.locator('.ahead__st').innerText()) === 'Conditions submitted to university', 'status changed in the header');
+    ok((await p.locator('.ahead__st').innerText()) === 'Conditions submitted to university (Non GS)', 'status changed in the header');
     ok((await p.locator('.ahead__status .who').innerText()) === 'University', 'tag follows the status: ' + (await p.locator('.ahead__status .who').innerText()));
     const act = await activity(p);
-    ok(act.includes('Changed the status from “Conditional offer received, conditions pending” to “Conditions submitted to university”'), 'activity: the status change');
+    ok(act.includes('Changed the status from “Conditional offer received – conditions pending” to “Conditions submitted to university (Non GS)”'), 'activity: the status change');
     ok(act.includes('Changed the university reference from DKN-2611407 to DKN-2611470'), 'activity: reference');
     ok(act.includes('Set the census date for study period 1 to 15 Mar 2027'), 'activity: census');
     ok(act.includes('Set the tuition fee to AUD 32,500 a year'), 'activity: fee');
@@ -342,6 +342,25 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.waitForTimeout(800);
     ok(/Census date 1 15 Mar 2027/.test((await p.locator('.abody__side').innerText()).replace(/\s+/g, ' ')), 'census date kept after leaving');
     ok(errs.length === 0, 'no errors (submission): ' + errs.join('|'));
+    await ctx.close();
+  }
+
+  /* ---------- 2 Dec: a failed pre-deposit interview closes the application as Declined ---------- */
+  {
+    const { p, ctx, errs } = await open('gsp-team', 'application-offer');
+    await p.locator('.gstat__change').click(); await wait(300);
+    const opts = await p.locator('#gstat-status').click().then(() => wait(200)).then(() => p.locator('.smenu__list [data-value="prefail"]').innerText());
+    ok(/Pre-deposit interview failed/.test(opts) && /Closes as declined/.test(opts), 'Offer received: Pre-deposit interview failed says it closes as declined: ' + opts.replace(/\s+/g, ' '));
+    await p.locator('.smenu__list [data-value="prefail"]').click(); await wait(200);
+    await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click(); await wait(400);
+    const conf = (await p.locator('.confirm').innerText()).replace(/\s+/g, ' ');
+    ok(/Pre-deposit interview failed, so it closes as declined, at Offer received/.test(conf), 'closing asks first, saying why: ' + conf.slice(0, 160));
+    ok((await p.locator('#close-why').inputValue()) === 'Pre-deposit interview failed', 'its reason, from Admin’s Closing reasons, is picked already');
+    await p.locator('.confirm').getByRole('button', { name: 'Close application' }).click(); await wait(700);
+    ok((await p.locator('.ahead__st').innerText()) === 'Declined: Pre-deposit interview failed', 'closed as Declined: ' + (await p.locator('.ahead__st').innerText()));
+    const act = await activity(p);
+    ok(act.includes('to “Pre-deposit interview failed”') && act.includes('Closed, declined: Pre-deposit interview failed'), 'Logs: the failed interview, then how it closed');
+    ok(errs.length === 0, 'no errors (interview failed): ' + errs.join('|'));
     await ctx.close();
   }
 
@@ -364,7 +383,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await pickStatus(p, 'lodged');
     await p.locator('label[for=gstat-noref]').click(); await wait(150);
     await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click(); await wait(800);
-    ok((await p.locator('.ahead__st').innerText()) === 'Submitted to university' && (await p.locator('#atab-submission .atabs__badge').count()) === 0, 'submitted with No reference ID ticked: no badge to chase it');
+    ok((await p.locator('.ahead__st').innerText()) === 'With the university' && (await p.locator('#atab-submission .atabs__badge').count()) === 0, 'submitted with No reference ID ticked: no badge to chase it');
     ok(!(await p.locator('#gsub-ref-input').isDisabled()), 'reference open once submitted');
     await p.locator('#gsub-ref-input').fill('cov-778812');
     await p.getByRole('button', { name: 'Submit' }).click();

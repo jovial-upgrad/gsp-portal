@@ -354,12 +354,12 @@ export function Chat({
 
 /**
  * What GSP can ask the RP for (Jovial, 3 Dec: from Admin, not a list here): GSP · Admin's request categories (Document
- * configuration), then the documents Admin's document rules ask applications for; Other takes a name. An acceptance
+ * configuration), then the documents Admin's document rules ask applications for; Other takes a name. A confirmation
  * letter is named as the destination names it (a CoE, a CAS, an I-20).
  */
 const OTHER = '__other';
 function requestTypes(d: Destination): MenuOption[] {
-  const asked = currentRequestDocs().map((c) => (/^acceptance letter\b/i.test(c) ? { value: ENROL_DOC_LONG[d], label: c } : { value: c, label: c }));
+  const asked = currentRequestDocs().map((c) => (/^(confirmation|acceptance) letter\b/i.test(c) ? { value: ENROL_DOC_LONG[d], label: c } : { value: c, label: c }));
   const taken = new Set(asked.map((x) => x.value.toLowerCase()));
   const own = [...new Set(currentDocRules().filter((r) => r.on).map((r) => r.doc))].filter((x) => !taken.has(x.toLowerCase()));
   return [...asked, ...own.map((x) => ({ value: x, label: x })), { value: OTHER, label: 'Other (type its name)' }];

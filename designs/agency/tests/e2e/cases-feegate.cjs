@@ -42,7 +42,7 @@ const ctxFor = async (b, role) => {
   {
     const { ctx, p, errs } = await ctxFor(b, 'gsp-team');
     await p.evaluate(() => [...document.querySelectorAll('.pnav__item')].find((x) => x.textContent.trim() === 'Applications').click()); await wait(1000);
-    // GSP-23710 is at Visa lodgement pending, with no fees entered yet
+    // GSP-23710 is at Visa decision pending (2 Dec), with no fees entered yet
     await p.getByText('GSP-23710', { exact: true }).first().click(); await wait(1500);
     const pick = async (stageLabel, statusLabel) => {
       await p.locator('.gstat__change').first().click(); await wait(500);

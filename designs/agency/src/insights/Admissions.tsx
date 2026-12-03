@@ -5,6 +5,7 @@ import { COURSE_STATUSES, type CourseRec } from '../institution/data/catalogue';
 /** A course students can apply to: the catalogue's first status. */
 const LIVE = COURSE_STATUSES[0];
 import type { Reporting, RepApp } from './data';
+import type { StatusKey } from '../data/applications';
 import { applyFilters, between, convRow, courseOf, daysSince, groupBy, isLive, lastChange, msOf, pct, rate, reachedAt, rejectionKinds, stageNow, stageSince, uniOf, type Filters, type InsightSettings } from './metrics';
 import type { CloseReasons } from '../admin/data/config';
 import type { Unlock } from '../finance/commission/engine';
@@ -46,7 +47,7 @@ export function Admissions({ d, s, f, setF, now, unlocks, courses, target, close
       {tab === 'offers' && <Offers apps={apps} s={s} n={n} open={open} />}
       {tab === 'docs' && <EnrolDocs apps={apps} s={s} now={now} n={n} open={open} />}
       {tab === 'visa' && <Visa apps={apps} s={s} now={now} n={n} open={open} d={d} />}
-      {tab === 'interview' && <Interviews apps={apps} s={s} now={now} d={d} rejects={rejects} />}
+      {tab === 'interview' && <Interviews apps={apps} s={s} now={now} d={d} />}
       {tab === 'reports' && <Reports apps={apps} s={s} now={now} n={n} courses={courses} rejects={rejects} />}
       <Drill open={!!drill} title={drill?.title ?? ''} apps={drill?.apps ?? []} d={d} s={s} now={now} onClose={close} />
     </div>
@@ -398,35 +399,62 @@ function Visa({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSettings
   );
 }
 
-/* Interview tracker: applications in University assessment or interview */
-function Interviews({ apps, s, now, d, rejects }: { apps: RepApp[]; s: InsightSettings; now: number; d: Reporting; rejects: string[] }) {
-  const here = apps.filter((a) => isLive(a) && a.moves[a.moves.length - 1].s === s.interviewStatus);
-  const past = apps.filter((a) => a.moves.some((m) => m.s === s.interviewStatus));
-  const passed = past.filter((a) => reachedAt(a, msOf(s, 'uncond').status) !== undefined);
-  const failed = past.filter((a) => a.end && rejects.includes(a.end.kind));
+/*
+ * Interview tracker (2 Dec): the two named interviews, pre-deposit (Offer received) and post-deposit (Deposit), each
+ * with who is in it now and its outcomes: passed, a resit, failed (a fail closes the application, as its status says).
+ */
+function Interviews({ apps, s, now, d }: { apps: RepApp[]; s: InsightSettings; now: number; d: Reporting }) {
   const rp = new Map(d.rps.map((x) => [x.id, x.name]));
-  const since = (a: RepApp) => daysSince(a.moves.find((m) => m.s === s.interviewStatus)!.at, now);
+  const { drill, open, close } = useDrill();
+  const last = (a: RepApp) => a.moves[a.moves.length - 1].s;
+  const tracks = s.interviewStatus.map((t) => {
+    const outcomes = [t.pass, t.fail];
+    const inIt = (a: RepApp) => a.moves.some((m) => t.statuses.includes(m.s));
+    const had = (a: RepApp, k: StatusKey) => a.moves.some((m) => m.s === k);
+    const past = apps.filter(inIt);
+    const current = past.filter((a) => isLive(a) && t.statuses.includes(last(a)) && !outcomes.includes(last(a)));
+    const decided = past.filter((a) => outcomes.some((k) => had(a, k)));
+    return { t, past, current, decided, passed: past.filter((a) => had(a, t.pass)), resit: past.filter((a) => had(a, t.resit)), failed: past.filter((a) => had(a, t.fail)) };
+  });
+  const trackOf = (a: RepApp) => tracks.find((x) => x.current.includes(a))!;
+  const since = (a: RepApp) => daysSince(a.moves.find((m) => trackOf(a).t.statuses.includes(m.s))!.at, now);
+  const here = tracks.flatMap((x) => x.current);
+  const stepOf = (a: RepApp) => {
+    const t = STATUS[last(a)].text(a.dest).replace(new RegExp(`^${trackOf(a).t.label}\\s*`, 'i'), '');
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
   const cols: Col<RepApp>[] = [
     { h: 'Application', v: (a) => <AppLink a={a} d={d} now={now} />, csv: (a) => a.id },
+    // the track, then where in it: "Pre-deposit", "Outcome awaited" (the status without its track's name)
+    { h: 'Interview', v: (a) => trackOf(a).t.label.replace(/ interview$/i, ''), csv: (a) => trackOf(a).t.label },
+    { h: 'Status', v: (a) => stepOf(a), csv: (a) => STATUS[last(a)].text(a.dest) },
     { h: 'University', v: (a) => uniOf(a.uni) },
     { h: 'Course', v: (a) => courseOf(a.course) },
     { h: 'Destination', v: (a) => a.dest },
-    { h: 'Application BDM', v: (a) => a.bdm },
     { h: 'RP', v: (a) => rp.get(a.rp) ?? '' },
     { h: 'Officer', v: (a) => a.officer },
     { h: 'Days in interview', n: true, v: (a) => since(a) },
   ];
-  const { drill, open, close } = useDrill();
   return (
     <>
-      <div className="ins-stats">
-        <Stat title="In assessment or interview now" apps={here} open={open} />
-        <Stat title="Interviewed so far" apps={past} open={open} />
-        <Stat title="Passed" apps={passed} sub={`${pct(rate(passed.length, past.length))} · unconditional offer after`} open={open} />
-        <Stat title="Not passed" apps={failed} sub={pct(rate(failed.length, past.length))} open={open} />
+      <div className="ins-tracks">
+        {tracks.map(({ t, current, decided, passed, resit, failed }) => {
+          const stage = STAGES[STATUS[t.statuses[0]].stage];
+          const closes = STATUS[t.fail].closes;
+          return (
+            <Card key={t.key} title={t.label} sub={`At ${stage}${closes ? ` · a fail closes as ${closes.toLowerCase()}` : ''} · ${decided.length.toLocaleString('en-GB')} with an outcome`}>
+              <div className="ins-stats ins-stats--track">
+                <Stat title="Ongoing" apps={current} open={open} />
+                <Stat title="Passed" apps={passed} sub={pct(rate(passed.length, decided.length))} open={open} />
+                <Stat title="Resit" apps={resit} sub={pct(rate(resit.length, decided.length))} open={open} />
+                <Stat title="Failed" apps={failed} sub={pct(rate(failed.length, decided.length))} open={open} />
+              </div>
+            </Card>
+          );
+        })}
       </div>
-      <Card title="In assessment or interview" sub="Applications whose status is University assessment or interview · longest first" flush action={<CsvButton name="interview-tracker" rows={here} cols={cols} />}>
-        <Table rows={[...here].sort((a, b) => since(b) - since(a))} cols={cols} rowKey={(a) => a.id} empty="No application is in assessment or interview for these filters." />
+      <Card title="In an interview now" sub="To be done, outcome awaited or a resit · longest first" flush action={<CsvButton name="interview-tracker" rows={here} cols={cols} />}>
+        <Table rows={[...here].sort((a, b) => since(b) - since(a))} cols={cols} rowKey={(a) => a.id} empty="No application is in an interview for these filters." />
       </Card>
       <Drill open={!!drill} title={drill?.title ?? ''} apps={drill?.apps ?? []} d={d} s={s} now={now} onClose={close} />
     </>

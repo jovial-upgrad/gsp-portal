@@ -26,7 +26,7 @@ try {
   };
   const linesOf = (res, app, side) => res.txs.filter((t) => t.app === app && (!side || t.side === side));
   const before = (s) => A.STATUS_ORDER.indexOf(s) < A.STATUS_ORDER.indexOf('acceptrec');
-  // a sample application not yet at Acceptance letter received, whose course has university terms
+  // a sample application not yet at Confirmation letter received, whose course has university terms
   const terms = new Set(store.commState().terms.map((t) => t.uni));
   const ctx = store.ctxOf();
   const hasTerms = (a) => terms.has(ctx.course(a.courseId)?.uni);
@@ -140,7 +140,7 @@ try {
   /* ---------- E32: a line added by hand at any stage ---------- */
   {
     const x = soloOf(early);
-    ok('E32 an application before Acceptance letter received has no lines', linesOf(run().res, x.id).length === 0);
+    ok('E32 an application before Confirmation letter received has no lines', linesOf(run().res, x.id).length === 0);
     store.addLines(x.id, [{ side: 'uni', type: 'Course commission', amount: 1500, date: '2026-11-01' }], 'The university paid on it anyway', 'Tester');
     const r = run().res;
     const m = linesOf(r, x.id);

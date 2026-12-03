@@ -19,7 +19,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // empty
   await go('applications-empty');
-  ok('empty: no applications yet, the 8 stages, Add application', (await txt('#aempty-title')) === 'No applications yet' && (await p.$$('.aempty__stop')).length === 8 && (await txt('.aempty .sempty__acts')).includes('Add application'));
+  ok('empty: no applications yet, the 9 stages (2 Dec), Add application', (await txt('#aempty-title')) === 'No applications yet' && (await p.$$('.aempty__stop')).length === 9 && (await txt('.aempty .sempty__acts')).includes('Add application'));
   await p.click('.aempty button:has-text("Add application")'); await p.waitForTimeout(600);
   ok('…which opens Add an application', (await txt('#sheet-title')) === 'Add an application');
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
@@ -30,11 +30,11 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('8 columns in order', (await p.$$eval('.atab thead th', (e) => e.map((x) => x.textContent))).join('|') === 'Application|Student|Course|Intake|Destination|Counsellor|Stage|Status');
   // 12 Nov: ten enrolled sample applications joined (commissions), so 19
   ok('19 applications, the 4 pending on you first', (await ids()).length === 19 && (await p.$$eval('.arow', (e) => e.slice(0, 4).every((r) => r.classList.contains('arow--you')))));
-  ok('tiles: 19 all, 4 pending on you, 3 with GSP, 2 with universities (28 Oct: awaiting the acceptance letter is GSP’s; an enrolled one awaiting enrolment proof too)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '19,4,3,2' && !(await p.$('.atile__sub')), (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join());
+  ok('tiles: 19 all, 4 pending on you, 3 with GSP, 2 with universities (28 Oct: awaiting the confirmation letter is GSP’s; an enrolled one awaiting enrolment proof too)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '19,4,3,2' && !(await p.$('.atile__sub')), (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join());
   ok('no “new” tags in the list', !(await p.$('.arow__new')) && !(await txt('.atab')).match(/\d new/));
   ok('course column: course, then university', (await txt('.arow:has-text("GSP-24097") .arow__cname')) === 'Master of Data Science' && (await txt('.arow:has-text("GSP-24097") .arow__uni')) === 'University of Wollongong');
-  ok('status: owner and the PM wording, no line under it (review, 27 Oct)', (await txt('.arow:has-text("GSP-24097") .astat__own')) === 'With university' && (await txt('.arow:has-text("GSP-24097") .astat__text')) === 'Submitted to university' && !(await p.$('.arow__clock')));
-  ok('stage: 8 segments and the stage name', (await p.$$('.arow:has-text("GSP-24102") .smeter span')).length === 8 && (await txt('.arow:has-text("GSP-24102") .arow__sname')) === 'Offer 4/8');
+  ok('status: owner and the PM wording, no line under it (review, 27 Oct)', (await txt('.arow:has-text("GSP-24097") .astat__own')) === 'With university' && (await txt('.arow:has-text("GSP-24097") .astat__text')) === 'With the university' && !(await p.$('.arow__clock')));
+  ok('stage: 9 segments and the stage name (2 Dec)', (await p.$$('.arow:has-text("GSP-24102") .smeter span')).length === 9 && (await txt('.arow:has-text("GSP-24102") .arow__sname')) === 'Offer received 4/9', await txt('.arow:has-text("GSP-24102") .arow__sname'));
   await p.click('.atile--you'); await p.waitForTimeout(250);
   ok('Pending on you tile: 4', (await ids()).length === 4 && (await txt('#atable-count')).startsWith('4 of 19'), await txt('#atable-count'));
   await p.click('.atile--all'); await p.click('.amile:has-text("Offer received")'); await p.waitForTimeout(250);
@@ -57,13 +57,13 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await click('.arow:has-text("GSP-24102") .arow__open'); await p.waitForSelector('.ahead'); await p.waitForTimeout(500);
   ok('header: the student is the title, no ID line above it (28 Oct)', (await txt('.ahead__title')) === 'Priya Raman' && !(await p.$('.ahead__kicker')) && (await txt('.abody__side .cdl')).includes('GSP-24102') && (await txt('.abody__side .cdl')).includes('DKN-2611407'));
   ok('…then course and university, then campus, country and intake', (await txt('.ahead__course')) === 'Master of Artificial Intelligence · Deakin University' && (await txt('.ahead__meta')).startsWith('Waurn Ponds, Geelong ·') && (await txt('.ahead__meta')).endsWith('Australia · Feb 2027 intake'));
-  ok('corner: the status and one tag, Pending on you', (await txt('.ahead__st')) === 'Conditional offer received, conditions pending' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'Pending on you' && (await p.$('#app-more')) !== null);
+  ok('corner: the status and one tag, Pending on you', (await txt('.ahead__st')) === 'Conditional offer received – conditions pending' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'Pending on you' && (await p.$('#app-more')) !== null);
   ok('header: a border on all four sides', await p.$eval('.ahead', (e) => { const s = getComputedStyle(e); return ['Top', 'Right', 'Bottom', 'Left'].every((k) => s[`border${k}Width`] === '1px' && s[`border${k}Color`] !== 'rgba(0, 0, 0, 0)' && s[`border${k}Style`] === 'solid'); }));
   ok('header: a light line between the details and the stages', await p.$eval('.ahead__top', (e) => getComputedStyle(e).borderBottomStyle === 'solid' && getComputedStyle(e).borderBottomWidth === '1px'));
   ok('a light upright line, with space, between the status and More', await p.evaluate(() => { const s = document.querySelector('.ahead__status'); const cs = getComputedStyle(s); const gap = document.querySelector('#app-more').getBoundingClientRect().left - s.getBoundingClientRect().right; return cs.borderRightStyle === 'solid' && cs.borderRightWidth === '1px' && parseFloat(cs.paddingRight) >= 20 && gap >= 20; }));
   ok('⋯ says More', (await txt('#app-more')) === 'More' && (await p.getAttribute('#app-more', 'aria-label')) === 'More for this application');
   ok('no fact strip, no summary', !(await p.$('.ahead__facts')) && !(await p.$('.aisum')) && !(await p.$('#atab-summary')) && !(await p.$('.aoffer')));
-  ok('8-stage path, now at Offer; the tag says who, so the path says Now', (await p.$$('.strack__step')).length === 8 && (await txt('.strack__step.is-now .strack__name')) === 'Offer' && (await txt('.strack__step.is-now .strack__when')) === 'Now');
+  ok('9-stage path (2 Dec), now at Offer received; the tag says who, so the path says Now', (await p.$$('.strack__step')).length === 9 && (await txt('.strack__step.is-now .strack__name')) === 'Offer received' && (await txt('.strack__step.is-now .strack__when')) === 'Now');
   ok('no You earn card or Withdraw link at the bottom', !(await p.$('.aearn')) && !(await p.$('.awithdraw')));
   ok('Pending on you banner: the offer’s conditions, due date, Answer the conditions', (await txt('.aneed__title')).startsWith('Pending on you: 1 thing to do · due') && (await txt('.aneed__text')) === 'Offer conditions' && (await txt('.aneed button')) === 'Answer the conditions');
   // 4 Nov: Activity is Logs; the RP's own Commission tab (GSP → RP lines only, README › Commission tabs)
@@ -91,7 +91,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.fill('#cond-c3', 'No, Priya has never been refused a visa.');
   ok('…answered: words counted', (await p.$$('.cform__item.is-done')).length === 3 && /\d+ words/.test(await txt('.cform__hint')));
   await p.click('.cform button:has-text("Send to GSP")'); await p.waitForTimeout(700);
-  ok('sent: the status stays for GSP to move; with GSP now (28 Oct, only New to Pre-screening moves on its own)', (await txt('.ahead__st')) === 'Conditional offer received, conditions pending' && (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')) && !(await p.$('.cform')));
+  ok('sent: the status stays for GSP to move; with GSP now (28 Oct, only Application initiated to Quality check moves on its own)', (await txt('.ahead__st')) === 'Conditional offer received – conditions pending' && (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')) && !(await p.$('.cform')));
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   await p.waitForFunction(() => [...document.querySelectorAll('.adtab')].map((x) => x.textContent.replace(/\s+/g, '')).join('|') === 'All5|Pending0|Inreview0|Approved4|Conditions1', null, { timeout: 15000 }).catch(() => {});
   ok('Documents (28 Oct): tabs All, Pending, In review, Approved, Conditions, with counts', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|') === 'All5|Pending0|Inreview0|Approved4|Conditions1', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|'));
@@ -153,7 +153,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // the offer's dates are in Key details (nothing is attached in the chat since 28 Oct)
   await go('application-late');
-  ok('late: with the university, one tag', (await txt('.ahead__st')) === 'Submitted to university' && (await txt('.ahead__status .who')) === 'University');
+  ok('late: with the university, one tag', (await txt('.ahead__st')) === 'With the university' && (await txt('.ahead__status .who')) === 'University');
   ok('…no attach button in the chat', !(await p.$('#achat-file')) && !(await p.$('.achat__attach')));
 
   // the uni's email in the chat
@@ -164,7 +164,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // the visa: you lodge it, or GSP does; never both
   await go('application-visa');
-  ok('visa lodgement: yours', (await txt('.ahead__st')) === 'Visa lodgement pending' && (await txt('.ahead__status .who')) === 'Pending on you');
+  ok('visa lodgement: yours, at Visa decision pending (2 Dec: the lodgement proof comes in there)', (await txt('.ahead__st')) === 'Visa decision pending' && (await txt('.ahead__status .who')) === 'Pending on you');
   ok('…GSP asked for the lodgement proof in the chat', (await txt('.areq .areq__title')) === 'Visa lodgement proof' && (await p.$('.areq label:has-text("Upload")')) !== null);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   ok('…pending on you in Documents, with Ask GSP to lodge it and no Send to GSP', (await txt('.adocs__todo .nrow__title')) === 'Visa lodgement proof' && (await p.$('.aneeds__btns button:has-text("Ask GSP to lodge it")')) !== null && !(await p.$('.aneeds__btns button:has-text("Send to GSP")')));

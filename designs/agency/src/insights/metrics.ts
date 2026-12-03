@@ -13,13 +13,20 @@ import type { RepApp, Reporting } from './data';
 /**
  * A checkpoint the dashboards count: the status that marks it, and its name. Jovial, 18 Nov: the name is the
  * lifecycle's own: its stage's name where the checkpoint is a stage's first status (New, Offer), otherwise the status
- * exactly as the application shows it (Submitted to university, Payment proof under review …).
+ * exactly as the application shows it (Tuition or deposit paid, Confirmation letter received …). `asStatus`: named by its
+ * status even where it opens its stage (Visa decision pending, not "Visa": the visa milestone is Visa granted).
  */
 export type Milestone = { key: string; label: string; status: StatusKey };
 const stageFirst = (k: StatusKey) => STATUS_ORDER.find((x) => STATUS[x].stage === STATUS[k].stage) === k;
 /** The lifecycle's name for a checkpoint's status: the stage's name when it opens its stage, else the status. */
 export const lifecycleName = (k: StatusKey) => (stageFirst(k) && STATUS[k].stage !== STATUS.enrolled.stage ? STAGES[STATUS[k].stage] : STATUS[k].text(undefined as never));
-const checkpoint = (key: string, status: StatusKey): Milestone => ({ key, status, label: lifecycleName(status) });
+const checkpoint = (key: string, status: StatusKey, asStatus = false): Milestone => ({ key, status, label: asStatus ? STATUS[status].text(undefined as never) : lifecycleName(status) });
+/**
+ * An interview track the Interview tracker counts (2 Dec: two named interviews, pre-deposit at Offer received and
+ * post-deposit at Deposit): its statuses, and which of them are the outcomes.
+ */
+export type InterviewTrack = { key: string; label: string; statuses: StatusKey[]; pass: StatusKey; resit: StatusKey; fail: StatusKey };
+const track = (key: string, label: string, todo: StatusKey, awaiting: StatusKey, pass: StatusKey, resit: StatusKey, fail: StatusKey): InterviewTrack => ({ key, label, statuses: [todo, awaiting, pass, resit, fail], pass, resit, fail });
 /** The lifecycle stage an application is in now (its current status's stage). */
 export const stageNow = (a: RepApp) => STATUS[a.moves[a.moves.length - 1].s].stage;
 /** When it entered its current lifecycle stage. */
@@ -48,8 +55,8 @@ export type InsightSettings = {
   deadlineWindows: number[];
   /** How a refused visa closes an application (Deposit → visa). */
   visaRefused: EndKind;
-  /** The Interview tracker: applications in this status. */
-  interviewStatus: StatusKey;
+  /** The Interview tracker (2 Dec): the interview tracks it counts, each with its statuses and outcomes. */
+  interviewStatus: InterviewTrack[];
   /** Potential to earn: the incentive per admission (changed live on the page to try other amounts), and what an admission is. */
   incentive: { amount: number; currency: string; milestone: string };
   /** Priority IP share target (Leadership pack: 60% baseline). */
@@ -82,16 +89,19 @@ export const sampleInsightSettings = (): InsightSettings => ({
     checkpoint('submitted', 'lodged'),
     checkpoint('offer', 'conditions'),
     checkpoint('uncond', 'uol'),
-    checkpoint('deposit', 'payreview'),
+    checkpoint('deposit', 'paid'),
     checkpoint('enroldoc', 'acceptrec'),
-    checkpoint('visalodged', 'visasub'),
+    checkpoint('visalodged', 'visasub', true),
     checkpoint('visa', 'startdate'),
     checkpoint('enrolled', 'enrolled'),
   ],
   fyStartMonth: 4,
   nextFyTemplateFrom: 2,
   deadlineWindows: [7, 15, 30],
-  interviewStatus: 'interview',
+  interviewStatus: [
+    track('pre', 'Pre-deposit interview', 'preint', 'preawait', 'prepass', 'preresit', 'prefail'),
+    track('post', 'Post-deposit interview', 'postint', 'postawait', 'postpass', 'postresit', 'postfail'),
+  ],
   visaRefused: 'Visa refused',
   incentive: { amount: 5000, currency: 'INR', milestone: 'enrolled' },
   priorityTarget: 60,

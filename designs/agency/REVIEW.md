@@ -265,6 +265,9 @@ No changes from the 27 Oct review.
   - The statuses are shared: RP Admin and GSP · Admissions show the new ones. GSP · Admissions' own Change status pop-up still says "Closed: …" and asks for none of these; open question: should it get them too?
 
 - [x] Jovial, 2 Dec (Q10, R210, merge c519a53): **Defer**: later intakes and a reason; the old application closes as Deferred, a linked copy starts at Submitted to university for the new intake and becomes the primary; the RP is told; both open each other.
+- [x] Jovial, 3 Dec ("build it"; R245–R257): **the nine stages and their statuses**, from the GLOBAL stage names (Nippun's proposal, 2 Dec, with Ali's reply): Application initiated, Quality check, Submitted to university, Offer received, Verification, Deposit (new), Confirmation letter, Visa, Enrolment. Ready to submit moves to Quality check; Submitted to university's entry status reads With the university; Additional documents sent to university is back; two named interviews (pre-deposit at Offer received, post-deposit at Deposit; a Fail closes the application); Finance and background check done and Conditions submitted to university (GS) at Verification; the unconditional offer only at Deposit; Tuition or deposit paid replaces the two payment-proof statuses and Payment proof under review is gone; Confirmation letter received keeps the destination's name (CoE, CAS); Visa lodgement pending is gone (who lodges, and the proof, at Visa decision pending); Deposit refund pending at Visa only where Admin says the destination refunds (New Zealand off); Declined replaces Not eligible and Withdrawn is new; Student withdrawn at Enrolment. Older records land on the nearest status. Defer restarts at With the university. (3 Dec, commit “Stages v2: the nine GLOBAL stages and their statuses”)
+  - Against the 28 Oct item above (Nesil's 8-stage concept) and 4 Nov's Acceptance and visa statuses: both are replaced; REGRESSION lists each (R245–R257).
+  - Open question (for Jovial, in the chat): the order inside Submitted to university, and who has the post-deposit interview's Fail.
 - [x] Jovial, 3 Dec (R230): the chat's **Request document** picker lists Admin's Request Categories, then the documents Admin's rules ask applications for, then Other; no fixed list. Within the chat Decision (the document request stays the only structured template). (3 Dec, branch r3-answers-work)
 
 ## Profile (RP Admin)
@@ -673,7 +676,8 @@ Jovial with Ramish Jafery, Nippun Sharma, Saurabh Chaudhary and P Manikandan. Fu
 - [ ] Statuses move forward one step at a time; only one person per sales region can move back.
 - [ ] Rejection letter mandatory to close as rejected.
 - [ ] Date and time on every status change.
-- [ ] Rename New to Application initiated, Pre-screening to Compliance check (final names with Myleeta, Ramit).
+- [x] Rename New to Application initiated, Pre-screening to Compliance check (final names with Myleeta, Ramit). (3 Dec, commit “Stages v2: the nine GLOBAL stages and their statuses”)
+  - Jovial, 3 Dec: the final names are the GLOBAL list (Nippun, 2 Dec, with Ali's reply): **Application initiated** and **Quality check** (not Compliance check), with the other seven stages; see the Application page's 3 Dec item and R245.
 - [ ] GSP list: missing documents count and names, RP name and code, counsellor, BDM; Excel download.
 - [ ] Automatic emails for stuck applications go to the RP and the BDM.
 - Open question: an Indian RP sees only the India rate when a university pays different rates by nationality? (commissions call)

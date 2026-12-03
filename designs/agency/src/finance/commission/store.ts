@@ -186,7 +186,9 @@ export const rpName = (id: string) => ctxRps().find((r) => r.id === id)?.name ??
 export const uniName = (id: string) => ctxUnis().find((u) => u.id === id)?.name ?? id;
 
 /** The portal's own applications at Student enrolled, as the engine reads them (their RP: the one on it, else the prototype's agency). */
-/** At or after Acceptance letter received in the journey, and not closed (17 Nov): commission is forecast from here. */
+/** The status commission is forecast from, as the application names it (Settings: Confirmation letter received, 2 Dec). */
+export const forecastName = () => STATUS[state.settings.forecastFrom as StatusKey]?.text('Australia') ?? state.settings.forecastFrom;
+/** At or after the forecast status (Confirmation letter received) in the journey, and not closed (17 Nov): commission is forecast from here. */
 export const pastAcceptance = (status: string) => status !== 'closed' && STATUS_ORDER.indexOf(status as never) >= STATUS_ORDER.indexOf(state.settings.forecastFrom as never);
 /**
  * Jovial, 2 Dec: an estimate needs only the tuition fee. What the calculation also needs and Admissions fills in later
@@ -247,14 +249,14 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
   const out: Enrolment[] = [];
   for (const a of apps) {
     const ended = endedApp(a);
-    // 17 Nov (after the Finance demo): lines from Acceptance letter received, as a forecast, until Student enrolled.
+    // 17 Nov (after the Finance demo): lines from Confirmation letter received (Settings), as a forecast, until Student enrolled.
     // Jovial, 2 Dec (E28): an application that ended after that keeps them, Not payable.
     const reached = a.status === 'enrolled' || (pastAcceptance(a.status) && a.fees?.tuition != null) || (ended && (a.end?.stage ?? 0) >= from && a.fees?.tuition != null);
     const hand = handApps.has(a.id);
     const s = studentOf(a.studentId);
     // E27: only the student's primary application earns; another one keeps only what was already acted on
     const primary = primaryOf(apps, a.studentId, s?.primaryApp) === a.id;
-    const only = !reached ? (hand ? 'Not at Acceptance letter received yet: only the lines added by hand count.' : null) : !primary ? 'Not the student’s primary application: no lines are worked out for it; lines already acted on stay.' : undefined;
+    const only = !reached ? (hand ? `Not at ${forecastName()} yet: only the lines added by hand count.` : null) : !primary ? 'Not the student’s primary application: no lines are worked out for it; lines already acted on stay.' : undefined;
     // nothing to show: not at the forecast yet, or a secondary application nobody acted on
     if (only === null || (only && !hand && !keptApps.has(a.id))) continue;
     const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
