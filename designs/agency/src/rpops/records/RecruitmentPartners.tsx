@@ -16,6 +16,8 @@ import { FOUND_US, countryByName } from '../../data/partners';
 import { CITIES } from '../../data/students';
 import { CopyButton } from '../../institution/students/parts';
 import { RP_STATUSES, dateText, rpStatusLabel, todayIso, type RpStatus } from '../../institution/data/records';
+import { useRecordThreads } from '../../components/Threads';
+import { sampleThreads } from '../../data/threads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
 import { BDMS, agreementSigned, commissionUser, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
@@ -220,12 +222,14 @@ export function RecruitmentPartners({
   );
 }
 
-type Tab = 'overview' | 'documents' | 'commission' | 'logs';
+type Tab = 'overview' | 'documents' | 'commission' | 'threads' | 'logs';
 type Pop =
   | { kind: 'details' }
   | { kind: 'recruitment' }
   | { kind: 'master' }
   | { kind: 'doc-back'; doc: OpsDoc }
+  | { kind: 'doc-verify'; doc: OpsDoc }
+  | { kind: 'agr-accept'; a: OpsAgreement }
   | { kind: 'delete-draft'; a: OpsAgreement }
   | { kind: 'send'; draft?: OpsAgreement }
   | { kind: 'agr-back'; a: OpsAgreement }
@@ -257,7 +261,7 @@ function RpPage({
   open: (t: OpsTarget) => void;
   update: (fn: (r: OpsRp) => OpsRp) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'logs' ? start : 'overview');
+  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'logs' || start === 'threads' ? start : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   const showCommission = useShows('rp.commission');
   // GSP · Global Ops (6 Nov): no Documents (and agreements), no commission details
@@ -333,11 +337,27 @@ function RpPage({
   };
 
   const facts = (items: [string, ReactNode][]) => <Facts items={items} />;
+  // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, the team's notes, a tab before Logs that pops out beside the record
+  const th = useRecordThreads<Tab>({
+    kind: 'rp',
+    threads: r.threads ?? sampleThreads(r.id),
+    me,
+    what: r.name,
+    tab,
+    setTab,
+    home: 'overview',
+    save: (next, line, added) => {
+      update((x) => log({ ...x, threads: next }, line));
+      say(added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.');
+    },
+  });
   const none = <span className="muted">—</span>;
 
   return (
     <div className="ipage irecord ops-page">
       <RecordHead back={backLabel} onBack={onBack} title={r.name} sub={`${r.city}, ${r.country} · ${r.code}`} status={<RpPill s={r.status} />} />
+      {th.wrap(
+      <>
       <RecordTabs
         id="orptab"
         label="Recruitment partner"
@@ -348,6 +368,7 @@ function RpPage({
           ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Documents', n: r.docs.length, badge: r.docs.filter((d) => d.state === 'With BAP').length || undefined }]),
           // GSP · Finance (6 Nov): the commission terms, the one tab it changes
           ...(showCommission ? [{ key: 'commission' as Tab, label: 'Commission' }] : []),
+          ...th.tab,
           { key: 'logs', label: 'Logs', n: logs.length },
         ]}
       />
@@ -474,7 +495,7 @@ function RpPage({
                           )}
                           {d.state === 'With BAP' && (
                             <EditOnly>
-                              <Button variant="secondary" size="sm" onClick={() => decide(d, 'Verified')}>
+                              <Button variant="secondary" size="sm" onClick={() => setPop({ kind: 'doc-verify', doc: d })}>
                                 Verify<span className="vh"> {d.name}</span>
                               </Button>
                             </EditOnly>
@@ -568,7 +589,7 @@ function RpPage({
                               {a.status === 'signed' ? (
                                 <span className="ops-acts">
                                   <EditOnly>
-                                    <Button size="sm" onClick={() => accept(a)}>
+                                    <Button size="sm" onClick={() => setPop({ kind: 'agr-accept', a })}>
                                       Accept
                                     </Button>
                                   </EditOnly>
@@ -633,7 +654,10 @@ function RpPage({
             </ol>
           </Section>
         )}
+        {th.inTab}
       </TabPanel>
+      </>,
+      )}
 
       {/* the pop-ups */}
       {pop?.kind === 'preview' && <PreviewSheet d={{ name: pop.name, file: pop.file }} open onClose={close} />}
@@ -698,6 +722,34 @@ function RpPage({
         }}
       >
         <p>Its file goes too. The RP never saw it.</p>
+      </Confirm>
+      {/* 3 Dec (Nesil; Jovial, R344): every Verify and Accept asks first. A verified document can still be sent back only
+          until the agreement is signed (R325), so the pop-up doesn't promise "you can change it later". */}
+      <Confirm
+        open={pop?.kind === 'doc-verify'}
+        title="Verify the document?"
+        confirm="Verify"
+        danger={false}
+        onCancel={close}
+        onConfirm={() => {
+          if (pop?.kind === 'doc-verify') decide(pop.doc, 'Verified');
+          close();
+        }}
+      >
+        <p>You’ve checked the file and it’s right. The RP sees it as verified.</p>
+      </Confirm>
+      <Confirm
+        open={pop?.kind === 'agr-accept'}
+        title={pop?.kind === 'agr-accept' ? `Accept the signed copy of ${pop.a.version}?` : ''}
+        confirm="Accept"
+        danger={false}
+        onCancel={close}
+        onConfirm={() => {
+          if (pop?.kind === 'agr-accept') accept(pop.a);
+          close();
+        }}
+      >
+        <p>{pop?.kind === 'agr-accept' ? `It’s signed and complete. It becomes the active agreement ${pop.a.effective && pop.a.effective > todayIso() ? `from ${dayOf(pop.a.effective)}` : 'today'}.` : ''}</p>
       </Confirm>
       <ReasonSheet
         open={pop?.kind === 'doc-back'}

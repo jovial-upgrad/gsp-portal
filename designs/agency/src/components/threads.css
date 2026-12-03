@@ -1,0 +1,76 @@
+/* Threads (23 Nov, Nesil): GSP's notes on a recruitment partner, beside its record, in GSP Assist's chat frame */
+
+/* the record on the left, the threads on the right; one column on narrow screens */
+.orp-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-20); align-items: start; }
+/* popped out (23 Nov): the record on the left, the threads on the right */
+.orp-split.is-popped { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); }
+.orp-split__main { min-width: 0; display: grid; gap: var(--sp-16); align-content: start; }
+.orp-split__side { position: sticky; top: var(--sp-16); min-width: 0; }
+@media (max-width: 1180px) {
+  .orp-split.is-popped { grid-template-columns: minmax(0, 1fr); }
+  .orp-split__side { position: static; }
+}
+
+/* the frame: GSP Assist's chat, as tall as the window allows */
+.thr.achat { grid-template-rows: auto minmax(220px, 1fr) auto; max-height: calc(100vh - 120px); min-height: 520px; }
+.thr__head { align-items: center; }
+.thr__eyebrow { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--t-micro); font-weight: var(--fw-semi); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.thr__n { margin-left: var(--sp-4); padding: 1px 8px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--t-caption); color: var(--text-2); vertical-align: middle; }
+.thr__filter { flex: none; width: 150px; }
+.thr__filter .control { height: 40px; min-height: 40px; }
+.thr__filter .control__input { font-size: var(--t-label); }
+
+.thr__list { gap: var(--sp-16); }
+.thr__item { display: flex; gap: var(--sp-10); align-items: flex-start; }
+.thr__av { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--gsp); box-shadow: inset 0 0 0 1.5px var(--gsp-line); font-size: var(--t-micro); font-weight: var(--fw-semi); }
+.thr__av--sm { width: 24px; height: 24px; font-size: 10px; }
+.thr__main { flex: 1; min-width: 0; display: grid; gap: var(--sp-6); }
+.thr__who { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.thr__name { font-weight: var(--fw-semi); color: var(--text); }
+.thr__time { color: var(--text-3); }
+.thr__card { display: grid; gap: var(--sp-8); padding: var(--sp-10) var(--sp-14, 14px) var(--sp-12); border: 1px solid var(--line); border-radius: 14px; border-top-left-radius: 6px; background: var(--surface); }
+.thr__tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); color: var(--text-3); }
+.thr__tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--gsp-bg); color: var(--gsp); font-size: var(--t-micro); font-weight: var(--fw-semi); }
+.thr__tag--sub { background: var(--surface-2); color: var(--text-2); }
+.thr__text { font-size: var(--t-label); line-height: var(--lh-label); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.thr__at { padding: 0 3px; border-radius: 4px; background: var(--primary-soft); color: var(--link); font-weight: var(--fw-medium); }
+
+.thr__replies { list-style: none; margin: 0; padding: 0 0 0 var(--sp-12); border-left: 2px solid var(--line); display: grid; gap: var(--sp-10); }
+.thr__reply { display: flex; gap: var(--sp-8); align-items: flex-start; }
+.thr__reply > div { min-width: 0; display: grid; gap: 2px; }
+.thr__replybtn { justify-self: start; display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--t-caption); }
+.thr__replyform { display: grid; gap: var(--sp-8); }
+.thr__replyacts { display: flex; justify-content: flex-end; gap: var(--sp-8); }
+
+/* adding a thread: Add thread at the foot opens a bottom sheet inside the panel, over the threads */
+.thr__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); padding: var(--sp-12) var(--sp-16) var(--sp-16); border-top: 1px solid var(--line); }
+.thr__scrim { position: absolute; inset: var(--bezel); z-index: 3; border-radius: calc(var(--r-card) - var(--bezel)); background: color-mix(in srgb, var(--text) 18%, transparent); }
+.thr__sheet { position: absolute; left: var(--bezel); right: var(--bezel); bottom: var(--bezel); z-index: 4; display: grid; gap: var(--sp-10); max-height: calc(100% - 2 * var(--bezel) - 24px); overflow-y: auto; padding: var(--sp-8) var(--sp-16) var(--sp-16); border-radius: 20px 20px calc(var(--r-card) - var(--bezel)) calc(var(--r-card) - var(--bezel)); background: var(--surface); box-shadow: 0 -12px 32px rgba(9, 30, 66, 0.14); }
+.thr__grab { justify-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.thr__sheethead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); }
+.thr__sheett { font-size: var(--t-subtitle); font-weight: var(--fw-semi); }
+.thr__sheetacts { display: flex; justify-content: flex-end; gap: var(--sp-8); }
+.thr__pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8); }
+.thr__pickers > * { min-width: 0; }
+.thr__pickers .control { height: 40px; min-height: 40px; }
+.thr__pickers .control__input { font-size: var(--t-label); }
+.thr__box { position: relative; }
+.thr__box textarea { width: 100%; min-height: 64px; max-height: 180px; padding: 10px var(--sp-14, 14px); border: 1px solid var(--line-input); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-label); line-height: var(--lh-label); resize: vertical; box-sizing: border-box; }
+.thr__box textarea:focus { outline: none; border-color: var(--focus); box-shadow: var(--input-glow); }
+.thr__mention { position: absolute; left: 8px; top: calc(100% + 4px); z-index: 5; min-width: 220px; margin: 0; padding: var(--sp-4); list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-pop); }
+.thr__mention button { width: 100%; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: var(--t-label); text-align: left; cursor: pointer; }
+.thr__mention button:hover, .thr__mention button.is-hl { background: var(--surface-2); }
+.thr__send { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); }
+.thr__hint { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.thr__err { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--t-caption); color: var(--bad); }
+
+/* 23 Nov (Nesil): only the panel's title, Threads, in Pacifico (a script face, one weight); everything else in the
+   portal's font */
+.thr #thr-title { font-family: 'Pacifico', var(--font-sans); font-weight: 400; letter-spacing: 0.01em; }
+.thr #thr-title .thr__n { font-family: var(--font-sans); }
+
+/* its header's tools: the topic filter and the pop-out (or back-to-the-tab) icon */
+.achat__head > .thr__headacts { flex: none; display: flex; align-items: center; gap: var(--sp-6); }
+/* in its tab: the full width, a little taller */
+.thr--tab.achat { min-height: 600px; max-height: calc(100vh - 160px); }
+.thr-glide { min-width: 0; }

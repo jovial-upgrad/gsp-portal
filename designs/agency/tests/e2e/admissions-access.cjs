@@ -43,12 +43,12 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok(!(await text()).includes('Base commission') && (await p.locator('#fc-view').count()) === 0, 'Find courses › Commissions: not shown');
   await nav('Students').click(); await wait(700);
   ok(await has(/^Add student$/), 'Students list: E');
-  await p.locator('main tr.srow').first().click(); await wait(800);
+  await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
   ok(await has(/^(Edit|Save)/), 'Student record: E');
   // Jovial, 18 Nov: no Upload a document on the student's Documents (they come from Personal details and applications);
   // a student's documents can be replaced, so open one with documents
   await nav('Students').click(); await wait(700);
-  await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().click(); await wait(800);
+  await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().locator('td').first().click(); await wait(800);
   await tab('Documents').click(); await wait(400);
   ok(await has(/^Replace$/), 'Student documents: E (Replace)');
   await nav('Applications').click(); await wait(700);
@@ -60,7 +60,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Recruitment partners').click(); await wait(700);
   ok((await edits()).length === 0 && (await p.locator('.iviewonly--page').count()) === 1, 'Recruitment partners list: V');
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
-  ok((await tabNames()).join('|') === 'Overview|Logs', 'Recruitment partner record: Overview and Logs (' + (await tabNames()).join(', ') + ')');
+  ok((await tabNames()).join('|') === 'Overview|Threads|Logs', 'Recruitment partner record: Overview, Threads (R345) and Logs (' + (await tabNames()).join(', ') + ')');
   const rpt = await text();
   ok((await edits()).length === 0 && !rpt.includes('Commission statements') && !rpt.includes('Master Partner') && !/\bBranches\b/.test(rpt), 'Recruitment partner record: V; no commission, documents, agreement, branches, team or Master Partner');
   await nav('Universities').click(); await wait(700);

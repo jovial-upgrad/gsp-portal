@@ -41,7 +41,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok((await p.getByRole('combobox', { name: /^Assigned to, / }).count()) >= 1 && (await p.getByRole('button', { name: /^Pick up/ }).count()) === 0, 'My work: the assignee dropdown (edit access), no Pick up');
   await nav('Students').click(); await wait(800);
   ok((await p.getByRole('button', { name: 'Add student' }).count()) >= 1, 'Students: Add student (edit access)');
-  await p.locator('main tr.srow').first().click(); await wait(800);
+  await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
   ok((await p.getByRole('button', { name: /^(Edit|Save)/ }).count()) >= 1, 'Student record: Edit or Save (edit access)');
   await tab('Documents').click(); await wait(500);
   const docEdits = (await labels()).filter((l) => /^(Upload|Remove|Replace)/.test(l));

@@ -1,3 +1,5 @@
+import { useRecordThreads } from '../../components/Threads';
+import { sampleThreads } from '../../data/threads';
 import { useRef, useState } from 'react';
 import { EditOnly, useHides } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
@@ -19,10 +21,10 @@ import { AppCounts } from '../../components/AppCounts';
 import { courseOf } from '../../data/applications';
 
 // 3 Dec (from Nesil's 23 Nov): a Logs tab, last; Threads (port-every) goes before it
-type Tab = 'overview' | 'universities' | 'documents' | 'commission' | 'contacts' | 'logs';
-const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'contacts', 'logs'];
+type Tab = 'overview' | 'universities' | 'documents' | 'commission' | 'contacts' | 'threads' | 'logs';
+const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'contacts', 'threads', 'logs'];
 /** Each part of a partner as its Logs tab names it. */
-const PARTS: Record<string, string> = { status: 'Status', details: 'Details', documents: 'Documents', contacts: 'Contacts', commission: 'Commission' };
+const PARTS: Record<string, string> = { status: 'Status', details: 'Details', documents: 'Documents', contacts: 'Contacts', commission: 'Commission', threads: 'Threads' };
 
 /**
  * An institution partner's page (29 Oct, 2nd round, after the PM prototype): its status, set by hand at the header's
@@ -76,6 +78,22 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
     say(`${p.name}: ${s}. Its universities have ended.`);
   };
 
+  // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, the team's notes, a tab before Logs that pops out beside the record
+  const th = useRecordThreads<Tab>({
+    kind: 'ip',
+    threads: p.threads ?? sampleThreads(p.id),
+    me,
+    what: p.name,
+    tab,
+    setTab,
+    home: 'overview',
+    save: (next, line, added) => {
+      // the thread's line goes into the partner's Logs (R380), like every other record's
+      updPart('threads', (x) => ({ ...x, threads: next }), line);
+      say(added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.');
+    },
+  });
+
   return (
     <div className="ipage irecord">
       <RecordHead back={backLabel} onBack={onBack} title={p.name} sub={`${p.type} · ${unis.length === 1 ? '1 university' : `${unis.length} universities`} · relationship manager ${p.rm === me ? `${p.rm} (you)` : p.rm}`} updated={p.stamps.status} status={
@@ -112,6 +130,8 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
         }
       />
 
+      {th.wrap(
+      <>
       <RecordTabs
         id="iptab"
         label="Partner"
@@ -123,6 +143,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
           { key: 'documents', label: 'Documents', n: p.docs.length },
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
           { key: 'contacts', label: 'Contacts', n: p.contacts.length },
+          ...th.tab,
           { key: 'logs', label: 'Logs', n: (p.log?.length ?? 0) + 1 },
         ]}
       />
@@ -264,8 +285,11 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
         )}
 
         {tab === 'contacts' && <Contacts p={p} upd={(fn) => updPart('contacts', fn, 'Changed the contacts')} say={say} />}
+        {th.inTab}
         {tab === 'logs' && <Logs id="ip-logs" lines={p.log ?? []} created={p.created} added="Added the partner" parts={PARTS} />}
       </TabPanel>
+      </>,
+      )}
 
       <ConfirmDialog
         open={!!ending}

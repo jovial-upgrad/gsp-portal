@@ -47,12 +47,12 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   // Students E (list, record, documents)
   await nav('Students').click(); await wait(700);
   ok(await has(/^Add student$/), 'Students list: E');
-  await p.locator('main tr.srow').first().click(); await wait(800);
+  await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
   ok(await has(/^(Edit|Save)/), 'Student record: E');
   // Jovial, 18 Nov: no Upload a document on the student's Documents (they come from Personal details and applications);
   // a student's documents can be replaced, so open one with documents
   await nav('Students').click(); await wait(700);
-  await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().click(); await wait(800);
+  await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().locator('td').first().click(); await wait(800);
   await tab('Documents').click(); await wait(400);
   ok(await has(/^Replace$/), 'Student documents: E (Replace)');
   // Applications E (list, record, chat, mail, documents, submission), commission -
@@ -71,7 +71,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Recruitment partners').click(); await wait(700);
   ok((await edits()).length === 0, 'Recruitment partners list: V ' + (await edits()).join(', '));
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
-  ok((await tabNames()).join('|') === 'Overview|Logs', 'Recruitment partner record: Overview and Logs only (' + (await tabNames()).join(', ') + ')');
+  ok((await tabNames()).join('|') === 'Overview|Threads|Logs', 'Recruitment partner record: Overview, Threads (R345) and Logs only (' + (await tabNames()).join(', ') + ')');
   ok((await edits()).length === 0, 'Recruitment partner record: V ' + (await edits()).join(', '));
   const rpText = await text();
   ok(!/Branches|Team\b/.test(rpText.replace(/GSP contacts/g, '')) && !rpText.includes('Commission statements'), 'Recruitment partner: no Branches, Team or commission');
@@ -80,7 +80,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok((await edits()).length === 0, 'Master Partners list: V ' + (await edits()).join(', '));
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
   // 2 Dec (Jovial): the Master Partner login adds a Users tab
-  ok((await tabNames()).join('|') === 'Overview|RPs|Users|Logs', 'Master Partner record: Overview, RPs, Users, Logs (' + (await tabNames()).join(', ') + ')');
+  ok((await tabNames()).join('|') === 'Overview|RPs|Users|Threads|Logs', 'Master Partner record: Overview, RPs, Users, Threads (R345), Logs (' + (await tabNames()).join(', ') + ')');
   ok((await edits()).length === 0 && !(await text()).includes('Commissions email'), 'Master Partner record: V, no commission');
   // Institution Partners V; documents V; commission -
   await nav('Institution partners').click(); await wait(700);

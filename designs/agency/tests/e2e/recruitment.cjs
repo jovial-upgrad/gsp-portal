@@ -44,7 +44,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
 
   await nav('Students').click(); await wait(700);
   ok((await edits()).length === 0, 'Students list: V ' + (await edits()).join(', '));
-  await p.locator('main tr.srow').first().click(); await wait(800);
+  await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
   ok((await edits()).length === 0, 'Student record: V ' + (await edits()).join(', '));
   await tab('Documents').click(); await wait(400);
   ok((await edits()).length === 0, 'Student documents: V ' + (await edits()).join(', '));

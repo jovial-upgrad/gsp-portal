@@ -130,7 +130,7 @@ type ProfileTab = 'business' | 'documents' | 'team' | 'email';
 /** The emails GSP sends an RP, each of which can be turned off (Nesil, 3 Nov, from the reference). */
 const EMAILS = ['Welcome', 'Documents received', 'Document sent back', 'Agreement to sign', 'Signed agreement sent back', 'Agreement accepted', 'Account status', 'Linked to a Master Partner', 'Onboarding reminder', 'Agreement reminder', 'Announcement', 'Request', 'Sent back', 'Reminder', 'Daily update'] as const;
 /** Sent whatever the preferences, for the account's security. */
-const ALWAYS = ['Set up your account', 'Your code', 'Password changed'];
+const ALWAYS = ['Set up your account', 'Your sign-in code'];
 const PREFS_KEY = 'gsp-rp-email-prefs';
 /** The emails turned off, kept in this browser for the prototype. */
 function readOff(): string[] {

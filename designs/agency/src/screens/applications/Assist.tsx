@@ -251,6 +251,19 @@ function RequestCard({ a, s, id, name, onFile, onForm }: { a: Application; s: St
         ) : (
           <p className="areq__why">{done ? `Uploaded: ${done.file}. Sent to GSP.` : 'No longer needed.'}</p>
         )}
+        {n?.template && (
+          // R346: the document rule's template, to fill in and upload
+          <p className="nrow__tpl">
+            <span className="nrow__tplk">Template</span>
+            <span className="nrow__fname">
+              <Icon name="file" size={16} />
+              <span className="nrow__tplname" title={n.template}>
+                {n.template}
+              </span>
+              <DocButtons d={{ name: `${n.title}: template`, file: n.template }} s={s} />
+            </span>
+          </p>
+        )}
         {done && <DocButtons d={{ name: done.name, file: done.file }} s={s} />}
         {n?.check === 'reading' && <Thinking text="GSP Assist is reading it…" />}
         {n?.check === 'flag' && <p className="areq__flag">{n.note} Replace it, or keep it from Documents.</p>}

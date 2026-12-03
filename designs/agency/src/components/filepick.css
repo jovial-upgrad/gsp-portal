@@ -1,0 +1,10 @@
+/* A file chosen in a form (FilePick.tsx, 23 Nov): a dashed button, then a row with Preview, Replace and Delete */
+.fpick { display: flex; align-items: center; gap: var(--sp-8); width: 100%; height: 48px; padding: 0 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--t-label); text-align: left; cursor: pointer; box-sizing: border-box; }
+.fpick:hover { border-color: var(--text-3); color: var(--text); }
+.fpick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fpick.is-invalid { border-color: var(--bad); }
+.fpick > svg, .fpicked > svg { flex: none; color: var(--text-3); }
+.fpick__t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpicked { display: flex; align-items: center; gap: var(--sp-8); width: 100%; min-width: 0; max-width: 100%; height: 48px; padding: 0 var(--sp-6) 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface); font-size: var(--t-label); box-sizing: border-box; }
+.dview__btn.fpick__del { color: var(--bad); }
+.dview__btn.fpick__del:hover { background: var(--bad-bg); color: var(--bad); }

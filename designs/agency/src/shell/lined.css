@@ -1,0 +1,56 @@
+/*
+ * Tables with light lines between their columns (Nesil, 23 Nov; Jovial, 3 Dec, R342: every role). Each list table on a
+ * portal page is a grid with one column per header cell (AppShell sets --ncol): the columns fit their content and share
+ * what's left equally, so a column with more in it is wider, and the rest are evenly spaced. 12 px either side of each
+ * line, 20 px at both ends; each row is a subgrid, so its rule runs edge to edge and its hover covers it.
+ * Wide screens only: on phones the tables keep their own layouts (cards, a scrolling strip). Dashboard tables
+ * (`.ins-tab`) keep their own rules (R306); form tables and tables in pop-ups too.
+ */
+@media (min-width: 761px) {
+  .shell--lined table.is-lined { display: grid; grid-template-columns: repeat(var(--ncol), auto); width: 100%; table-layout: auto; border-collapse: separate; }
+  .shell--lined table.is-lined > thead,
+  .shell--lined table.is-lined > tbody,
+  .shell--lined table.is-lined > tfoot { display: contents; }
+  /* the columns size themselves here: a colgroup's widths would become a stray grid item */
+  .shell--lined table.is-lined > colgroup { display: none; }
+  .shell--lined table.is-lined > caption { grid-column: 1 / -1; }
+  .shell--lined table.is-lined tr { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: stretch; padding: 0 var(--sp-20); border-bottom: 1px solid var(--line); }
+  .shell--lined table.is-lined > tbody > tr:last-child { border-bottom: 0; }
+  .shell--lined table.is-lined > thead > tr { background: var(--surface-2); }
+  .shell--lined table.is-lined th,
+  .shell--lined table.is-lined td {
+    grid-column: auto;
+    /* a block centred vertically (not a flex column), so each cell's own text-align and inline layout still apply */
+    display: block;
+    align-content: center;
+    /* never narrower than its content (a cell's controls never overlap the next column); long words wrap */
+    min-width: auto;
+    overflow-wrap: anywhere;
+    width: auto;
+    max-width: none;
+    padding: var(--sp-12);
+    border: 0;
+    background: none;
+  }
+  .shell--lined table.is-lined th { padding-top: var(--sp-10); padding-bottom: var(--sp-10); }
+  .shell--lined table.is-lined th + th,
+  .shell--lined table.is-lined td + td,
+  .shell--lined table.is-lined th + td,
+  .shell--lined table.is-lined td + th { border-left: 1px solid var(--line); }
+  .shell--lined table.is-lined th:first-child,
+  .shell--lined table.is-lined td:first-child { padding-left: 0; }
+  .shell--lined table.is-lined th:last-child,
+  .shell--lined table.is-lined td:last-child { padding-right: 0; }
+  /* a cell spanning several columns (a group's heading, an empty state) */
+  .shell--lined table.is-lined :is(td, th)[colspan='2'] { grid-column: span 2; }
+  .shell--lined table.is-lined :is(td, th)[colspan='3'] { grid-column: span 3; }
+  .shell--lined table.is-lined :is(td, th)[colspan='4'] { grid-column: span 4; }
+  .shell--lined table.is-lined :is(td, th)[colspan='5'] { grid-column: span 5; }
+  .shell--lined table.is-lined :is(td, th)[colspan='6'] { grid-column: span 6; }
+  .shell--lined table.is-lined :is(td, th)[colspan='7'] { grid-column: span 7; }
+  .shell--lined table.is-lined :is(td, th)[colspan='8'] { grid-column: span 8; }
+  .shell--lined table.is-lined :is(td, th)[colspan='9'] { grid-column: span 9; }
+  .shell--lined table.is-lined :is(td, th)[colspan='10'] { grid-column: span 10; }
+  /* a table with its own column widths (Finance's commission lines): the native layout, with the lines between columns */
+  .shell--lined table.is-lined-native :is(th, td) + :is(th, td) { box-shadow: inset 1px 0 0 var(--line); }
+}

@@ -126,3 +126,7 @@
   .sheet-wrap--keep > .sheet.sheet--center { position: relative; inset: auto; width: min(720px, 100%); max-height: 100%; border-radius: var(--r-lg); border-bottom: 1px solid var(--line); }
   .sheet-wrap--keep .sheet__grab { display: none; }
 }
+
+/* one pop-up at a time (Nesil, 3 Dec; R343): a pop-up with another over it stays open but out of sight until that one closes */
+.sheet-wrap.is-covered,
+.confirm-wrap.is-covered { visibility: hidden; pointer-events: none; }

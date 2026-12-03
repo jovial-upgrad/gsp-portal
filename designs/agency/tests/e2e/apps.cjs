@@ -140,18 +140,22 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // a document request from GSP: in the chat, in Documents, as Pending on you
   await go('application-request');
-  ok('request: Pending on you, though GSP is checking; one tag only; no “GSP asked” tag (28 Oct)', (await txt('.ahead__st')) === 'Pending verification' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'Pending on you' && (await txt('.aneed__text')) === 'Gap explanation document');
+  ok('request: Pending on you, though GSP is checking; one tag only; no “GSP asked” tag (28 Oct)', (await txt('.ahead__st')) === 'Pending verification' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'Pending on you' && (await txt('.aneed__text')).startsWith('Gap explanation document'));
   ok('…as a card in the chat, to upload there', (await txt('.areq .areq__title')) === 'Gap explanation document' && (await p.$('.areq label:has-text("Upload")')) !== null);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
-  ok('…and in Documents, pending on you first; what it was sent with, in review', (await txt('.adocs__todo .nrow__title')) === 'Gap explanation document' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|12th marksheet|UG marksheet' && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Sneha’s profile') && (await txt('#adtab-pending')) === 'Pending1', JSON.stringify([await txt('.adocs__todo .nrow__title'), await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent)), await txt('.adoc:has-text("Passport") .adoc__file'), await txt('#adtab-pending')]));
+  ok('…and in Documents, pending on you first; what it was sent with, in review', (await txt('.adocs__todo .nrow__title')) === 'Gap explanation document' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|12th marksheet|UG marksheet' && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Sneha’s profile') && (await txt('#adtab-pending')) === 'Pending2', JSON.stringify([await txt('.adocs__todo .nrow__title'), await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent)), await txt('.adoc:has-text("Passport") .adoc__file'), await txt('#adtab-pending')]));
   await p.click('#atab-chat'); await p.waitForTimeout(400);
   await p.setInputFiles('#req-req-gap', file('sneha_gap_explanation.pdf')); await p.waitForTimeout(2200);
   await p.waitForSelector('.areq.is-done', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
-  ok('uploaded from the chat: sent to GSP, tagged GSP', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')));
+  // 3 Dec (R346, Nesil's 23 Nov example): the Consent form request, with its rule's template, is still to do
+  ok('uploaded from the chat: sent to GSP; still pending on you for the Consent form (R346)', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'Pending on you' && (await txt('.aneed__text')) === 'Consent form');
   await p.waitForTimeout(1800);
   ok('…and Meera says so', (await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)).includes('got the gap explanation'));
   await p.click('#atab-documents'); await p.waitForTimeout(400);
-  ok('…it shows in Documents, in review', (await txt('.adoc:has-text("Gap explanation")')).includes('uploaded for GSP’s request') && (await txt('.adoc:has-text("Gap explanation") .dpill')) === 'In review' && !(await p.$('.adocs__todo')));
+  ok('…it shows in Documents, in review', (await txt('.adoc:has-text("Gap explanation")')).includes('uploaded for GSP’s request') && (await txt('.adoc:has-text("Gap explanation") .dpill')) === 'In review' && (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === 'Consent form');
+  ok('…the Consent form shows its template (R346)', (await txt('.adocs__todo .nrow__tpl')).includes('Consent_form_template.pdf'));
+  await p.setInputFiles('#need-req-consent', file('sneha_consent_signed.pdf')); await p.waitForTimeout(2200);
+  ok('…the Consent form, filled in and uploaded: sent to GSP, tagged GSP', (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')) && !(await p.$('.adocs__todo')));
 
   // the offer's dates are in Key details (nothing is attached in the chat since 28 Oct)
   await go('application-late');

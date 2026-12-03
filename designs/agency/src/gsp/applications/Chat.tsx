@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { SelectInput } from '../../components/forms';
-import { currentRequestDocs } from '../../admin/data/config';
+import { currentDocRules, currentRequestDocs, docTemplateFor } from '../../admin/data/config';
 
 const OTHER_CATEGORY = 'Other';
 import { Icon } from '../../components/Icon';
@@ -131,6 +131,8 @@ export function Chat({
       why: r.text,
       request: { by: g.name, at: now },
       due: r.due,
+      // R346: the document rule's template goes with the request, for the RP to fill in
+      template: docTemplateFor(r.title),
     };
     update((x) => ({
       ...x,
@@ -348,7 +350,10 @@ export function Chat({
 function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: { title: string; text: string; due?: number }) => void; onCancel: () => void }) {
   const reduce = useReducedMotion();
   // What GSP can ask for comes from Admin's request categories (GSP · Admin › Document configuration); Other lets the officer type a name (Jovial, 11 Nov: restore the dropdown)
-  const cats = currentRequestDocs().filter((c) => c !== OTHER_CATEGORY);
+  const asked = currentRequestDocs().filter((c) => c !== OTHER_CATEGORY);
+  // then the documents Admin's document rules name (R230, as the other roles' copy; R346: a rule's template goes with the request)
+  const taken = new Set(asked.map((c) => c.toLowerCase()));
+  const cats = [...asked, ...[...new Set(currentDocRules().filter((r) => r.on).map((r) => r.doc))].filter((d) => !taken.has(d.toLowerCase()))];
   const seedCat = init?.title ? (cats.find((c) => c.toLowerCase() === init.title!.trim().toLowerCase()) ?? OTHER_CATEGORY) : '';
   const [cat, setCat] = useState(seedCat);
   const [other, setOther] = useState(seedCat === OTHER_CATEGORY ? (init?.title ?? '') : '');

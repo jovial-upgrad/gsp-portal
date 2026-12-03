@@ -135,18 +135,6 @@
 /* The control draws the focus ring; the input inside it doesn't need a second one */
 .control__input:focus-visible { outline: none; }
 
-.pw-toggle {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--text-3);
-}
-.pw-toggle:hover { color: var(--text); background: var(--surface-2); }
-
 /* Switch: label on the left, switch on the right edge of the column */
 .switch { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); }
 .switch__label { font-size: var(--t-body); color: var(--text-2); cursor: pointer; }

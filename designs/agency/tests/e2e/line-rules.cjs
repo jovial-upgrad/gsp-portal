@@ -137,7 +137,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       if (!(await p.inputValue('#cpay-got'))) await p.fill('#cpay-got', owed);
       if (SHOT) await p.screenshot({ path: `${SHOT}-payment-gst-${width}.png` });
       await p.getByRole('dialog').last().getByRole('button', { name: 'Record payment' }).last().click(); await wait(500);
-      ok(!/More than the/.test(await p.getByRole('dialog').last().innerText()), `${width}px B4: the total including GST is accepted`);
+      // one pop-up at a time (R343): the confirmation hides the payment pop-up under it, so read that one's text directly
+      ok(!/More than the/.test(await p.locator('.sheet').last().textContent()) && (await p.getByRole('alertdialog').count()) === 1, `${width}px B4: the total including GST is accepted`);
       await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click(); await wait(1200);
       ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B4, S1: the window stays open and shows ${gid} Paid`);
       ok(/recorded into/.test(await p.locator('body').innerText()), `${width}px S1: a toast confirms it`);

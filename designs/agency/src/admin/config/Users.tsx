@@ -34,7 +34,7 @@ const FIELD: [keyof User, string][] = [
 /**
  * Create Roles (Nesil, 30 Oct): GSP's people and their roles. Create a role with someone's name, email, phone with
  * the country code, role (6 Nov: every role in the prototype, from RP Admin to GSP · View Only, but RP Admin's backup
- * copy), title and sales region; Send login link emails them a link to set their password. The list filters by
+ * copy), title and sales region; Send login link emails them a link to sign in (with their email and a code; no passwords, R340). The list filters by
  * a search, role, sales region and login, exports as CSV, and each role can be edited or deleted. 3 Nov (Nesil): 20 a
  * page, and each row's three dots hold Edit, Resend Login Mail, Deactivate User (Reactivate User once deactivated) and
  * Delete User, each asked first. 6 Nov (Nesil): the sales region filter picks several.
@@ -264,9 +264,9 @@ const ASK_TITLE: Record<Ask['kind'], (u: User) => string> = {
 };
 const ASK_CTA: Record<Ask['kind'], string> = { edit: 'Save Changes', mail: 'Send Login Mail', deactivate: 'Deactivate User', reactivate: 'Reactivate User', delete: 'Delete User' };
 const ASK_TEXT: Record<Exclude<Ask['kind'], 'edit'>, (u: User) => string> = {
-  mail: (u) => `It goes to ${u.email}, with a link to ${u.status === 'Active' ? 'reset their password' : 'set their password'}. The link works for 7 days${u.status === 'Link sent' ? '; the one sent before stops working' : ''}.`,
+  mail: (u) => `It goes to ${u.email}, with a link to sign in with their email and a 6-digit code. The link works for 7 days${u.status === 'Link sent' ? '; the one sent before stops working' : ''}.`,
   deactivate: () => 'They can’t sign in until you reactivate them. Their queues, email groups and what they did stay as they are.',
-  reactivate: () => 'They can sign in again with their password, with the same role, queues and email groups.',
+  reactivate: () => 'They can sign in again with their email and a code, with the same role, queues and email groups.',
   delete: () => 'They can no longer sign in, and come off every queue and email group they’re in. What they did stays in the log. This can’t be undone.',
 };
 
@@ -302,7 +302,7 @@ function UserDialog({ open, user, start, users, regions, onClose, onSave }: { op
       center
       className="iform cfg__sheet"
       title={user ? `Edit ${user.name}’s Role` : 'Create Role'}
-      sub={user ? undefined : 'They get a login mail when you send it, to set their password.'}
+      sub={user ? undefined : 'They get a login mail when you send it, to sign in with their email and a code.'}
       footer={
         <div className="asf">
           <div className="asf__acts">

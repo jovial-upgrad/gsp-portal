@@ -683,7 +683,7 @@ Jovial with Ramish Jafery, Nippun Sharma, Saurabh Chaudhary and P Manikandan. Fu
 
 ## Sign in, Become a partner (11 Nov)
 
-- [ ] Mobile number with country code, mandatory, on the first form.
+- [x] Mobile number with country code, mandatory, on the first form. (3 Dec 2026, branch port-every: one of Become a partner's four fields, with the flag and dial code, R341)
 - [x] Commission email: "Same as business email" tick box. (3 Dec 2026, branch demo1)
   - Reconciled with Demo 1 (30 Nov): the commission statements email is now a **picker of the RP's users who may see commissions**, never typed (R316). It starts on the admin who registered, whose email is the business email, so "same as business email" is the default without a tick box.
 - [ ] Rename "Owner's contact details" (team or director contact).
@@ -781,3 +781,41 @@ Deepesh (CPTO) reviewed engineering's build; Jovial asked for the prototype to b
 ## Add an application (Demo 1)
 
 - [x] Documents read "Passport, Transcript added · 1 to add: English test" (was "2 of 3 required ready"); a profile file reads "Passport: file.pdf · Replace" (was "Use another file"). (3 Dec 2026, branch demo1, R330)
+
+# Nesil's work brought across, 3 Dec 2026
+
+Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3h`, 23 Nov to 3 Dec), re-built in our code on branch `port-every`; REGRESSION R340–R346. Applications, Key details and course search come over on other branches.
+
+## Everywhere (3 Dec)
+
+- [x] **Light lines between table columns, equal margins and spacing**, in every role's list tables (wide screens; not dashboard tables, R306). (3 Dec 2026, branch port-every, R342)
+- [x] **One pop-up at a time**: a pop-up opened from another hides it until it closes. (3 Dec 2026, branch port-every, R343)
+- [x] **A confirmation before every Verify or Accept** ("Verify the document?", without the "change it later" line). (3 Dec 2026, branch port-every, R344)
+  - Kept: a verified document can be sent back only until the agreement is signed (R325); Nesil's "Edit a verified one to send back, any time" isn't taken.
+
+## Sign in, Become a partner (3 Dec)
+
+- [x] **Sign in with the email and a code, no passwords, in every role** (Nesil's, final). Forgotten password and first-time set-up are gone; the Prototype panel's Sign in states are Sign in, Code sent and Sign-in paused in every role. (3 Dec 2026, branch port-every, R340)
+- [x] **Become a partner: Business name, Country, Mobile number (flag and dial code), Email**, with Demo 1's help text and one email per account. (3 Dec 2026, branch port-every, R341)
+
+## RP Ops (3 Dec)
+
+- [x] Documents: **Verify asks first**; the agreement's **Accept asks first**. (3 Dec 2026, branch port-every, R344)
+- [x] **Threads** on a recruitment partner and a Master Partner: a tab before Logs, popping out to the right and back; Add thread as a bottom sheet; categories per page; a line in Logs; read only in View Only; the title in Pacifico. (3 Dec 2026, branch port-every, R345)
+  - Chosen in the build, for Jovial to confirm: the categories are Nesil's lists, kept in `src/data/threads.ts` (a seeded setting, not in a component; no Admin screen); @mentions name GSP · Admin's users and notify nobody yet.
+
+## GSP · Institution (3 Dec)
+
+- [x] **Threads** on Institution partners, Universities and Courses, each with its own categories. (3 Dec 2026, branch port-every, R345)
+  - Chosen in the build: an institution partner has no Logs tab yet, so Threads is its last tab and a thread stamps the record (who, when) instead of a Logs line.
+
+## Application page (3 Dec)
+
+- [x] An application's document: **Verify asks first** (GSP · Admissions and every other GSP role's copy). (3 Dec 2026, branch port-every, R344)
+- [x] RP Admin: **a document request with a template** to preview, download, fill in and upload (Sneha's Consent form). The template comes from the document's rule when GSP sends the request (R230). (3 Dec 2026, branch port-every, R346)
+
+## GSP · Admin (3 Dec)
+
+- [x] Document Configuration: **a document rule can carry a template**: a Template column; uploaded in its pop-up (Edit › Upload or Change, and Add Document Rule), then previewed, downloaded, replaced or deleted. (3 Dec 2026, branch port-every, R346)
+  - Chosen in the build, for Jovial to confirm: our page edits in the table, so the template has its own small pop-up rather than Nesil's whole-row Edit pop-up; a tenth sample rule, **Consent form** (Australia, Submitted to university, optional), carries the sample template, so new applications don't ask for it.
+

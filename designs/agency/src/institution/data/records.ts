@@ -1,3 +1,4 @@
+import type { Thread } from '../../data/threads';
 /**
  * What the Institution Team keeps (29 Oct): the institution partners GSP has agreements with, the universities under
  * them and their courses (GSP's catalogue, the one Course search reads, in catalogue.ts), and the recruitment
@@ -175,6 +176,8 @@ export type InstitutionPartner = {
   stamps: Stamps;
   /** Every change, newest first, for the Logs tab (3 Dec, from Nesil's 23 Nov). */
   log?: LogLine[];
+  /** GSP's threads (R345); until one is added, the seeded ones (data/threads.ts). */
+  threads?: Thread[];
 };
 
 /**

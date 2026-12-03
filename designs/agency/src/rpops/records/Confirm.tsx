@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopLayer } from '../../components/popStack';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import '../../components/confirm.css';
@@ -33,6 +34,8 @@ export function Confirm({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const layer = typeof document === 'undefined' ? null : document.getElementById('layer');
+  // one pop-up at a time (Nesil, 3 Dec; R343): it hides the pop-up under it while it's open (and is hidden by one over it)
+  const covered = usePopLayer(open);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +67,7 @@ export function Confirm({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="confirm-wrap" onKeyDown={onKey}>
+        <div className={`confirm-wrap ${covered ? 'is-covered' : ''}`} onKeyDown={onKey}>
           <motion.div className="confirm__scrim" aria-hidden="true" onClick={onCancel} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} />
           <motion.div
             ref={box}

@@ -617,3 +617,11 @@
 /* Closing reasons (2 Dec): the destinations that refund the deposit after a visa refusal */
 /* a way of closing's own line, from END_HINT (Jovial, 3 Dec) */
 .cfg__khint { display: block; margin-bottom: var(--sp-4); color: var(--text); }
+
+/* a document rule's template (Nesil, 23 Nov; R346): the file with Preview and Download, or "Not available"; Upload or Change while editing */
+.cfg__tplcell { min-width: 0; }
+.cfg__tpl { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--t-caption); color: var(--text-2); min-width: 0; }
+.cfg__tpl > svg { flex: none; color: var(--text-3); }
+.cfg__tplname { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg__tpl .dview__btn { width: 28px; height: 28px; }
+.cfg__tplbtn { font-size: var(--t-caption); }

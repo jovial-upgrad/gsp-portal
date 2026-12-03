@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Sign in and forgotten password: what's written on the photo, and what's in
+   Sign in (email and code): what's written on the photo, and what's in
    the glass panel. The scene itself (photo, glass, grid) is shell/auth-scene.css.
    ========================================================================== */
 
@@ -26,10 +26,8 @@
 .auth-form__fields { display: grid; gap: var(--sp-20); }
 .auth-form__help { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .auth-form__help a { color: var(--link); font-weight: var(--fw-medium); }
+.auth-form__note { margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); text-align: center; }
 
-.pw-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-12); }
-.pw-forgot { font-size: var(--t-label); font-weight: var(--fw-medium); }
-.caps { color: var(--you); }
 
 .banner {
   display: flex;
@@ -68,40 +66,12 @@
   background: linear-gradient(90deg, var(--you-dot), var(--gsp-dot), var(--uni-dot)); /* you → GSP → university */
 }
 
-/* Forgot password */
-.fsteps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); }
-.fsteps__bar { height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--text) 12%, transparent); transition: background-color var(--dur-3) var(--ease-out); }
-.fsteps__bar.is-done { background: var(--ok-dot); } /* done steps go green */
-.fsteps__bar.is-now { background: var(--primary); }
-.fstep { display: grid; gap: var(--sp-24); }
-.back-link {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-6);
-  padding: var(--sp-4) 0;
-  border: 0;
-  background: none;
-  color: var(--text-3);
-  font-size: var(--t-label);
-  font-weight: var(--fw-medium);
-}
-.back-link:hover { color: var(--text); }
-
-.pw-pair { display: grid; gap: var(--sp-10); }
-.pw-hint {
-  display: flex;
-  gap: var(--sp-8);
-  align-items: flex-start;
-  font-size: var(--t-caption);
-  line-height: var(--lh-caption);
-  color: var(--text-3);
-  transition: color var(--dur-2) var(--ease-out);
-}
-.pw-hint > svg { flex: none; margin-top: 1px; }
-.pw-hint--ok { color: var(--ok); }
-.pw-hint--error { color: var(--bad); }
-
 /* ---------- Narrow ---------- */
 .auth--narrow .auth__statement { font-size: 1.375rem; line-height: 1.18; max-width: 16em; }
 .auth--narrow .auth-form__title { font-size: 1.625rem; line-height: 2rem; }
+
+/* Signing in with a code (23 Nov): the six boxes share the panel's width, so they fit the narrow sign-in column */
+.ev__panel--signin { min-width: 0; padding: var(--sp-16); }
+.ev__panel--signin .ev__row { display: grid; gap: var(--sp-12); }
+.ev__panel--signin .code { width: 100%; }
+.ev__panel--signin .code__boxes { grid-template-columns: repeat(6, minmax(0, 1fr)); }

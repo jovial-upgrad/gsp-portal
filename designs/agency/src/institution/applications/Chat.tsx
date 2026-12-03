@@ -10,7 +10,7 @@ import { CONFIRM_DOC, courseOf, named, type Application, type Cond, type Msg, ty
 import { DocButtons } from '../../components/DocView';
 import { SelectMenu, type MenuOption } from '../../components/SelectMenu';
 import { GSP_USER } from '../user';
-import { currentDocRules, currentRequestDocs } from '../../admin/data/config';
+import { currentDocRules, currentRequestDocs, docTemplateFor } from '../../admin/data/config';
 import { AssistLabel } from './parts';
 import { CondDialog, condViews } from '../../screens/applications/Conditions';
 import './applications.css';
@@ -134,6 +134,8 @@ export function Chat({
       why: r.text,
       request: { by: g.name, at: now },
       due: r.due,
+      // R346: the document rule's template goes with the request, for the RP to fill in
+      template: docTemplateFor(title),
     }));
     const list = needs.map((n) => named(n.title));
     const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;

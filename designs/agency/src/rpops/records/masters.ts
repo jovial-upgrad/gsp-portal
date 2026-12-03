@@ -1,3 +1,4 @@
+import type { Thread } from '../../data/threads';
 /**
  * Master Partners (Nesil, 4 Nov, in RP Ops): aggregators that bring several RPs under them. GSP pays the Master
  * Partner for its RPs' applications, on its own commission terms. RP Ops onboards one in person, outside the portal.
@@ -14,7 +15,7 @@ export type MpStatus = 'Active' | 'Inactive';
 export const MP_STATUSES: MpStatus[] = ['Active', 'Inactive'];
 /** A document RP Ops keeps for it: no checking, verification or agreement signing. */
 export type MpDoc = { id: string; name: string; file: FileMeta; by: string; at: number };
-/** Jovial, 2 Dec: one type of Master Partner user. Invited until they set a password and sign in; Deactivated can't sign in. */
+/** Jovial, 2 Dec: one type of Master Partner user. Invited until they first sign in; Deactivated can't sign in. */
 export type MpUserStatus = 'Invited' | 'Active' | 'Deactivated';
 export type MpUser = {
   id: string;
@@ -51,6 +52,8 @@ export type MasterPartner = {
   last: Stamp;
   /** Every change after it was added, newest last. */
   log: LogLine[];
+  /** GSP's threads (R345); until one is added, the seeded ones (data/threads.ts). */
+  threads?: Thread[];
 };
 
 /** The sample: the one in the reference, and one in Nepal with an RP under it. */
@@ -111,7 +114,7 @@ export const nextCode = (l: MasterPartner[]) => `MP-${Math.max(1000, ...l.map((m
 export const mpInvite = (m: Pick<MasterPartner, 'name' | 'recruitment'>, u: Pick<MpUser, 'name' | 'email'>, from: string, ownTeam = false) => ({
   to: u.email,
   subject: `Your upGrad GSP login for ${m.name}`,
-  body: `Hi ${u.name.split(' ')[0]},\n\n${from} at ${ownTeam ? m.name : 'upGrad GSP'} has added you to ${m.name}'s Master Partner portal. Set your password with the link below to sign in, see your RPs and follow your commission.\n\nSet your password: (link, valid for 7 days)\n\nYour BDM at GSP is ${m.recruitment}.\n\nupGrad GSP`,
+  body: `Hi ${u.name.split(' ')[0]},\n\n${from} at ${ownTeam ? m.name : 'upGrad GSP'} has added you to ${m.name}'s Master Partner portal. Sign in with the link below (your email, then the code we send you) to see your RPs and follow your commission.\n\nSign in: (link, valid for 7 days)\n\nYour BDM at GSP is ${m.recruitment}.\n\nupGrad GSP`,
 });
 /**
  * Jovial, 2 Dec: an MP user (from its own portal) or GSP (RP Ops, GSP · Admin) can deactivate another MP user, and

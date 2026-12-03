@@ -1,3 +1,5 @@
+import { useRecordThreads } from '../../components/Threads';
+import { sampleThreads } from '../../data/threads';
 import { useEffect, useRef, useState } from 'react';
 import { EditOnly, ViewOnlyProvider, useHides, useViewOnly } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
@@ -26,13 +28,13 @@ import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { courseOf } from '../../data/applications';
 
-type Tab = 'overview' | 'campuses' | 'images' | 'courses' | 'scholarships' | 'territory' | 'submission' | 'commission' | 'logs';
-const TABS: Tab[] = ['overview', 'campuses', 'images', 'courses', 'scholarships', 'territory', 'submission', 'commission', 'logs'];
+type Tab = 'overview' | 'campuses' | 'images' | 'courses' | 'scholarships' | 'territory' | 'submission' | 'commission' | 'threads' | 'logs';
+const TABS: Tab[] = ['overview', 'campuses', 'images', 'courses', 'scholarships', 'territory', 'submission', 'commission', 'threads', 'logs'];
 /** Changes one part of the university; `what` is its line in the Logs tab. */
 export type UniUpd = (fn: (u: UniRec) => UniRec, what?: string) => void;
 const SENT = { 'Own portal': 'applications on its own portal', StudyLink: 'applications through StudyLink', Email: 'applications by email' } as const;
 /** Each part of a university as its Logs tab names it. */
-const PARTS: Record<string, string> = { status: 'Status', partner: 'Institution partner', profile: 'Profile', campuses: 'Campuses', images: 'Images', courses: 'Courses', scholarships: 'Scholarships', territory: 'Territory', forms: 'Forms', submission: 'How applications are sent', logins: 'Portal logins', contacts: 'University contacts' };
+const PARTS: Record<string, string> = { threads: 'Threads', status: 'Status', partner: 'Institution partner', profile: 'Profile', campuses: 'Campuses', images: 'Images', courses: 'Courses', scholarships: 'Scholarships', territory: 'Territory', forms: 'Forms', submission: 'How applications are sent', logins: 'Portal logins', contacts: 'University contacts' };
 /** "Australia · South Australia": the state follows the country (3 Nov). */
 export const whereOf = (u: UniRec) => (u.state ? `${u.country} · ${u.state}` : u.country);
 
@@ -103,6 +105,21 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
     part('courses')((x) => x, what);
   };
 
+  // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, the team's notes, a tab before Logs that pops out beside the record
+  const th = useRecordThreads<Tab>({
+    kind: 'uni',
+    threads: u.threads ?? sampleThreads(u.id),
+    me,
+    what: u.name,
+    tab,
+    setTab,
+    home: 'overview',
+    save: (next, line, added) => {
+      part('threads')((x) => ({ ...x, threads: next }), line);
+      say(added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.');
+    },
+  });
+
   return (
     <div className="ipage irecord">
       <RecordHead
@@ -160,6 +177,8 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
         )}
       </RecordHead>
 
+      {th.wrap(
+      <>
       <RecordTabs
         id="iutab"
         label="University"
@@ -176,6 +195,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
           // 9 Nov (Jovial): the university's commission terms, for the teams that can see the university; 13 Nov: not
           // GSP · Admissions or RP Ops, who see no commission at all
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
+          ...th.tab,
           { key: 'logs', label: 'Logs', n: u.log.length + 1 },
         ]}
       />
@@ -325,7 +345,10 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
         {tab === 'submission' && !noSubmission && <Submission u={u} p={p} part={part} say={say} me={me} />}
         {tab === 'commission' && !noCommission && <UniCommissionTab uni={u} />}
         {tab === 'logs' && <Logs id="iu-logs" lines={u.log} created={u.created} added="Added the university" parts={PARTS} />}
+        {th.inTab}
       </TabPanel>
+      </>,
+      )}
 
       <ConfirmDialog open={pausing} title={`Pause ${u.name}?`} confirm="Pause" onConfirm={() => (setPausing(false), setStatus('Paused', 'Paused'))} onCancel={() => setPausing(false)}>
         <p>Its courses leave Course search until it’s resumed. Applications already made carry on.</p>

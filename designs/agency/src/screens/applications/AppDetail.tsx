@@ -650,6 +650,19 @@ function NeedRow({
           {n.title}
         </p>
         <p className="nrow__why">{n.why}</p>
+        {n.template && (
+          // Nesil, 23 Nov; R346: the document rule's template, to preview, download, fill in and upload
+          <p className="nrow__tpl">
+            <span className="nrow__tplk">Template</span>
+            <span className="nrow__fname">
+              <Icon name="file" size={16} />
+              <span className="nrow__tplname" title={n.template}>
+                {n.template}
+              </span>
+              <DocButtons d={{ name: `${n.title}: template`, file: n.template }} s={s} />
+            </span>
+          </p>
+        )}
         {(n.source || n.due) && (
           <p className="nrow__meta">
             {n.source && (

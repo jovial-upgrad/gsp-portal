@@ -2,6 +2,12 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { BrandLockup } from '../components/BrandLockup';
 import { GlassRim } from '../components/GlassRim';
 import './shell.css';
+import './lined.css';
+
+/** The list tables that get column lines (R342): not the dashboards' (R306), not form tables. */
+const LINED = 'table.itab:not(.itab--form):not(.ins-tab), table.stab, table.atab, table.ttable';
+/** Tables whose columns are sized by their own rules: they get the lines between columns, not the grid (R342). */
+const OWN_WIDTHS = '.clines__tab';
 
 /**
  * The portal frame. Wide screens: a floating glass sidebar beside the page. Phones: a glass top bar and a
@@ -17,6 +23,7 @@ export function AppShell({
   tabbar,
   inert = false,
   brand,
+  lined = true,
   children,
 }: {
   sidebar: ReactNode;
@@ -33,15 +40,39 @@ export function AppShell({
   inert?: boolean;
   /** The words beside the logo, on two lines; "Partner Portal" unless set (each GSP role sets its own: "GSP Admissions", "GSP RP Ops"…). */
   brand?: [string, string];
+  /**
+   * Tables with light lines between their columns (Nesil, 23 Nov; Jovial, 3 Dec, R342: every role): every list table on
+   * the page gets them, with the same space either side of each line, the same margin at both ends, and the space left
+   * over shared equally between the columns. Dashboard tables (`.ins-tab`, R306) and form tables keep their own.
+   */
+  lined?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.inert = inert;
   }, [inert]);
+  // lined tables become grids with one column per header cell, so the leftover width is shared equally
+  useEffect(() => {
+    const main = ref.current?.querySelector('.shell__main');
+    if (!lined || !main) return;
+    const mark = () =>
+      main.querySelectorAll<HTMLTableElement>(LINED).forEach((t) => {
+        const n = [...((t.tHead?.rows[0] ?? t.rows[0])?.cells ?? [])].reduce((sum, c) => sum + (c.colSpan || 1), 0);
+        if (!n) return;
+        if (t.style.getPropertyValue('--ncol') !== String(n)) t.style.setProperty('--ncol', String(n));
+        // a table that sets its own column widths (Finance's commission lines, tuned in QA) keeps them: lines only
+        const cls = t.matches(OWN_WIDTHS) ? 'is-lined-native' : 'is-lined';
+        if (!t.classList.contains(cls)) t.classList.add(cls);
+      });
+    mark();
+    const mo = new MutationObserver(mark);
+    mo.observe(main, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [lined]);
 
   return (
-    <div className="shell" ref={ref}>
+    <div className={`shell ${lined ? 'shell--lined' : ''}`} ref={ref}>
       <a className="skip" href="#main">
         Skip to main content
       </a>

@@ -1,21 +1,18 @@
 import { countryByName } from '../../data/partners';
 import { EMAIL_TAKEN, emailInUse } from '../../data/directory';
-import { checkPassword } from '../signin/model';
 import { ADMIN_ROLE, commissionUsers } from '../../data/team';
 import type { DocFile, DocSlot } from './docs';
 
 /**
- * Fields copied from the PM prototype's "New agency signing up" form, plus a password. Registering takes the
- * first few (name, business, country, email, password); the rest are asked in the portal, before the documents.
+ * Fields copied from the PM prototype's "New agency signing up" form. Registering takes four (Nesil, 20 Nov; Jovial,
+ * 3 Dec, R341): the business name, its country, a mobile number and the email; no password (sign-in is the email and a
+ * code, R340). Your name and the rest are asked in the portal, before the documents.
  */
 export type SignupForm = {
   first: string;
   last: string;
   biz: string;
   country: string;
-  /** Only while registering: never saved in the draft, cleared once the account exists. */
-  pw: string;
-  pw2: string;
   state: string;
   city: string;
   email: string;
@@ -94,8 +91,6 @@ export const EMPTY_FORM: SignupForm = {
   last: '',
   biz: '',
   country: 'India',
-  pw: '',
-  pw2: '',
   state: '',
   city: '',
   email: '',
@@ -136,20 +131,19 @@ export const SAMPLE: SignupForm = {
   phone: '98450 12345',
   src: 'Event or fair',
 };
-const PW = 'Bright2026';
 
 /** Named states the prototype can jump to (each has a #token link). The portal's own come from the portal. */
 export const PRESETS: Record<string, { label: string; make: () => SignupState }> = {
   signup: { label: 'Empty form', make: initialState },
   'signup-filled': {
     label: 'Filled in',
-    make: () => ({ ...initialState(), form: { ...SAMPLE_REGISTER, pw: PW, pw2: PW } }),
+    make: () => ({ ...initialState(), form: { ...SAMPLE_REGISTER, phone: '98450 12345' } }),
   },
   'signup-errors': {
     label: 'Sent with errors',
     make: () => ({
       ...initialState(),
-      form: { ...EMPTY_FORM, first: 'Asha', biz: 'BrightPath Overseas', email: 'asha@brightpath', pw: 'bright', pw2: 'bright' },
+      form: { ...EMPTY_FORM, biz: 'BrightPath Overseas', email: 'asha@brightpath' },
       submitted: true,
     }),
   },
@@ -157,7 +151,7 @@ export const PRESETS: Record<string, { label: string; make: () => SignupState }>
     label: 'Email already on GSP',
     make: () => ({
       ...initialState(),
-      form: { ...EMPTY_FORM, first: 'Ananya', last: 'Rao', email: 'ananya@horizonoverseas.in' },
+      form: { ...EMPTY_FORM, email: 'ananya@horizonoverseas.in' },
       touched: { email: true },
     }),
   },
@@ -165,7 +159,7 @@ export const PRESETS: Record<string, { label: string; make: () => SignupState }>
     label: 'Code sent to email',
     make: () => ({
       ...initialState(),
-      form: { ...SAMPLE_REGISTER, pw: PW, pw2: PW },
+      form: { ...SAMPLE_REGISTER, phone: '98450 12345' },
       stage: 'code',
       email: { status: 'sent', code: '', codeError: null, sentTo: SAMPLE_REGISTER.email, resendAt: Date.now() + 30_000 },
     }),
@@ -174,7 +168,7 @@ export const PRESETS: Record<string, { label: string; make: () => SignupState }>
     label: 'Code doesn’t match',
     make: () => ({
       ...initialState(),
-      form: { ...SAMPLE_REGISTER, pw: PW, pw2: PW },
+      form: { ...SAMPLE_REGISTER, phone: '98450 12345' },
       stage: 'code',
       email: {
         status: 'sent',
@@ -191,7 +185,7 @@ export const PRESETS: Record<string, { label: string; make: () => SignupState }>
 export function accountCreated(form: SignupForm = SAMPLE_REGISTER): SignupState {
   return {
     ...initialState(),
-    form: { ...form, pw: '', pw2: '' },
+    form: { ...form },
     stage: 'details',
     email: { status: 'verified', code: '', codeError: null, sentTo: form.email, resendAt: 0 },
   };
@@ -203,27 +197,20 @@ const digits = (v: string) => v.replace(/\D/g, '').length;
 
 export type Errors = Partial<Record<keyof SignupForm | 'code', string>>;
 
-/** Registering: plain-language messages that say what to do. */
+/** Registering (Nesil, 20 Nov; R341): business name, country, mobile number and email; plain-language messages that say what to do. */
 export function validateRegister(s: SignupState): Errors {
   const f = s.form;
   const e: Errors = {};
-  if (!f.first.trim()) e.first = 'Enter your first name.';
-  if (!f.last.trim()) e.last = 'Enter your last name.';
-  if (!f.phone.trim()) e.phone = 'Enter a mobile number.';
-  else if (digits(f.phone) < 7 || digits(f.phone) > 13) e.phone = 'Enter a mobile number with 7 to 13 digits.';
   if (!f.biz.trim()) e.biz = 'Enter your business name as it appears on your registration certificate.';
   if (!countryByName(f.country)) e.country = 'Choose your country from the list.';
+  if (!f.phone.trim()) e.phone = 'Enter a mobile number.';
+  else if (digits(f.phone) < 7 || digits(f.phone) > 13) e.phone = 'Enter a mobile number with 7 to 13 digits.';
   if (!f.email.trim()) e.email = 'Enter your business email.';
   else if (!isEmail(f.email)) e.email = 'Enter a full email address, like you@youragency.com.';
+  // Demo 1 (R313): one email, one account, across every RP's users and GSP's
   else if (emailInUse(f.email)) e.email = EMAIL_TAKEN;
-  const pw = checkPassword(f.pw, f.email);
-  if (!f.pw) e.pw = 'Choose a password.';
-  else if (!pw.meetsHint) e.pw = PASSWORD_RULE;
-  else if (pw.usesName) e.pw = 'Don’t use your email name in your password.';
-  if (!e.pw && f.pw2 !== f.pw) e.pw2 = f.pw2 ? 'The two passwords don’t match yet.' : 'Type your password again.';
   return e;
 }
-export const PASSWORD_RULE = 'Use at least 8 characters, with upper and lowercase letters and a number.';
 
 /** In the portal: the business details, all of them as before registration was split. */
 export function validateDetails(s: SignupState): Errors {
@@ -256,7 +243,7 @@ export const registrantTeam = (f: Pick<SignupForm, 'first' | 'last' | 'email'>) 
 export const commissionEmailOf = (f: Pick<SignupForm, 'first' | 'last' | 'email' | 'cemail'>) => f.cemail.trim() || f.email.trim();
 
 /** Field order for the error count and focus. */
-export const REGISTER_ORDER: (keyof SignupForm)[] = ['first', 'last', 'phone', 'biz', 'country', 'email', 'pw', 'pw2'];
+export const REGISTER_ORDER: (keyof SignupForm)[] = ['biz', 'country', 'phone', 'email'];
 export const DETAILS_ORDER: (keyof SignupForm)[] = [
   'first', 'last', 'biz', 'country', 'state', 'city', 'phone',
   'ownerName', 'ownerEmail', 'ownerPhone', 'cemail',
@@ -266,7 +253,7 @@ export const FIELD_LABEL: Record<string, string> = {
   first: 'First name', last: 'Last name', biz: 'Registered business name', country: 'Country',
   state: 'State or province', city: 'City', email: 'Business email', phone: 'Mobile number',
   ownerName: 'Owner’s name', ownerEmail: 'Owner’s email', ownerPhone: 'Owner’s mobile', cemail: 'Commissions email',
-  src: 'How you found us', pw: 'Password', pw2: 'Password, again',
+  src: 'How you found us',
 };
 
 /** WhatsApp is the update channel in these markets (brief); elsewhere it's email. */
@@ -290,15 +277,14 @@ export function loadDraft(): SignupState | null {
     // an agreement upload or send in flight goes back a step too
     const ag = s.agreement;
     const agreement = ag && { ...ag, uploading: false, ...(ag.uploading ? { draft: undefined } : {}), status: ag.status === 'sending' ? (ag.reason ? ('sent-back' as const) : ('to-sign' as const)) : ag.status };
-    return { ...initialState(), ...s, form: { ...EMPTY_FORM, ...s.form, pw: '', pw2: '' }, stage, detailsDone, docs, agreement };
+    return { ...initialState(), ...s, form: { ...EMPTY_FORM, ...s.form }, stage, detailsDone, docs, agreement };
   } catch {
     return null;
   }
 }
-/** Drafts never keep a password. */
 export function saveDraft(s: SignupState) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...s, form: { ...s.form, pw: '', pw2: '' } }));
+    localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     /* storage unavailable: the form still works, it just isn't kept */
   }

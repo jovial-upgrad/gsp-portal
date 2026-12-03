@@ -33,7 +33,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     await p.locator('main tr.srow').first().waitFor();
     const rows = await p.locator('main tr.srow').allInnerTexts();
     ok(rows.length === n && rows.every((r) => counsellors.some((c) => r.includes(c))), R(`Students: ${n} (${role === 'rp-branch' ? 'the Mumbai branch' : 'their own'}), each with ${counsellors.join(' or ')} as counsellor, got ${rows.length}`));
-    await p.locator('main tr.srow').first().click(); await wait(800);
+    await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
     ok((await p.getByRole('button', { name: /^(Edit|Save)/ }).count()) >= 1, R('Student record: E'));
     await nav('Applications').click(); await wait(800);
     ok((await p.getByRole('button', { name: /Add application/ }).count()) >= 1, R('Applications: E'));
