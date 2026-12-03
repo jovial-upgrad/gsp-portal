@@ -26,8 +26,11 @@
 }
 
 /* Key details' Intake row: Defer beside it, once the application is with the university */
-.defer-row { display: inline-flex; align-items: baseline; gap: var(--sp-10); flex-wrap: wrap; }
+.defer-row { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: var(--sp-10); flex-wrap: wrap; }
 .defer-row__go { padding: 0; min-height: 0; font-size: var(--t-caption); }
+.defer-row__go:disabled { color: var(--text-3); cursor: not-allowed; text-decoration: none; }
+/* Jovial, 3 Dec: why Defer is disabled, under the intake */
+.defer-row__note { flex-basis: 100%; text-align: right; color: var(--text-3); font-size: var(--t-caption); line-height: 1.4; }
 
 /* a deferred application's chat: where the conversation goes on (S17) */
 .defer-foot { display: flex; align-items: center; gap: var(--sp-10, 10px); padding: var(--sp-12, 12px) var(--sp-14, 14px); border-radius: 12px; background: var(--surface-2); color: var(--text-2); }

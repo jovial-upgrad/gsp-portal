@@ -15,7 +15,8 @@ export const RPS: Rp[] = [
   { name: 'Manila Study Link', city: 'Manila', country: 'Philippines' },
   { name: 'Saigon Bridge Education', city: 'Ho Chi Minh City', country: 'Vietnam' },
 ];
-export const HOME_RP = 'Horizon Overseas';
+import { HOME_RP } from '../institution/rps';
+export { HOME_RP };
 /** A student's recruitment partner: the one GSP picked, or the prototype's agency for the samples. */
 export const rpOf = (s: Student) => s.rp ?? HOME_RP;
 export const rpLabel = (r: Rp) => `${r.name} · ${r.city}`;

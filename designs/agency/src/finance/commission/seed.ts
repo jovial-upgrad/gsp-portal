@@ -38,6 +38,8 @@ export const sampleSettings = (): Settings => ({
   studentTypeCountries: ['Australia'],
   forecastFrom: 'acceptrec',
   lapseDays: 60,
+  // Jovial, 3 Dec: To review is Ready to invoice lines, plus Expected lines due within these days
+  reviewDueDays: 30,
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
   // Jovial, 2 Dec: pathway courses are these levels; the invoice window is flagged 30 days before it closes
@@ -410,7 +412,9 @@ export const sampleTerms = (): UniTerms[] => [
   uniTerms('leeds', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03', { fixed: { 'Bachelor’s degree': 2000 } }),
   uniTerms('birmingham', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03'),
   // Jovial, 2 Dec (A5, A6): no Fees up to; the cap on commission per student does it (15% of 30,000)
-  uniTerms('windsor', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-11-12', { payUnit: 'Each fee payment', charge: { unit: 'Whole course', n: null }, cap: 4500 }),
+  // Jovial, 3 Dec: Windsor takes invoices for 4 months after a study period ends (R105), so the demo shows lines whose
+  // window closes soon (T105, the line's flag) and one whose window has passed unclaimed (T106)
+  uniTerms('windsor', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-11-12', { payUnit: 'Each fee payment', charge: { unit: 'Whole course', n: null }, cap: 4500, claimMonths: 4 }),
   uniTerms('algoma', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2025-02-25'),
   uniTerms('fanshawe', [null, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-10-17'),
   uniTerms('tru', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2025-06-12'),

@@ -687,6 +687,8 @@
   .cstack tbody tr:last-child { border-bottom: 0; }
   .cstack td { display: block; grid-column: 1 / -1; width: auto; min-width: 0; padding: 0 !important; border: 0 !important; white-space: normal; text-align: left !important; overflow-wrap: anywhere; }
   .cstack td.cstack__half { grid-column: auto; }
+  /* the ID cell's table width (1%) would shrink it to a sliver in the grid: on a phone it takes its half */
+  .itab.ctab.cstack td.ctab__id { width: auto; }
   .cstack td:first-child { padding-right: var(--sp-40) !important; }
   .cstack td .iw-sub, .cstack td .iw-strong { white-space: normal; }
   .cstack td[data-k]::before { content: attr(data-k); display: block; margin-bottom: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); }

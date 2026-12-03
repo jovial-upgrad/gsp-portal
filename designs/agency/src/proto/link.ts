@@ -10,6 +10,8 @@ import type { Student } from '../data/students';
  */
 export type LinkMode = 'off' | 'one' | 'all';
 export type Link = { mode: LinkMode; app: string };
+/** Jovial, 3 Dec: connected by default (All), so a change in one role shows in the others; Off and One are picked. */
+export const DEFAULT_MODE: LinkMode = 'all';
 
 type Item = { key: string; v: unknown; at: number };
 type Msg = ({ kind: 'gsp-link'; from: string; type: 'mode'; link: Link } | { kind: 'gsp-link'; from: string; type: 'data'; items: Item[] } | { kind: 'gsp-link'; from: string; type: 'hello' }) & { ver?: string };
@@ -27,9 +29,9 @@ function readLink(): Link {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null') as Link | null;
     if (v && (v.mode === 'one' || v.mode === 'all' || v.mode === 'off')) return { mode: v.mode, app: v.app || '' };
   } catch {
-    /* storage unavailable: not connected */
+    /* storage unavailable: the default */
   }
-  return { mode: 'off', app: '' };
+  return { mode: DEFAULT_MODE, app: '' };
 }
 
 let link: Link = readLink();

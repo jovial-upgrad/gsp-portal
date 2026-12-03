@@ -41,7 +41,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await card.click(); await wait(300);
     const lead = await p.locator('main .stu__lead').first().innerText();
     const acct = await p.evaluate(() => document.body.innerText);
-    ok(!/Horizon Overseas/.test(lead) && /GSP test agency/.test(lead) && /GSP test agency/.test(acct), `${width}px S15: the page names the signed-in agency (${lead.slice(0, 50)}…)`);
+    ok(/Horizon Overseas/.test(lead) && /Horizon Overseas/.test(acct) && !/GSP test agency/.test(lead + acct), `${width}px Jovial 3 Dec: one agency name, Horizon Overseas, on Earnings and the account (${lead.slice(0, 50)}…)`);
     const all = await p.locator('main table tbody tr').allInnerTexts();
     const today = new Date(new Date().toDateString()).getTime();
     const past = all.filter((r) => { const m = r.match(/About (\d{1,2} \w{3} \d{4})/); return m && new Date(m[1]).getTime() < today; });
@@ -49,12 +49,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const waiting = all.filter((r) => /When .+ pays GSP/.test(r));
     ok(waiting.every((r) => /Was expected about/.test(r)), `${width}px S15: an estimate past its date says it waits for the university to pay GSP (${waiting.length})`);
     const est = all.filter((r) => /\bEstimate\b/.test(r.split('\t').slice(-2).join(' ')));
-    ok(est.every((r) => /Estimate, can change until GSP is paid/.test(r) && !/this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is (${est.length})`);
+    ok(est.every((r) => /Estimate, can change until GSP is paid/.test(r) !== /this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is: it can change, or (GSP paid) it stands (${est.length})`);
     // QA r3b (N1): one story from each line's status. A line whose amount stands isn't an Estimate; a line to invoice
     // says so; a past date never reads as one to wait for
     const stands = all.filter((r) => /this amount stands/.test(r));
-    ok(stands.length > 0 && stands.every((r) => /To invoice soon/.test(r)), `${width}px N1: a line GSP has been paid for reads To invoice soon, not Estimate (${stands.length})`);
-    const toInv = all.filter((r) => /\bTo invoice\b(?! soon)/.test(r));
+    ok(stands.length > 0 && stands.every((r) => /\bEstimate\b/.test(r) && !/To invoice soon/.test(r)), `${width}px Jovial 3 Dec: a line GSP has been paid for stays an Estimate, its amount stands (${stands.length})`);
+    const toInv = all.filter((r) => /\bTo invoice\b/.test(r));
     ok(toInv.length > 0 && toInv.every((r) => /Send your invoice/.test(r) && !/pays GSP/.test(r)), `${width}px N1: a line to invoice says Send your invoice (${toInv.length})`);
     const monthIx = (m) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m.slice(0, 3));
     const dayOf = (t) => { const m = t.match(/(\d{1,2}) (\w{3,4}) (\d{4})/); return m ? new Date(Number(m[3]), monthIx(m[2]), Number(m[1])).getTime() : null; };
@@ -62,7 +62,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!pastPlain.length, `${width}px N1: no unpaid line shows a past date as when it’s due (${pastPlain.slice(0, 2).join(' | ')})`);
     const cardTexts = await p.locator('.cearn__card').allInnerTexts();
     const ids = Object.fromEntries(all.map((r) => [r.split(/\s/)[0], r]));
-    const lyingCards = cardTexts.filter((c) => /pays GSP/.test(c) && all.some((r) => r.includes(c.split('\n')[0]) && /\bTo invoice\b(?! soon)/.test(r)) && !/send your invoice/.test(c));
+    const lyingCards = cardTexts.filter((c) => /pays GSP/.test(c) && all.some((r) => r.includes(c.split('\n')[0]) && /\bTo invoice\b/.test(r)) && !/send your invoice/.test(c));
     ok(!lyingCards.length && cardTexts.some((c) => /send your invoice now/.test(c)), `${width}px N1: a student with a line to invoice is told to send the invoice, not to wait for the university (${lyingCards.length})`);
     ok(!cardTexts.some((c) => /— of/.test(c)), `${width}px P3: a student with nothing paid yet says so, not "— of"`);
     ok(!(await p.locator('main').innerText()).includes('Horizon-Overseas'), `${width}px N1: no file named after another agency`);

@@ -214,6 +214,7 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
           {t.forecast && <span className="lw-tag">Estimate</span>}
           {t.promo && <span className="lw-tag">{t.promo}</span>}
           {t.claimSoon && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ends ${dayText(t.claimEnds)}`}</span>}
+          {t.side === 'uni' && t.claimLapsed && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ended ${dayText(t.claimEnds)}`}</span>}
         </div>
       </div>
       {here >= 0 ? (

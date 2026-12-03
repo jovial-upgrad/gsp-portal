@@ -285,7 +285,7 @@ export function LineList({ txs, empty = 'No lines.' }: { txs: Tx[]; empty?: stri
             </span>
             <span className="iw-sub">
               {t.side === 'uni' ? t.uniName : t.rpName} · {t.student} · {t.app}
-              {t.claimEnds ? ` · invoice by ${dayText(t.claimEnds)}` : ''}
+              {t.claimEnds ? (t.claimLapsed ? ` · invoice window ended ${dayText(t.claimEnds)}` : ` · invoice by ${dayText(t.claimEnds)}`) : ''}
             </span>
           </span>
           <span className="wpl__amt num">{money(t.amount, t.currency)}</span>

@@ -13,7 +13,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText } from './parts';
 import { setOff, sumBy, totalsText, type Tx } from './engine';
-import { blankView, csvRows, filterLines, isSettled, kindOf, periodOf, settledText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
+import { blankView, csvRows, filterLines, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -138,8 +138,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // QA round 3 (S3): To review is an application past the visa stage (Settings' fee gate) not verified yet; a line
   // entered as a commission record only is enrolled, so it's reviewable
   const appStatus = useMemo(() => new Map(apps.map((a) => [a.id, a.status])), [apps]);
-  // QA r3b (S3): a line still To review is also not settled: Paid, Credited and Not payable lines have nothing left to check
-  const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
+  // QA r3b (S3): a line still To review is also not settled. Jovial, 3 Dec: and it's Ready to invoice, or Expected and
+  // due within Settings' days (reviewDueDays), so the list is what Finance should check now
+  const reviewDays = s.settings.reviewDueDays ?? 30;
+  const today = todayIso();
+  const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t, today, reviewDays) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
   const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf, reviewOf), [res, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf, reviewOf).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
@@ -429,10 +432,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
             {shown.some(canTick) ? ` · ${totalsText(sumBy(shown.filter(canTick)))}` : shown.length ? ` · ${statusCounts(shown)} · nothing owed on ${shown.length === 1 ? 'it' : 'them'}` : ''}
           </p>
-          {/* QA r3b (S3): what To review means, said where it's picked */}
+          {/* QA r3b (S3): what To review means, said where it's picked; Jovial, 3 Dec: from Commission settings */}
           {!onlyApp && v.review?.[0] === REVIEW_STATES[0] && (
             <p className="stools__hint" id="clines-review-hint">
-              To review: lines past the visa stage whose application Finance hasn’t verified yet. Lines already {settledText(side)} are left out: there’s nothing left to check on them.
+              To review: {reviewText(side, reviewDays)} (Commission settings), past the visa stage, whose application Finance hasn’t verified yet.
             </p>
           )}
         </div>

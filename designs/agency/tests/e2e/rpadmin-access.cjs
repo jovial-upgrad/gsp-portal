@@ -24,7 +24,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     await nav('Find courses').click(); await wait(800);
     await (p.fill('#fc-q', 'mba uk').then(() => p.press('#fc-q', 'Enter')).catch(() => {})); await wait(1200);
     ok((await p.locator('main').getByRole('button', { name: /^Apply/ }).count()) > 0, R('Find courses: E'));
-    ok(/You earn\s*≈ [A-Z]{3} [\d,]+ \([\d.]+% of the (net|gross) fee\)/.test(await p.locator('main').innerText()), R('Find courses › Commissions: V (shown: about how much, and the % of the fee, R104)'));
+    { const m = await p.locator('main').innerText(); ok(/You earn\s*≈ [A-Z]{3} [\d,]+ on this course/.test(m) && !/% of the (net|gross) fee/.test(m), R('Find courses › Commissions: V (shown: about how much, never a % of the fee: Jovial, 3 Dec)')); }
     await nav('Students').click(); await wait(800);
     ok((await p.getByRole('button', { name: 'Add student' }).count()) >= 1, R('Students list: E'));
     await nav('Applications').click(); await wait(800);

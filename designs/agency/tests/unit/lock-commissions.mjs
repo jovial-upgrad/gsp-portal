@@ -69,7 +69,7 @@ try {
     ok('R112 before a request: both of year 1’s study periods can show', shownEarly.some((t) => (t.period ?? 1) > 1) || !rpl.some((t) => (t.year ?? 1) === 1 && (t.period ?? 1) > 1));
     ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
     ok('R112 Ready to request is hidden from the RP but its first year’s estimates', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.year ?? 1) === 1)));
-    ok('R112 (QA r3b N1: Ready to request reads To invoice soon) the RP reads Expected as Estimate, Ready to request as To invoice soon, Invoice requested as To invoice', model.rpLabel('Expected') === 'Estimate' && model.rpLabel('Ready to request') === 'To invoice soon' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
+    ok('R112 (Jovial, 3 Dec: R214 reverted) the RP reads Expected and Ready to request as Estimate, Invoice requested as To invoice', model.rpLabel('Expected') === 'Estimate' && model.rpLabel('Ready to request') === 'Estimate' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
     ok('R112 nothing asks for an invoice by itself', !s0.requests.some((r) => r.by === 'System'));
     // Finance asks: the line becomes Invoice requested and the RP sees it
     const ready = rpl.find((t) => t.status === 'Ready to request' && t.rpKind !== false && (t.type !== 'Course commission' || (t.period ?? 1) > 1));
@@ -127,7 +127,9 @@ try {
     const sU = { ...s0, terms: s0.terms.map((t) => (t.uni === u.uni ? { ...t, claimMonths: 1 } : t)) };
     const lapsedU = run(sU).txs.filter((t) => t.side === 'uni' && t.uni === u.uni && t.claimLapsed);
     ok('R105 a university’s own window flags GSP’s uninvoiced lines', lapsedU.length > 0 && lapsedU.every((t) => !t.invoice));
-    ok('R105 no university window, no flag', r0.txs.filter((t) => t.side === 'uni').every((t) => !t.claimLapsed));
+    // Jovial, 3 Dec: one sample university (Windsor) has a window; every other has none
+    const windowed = new Set(s0.terms.filter((t) => t.claimMonths).map((t) => t.uni));
+    ok('R105 no university window, no flag', r0.txs.filter((t) => t.side === 'uni' && !windowed.has(t.uni)).every((t) => !t.claimLapsed && !t.claimEnds) && [...windowed].join() === 'windsor', [...windowed].join());
   }
 
   // R106: clawbacks. The RP gives back its share of what the university took back, set against its next payment

@@ -7,13 +7,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-  // The sample catalogue's intakes have fixed deadlines (UK Jan 2027: apply by 30 Nov 2026): close courses need an open
-  // intake, so the suite runs on a date the sample was written for. Only Date moves back (the samples are relative to it).
-  await ctx.addInitScript((at) => {
-    const off = at - Date.now(), N = Date;
-    class D extends N { constructor(...a) { if (a.length) super(...a); else super(N.now() + off); } static now() { return N.now() + off; } }
-    window.Date = D;
-  }, Date.parse('2026-11-20T10:00:00'));
+  // Jovial, 3 Dec: the sample intakes' deadlines move with today (data/courses.ts), so the suite runs on the real date
   const p = await ctx.newPage(); p.setDefaultTimeout(90000);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   const txt = async (sel) => ((await p.textContent(sel, { timeout: 2000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim();

@@ -107,6 +107,7 @@ No changes from the 27 Oct review.
 
 ## Course page
 
+- [x] Jovial, 3 Dec: **You earn** (RP Admin) and Base commission read an amount only, "≈ GBP 1,670 on this course", never a % of the fee (the RP could work out GSP's rate); the same in Find courses' results and Compare. The sample intakes' deadlines move with today, so open intakes never show closed. (3 Dec, commit “Jovial’s answers, 3 Dec: commissions and samples”)
 - [x] **Remove "Show only this university in results".** (Decision) (27 Oct, with the redesign below)
 - [x] Rename **You earn** to **Base commission**, as on the results. (27 Oct)
 - [ ] …with the eye-icon tooltip, as on the results (waits for the incentives question there).
@@ -224,6 +225,7 @@ No changes from the 27 Oct review.
 
 ## Application page
 
+- [x] Jovial, 3 Dec: **Defer with no later intake** stays disabled (Key details' Intake row, More, Change status › Deferred), saying "No intake after Feb 2027 yet. The Institution Team adds it first." Key details' Base commission reads an amount only ("≈ GBP 1,670 on this course"). (3 Dec, commit “Jovial’s answers, 3 Dec: commissions and samples”)
 - [x] Nesil, 6 Nov, in every role: **primary and secondary applications.** A student with several applications has one **Primary** and the rest **Secondary**; with one, it's Primary (until GSP marks one, the first added). The tag shows in the applications list (under the student's name) and on the application page; **GSP · Admin and GSP · Admissions** can **Mark as Primary** (asked first; the application's Activity says who), and RP Admin sees the tag, the change reaching it while the roles are connected. (6 Nov, commit “GSP · Admissions and GSP · Admin: a student's primary application, tagged in every role”)
   - Open question: should the student record's Applications list, and the Students list, show the tag too? And when the primary application closes (withdrawn, refused), should another become primary on its own?
 
@@ -554,6 +556,8 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 
 - [x] Finance working session, 1 Dec: Review tab; Course, Transaction date, Calculation ID, GST and Total incl. GST columns; Promotion tag and filter; Export CSV fixed; every line opens as a record; Record payment early and with invoice numbers, no Airwallex; paid less → full credit note and new invoice; Credit note on its own; Change status; Override message; To do overview; commission tasks in My work linked to their records; cases for a new university; fee gate; agreements without additional commission or bonus. R204–R207. (1 Dec, merges of commission-review, line-record, short-payment, commission-work, cases-feegate, lines-columns, agreement-no-bonus, no-airwallex-banks)
 - [ ] Open from 1 Dec: the 14 questions for the business in the demo walkthrough doc (claim window, what RPs see, one word "Commission" for RPs, reminders, who changes status, Review required, agreement bonuses moved to notices, small short payments, RP share on short payment, recoveries, second approver, GST on RP bills, exchange rates, calculation ID to RPs).
+  - Jovial, 3 Dec, answered two of them: **claim window** (T106 Claim window passed: adjust in Xero, mark Not payable; Windsor's sample terms have a 4-month window so T105 and T106 show) and **what RPs see** (an amount, never a % of the fee). R215–R224.
+- [x] Jovial, 3 Dec (his answers): the RP sees **an amount only** ("≈ GBP 1,670 on this course"); a line GSP has been paid for stays **Estimate** on Earnings (R214's "To invoice soon" reverted); **one agency name**, Horizon Overseas, in the RP portal; **To review** is Ready to invoice lines plus Expected lines due within Commission settings' 30 days; **Not enrolled after 60 days** counts from the course start, or the end of the intake's month; Windsor's terms get a claim window; new rule **T106 Claim window passed**; sample deadlines move with today; Defer stays disabled with no later intake; Connect is All by default. (3 Dec, commit “Jovial’s answers, 3 Dec: commissions and samples”)
 
 - [x] Jovial, 2 Dec: **Master partner terms** (Setup tab; models All through the MP and MP on top), MP lines, notices to MPs, and a **Master Partner login** (first user by RP Ops or Admin, more by the MP, deactivate/reactivate; Home, Recruitment partners, Earnings, Users, Profile). R208. (2 Dec, merges of mp-terms, mp-login, mp-users-home)
 

@@ -18,12 +18,12 @@ export type CommRuleKey = keyof typeof COMM_RULES;
 export const commRuleOf = (code: string) => (Object.keys(COMM_RULES) as CommRuleKey[]).find((k) => COMM_RULES[k] === code);
 
 /** 1 Dec: the line statuses each rule's task opens Commission lines on (none: To do's worklists, for exceptions and RP invoices to check). */
-export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER], rpfix: null, window: null };
+export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER], rpfix: null, window: null, lapsed: null };
 /**
  * Jovial with the commissions team, 2 Dec: the rules whose task is worked in My work itself (its panel lists what to do,
  * with the actions), rather than by opening Commission lines filtered.
  */
-export const IN_PANEL: readonly CommRuleKey[] = ['fix', 'check', 'recover', 'rpfix', 'window'];
+export const IN_PANEL: readonly CommRuleKey[] = ['fix', 'check', 'recover', 'rpfix', 'window', 'lapsed'];
 /** The setup problems T88 makes a task of, by university ('No terms' is T81; 'RP terms not in force' is T103). */
 export const UNI_SETUP = EXCEPTIONS.filter((x) => x.fix !== 'rps' && x.type !== 'No terms').map((x) => x.type);
 
@@ -111,12 +111,22 @@ export function commHits(code: string, comm: CommState, apps: Application[], stu
       // Jovial, 2 Dec: a line not invoiced yet whose invoice window (R105) closes within the rule's days
       // the engine's flag (claimSoon), worked out with this rule's days (ctxOf reads them), so the line window's
       // "Invoice window ends" tag and this task always agree
+      // Jovial, 3 Dec: the task starts when the line comes inside the rule's days (the window's end less them), not on
+      // the day the window closes, so it shows while there's still time to invoice
       return byIp(
         uni.filter((t) => !!t.claimSoon && [...ACTION_FROM.raise, 'Expected'].includes(t.status)),
-        (t) => t.claimEnds ?? '',
+        (t) => (t.claimEnds ? new Date(Date.parse(t.claimEnds) - (_param ?? ctxOf(today).claimWarnDays ?? 0) * 864e5).toISOString().slice(0, 10) : ''),
         k,
       );
     }
+    case 'lapsed':
+      // Jovial, 3 Dec: a university line past its invoice window (R105) and still not invoiced: the engine's flag
+      // (claimLapsed), the same one the line shows, so the task and the line always agree
+      return byIp(
+        uni.filter((t) => !!t.claimLapsed),
+        (t) => t.claimEnds ?? '',
+        k,
+      );
     case 'request':
       return byRp(rp.filter((t) => has(ACTION_FROM.request, t)).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.trigger, id: t.id })), k);
     case 'check': {

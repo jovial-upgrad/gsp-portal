@@ -257,6 +257,24 @@ const MONTHS: Record<Destination, [string, string][]> = {
   USA: [['Jan 2027', '2026-11-20'], ['Aug 2027', '2027-06-01']],
 };
 
+/**
+ * Jovial, 3 Dec: the sample intakes' deadlines move with today, so the demo never shows a closed intake. MONTHS has them
+ * as they stood on the day the sample was written (SAMPLE_WRITTEN); each deadline keeps its distance from today, so on
+ * that day it reads as written and on any later day it's that many days later. Only the seeded deadlines move: an intake
+ * the university closed stays closed (closeThird, below), and intakes added on the portal keep their own dates.
+ */
+const SAMPLE_WRITTEN = '2026-11-20';
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const sinceWritten = () => {
+  const now = new Date();
+  return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.parse(`${SAMPLE_WRITTEN}T00:00:00Z`)) / 86_400_000);
+};
+/** A seeded deadline, as far from today as it was from SAMPLE_WRITTEN. */
+const fromToday = (iso: string, shift: number) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoDay(new Date(y, m - 1, d + shift));
+};
+
 function nameFor(level: Level, subject: string, u: University) {
   const uk = u.country === 'UK' || u.country === 'Ireland';
   const us = u.country === 'USA';
@@ -288,6 +306,7 @@ function build(): Course[] {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
   const out: Course[] = [];
   const seen = new Set<string>();
+  const shift = sinceWritten();
   // most agency business is master's and bachelor's degrees
   const levels: Level[] = ['Master’s degree', 'Master’s degree', 'Master’s degree', 'Master’s degree', 'Master’s degree', 'Bachelor’s degree', 'Bachelor’s degree', 'Bachelor’s degree', 'Postgraduate diploma', 'Postgraduate diploma', 'Diploma', 'Foundation', 'PhD or research'];
   for (const u of UNIVERSITIES) {
@@ -309,7 +328,7 @@ function build(): Course[] {
       const ieltsBase = level === 'Foundation' || level === 'Diploma' ? 5.5 : /Nursing|Physiotherapy|Law/.test(subject) ? 7 : level === 'Bachelor’s degree' ? 6 : 6.5;
       const ielts: [number, number] = [ieltsBase, ieltsBase - 0.5];
       const months = MONTHS[u.country];
-      const intakes = months.slice(0, 1 + Math.floor(rnd() * months.length)).map(([month, deadline], i) => ({ month, deadline, status: (i === 0 ? 'open' : 'likely') as IntakeStatus }));
+      const intakes = months.slice(0, 1 + Math.floor(rnd() * months.length)).map(([month, deadline], i) => ({ month, deadline: fromToday(deadline, shift), status: (i === 0 ? 'open' : 'likely') as IntakeStatus }));
       const schol = rnd() < 0.45 ? pick([10, 15, 20, 25, 30]) : 0;
       const base: Omit<Course, keyof Extras> = {
         id: `${u.id}-${made}`,
@@ -483,16 +502,19 @@ export const COURSES: Course[] = build().map(closeThird);
  * own terms (finance/commission/estimate.ts registers it at start-up). None when the university has no terms yet, or
  * the RP isn't shown course commission.
  */
-type Earn = { amount: number; pctOfFee: number; basis: 'net' | 'gross' };
+type Earn = { amount: number };
 let EARN: ((c: Course) => Earn | null) | null = null;
 export const setEarnOf = (f: (c: Course) => Earn | null) => {
   EARN = f;
 };
 export const earnOf = (c: Course): number | null => EARN?.(c)?.amount ?? null;
-/** "about AUD 3,600 (12% of the net fee)", or none. */
+/**
+ * "≈ AUD 3,600 on this course", or none. Jovial, 3 Dec: the amount only, never a % of the fee: with the fee beside it
+ * a % would let the RP work out GSP's rate (9 Nov: the RP never sees GSP's rate or amount).
+ */
 export const earnText = (c: Course): string | null => {
   const e = EARN?.(c);
-  return e ? `≈ ${money(e.amount, c.currency)} (${e.pctOfFee}% of the ${e.basis} fee)` : null;
+  return e ? `≈ ${money(e.amount, c.currency)} on this course` : null;
 };
 
 export const money = (n: number, cur: string) => `${cur} ${n.toLocaleString('en-GB')}`;

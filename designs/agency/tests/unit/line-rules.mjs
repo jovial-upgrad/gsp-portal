@@ -96,6 +96,38 @@ try {
     store.setComm((s) => ({ ...s, settings: was }));
   }
 
+  {
+    // Jovial, 3 Dec: no course start entered: the 60 days count from the end of the intake's month, not its 1st
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const today = store.ctxOf().today;
+    const lapse = store.commState().settings.lapseDays ?? 60;
+    const plus = (y, m, d) => new Date(Date.UTC(y, m, d + lapse)).toISOString().slice(0, 10);
+    // a month whose 1st + 60 days has passed but whose last day + 60 hasn't; and one long enough ago for both to have passed
+    let between = null, gone = null;
+    for (let back = 0; back < 8; back++) {
+      const d = new Date(Date.parse(today)); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back);
+      const y = d.getUTCFullYear(), m = d.getUTCMonth();
+      const first = plus(y, m, 1), last = plus(y, m + 1, 0);
+      if (!between && first < today && last >= today) between = `${MON[m]} ${y}`;
+      if (!gone && last < today) gone = `${MON[m]} ${y}`;
+    }
+    const x = soloOf(early);
+    const noStart = (intake) => ({ ...est(x, { scholarship: 0 }), intake });
+    const r1 = run(apps1.map((a) => (a.id === x.id ? noStart(between) : a))).res;
+    ok(`3 Dec: no course start, ${between} intake: still an estimate (counted from the end of the month)`, !!between && linesOf(r1, x.id).length > 0 && linesOf(r1, x.id).every((t) => t.status !== 'Not payable'), linesOf(r1, x.id).map((t) => `${t.status} ${t.nopayWhy ?? ''}`).join(' | '));
+    const r2 = run(apps1.map((a) => (a.id === x.id ? noStart(gone) : a))).res;
+    ok(`3 Dec: no course start, ${gone} intake: Not payable, and it says it counted from the end of the intake’s month`, linesOf(r2, x.id).length > 0 && linesOf(r2, x.id).every((t) => t.status === 'Not payable' && new RegExp(`Not enrolled ${lapse} days after the end of the ${gone} intake’s month`).test(t.nopayWhy ?? '')), linesOf(r2, x.id).map((t) => `${t.status} ${t.nopayWhy}`).join(' | '));
+    ok('3 Dec: lapseFrom counts from the course start entered, else the last day of the intake month', store.lapseFrom({ fees: { start: '2026-02-16' }, intake: 'Feb 2026' }).day === '2026-02-16' && store.lapseFrom({ fees: {}, intake: 'Feb 2026' }).day === '2026-02-28' && store.lapseFrom({ intake: 'Dec 2026' }).day === '2026-12-31');
+  }
+  {
+    // Jovial, 3 Dec: To review takes Ready to invoice lines, plus Expected lines due within Settings' days
+    const L = await vite.ssrLoadModule('/src/finance/commission/lines.ts');
+    const today = '2026-12-03';
+    ok('3 Dec: To review takes Ready to invoice (and Ready to request) lines', L.reviewable({ side: 'uni', status: 'Ready to invoice', due: '2027-06-01' }, today, 30) && L.reviewable({ side: 'rp', status: 'Ready to request', due: '' }, today, 30));
+    ok('3 Dec: …and Expected lines due within the days (late ones too), not later ones', L.reviewable({ side: 'uni', status: 'Expected', due: '2027-01-02' }, today, 30) && L.reviewable({ side: 'uni', status: 'Expected', due: '2026-11-01' }, today, 30) && !L.reviewable({ side: 'uni', status: 'Expected', due: '2027-01-03' }, today, 30) && !L.reviewable({ side: 'uni', status: 'Invoiced', due: '2026-12-10' }, today, 30));
+    ok('3 Dec: the days come from Commission settings (seeded 30)', store.commState().settings.reviewDueDays === 30 && L.reviewText('uni', 30) === 'Ready to invoice lines, plus Expected lines due within 30 days');
+  }
+
   /* ---------- E29: the dates follow the course start ---------- */
   {
     const x = soloOf(early);
