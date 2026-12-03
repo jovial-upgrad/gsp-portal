@@ -99,8 +99,7 @@ const SHOTS = process.env.SHOTS;
     const t = await p.locator('main').innerText();
     ok(/View only: you can look at the targets/.test(t), 'read-only Targets says so');
     ok(!(await p.getByRole('button', { name: 'Upload targets' }).count()) && !(await p.getByRole('button', { name: 'Download template' }).count()), 'read-only Targets: no Upload targets or template');
-    await p.locator('.ins-ver__chip').filter({ hasNotText: 'Current' }).first().click(); await wait(300);
-    ok(!(await p.getByRole('button', { name: 'Make current' }).count()) && !(await p.getByRole('button', { name: /^Delete$/ }).count()), 'read-only Targets: no Make current or Delete');
+    ok(!(await p.getByRole('button', { name: /^Change / }).count()) && !(await p.getByRole('button', { name: 'Add a target' }).count()) && !(await p.getByRole('button', { name: /^Delete$/ }).count()), 'read-only Targets: no Change, Add a target or Delete');
     await shot(p, 'finance-targets-readonly-1440');
     // Admin takes every section from Finance: no menu item
     await role(p, 'GSP · Admin');

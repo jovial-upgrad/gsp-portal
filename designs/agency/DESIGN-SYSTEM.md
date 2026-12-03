@@ -46,7 +46,7 @@ Open the prototype with `npm run build:artifact` and then open `dist-artifact/gs
 3. [Layout and grid](#3-layout-and-grid)
 4. [Page anatomy](#4-page-anatomy)
 5. [Components](#5-components)
-6. [Patterns](#6-patterns): who has it, status, SLA, tiles, filters, tables, settings, confirmations, logs, mail threads, dashboard access
+6. [Patterns](#6-patterns): who has it, status, SLA, tiles, filters, tables, settings, confirmations, logs, mail threads, dashboard access, targets
 7. [Writing](#7-writing)
 8. [Roles and pages](#8-roles-and-pages)
 9. [Accessibility](#9-accessibility)
@@ -1006,7 +1006,22 @@ Who sees which dashboard is one setting, Admin › User Roles › Permission Rol
 - **By Person:** a `SearchPick` of GSP people (name, role, email). The person's table reads **Dashboard · Their role · Their own · Sees**, and Sees carries a tag: **From role** (grey) or **Own access** (`.cfg__tag--soft`). Edit turns Their own into a dropdown: "As their role (level)", No Access, View, View and Edit. A level equal to the role's isn't kept. Phones: a card per section.
 - **People With Their Own Access (N):** every person with access of their own; a row opens them in By Person.
 - **In a role's portal:** a **Dashboards** menu item (`chart` icon) only while the person has a section; it sits after My work (after Setup in GSP · Finance, so under More on phones). With more than one section, the page opens with a **Dashboard** dropdown (`.dash-pick`, `SelectInput`) above the section's own page head, not tabs, as Admissions, Sales, Finance and Leadership have tabs of their own. One section: no dropdown. GSP · Admin keeps its Dashboards menu group, listing the sections it may open.
-- **Read only:** Targets without Edit has no template, Upload targets, Make current or Delete (versions still open and download); Dashboard settings without Edit sits in a disabled fieldset with no Save. Both carry the view-only line: "View only: you can look at … , not change them."
+- **Read only:** Targets without Edit has no template, Upload targets, Change, Add a target or Delete (versions still open and download); Dashboard settings without Edit sits in a disabled fieldset with no Save. Both carry the view-only line: "View only: you can look at … , not change them."
+
+### 6.14 Targets: `TargetMeter`, `TargetMoney`, `VersionPicker` (`src/insights/TargetMeter.tsx`, `insights.css`, `.tgm` / `.tgv`; 3 Dec)
+
+The one way a dashboard shows a figure against its target. Never write "12 / 20" or a target column by hand.
+
+- **Anatomy** (top to bottom): an optional label (`--t-caption`, `--text-3`); **actual / target** (`--t-body`, the actual `--fw-semi` in `--text`, and a `Num` link when it opens students; " / target" in `--text-2`); a **thin bar** (6 px, 4 px in a table cell, 3 px radius) whose track is a lighter step of the fill's ramp; a **pace marker** (2 px wide, 4 px above and below the bar, `--text`, a 1 px `--surface` ring) at the share of the period gone; a line of words ("84% of target · 68% of the period gone"; "for OND '26" when the target covers only part of the period); the **state in words**; the **version** ("Targets: Revised 30 Oct", `--t-caption`, `--text-3`).
+- **States** (`data-state`): **On pace** (actual ÷ target ≥ the share gone): fill `--viz-1` on `--viz-seq-1`, words `--text-2`. **Target met**: fill `--ok-dot` on `--ok-bg`, words `--ok`. **Behind pace**: fill `--bad-dot` on `--bad-bg`, words `--bad`. The words always say it; colour only repeats it. The fill stops at 100%; the words carry more ("240% of target").
+- **No target**: the actual and "No target" (`--t-caption`, `--text-3`), no bar. Never "—". **Not shared with you**: a target the viewer may not see (a BDM looking at another BDM's).
+- **`compact`** (a table cell, `.tgm--compact`, at least 112 px): actual / target, the 4 px bar and marker, "84% · On pace"; the full sentence and the version go in the tooltip and the bar's accessible name, and the card's subtitle names the version. Right-aligned cells keep the meter left-aligned inside them.
+- **Lists**: several meters (a stage each) sit in `.tgm-grid` (columns of at least 220 px). **`TargetMoney`**: revenue, one meter per currency, never converted.
+- **`VersionPicker`** (`.tgv`): "Targets" and a `SelectInput` beside the filter bar (`.ins-tgbar`), on every dashboard that shows targets. The empty choice reads "Latest active: <name>"; each version reads "<name> · <kind>, from <date>". One choice for every dashboard (the dashboards' store). Phones: full width, its label above.
+- **Coverage** (Targets, `.tg-cov`): per level, a row with the level, a 6 px bar (`--viz-1` on `--viz-seq-1`) and "5 of 9"; a disclosure lists those without.
+- **Changes** (Targets, `.tg-log`): a sentence per change ("Ishaan Verma changed Harsh (BDM), OND '26, Enrolments: 1 → 3, in Revised 3 Dec 2026."), the time under it in `--text-3`, newest first.
+
+---
 
 ## 7. Writing
 

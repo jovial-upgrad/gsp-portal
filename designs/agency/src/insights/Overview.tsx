@@ -1,20 +1,23 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { PageHead } from '../institution/records/parts';
 import { Button } from '../components/Button';
 import type { Reporting, RepApp } from './data';
-import { ageing, applyFilters, byUniversity, daysSince, funnel, isLive, lastChange, pct, reached, reachedAt, series, studentStates, type Filters, type Grain, type InsightSettings } from './metrics';
+import { ageing, applyFilters, byUniversity, msOf, daysSince, funnel, isLive, lastChange, pct, reached, reachedAt, series, studentStates, type Filters, type Grain, type InsightSettings } from './metrics';
 import { Card, Drill, FilterBar, Num, Seg, TimeBars } from './parts';
-import { targetFor, type TargetVersion } from './targets';
+import { figure, inScope, revenueFigure, TARGET_METRICS, type TargetCtx } from './targets';
+import { TargetMeter, TargetMoney } from './TargetMeter';
 
 /**
  * Overview (dashboards round 1, 18 Nov): where every application is, for the filters picked. Every number opens
  * the applications behind it. Built on the India team's portal (Overview) and Ramish's Admissions overview.
  */
-export function Overview({ d, s, f, setF, now, target, company }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; target?: TargetVersion; company: string }) {
-  // Jovial, 18 Nov: the Company target (current version), for the intake months filtered (none: every period in it)
-  const tgt = (k: string) => targetFor(target, 'Company', company, k, f.intake.length ? f.intake : undefined);
-  const vs = (k: string, got: number) => { const t = tgt(k); return t === null ? '' : ` · target ${t.toLocaleString('en-GB')} (${pct(got / t)})`; };
+export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; tg: TargetCtx; picker: ReactNode }) {
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
+  // Jovial, 3 Dec: the Company targets with pace, for the period (the intake filter, else this financial year); unique
+  // students, by intake, from the applications the other filters let through
+  const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
+  const company = tg.keys.company;
+  const showTargets = inScope(tg.scope, 'Company', company);
   const [drill, setDrill] = useState<{ title: string; apps: RepApp[] } | null>(null);
   const open = (title: string, l: RepApp[]) => setDrill({ title, apps: l });
   const [grain, setGrain] = useState<Grain>('week');
@@ -57,15 +60,29 @@ export function Overview({ d, s, f, setF, now, target, company }: { d: Reporting
     <div className="ins">
       <PageHead title="Overview" lead="Where every application is, for the filters you pick. Every number opens the students behind it." />
       <FilterBar d={d} f={f} set={setF} />
+      <div className="ins-tgbar">{picker}</div>
       <div className="ins-stats">
-        <Stat k="apps" title="Applications" l={apps} sub={`${live.length.toLocaleString('en-GB')} live${vs('received', apps.length)}`} />
-        <Stat k="sub" title={n('submitted').label} l={reached(apps, M('submitted'))} sub={`${share(n('submitted').n, apps.length)} of applications${vs('submitted', n('submitted').n)}`} />
-        <Stat k="off" title={n('offer').label} l={reached(apps, M('offer'))} sub={`${n('uncond').n.toLocaleString('en-GB')} ${n('uncond').label}${vs('offer', n('offer').n)}`} />
-        <Stat k="dep" title={n('deposit').label} l={reached(apps, dep)} sub={`${share(n('deposit').n, n('offer').n)} of offers${vs('deposit', n('deposit').n)}`} />
-        <Stat k="doc" title={n('enroldoc').label} l={reached(apps, M('enroldoc'))} sub={`${n('visalodged').n.toLocaleString('en-GB')} ${n('visalodged').label}${vs('enroldoc', n('enroldoc').n)}`} />
-        <Stat k="enr" title={n('enrolled').label} l={reached(apps, M('enrolled'))} sub={`${share(n('enrolled').n, apps.length)} of applications${vs('enrolled', n('enrolled').n)}`} />
+        <Stat k="apps" title="Applications" l={apps} sub={`${live.length.toLocaleString('en-GB')} live`} />
+        <Stat k="sub" title={n('submitted').label} l={reached(apps, M('submitted'))} sub={`${share(n('submitted').n, apps.length)} of applications`} />
+        <Stat k="off" title={n('offer').label} l={reached(apps, M('offer'))} sub={`${n('uncond').n.toLocaleString('en-GB')} ${n('uncond').label}`} />
+        <Stat k="dep" title={n('deposit').label} l={reached(apps, dep)} sub={`${share(n('deposit').n, n('offer').n)} of offers`} />
+        <Stat k="doc" title={n('enroldoc').label} l={reached(apps, M('enroldoc'))} sub={`${n('visalodged').n.toLocaleString('en-GB')} ${n('visalodged').label}`} />
+        <Stat k="enr" title={n('enrolled').label} l={reached(apps, M('enrolled'))} sub={`${share(n('enrolled').n, apps.length)} of applications`} />
         <Stat k="idle" title={`Idle ${s.idleDays}+ days`} l={idle} sub={`${share(idle.length, live.length)} of live applications`} />
       </div>
+
+      {showTargets && (
+        <Card title="Against the company’s targets" sub={`${tg.period} · unique students, by intake; revenue by invoice month, per currency · targets: ${tg.v?.name ?? 'no version'}`}>
+          <div className="tgm-grid">
+            {TARGET_METRICS.map((m) => {
+              const x = figure(tg, base, 'Company', company, m.key);
+              const label = m.key === 'received' ? 'Applications' : msOf(s, m.key)?.label ?? m.col;
+              return <TargetMeter key={m.key} label={label} actual={x.actual.length} actualNode={<Num apps={x.actual} open={open} title={`${label}: unique students, ${tg.period}`} />} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} />;
+            })}
+            <TargetMoney label="Revenue" figs={revenueFigure(tg, 'Company', company)} pace={tg.pace} version={tg.v?.name} />
+          </div>
+        </Card>
+      )}
 
       <Card title="Students" sub="Each student counts once, however many applications they have (Ramish's overview). Safe: a visa granted on any of them. Drop: every application closed. WIP: the rest.">
         <div className="ins-stats">

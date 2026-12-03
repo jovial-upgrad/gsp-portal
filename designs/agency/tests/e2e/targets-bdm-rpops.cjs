@@ -23,7 +23,7 @@ const open = async (b, role) => {
     await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300);
     await p.locator('.pfly__item', { hasText: /^\s*Targets\s*$/ }).first().click(); await wait(1000);
     const t = await p.locator('main').innerText();
-    ok(/How targets get in, and where they show/.test(t) && /Company: Overview tiles/.test(t), 'Targets explains how they get in and where they show');
+    ok(/How targets get in, and where they show/.test(t) && /Company: Overview, Leadership/.test(t), 'Targets explains how they get in and where they show');
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.getByRole('button', { name: 'Download template' }).click()]);
     ok(!!dl, 'Download template downloads a file');
     if (dl) {
@@ -31,14 +31,15 @@ const open = async (b, role) => {
       const csv = fs.readFileSync(await dl.path(), 'utf8').trim().split(/\r?\n/);
       ok(/^Level,Name,Period,Applications/.test(csv[0]), 'template header: ' + csv[0]);
       const levels = new Set(csv.slice(1).map((l) => cells(l)[0]));
-      ok(['Company', 'Sales region', 'BDM', 'Destination', 'University'].every((l) => levels.has(l)) && !levels.has('IP'), 'template has every level: ' + [...levels].join(', '));
+      ok(['Company', 'Sales region', 'BDM', 'RP', 'Destination', 'University', 'IP'].every((l) => levels.has(l)), 'template has every level, RP and IP included (3 Dec): ' + [...levels].join(', '));
+      ok(/Revenue \(AUD\),Revenue \(/.test(csv[0]), 'a Revenue column per currency: ' + csv[0]);
       ok(/^Company,Global Study Partners,/.test(csv[1]), 'Company row first, named from Commission settings: ' + csv[1]);
       const qs = [...new Set(csv.slice(1).map((l) => cells(l)[2]))];
       ok(qs.join('|') === 'AMJ 26|JAS 26|OND 26|JFM 27', 'the FY’s four quarters per name: ' + qs.join(', '));
     }
     await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300);
     await p.locator('.pfly__item', { hasText: /^\s*Overview\s*$/ }).first().click(); await wait(1200);
-    ok(/target [\d,]+ \(/.test(await p.locator('main').innerText()), 'Overview tiles show the Company target');
+    ok(/Against the company’s targets/.test(await p.locator('main').innerText()) && (await p.locator('main .tgm .tgm__pace').count()) > 0, 'Overview shows the Company targets with pace');
     // Queues: Sales region and Type required; Sales regions: the two queues optional, offered by type (18 Nov)
     await p.locator('.pnav__group', { hasText: 'Work' }).first().click(); await wait(300);
     await p.locator('.pfly__item').filter({ hasText: /Queues/ }).first().click(); await wait(1000);
