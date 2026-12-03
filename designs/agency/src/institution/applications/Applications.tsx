@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { HOME_RP } from '../rps';
-import type { Application } from '../../data/applications';
+import { nextId, primaryOf, type Application } from '../../data/applications';
 import type { Member, Student } from '../../data/students';
 import type { RecordTab } from '../students/StudentRecord';
 import { AppList, NEW_LIST, type ListState } from './AppList';
@@ -108,6 +108,14 @@ export function Applications({
           onOpenStudent={onOpenStudent}
           say={setMsg}
           onOpenApp={(id) => openApp(id)}
+          nextAppId={nextId(apps)}
+          onDefer={(old, copy) => {
+            // as GSP · Admissions does (Q10): the deferred application and its copy; the copy takes the primary place
+            setApps((l) => [copy, ...l.map((x) => (x.id === old.id ? old : x))]);
+            const stu = students.find((x) => x.id === old.studentId);
+            if (stu && primaryOf(apps, stu.id, stu.primaryApp) === old.id) setStudents((l) => l.map((x) => (x.id === stu.id ? { ...x, primaryApp: copy.id } : x)));
+            openApp(copy.id, 'activity');
+          }}
         />
       ) : (
         <AppList apps={apps} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} />

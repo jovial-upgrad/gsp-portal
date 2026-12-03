@@ -25,9 +25,10 @@
 .ops-doc { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .ops-doc > .icon, .ops-doc > svg { justify-self: center; color: var(--text-3); }
 .ops-doc__t { display: grid; gap: 2px; min-width: 0; }
-.ops-doc__name { font-weight: var(--fw-semi); color: var(--text); }
+.ops-doc__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); font-weight: var(--fw-semi); color: var(--text); }
+.ops-doc { align-items: start; }
+.ops-doc__meta.is-back { color: var(--bad); }
 .ops-doc__meta { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); overflow-wrap: anywhere; }
-.ops-doc__meta.is-back { color: var(--you); }
 .ops-doc__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-8) var(--sp-12); }
 @media (max-width: 720px) {
   .ops-doc { grid-template-columns: 28px minmax(0, 1fr); }
@@ -120,3 +121,5 @@
 /* room for the five counts at a laptop's width: the partner's name may wrap */
 .itab--rp td:first-child { min-width: 200px; }
 .itab--rp th.orp-n { min-width: 56px; max-width: 84px; }
+.ops-admins { margin: 0 0 var(--sp-12); color: var(--text-2); }
+.ops-admins .muted { margin-right: var(--sp-8); }

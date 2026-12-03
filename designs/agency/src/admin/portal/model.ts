@@ -141,7 +141,8 @@ export const NAV: NavItem[] = [HOME, INBOX, MY_WORK, ...GROUPS.flatMap((g) => g.
 export const groupOf = (k: Section) => GROUPS.find((g) => g.items.some((i) => i.key === k));
 
 /** On phones the tab bar has room for five. */
-export const TABS: Section[] = ['home', 'applications', 'universities', 'routing', 'logs'];
+/** The phone tab bar: four pages, then More with the rest of the menu (Demo 1, as GSP · Finance has). */
+export const TABS: Section[] = ['home', 'applications', 'universities', 'routing'];
 
 // the records pages are GSP · Institution's own
 export type { Focus, PageProps, RecordSection, Target } from '../../institution/portal/model';

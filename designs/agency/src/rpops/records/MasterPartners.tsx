@@ -6,11 +6,11 @@ import { Icon } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { PhoneInput } from '../../components/PhoneInput';
 import { MultiPick } from '../../components/MultiPick';
-import { Paper } from '../../components/DocView';
 import { COUNTRIES, TOP_MARKETS, countryByName } from '../../data/partners';
 import { CITIES } from '../../data/students';
 import { CopyButton } from '../../institution/students/parts';
-import { dateText, dateTimeText, nowIso, todayIso, type LogLine, type RpStatus } from '../../institution/data/records';
+import { dateText, dateTimeText, nowIso, rpStatusLabel, todayIso, type LogLine, type RpStatus } from '../../institution/data/records';
+import { PreviewSheet } from '../../components/DocView';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
 import { BDMS, bdmFor, stampOf, type FileMeta, type OpsRp } from './data';
@@ -366,7 +366,7 @@ function MpPage({
                           </span>
                         </td>
                         <td>
-                          <Pill tone={RP_TONE[r.status]}>{r.status}</Pill>
+                          <Pill tone={RP_TONE[r.status]}>{rpStatusLabel(r.status)}</Pill>
                         </td>
                         <td className="num">{r.mpSince ? dateText(r.mpSince) : none}</td>
                         <td className="ops-end">
@@ -670,9 +670,7 @@ function MpPage({
           close();
         }}
       />
-      <Sheet open={pop?.kind === 'preview'} onClose={close} center className="iform" title={pop?.kind === 'preview' ? pop.name : ''} sub={pop?.kind === 'preview' ? pop.file : undefined}>
-        {pop?.kind === 'preview' && <Paper d={{ name: pop.name, file: pop.file }} />}
-      </Sheet>
+      {pop?.kind === 'preview' && <PreviewSheet d={{ name: pop.name, file: pop.file }} open onClose={close} />}
     </div>
   );
 }

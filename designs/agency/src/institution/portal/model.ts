@@ -28,7 +28,8 @@ export const NAV: { key: Section; label: string; short: string; icon: IconName }
 ];
 
 /** On phones the tab bar has room for five: the records first, then Home. */
-export const TABS: Section[] = ['home', 'applications', 'universities', 'catalogue', 'ips'];
+/** The phone tab bar: four pages, then More with the rest of the menu (Demo 1, as GSP · Finance has). */
+export const TABS: Section[] = ['home', 'applications', 'universities', 'catalogue'];
 
 /** The pages that hold records. */
 /** 6 Nov access sheet: the pages GSP · Institution only looks at; the rest it uses. */

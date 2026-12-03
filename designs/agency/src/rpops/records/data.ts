@@ -8,7 +8,9 @@
  */
 import { partnerManagerFor } from '../../data/partners';
 import type { TeamRole } from '../../data/students';
+import { commissionUsers } from '../../data/team';
 import { sampleRps, todayIso, type RecruitmentPartner, type RpDoc } from '../../institution/data/records';
+import type { DocAction, DocVersion } from '../../data/rpDocs';
 
 const DAY = 86_400_000;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -23,8 +25,13 @@ export const stampOf = (t: number) => {
   return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-/** A document, with who decided on it and when, and why when it was sent back. */
-export type OpsDoc = RpDoc & { by?: string; at?: number; reason?: string };
+/**
+ * A document, with who decided on it and when, and why when it was sent back; who uploaded the file and when; and
+ * the files it replaced (Demo 1: its history, view only).
+ */
+export type OpsDoc = RpDoc & { by?: string; at?: number; reason?: string; upBy?: string; upAt?: number; history?: DocVersion[] };
+/** A log entry; one about a document names its type (`doc`) and what happened (`action`), never the file (Demo 1). */
+export type OpsLog = { at: number; what: string; doc?: string; action?: DocAction };
 export type FileMeta = { name: string; size: number };
 export type AgreementStatus = 'draft' | 'sent' | 'signed' | 'sent-back' | 'accepted' | 'replaced';
 export type OpsAgreement = {
@@ -74,7 +81,7 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
   /** GSP · Finance's commission terms for the partner (6 Nov); until saved, the standard terms. */
   commission?: RpCommission;
   /** What RP Ops did, newest last, with the time. */
-  log: { at: number; what: string }[];
+  log: OpsLog[];
 };
 
 /** The sales region a country falls in (GSP · Admin's Sales Regions, sample). */
@@ -92,11 +99,11 @@ const signedFile = (code: string, v: number) => ({ name: `${code}-agreement-v${v
 export function sampleOps(): OpsRp[] {
   const now = Date.now();
   const extra: Record<string, Partial<OpsRp>> = {
-    'rp-brightpath': { state: 'Karnataka', owner: 'Asha Menon', cemail: 'accounts@brightpathoverseas.com' },
+    'rp-brightpath': { state: 'Karnataka', owner: 'Asha Menon' },
     'rp-eduvista': { state: 'Telangana' },
     // Jovial, 2 Dec: under South Asia Study Alliance (Maharashtra), which GSP pays on top of the RP (masters.ts)
-    'rp-horizon': { state: 'Maharashtra', owner: 'Ananya Rao', cemail: 'accounts@horizonoverseas.in', mp: 'mp-1002', mpSince: '2026-01-01' },
-    'rp-delhi': { state: 'Delhi', owner: 'Manish Gupta', cemail: 'finance@capitalcareerabroad.in' },
+    'rp-horizon': { state: 'Maharashtra', owner: 'Ananya Rao', mp: 'mp-1002', mpSince: '2026-01-01' },
+    'rp-delhi': { state: 'Delhi', owner: 'Manish Gupta' },
     'rp-kathmandu': { state: 'Bagmati Zone', owner: 'Bikash Thapa' },
     'rp-saigon': { state: 'Hồ Chí Minh' },
     'rp-hanoi': { state: 'Hà Nội' },
@@ -107,7 +114,8 @@ export function sampleOps(): OpsRp[] {
     const live = r.status === 'Activated' || r.status === 'Agreement signed' || r.status === 'Dormant' || r.status === 'Suspended';
     const decided = Date.parse(`${r.since}T11:20:00`) + 2 * DAY;
     // decisions on the documents: earlier ones by a colleague; EduVista's first one this morning
-    const docs: OpsDoc[] = r.docs.map((d, i) =>
+    const upAt = Date.parse(`${r.since}T10:05:00`) + DAY;
+    const docs: OpsDoc[] = r.docs.map((d) => ({ ...d, ...(d.state === 'Missing' ? {} : { upBy: r.contact.name, upAt }), ...(HISTORY[r.id]?.[d.name] ? { history: HISTORY[r.id][d.name](r.contact.name, upAt) } : {}) })).map((d, i) =>
       r.id === 'rp-eduvista' && i === 0
         ? { ...d, state: 'Verified', by: 'Garima Bhardwaj', at: now - 2 * 3_600_000 }
         : d.state === 'Verified'
@@ -152,6 +160,18 @@ export function sampleOps(): OpsRp[] {
   });
 }
 
+/**
+ * Earlier files of a few sample documents (Demo 1: a replaced document keeps its history): Colombo EduConnect's
+ * registration certificate was rejected once before the one GSP verified.
+ */
+const HISTORY: Record<string, Record<string, (by: string, at: number) => DocVersion[]>> = {
+  'rp-colombo': {
+    'Business registration certificate': (by, at) => [
+      { file: 'Shop_licence.pdf', size: 640_000, by, at: at - 2 * DAY, state: 'rejected', reason: 'This is a shop licence, not the certificate of registration. Upload the certificate issued to the business.', decidedBy: 'Garima Bhardwaj', decidedAt: at - DAY - 3 * 3_600_000 },
+    ],
+  },
+};
+
 /** More branches for a few sample partners (the head office comes first). */
 const BRANCHES: Record<string, Omit<Branch, 'id' | 'contact'>[]> = {
   'rp-brightpath': [{ name: 'Mysuru', country: 'India', state: 'Karnataka', city: 'Mysuru' }],
@@ -194,6 +214,18 @@ export function agreementsOf(r: OpsRp) {
   const moving = r.agreements.find((a) => a.status === 'draft' || a.status === 'sent' || a.status === 'signed' || a.status === 'sent-back');
   return { active, next, moving };
 }
+
+/** The partner agreement is signed (one has been accepted): from then on, a verified document can't be sent back (Demo 1). */
+export const agreementSigned = (r: Pick<OpsRp, 'agreements' | 'status'>) => r.status === 'Agreement signed' || r.agreements.some((a) => a.status === 'accepted' || a.status === 'replaced');
+
+/**
+ * Who gets the RP's commission statements (Demo 1): one of its users whose role may see commissions, picked, never a
+ * typed address; until one is picked, its first admin.
+ */
+export const commissionUser = (r: Pick<OpsRp, 'team' | 'cemail'>) => {
+  const ok = commissionUsers(r.team);
+  return ok.find((m) => m.email.toLowerCase() === (r.cemail ?? '').toLowerCase()) ?? ok[0];
+};
 
 /** Every onboarding document the RP sent is verified. */
 export const allVerified = (r: OpsRp) => r.docs.length > 0 && r.docs.every((d) => d.state === 'Verified');

@@ -1,5 +1,16 @@
 /* A document, previewed and downloaded, in both roles (DocView.tsx). */
-.sheet.sheet--center.dprev { width: min(680px, 100%); }
+.sheet.sheet--center.dprev { width: min(960px, 100%); }
+/* Demo 1: a larger viewer, with zoom and rotate above the page */
+.dprev .sheet__body { display: grid; gap: var(--sp-12); }
+.dprev__note { font-size: var(--t-caption); line-height: var(--lh-caption); }
+.dprev__tools { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-8); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); width: max-content; max-width: 100%; }
+.dprev__zoom { min-width: 48px; text-align: center; color: var(--text-2); font-size: var(--t-caption); }
+.dprev__sep { width: 1px; height: 20px; margin: 0 var(--sp-4); background: var(--line); }
+.dprev__reset { margin-left: var(--sp-4); font-size: var(--t-caption); }
+.dprev__view { height: min(62vh, 640px); overflow: auto; border-radius: 14px; background: var(--surface-2); padding: var(--sp-16); }
+.dprev__page { margin: 0 auto; min-width: 280px; max-width: none; transform-origin: center center; transition: transform 0.2s ease, width 0.2s ease; }
+.dprev__page[style*='rotate(90deg)'], .dprev__page[style*='rotate(270deg)'] { margin-block: 12%; }
+@media (prefers-reduced-motion: reduce) { .dprev__page { transition: none; } }
 .dprev__file { font-weight: var(--fw-semi); color: var(--text); overflow-wrap: anywhere; }
 /* the page itself: white in both themes, as a scanned page would be */
 .dpaper { margin: 0; display: grid; gap: var(--sp-10); padding: var(--sp-16); border-radius: 14px; background: var(--surface-2); }

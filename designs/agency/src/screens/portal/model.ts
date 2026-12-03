@@ -2,7 +2,8 @@
 import type { IconName } from '../../components/Icon';
 import type { Account } from '../signin/model';
 import { SAMPLE, accountCreated, type SignupState } from '../signup/model';
-import { SAMPLE_FILES, docsFor } from '../signup/docs';
+import { SAMPLE_FILES, docsFor, inSentence, missingRequired, returnedDocs, stillToReplace } from '../signup/docs';
+import { listOf } from '../../data/rpDocs';
 
 export type Section = 'home' | 'applications' | 'students' | 'courses' | 'earnings' | 'profile';
 
@@ -122,11 +123,9 @@ function sampleSent(): SignupState {
     stage: 'sent',
     detailsDone: true,
     sentAt: Date.now() - 18 * MIN,
-    docs: {
-      'Business registration certificate': { status: 'checking', file: SAMPLE_FILES['Business registration certificate'] },
-      'PAN card': { status: 'checking', file: SAMPLE_FILES['PAN card'] },
-      'GST certificate': { status: 'checking', file: SAMPLE_FILES['GST certificate'] },
-    },
+    docs: Object.fromEntries(
+      ['Business registration certificate', 'PAN card', 'GST certificate'].map((n) => [n, { status: 'checking' as const, file: SAMPLE_FILES[n], by: `${SAMPLE.first} ${SAMPLE.last}`, at: Date.now() - 20 * MIN }]),
+    ),
   };
 }
 /** A verified agency's documents, for a partner who signed in without registering in this browser (3 Nov: Profile's Documents tab). */
@@ -278,4 +277,52 @@ export function expectedBy(ts?: number) {
   d.setDate(d.getDate() + 1);
   if (d.getDay() === 0) d.setDate(d.getDate() + 1);
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/* ---------- What the RP must do next (Demo 1, 30 Nov: Home says it clearly) ---------- */
+
+export type NextStep = { who: 'you' | 'gsp'; title: string; text: string; action?: 'docs' | 'agreement' };
+
+/**
+ * The one thing that moves the partner on, worked out from where its registration is: what to do, or that GSP has it
+ * and when to expect an answer. None once every page is open.
+ */
+export function nextStep(s: SignupState | null): NextStep | null {
+  if (!s) return null;
+  const needs = docsFor(s.form.country);
+  const named = (l: { name: string }[]) => listOf(l.map((d) => inSentence(d.name)));
+  const phase = phaseOf(s);
+  if (phase === 'setup') {
+    if (!s.detailsDone) return { who: 'you', title: 'Next: add your business details', text: 'Then upload your documents and send them to GSP for review.' };
+    const missing = missingRequired(needs, s.docs);
+    if (missing.length) return { who: 'you', title: `Next: upload your ${named(missing)}`, text: 'Then send your documents to GSP for review.' };
+    return { who: 'you', title: 'Next: send your documents to GSP', text: 'Every required document is in. GSP reviews them, usually within 1 working day.' };
+  }
+  if (phase === 'sent-back') {
+    const left = stillToReplace(needs, s.docs);
+    const back = returnedDocs(needs, s.docs);
+    if (left.length) return { who: 'you', title: `Next: upload a new ${named(left)}`, text: `GSP rejected ${back.length === 1 ? 'it' : 'them'} and says why on each one. Upload a new copy, then send ${back.length === 1 ? 'it' : 'them'} to GSP again.`, action: 'docs' };
+    return { who: 'you', title: 'Next: send the new files to GSP again', text: 'Every rejected document has a new file.', action: 'docs' };
+  }
+  if (phase === 'verifying') return { who: 'gsp', title: 'Nothing to do now: your documents are under review', text: `GSP usually reviews them within 1 working day. Expect an answer by ${expectedBy(s.sentAt)}.` };
+  const ag = agreementOf(s);
+  if (ag === 'to-sign') return { who: 'you', title: 'Next: sign your partner agreement', text: 'Download it, sign it, and upload the signed copy with the date you signed it.', action: 'agreement' };
+  if (ag === 'sent-back') return { who: 'you', title: 'Next: sign the agreement again', text: 'GSP couldn’t accept the signed copy. Sign it where GSP says and upload it again.', action: 'agreement' };
+  if (ag === 'with-gsp') return { who: 'gsp', title: 'Nothing to do now: GSP is checking your signed agreement', text: `Usually within 1 working day. Expect it by ${expectedBy(s.agreement?.sentAt)}.` };
+  return null;
+}
+
+/**
+ * The one notification the RP gets when GSP sends documents back (Demo 1: one, not one per document), naming each
+ * document's type.
+ */
+export function sentBackNote(s: SignupState | null): { title: string; text: string; at: number } | null {
+  if (!s || phaseOf(s) !== 'sent-back') return null;
+  const back = returnedDocs(docsFor(s.form.country), s.docs);
+  if (!back.length) return null;
+  return {
+    title: back.length === 1 ? 'GSP rejected 1 document' : `GSP rejected ${back.length} documents`,
+    text: `${listOf(back.map((d) => d.name))}: upload a new copy of ${back.length === 1 ? 'it' : 'each'} on Profile › Documents, then send ${back.length === 1 ? 'it' : 'them'} again.`,
+    at: s.reviewedAt ?? Date.now(),
+  };
 }

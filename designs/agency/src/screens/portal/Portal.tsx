@@ -14,7 +14,7 @@ import { Icon } from '../../components/Icon';
 import { partnerManagerFor } from '../../data/partners';
 import type { Account } from '../signin/model';
 import type { SignupState } from '../signup/model';
-import { AGREEMENT, NAV, accessOf, agreementOf, earningsLocked, expectedBy, phaseOf, sentDocs, type Section } from './model';
+import { AGREEMENT, NAV, accessOf, sentBackNote, agreementOf, earningsLocked, expectedBy, phaseOf, sentDocs, type Section } from './model';
 import { PreviewSheet } from '../../components/DocView';
 import { docsFor, missingRequired } from '../signup/docs';
 import { returnedDocs, stillToReplace } from '../signup/docs';
@@ -161,6 +161,7 @@ export function Portal({
   const inbox = useInbox({
     role: 'rp',
     access: accessOf(join),
+    sentBack: sentBackNote(join),
     agency: acc.agency,
     country: join?.form.country || 'India',
     apps,
@@ -181,6 +182,9 @@ export function Portal({
   // the agency's team and branches: managed on Profile, and the team Students picks counsellors from
   const [team, setTeam] = useState<Member[]>(() => (seat ? seatTeam() : teamFor(acc.name, acc.email)));
   const [branches, setBranches] = useState<Branch[]>(sampleBranches);
+  // Demo 1: changes to the team (admins above all), shown on Profile › Branches and team
+  const [teamLog, setTeamLog] = useState<{ at: number; what: string }[]>([]);
+  const addTeamLog = (what: string) => setTeamLog((l) => [{ at: Date.now(), what: `${what} by ${acc.name}` }, ...l]);
   // moving between sections with something open: a student's record, an application, the new application sheet
   const [jump, setJump] = useState<PortalStart | undefined>();
   // the review state's opening (a student, an application) counts once: after the menu is used, sections open on their first page
@@ -230,7 +234,7 @@ export function Portal({
       if (was.current === 'setup' && join) setSearch(newSearch(join.form.country || 'India', join.form.state || ''));
       if (phase === 'setup') setAnnounce('');
       else if (phase === 'verified') setAnnounce(`GSP verified ${acc.agency}. Students and applications are open. Sign your partner agreement to open Earnings.`);
-      else if (phase === 'sent-back') setAnnounce(`GSP couldn’t verify ${back === 1 ? '1 document' : `${back} documents`}. Replace ${back === 1 ? 'it' : 'them'} to finish verification.`);
+      else if (phase === 'sent-back') setAnnounce(`GSP rejected ${back === 1 ? '1 document' : `${back} documents`}. Upload a new copy of ${back === 1 ? 'it' : 'each'} to finish.`);
       else setAnnounce('Sent to GSP. Course search and your profile are open. Verification usually takes 1 working day.');
     }
     was.current = phase;
@@ -262,6 +266,7 @@ export function Portal({
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });
+    else if (t.page === 'profile') (setProfileStart({ tab: 'documents', key: Date.now() }), go('profile'));
     else go(t.page);
   };
 
@@ -356,7 +361,7 @@ export function Portal({
               <>
                 <span className="who who--you">Needs your attention</span>
                 <p className="sstatus__title">{back === 1 ? '1 document to replace' : `${back} documents to replace`}</p>
-                <p className="sstatus__text is-bad">GSP couldn’t verify {back === 1 ? 'it' : 'them'}. See why.</p>
+                <p className="sstatus__text is-bad">GSP rejected {back === 1 ? 'it' : 'them'}. See why.</p>
                 <button type="button" className="btn btn--link sstatus__link" onClick={openDocs}>
                   {left === 0 ? 'Send to GSP again' : back === 1 ? 'Replace document' : 'Replace documents'}
                 </button>
@@ -364,7 +369,7 @@ export function Portal({
             ) : (
               <>
                 <span className="who who--gsp">With GSP</span>
-                <p className="sstatus__title">Verification in progress</p>
+                <p className="sstatus__title">Under review</p>
                 <p className="sstatus__text">Usually by {expectedBy(join.sentAt)}</p>
                 <button type="button" className="btn btn--link sstatus__link" onClick={openDocs}>
                   View documents
@@ -444,9 +449,10 @@ export function Portal({
         join={join}
         access={access}
         onDocs={openDocs}
+        set={set}
         start={profileStart}
         onSignOut={onSignOut}
-        team={{ agency: acc.agency, bdm: manager, team, setTeam, branches, setBranches, students, setStudents }}
+        team={{ agency: acc.agency, bdm: manager, team, setTeam, branches, setBranches, students, setStudents, log: teamLog, addLog: addTeamLog }}
       />
     ) : section === 'students' ? (
       <Students

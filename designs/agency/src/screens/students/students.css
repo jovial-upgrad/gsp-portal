@@ -267,13 +267,12 @@
 .afs__last { display: grid; gap: var(--sp-8); align-content: start; }
 .afs__last .check__label { font-size: var(--t-label); }
 
-/* fields filled from the passport stay tinted until someone edits them */
-.control.is-auto { background: var(--uni-bg); border-color: var(--uni-line); }
-.control.is-auto + .field__msg,
-.field:has(.control.is-auto) > .field__msg:not(.field__msg--error) { color: var(--uni); }
+/* Demo 1: a field filled from a document looks like any other field (never greyed or locked); only a small
+   "From passport" hint under it says where the value came from, until someone edits it */
+.control.is-auto { background: var(--surface); }
+.field:has(.control.is-auto) > .field__msg:not(.field__msg--error) { color: var(--text-3); font-size: var(--t-micro, 12px); }
 
 .radios { display: inline-flex; flex-wrap: wrap; gap: var(--sp-8); }
-.radios.is-auto .radio span { border-color: var(--uni-line); }
 .radios.is-invalid .radio span { border-color: var(--bad-dot); }
 .radio { position: relative; }
 .radio input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -297,7 +296,7 @@
 .radio input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .field__msg--warn { color: var(--you); }
-.field__msg--auto { color: var(--uni); }
+.field__msg--auto { color: var(--text-3); }
 .field--warn .control { border-color: var(--you-line); }
 
 .anote { display: flex; gap: var(--sp-8); align-items: flex-start; margin-top: var(--sp-8); padding: var(--sp-10) var(--sp-12); border-radius: var(--r-sm); background: var(--gsp-bg); color: var(--text); font-size: var(--t-caption); line-height: var(--lh-caption); }
@@ -430,3 +429,4 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
   .auto__bar span { animation: none; width: 100%; opacity: 0.5; }
   .ring__fill { transition: none; }
 }
+.sprof__ic { flex: none; color: var(--you); } .sprof__ic.is-ok { color: var(--ok); }

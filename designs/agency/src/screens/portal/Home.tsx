@@ -10,7 +10,8 @@ import type { Student } from '../../data/students';
 import { Setup } from './Setup';
 import { WHATSAPP_MARKETS, type SignupForm, type SignupState } from '../signup/model';
 import { inSentence, returnedDocs, stillToReplace } from '../signup/docs';
-import { agreementOf, expectedBy, phaseOf, sentDocs, whenLabel, type Access, type Section } from './model';
+import { agreementOf, expectedBy, nextStep, phaseOf, sentDocs, whenLabel, type Access, type Section } from './model';
+import { rpDocLabel } from '../../data/rpDocs';
 import { Track, type StepState } from './Track';
 import { AgreementCard, DoneStrip, dayText } from './Agreement';
 import { Summary } from './Summary';
@@ -69,6 +70,8 @@ export function Home({
   const phase = phaseOf(join);
   const agreement = agreementOf(join);
   const signing = !!join && access === 'all' && agreement !== 'accepted';
+  // Demo 1: Home says clearly what the RP must do next (or that GSP has it), from where its registration is
+  const step = nextStep(join);
 
   return (
     <div className="home">
@@ -85,6 +88,22 @@ export function Home({
 
       <div className="home__grid">
         <div className="home__main">
+          {step && (
+            <motion.section className={`card nstep nstep--${step.who}`} aria-labelledby="nstep-title" {...rise(reduce, 1)}>
+              <span className={`who who--${step.who}`}>{step.who === 'you' ? 'Your next step' : 'With GSP'}</span>
+              <div className="nstep__t">
+                <h2 id="nstep-title" className="nstep__title">
+                  {step.title}
+                </h2>
+                <p className="nstep__text">{step.text}</p>
+              </div>
+              {step.action === 'docs' && (
+                <Button size="sm" onClick={onProfileDocs} iconRight={<Icon name="arrowRight" size={16} />}>
+                  Go to your documents
+                </Button>
+              )}
+            </motion.section>
+          )}
           {setup ? (
             <Setup key={startKey} join={setup} set={set!} scrollTop={scrollTop} />
           ) : verifying ? (
@@ -171,10 +190,10 @@ function VerifyCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
       <div className="vcard__head">
         <span className="who who--gsp">With GSP</span>
         <h2 id="vcard-title" className="vcard__title">
-          Document verification in progress
+          Your documents are under review
         </h2>
         <p className="vcard__text">
-          GSP is verifying your business details and documents, usually within 1 working day. Expect it by{' '}
+          GSP is reviewing your business details and documents, usually within 1 working day. Expect it by{' '}
           <strong className="num">{expectedBy(join.sentAt)}</strong>.
         </p>
       </div>
@@ -192,7 +211,7 @@ function VerifyCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
               {f.biz} · {[f.city, f.country].filter(Boolean).join(', ')}
             </span>
           </span>
-          <span className="pill pill--gsp">Verifying</span>
+          <span className="pill pill--gsp">{rpDocLabel('review')}</span>
         </li>
         <li className="vcheck">
           <span className="vcheck__icon" aria-hidden="true">
@@ -204,7 +223,7 @@ function VerifyCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
               {again ? `New ${sent.length === 1 ? 'file' : 'files'} sent ${whenLabel(join.sentAt)}` : `${sent.length} ${sent.length === 1 ? 'document' : 'documents'} sent ${whenLabel(join.sentAt)}`}
             </span>
           </span>
-          <span className="pill pill--gsp">Verifying</span>
+          <span className="pill pill--gsp">{rpDocLabel('review')}</span>
         </li>
       </ul>
 
@@ -251,8 +270,8 @@ function ReturnCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
           {one ? '1 document needs replacing' : `${back.length} documents need replacing`}
         </h2>
         <p className="vcard__text">
-          GSP couldn’t verify {one ? `your ${inSentence(back[0].name)}` : `${back.length} of your documents`}. Upload{' '}
-          {one ? 'a new copy' : 'new copies'}, then send {one ? 'it' : 'them'} again. GSP usually verifies within 1 working day after that.
+          GSP rejected {one ? `your ${inSentence(back[0].name)}` : `${back.length} of your documents`}. Upload{' '}
+          {one ? 'a new copy' : 'new copies'}, then send {one ? 'it' : 'them'} again. GSP usually reviews them within 1 working day after that.
         </p>
       </div>
 
@@ -270,14 +289,16 @@ function ReturnCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
               <div className="rdoc__body">
                 <div className="rdoc__top">
                   <span className="rdoc__text">
-                    <span className="vcheck__name">{d.name}</span>
+                    {/* Demo 1: the state next to the document's name */}
+                    <span className="vcheck__name rdoc__name">
+                      {d.name} {isReady ? <span className="pill pill--ok">New file ready</span> : <span className="pill pill--bad">{rpDocLabel('rejected')}</span>}
+                    </span>
                     {slot?.file && <span className="vcheck__meta">{isReady ? `New file: ${slot.file.name}` : `You sent ${slot.file.name}`}</span>}
                   </span>
-                  {isReady ? <span className="pill pill--ok">New file ready</span> : <span className="pill pill--bad">Not verified</span>}
                 </div>
                 {!isReady && (
                   <p className="rdoc__why">
-                    <strong>Why it wasn’t verified</strong>
+                    <strong>Why it was rejected</strong>
                     {slot?.reason}
                   </p>
                 )}
@@ -391,8 +412,8 @@ function AssignContact({ form, detailsOpen }: { form: SignupForm; detailsOpen: b
                 <Icon name="pin" size={13} />
               </span>
             </span>
-            <p className="cempty__title">Add your state and city</p>
-            <p className="side-card__text">They decide your GSP Recruitment contact, who helps you get started.</p>
+            <p className="cempty__title">Finish your onboarding so we can assign you a BDM</p>
+            <p className="side-card__text">Your state and city decide who it is: your GSP Recruitment contact, who helps you get started.</p>
             {detailsOpen && (
               <button type="button" className="btn btn--link cassign__add" onClick={focusPlace}>
                 Add them

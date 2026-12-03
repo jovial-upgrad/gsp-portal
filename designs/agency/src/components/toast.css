@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Notifications: one card in the bottom-left corner of the page, beside the
-   menu, clear of the prototype's Role and Prototype buttons on the right.
+   Notifications (toasts): one card at the top centre of the page area (Deepesh,
+   Demo 1, 30 Nov; was the bottom-left corner), under the bell’s strip (clear of the page’s fade at its top edge).
    ========================================================================== */
 
-.toast-wrap { position: fixed; z-index: 70; left: calc(var(--sidebar-w) + var(--sp-12) + var(--sp-24)); bottom: var(--sp-24); width: min(420px, calc(100% - var(--sidebar-w) - 64px)); pointer-events: none; }
+.toast-wrap { position: fixed; z-index: 70; top: 92px; left: calc(var(--sidebar-w) + (100% - var(--sidebar-w)) / 2); transform: translateX(-50%); width: min(460px, calc(100% - var(--sidebar-w) - 64px)); pointer-events: none; }
 .toast { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-12) var(--sp-12) var(--sp-12) var(--sp-14, 14px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 16px 40px -12px rgba(9, 30, 66, 0.35); pointer-events: auto; }
 :root[data-theme='dark'] .toast { border-color: var(--line-strong); background: var(--surface-2); }
 .toast__icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--text-3); }
@@ -17,7 +17,7 @@
 .toast__x { flex: none; margin: -4px -4px -4px 0; color: var(--text-3); }
 /* the icon, the words and the close sit on one centre line, whether the message is one line or more (Nesil, 5 Nov) */
 
-/* phones: no menu beside the page; above the tab bar and the prototype's buttons */
+/* phones: no menu beside the page; centred under the top bar */
 @container app (max-width: 900px) {
-  .toast-wrap { left: var(--sp-16); width: min(420px, calc(100% - 32px)); bottom: 150px; }
+  .toast-wrap { left: 50%; width: min(460px, calc(100% - 32px)); top: 72px; }
 }

@@ -9,7 +9,9 @@ import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { countryByName } from '../../data/partners';
 import { CITIES, type TeamRole } from '../../data/students';
-import { TEAM_ROLES, isEmail } from '../../data/team';
+import { ADMIN_ROLE, TEAM_ROLES, adminLogLine, adminsOf, isEmail, setAdmins } from '../../data/team';
+import { EMAIL_TAKEN, emailInUse } from '../../data/directory';
+import { AdminsDialog } from '../../components/AdminsDialog';
 import { Pill, Section } from '../../institution/records/parts';
 import { bdmFor, regionOf, type Branch, type OpsMember, type OpsRp } from './data';
 import { Confirm } from './Confirm';
@@ -30,6 +32,9 @@ export function TeamSections({ r, update, log, say }: { r: OpsRp; update: (fn: (
   const [branchDlg, setBranchDlg] = useState<{ edit?: Branch } | null>(null);
   const [memberDlg, setMemberDlg] = useState<{ edit?: OpsMember } | null>(null);
   const [removing, setRemoving] = useState<{ m: OpsMember } | { b: Branch } | null>(null);
+  // Demo 1: GSP (RP Ops, and the RP's BDM) changes the RP's admins here, whoever signed up
+  const [adminsOpen, setAdminsOpen] = useState(false);
+  const admins = adminsOf(r.team);
   // GSP · Global Ops (6 Nov): no Branches or Team
   const noBranches = useHides('rp.branches');
   const noTeam = useHides('rp.team');
@@ -123,12 +128,20 @@ export function TeamSections({ r, update, log, say }: { r: OpsRp; update: (fn: (
           id="orp-team"
           action={
             <EditOnly>
-              <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => setMemberDlg({})}>
-                Add team member
-              </Button>
+              <span className="ops-acts">
+                <Button variant="secondary" iconLeft={<Icon name="user" size={18} />} onClick={() => setAdminsOpen(true)}>
+                  Change admins
+                </Button>
+                <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => setMemberDlg({})}>
+                  Add team member
+                </Button>
+              </span>
             </EditOnly>
           }
         >
+          <p className="ops-admins">
+            <span className="muted">{admins.length === 1 ? ADMIN_ROLE : `${ADMIN_ROLE}s`}</span> {admins.map((m) => m.name).join(', ') || '—'}
+          </p>
           <div className="stab-wrap">
             <table className="itab ops-tab ops-tab--mid">
               <thead>
@@ -201,6 +214,18 @@ export function TeamSections({ r, update, log, say }: { r: OpsRp; update: (fn: (
           update((x) => log({ ...x, team: isNew ? [...x.team, m] : x.team.map((y) => (y.id === m.id ? m : y)) }, isNew ? `${m.name} added to the team (${m.role}), invitation sent` : `${m.name}’s details edited`));
           say(isNew ? `${m.name} added. Invitation sent to ${m.email}.` : `${m.name} saved.`);
           setMemberDlg(null);
+        }}
+      />
+      <AdminsDialog
+        open={adminsOpen}
+        team={r.team}
+        onClose={() => setAdminsOpen(false)}
+        onSave={(ids, stepDown) => {
+          const res = setAdmins(r.team, ids, stepDown);
+          if (!res) return;
+          update((x) => log({ ...x, team: res.team }, adminLogLine(res.added, res.removed, stepDown)));
+          say(`${ADMIN_ROLE}s: ${adminsOf(res.team).map((m) => m.name).join(', ')}.`);
+          setAdminsOpen(false);
         }}
       />
       <Confirm
@@ -313,10 +338,12 @@ function MemberSheet({ open, edit, team, branches, onClose, onSave }: { open: bo
   }
   const email = m.email.trim().toLowerCase();
   const taken = team.some((x) => x.id !== m.id && x.email.toLowerCase() === email);
+  // Demo 1: an email that's anyone's account (any RP's user, any GSP user) can't be added again
+  const elsewhere = !taken && emailInUse(email, { except: edit?.email });
   const onlyAdmin = !!edit && lastAdmin(team, edit);
   const err = {
     name: m.name.trim().length < 2 ? 'Enter their full name.' : null,
-    email: !isEmail(email) ? 'Enter a work email, like name@agency.com.' : taken ? 'Someone on the team already has this email.' : null,
+    email: !isEmail(email) ? 'Enter a work email, like name@agency.com.' : taken ? 'Someone on the team already has this email.' : elsewhere ? EMAIL_TAKEN : null,
     phone: m.phone.replace(/\D/g, '').length < 7 ? 'Enter their phone number.' : null,
     branch: branches.length && !m.branch ? 'Choose their branch.' : null,
   };

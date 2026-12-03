@@ -13,7 +13,7 @@ import { mpInvite, mpOfUser, setUserOn, regionsOf, sampleMps, type MasterPartner
 import { USER_TONE, UserOnOff, UserSheet } from '../../rpops/records/MasterPartners';
 import { Sheet } from '../../components/Sheet';
 import { Toast } from '../../institution/records/parts';
-import { dateTimeText, nowIso } from '../../institution/data/records';
+import { dateTimeText, nowIso, rpStatusLabel } from '../../institution/data/records';
 import { dateText } from '../../institution/data/records';
 import { Facts, Pill, Section as Block, type Tone } from '../../institution/records/parts';
 import { useComm } from '../../finance/commission/store';
@@ -131,7 +131,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
                 </span>
               </td>
               <td>
-                <Pill tone={RP_TONE[r.status] ?? 'grey'}>{r.status}</Pill>
+                <Pill tone={RP_TONE[r.status] ?? 'grey'}>{rpStatusLabel(r.status)}</Pill>
               </td>
               <td className="num">{r.mpSince ? dateText(r.mpSince) : '—'}</td>
               <td className="num">{enrolled(r.id)}</td>

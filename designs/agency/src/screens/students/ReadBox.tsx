@@ -28,7 +28,7 @@ export function ReadBox({
   file,
   reading,
   readTitle = 'Details read',
-  readText = 'Check the highlighted fields: they can be edited.',
+  readText = 'Check what was read: it can be edited.',
   savedAs,
   onFile,
   onRemove,

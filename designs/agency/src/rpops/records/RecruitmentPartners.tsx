@@ -8,14 +8,17 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { MultiPick } from '../../components/MultiPick';
-import { Paper } from '../../components/DocView';
+import { commissionUsers } from '../../data/team';
+import { PreviewSheet } from '../../components/DocView';
+import { DocHistory } from '../../components/DocHistory';
+import { RP_DOC_STATE, SEND_BACK, canSendBack, docLogLine, fromRecord, type DocAction } from '../../data/rpDocs';
 import { FOUND_US, countryByName } from '../../data/partners';
 import { CITIES } from '../../data/students';
 import { CopyButton } from '../../institution/students/parts';
-import { RP_STATUSES, dateText, todayIso, type RpStatus } from '../../institution/data/records';
+import { RP_STATUSES, dateText, rpStatusLabel, todayIso, type RpStatus } from '../../institution/data/records';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
-import { BDMS, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
+import { BDMS, agreementSigned, commissionUser, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { TeamSections } from './Team';
@@ -26,12 +29,14 @@ import type { Application } from '../../data/applications';
 import { HOME_RP } from '../../institution/rps';
 
 const TONE: Record<RpStatus, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
-const RpPill = ({ s }: { s: RpStatus }) => <Pill tone={TONE[s]}>{s}</Pill>;
-const DOC_TONE: Record<OpsDoc['state'], Tone> = { 'With BAP': 'gsp', Verified: 'ok', 'Sent back': 'you', Missing: 'grey' };
-/** What RP Ops reads for each document's state: one with GSP is RP Ops' to verify. */
-const DOC_LABEL: Record<OpsDoc['state'], string> = { 'With BAP': 'To verify', Verified: 'Verified', 'Sent back': 'Sent back', Missing: 'Missing' };
+const RpPill = ({ s }: { s: RpStatus }) => <Pill tone={TONE[s]}>{rpStatusLabel(s)}</Pill>;
+/** Demo 1: each document's state in the words both sides use (src/data/rpDocs.ts), next to its name. */
+const DocPill = ({ d }: { d: OpsDoc }) => {
+  const st = RP_DOC_STATE[fromRecord(d.state)];
+  return <Pill tone={st.tone}>{st.label}</Pill>;
+};
 const TILES: { key: RpStatus; label: string; tone: Tone }[] = [
-  { key: 'Verifying', label: 'To verify', tone: 'gsp' },
+  { key: 'Verifying', label: rpStatusLabel('Verifying'), tone: 'gsp' },
   { key: 'Not activated', label: 'Not activated', tone: 'you' },
   { key: 'Documents sent back', label: 'Sent back', tone: 'you' },
   { key: 'Activated', label: 'Not signed yet', tone: 'uni' },
@@ -153,7 +158,7 @@ export function RecruitmentPartners({
               <span className="vh">Search recruitment partners</span>
               <input id="orp-q" type="search" placeholder="Name, city, code or contact" value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
-            <MultiPick id="orp-status" label="Status" value={status} options={[...RP_STATUSES]} onChange={setStatus} empty="All statuses" all="All statuses" />
+            <MultiPick id="orp-status" label="Status" value={status.map(rpStatusLabel)} options={RP_STATUSES.map(rpStatusLabel)} onChange={(l) => setStatus(l.map((x) => RP_STATUSES.find((k) => rpStatusLabel(k) === x) ?? x))} empty="All statuses" all="All statuses" />
             <MultiPick id="orp-region" label="Sales region" value={regions} options={[...new Set(rps.map((r) => regionOf(r.country)))].sort()} onChange={setRegions} empty="All sales regions" all="All sales regions" />
             <MultiPick id="orp-bdm" label="BDM" value={bdms} options={[...new Set(rps.map((r) => r.recruitment))].sort()} onChange={setBdms} empty="All BDMs" all="All BDMs" search />
           </div>
@@ -296,15 +301,38 @@ function RpPage({
   const ready = allVerified(r);
   const logs = [...r.activity.map((e) => ({ when: dateText(e.at), what: e.what, t: Date.parse(e.at) })), ...r.log.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at }))].sort((a, b) => b.t - a.t);
 
-  // documents: verify, or send back with a note; the partner's status follows
+  // documents: verify, or send back with a note; the partner's status follows. Demo 1: a verified document can still
+  // be sent back (undo verify) until the agreement is signed; the log names the document's type, never its file.
+  const signed = agreementSigned(r);
   const statusAfterDocs = (docs: OpsDoc[], was: RpStatus): RpStatus =>
-    docs.some((d) => d.state === 'Sent back') ? 'Documents sent back' : docs.every((d) => d.state === 'Verified') ? (was === 'Agreement signed' ? was : 'Activated') : was;
+    docs.some((d) => d.state === 'Sent back')
+      ? 'Documents sent back'
+      : docs.every((d) => d.state === 'Verified')
+        ? was === 'Agreement signed'
+          ? was
+          : 'Activated'
+        : was === 'Documents sent back' || was === 'Activated'
+          ? 'Verifying'
+          : was;
+  const docLog = (x: OpsRp, doc: string, action: DocAction, by: string, reason?: string): OpsRp => ({ ...x, log: [...x.log, { at: now(), what: docLogLine(doc, action, by, reason), doc, action }] });
   const decide = (d: OpsDoc, state: 'Verified' | 'Sent back', reason?: string) => {
     update((x) => {
       const docs = x.docs.map((y) => (y.name === d.name ? { ...y, state, by: me, at: now(), reason } : y));
-      return log({ ...x, docs, status: statusAfterDocs(docs, x.status) }, state === 'Verified' ? `${d.name} verified by ${me}` : `${d.name} sent back by ${me}: ${reason}`);
+      return docLog({ ...x, docs, status: statusAfterDocs(docs, x.status) }, d.name, state === 'Verified' ? 'verified' : 'sent-back', me, reason);
     });
     say(state === 'Verified' ? `${d.name} verified.` : `${d.name} sent back to ${r.name}.`);
+  };
+  // prototype only: the RP uploads a new file for a document GSP sent back; the rejected one goes to its history
+  const rpReplacesDoc = (d: OpsDoc) => {
+    update((x) => {
+      const docs = x.docs.map((y): OpsDoc => {
+        if (y.name !== d.name) return y;
+        const n = (y.history?.length ?? 0) + 2;
+        const old = { file: y.file, by: y.upBy ?? x.contact.name, at: y.upAt ?? now(), state: fromRecord(y.state), reason: y.reason, decidedBy: y.by, decidedAt: y.at };
+        return { ...y, state: 'With BAP', file: y.file.replace(/(-v\d+)?(\.[a-z]+)$/i, `-v${n}$2`), upBy: x.contact.name, upAt: now(), by: undefined, at: undefined, reason: undefined, history: [old, ...(y.history ?? [])] };
+      });
+      return docLog({ ...x, docs, status: statusAfterDocs(docs, x.status) }, d.name, 'uploaded', x.contact.name);
+    });
   };
 
   // the agreement
@@ -378,7 +406,7 @@ function RpPage({
                 ['State or province', r.state || none],
                 ['City', r.city],
                 ['Owner', r.owner || none],
-                ...(noCommissionEmail ? [] : ([['Commission statements', r.cemail || none]] as [string, React.ReactNode][])),
+                ...(noCommissionEmail ? [] : ([['Commission statements', commissionUser(r) ? `${commissionUser(r)!.name} · ${commissionUser(r)!.email}` : none]] as [string, React.ReactNode][])),
                 ['How they found GSP', r.foundUs],
                 ['Onboarded on', <span key="o" className="num">{dateText(r.since)}</span>],
               ])}
@@ -429,44 +457,64 @@ function RpPage({
             <>
               <Section title="Onboarding documents" id="orp-docs">
                 <ul className="ops-docs">
-                  {r.docs.map((d) => (
-                    <li key={d.name} className="ops-doc">
-                      <Icon name="file" size={18} />
-                      <span className="ops-doc__t">
-                        <span className="ops-doc__name">{d.name}</span>
-                        {d.state === 'Verified' && d.by && d.at && <span className="ops-doc__meta">Verified by {d.by}, {stampOf(d.at)}</span>}
-                        {d.state === 'Sent back' && d.by && d.at && (
-                          <span className="ops-doc__meta is-back">
-                            Sent back by {d.by}, {stampOf(d.at)}
-                            {d.reason ? `: ${d.reason}` : ''}
+                  {r.docs.map((d) => {
+                    const st = fromRecord(d.state);
+                    const back = canSendBack(st, signed);
+                    return (
+                      <li key={d.name} className="ops-doc">
+                        <Icon name="file" size={18} />
+                        <span className="ops-doc__t">
+                          {/* Demo 1: the state next to the document's name, not at the far right */}
+                          <span className="ops-doc__name">
+                            {d.name} <DocPill d={d} />
                           </span>
-                        )}
-                        {d.state === 'Missing' && <span className="ops-doc__meta">Not uploaded yet</span>}
-                      </span>
-                      <span className="ops-doc__acts">
-                        {d.state !== 'Missing' && (
-                          <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'preview', name: d.name, file: d.file })}>
-                            Preview<span className="vh"> {d.name}</span>
-                          </button>
-                        )}
-                        <Pill tone={DOC_TONE[d.state]}>{DOC_LABEL[d.state]}</Pill>
-                        {d.state === 'With BAP' && (
-                          <>
+                          {d.state !== 'Missing' && d.upBy && d.upAt && (
+                            <span className="ops-doc__meta">
+                              {d.file} · uploaded by {d.upBy}, {stampOf(d.upAt)}
+                            </span>
+                          )}
+                          {d.state === 'Verified' && d.by && d.at && <span className="ops-doc__meta">Verified by {d.by}, {stampOf(d.at)}</span>}
+                          {d.state === 'Sent back' && d.by && d.at && (
+                            <span className="ops-doc__meta is-back">
+                              Rejected by {d.by}, {stampOf(d.at)}
+                              {d.reason ? `: ${d.reason}` : ''}
+                            </span>
+                          )}
+                          {d.state === 'Missing' && <span className="ops-doc__meta">Not uploaded yet</span>}
+                          <DocHistory id={`orp-doc-${d.name.replace(/[^a-z]+/gi, '-')}`} versions={d.history} onOpen={(v) => setPop({ kind: 'preview', name: `${d.name} (earlier version)`, file: v.file })} />
+                          {d.state === 'Sent back' && (
+                            <EditOnly>
+                              <button type="button" className="ops-proto" onClick={() => rpReplacesDoc(d)}>
+                                Prototype: the RP uploads a new {d.name.charAt(0).toLowerCase() + d.name.slice(1)}
+                              </button>
+                            </EditOnly>
+                          )}
+                        </span>
+                        <span className="ops-doc__acts">
+                          {d.state !== 'Missing' && (
+                            <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'preview', name: d.name, file: d.file })}>
+                              Preview<span className="vh"> {d.name}</span>
+                            </button>
+                          )}
+                          {d.state === 'With BAP' && (
                             <EditOnly>
                               <Button variant="secondary" size="sm" onClick={() => decide(d, 'Verified')}>
                                 Verify<span className="vh"> {d.name}</span>
                               </Button>
                             </EditOnly>
+                          )}
+                          {back && (
                             <EditOnly>
                               <Button variant="secondary" size="sm" onClick={() => setPop({ kind: 'doc-back', doc: d })}>
-                                Send back<span className="vh"> {d.name}</span>
+                                {SEND_BACK.action}
+                                <span className="vh"> {d.name}</span>
                               </Button>
                             </EditOnly>
-                          </>
-                        )}
-                      </span>
-                    </li>
-                  ))}
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </Section>
   
@@ -612,9 +660,7 @@ function RpPage({
       </TabPanel>
 
       {/* the pop-ups */}
-      <Sheet open={pop?.kind === 'preview'} onClose={close} center className="iform" title={pop?.kind === 'preview' ? pop.name : ''} sub={pop?.kind === 'preview' ? pop.file : undefined}>
-        {pop?.kind === 'preview' && <Paper d={{ name: pop.name, file: pop.file }} />}
-      </Sheet>
+      {pop?.kind === 'preview' && <PreviewSheet d={{ name: pop.name, file: pop.file }} open onClose={close} />}
       <DetailsSheet
         open={pop?.kind === 'details'}
         r={r}
@@ -680,7 +726,10 @@ function RpPage({
       <ReasonSheet
         open={pop?.kind === 'doc-back'}
         title={pop?.kind === 'doc-back' ? `Send back the ${pop.doc.name.charAt(0).toLowerCase()}${pop.doc.name.slice(1)}` : ''}
-        cta="Reject and send back"
+        explain={pop?.kind === 'doc-back' ? [SEND_BACK.explain, pop.doc.state === 'Verified' ? SEND_BACK.undo : ''].filter(Boolean).join(' ') : undefined}
+        label={SEND_BACK.question}
+        required={SEND_BACK.required}
+        cta={SEND_BACK.confirm}
         onClose={close}
         onSave={(reason) => {
           if (pop?.kind === 'doc-back') decide(pop.doc, 'Sent back', reason);
@@ -764,8 +813,29 @@ function PickSheet({ open, title, label, options, value, cta, onClose, onSave }:
   );
 }
 
-/** Sending something back always says why (Nesil, 4 Nov). */
-function ReasonSheet({ open, title, cta, onClose, onSave }: { open: boolean; title: string; cta: string; onClose: () => void; onSave: (reason: string) => void }) {
+/**
+ * Sending something back always says why (Nesil, 4 Nov). Demo 1: the pop-up says what Send back does and asks
+ * "What's wrong, and what should the RP fix?" (required).
+ */
+function ReasonSheet({
+  open,
+  title,
+  cta,
+  explain,
+  label = 'Why it’s sent back',
+  required = 'Write why it’s sent back: the RP sees this note.',
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  title: string;
+  cta: string;
+  explain?: string;
+  label?: string;
+  required?: string;
+  onClose: () => void;
+  onSave: (reason: string) => void;
+}) {
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const [seen, setSeen] = useState(open);
@@ -773,7 +843,7 @@ function ReasonSheet({ open, title, cta, onClose, onSave }: { open: boolean; tit
     setSeen(open);
     if (open) (setReason(''), setTried(false));
   }
-  const err = !reason.trim() ? 'Write why it’s sent back: the RP sees this note.' : null;
+  const err = !reason.trim() ? required : null;
   return (
     <Sheet
       open={open}
@@ -781,6 +851,7 @@ function ReasonSheet({ open, title, cta, onClose, onSave }: { open: boolean; tit
       center
       className="iform"
       title={title}
+      sub={explain}
       footer={
         <Foot onClose={onClose}>
           <Button
@@ -794,9 +865,9 @@ function ReasonSheet({ open, title, cta, onClose, onSave }: { open: boolean; tit
         </Foot>
       }
     >
-      <Field id="ops-why" label="Why it’s sent back" required error={tried ? err : null}>
+      <Field id="ops-why" label={label} required error={tried ? err : null}>
         <div className="control iform__area">
-          <textarea id="ops-why" className="control__input" rows={4} value={reason} placeholder="What’s wrong, and what to upload instead" aria-invalid={(tried && !!err) || undefined} onChange={(e) => setReason(e.target.value)} />
+          <textarea id="ops-why" className="control__input" rows={4} value={reason} aria-invalid={(tried && !!err) || undefined} onChange={(e) => setReason(e.target.value)} />
         </div>
       </Field>
     </Sheet>
@@ -887,7 +958,7 @@ type DetailsValue = Pick<OpsRp, 'name' | 'contact' | 'country' | 'state' | 'city
 function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; onClose: () => void; onSave: (v: DetailsValue) => void }) {
   const fromRp = () => {
     const [dial, ...rest] = r.contact.phone.split(' ');
-    return { name: r.name, cname: r.contact.name, email: r.contact.email, dial, number: rest.join(' '), country: r.country, state: r.state ?? '', city: r.city, owner: r.owner ?? '', cemail: r.cemail ?? '', foundUs: r.foundUs };
+    return { name: r.name, cname: r.contact.name, email: r.contact.email, dial, number: rest.join(' '), country: r.country, state: r.state ?? '', city: r.city, owner: r.owner ?? '', cemail: commissionUser(r)?.email ?? '', foundUs: r.foundUs };
   };
   const [v, setV] = useState(fromRp);
   const [tried, setTried] = useState(false);
@@ -907,8 +978,9 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
     phone: digits.length < 6 ? 'Enter the whole phone number.' : null,
     country: !v.country ? 'Choose the country.' : null,
     city: !v.city.trim() ? 'Enter the city.' : null,
-    cemail: v.cemail.trim() && !EMAIL.test(v.cemail.trim()) ? 'Enter an email like name@example.com.' : null,
   };
+  // Demo 1: commission statements go to one of the RP's users whose role may see commissions
+  const cUsers = commissionUsers(r.team);
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
     setTried(true);
@@ -989,8 +1061,14 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
           </datalist>
         )}
         <span className="ops-gap" aria-hidden="true" />
-        <Field id="orp-e-cemail" label="Commission statements" optional error={show('cemail')}>
-          <TextInput id="orp-e-cemail" type="email" value={v.cemail} placeholder="Email" invalid={!!show('cemail')} onChange={(e) => set({ cemail: e.target.value })} />
+        <Field id="orp-e-cemail" label="Commission statements" hint="One of the RP’s users who can see commissions.">
+          <SelectInput id="orp-e-cemail" value={v.cemail} aria-describedby="orp-e-cemail-hint" onChange={(e) => set({ cemail: e.target.value })}>
+            {cUsers.map((m) => (
+              <option key={m.id} value={m.email}>
+                {m.name} · {m.email}
+              </option>
+            ))}
+          </SelectInput>
         </Field>
         <Field id="orp-e-found" label="How they found GSP" required>
           <SelectInput id="orp-e-found" value={v.foundUs} onChange={(e) => set({ foundUs: e.target.value })}>

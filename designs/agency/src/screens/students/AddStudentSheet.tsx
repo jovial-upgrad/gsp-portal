@@ -67,7 +67,7 @@ export function AddStudentSheet({
   const touch = (k: FieldKey) => setA((p) => ({ ...p, touched: { ...p.touched, [k]: true } }));
   const up = (patch: Partial<AddForm>) => setA((p) => ({ ...p, f: { ...p.f, ...patch }, auto: p.auto.filter((k) => !(k in patch)) }));
   const isAuto = (k: keyof AddForm) => a.auto.includes(k);
-  const autoHint = (k: keyof AddForm) => (isAuto(k) ? 'From the passport. Check it.' : undefined);
+  const autoHint = (k: keyof AddForm) => (isAuto(k) ? 'From passport' : undefined);
 
   // a failed submit takes people to the first field to fix
   useEffect(() => {
@@ -200,7 +200,7 @@ export function AddStudentSheet({
           file={a.file?.name}
           reading={a.reading}
           readTitle="Details read from the passport"
-          readText="Check the highlighted fields before you add the student."
+          readText="Check the details read from it before you add the student."
           savedAs="saved as their passport"
           onFile={readFile}
           onRemove={removeFile}

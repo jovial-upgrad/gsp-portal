@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import type { DocNeed } from '../../data/partners';
 import { FILE_RULES, RULES_SHORT, checkFile, fmtSize, type DocSlot } from './docs';
+import { rpDocLabel } from '../../data/rpDocs';
 import type { SignupState } from './model';
 
 type SetState = (fn: (s: SignupState) => SignupState) => void;
@@ -68,7 +69,16 @@ export function useDocUploads(set: SetState) {
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
   const patch = (name: string, slot: DocSlot) =>
-    set((p) => ({ ...p, docs: { ...p.docs, [name]: { ...slot, reason: p.docs[name]?.reason } } }));
+    set((p) => {
+      const was = p.docs[name];
+      const by = `${p.form.first} ${p.form.last}`.trim();
+      // Demo 1: a new file over one GSP rejected keeps the rejected one in the document's history, with GSP's reason
+      const keep = was?.status === 'sent-back' && was.file && slot.file && was.file.name !== slot.file.name;
+      const history = keep
+        ? [{ file: was.file!.name, size: was.file!.size, by: was.by ?? by, at: was.at ?? p.sentAt ?? Date.now(), state: 'rejected' as const, reason: was.reason, decidedBy: 'GSP', decidedAt: p.reviewedAt }, ...(was.history ?? [])]
+        : was?.history;
+      return { ...p, docs: { ...p.docs, [name]: { ...slot, reason: was?.reason, history, ...(slot.status === 'uploaded' ? { by, at: Date.now() } : { by: was?.by, at: was?.at }) } } };
+    });
 
   const drop = (name: string) => {
     window.clearTimeout(timers.current.get(name));
@@ -98,8 +108,12 @@ export function useDocUploads(set: SetState) {
   const clear = (doc: DocNeed) => {
     drop(doc.name);
     set((p) => {
-      const reason = p.docs[doc.name]?.reason;
-      return { ...p, docs: { ...p.docs, [doc.name]: reason ? { status: 'sent-back', reason } : { status: 'empty' } } };
+      const was = p.docs[doc.name];
+      const reason = was?.reason;
+      // removing the new file brings back the rejected one it replaced (from the history), with GSP's reason
+      const [last, ...rest] = was?.history ?? [];
+      const back = reason && last && last.state === 'rejected' ? { file: { name: last.file, size: last.size ?? 0, type: '' }, by: last.by, at: last.at, history: rest } : { history: was?.history };
+      return { ...p, docs: { ...p.docs, [doc.name]: reason ? { status: 'sent-back', reason, ...back } : { status: 'empty' } } };
     });
   };
   return { onFile, clear };
@@ -148,7 +162,7 @@ export function DocSlotRow({
         </div>
         {/* a document GSP sent back says so until its new file has gone to GSP */}
         {slot.reason && status !== 'uploaded' && status !== 'uploading' ? (
-          <span className="pill pill--bad">Not verified</span>
+          <span className="pill pill--bad">{rpDocLabel('rejected')}</span>
         ) : slot.reason ? (
           <span className="dslot__need is-new">New file</span>
         ) : (
@@ -160,7 +174,7 @@ export function DocSlotRow({
         <p className="dslot__reason">
           <Icon name="alert" size={16} />
           <span>
-            <strong>Why it wasn’t verified</strong>
+            <strong>Why it was rejected</strong>
             {slot.reason}
           </span>
         </p>
@@ -204,8 +218,8 @@ export function DocSlotRow({
                 </button>
               </>
             )}
-            {status === 'checking' && <span className="who who--gsp">Verifying</span>}
-            {status === 'accepted' && <span className="pill pill--ok">Verified</span>}
+            {status === 'checking' && <span className="who who--gsp">{rpDocLabel('review')}</span>}
+            {status === 'accepted' && <span className="pill pill--ok">{rpDocLabel('verified')}</span>}
           </span>
         </div>
       )}

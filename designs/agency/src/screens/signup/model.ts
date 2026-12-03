@@ -1,5 +1,7 @@
-import { countryByName, emailInUse } from '../../data/partners';
+import { countryByName } from '../../data/partners';
+import { EMAIL_TAKEN, emailInUse } from '../../data/directory';
 import { checkPassword } from '../signin/model';
+import { ADMIN_ROLE, commissionUsers } from '../../data/team';
 import type { DocFile, DocSlot } from './docs';
 
 /**
@@ -132,7 +134,6 @@ export const SAMPLE: SignupForm = {
   state: 'Karnataka',
   city: 'Bengaluru',
   phone: '98450 12345',
-  cemail: 'accounts@brightpathoverseas.in',
   src: 'Event or fair',
 };
 const PW = 'Bright2026';
@@ -214,7 +215,7 @@ export function validateRegister(s: SignupState): Errors {
   if (!countryByName(f.country)) e.country = 'Choose your country from the list.';
   if (!f.email.trim()) e.email = 'Enter your business email.';
   else if (!isEmail(f.email)) e.email = 'Enter a full email address, like you@youragency.com.';
-  else if (emailInUse(f.email)) e.email = 'This email already has a GSP account.';
+  else if (emailInUse(f.email)) e.email = EMAIL_TAKEN;
   const pw = checkPassword(f.pw, f.email);
   if (!f.pw) e.pw = 'Choose a password.';
   else if (!pw.meetsHint) e.pw = PASSWORD_RULE;
@@ -241,10 +242,18 @@ export function validateDetails(s: SignupState): Errors {
     if (!isEmail(f.ownerEmail)) e.ownerEmail = 'Enter the owner’s email.';
     if (digits(f.ownerPhone) < 7) e.ownerPhone = 'Enter the owner’s mobile number.';
   }
-  if (!f.cemail.trim()) e.cemail = 'Enter the email where commission statements should go.';
-  else if (!isEmail(f.cemail)) e.cemail = 'Enter a full email address, like accounts@youragency.com.';
+  // Demo 1: commission statements go to a portal user whose role may see commissions (empty: the admin who registered)
+  if (f.cemail.trim() && !commissionUsers(registrantTeam(f)).some((m) => m.email.toLowerCase() === f.cemail.trim().toLowerCase())) e.cemail = 'Pick someone from the list: statements go to a user who can see commissions.';
   return e;
 }
+
+/**
+ * The agency's users while it registers: the person who signed up, its admin (Demo 1: "This email gets admin rights
+ * and will see commissions"). The team grows on Profile once the portal opens.
+ */
+export const registrantTeam = (f: Pick<SignupForm, 'first' | 'last' | 'email'>) => [{ id: 'me', name: `${f.first} ${f.last}`.trim(), email: f.email.trim(), role: ADMIN_ROLE }];
+/** Where commission statements go while registering: the picked user, else the admin who registered. */
+export const commissionEmailOf = (f: Pick<SignupForm, 'first' | 'last' | 'email' | 'cemail'>) => f.cemail.trim() || f.email.trim();
 
 /** Field order for the error count and focus. */
 export const REGISTER_ORDER: (keyof SignupForm)[] = ['first', 'last', 'phone', 'biz', 'country', 'email', 'pw', 'pw2'];

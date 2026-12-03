@@ -359,6 +359,21 @@ export const partnerIdOf = (uniId: string) => PARTNER_OF[uniId] ?? `ip-${uniId}`
 export const RP_STATUSES = ['Not activated', 'Verifying', 'Documents sent back', 'Activated', 'Agreement signed', 'Rejected', 'Suspended', 'Dormant'] as const;
 export type RpStatus = (typeof RP_STATUSES)[number];
 /**
+ * How each status reads (Demo 1, 30 Nov: "Verifying" reads **Under review**, as its documents do; src/data/rpDocs.ts).
+ * The keys stay, so the rules on them (earning, notices) don't change.
+ */
+export const RP_STATUS_LABEL: Record<RpStatus, string> = {
+  'Not activated': 'Not activated',
+  Verifying: 'Under review',
+  'Documents sent back': 'Documents sent back',
+  Activated: 'Activated',
+  'Agreement signed': 'Agreement signed',
+  Rejected: 'Rejected',
+  Suspended: 'Suspended',
+  Dormant: 'Dormant',
+};
+export const rpStatusLabel = (s: string) => RP_STATUS_LABEL[s as RpStatus] ?? s;
+/**
  * QA r3b (N8): what each status lets a partner earn. `earns`: its students' commission is worked out and paid;
  * `held`: worked out but held until the status changes (D23, Suspended); `none`: it can't earn (not yet a partner,
  * turned down, or gone quiet), so no line is paid and no notice applies. One rule for the engine, a notice's RPs and

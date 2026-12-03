@@ -1,0 +1,3 @@
+/* Change admins (Demo 1): the team as ticks, then the role for anyone who stops being an admin */
+.admins__list { display: grid; gap: var(--sp-12); margin: 0 0 var(--sp-16); padding: 0; border: 0; }
+.admins__list > legend { margin-bottom: var(--sp-8); }

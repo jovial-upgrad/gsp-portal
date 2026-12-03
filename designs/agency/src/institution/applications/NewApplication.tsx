@@ -804,7 +804,8 @@ function Documents({
   onRemove: (d: AppDoc) => void;
 }) {
   const required = docs.filter((d) => d.need === 'required');
-  const ready = required.filter((d) => (up[d.key] ? up[d.key]!.phase === 'ok' : !!s.docs[d.key])).length;
+  const isIn = (d: AppDoc) => (up[d.key] ? up[d.key]!.phase === 'ok' : !!s.docs[d.key]);
+  const ready = required.filter(isIn).length;
   return (
     <Step
       id="na-docs"
@@ -813,7 +814,7 @@ function Documents({
       state={state}
       meta={
         <span className="nadocs2__count" aria-live="polite">
-          <span className="num">{ready}</span> of <span className="num">{required.length}</span> required ready
+          {docsWords(required, isIn)}
         </span>
       }
     >
@@ -828,6 +829,17 @@ function Documents({
       </ol>
     </Step>
   );
+}
+
+/**
+ * The documents in plain words (Demo 1: no "2 of 3 required ready"): what's added, then what's still to add, by name.
+ * "Passport, Transcript added · 1 to add: English test".
+ */
+function docsWords(required: AppDoc[], isIn: (d: AppDoc) => boolean) {
+  const added = required.filter(isIn).map((d) => d.name);
+  const left = required.filter((d) => !isIn(d)).map((d) => d.name);
+  if (!left.length) return `${added.join(', ')} added · nothing more to add`;
+  return [added.length ? `${added.join(', ')} added` : '', `${left.length} to add: ${left.join(', ')}`].filter(Boolean).join(' · ');
 }
 
 function DocCard({ n, d, s, u, bad, onFile, onRemove }: { n: number; d: AppDoc; s: Student; u?: Up; bad?: string; onFile: (f: File | null) => void; onRemove: () => void }) {
@@ -915,7 +927,9 @@ function DocCard({ n, d, s, u, bad, onFile, onRemove }: { n: number; d: AppDoc; 
           </span>
           <div className="mfile__t">
             <p className="mfile__name">
-              <span className="mfile__file">{u ? u.file : onProfile!.file}</span>
+              <span className="mfile__file">
+                {d.name}: {u ? u.file : onProfile!.file}
+              </span>
               {u && <span className="mfile__size">{sizeText(u.size)}</span>}
             </p>
             {state === 'sending' ? (
@@ -936,7 +950,7 @@ function DocCard({ n, d, s, u, bad, onFile, onRemove }: { n: number; d: AppDoc; 
           {state !== 'sending' && state !== 'reading' && (
             <span className="mfile__acts">
               <label className={`btn btn--${state === 'flag' ? 'primary' : 'secondary'} btn--sm`} htmlFor={id}>
-                {state === 'profile' ? 'Use another file' : state === 'flag' ? 'Re-upload' : 'Replace'}
+                {state === 'flag' ? 'Re-upload' : 'Replace'}
               </label>
               {u && (
                 <button type="button" className="mfile__x" aria-label={`Remove ${u.file}`} onClick={onRemove}>

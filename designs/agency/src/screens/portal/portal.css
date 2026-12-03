@@ -668,3 +668,32 @@
 .hsum__start { display: grid; gap: var(--sp-12); }
 @media (max-width: 1100px) { .hsum__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .hsum__row { grid-template-columns: minmax(0, 1fr) 18px; grid-template-areas: 'who go' 'tags go' 'what go'; } .hsum__tags { justify-self: start; } }
+
+/* Demo 1: the admins, Change admins beside Invite, and the team's log */
+.tacts { display: inline-flex; flex-wrap: wrap; gap: var(--sp-8); justify-content: flex-end; }
+.tadmins { margin: calc(var(--sp-4) * -1) 0 var(--sp-12); color: var(--text-2); font-size: var(--t-body-sm, 14px); }
+.tadmins__k { color: var(--text-3); font-size: var(--t-caption); line-height: var(--lh-caption); text-transform: none; margin-right: var(--sp-8); }
+.tlog { display: grid; gap: var(--sp-8); margin: var(--sp-8) 0 0; padding: 0; list-style: none; }
+.tlog__item { display: grid; grid-template-columns: 170px 1fr; gap: var(--sp-12); color: var(--text-2); }
+.tlog__at { color: var(--text-3); }
+@container app (max-width: 600px) { .tlog__item { grid-template-columns: 1fr; gap: 0; } }
+
+/* Demo 1: a document's state next to its name; a rejected one says why and takes its new file in its own card */
+.sdoc__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+.sdoc__name .pill { font-weight: var(--fw-medium); }
+.pdocs .sdoc.is-rejected { margin: var(--sp-8) 0; padding: var(--sp-16); border: 1px solid var(--bad-line); border-radius: 14px; background: color-mix(in srgb, var(--bad-bg) 45%, var(--surface)); }
+.pdocs .sdoc.is-rejected + .sdoc { border-top: 0; }
+.pdocs__why { margin-top: var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.pdocs__why strong { display: block; color: var(--bad); font-weight: var(--fw-semi); }
+.pdocs__up { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); margin-top: var(--sp-10, 10px); }
+.pdocs__next { display: flex; gap: var(--sp-8); align-items: flex-start; margin: var(--sp-8) 0 0; padding: var(--sp-10, 10px) var(--sp-12); border-radius: 12px; background: var(--you-bg); color: var(--you); font-size: var(--t-label); }
+.pdocs__send { display: flex; justify-content: flex-end; margin-top: var(--sp-12); }
+
+/* Demo 1: Home's next step, above everything else in the main column */
+.nstep { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-8) var(--sp-16); padding: var(--sp-16) var(--sp-20, 20px); margin-bottom: var(--sp-16); border-left: 4px solid var(--you-dot); }
+.nstep--gsp { border-left-color: var(--gsp-dot); }
+.nstep > .who { grid-column: 1 / -1; justify-self: start; }
+.nstep__title { font-size: var(--t-h4, 18px); line-height: 1.35; font-weight: var(--fw-semi); color: var(--text); }
+.nstep__text { margin-top: 2px; color: var(--text-2); font-size: var(--t-label); }
+@container app (max-width: 600px) { .nstep { grid-template-columns: 1fr; } .nstep .btn { justify-self: start; } }
+.rdoc__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }

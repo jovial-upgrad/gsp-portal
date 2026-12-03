@@ -41,6 +41,8 @@ const shortName = (name: string) => name.replace(/University of |\s*University/g
 export function useInbox(o: {
   role: 'rp' | 'gsp';
   access: 'setup' | 'verifying' | 'all';
+  /** GSP sent documents back: the one notification that says so (Demo 1). */
+  sentBack?: { title: string; text: string; at: number } | null;
   agency: string;
   country?: string;
   apps: Application[];
@@ -56,8 +58,8 @@ export function useInbox(o: {
   const [live, setLive] = useState<Note[]>([]);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const sample = useMemo(
-    () => notesFor(o.role, { access: o.access, agency: o.agency, apps: o.apps.map((a) => a.id), students: o.students.map((s) => s.id) }),
-    [o.access, o.agency, o.apps.length, o.students.length], // eslint-disable-line react-hooks/exhaustive-deps
+    () => notesFor(o.role, { access: o.access, agency: o.agency, apps: o.apps.map((a) => a.id), students: o.students.map((s) => s.id), sentBack: o.sentBack }),
+    [o.access, o.agency, o.apps.length, o.students.length, o.sentBack?.text, o.sentBack?.at], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const notes = useMemo(() => [...live, ...(o.extra ?? []), ...sample], [live, sample, o.extra]);
   const notices = useMemo(() => noticesFor(o.role, o.anns.list, o.anns.names, o.country), [o.anns, o.role, o.country]);

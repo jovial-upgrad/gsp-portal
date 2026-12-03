@@ -295,7 +295,7 @@ From the animation library: fast and calm, transform and opacity only, built wit
   | Pop-up scrim | 0.24 s | fade |
   | Confirmation | 0.2 s | scrim 0.18 s |
   | Menus, flyouts | 0.18 s | exit 0.12 s |
-  | Toast | 0.22 s | from x −12 at scale 0.98 |
+  | Toast | 0.22 s | from y −12 at scale 0.98 (top centre) |
   | Dropdown list | `--dur-2` | from y −4 at scale 0.99 |
   | Nav and tab lens | spring | stiffness 520, damping 40 to 42 |
   | Switch knob | 420 ms | spring `cubic-bezier(.3,1.5,.5,1)` |
@@ -667,6 +667,7 @@ Use it wherever several values can be picked: filters, members, countries.
 
 One `.control` holding:
 - a dial-code dropdown, with a list at least 300 wide grouped into "Where most partners are" and "All countries";
+  - **the country's flag** beside the code, in the field and on every option (Demo 1, 3 Dec): an emoji from the country's ISO code (`flagOf`), 18 px, no image files. Options are keyed by country, so codes several countries share (+1) stay apart; the field shows the form's country (`country` prop) or, failing that, the one with most states (`countryForDial`);
 - a number field (`type="tel"`, digits, spaces and dashes only).
 
 ### 5.10 Pop-up: `Sheet` (`sheet.css`, `.sheet`)
@@ -772,7 +773,7 @@ A toggle button (`aria-pressed`) for views and filters, such as "Assigned to me 
 | Class / component | Size | Use |
 | --- | --- | --- |
 | `.who` (`base.css`) | 20 high, `--t-micro` medium, 6 px dot | **Who has it:** `--you`, `--gsp`, `--uni`, `--ok`, `--end` |
-| `Pill({ tone })` / `.dpill` | 24 high, `--t-micro` medium, 6 px dot | Record and document status. Tones: ok (Live, Verified), gsp (Checking, Setting up), you (Missing, Paused), bad, uni, grey (Ended, Hidden) |
+| `Pill({ tone })` / `.dpill` | 24 high, `--t-micro` medium, 6 px dot | Record and document status. Tones: ok (Live, Verified), gsp (Checking, Setting up, **Under review**), you (Missing, Paused), bad (**Rejected**), uni, grey (Ended, Hidden). An RP's document state sits **next to the document's name**, never at the row's far right (Demo 1); its words come from `src/data/rpDocs.ts` |
 | `.cfg__state` | 26 high, `--t-caption` semibold, 7 px dot | Active or inactive in settings; `.is-on` is green |
 | `.cfg__tag` | 22 high, `--t-caption` medium | Labels; `--soft` is navy-soft; `--dl` is violet |
 | SLA pill (`.mw-pill`, `.gw-pill`…) | 26 high, `--t-caption` semibold, 7 px dot | On track (green), Due soon (grey with a red dot), Breached (red), Paused and Completed (grey) |
@@ -840,8 +841,8 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 
 ### 5.20 Toast: `Toast` (`toast.css`)
 
-- **Where:** **the bottom left**, beside the sidebar: fixed, z 70, `left: calc(sidebar + 36px)`, bottom 24, at most 420 wide.
-  - On phones: left 16, bottom 150.
+- **Where:** **top centre of the page area** (Deepesh, Demo 1, 30 Nov; it was the bottom left): fixed, z 70, top 92 (under the bell's strip, clear of the page's fade), centred on the area right of the sidebar, at most 460 wide. It slides down from y −12.
+  - On phones: centred, top 72 (under the top bar), the width less 32.
 - **Card:** padding 12, radius 14, 1 px `--line` border, a soft drop shadow. The icon, the words and × are **centred on one line**, whether the message has one line or two.
   - A 34 px icon tile: grey, green (`ok`) or amber (`star`).
   - The title is `--t-label` semibold; an optional line sits under it in `--t-caption`.
@@ -870,7 +871,9 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 
 ### 5.22 Other shared pieces
 
-- `DocView`: Preview and Download icon buttons (32 px) and a paper preview pop-up.
+- `DocView`: Preview and Download icon buttons (32 px) and the **preview** pop-up (`PreviewSheet`, `.dprev`; Demo 1): 960 wide, expandable to the window, a toolbar above the page with **Zoom out**, the zoom in %, **Zoom in** (50–300%, steps of 25), **Rotate** (90° steps) and **Reset**; the page sits in a 62vh viewer that scrolls when zoomed; an optional `note` line above (a rejected file's state); Close and Download at the bottom right. Every role uses it for documents.
+- `DocHistory` (`dochistory.css`, `.dhist`; Demo 1): a document's earlier files, folded under it as **History (n)**: each file (opens it), its state tag (`.dhist__st`, tone from `src/data/rpDocs.ts`), who uploaded it and when, who decided and the reason. View only: nothing in it can be changed.
+- `AdminsDialog` (`admins.css`; Demo 1): Change admins. The team as checkboxes (email and role under each name), "Keep at least one RP Admin." when none is ticked, and a "New role for …" dropdown for anyone losing the role. Used by RP Admin's Profile and RP Ops' record.
 - `CodeInput`: the email code at registration.
 - `PasswordInput`: shows and hides the password, and warns about Caps Lock.
 - `RangeSlider`.
@@ -1023,6 +1026,19 @@ The one way a dashboard shows a figure against its target. Never write "12 / 20"
 
 ---
 
+### 6.15 A partner's documents, on both sides (Demo 1, 3 Dec)
+
+- **States and words** come from `src/data/rpDocs.ts`: **Under review** (gsp), **Verified** (ok), **Rejected** (bad), Missing (grey). The state tag sits right after the document's name.
+- **The RP's side:** a rejected document's card is tinted (`--bad-line` border, a soft `--bad-bg`), says "Why it was rejected", offers **Open rejected file** and its own **Upload new document** (primary, small) inside the card; once every rejected one has a file, **Send to GSP again** (bottom right of the card list).
+- **GSP's side:** **Verify** while under review; **Send back** while under review, and on a verified document until the partner agreement is signed. GSP never uploads or edits an RP's document.
+- **Send back** pop-up: the title names the document; the subtitle says "Rejects this document and sends it to the RP to fix." (and, for a verified one, that it undoes the verification); one required text area, "What's wrong, and what should the RP fix?"; **Reject and send back** at the bottom right.
+- **History:** `DocHistory` under each document that has earlier files.
+- **Logs** name the document type, never the file.
+
+### 6.16 Read from a document (Demo 1, 3 Dec)
+
+A field filled from a document (a passport) looks like any other field: no tint, never disabled or read-only. A small hint under it, `--t-micro` in `--text-3`, says **From passport** until someone edits it. Replacing a document never changes what's filled in, and says "Document replaced. Details weren't changed; check them."
+
 ## 7. Writing
 
 - **Plain, short words, in UK spelling:** colour, organise, enrolment.
@@ -1097,7 +1113,7 @@ The agency's own people (Nesil, 6 Nov, from the access sheet; the two columns ar
 ### 8.2 GSP · Admissions
 
 **Menu** (6 Nov, Nesil's access sheet): Home, Inbox, **My work**, Find courses, Applications, Students, **Recruitment partners**, **Universities**, **Courses**. No Earnings, no agency Profile (the initials open the officer's account), no Master Partners, Institution partners or Announcements.
-- **Phone tabs:** Home, Inbox, Find courses, Applications, Students.
+- **Phone tabs:** Home, Inbox, Find courses, Applications, **More** (Demo 1: the rest of the menu, `TabMore`).
 
 | Page | Patterns |
 | --- | --- |
@@ -1114,7 +1130,7 @@ The agency's own people (Nesil, 6 Nov, from the access sheet; the two columns ar
 ### 8.3 GSP · Institution
 
 **Menu:** Home, Inbox, **My work**, Students, Applications, Course search, Recruitment partners, **Master Partners** (6 Nov), Institution partners, Universities, Courses, Announcements.
-- **Phone tabs:** Home, Applications, Universities, Courses, Institution partners.
+- **Phone tabs:** Home, Applications, Universities, Courses, **More** (Demo 1).
 - **Access, by the 6 Nov sheet:** E for My work, Course search (commission –), Institution partners (Documents, Commission), Universities (Update QS ranking, Scholarships, Territory, Submission and contacts); V for **Mail**, **Students** (list, record, documents), **Applications** (list, record, Chat, Mail, Submission; Documents and commission –), **Recruitment partners** (RP Ops' page: Documents, Agreement, Branches, Team; commission –), **Master Partners** (Documents and Commission –), **Courses** (Academic, English) and **Announcements**. The view-only pages carry "View only: the Institution Team can look at this page, not change it." GSP · View Only has the same menu, all view only but Course search, without the sheet's hidden items.
 
 | Page | Patterns |
@@ -1144,7 +1160,7 @@ The agency's own people (Nesil, 6 Nov, from the access sheet; the two columns ar
   - **Other Configurations:** Logs.
 
 The group holding the current page wears the lens.
-- **Phone tabs:** Home, Applications, Universities, Application Routing, Logs.
+- **Phone tabs:** Home, Applications, Universities, Application Routing, **More** (Demo 1).
 
 | Page | Patterns |
 | --- | --- |
@@ -1160,7 +1176,7 @@ The group holding the current page wears the lens.
 ### 8.5 GSP · RP Ops
 
 **Menu:** Home, Inbox, **My work**, Applications, Students, Course search, Recruitment partners, Master Partners, **Institution partners** (6 Nov).
-- **Phone tabs:** Home, Inbox, Applications, Recruitment partners, Master Partners.
+- **Phone tabs:** Home, Inbox, Applications, Recruitment partners, **More** (Demo 1).
 - **Access, by the 6 Nov sheet:** E for My work, Course search (commission –), Recruitment partners (record, **Commission**, Documents, Agreement, Branches, Team), Master Partners (Documents, Commission) and **Institution partners** (Documents, Commission); V for **Mail** (the Inbox reads and searches), **Students** (list, record, documents) and **Applications** (list, record, Chat, Documents); – for an application's Mail, Submission and commission, Universities, Courses, Announcements. The view-only pages carry "View only: RP Ops can look at this page, not change it."
 
 | Page | Patterns |
@@ -1359,7 +1375,7 @@ These were found while writing this page. Fix them while building, following thi
 | D7 | **`rpops/records/Confirm.tsx`** is a separate confirmation, without the close icon | Use `ConfirmDialog` |
 | D8 | **No shared Textarea or Radio** component | Add both, matching `TextInput` and `Checkbox` |
 | D9 | **Stacked pop-ups** share the id `sheet-title` | Give each pop-up a unique id |
-| D10 | **Prototype styles leak:** `.proto__close` is used by the product chat; the phone toast sits at `bottom: 150px` to clear the prototype buttons | Give the chat a product class; lower the toast (section 11) |
+| D10 | **Prototype styles leak:** `.proto__close` is used by the product chat (the toast no longer clears the prototype buttons: it sits at the top centre since Demo 1) | Give the chat a product class |
 | D11 | **Stale comments:** `tokens.css` and `applications.css` call the AI colour "teal" | Correct them: it's the magenta-to-cyan gradient |
 
 ---

@@ -132,7 +132,7 @@ function TestCard({ t, s, update, onRemove }: { t: Test; s: Student; update: Upd
       {reading || (!doc && !(t.cert || t.date || t.overall)) ? (
         <ReadBox id={id('file')} compact title="Fill this in from the score report" text="Upload it and we fill in the scores below. It’s kept in Documents." button="Upload report" file={doc?.file} reading={reading} onFile={readFile} />
       ) : (
-        doc && s.read.some((k) => k.startsWith(`test.${t.id}.`)) && <ReadNote text="Filled in from the score report, which is in Documents. What was read is highlighted: check it." />
+        doc && s.read.some((k) => k.startsWith(`test.${t.id}.`)) && <ReadNote text="Filled in from the score report, which is in Documents. Each field read from it says so: check them." />
       )}
       <div className="grid2">
         <Txt id={id('cert')} label="Certificate ID" required={need} value={t.cert} read={read('cert')} hint={def.cert} onChange={(v) => set({ cert: v }, 'cert')} />

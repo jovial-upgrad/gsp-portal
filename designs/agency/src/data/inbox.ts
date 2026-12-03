@@ -26,14 +26,21 @@ export type Note = { id: string; kind: NoteKind; title: string; text: string; at
 const ago = (d: number, h = 0) => Date.now() - d * DAY - h * HOUR;
 
 /** Still registering, or with GSP for verification: what the portal has said so far. */
-function onboardingNotes(access: 'setup' | 'verifying'): Note[] {
+function onboardingNotes(access: 'setup' | 'verifying', sentBack?: { title: string; text: string; at: number } | null): Note[] {
+  // Demo 1: GSP sending documents back is one notification, naming each document's type (not one per document)
+  if (access === 'verifying' && sentBack)
+    return [
+      { id: `n-ob-back-${sentBack.at}`, kind: 'system', title: sentBack.title, text: sentBack.text, at: sentBack.at, to: { page: 'profile' } },
+      { id: 'n-ob-sent', kind: 'system', title: 'Documents sent to GSP', text: 'For review, usually within 1 working day.', at: sentBack.at - 3 * HOUR, read: true, to: { page: 'home' } },
+      { id: 'n-ob-email', kind: 'mail', title: 'Email address verified', text: 'Your account is ready.', at: sentBack.at - 4 * HOUR, read: true },
+    ];
   return access === 'setup'
     ? [
         { id: 'n-ob-email', kind: 'mail', title: 'Email address verified', text: 'Your account is ready. Add the business details and documents to send to GSP.', at: ago(0, 0.2), to: { page: 'home' } },
         { id: 'n-ob-hello', kind: 'system', title: 'Welcome to the GSP Partner Portal', text: 'Finish registering to open course search and your profile.', at: ago(0, 0.25), read: true, to: { page: 'home' } },
       ]
     : [
-        { id: 'n-ob-sent', kind: 'system', title: 'GSP is verifying your documents', text: 'Usually within 1 working day. You’ll get an email too.', at: ago(0, 0.1), to: { page: 'home' } },
+        { id: 'n-ob-sent', kind: 'system', title: 'Your documents are under review', text: 'Usually within 1 working day. You’ll get an email too.', at: ago(0, 0.1), to: { page: 'home' } },
         { id: 'n-ob-mail', kind: 'mail', title: 'Email sent to you', text: 'A copy of what you sent GSP, for your records.', at: ago(0, 0.1), to: { page: 'home' } },
         { id: 'n-ob-email', kind: 'mail', title: 'Email address verified', text: 'Your account is ready.', at: ago(0, 1), read: true },
       ];
@@ -71,8 +78,8 @@ function gspNotes(agency: string): Note[] {
  * The notifications for a role and the account's state. Ones about an application or a student the portal doesn't
  * have (a new agency with none yet) are left out; a just-verified agency hears that first.
  */
-export function notesFor(role: 'rp' | 'gsp', o: { access: 'setup' | 'verifying' | 'all'; agency: string; apps: string[]; students: string[] }): Note[] {
-  if (o.access !== 'all') return onboardingNotes(o.access);
+export function notesFor(role: 'rp' | 'gsp', o: { access: 'setup' | 'verifying' | 'all'; agency: string; apps: string[]; students: string[]; sentBack?: { title: string; text: string; at: number } | null }): Note[] {
+  if (o.access !== 'all') return onboardingNotes(o.access, o.sentBack);
   const all = role === 'rp' ? rpNotes(o.agency) : gspNotes(o.agency);
   const kept = all.filter((n) => !n.to || ('app' in n.to ? o.apps.includes(n.to.app) : 'student' in n.to ? o.students.includes(n.to.student) : true));
   return [...kept, { id: 'n-verified', kind: 'system', title: `GSP verified ${o.agency}`, text: 'Students, applications and earnings are open.', at: ago(5), read: true, to: { page: 'home' } }];
