@@ -34,7 +34,8 @@ export const VIEW: Section[] = ['ips'];
 
 /** What Institution Ops leaves out of the pages it shares (src/proto/viewOnly.tsx). */
 export const HIDE: Feature[] = ['courses.commission', 'courses.students'];
-export const SHOW: Feature[] = [];
+// Jovial, 3 Dec: a university's Documents to add, replace and delete
+export const SHOW: Feature[] = ['uni.documents.edit'];
 
 /** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
 export const DASH_AFTER: Section = 'work';

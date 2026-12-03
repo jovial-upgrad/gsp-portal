@@ -37,6 +37,8 @@ import { GSP_USER as TEAM_USER, VIEW_USER } from '../user';
 import { ViewOnlyNote, ViewOnlyProvider } from '../../proto/viewOnly';
 
 /** What GSP · Institution leaves out of the pages it shares (6 Nov access sheet; src/proto/viewOnly.tsx). */
+// Jovial, 3 Dec: the Institution Team adds, replaces and deletes a university's Documents (View Only looks)
+const SHOW: Feature[] = ['uni.documents.edit'];
 const HIDE: Feature[] = ['courses.commission', 'app.documents', 'app.base-commission', 'rp.commission-email', 'mp.documents', 'mp.commission'];
 import { sampleDb } from '../data/store';
 import { forSearch, searchable } from '../data/catalogue';
@@ -375,7 +377,7 @@ export function Portal({
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.22, ease }}
         >
-          <AccessProvider hide={viewOnly ? [] : HIDE}>
+          <AccessProvider hide={viewOnly ? [] : HIDE} show={viewOnly ? [] : SHOW}>
             <ViewOnlyProvider on={viewOnly ? section !== 'courses' && section !== 'dashboards' : VIEW.includes(section)}>
               {viewOnly && section !== 'courses' && section !== 'profile' && section !== 'dashboards' && (
                 <ViewOnlyNote page>View only: you can look at everything here. Course search is the one page you can use.</ViewOnlyNote>

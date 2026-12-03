@@ -387,6 +387,8 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
   - Note: this answers the open question above on Students and Applications (look only). It reverses the 29 Oct build, where the team added and edited courses and announcements; now it looks at them.
   - Chosen in the build, for Nesil to confirm: GSP · View Only (a copy of this role) gets the new menu too, all view only, without the sheet's hidden items; Home stays (not on the sheet).
 - [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec (R400, R404–R409): **a university's Documents tab** (before Logs): documents that belong to the university itself, under seven categories (Assessment Related, Agreement, Approval, Commission Related, Contract, Guidelines, Other; `src/data/recordDocs.ts`); File Name, Category, Added By, Added On; Upload, preview (zoom, rotate), download, Replace, Delete (asked first), a category filter, 20 a page, newest first; each change in the university's Logs by category, never the file. GSP · Institution and Institution Ops change them; every other GSP role that opens the university looks. The institution partner's agreements stay on the IP's Documents (R210, R407), not mirrored. (3 Dec 2026, branch record-docs)
+
 
 ## GSP · Admin
 
@@ -518,6 +520,8 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 - [x] Jovial, 3 Dec (R264): **RP agreement versions are generated**: Send the agreement shows the version read-only (the RP's next number and the month, like "v4 · Dec 2026"); nobody types it. (3 Dec, branch stages-common)
+- [x] Jovial, 3 Dec (R401–R406, R408, R409): **an RP's and a Master Partner's Documents tab** for the partner's documents **migrated from the old platform** (Added By "Migrated", on their original date) and those RP Ops files the same way since, under the old platform's Category / Sub Category (Agreement, Director ID, Due Diligence, Other; `src/data/recordDocs.ts`); File Name, Category, Sub Category, Added By, Added On; Upload (the sub-category follows the category and is required where it has them), preview, download, Replace, Delete (asked first), a category filter, 20 a page, newest first, logged by category and sub-category, never the file. RP Ops changes them; other GSP roles look as their record access allows (Global Ops: none); never in the RP's or the Master Partner's portal. The new platform's onboarding documents and agreements stay as they were, on the RP's tab now named **Onboarding** (R402). The Master Partner's Documents become this table (R403). (3 Dec 2026, branch record-docs)
+
 
 ## GSP · Institution Ops
 
@@ -526,6 +530,8 @@ GSP's Institution Ops team (Nesil, 6 Nov), from an access sheet: E edit, V view,
 - [x] Nesil, 6 Nov: **a new role, GSP · Institution Ops**, replicating GSP · Institution, as the sheet says: **E** My work, Mail, Find courses (commission –), Universities (list, record, Update QS rankings, Scholarships, Territory, Submission and contacts), Courses (list, record, Academic, English), Announcements; **V** Institution partners (list, record, documents, commission); **–** Students, Applications, Recruitment partners, Master Partners. (6 Nov, commit “GSP · Institution Ops: a new role from the access sheet”)
   - Chosen in the build, for Nesil to confirm: signed in as **Riya Sen**; **My work** is its own copy with an **Institution Ops queue** (Gauri Bhardwaj's team, sample tasks); the Inbox starts as GSP · Institution's; **Home** (not on the sheet) is GSP · Institution's; with Students and Applications –, **Course search has no student picker, Shortlist or Apply**.
 - [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec (R400, R404): a university's **Documents** tab: E, as GSP · Institution. (3 Dec 2026, branch record-docs)
+
 
 ## GSP · Recruitment
 

@@ -81,7 +81,11 @@ export type Feature =
   // GSP · Institution Ops (6 Nov): no Students or Applications, so Course search has no student, shortlist or Apply
   | 'courses.students'
   // GSP · Global Ops (Jovial, 18 Nov): the only role that can move an application back to an earlier stage
-  | 'app.stage-back';
+  | 'app.stage-back'
+  // Jovial, 3 Dec (record Documents tabs): who adds, replaces and deletes a university's documents (GSP · Institution,
+  // Institution Ops) and an RP's or Master Partner's (RP Ops); every other role that opens the record looks
+  | 'uni.documents.edit'
+  | 'partner.documents.edit';
 type Access = { hide: ReadonlySet<Feature>; show: ReadonlySet<Feature> };
 const AccessCtx = createContext<Access>({ hide: new Set(), show: new Set() });
 export const AccessProvider = ({ hide = [], show = [], children }: { hide?: Feature[]; show?: Feature[]; children: ReactNode }) => (

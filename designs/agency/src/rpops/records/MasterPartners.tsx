@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { RecordDocs } from '../../components/RecordDocs';
+import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, newRecordDoc, recordDocLogLine } from '../../data/recordDocs';
 import { EditOnly, useHides, useShows } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
@@ -12,8 +14,7 @@ import { CopyButton } from '../../institution/students/parts';
 import { dateText, dateTimeText, nowIso, rpStatusLabel, todayIso, type LogLine, type RpStatus } from '../../institution/data/records';
 import { PreviewSheet } from '../../components/DocView';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, type Tone } from '../../institution/records/parts';
-import { fmtSize } from '../../screens/signup/docs';
-import { BDMS, bdmFor, stampOf, type FileMeta, type OpsRp } from './data';
+import { BDMS, bdmFor, type OpsRp } from './data';
 import { MP_STATUSES, cantDeactivate, mpInvite, nextCode, regionsOf, setUserOn, type MasterPartner, type MpStatus, type MpUser } from './masters';
 import { useComm } from '../../finance/commission/store';
 import { mpTermsOn } from '../../finance/commission/engine';
@@ -23,7 +24,7 @@ import { MP_MODELS } from '../../finance/commission/model';
 import { Confirm } from './Confirm';
 import { Pick } from './Pick';
 import { Places } from './Places';
-import { FileDrop, Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
+import { Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
 
 const MP_TONE: Record<MpStatus, Tone> = { Active: 'ok', Inactive: 'grey' };
 const MpPill = ({ s }: { s: MpStatus }) => <Pill tone={MP_TONE[s]}>{s}</Pill>;
@@ -200,7 +201,7 @@ export function MasterPartners({
 }
 
 type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'log';
-type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'upload' } | { kind: 'remove-doc'; d: MasterPartner['docs'][number] } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
+type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
 const PART: Record<string, string> = { details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
 const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user'> = { details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
 export const USER_TONE: Record<MpUser['status'], Tone> = { Invited: 'gsp', Active: 'ok', Deactivated: 'grey' };
@@ -238,6 +239,7 @@ function MpPage({
   const noDocs = useHides('mp.documents');
   const noCommission = useHides('mp.commission');
   const addUsers = useShows('mp.users.add');
+  const editDocs = useShows('partner.documents.edit');
   const close = () => setPop(null);
   const mine = rps.filter((r) => r.mp === m.id);
   // Jovial, 2 Dec: the terms Finance sets in Setup › Master partner terms, as they stand today
@@ -473,45 +475,27 @@ function MpPage({
         )}
 
         {tab === 'documents' && !noDocs && (
-          <Section
-            title="Documents"
+          // Jovial, 3 Dec: the old platform's documents (migrated) and those RP Ops files since, by category and sub-category
+          <RecordDocs
             id="omp-docs"
-            action={
-              <EditOnly>
-                <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setPop({ kind: 'upload' })}>
-                  Upload a document
-                </Button>
-              </EditOnly>
-            }
-          >
-            {m.docs.length === 0 ? (
-              <p className="muted ops-empty">No documents yet.</p>
-            ) : (
-              <ul className="ops-docs">
-                {[...m.docs].reverse().map((d) => (
-                  <li key={d.id} className="ops-doc">
-                    <Icon name="file" size={18} />
-                    <span className="ops-doc__t">
-                      <span className="ops-doc__name">{d.name}</span>
-                      <span className="ops-doc__meta">
-                        {d.file.name} · {fmtSize(d.file.size)} · Uploaded by {d.by}, {stampOf(d.at)}
-                      </span>
-                    </span>
-                    <span className="ops-doc__acts">
-                      <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'preview', name: d.name, file: d.file.name })}>
-                        Preview<span className="vh"> {d.name}</span>
-                      </button>
-                      <EditOnly>
-                        <button type="button" className="btn btn--link idanger" onClick={() => setPop({ kind: 'remove-doc', d })}>
-                          Remove<span className="vh"> {d.name}</span>
-                        </button>
-                      </EditOnly>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+            note={DOCS_NOTE.mp}
+            docs={m.docs}
+            cats={PARTNER_DOC_CATEGORIES}
+            canEdit={editDocs}
+            onAdd={(v) => {
+              const d = newRecordDoc(v, me);
+              change('documents', recordDocLogLine(d, 'added'), (x) => ({ ...x, docs: [...x.docs, d] }));
+              say(`${v.file.name} uploaded.`);
+            }}
+            onReplace={(d, file) => {
+              change('documents', recordDocLogLine(d, 'replaced'), (x) => ({ ...x, docs: x.docs.map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }));
+              say(`${d.file.name} replaced.`);
+            }}
+            onDelete={(d) => {
+              change('documents', recordDocLogLine(d, 'deleted'), (x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) }));
+              say(`${d.file.name} deleted.`);
+            }}
+          />
         )}
 
         {tab === 'commission' && !noCommission && (
@@ -645,31 +629,6 @@ function MpPage({
       >
         <p>No more RPs can be linked to it.{mine.length ? ` The ${plural(mine.length, 'RP')} under it stay linked.` : ''}</p>
       </Confirm>
-      <Confirm
-        open={pop?.kind === 'remove-doc'}
-        title={pop?.kind === 'remove-doc' ? `Remove ${pop.d.name}?` : ''}
-        confirm="Remove"
-        onCancel={close}
-        onConfirm={() => {
-          if (pop?.kind === 'remove-doc') {
-            const d = pop.d;
-            change('documents', `Removed ${d.name}`, (x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) }));
-            say(`${d.name} removed.`);
-          }
-          close();
-        }}
-      >
-        <p>{pop?.kind === 'remove-doc' ? `${pop.d.file.name} is deleted from the record.` : ''}</p>
-      </Confirm>
-      <UploadSheet
-        open={pop?.kind === 'upload'}
-        onClose={close}
-        onSave={(name, file) => {
-          change('documents', `Uploaded ${name}`, (x) => ({ ...x, docs: [...x.docs, { id: `mpd-${Date.now()}`, name, file, by: me, at: Date.now() }] }));
-          say(`${name} uploaded.`);
-          close();
-        }}
-      />
       {pop?.kind === 'preview' && <PreviewSheet d={{ name: pop.name, file: pop.file }} open onClose={close} />}
     </div>
   );
@@ -834,70 +793,6 @@ function LinkSheet({ open, m, rps, mps, onClose, onLink }: { open: boolean; m: M
   );
 }
 
-/** Upload a document: the file and what it is. RP Ops keeps it; nobody checks it. */
-function UploadSheet({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (name: string, file: FileMeta) => void }) {
-  const [file, setFile] = useState<FileMeta | null>(null);
-  const [name, setName] = useState('');
-  const [fileErr, setFileErr] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
-  const [seen, setSeen] = useState(open);
-  if (open !== seen) {
-    setSeen(open);
-    if (open) (setFile(null), setName(''), setFileErr(null), setTried(false));
-  }
-  const err = { file: !file ? 'Choose the file.' : null, name: !name.trim() ? 'Say what the document is.' : null };
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      center
-      className="iform"
-      title="Upload a document"
-      footer={
-        <Foot onClose={onClose}>
-          <EditOnly>
-            <Button
-              onClick={() => {
-                setTried(true);
-                if (file && name.trim()) onSave(name.trim(), file);
-              }}
-            >
-              Upload
-            </Button>
-          </EditOnly>
-        </Foot>
-      }
-    >
-      <p className="ireq">
-        <span className="field__req" aria-hidden="true">
-          *
-        </span>{' '}
-        Required
-      </p>
-      <div className="ops-form">
-        <Field id="mp-doc-file" label="File" required error={fileErr ?? (tried ? err.file : null)}>
-          <FileDrop
-            id="mp-doc-file"
-            file={file}
-            label="Drop the document here, or choose a file"
-            kinds="PDF, JPG or PNG"
-            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-            test={(f) => /\.(pdf|jpe?g|png)$/i.test(f.name)}
-            invalid={!!fileErr || (tried && !!err.file)}
-            error={setFileErr}
-            onFile={(f) => {
-              setFile(f);
-              if (!name.trim()) setName(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
-            }}
-          />
-        </Field>
-        <Field id="mp-doc-name" label="What it is" required error={tried ? err.name : null}>
-          <TextInput id="mp-doc-name" value={name} placeholder="Like Business registration certificate" invalid={tried && !!err.name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-      </div>
-    </Sheet>
-  );
-}
 
 
 /** Add a Master Partner user (Jovial, 2 Dec): name, email, phone; they get an invite to set a password. */

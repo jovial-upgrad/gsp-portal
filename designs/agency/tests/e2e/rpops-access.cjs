@@ -60,7 +60,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
   ok(await has(/^Edit the details$/) && (await has(/^Add branch$/)) && (await has(/^Add team member$/)), 'Recruitment partner record, Branches, Team: E');
   ok(!(await tabNames()).includes('Commission'), 'Recruitment partner: no Commission tab (R113; the RP’s commission set-up is under Commission setup, 18 Nov)');
-  await tab('Documents').click(); await wait(300);
+  await tab('Onboarding').click(); await wait(300);
   ok(await has(/^(Verify|Send agreement|Send new agreement|Send back)/), 'Recruitment partner › Documents and Agreement: E');
 
   await nav('Master Partners').click(); await wait(700);

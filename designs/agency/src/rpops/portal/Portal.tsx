@@ -225,7 +225,8 @@ export function Portal({
   const HIDE: Feature[] = ['courses.commission', 'app.mail', 'app.submission', 'app.base-commission', 'uni.commission', 'ip.commission', 'mp.commission'];
   // Jovial, 2 Dec: RP Ops adds a Master Partner's users
   // S18 (QA, 2 Dec): the mail RP Ops links from its Inbox shows on the application
-  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked'];
+  // Jovial, 3 Dec: RP Ops adds, replaces and deletes an RP's and a Master Partner's Documents
+  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked', 'partner.documents.edit'];
   /** Link an RP to a Master Partner, or unlink it (null): the RP's Logs and both Master Partners' Logs say so. */
   const link = (rpId: string, mpId: string | null) => {
     const r = rps.find((x) => x.id === rpId);

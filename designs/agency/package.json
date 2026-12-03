@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:commissions": "node tests/unit/commissions.mjs && node tests/unit/paid-lines.mjs && node tests/unit/lock-commissions.mjs && node tests/unit/scenarios.mjs && node tests/unit/xero.mjs && node tests/unit/mp-terms.mjs && node tests/unit/line-rules.mjs && node tests/unit/setup-terms.mjs && node tests/unit/partner-apps.mjs",
-    "test:unit": "node tests/unit/rules.mjs && node tests/unit/stages.mjs && node tests/unit/insights.mjs && node tests/unit/targets.mjs && node tests/unit/dash-access.mjs && node tests/unit/email.mjs && node tests/unit/demo1.mjs && npm run -s test:commissions",
+    "test:unit": "node tests/unit/rules.mjs && node tests/unit/stages.mjs && node tests/unit/insights.mjs && node tests/unit/targets.mjs && node tests/unit/dash-access.mjs && node tests/unit/email.mjs && node tests/unit/demo1.mjs && node tests/unit/record-docs.mjs && npm run -s test:commissions",
     "build:design-pdf": "mkdir -p dist-artifact docs && python3 scripts/design-pdf/mkpdf.py DESIGN-SYSTEM.md dist-artifact/design-system.html && node scripts/design-pdf/print.cjs dist-artifact/design-system.html docs/GSP-Design-System.pdf"
   },
   "dependencies": {

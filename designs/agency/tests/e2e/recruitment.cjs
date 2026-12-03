@@ -66,7 +66,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
   ok(await has(/^Edit the details$/), 'Recruitment partner record: E (Edit the details)');
   ok((await has(/^Add branch$/)) && (await has(/^Add team member$/)), 'Recruitment partner › Branches and Team: E');
-  await tab('Documents').click(); await wait(300);
+  await tab('Onboarding').click(); await wait(300);
   ok((await panelEdits()).length === 0, 'Recruitment partner › Documents and Agreement: V ' + (await panelEdits()).join(', '));
   await tab('Commission').click(); await wait(300);
   // round 3 (Finance, 2 Dec): an RP's Commission tab shows its agreement and active terms, or that it has no record yet

@@ -7,13 +7,15 @@
  * applications created after the link pay the Master Partner, and earlier ones stay as they were. 4 Nov (later): it can
  * cover several countries, states and cities (picked from lists), and has no notes.
  */
+import { sampleMpDocs, type RecordDoc } from '../../data/recordDocs';
 import type { LogLine, Stamp } from '../../institution/data/records';
-import { regionOf, type FileMeta } from './data';
+import { regionOf } from './data';
 
 export type MpStatus = 'Active' | 'Inactive';
 export const MP_STATUSES: MpStatus[] = ['Active', 'Inactive'];
 /** A document RP Ops keeps for it: no checking, verification or agreement signing. */
-export type MpDoc = { id: string; name: string; file: FileMeta; by: string; at: number };
+/** Its Documents (Jovial, 3 Dec): filed by category and sub-category, as an RP's are (src/data/recordDocs.ts). */
+export type MpDoc = RecordDoc;
 /** Jovial, 2 Dec: one type of Master Partner user. Invited until they set a password and sign in; Deactivated can't sign in. */
 export type MpUserStatus = 'Invited' | 'Active' | 'Deactivated';
 export type MpUser = {
@@ -67,7 +69,7 @@ export function sampleMps(): MasterPartner[] {
       cemail: 'finance@sasalliance.in',
       recruitment: 'Saurabh Chaudhary',
       status: 'Active',
-      docs: [],
+      docs: sampleMpDocs('mp-1002'),
       users: [],
       created: { by: 'Garima Bhardwaj', at: '2026-10-21T10:00' },
       last: { by: 'Garima Bhardwaj', at: '2026-10-21T10:00' },
@@ -84,10 +86,7 @@ export function sampleMps(): MasterPartner[] {
       cemail: 'accounts@himalayapartners.com.np',
       recruitment: 'Sujan Shrestha',
       status: 'Active',
-      docs: [
-        { id: 'mpd-1', name: 'Business registration certificate', file: { name: 'HPN-business-registration.pdf', size: 612_000 }, by: 'Garima Bhardwaj', at: Date.parse('2026-01-08T11:42:00') },
-        { id: 'mpd-2', name: 'Master Partner agreement, signed in person', file: { name: 'HPN-master-partner-agreement-signed.pdf', size: 1_240_000 }, by: 'Garima Bhardwaj', at: Date.parse('2026-01-08T11:45:00') },
-      ],
+      docs: sampleMpDocs('mp-1001'),
       users: [{ id: 'mpu-1', name: 'Ramesh KC', email: 'ramesh@himalayapartners.com.np', phone: '+977 98460 55210', status: 'Active', added: { by: 'Garima Bhardwaj', at: '2026-01-10T15:10' }, sent: '2026-01-10T15:10' }],
       created: { by: 'Garima Bhardwaj', at: '2026-01-08T11:30' },
       last: { by: 'Garima Bhardwaj', at: '2026-01-10T15:05' },

@@ -45,6 +45,7 @@ They need Playwright with Chromium: `npm i -D playwright && npx playwright insta
 | `admin.cjs` | GSP · Admin's configuration pages (Title Case, Edit then Save Changes, pages, Logs) | 86/86 (3 Dec; 29 permission objects since dash-access) |
 | `roles.cjs` | The Role switch and each role's portal | 23/23 (3 Dec) |
 | `gsp-app.cjs`, `inbox.cjs`, `inst-parity.cjs` | GSP · Admissions' application page; the Inbox; GSP · Institution's application page against GSP · Admissions (view only since 6 Nov) | 136/136, 107/107, 28/28 (3 Dec) |
+| `record-docs.cjs` | A record's Documents tab (Jovial, 3 Dec): RP and Master Partner (RP Ops changes; migrated documents; category / sub-category; upload, preview, download, replace, delete, filter, pager, logs), universities (Institution and Institution Ops change), every other role views, none in the RP or MP portal; 390 px (`SHOTS=<dir>` saves screenshots) | 58/58 (3 Dec) |
 
 When a suite fails, check whether the change was agreed (REVIEW.md, REGRESSION.md) before changing the app. Update a stale suite one at a time:
 1. Run the suite.

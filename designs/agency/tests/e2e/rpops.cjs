@@ -86,7 +86,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await sheet().getByRole('button', { name: 'Add branch' }).click(); await wait(p, 600);
     ok('…added to the table', (await p.locator('.irsec:has(#orp-branches) tbody tr').count()) === 1 && (await p.locator('.irsec:has(#orp-branches)').innerText()).includes('Vijayawada branch'), (await p.locator('.sheet').count()) ? (await p.locator('.sheet').last().innerText()).replace(/\s+/g, ' ').slice(0, 400) : '');
     // Documents
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     const send = p.getByRole('button', { name: /^Send agreement$/ });
     ok('Documents: Send agreement is off until every document is verified', await send.isDisabled());
     ok('…and says so', (await main()).includes('No agreement yet. Verify every document to send one.'));
@@ -103,7 +103,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const main = () => p.locator('main').innerText();
     const sheet = () => p.locator('.sheet').last();
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'EduVista' }).click(); await wait(p, 700);
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     for (let i = 0; i < 3; i++) { await p.getByRole('button', { name: /^Verify / }).first().click(); await wait(p, 300); }
     ok('Verify all: “Verified by Rohan Desai”; the partner is Activated', (await main()).includes('Verified by Rohan Desai') && (await p.locator('.irhead').innerText()).includes('Activated'));
     const send = p.getByRole('button', { name: /^Send agreement$/ });
@@ -128,7 +128,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…“Send new agreement” now', await p.getByRole('button', { name: /Send new agreement/ }).isEnabled());
     // Kathmandu: send back a signed copy with a note
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Kathmandu' }).click(); await wait(p, 700);
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     await p.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
     await p.getByRole('button', { name: /^Send back$/ }).click(); await wait(p, 400);
     await sheet().getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 300);
@@ -137,7 +137,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…“Sent back”, with the note', (await main()).includes('Page 3 isn’t signed.') && (await main()).includes('Sent back by Rohan Desai'));
     // Horizon: v3 accepted, active from 1 Dec
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Horizon' }).click(); await wait(p, 700);
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     const h = await main();
     ok('Horizon: v3 accepted, the active agreement since 1 Dec 2026; v2 before it', h.includes('Active agreement') && h.includes('v3 · Nov 2026, since 1 Dec 2026') && h.includes('v2 · Aug 2024') && h.includes('Accepted (active)'));
     ok('…columns Version, Status, Sent, Signed copy, Decision, Effective from', (await p.locator('.ops-agr thead th').allInnerTexts()).join('|') === 'Version|Status|Sent|Signed copy|Decision|Effective from');
@@ -197,14 +197,16 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 400);
     ok('Documents: the empty line, no note', !(await main()).includes('Uploaded by RP Ops. No checking') && (await main()).includes('No documents yet.'));
     await p.getByRole('button', { name: 'Upload a document' }).click(); await wait(p, 500);
-    await p.setInputFiles('#mp-doc-file', { name: 'Trade-licence.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(4096) }); await wait(p, 200);
-    ok('…the name fills in from the file', (await p.inputValue('#mp-doc-name')) === 'Trade licence');
+    await p.setInputFiles('#omp-docs-file', { name: 'Trade-licence.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(4096) }); await wait(p, 200);
+    // Jovial, 3 Dec: filed by category and sub-category (the old platform's scheme), not named by hand
+    await p.selectOption('#omp-docs-category', 'Due Diligence'); await wait(p, 200);
+    await p.selectOption('#omp-docs-sub', 'Business Registration'); await wait(p, 200);
     await sheet().getByRole('button', { name: 'Upload' }).click(); await wait(p, 600);
-    ok('…uploaded, by Rohan Desai', (await main()).includes('Trade licence') && (await main()).includes('Uploaded by Rohan Desai'));
+    ok('…uploaded, by Rohan Desai', (await main()).includes('Trade-licence.pdf') && (await p.locator('.recdocs tbody tr').first().innerText()).includes('Rohan Desai'));
     // Logs
     await p.getByRole('tab', { name: /Logs/ }).click(); await wait(p, 400);
     const log = await p.locator('.aact__text').allInnerTexts();
-    ok('Logs: every change, newest first, ending with “Added as MP-1003”', log[0] === 'Uploaded Trade licence' && log.includes('Uploaded Trade licence') && log.includes('Linked EduVista Consultants (AG-1043)') && log.includes('Unlinked EduVista Consultants (AG-1043)') && log.includes('Edited the details') && log[log.length - 1] === 'Added as MP-1003', log.join(' | '));
+    ok('Logs: every change, newest first, ending with “Added as MP-1003”', log[0] === 'Due Diligence: Business Registration uploaded' && log.includes('Linked EduVista Consultants (AG-1043)') && log.includes('Unlinked EduVista Consultants (AG-1043)') && log.includes('Edited the details') && log[log.length - 1] === 'Added as MP-1003', log.join(' | '));
     // Set inactive
     await p.getByRole('button', { name: 'Set inactive' }).click(); await wait(p, 400);
     await p.locator('.confirm').getByRole('button', { name: 'Set inactive' }).click(); await wait(p, 500);
@@ -225,7 +227,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.locator('.pnav__item', { hasText: /^\s*Recruitment partners\s*$/ }).first().click().catch(() => {}); await wait(p, 700);
     const rows = p.locator('table tbody tr');
     if (await rows.count()) { await p.locator('.irow__open', { hasText: 'EduVista' }).click(); await wait(p, 700);
-      await p.getByRole('tab', { name: /Documents/ }).click().catch(() => {}); await wait(p, 400); }
+      await p.getByRole('tab', { name: /^Onboarding/ }).click().catch(() => {}); await wait(p, 400); }
     const btns = await p.locator('main button:visible').evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim()));
     ok('GSP · Institution: no Verify, Send back or Send agreement there', !btns.some((x) => /^(Verify|Send back|Send agreement|Reject and send back)/.test(x)), btns.join('|'));
     await ctx.close(); }

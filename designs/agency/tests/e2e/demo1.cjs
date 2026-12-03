@@ -105,7 +105,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
   /* ---------- RP Ops: Under review, Send back until the agreement is signed, history, the log, admins ---------- */
   { const { p, ctx } = await open('home', 'rp-ops');
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Colombo' }).click(); await wait(p, 800);
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     const owner = p.locator('.ops-doc', { hasText: 'Owner’s ID' });
     ok('RP Ops: the sent-back one reads “Rejected”, next to its name', (await owner.locator('.ops-doc__name').innerText()).includes('Rejected'));
     ok('…no upload or edit of the RP’s documents', (await p.locator('.ops-doc input[type=file]').count()) === 0 && (await p.locator('.ops-doc').getByRole('button', { name: /^(Upload|Replace|Edit)/ }).count()) === 0);
@@ -131,7 +131,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('logs name the document type, never the file', logs.includes('Company profile sent back by Rohan Desai') && !/sent back by[^\n]*\.pdf/.test(logs));
     // Horizon's agreement is signed: no Send back on its verified documents
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Horizon' }).click(); await wait(p, 800);
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     ok('after the agreement is signed, Send back isn’t offered on verified documents', (await p.locator('.ops-doc').getByRole('button', { name: /^Send back/ }).count()) === 0);
     // admins, from the RP record
     await p.getByRole('tab', { name: 'Overview' }).click(); await wait(p, 500);

@@ -9,6 +9,7 @@
  * team fills in the rest on its page; a course is added with its basics and its details are entered on its page. The
  * four-weekly check is gone.
  */
+import { sampleUniDocs, type RecordDoc } from '../../data/recordDocs';
 import { COURSES, UNIVERSITIES, type Area, type Campus, type Course, type Level, type University } from '../../data/courses';
 import { COUNTRIES } from '../../data/partners';
 import { photosOf } from '../../screens/courses/CampusLife';
@@ -104,6 +105,8 @@ export type UniRec = Omit<University, 'campuses'> & {
   stamps: Stamps;
   /** Every change, newest first (3 Nov: the Logs tab). */
   log: LogLine[];
+  /** Its Documents tab (Jovial, 3 Dec): documents that belong to the university itself, by category. */
+  files?: RecordDoc[];
 };
 
 let n = 0;
@@ -229,6 +232,8 @@ export function sampleUniRecs(): UniRec[] {
     logLine('Kavya Menon', 'forms', 'Added Flinders postgraduate international application form (Postgraduate)', f.stamps.forms!.at),
     logLine('Kavya Menon', 'profile', 'Changed Search priority from 5 to 8', f.stamps.profile!.at),
   ];
+  // Jovial, 3 Dec: each university's own documents (seeded records)
+  list.forEach((u, i) => (u.files = sampleUniDocs(u, i)));
   const m = get('massey');
   m.stamps = { status: { by: 'Leena Thomas', at: `${inDays(-243)}T09:30` } };
   m.log = [logLine('Leena Thomas', 'status', 'Paused: its partner’s agreement ended', m.stamps.status!.at)];

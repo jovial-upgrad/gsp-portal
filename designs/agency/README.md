@@ -228,6 +228,17 @@ What changed, by area (REVIEW.md › Demo 1; REGRESSION R300–R323):
 
 Try: RP Admin › Prototype › **Onboarding: Verification Failed (2)** (Home's next step, the bell, Profile › Documents); GSP · RP Ops › Recruitment partners › **Colombo EduConnect** › Documents (history, Send back on a verified one, the Prototype upload) and **Horizon Overseas** (agreement signed: no Send back; Overview › Team › Change admins); Students › Add student with a file named like `priya_lakshmi_raman_passport.jpg`. Tests: `tests/e2e/demo1.cjs`, `tests/unit/demo1.mjs`; screenshots: `tests/e2e/demo1-shots.cjs`.
 
+## Record documents: universities, RPs and Master Partners (Jovial, 3 Dec; branch `record-docs`)
+
+A **Documents** tab on a university, a recruitment partner and a Master Partner (REVIEW.md; REGRESSION R400–R409). One component, `src/components/RecordDocs.tsx`; the categories, the log words and the sample documents in `src/data/recordDocs.ts`.
+
+- **Universities** (tab before Logs): documents that belong to the university itself, under Assessment Related, Agreement, Approval, Commission Related, Contract, Guidelines, Other. Columns File Name, Category, Added By, Added On. GSP · Institution and GSP · Institution Ops change them; every other GSP role that opens the university looks and downloads. The institution partner's agreements stay on the IP's Documents (R210) and aren't shown here.
+- **RPs and Master Partners**: the partner's documents **migrated from the old platform** (Added By "Migrated", Added On the original date) and any RP Ops files the same way since, under Agreement, Director ID, Due Diligence (with their sub-categories) and Other. Columns File Name, Category, Sub Category, Added By, Added On. RP Ops changes them; other GSP roles look as their access allows (Global Ops sees no partner documents); never in the RP's or the Master Partner's own portal. The new platform's onboarding documents and the RP agreement are untouched, on the RP's tab now named **Onboarding**.
+- **What it does**: Upload a document (file; category; sub-category once the category has them, required where it applies), preview (the shared preview: zoom, rotate, Download), download, Replace (same category), Delete (asked first), filter by category, 20 a page, newest first. Every change is a line in the record's Logs naming the category and sub-category, never the file. On phones each document is a card.
+- **Who may change them** is a role feature (`uni.documents.edit` for GSP · Institution and Institution Ops, `partner.documents.edit` for RP Ops; `src/proto/viewOnly.tsx`), and View Only never changes anything.
+
+Try: GSP · RP Ops › Recruitment partners › **Horizon Overseas** › Documents (23: migrated and filed since, two pages; upload one under Agreement › Certificate, then Logs); Master Partners › **Himalaya Partner Network** › Documents; GSP · Institution › Universities › **Flinders University** › Documents; GSP · Finance on the same records to see them view only. Tests: `tests/unit/record-docs.mjs`, `tests/e2e/record-docs.cjs`.
+
 ## Components: the same in every role (for developers)
 
 Nesil, 4 Nov: every role uses the same pop-ups, dropdowns and buttons. Build each once and use it everywhere; the prototype does (`src/components/`).
