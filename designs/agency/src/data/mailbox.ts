@@ -135,6 +135,45 @@ export const sampleTopics = (): MailTopic[] => [
   { id: 'other', name: 'Other', source: 'Portal', words: [] },
 ];
 /**
+ * The mail categories as GSP · Admin keeps them (Jovial, 3 Dec: Admin › Emails adds, renames, reorders and removes them
+ * and their suggestion words), one setting for every role's mailbox. `moved`: a removed category's mails go to another
+ * (or to none, ''). `uses`: which category each mail carries, as people set them, so Admin knows a category is in use.
+ */
+type TopicStore = { topics: MailTopic[]; moved: Record<string, string>; uses: Record<string, string> };
+let TOPICS: TopicStore = { topics: sampleTopics(), moved: {}, uses: {} };
+const topicSubs = new Set<() => void>();
+const putTopics = (next: TopicStore) => {
+  TOPICS = next;
+  topicSubs.forEach((f) => f());
+};
+export const topicStore = () => TOPICS;
+export const onTopicStore = (f: () => void) => (topicSubs.add(f), () => void topicSubs.delete(f));
+export const mailTopics = () => TOPICS.topics;
+/** Saves the categories (added, renamed, reordered, their words changed). */
+export const saveMailTopics = (topics: MailTopic[]) => putTopics({ ...TOPICS, topics });
+/** A mail's category as it stands: a removed one's mails follow where it was moved, or have none. */
+export function liveTopic(id: string | undefined, store: TopicStore = TOPICS): string | undefined {
+  let t = id;
+  for (let i = 0; t && i < 20 && !store.topics.some((x) => x.id === t) && t in store.moved; i++) t = store.moved[t] || undefined;
+  return t && store.topics.some((x) => x.id === t) ? t : undefined;
+}
+/** A person set (or cleared) a mail's category. */
+export const noteTopicUse = (mail: string, topic: string) => {
+  const uses = { ...TOPICS.uses };
+  if (topic) uses[mail] = topic;
+  else delete uses[mail];
+  putTopics({ ...TOPICS, uses });
+};
+/** How many mails carry a category now. */
+export const topicUses = (id: string, store: TopicStore = TOPICS) => Object.values(store.uses).filter((t) => liveTopic(t, store) === id).length;
+/** Removes a category; the mails that carry it move to `to`, or have none (''). */
+export function removeMailTopic(id: string, to: string) {
+  const moved = { ...TOPICS.moved, [id]: to };
+  const uses = Object.fromEntries(Object.entries(TOPICS.uses).flatMap(([m, t]) => (liveTopic(t) !== id ? [[m, t]] : to ? [[m, to]] : [])));
+  putTopics({ topics: TOPICS.topics.filter((x) => x.id !== id), moved, uses });
+}
+
+/**
  * The category a mail's words suggest, if any, and the words that suggest it (S18, QA 2 Dec). Each category scores
  * by its words found in the mail: whole words only (so "claim" isn't found in "reclaimed"), a word in the subject
  * counting three times one in the text, as the subject says what the mail is about. The highest score wins; a tie
@@ -674,7 +713,7 @@ export function sampleMailbox(role: MailRole, apps: Application[], students: Stu
   const now = Date.now();
   const since = now - 30 * DAY;
   const connected = STARTS[role].map((group) => ({ group, since }));
-  return { connected, mails: connected.flatMap((x) => mailsFor(x.group, since, { apps, students, me, now })), topics: sampleTopics() };
+  return { connected, mails: connected.flatMap((x) => mailsFor(x.group, since, { apps, students, me, now })), topics: mailTopics() };
 }
 
 /** Connects an inbox: its mail from the chosen start comes in. */

@@ -7,6 +7,9 @@ import { Checkbox, Field } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { Pager, usePaged } from '../../admin/config/parts';
+import { useNarrow } from '../../components/useNarrow';
+import { AssigneeSelect, QueueFilter, WorkCard, assignedText, useMoved } from '../../components/work/Assignee';
+import { canSetAssignee, queueMembers } from '../../admin/data/mywork';
 import { LEADER, QUEUE, STANDING, TEAM, slaLine, sampleRwTasks, standingOf, whShort, type RwTask, type Standing } from './data';
 import { GSP_USER } from '../user';
 import './work.css';
@@ -23,7 +26,9 @@ const Pill = ({ s }: { s: Standing }) => <span className={`rw-pill rw-pill--${s}
  */
 export function MyWork() {
   const [toast, setToast] = useState<ToastMsg | null>(null);
-  const say = (title: string) => setToast({ key: Date.now(), title, icon: 'check', tone: 'ok' });
+  const say = (title: string, text?: string) => setToast({ key: Date.now(), title, text, icon: 'check', tone: 'ok' });
+  const narrow = useNarrow();
+  const [moved, flash] = useMoved();
   const ME = GSP_USER.name;
   const [tasks, setTasks] = useState(sampleRwTasks);
   // Q36 (Jovial, 10 Nov): a Done rule's task completes with a click; any other completes early with a note
@@ -33,7 +38,8 @@ export function MyWork() {
     if (t) say(`Completed: ${t.title}.`);
   });
   const waits: { id: string }[] = [];
-  const [qs, setQs] = useState<string[]>([]);
+  // Jovial, 3 Dec: one queue filter, All my queues or one of the queues this person is in
+  const [queue, setQueue] = useState('');
   const [view, setView] = useState<View>('mine');
   const [sts, setSts] = useState<string[]>([]);
   const [whos, setWhos] = useState<string[]>([]);
@@ -47,18 +53,41 @@ export function MyWork() {
   const base = view === 'mine' ? tasks.filter((t) => t.assignee === ME) : tasks;
   const list = base
     .filter((t) => (sts.length ? sts.includes(STANDING[standingOf(t)]) : !t.done))
-    .filter((t) => !qs.length || qs.includes(t.queue))
+    .filter((t) => !queue || t.queue === queue)
     .filter((t) => view !== 'team' || !whos.length || whos.includes(t.assignee || NOONE))
     // breached first, then soonest due; completed last
     .sort((a, b) => Number(!!a.done) - Number(!!b.done) || left(a) - left(b));
-  const keys = [view, qs.join(), sts.join(), whos.join()];
+  const keys = [view, queue, sts.join(), whos.join()];
   const pg = usePaged(list, keys);
   useEffect(() => setTicked([]), keys); // eslint-disable-line react-hooks/exhaustive-deps
   const tickable = list.filter((t) => !t.done).map((t) => t.id);
   const allTicked = tickable.length > 0 && tickable.every((id) => ticked.includes(id));
   const late = mine.filter((t) => standingOf(t) === 'late').length;
   const soon = mine.filter((t) => standingOf(t) === 'soon').length;
-  const filtered = qs.length + sts.length + whos.length > 0;
+  const filtered = (queue ? 1 : 0) + sts.length + whos.length > 0;
+  const allQueues = [...new Set([QUEUE, ...tasks.map((t) => t.queue)])];
+  const myQueues = allQueues.filter((q) => canSetAssignee(q, ME));
+  // Jovial, 3 Dec: anyone in the task's queue sets who has it, to anyone in the queue (or back to Unassigned)
+  const setWho = (t: RwTask, who: string) => {
+    setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, assignee: who } : x)));
+    say(assignedText(who, ME), t.title);
+    flash(t.id);
+  };
+  const who = (t: RwTask) => {
+    const crew = queueMembers(t.queue);
+    return <AssigneeSelect id={`rw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => setWho(t, v)} readOnly={!!t.done || !canSetAssignee(t.queue, ME)} />;
+  };
+  const tick = (t: RwTask) => (
+    <Checkbox id={`rw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))}>
+      <span className="vh">Tick {t.title}</span>
+    </Checkbox>
+  );
+  const complete = (t: RwTask) =>
+    !t.done && t.assignee === ME ? (
+      <button type="button" className="btn btn--link rw-complete" onClick={() => completer.start(t)}>
+        Mark as completed<span className="vh"> {t.title}</span>
+      </button>
+    ) : null;
   const assign = (ids: string[], who: string) => {
     setTasks((ts) => ts.map((x) => (ids.includes(x.id) ? { ...x, assignee: who } : x)));
     say(ids.length === 1 ? `Assigned to ${who}.` : `${ids.length} tasks assigned to ${who}.`);
@@ -104,7 +133,7 @@ export function MyWork() {
           {view !== 'waiting' && (
             <div className="rw-filters">
               <div className="rw-filter">
-                <MultiPick id="rw-queues" label="Queues" value={qs} options={[QUEUE]} onChange={setQs} empty="All queues" />
+                <QueueFilter id="rw-queue" value={queue} queues={myQueues.length ? myQueues : allQueues} count={(q) => open.filter((t) => (view !== 'mine' || t.assignee === ME) && (!q || t.queue === q)).length} onChange={setQueue} />
               </div>
               <div className="rw-filter">
                 <MultiPick id="rw-status" label="SLA status" value={sts} options={Object.values(STANDING)} onChange={setSts} empty="Any SLA status" />
@@ -115,7 +144,7 @@ export function MyWork() {
                 </div>
               )}
               {filtered && (
-                <button type="button" className="btn btn--link" onClick={() => (setQs([]), setSts([]), setWhos([]))}>
+                <button type="button" className="btn btn--link" onClick={() => (setQueue(''), setSts([]), setWhos([]))}>
                   Clear filters
                 </button>
               )}
@@ -142,89 +171,88 @@ export function MyWork() {
                 </button>
               </div>
             )}
-            <div className="stab-wrap">
-              <table className="itab rw-tab">
-                <colgroup>
-                  <col className="rw-c-tick" />
-                  <col />
-                  <col className="rw-c-rec" />
-                  <col className="rw-c-q" />
-                  <col className="rw-c-who" />
-                  <col className="rw-c-n" />
-                  <col className="rw-c-sla" />
-                  <col className="rw-c-act" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col" className="rw-tick">
-                      <Checkbox id="rw-tick-all" checked={allTicked} onChange={(on) => setTicked(on ? tickable : [])}>
-                        <span className="vh">Tick all {tickable.length} tasks</span>
-                      </Checkbox>
-                    </th>
-                    <th scope="col">Task</th>
-                    <th scope="col">Record</th>
-                    <th scope="col">Queue</th>
-                    <th scope="col">Assigned to</th>
-                    <th scope="col">
-                      Waiting<span className="th-unit">working time</span>
-                    </th>
-                    <th scope="col">SLA</th>
-                    <th scope="col">
-                      <span className="vh">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pg.rows.map((t) => (
-                    <tr key={t.id} className={ticked.includes(t.id) ? 'is-ticked' : ''}>
-                      <td className="rw-tick">
-                        {!t.done && (
-                          <Checkbox id={`rw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))}>
-                            <span className="vh">Tick {t.title}</span>
-                          </Checkbox>
-                        )}
-                      </td>
-                      <td>
-                        <span className="rw-strong">{t.title}</span>
-                        <span className="rw-sub">
-                          {t.rule}
-                        </span>
-                      </td>
-                      <td>
-                        RP
-                        <span className="rw-sub">{t.region}</span>
-                      </td>
-                      <td>{t.queue}</td>
-                      <td>{t.assignee || <span className="rw-muted">Not assigned</span>}</td>
-                      <td className="num rw-nowrap">{whShort(t.waited)}</td>
-                      <td>
+            {narrow ? (
+              <ul className="wkc-list">
+                {pg.rows.map((t) => (
+                  <WorkCard
+                    key={t.id}
+                    ticked={ticked.includes(t.id)}
+                    moved={moved === t.id}
+                    top={
+                      <>
+                        {!t.done && tick(t)}
                         <Pill s={standingOf(t)} />
-                        <span className="rw-sub">{slaLine(t)}</span>
-                      </td>
-                      <td className="rw-acts">
-                        {!t.done && (
-                          <>
-                            <button type="button" className="btn btn--link" onClick={() => setAssigning([t])}>
-                              {t.assignee ? 'Reassign' : 'Assign'}
-                              <span className="vh"> {t.title}</span>
-                            </button>
-                            {t.assignee === ME && (
-                              <button
-                                type="button"
-                                className="btn btn--link rw-complete"
-                                onClick={() => completer.start(t)}
-                              >
-                                Mark as completed<span className="vh"> {t.title}</span>
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </td>
+                      </>
+                    }
+                    title={<p className="wkc__t">{t.title}</p>}
+                    sub={`${t.rp} · ${t.region} · ${t.rule} · ${slaLine(t)}`}
+                    queue={t.queue}
+                    assignee={who(t)}
+                    acts={complete(t)}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div className="stab-wrap">
+                <table className="itab rw-tab">
+                  <colgroup>
+                    <col className="rw-c-tick" />
+                    <col />
+                    <col className="rw-c-rec" />
+                    <col className="rw-c-q" />
+                    <col className="rw-c-who" />
+                    <col className="rw-c-n" />
+                    <col className="rw-c-sla" />
+                    <col className="rw-c-act" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="rw-tick">
+                        <Checkbox id="rw-tick-all" checked={allTicked} onChange={(on) => setTicked(on ? tickable : [])}>
+                          <span className="vh">Tick all {tickable.length} tasks</span>
+                        </Checkbox>
+                      </th>
+                      <th scope="col">Task</th>
+                      <th scope="col">Record</th>
+                      <th scope="col">Queue</th>
+                      <th scope="col">Assigned to</th>
+                      <th scope="col">
+                        Waiting<span className="th-unit">working time</span>
+                      </th>
+                      <th scope="col">SLA</th>
+                      <th scope="col">
+                        <span className="vh">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {pg.rows.map((t) => (
+                      <tr key={t.id} className={`${ticked.includes(t.id) ? 'is-ticked' : ''} ${moved === t.id ? 'wk-moved' : ''}`}>
+                        <td className="rw-tick">{!t.done && tick(t)}</td>
+                        <td>
+                          <span className="rw-strong">{t.title}</span>
+                          <span className="rw-sub">
+                            {t.rule}
+                          </span>
+                        </td>
+                        <td>
+                          RP
+                          <span className="rw-sub">{t.region}</span>
+                        </td>
+                        <td>{t.queue}</td>
+                        <td>{who(t)}</td>
+                        <td className="num rw-nowrap">{whShort(t.waited)}</td>
+                        <td>
+                          <Pill s={standingOf(t)} />
+                          <span className="rw-sub">{slaLine(t)}</span>
+                        </td>
+                        <td className="rw-acts">{complete(t)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <Pager pg={pg} what="tasks" />
           </>
         ) : (

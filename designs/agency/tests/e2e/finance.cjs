@@ -37,8 +37,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok((await p.locator('.iviewonly--page').count()) === 0, 'Inbox: no view-only line');
   await nav('My work').click(); await wait(800);
   ok((await p.locator('.iw-tab tbody tr').count()) >= 1, 'My work: Rhythm’s Finance tasks (from the rules)');
-  // 2 Dec (F45): commission tasks land unassigned; anyone in the queue picks one up
-  ok((await p.getByRole('button', { name: /^Pick up/ }).count()) >= 1, 'My work: Pick up (edit access)');
+  // 3 Dec (R225): anyone in the queue sets who has a task, with the assignee dropdown; no Pick up
+  ok((await p.getByRole('combobox', { name: /^Assigned to, / }).count()) >= 1 && (await p.getByRole('button', { name: /^Pick up/ }).count()) === 0, 'My work: the assignee dropdown (edit access), no Pick up');
   await nav('Students').click(); await wait(800);
   ok((await p.getByRole('button', { name: 'Add student' }).count()) >= 1, 'Students: Add student (edit access)');
   await p.locator('main tr.srow').first().click(); await wait(800);

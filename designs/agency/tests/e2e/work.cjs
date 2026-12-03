@@ -129,6 +129,9 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   ok('…views: Assigned to me, All work, Waiting on others', /^Assigned to me \d+\|All work \d+\|Waiting on others \d+$/.test(views.join('|')), views.join('|'));
   await p.locator('main .ichip', { hasText: 'All work' }).click(); await wait(p, 600);
   ok('All work: 20 a page with a pager; Queues, SLA status and Assigned to filters', (await p.locator('.mw-tab tbody tr').count()) === 20 && (await p.locator('.cfg__pager').count()) === 1 && (await p.locator('.mw-filter').count()) === 3);
+  // 3 Dec (R225, R226): a queue filter (one choice) and each task's assignee as a dropdown of its queue's people
+  ok('…the queue filter is one choice: All queues', (await p.locator('#mw-queue').innerText()).includes('All queues'));
+  ok('…every row’s Assigned to is a dropdown, no Assign or Reassign links', (await p.locator('.mw-tab tbody .wka__btn').count()) === 20 && (await p.locator('.mw-tab tbody button', { hasText: /^(Assign|Reassign)\b/ }).count()) === 0);
   const first = (await p.locator('.mw-tab tbody tr').first().innerText()).replace(/\s+/g, ' ');
   ok('…a task shows its rule’s ID under its title', /\bT\d+\b/.test(first), first.slice(0, 120));
   ok('Tick boxes: one a row, and one to tick all', (await p.locator('.mw-tab tbody .mw-tick .check').count()) === 20 && (await p.locator('#mw-tick-all').count()) === 1);

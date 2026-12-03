@@ -29,7 +29,8 @@ They need Playwright with Chromium: `npm i -D playwright && npx playwright insta
 | `view-only.cjs` | GSP · View Only: GSP · Institution's menu, the brand and who's signed in, every page and every record tab with nothing to change and the view-only line, Course search working, GSP · Institution unchanged | 73/73 |
 | `inbox-cats.cjs` | Inbox categories in GSP · Admissions: the Category dropdown and counts, Not linked only, the nudge's errors, Link and Forward, Forwarded and Others | 12/12 |
 | `inst-work.cjs` | GSP · Institution › My work: views, empty states, breached first, Queues filter, tick and assign | 11/11 |
-| `rpops-work.cjs` | GSP · RP Ops › My work: views, empty states, Queues filter, tick and assign | 10/10 (3 Dec: tasks from the rules) |
+| `rpops-work.cjs` | GSP · RP Ops › My work: views, empty states, the queue filter, the assignee dropdown, tick and assign | 3 Dec: the assignee dropdown and queue filter (R225, R226) |
+| `r3-answers.cjs` | Jovial's answers, 3 Dec (R225–R230): every role's My work (assignee dropdown, keyboard, queue filter, cards at 390), Finance's task panel, Anna Ocampo, the chat-words setting; Admin's request categories in the chat's Request document; Admin › Emails › Mail Categories (add, reorder, rename, remove in use) | new, 3 Dec |
 | `gsp-work.cjs` | GSP · Admissions › My work: tasks from the rules, to the queue's leader (18 Nov), Assign, Mark as completed, Waiting on others | 19/19 (3 Dec: rewritten) |
 | `news.cjs` | Announcements and Summarise on every university's tab, in every role | 17/17 |
 | `courses.cjs` | RP Admin's Find courses: search, filters, sort, shortlist, the course pop-up | 64/64 (3 Dec: runs on 20 Nov, the sample intakes' dates) |

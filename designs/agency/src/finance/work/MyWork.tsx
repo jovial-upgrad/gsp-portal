@@ -7,11 +7,11 @@ import { MoreMenu } from '../../components/MoreMenu';
 import { Toast, type ToastMsg } from '../../components/Toast';
 import { Sheet } from '../../components/Sheet';
 import { useCompleteTask } from '../../components/CompleteTask';
-import { Field } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
-import { SearchPick } from '../../institution/records/SearchPick';
+import { AssigneeSelect, QueueFilter, WorkCard, assignedText, useMoved } from '../../components/work/Assignee';
 import { Pager, usePaged } from '../../admin/config/parts';
-import { QUEUES, STANDING, TEAM, TEAM_OF, leadsQueue, slaLine, editTask, onTaskEdits, sampleIwTasks, standingOf, taskEdits, whShort, type IwTask, type Standing } from './data';
+import { canSetAssignee, queueMembers } from '../../admin/data/mywork';
+import { QUEUES, STANDING, TEAM_OF, slaLine, editTask, onTaskEdits, sampleIwTasks, standingOf, taskEdits, whShort, type IwTask, type Standing } from './data';
 import { GSP_USER } from '../../institution/user';
 import type { WorkStart } from './Home';
 import '../../institution/work/work.css';
@@ -30,7 +30,8 @@ export type TaskPanel = { body: ReactNode; /** The page that works it (Commissio
 /**
  * My work, GSP · Finance. Jovial with the commissions team, 2 Dec: all of Finance's commission work lives here, in its
  * queues (Commissions: IP lines, Commissions: RP lines, Finance). Tasks come from the task rules, from the page's own
- * records, and land unassigned: anyone in the queue picks one up. **Where everything is** (every line by stage) sits on
+ * records, and land unassigned. 3 Dec (Jovial): each task's assignee is a dropdown of its queue's people (Unassigned and
+ * Me first); anyone in the queue sets it to anyone, so there's no Pick up and no lead-only Assign. **Where everything is** (every line by stage) sits on
  * top. A task opens its panel: what it's about and, for the worklists that used to be on Commission lines' To do (setup
  * to fix, RP invoices to check, recoveries, lines to check), the actions themselves.
  */
@@ -60,7 +61,7 @@ export function MyWork({
   const viewOnly = useViewOnly();
   const narrow = useNarrow();
   const [toast, setToast] = useState<ToastMsg | null>(null);
-  const say = (title: string) => setToast({ key: Date.now(), title, icon: 'check', tone: 'ok' });
+  const say = (title: string, text?: string) => setToast({ key: Date.now(), title, text, icon: 'check', tone: 'ok' });
   const ME = GSP_USER.name;
   const base = useMemo(() => live ?? sampleIwTasks(), [live]);
   const edits = useSyncExternalStore(onTaskEdits, taskEdits, taskEdits);
@@ -77,7 +78,7 @@ export function MyWork({
   const [view, setView] = useState<View>(start?.view ?? 'open');
   const [rules, setRules] = useState<string[]>([]);
   const [sts, setSts] = useState<string[]>(start?.standing ? [STANDING[start.standing]] : []);
-  const [assigning, setAssigning] = useState<IwTask[] | null>(null);
+  const [moved, flash] = useMoved();
   const [openId, setOpenId] = useState<string | null>(start?.open ?? null);
   const seen = useRef(start?.key);
   useEffect(() => {
@@ -110,42 +111,22 @@ export function MyWork({
   const current = all.find((t) => t.id === openId) ?? null;
   const panel = current && panelOf ? panelOf(current) : null;
 
-  const pickUp = (t: IwTask) => {
-    editTask([t.id], { assignee: ME });
-    say(`Picked up: ${t.title}.`);
+  // Jovial, 3 Dec: anyone in the task's queue sets who has it, to anyone in the queue (or back to Unassigned)
+  const setWho = (t: IwTask, who: string) => {
+    editTask([t.id], { assignee: who });
+    say(assignedText(who, ME), t.title);
+    flash(t.id);
   };
-  const assign = (ids: string[], who: string) => {
-    editTask(ids, { assignee: who });
-    say(ids.length === 1 ? `Assigned to ${who}.` : `${ids.length} tasks assigned to ${who}.`);
-    setAssigning(null);
+  const who = (t: IwTask, where = 'row') => {
+    const crew = queueMembers(t.queue);
+    return <AssigneeSelect id={`fw-who-${where}-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => setWho(t, v)} readOnly={t.done || viewOnly || !canSetAssignee(t.queue, ME)} />;
   };
   /** A task's title: its panel where it has one, else the page it's about. */
   const openTask = (t: IwTask) => (panelOf?.(t) ? () => setOpenId(t.id) : (onOpen?.(t) ?? null));
   const menuOf = (t: IwTask) => [
-    // QA round 3 (S7): the queue's lead assigns; everyone else picks up (the row's Pick up)
-    ...(!t.done && !viewOnly && leadsQueue(t.queue, ME) ? [{ id: `as-${t.id}`, label: t.assignee ? 'Reassign' : 'Assign to someone', icon: 'user' as const, onPick: () => setAssigning([t]) }] : []),
     ...(!t.done && !viewOnly && t.assignee === ME ? [{ id: `dn-${t.id}`, label: 'Mark as completed', icon: 'check' as const, onPick: () => completer.start(t) }] : []),
     ...(t.link && onOpenLink ? [{ id: `rec-${t.id}`, label: `Open ${t.link.kind === 'ip' ? 'the institution partner' : t.link.kind === 'rp' ? 'the RP' : `the ${t.link.kind}`}`, icon: 'external' as const, onPick: () => onOpenLink(t.link!) }] : []),
   ];
-  const who = (t: IwTask) =>
-    t.assignee ? (
-      <span className="fw-who">
-        <span className="fw-av" aria-hidden="true">
-          {t.assignee
-            .split(' ')
-            .map((w) => w[0])
-            .slice(0, 2)
-            .join('')}
-        </span>
-        {t.assignee === ME ? 'You' : t.assignee}
-      </span>
-    ) : !t.done && !viewOnly && inQueue(t.queue) ? (
-      <Button variant="secondary" size="sm" onClick={() => pickUp(t)}>
-        Pick up<span className="vh"> {t.title}</span>
-      </Button>
-    ) : (
-      <span className="iw-muted">Not assigned</span>
-    );
   const title = (t: IwTask) => {
     const go = openTask(t);
     return go ? (
@@ -165,7 +146,7 @@ export function MyWork({
     <div className="ipage iw fw">
       <header className="iw-head">
         <h1 className="iw-title">My work</h1>
-        <p className="iw-lead">Your queues’ commission work. Pick a task up and work it here; it closes on its own when the lines move.</p>
+        <p className="iw-lead">Your queues’ commission work. Set a task to Me to take it, or pass it to anyone in its queue; it closes on its own when the lines move.</p>
       </header>
       {top}
       <section className="card iw-list fw-list" aria-labelledby="fw-tasks-h">
@@ -173,14 +154,6 @@ export function MyWork({
           <h2 className="fw-h" id="fw-tasks-h">
             Tasks
           </h2>
-          <div className="fw-queues" role="group" aria-label="Queue">
-            {[['', 'All my queues'] as const, ...(myQueues.length ? myQueues : QUEUES).map((q) => [q, q] as const)].map(([q, label]) => (
-              <button key={q || 'all'} type="button" className="ichip" aria-pressed={queue === q} onClick={() => setQueue(q)}>
-                {label}{' '}
-                <span className="num">{all.filter((t) => !t.done && (q ? t.queue === q : !myQueues.length || myQueues.includes(t.queue))).length}</span>
-              </button>
-            ))}
-          </div>
         </div>
         <div className="fw-tiles" role="group" aria-label="Your work">
           {tiles.map(([v, n, k, sub, cls]) => (
@@ -208,6 +181,9 @@ export function MyWork({
           </div>
           <div className="iw-filters">
             <div className="iw-filter">
+              <QueueFilter id="fw-queue" value={queue} queues={myQueues.length ? myQueues : QUEUES} count={(q) => all.filter((t) => !t.done && (q ? t.queue === q : !myQueues.length || myQueues.includes(t.queue))).length} onChange={setQueue} />
+            </div>
+            <div className="iw-filter">
               <MultiPick id="iw-rules" label="Task" value={rules} options={ruleOptions} onChange={setRules} empty="Every task" search />
             </div>
             <div className="iw-filter">
@@ -222,22 +198,18 @@ export function MyWork({
         </div>
         {list.length ? (
           narrow ? (
-            <ul className="fw-cards">
+            <ul className="wkc-list fw-cards">
               {pg.rows.map((t) => (
-                <li key={t.id} className="fw-card">
-                  <div className="fw-card__top">
-                    <Pill s={standingOf(t)} />
-                    {menuOf(t).length > 0 && <MoreMenu id={`fw-m-${t.id}`} label={`More for ${t.title}`} items={menuOf(t)} />}
-                  </div>
-                  {title(t)}
-                  <span className="iw-sub">
-                    {t.rp} · {ruleLabel(t)} · {slaLine(t)}
-                  </span>
-                  <div className="fw-card__foot">
-                    <span className="iw-muted fw-card__q">{t.queue}</span>
-                    {who(t)}
-                  </div>
-                </li>
+                <WorkCard
+                  key={t.id}
+                  moved={moved === t.id}
+                  top={<Pill s={standingOf(t)} />}
+                  menu={menuOf(t).length > 0 && <MoreMenu id={`fw-m-${t.id}`} label={`More for ${t.title}`} items={menuOf(t)} />}
+                  title={title(t)}
+                  sub={`${t.rp} · ${ruleLabel(t)} · ${slaLine(t)}`}
+                  queue={t.queue}
+                  assignee={who(t)}
+                />
               ))}
             </ul>
           ) : (
@@ -267,7 +239,7 @@ export function MyWork({
                 </thead>
                 <tbody>
                   {pg.rows.map((t) => (
-                    <tr key={t.id} className={t.id === openId ? 'is-ticked' : ''}>
+                    <tr key={t.id} className={`${t.id === openId ? 'is-ticked' : ''} ${moved === t.id ? 'wk-moved' : ''}`}>
                       <td>
                         {title(t)}
                         <span className="iw-sub">
@@ -299,7 +271,7 @@ export function MyWork({
           )
         ) : (
           <div className="iw-empty-box">
-            <p className="iw-empty-t">{filtered ? 'No tasks match these filters.' : view === 'free' ? 'Nothing waiting to be picked up' : view === 'mine' ? 'Nothing assigned to you' : view === 'done' ? 'Nothing completed yet' : 'No open tasks'}</p>
+            <p className="iw-empty-t">{filtered ? 'No tasks match these filters.' : view === 'free' ? 'Nothing unassigned' : view === 'mine' ? 'Nothing assigned to you' : view === 'done' ? 'Nothing completed yet' : 'No open tasks'}</p>
             {!filtered && <p className="iw-muted">A task appears here the moment a task rule’s condition holds, and closes when it no longer does.</p>}
           </div>
         )}
@@ -319,7 +291,10 @@ export function MyWork({
               <span aria-hidden="true">·</span>
               <span>{current.queue}</span>
               <span aria-hidden="true">·</span>
-              <span>{current.assignee ? `Assigned to ${current.assignee === ME ? 'you' : current.assignee}` : 'Not assigned'}</span>
+              <span className="fw-panel__who">
+                <span>Assigned to</span>
+                {who(current, 'panel')}
+              </span>
             </span>
           ) : undefined
         }
@@ -332,7 +307,6 @@ export function MyWork({
                     {panel.open.label}
                   </Button>
                 )}
-                {!current.done && !viewOnly && !current.assignee && inQueue(current.queue) && <Button onClick={() => pickUp(current)}>Pick up</Button>}
                 {!current.done && !viewOnly && current.assignee === ME && current.canComplete && (
                   <Button onClick={() => (completer.start(current), setOpenId(null))}>{current.closes?.replace(/^Done: the person marks (it )?/, '').replace(/^./, (c) => c.toUpperCase()) || 'Mark as completed'}</Button>
                 )}
@@ -355,47 +329,8 @@ export function MyWork({
           </>
         )}
       </Sheet>
-      <AssignSheet tasks={assigning} onClose={() => setAssigning(null)} onSave={assign} />
       {completer.dialog}
       <Toast t={toast} onClose={() => setToast(null)} />
     </div>
-  );
-}
-
-/** Assign one task, or several, to someone in its queue (the leader marked). */
-function AssignSheet({ tasks, onClose, onSave }: { tasks: IwTask[] | null; onClose: () => void; onSave: (ids: string[], who: string) => void }) {
-  const [who, setWho] = useState('');
-  const one = tasks?.length === 1 ? tasks[0] : null;
-  useEffect(() => setWho(one?.assignee ?? ''), [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
-  const n = tasks?.length ?? 0;
-  const re = !!one?.assignee;
-  const qnames = [...new Set((tasks ?? []).map((t) => t.queue))];
-  const qname = qnames.length === 1 ? qnames[0] : qnames.join(', ');
-  const qteam = qnames.length === 1 && TEAM_OF[qnames[0]] ? TEAM_OF[qnames[0]] : { leader: '', team: TEAM };
-  return (
-    <Sheet
-      open={!!tasks}
-      onClose={onClose}
-      center
-      className="iform iw-sheet"
-      title={one ? (re ? 'Reassign task' : 'Assign task') : `Assign ${n} tasks`}
-      sub={one ? one.title : 'To one person. Only these tasks move.'}
-      footer={
-        <div className="asf">
-          <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button disabled={!who || (!!one && who === one.assignee)} onClick={() => tasks && onSave(tasks.map((t) => t.id), who)}>
-              {re ? 'Reassign' : 'Assign'}
-            </Button>
-          </div>
-        </div>
-      }
-    >
-      <Field id="iw-who" label={`People in ${qname}`} required>
-        <SearchPick id="iw-who" label={`People in ${qname}`} value={who} placeholder="Search for a person" options={[...new Set([qteam.leader, ...qteam.team])].filter(Boolean).map((p) => ({ value: p, label: p === qteam.leader ? `${p} (leader)` : p === GSP_USER.name ? `${p} (you)` : p }))} onChange={setWho} />
-      </Field>
-    </Sheet>
   );
 }

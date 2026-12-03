@@ -19,7 +19,9 @@ import {
   MAIL_GROUPS,
   appsOf,
   categoryOf,
-  sampleTopics,
+  liveTopic,
+  noteTopicUse,
+  topicStore,
   suggestTopic,
   type MailTopic,
   SINCE,
@@ -39,6 +41,7 @@ import {
   type Mailbox,
 } from '../data/mailbox';
 import { publishLinks } from './LinkedMail';
+import { useTopicStore } from './topics';
 import '../gsp/gsp.css';
 import './mailbox.css';
 
@@ -109,7 +112,10 @@ export function MailInbox({
   const [cat, setCat] = useState<MailCategory | ''>('');
   // Jovial with Finance, 2 Dec: what each mail is about (a setting of the mailbox: GSP's own and Outlook's)
   const [topic, setTopic] = useState('');
-  const topics = box.topics ?? sampleTopics();
+  // 3 Dec: the categories GSP · Admin keeps (Admin › Emails), live; a removed category's mails follow where it went
+  const tstore = useTopicStore();
+  const topics = tstore.topics;
+  const tp = (m: BoxMail) => liveTopic(m.topic, tstore);
   // S18: the links this mailbox's mail carries show on the applications in every role
   useEffect(() => publishLinks(box.mails), [box.mails]);
   // view only (6 Nov): read and search; nothing to send, link, forward, archive or connect
@@ -154,7 +160,7 @@ export function MailInbox({
     [box, folder, group, withFiles, t], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const NO_TOPIC = '-';
-  const topicIs = (m: BoxMail, k: string) => (k === NO_TOPIC ? !m.topic || !topics.some((x) => x.id === m.topic) : m.topic === k);
+  const topicIs = (m: BoxMail, k: string) => (k === NO_TOPIC ? !tp(m) : tp(m) === k);
   const list = shown.filter((m) => (!cat || categoryOf(m) === cat) && (!topic || topicIs(m, topic)));
   const inTopic = (k: string) => shown.filter((m) => (!cat || categoryOf(m) === cat) && topicIs(m, k)).length;
   const topicName = (id?: string) => topics.find((x) => x.id === id)?.name;
@@ -202,6 +208,7 @@ export function MailInbox({
   };
   const setTopicOf = (m: BoxMail, id: string) => {
     setBox((b) => ({ ...b, mails: b.mails.map((x) => (x.id === m.id ? { ...x, topic: id || undefined, topicBy: id ? { by: me.name, at: Date.now() } : undefined } : x)) }));
+    noteTopicUse(m.id, id);
     say(id ? `Category: ${topicName(id)}` : 'Category cleared', id ? 'Filter the inbox by it any time.' : undefined, 'tag');
   };
   const forward = (m: BoxMail, to: string) => {
@@ -518,10 +525,10 @@ export function MailInbox({
                             <span className="mbx__tags">
                               {!group && <span className="mbx__tag">{groupOf(m.group)?.name}</span>}
                               {m.folder !== 'draft' && m.folder !== 'sent' && categoryOf(m) === 'unlinked' && <span className="mbx__tag mbx__tag--todo">Not linked</span>}
-                              {topicName(m.topic) && (
+                              {topicName(tp(m)) && (
                                 <span className="mbx__tag mbx__tag--topic">
                                   <Icon name="tag" size={13} />
-                                  {topicName(m.topic)}
+                                  {topicName(tp(m))}
                                 </span>
                               )}
                               {appsOf(m).length > 0 && (
@@ -954,7 +961,7 @@ function Facts({
   viewOnly: boolean;
 }) {
   const id = `mb-facts-${m.id}`;
-  const current = topics.find((x) => x.id === m.topic);
+  const current = topics.find((x) => x.id === liveTopic(m.topic, { topics, moved: topicStore().moved, uses: {} }));
   const hint = !current ? suggestTopic(m, topics) : undefined;
   const text = [m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase();
   const opts = appOptions(apps, students, text);
@@ -974,7 +981,7 @@ function Facts({
             <span className={`mbx__pill ${current ? '' : 'is-none'}`}>{current?.name ?? 'No category yet'}</span>
           ) : (
             <div className="mbx__topic">
-              <SelectMenu id={`${id}-topic`} label="Category" value={m.topic ?? ''} placeholder="Pick a category" options={[...topics.map((x) => ({ value: x.id, label: x.name, note: x.source === 'Outlook' ? 'From Outlook' : undefined })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
+              <SelectMenu id={`${id}-topic`} label="Category" value={current?.id ?? ''} placeholder="Pick a category" options={[...topics.map((x) => ({ value: x.id, label: x.name, note: x.source === 'Outlook' ? 'From Outlook' : undefined })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
             </div>
           )}
           {hint && !viewOnly && (

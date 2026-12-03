@@ -96,6 +96,12 @@ export type Settings = {
    * to Finance (and the university's contact) from a University → GSP line's due date while it isn't paid. No escalation.
    */
   reminders: { rpInvoice: number[]; uniPayment: number[]; rpPayment: number[] };
+  /**
+   * Jovial, 3 Dec ("mentions should just be a notification perhaps"; T104 is off): a university's message in an
+   * application's chat that names any of these words notifies the people in this queue (its id, from the queue
+   * settings) on the bell. No task.
+   */
+  chatAlert?: { words: string[]; queue: string };
   /** R202 (Jovial and Suman, 27 Nov): how each line goes to Xero in the monthly export. */
   xero?: XeroSettings;
 };

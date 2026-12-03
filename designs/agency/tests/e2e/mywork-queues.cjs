@@ -1,5 +1,5 @@
-// GSP · Finance, My work (Jovial, 2 Dec: F44–F48): "Where everything is" on top; commission tasks in queues, unassigned,
-// picked up by anyone in the queue; each task worked in its panel (invoices to check, setup to fix, a university's
+// GSP · Finance, My work (Jovial, 2 Dec: F44–F48; 3 Dec: R225–R227): "Where everything is" on top; commission tasks in
+// queues, unassigned, each one's Assigned to a dropdown of its queue's people that anyone in the queue sets; a queue filter; each task worked in its panel (invoices to check, setup to fix, a university's
 // message); Commission lines keeps no To do. At 390px the tasks are cards and nothing is wider than the page.
 //   GSP_URL=file://…/dist-artifact/gsp-partner-portal.html node tests/e2e/mywork-queues.cjs
 const { chromium } = require('playwright');
@@ -29,27 +29,40 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       return x.first();
     };
     const sheet = () => p.getByRole('dialog').last();
+    // 3 Dec: the assignee dropdown and the queue filter are GSP's dropdown: open it, pick a choice by its name
+    const pickIn = async (btn, name) => { await btn.dispatchEvent('click'); await wait(300); await p.locator('[role=listbox] [role=option]').filter({ has: p.locator('.cbx__name', { hasText: new RegExp(`^${name}$`) }) }).first().dispatchEvent('click'); await wait(500); };
     await nav('My work');
     await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(600);
     const main = await p.locator('main').innerText();
     // F44: the overview heads My work
     ok(await p.locator('main section.cov').count() === 1 && main.indexOf('Where everything is') < main.indexOf('Tasks'), `${width}px: Where everything is heads My work`);
-    // F45: queues, unassigned by default, Pick up
-    const chips = await p.locator('.fw-queues .ichip').allInnerTexts();
-    ok(chips.some((c) => /Commissions: IP lines/.test(c)) && chips.some((c) => /Commissions: RP lines/.test(c)), `${width}px: a chip per queue (${chips.map((c) => c.replace(/\s+/g, ' ')).join(', ')})`);
+    // F45 and 3 Dec (R226): a queue filter, All my queues and each queue Rhythm is in
+    await p.locator('#fw-queue').dispatchEvent('click'); await wait(300);
+    const qopts = await p.locator('[role=listbox] [role=option] .cbx__name').allInnerTexts();
+    await p.locator('#fw-queue').dispatchEvent('click'); await wait(200);
+    ok(qopts[0] === 'All my queues' && qopts.includes('Commissions: IP lines') && qopts.includes('Commissions: RP lines') && !(await p.locator('.fw-queues').count()), `${width}px: a queue filter, no chips (${qopts.join(', ')})`);
     const free0 = await n(/Unassigned/), mine0 = await n(/Assigned to me/);
     ok(free0 > 0 && mine0 === 0, `${width}px: commission tasks start unassigned (${free0} unassigned, ${mine0} mine)`);
-    const pick = p.locator('main button', { hasText: /^Pick up/ }).first();
-    await pick.dispatchEvent('click'); await wait(600);
-    ok((await n(/Unassigned/)) === free0 - 1 && (await n(/Assigned to me/)) === 1, `${width}px: Pick up assigns the task to me`);
-    ok(/You/.test(await p.locator('.fw-list').innerText()), `${width}px: the task shows You`);
-    // the queue chip narrows the list to that queue
-    await p.locator('.fw-queues .ichip', { hasText: /Commissions: RP lines/ }).dispatchEvent('click'); await wait(400);
-    const rpOnly = (await p.locator('.fw-list tbody, .fw-list .fw-cards').allInnerTexts()).join(' ');
-    ok(!/Commissions: IP lines/.test(rpOnly) && /Commissions: RP lines/.test(rpOnly), `${width}px: a queue chip shows only that queue’s tasks`);
-    await p.locator('.fw-queues .ichip', { hasText: /^All my queues/ }).dispatchEvent('click'); await wait(400);
+    // 3 Dec (R225): no Pick up; the task's Assigned to is a dropdown: Unassigned, Me, then the queue's people
+    ok(!(await p.locator('main button', { hasText: /^Pick up/ }).count()), `${width}px: no Pick up`);
+    const who = p.locator('main .wka__btn').first();
+    await who.dispatchEvent('click'); await wait(300);
+    const people = await p.locator('[role=listbox] [role=option] .cbx__name').allInnerTexts();
+    await who.dispatchEvent('click'); await wait(200);
+    ok(people[0] === 'Unassigned' && people[1] === 'Me' && people.includes('Suman Verma') && people.length >= 3, `${width}px: the dropdown lists Unassigned, Me, then the queue (${people.join(', ')})`);
+    await pickIn(who, 'Me');
+    ok((await n(/Unassigned/)) === free0 - 1 && (await n(/Assigned to me/)) === 1, `${width}px: setting it to Me assigns the task to me`);
+    ok(/Assigned to you/.test(await p.locator('.toast').last().innerText().catch(() => '')), `${width}px: a toast says who it went to`);
+    // a member who isn't the lead passes it to someone else in the queue
+    await pickIn(p.locator('main .wka__btn').first(), 'Suman Verma');
+    ok((await n(/Assigned to me/)) === 0 && /Assigned to Suman Verma/.test(await p.locator('.toast').last().innerText().catch(() => '')), `${width}px: Rhythm (not the lead) reassigns to anyone in the queue`);
+    // the queue filter narrows the list to that queue
+    await pickIn(p.locator('#fw-queue'), 'Commissions: RP lines');
+    const rpOnly = (await p.locator('.fw-list tbody, .fw-list .wkc-list').allInnerTexts()).join(' ');
+    ok(!/Commissions: IP lines/.test(rpOnly) && /Commissions: RP lines/.test(rpOnly), `${width}px: the queue filter shows only that queue’s tasks`);
+    await pickIn(p.locator('#fw-queue'), 'All my queues');
     if (width === 390) {
-      ok(await p.locator('.fw-cards .fw-card').count() > 0 && await p.locator('.fw-list table').count() === 0, '390px: tasks are cards');
+      ok(await p.locator('.wkc-list .wkc').count() > 0 && await p.locator('.fw-list table').count() === 0 && await p.locator('.wkc .wka__btn').count() > 0, '390px: tasks are cards, each with its assignee dropdown');
       ok(!(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), '390px: nothing wider than the page');
     }
     // F47: a setup problem is a task, its panel lists what it holds
@@ -62,29 +75,19 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       ok(await sheet().getByRole('button', { name: /IP’s agreement/ }).count() === 1, `${width}px: and opens the IP’s agreement`);
       await p.keyboard.press('Escape'); await wait(400);
     }
-    // F48: a university's message about commission
-    const msg = await find(/^Answer .+ about .+’s commission/);
-    ok(await msg.count() === 1, `${width}px: a university’s message about commission is a task (T104)`);
-    if (await msg.count()) {
-      await msg.dispatchEvent('click'); await wait(700);
-      const t = await sheet().innerText();
-      ok(/semester 2 commission/.test(t) && /What GSP claims from/.test(t), `${width}px: its panel quotes the message and the university’s lines`);
-      if (width === 1440) {
-        await sheet().getByRole('button', { name: /^Reply in the chat/ }).dispatchEvent('click'); await wait(1500);
-        ok(/GSP-23663/.test(await p.locator('main').innerText()), 'Reply in the chat opens the application');
-        await nav('My work'); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(500);
-      } else { await p.keyboard.press('Escape'); await wait(400); }
-    }
-    // QA round 3 (S8): T104 comes from the chat, so it never says "by email"
+    // 3 Dec (R227): a university's chat message about commission is a notification (N28), not a task (T104 is off)
     {
       const one = p.locator('[aria-label="Page 1"]'); if (await one.count()) { await one.dispatchEvent('click'); await wait(300); }
-      const m = await find(/^Answer .+ about .+’s commission/);
-      if (await m.count()) {
-        await m.dispatchEvent('click'); await wait(700);
-        const t = await sheet().innerText();
-        ok(/in the chat/.test(t) && !/by email/.test(t), `${width}px: the university’s message reads "in the chat", not "by email"`);
-        await p.keyboard.press('Escape'); await wait(400);
-      }
+      const msg = await find(/^Answer .+ about .+’s commission/);
+      ok(await msg.count() === 0, `${width}px: no task for a university’s message about commission (T104 off)`);
+      await p.locator('button[aria-label^="Notifications"]:visible').first().click(); await wait(800);
+      const note = p.locator('.inote', { hasText: /wrote about commission/ }).first();
+      ok(await note.count() === 1, `${width}px: the bell says the university wrote about commission (N28)`);
+      if (width === 1440 && (await note.count())) {
+        await note.click(); await wait(1500);
+        ok(/GSP-23663/.test(await p.locator('main').innerText()), 'the notification opens the application');
+        await nav('My work'); await p.waitForSelector('.fw-list', { timeout: 60000 }); await wait(500);
+      } else { await p.keyboard.press('Escape'); await wait(400); }
     }
     // QA round 3 (S6): T95, T99 and T100 open panels with what they're about and the way to work them
     for (const [re, want, action, label] of [
@@ -101,7 +104,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       ok(want.test(t) && /Closes when/.test(t) && (await sheet().getByRole('button', { name: action }).count()) === 1, `${width}px: ${label}: its panel shows what it’s about, what closes it and its action`);
       await p.keyboard.press('Escape'); await wait(400);
     }
-    // QA round 3 (S7): Rhythm isn't a queue lead, so no task offers her Assign (she picks up)
+    // 3 Dec (R225): no Assign or Reassign in the ⋯ menu: the dropdown is the one way, for everyone in the queue
     {
       const one = p.locator('[aria-label="Page 1"]'); if (await one.count()) { await one.dispatchEvent('click'); await wait(300); }
       const menus = p.locator('main button[aria-label^="More for"]');
@@ -111,7 +114,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         assign += await p.locator('[role="menuitem"]', { hasText: /Assign|Reassign/ }).count();
         await p.keyboard.press('Escape'); await wait(200);
       }
-      ok(assign === 0, `${width}px: a member who isn’t the lead gets no Assign or Reassign`);
+      ok(assign === 0 && (await p.locator('main .wka__btn').count()) > 0, `${width}px: the dropdown, not Assign or Reassign in a menu`);
     }
     // QA round 3 (B7): no task reads "0 working hours" or a due date in the past while On track
     {

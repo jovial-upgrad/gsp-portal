@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { QUEUE_REFS } from '../work/data';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { MoreMenu } from '../../components/MoreMenu';
@@ -628,10 +629,11 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
             ['Invoices to universities go from', S.invoiceFrom],
             ['Largest file', `${S.maxFileMb} MB`],
           ]],
-          ['cset-st-reminders', 'Reminders', 'When reminders go out: days after GSP asks the RP for an invoice, or after a payment falls due.', [
+          ['cset-st-reminders', 'Reminders and notifications', 'When reminders go out (days after GSP asks the RP for an invoice, or after a payment falls due), and who hears of a university’s message about commission.', [
             ['Remind the RP to invoice', days(S.reminders.rpInvoice)],
             ['Remind Finance of a university payment', days(S.reminders.uniPayment)],
             ['Remind Finance to pay an RP', days(S.reminders.rpPayment)],
+            ['A university’s chat message', S.chatAlert?.words.length ? `Notifies ${QUEUE_REFS.find((q) => q.id === S.chatAlert!.queue)?.name ?? 'no queue'} when it names ${S.chatAlert.words.map((w) => `“${w}”`).join(', ')}` : 'Notifies no one'],
           ]],
           ['cset-st-lists', 'Regions, RP invoices and numbers', 'Region groups the forms offer, GST on RP invoices and the invoice and bill number prefixes.', [
             ['Region groups', Object.entries(S.regionGroups).map(([k, c]) => `${k} (${c.join(', ')})`).join('; ') || 'None', 'wide'],

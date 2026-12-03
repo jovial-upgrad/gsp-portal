@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../components/Icon';
 import { shortDate } from '../data/dates';
-import { appsOf, groupOf, messagesOf, summaryOf, type BoxMail, type Mailbox } from '../data/mailbox';
+import { appsOf, groupOf, liveTopic, messagesOf, summaryOf, type BoxMail, type Mailbox } from '../data/mailbox';
+import { useTopicStore } from './topics';
 import './mailbox.css';
 
 /**
@@ -49,8 +50,9 @@ export function LinkedMail({ appId, bare }: { appId: string; /** Without its own
   const box = useContext(MailboxContext);
   const [open, setOpen] = useState<string | null>(null);
   const mails = useLinkedMails(appId);
+  const tstore = useTopicStore();
   if (!box) return null;
-  const topics = box.topics ?? [];
+  const topics = tstore.topics;
   if (!mails.length) return null;
   return (
     <section className="lmail" aria-labelledby={bare ? 'lmail-card-t' : `lmail-${appId}`}>
@@ -64,7 +66,7 @@ export function LinkedMail({ appId, bare }: { appId: string; /** Without its own
       )}
       <ul className="lmail__list">
         {mails.map((m) => {
-          const topic = topics.find((x) => x.id === m.topic)?.name;
+          const topic = topics.find((x) => x.id === liveTopic(m.topic, tstore))?.name;
           const others = appsOf(m).filter((x) => x !== appId);
           const isOpen = open === m.id;
           const msgs = messagesOf(m);

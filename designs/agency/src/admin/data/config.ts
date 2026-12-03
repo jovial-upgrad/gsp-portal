@@ -152,7 +152,7 @@ export const sampleUsers = (): User[] => [
   ...team('Institution Ops', 'IP Ops Lead', 'Global', '+91', ['Gauri Bhardwaj']),
   ...team('Institution Ops', 'IP Ops Executive', 'Global', '+91', ['Vishakha Prabhakar', 'Neelam Sharma', 'Munmun Kapil', 'Kabir Sethi']),
   ...team('Finance', 'Finance Lead', 'Global', '+91', ['Suman Verma']),
-  ...team('Finance', 'Commissions Executive', 'Global', '+91', ['Rhythm Jain', 'Pallavi Thakur', 'Nandini Sharma', 'Monika Shukla', 'Anna']),
+  ...team('Finance', 'Commissions Executive', 'Global', '+91', ['Rhythm Jain', 'Pallavi Thakur', 'Nandini Sharma', 'Monika Shukla', 'Anna Ocampo']),
   ...team('Finance', 'Commissions Executive', 'Global', '+63', ['Joana Cabrera', 'Arcelin Landayan']),
   ...team('Admin', 'Product Manager', 'Global', '+91', ['Jovial Lejo']),
 ];
@@ -315,9 +315,9 @@ export const sampleQueues = (users: User[]): Queue[] => {
     // 17 Nov (Jovial, after the Finance demo): commission work in queues, Fewest open, one person keeping each IP or RP
     // 18 Nov (Lav's answers, R159): Suman leads all three; Commissions: Mail (R157) leaves each mail for a member to take
     // 2 Dec (F45): the commission queues are pools anyone in them picks from; Rhythm works both sides, as she did on Commission lines › To do
-    q('q-comm-ip', 'Commissions: IP lines', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna', 'Rhythm Jain'], 'fewest'),
+    q('q-comm-ip', 'Commissions: IP lines', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna Ocampo', 'Rhythm Jain'], 'fewest'),
     q('q-comm-rp', 'Commissions: RP lines', 'Suman Verma', ['Monika Shukla', 'Rhythm Jain'], 'fewest'),
-    q('q-comm-mail', 'Commissions: Mail', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna', 'Monika Shukla', 'Rhythm Jain'], 'pool'),
+    q('q-comm-mail', 'Commissions: Mail', 'Suman Verma', ['Nandini Sharma', 'Pallavi Thakur', 'Anna Ocampo', 'Monika Shukla', 'Rhythm Jain'], 'pool'),
     q('q-admin', 'Admin', 'Jovial Lejo', [], 'fewest'),
   ];
 };
@@ -628,7 +628,16 @@ export const docRuleApplies = (r: DocRule, a: { level: string; area: string; uni
  * payment, and the visa lodgement proof.
  */
 // Jovial, 2 Nov (restored 11 Nov): the document types GSP picks from in Request a document; Other is always offered after them
-export const sampleCategories = (): string[] => ['ITR', 'Loan', 'Marriage Certificate', 'Visa Lodgement Proof', 'Visa', 'Acceptance Letter (CoE, CAS, I-20)', 'Bank Statement'];
+export const sampleCategories = (): string[] => ['ITR', 'Loan', 'Marriage certificate', 'Visa lodgement proof', 'Visa', 'Acceptance letter (CoE, CAS, I-20)', 'Bank statement'];
+/**
+ * The request categories as Admin last saved them (Jovial, 3 Dec: the chat's Request document lists them, every role's
+ * copy), the same way Add application reads the document rules.
+ */
+let liveRequestDocs: string[] | null = null;
+export const currentRequestDocs = () => (liveRequestDocs ??= sampleCategories());
+export const publishRequestDocs = (l: string[]) => {
+  liveRequestDocs = l;
+};
 export type RpDocRule = { id: string; applies: 'Only these countries' | 'All countries except' | 'All countries'; countries: string[]; docs: string[] };
 export const sampleRpDocs = (): RpDocRule[] => [
   { id: 'r1', applies: 'Only these countries', countries: ['India'], docs: ['Business registration certificate', 'PAN card', 'GST certificate (if registered)'] },

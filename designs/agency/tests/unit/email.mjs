@@ -25,6 +25,21 @@ try {
     const src = readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
     ok(`${f}: sends from the application inbox, not the person`, src.includes('groupOf(APPLICATION_MAILBOX)') && !src.includes('GSP_USER'));
   }
+  // 3 Dec (Jovial): Admin › Emails keeps the mail categories: add, rename, reorder, remove (the mails in use move or lose it)
+  {
+    const t0 = mb.mailTopics();
+    ok('categories: the mailbox setting starts with GSP’s own', t0.length > 0 && t0.every((t) => ['Portal', 'Outlook'].includes(t.source)));
+    mb.saveMailTopics([...t0, { id: 't-sch', name: 'Scholarship', source: 'Portal', words: ['scholarship'] }]);
+    ok('categories: an added one is offered and suggested', mb.mailTopics().some((t) => t.id === 't-sch') && mb.suggestTopic({ subject: 'Scholarship for Priya', body: '', id: 'x' }, mb.mailTopics())?.id === 't-sch');
+    mb.saveMailTopics([mb.mailTopics().find((t) => t.id === 't-sch'), ...mb.mailTopics().filter((t) => t.id !== 't-sch')]);
+    ok('categories: reordered', mb.mailTopics()[0].id === 't-sch');
+    mb.noteTopicUse('m1', 't-sch'); mb.noteTopicUse('m2', 't-sch'); mb.noteTopicUse('m3', 'visa');
+    ok('categories: counted in use', mb.topicUses('t-sch') === 2);
+    mb.removeMailTopic('t-sch', 'visa');
+    ok('categories: removed, its mails moved to the one picked', !mb.mailTopics().some((t) => t.id === 't-sch') && mb.liveTopic('t-sch') === 'visa' && mb.topicUses('visa') === 3);
+    mb.removeMailTopic('visa', '');
+    ok('categories: removed with none picked, its mails have none', mb.liveTopic('t-sch') === undefined && mb.liveTopic('visa') === undefined && mb.topicUses('visa') === 0);
+  }
   const inbox = readFileSync(new URL('../../src/mailbox/MailInbox.tsx', import.meta.url), 'utf8');
   ok('the Inbox nudge offers Not needed', /onClick=\{onNotNeeded\}/.test(inbox));
 } finally {

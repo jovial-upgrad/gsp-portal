@@ -36,7 +36,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('My work').click(); await wait(700);
   // 18 Nov (R189–R196): Admissions work goes to the queue's leader, so Freddy's own list is empty; the team's tasks can be reassigned
   await p.locator('main button', { hasText: /^My team/ }).first().click(); await wait(500);
-  ok(await has(/^Reassign /), 'My work: E (Reassign on My team)');
+  ok((await p.getByRole('combobox', { name: /^Assigned to, / }).count()) > 0, 'My work: E (the assignee dropdown on My team)');
   await nav('Find courses').click(); await wait(700);
   await (await p.fill('#fc-q', 'mba uk'), await p.press('#fc-q', 'Enter')); await wait(1200);
   ok((await p.locator('main').getByRole('button', { name: /^Apply/ }).count()) > 0, 'Find courses: E');

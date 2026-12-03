@@ -263,6 +263,7 @@ No changes from the 27 Oct review.
   - The statuses are shared: RP Admin and GSP · Admissions show the new ones. GSP · Admissions' own Change status pop-up still says "Closed: …" and asks for none of these; open question: should it get them too?
 
 - [x] Jovial, 2 Dec (Q10, R210, merge c519a53): **Defer**: later intakes and a reason; the old application closes as Deferred, a linked copy starts at Submitted to university for the new intake and becomes the primary; the RP is told; both open each other.
+- [x] Jovial, 3 Dec (R230): the chat's **Request document** picker lists Admin's Request Categories, then the documents Admin's rules ask applications for, then Other; no fixed list. Within the chat Decision (the document request stays the only structured template). (3 Dec, branch r3-answers-work)
 
 ## Profile (RP Admin)
 
@@ -319,6 +320,7 @@ The GSP Team role (the Role switch beside Prototype) starts as a copy of the age
 
 - [x] Nesil, 6 Nov: **GSP · Admissions checked against the access sheet** (E edit, V view, – not shown) and changed to match: no commission in Find courses or on an application; **Earnings** gone; **Recruitment partners** (V: list and record; commission, documents, agreement, branches, teams –), **Universities** (V, every tab; Update QS rankings –) and **Courses** (V, Academic and English too) added to the menu; Master Partners, Institution partners and Announcements – (they weren't there). (6 Nov, commit “GSP · Admissions: access as the sheet says”)
   - Chosen in the build, for Nesil to confirm: **Profile** and **Home** aren't on the sheet. The agency's business Profile (copied from RP Admin) left the menu and the initials open the officer's account, as in every other GSP role; Home stays as it is. Recruitment partners is RP Ops' page (as for Finance and Global Ops), without the Master Partner line, since Master Partners is –.
+- [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 ## GSP · Institution (the Institution Team)
 
@@ -377,6 +379,7 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Nesil, 6 Nov: **GSP · Institution checked against the access sheet** (E edit, V view, – not shown) and changed to match: **Mail V**, **Students V**, **Applications V** (Chat, Mail, Submission V; Documents and commission –), **no commission in Course search**, **Recruitment partners V** with its Agreement, Branches and Team (now RP Ops' page; commission –), **Master Partners V** added to the menu (Documents and Commission –), **Courses V** and **Announcements V**. Institution partners and Universities were already E. (6 Nov, commit “GSP · Institution: access as the sheet says”)
   - Note: this answers the open question above on Students and Applications (look only). It reverses the 29 Oct build, where the team added and edited courses and announcements; now it looks at them.
   - Chosen in the build, for Nesil to confirm: GSP · View Only (a copy of this role) gets the new menu too, all view only, without the sheet's hidden items; Home stays (not on the sheet).
+- [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 ## GSP · Admin
 
@@ -467,6 +470,10 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Ali, 18 Nov call: **no RP bank details on the portal** (they come on the RP's invoice; the permission row is gone). REGRESSION R151. (18 Nov, branch ali-18nov)
 - [x] (18 Nov, 488a598: application BDM rule, R186) Ali, 18 Nov call: **enrolment BDM** = the RP's BDM, the branch's BDM for a branch's applications, the onshore region's BDM for a head office's onshore students. REGRESSION R152 (dashboards round 3).
 - [x] (18 Nov, c00ab73: decided with the Admissions heads: to the leader, else Fewest open; no shares, R193) Ali, 18 Nov call: **Admissions assignment by shares** the manager sets per destination and stage (offer, GS, visa lodgement), the incentive being per team. Talk to Sabrina, Nahar, Jess, Manikandan, Supriya first. REGRESSION R153.
+- [x] Jovial, 3 Dec (R225, R226): **My Work**: who has a task is a dropdown of its queue's people on each row (and card on phones); one queue filter, All queues or one. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec (R229): **Emails › Mail Categories**: add, rename, reorder and remove the Inbox's categories and their suggestion words; removing one in use asks where its mails go. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec (R230): **Document Configuration › Request Categories** now feed the chat's Request document in every role. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec (R228): Anna is **Anna Ocampo**. (3 Dec, branch r3-answers-work)
 
 ## RP Ops
 
@@ -491,6 +498,7 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 
 - [x] Nesil, 6 Nov: **GSP · RP Ops checked against the access sheet** (E edit, V view, – not shown) and changed to match: **Mail V** (Inbox read only), **Students V**, **Applications V** (Chat and Documents V; Mail, Submission and commission –), **no commission in Course search**, a recruitment partner's **Commission E** (new tab), and **Institution partners E** added to the menu (Documents and Commission E). Master Partners and the rest of Recruitment partners were already E; Universities, Courses and Announcements already –. (6 Nov, commit “GSP · RP Ops: access as the sheet says”)
   - Chosen in the build, for Nesil to confirm: Home isn't on the sheet, so it stays RP Ops' queue; Course search's Apply still opens the new application form, though Applications is V.
+- [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 ## GSP · Institution Ops
 
@@ -498,6 +506,7 @@ GSP's Institution Ops team (Nesil, 6 Nov), from an access sheet: E edit, V view,
 
 - [x] Nesil, 6 Nov: **a new role, GSP · Institution Ops**, replicating GSP · Institution, as the sheet says: **E** My work, Mail, Find courses (commission –), Universities (list, record, Update QS rankings, Scholarships, Territory, Submission and contacts), Courses (list, record, Academic, English), Announcements; **V** Institution partners (list, record, documents, commission); **–** Students, Applications, Recruitment partners, Master Partners. (6 Nov, commit “GSP · Institution Ops: a new role from the access sheet”)
   - Chosen in the build, for Nesil to confirm: signed in as **Riya Sen**; **My work** is its own copy with an **Institution Ops queue** (Gauri Bhardwaj's team, sample tasks); the Inbox starts as GSP · Institution's; **Home** (not on the sheet) is GSP · Institution's; with Students and Applications –, **Course search has no student picker, Shortlist or Apply**.
+- [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 ## GSP · Recruitment
 
@@ -506,6 +515,7 @@ GSP's Recruitment team (Nesil, 6 Nov), from an access sheet: E edit, V view, –
 - [x] Nesil, 6 Nov: **a new role, GSP · Recruitment**, replicating GSP · Institution, as the sheet says: **E** My work, Find courses (commission –), Recruitment partners (list, record, branches, teams), an application's Chat; **V** Students (list, record, documents), Applications (list, record, documents, commission), a partner's commission, documents and agreement, Master Partners (with documents and commission), Institution partners (with documents and commission); **–** Mail, an application's Mail and Submission, Universities, Courses, Announcements. (6 Nov, commit “GSP · Recruitment: a new role from the access sheet”)
   - Chosen in the build, for Nesil to confirm: signed in as **Aditya Rao** (BDM); **My work** is its own copy with a **Recruitment queue** (Saurabh's team, sample tasks); **Home** (not on the sheet) is RP Ops' queue of partners; Course search's **Apply** still opens the new application form, though Applications is V; an application's Commission tab shows Finance's commission record, read only.
   - Open question: Mail is –, so Recruitment has no Inbox: should notifications about mail still show in its bell?
+- [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 ## GSP · Global Ops
 
@@ -514,6 +524,7 @@ GSP's Global Ops team (Nesil, 6 Nov), from an access sheet: E edit, V view, – 
 - [x] Nesil, 6 Nov: **a new role, GSP · Global Ops**, replicating GSP · Institution, as the sheet says: **E** My work, Mail, Find courses (commission –), Students (list, record, documents), Applications (list, record, chat, mail, documents, submission; commission –), a university's record, Scholarships, Submission and contacts, Courses' Academic and English, Announcements; **V** Recruitment partners (commission, documents, agreement, branches, teams –), Master Partners (documents, commission –), Institution partners (documents V, commission –), the Universities list (Update QS rankings –), Territory, Courses list and record. (6 Nov, commit “GSP · Global Ops: a new role from the access sheet”)
   - Chosen in the build, for Nesil to confirm: Recruitment partners and Master Partners are **RP Ops' pages** (as for Finance); signed in as **Neha Kulkarni**; **My work** is its own copy with a **Global Ops queue** (Karan Malhotra's team, sample tasks); the Inbox starts with GSP Admission, GSP Student Services and System Supports; **Home** isn't on the sheet, so it's GSP · Institution's as it is; Universities **List V** means no Add a university as well as no Update QS ranking.
   - Open question: the sheet has no row for **Home**, **Logs** or **QS ranking** on a university's profile (only Update QS rankings): keep them as they are?
+- [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
 
 ## GSP · Finance
 
@@ -560,12 +571,13 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 - [x] Jovial with Suman, Lav and Finance, 2 Dec (round 3, R210; done 2 Dec, merge d7e2ec9): **setup forms redesigned** (one editor per contract with a section map; every edit a dated version, Versions with what changed and Restore); University terms A1–A12 (no contract upload, exceptions by intakes and student countries, tiers % or amount and on exceptions, whole-course cap, no Fees up to, Invoice on, every level except); IP agreement dates and status; notices by sales regions plus RPs, applications-created dates, many IPs at once, no document type; RPs see the first year until Request invoice; primary-only lines, Not payable rules (60 days), hand-added lines, invoice before earned, edit until exported, terms version per application; the **line window** with tabs and a link (Review tab removed); To do moved into **My work** (queues unassigned, T102–T105; emails make no tasks); Finance sees university tabs; RP Commission tab shows agreement and notices; RP list counts open applications. See README, GSP · Finance.
   - Not now: exchange rates (E40/Q12), batch invoicing (A8/Q2). Waiting on Suman: program levels list, full email categories.
 - [x] QA round 3, 2 Dec (My work, Home, phone menu; R211): SLA status from the working calendar in every role (B7); panels for T95, T99 and T100 (S6); only the queue's lead assigns (S7); T104 from the chat only (S8); line IDs in task panels open the line window (S9); Finance's own Home and Account (S13); More on the phone tab bar (S14); the pager's current page and the Waiting column's unit (P11, P17). (2 Dec, branch fix-mywork)
-  - Open question for Jovial: should every GSP role's phone tab bar get More (today only Finance), and should only the lead assign in the other roles' My work (today anyone there can)?
+  - Open question for Jovial: should every GSP role's phone tab bar get More (today only Finance), and should only the lead assign in the other roles' My work (today anyone there can)? Answered 3 Dec (lead part): anyone in the queue assigns, in every role (R225).
 
 - [x] QA round 3, 2 Dec (fix-data): Defer reaches the RP and Finance when connected (One follows the deferral chain), the deferred original offers nothing live; other partners' applications on GSP's side (Recruitment partners counts); notice RPs by sales region; Finance and RP Ops see linked mail on an application; the Inbox's category suggestion; RP Earnings names the agency, dates and first year. R212. (2 Dec, branch fix-data)
 
 - [x] QA round 3, 2 Dec (Commission lines, the line window's actions, payments and credit notes): **Record payment includes GST** (B4); a line **credited to nothing reads Credited** and leaves Invoiced, the tiles and lists agree (B5); the **line window stays open** through its actions, with a toast (S1); **one amount action per state** and the application opens from the window's top (S4); **Change status** can't set Invoiced or Paid without their record (S19); the **table fits 1440** with Status in view, two short lines a cell (S2); **Review** is one choice and To review means past the visa stage (S3); no due date before a university line is invoiced (S20); no internal codes in the Raise invoice sheet or the working (S21); one button size in the window's footer (P2); toasts in words (P3); totals in one currency order (P7). REGRESSION R213. (2 Dec, branch fix-lines)
   - Open question for Jovial: the 1 Dec columns Calculation ID and GST (AUD) are folded: the calculation ID is in the line's window and the CSV, GST sits under the amount. Keep it so?
+- [x] Jovial, 3 Dec (R225–R228): **My work**: no Pick up; each task's Assigned to is a dropdown of its queue's people (Unassigned and Me first) on the row, the card and the panel, set by anyone in the queue; the queue chips become a **queue filter**; **T104 is off**: a university's chat message about commission notifies Commissions: IP lines on the bell (N28), with the words and queue in Setup › Settings; Anna is Anna Ocampo. (3 Dec, branch r3-answers-work)
 
 ## GSP · View Only
 
@@ -602,6 +614,7 @@ GSP's shared inboxes, as a page of its own in every GSP role. RP Admin doesn't h
 - [x] Jovial, 10 Nov (his answers in the Pending Questions sheet, All pending questions Q29–Q31): **mail started from an application goes out only from GSP Admission**, as that inbox, and its **subject starts with the application's GSP ID** (and the university's reference when there is one); **the compliance inbox is compliance.gsp@upgrad.com**; a Not linked mail can be marked **Not needed** (spam or junk): it goes to Others with who marked it and when, and its T27 task closes. (10 Nov, commit “Email: application mail from GSP Admission with its GSP ID, the compliance address, Not needed”)
 
 - [x] Jovial, 2 Dec (R210, merge 61796d0): **categories** (the mailbox's settings, a suggestion to accept, a filter), an email **linked to several applications** and shown on each one's Mail tab, **Reply all**; no links to RPs or IPs, no notes, emails make no tasks.
+- [x] Jovial, 3 Dec (R229): the **categories** come from GSP · Admin › Emails › Mail Categories, live: added, renamed, reordered or removed there (a removed category's mails move where the admin chose, or have none). (3 Dec, branch r3-answers-work)
 
 ## New pages
 

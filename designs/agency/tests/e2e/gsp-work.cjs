@@ -29,8 +29,8 @@ const wait = (p, ms = 300) => p.waitForTimeout(ms);
   ok('a task shows its rule’s ID', rows[0].includes('T20') && rows.some((r) => r.includes('T5')) && rows.some((r) => r.includes('T16')));
   // QA round 3 (B7): due times come from the working calendar: "Due today, 12:30 pm", "Due tomorrow, …", or a day
   ok('a later due date reads as a day and a time', /Due (today|tomorrow|(Mon|Tue|Wed|Thu|Fri) \d+ \w+),? \d{1,2}(:\d\d)? ?(am|pm)/.test(await main()));
-  ok('My team: SLA status and Assigned to filters', (await p.locator('.gw-filter').count()) === 2);
-  ok('Reassign on each of the team’s tasks', (await p.getByRole('button', { name: /^Reassign / }).count()) === 5);
+  ok('My team: queue, SLA status and Assigned to filters', (await p.locator('.gw-filter').count()) === 3 && (await p.locator('#gw-queue').innerText()).includes('All my queues'));
+  ok('an assignee dropdown on each of the team’s tasks (3 Dec, R225)', (await p.getByRole('combobox', { name: /^Assigned to, / }).count()) === 5 && (await p.getByRole('button', { name: /^Reassign / }).count()) === 0);
   ok('…a partner’s application’s task names its student', rows.some((r) => r.includes('for a decision on Harshita Bose')));
   await p.locator('#gw-assigned').click(); await wait(p); await p.locator('.imp__opt', { hasText: 'Ramish' }).click(); await p.locator('.imp__acts .btn--secondary').click(); await wait(p);
   ok('…Assigned to Ramish: all 5', (await p.locator('.gw-tab tbody tr').count()) === 5);
@@ -42,7 +42,7 @@ const wait = (p, ms = 300) => p.waitForTimeout(ms);
   ok('…assigned: none left with Ramish', (await main()).includes('No tasks match these filters.'));
   await p.getByRole('button', { name: 'Clear filters' }).click(); await wait(p);
   await p.locator('.gw-views .ichip', { hasText: 'Assigned to me' }).click(); await wait(p);
-  ok('…now Assigned to me: 5, each with Reassign and Mark as completed', (await p.locator('.gw-tab tbody tr').count()) === 5 && (await p.getByRole('button', { name: /^Mark as completed/ }).count()) === 5);
+  ok('…now Assigned to me: 5, each with its dropdown and Mark as completed', (await p.locator('.gw-tab tbody tr').count()) === 5 && (await p.getByRole('button', { name: /^Mark as completed/ }).count()) === 5);
   await p.getByRole('button', { name: /^Mark as completed Chase Coventry University for a decision on Rohan Gupta/ }).click(); await wait(p, 600);
   if (await p.locator('.sheet').count()) { await p.locator('.sheet textarea').fill('Coventry replied by email.').catch(() => {}); await p.locator('.sheet').last().getByRole('button', { name: /^(Mark as completed|Complete)/ }).last().click().catch(() => {}); await wait(p, 400); }
   ok('…completed: 4 left', (await p.locator('.gw-tab tbody tr').count()) === 4);
