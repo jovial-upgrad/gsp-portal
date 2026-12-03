@@ -23,7 +23,7 @@ const open = async (b, role) => {
     await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300);
     await p.locator('.pfly__item', { hasText: /^\s*Targets\s*$/ }).first().click(); await wait(1000);
     const t = await p.locator('main').innerText();
-    ok(/How targets get in, and where they show/.test(t) && /Only Leadership compares with targets/.test(t), 'Targets explains how they get in and where they show');
+    ok(/How targets work/.test(t) && /Only Leadership compares with targets/.test(t), 'Targets explains how they work and where they show');
     // 3 Dec (dash-audit): a template per level and period type; Every level, quarterly, is the old one
     await p.getByRole('button', { name: 'Show templates' }).click(); await wait(400);
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.getByRole('button', { name: 'Download the quarterly template for Every level' }).click()]);
@@ -34,7 +34,7 @@ const open = async (b, role) => {
       ok(/^Level,Name,Period,Applications/.test(csv[0]), 'template header: ' + csv[0]);
       const levels = new Set(csv.slice(1).map((l) => cells(l)[0]));
       ok(['Company', 'Sales region', 'BDM', 'RP', 'Destination', 'University', 'IP'].every((l) => levels.has(l)), 'template has every level, RP and IP included (3 Dec): ' + [...levels].join(', '));
-      ok(/Revenue \(AUD\),Revenue \(/.test(csv[0]), 'a Revenue column per currency: ' + csv[0]);
+      ok(/,Revenue \(AUD\)$/.test(csv[0]) && !/Revenue \((?!AUD)/.test(csv[0]), 'one Revenue column, in AUD (v3): ' + csv[0]);
       ok(/^Company,Global Study Partners,/.test(csv[1]), 'Company row first, named from Commission settings: ' + csv[1]);
       const qs = [...new Set(csv.slice(1).map((l) => cells(l)[2]))];
       ok(qs.join('|') === 'AMJ 26|JAS 26|OND 26|JFM 27', 'the FY’s four quarters per name: ' + qs.join(', '));

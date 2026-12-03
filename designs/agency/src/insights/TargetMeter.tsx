@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react';
 import { SelectInput } from '../components/forms';
 import { pct } from './metrics';
-import { byFrom, dayText, kindText, latestActive, PACE_WORDS, paceState, type Money, type TargetVersion } from './targets';
+import { BASE_CURRENCY, dayText, kindText, latestActive, published, type Money, type TargetVersion } from './targets';
 
 /**
- * The one target display (Jovial, 3 Dec; later the same day: plain numbers, no bar): "21 / 20 · 105%", actual /
- * target · the share reached. A card (not `compact`) adds the pace in words on the same line (Target met, On pace,
- * Behind pace); a table cell leaves it to the tooltip. "No target" where there is none; a target the viewer may not
- * see says so. Shown on Leadership only (the other dashboards don't compare with targets).
+ * The one target display (Jovial, 3 Dec: plain numbers, no bar): "21 / 20 · 105%", actual / target · the share
+ * reached. v3 (3 Dec night): no pace (it meant nothing for an intake); instead, for enrolments, the **forecast** under
+ * it ("Forecast 24"), and for revenue what's **expected** on top of what's booked. "No target" where there is none; a
+ * target the viewer may not see says so. Shown on Leadership only.
  */
 export function TargetMeter({
   label,
   actual,
   actualNode,
   target,
-  pace,
+  forecast,
+  expected,
   version,
   hidden,
   compact,
@@ -26,18 +27,25 @@ export function TargetMeter({
   /** The actual as a number that opens its students. */
   actualNode?: ReactNode;
   target: number | null;
-  pace: number;
+  /** Enrolments: the actual plus the students likely to enrol (null: not forecast). */
+  forecast?: number | null;
+  /** Revenue: earned or forecast, not invoiced yet (on top of the actual). */
+  expected?: number;
   version?: string;
   hidden?: boolean;
   compact?: boolean;
-  /** A currency: the figures are amounts in it. */
-  money?: string;
+  /** The figures are amounts in the base currency. */
+  money?: boolean;
   /** The target's own periods, when they cover only part of the dashboard's (an OND target in a year). */
   periods?: string[];
 }) {
-  const fmt = (n: number) => (money ? `${money} ${Math.round(n).toLocaleString('en-GB')}` : n.toLocaleString('en-GB', { maximumFractionDigits: 1 }));
+  const fmt = (n: number) => (money ? `${BASE_CURRENCY} ${Math.round(n).toLocaleString('en-GB')}` : n.toLocaleString('en-GB', { maximumFractionDigits: 1 }));
   const cls = `tgm${compact ? ' tgm--compact' : ''}`;
   const head = label && <span className="tgm__k">{label}</span>;
+  // what's likely on top: enrolments' forecast (whole students), revenue's expected lines
+  const more = forecast !== undefined && forecast !== null && forecast - actual >= 0.5 ? `Forecast ${Math.round(forecast).toLocaleString('en-GB')}` : expected && expected >= 1 ? `+ ${fmt(expected)} expected` : '';
+  const of = periods?.length ? `for ${periods.join(', ')}` : '';
+  const subs = [more, of].filter(Boolean);
   if (hidden)
     return (
       <div className={cls} data-state="hidden">
@@ -53,12 +61,12 @@ export function TargetMeter({
           <span className="tgm__a">{actualNode ?? fmt(actual)}</span>
           <span className="tgm__none"> · No target</span>
         </span>
+        {more && <span className="tgm__sub">{more}</span>}
       </div>
     );
-  const st = paceState(actual, target, pace);
   const share = target ? actual / target : 1;
-  const of = periods?.length ? ` for ${periods.join(', ')}` : '';
-  const full = `${label ? `${label}: ` : ''}${fmt(actual)} of ${fmt(target)}, ${pct(share, 0)} of target${of}, ${pct(pace, 0)} of ${of ? 'it' : 'the period'} gone, ${PACE_WORDS[st].toLowerCase()}${version ? `. Targets: ${version}` : ''}`;
+  const st = actual >= target ? 'met' : 'open';
+  const full = `${label ? `${label}: ` : ''}${fmt(actual)} of ${fmt(target)}, ${pct(share, 0)} of target${of ? ` ${of}` : ''}${more ? `; ${more.toLowerCase()}` : ''}${version ? `. Targets: ${version}` : ''}`;
   return (
     <div className={cls} data-state={st} title={full}>
       {head}
@@ -66,31 +74,28 @@ export function TargetMeter({
         <span className="tgm__a">{actualNode ?? fmt(actual)}</span>
         <span className="tgm__t"> / {fmt(target)}</span>
         <span className="tgm__p"> · {pct(share, 0)}</span>
-        {!compact && <span className="tgm__st"> · {PACE_WORDS[st]}</span>}
       </span>
-      {of && <span className="tgm__sub">{of.trim()}</span>}
+      {subs.length > 0 && <span className="tgm__sub">{subs.join(' · ')}</span>}
       {!compact && version && <span className="tgm__ver">Targets: {version}</span>}
     </div>
   );
 }
 
-/** Revenue against target: one meter per currency (no conversion until exchange rates for targets are decided). */
-export function TargetMoney({ label, figs, pace, version, hidden, compact }: { label?: string; figs: Money[]; pace: number; version?: string; hidden?: boolean; compact?: boolean }) {
-  if (hidden) return <TargetMeter label={label} actual={0} target={null} pace={pace} hidden compact={compact} />;
-  if (!figs.length) return <TargetMeter label={label} actual={0} target={null} pace={pace} money="" compact={compact} version={version} />;
+/** Revenue against target (v3): one figure in AUD at the version's plan rates; booked, with what's expected under it. */
+export function TargetMoney({ label, fig, version, hidden, compact }: { label?: string; fig: Money | null; version?: string; hidden?: boolean; compact?: boolean }) {
+  if (hidden) return <TargetMeter label={label} actual={0} target={null} hidden compact={compact} />;
+  if (!fig) return <TargetMeter label={label} actual={0} target={null} money compact={compact} version={version} />;
   return (
-    <div className="tgm-list">
-      {figs.map((f) => (
-        <TargetMeter key={f.currency} label={label ? `${label} (${f.currency})` : f.currency} actual={f.actual} target={f.target} pace={f.pace} periods={f.periods} version={version} compact={compact} money={f.currency} />
-      ))}
+    <div className="tgm-list" title={fig.unrated.length ? `No plan rate for ${fig.unrated.join(', ')}: those lines are left out.` : undefined}>
+      <TargetMeter label={label} actual={fig.actual} target={fig.target} expected={fig.expected} periods={fig.periods} version={version} compact={compact} money />
     </div>
   );
 }
 
 /**
  * The target version every dashboard compares with (3 Dec): one choice for all of them, kept in the dashboards' store.
- * Empty follows the latest active version (AOP or a revision that has started, never a projection); a projection is
- * marked in its option.
+ * Empty follows the latest active version (a published AOP or revision that has started, never a projection); a
+ * projection is marked in its option. Drafts aren't offered (v3): nothing compares with a draft.
  */
 export function VersionPicker({ versions, pick, setPick, today, id = 'tg-ver' }: { versions: TargetVersion[]; pick: string | null; setPick: (id: string | null) => void; today: string; id?: string }) {
   const latest = latestActive(versions, today);
@@ -101,7 +106,7 @@ export function VersionPicker({ versions, pick, setPick, today, id = 'tg-ver' }:
       </label>
       <SelectInput id={id} value={pick ?? ''} onChange={(e) => setPick(e.target.value || null)}>
         <option value="">{latest ? `Latest active: ${latest.name}` : 'Latest active: none'}</option>
-        {byFrom(versions).map((v) => (
+        {published(versions).map((v) => (
           <option key={v.id} value={v.id}>
             {`${v.name} · ${kindText(v)}, from ${dayText(v.from)}${v.from > today ? ' (not started)' : ''}`}
           </option>

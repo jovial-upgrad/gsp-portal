@@ -1,19 +1,21 @@
 /**
- * Targets (Jovial, 18 Nov; reworked 3 Dec): what the business aims for, for the company and by sales region, BDM, RP,
- * destination, university or IP, per month or quarter, for each stage (applications, submitted, offers, deposits,
- * confirmation letter, enrolments) and revenue in each currency. The business shares them as a table; Admin uploads it as a CSV
- * into a dated version (AOP, a revision, a country manager's projection) or edits values on screen. Every dashboard
- * that shows targets compares with one version, picked once for all of them (the latest active by default).
+ * Targets (Jovial, 18 Nov; reworked 3 Dec; rethought 3 Dec night as the PM, Finance and Leadership, v3): what the
+ * business aims for, for the company and down two trees that add up to it (sales region › BDM › RP; destination ›
+ * university, with IP as a group of universities), per month or quarter of course start, for three things:
+ * **Applications**, **Enrolments** (unique students) and **Revenue** (one figure in AUD, at the version's own plan
+ * rates). Admin uploads the business's table into a **draft**, changes it on screen, and **publishes** it from a day;
+ * a published version never changes (a change is a new draft: Start a revision). Leadership compares with one
+ * published version, picked once for every dashboard (the latest active one by default).
  *
  * Nothing here is shown as stored: every actual is worked out from the reporting records and the commission lines,
- * and every target from the version's rows.
+ * every target from the version's rows, every forecast from the live applications and each stage's conversion.
  */
 import { DESTINATIONS, UNIVERSITIES } from '../data/courses';
 import { CONFIRM_DOC, primaryOf } from '../data/applications';
 import type { Queue, Region, User } from '../admin/data/config';
 import { peopleOf, queueTree } from '../admin/data/config';
 import type { Reporting, RepApp } from './data';
-import { fyMonths, msOf, reachedAt, uniOf, type InsightSettings } from './metrics';
+import { fyMonths, isLive, milestoneOf, msOf, reachedAt, uniOf, type InsightSettings } from './metrics';
 
 /* ---------- levels, metrics, kinds ---------- */
 /**
@@ -22,27 +24,24 @@ import { fyMonths, msOf, reachedAt, uniOf, type InsightSettings } from './metric
  */
 export const TARGET_LEVELS = ['Company', 'Sales region', 'BDM', 'RP', 'Destination', 'University', 'IP'] as const;
 export type TargetLevel = (typeof TARGET_LEVELS)[number];
-/** What a target counts: a milestone of the dashboards (by its key). Revenue has a column per currency (`revenueCols`). */
-/** `was`: an earlier column name a file may still use (CoE/CAS until 3 Dec: no stage is named for a destination). */
-export const TARGET_METRICS: { col: string; key: string; was?: string }[] = [
-  { col: 'Applications', key: 'received' },
-  { col: 'Submitted', key: 'submitted' },
-  { col: 'Offers', key: 'offer' },
-  { col: 'Deposits', key: 'deposit' },
-  { col: CONFIRM_DOC, key: 'enroldoc', was: 'CoE/CAS' },
-  { col: 'Enrolments', key: 'enrolled' },
-];
-/** Revenue is per currency, never converted, until exchange rates for targets are decided (Jovial, 3 Dec). */
+/** The base currency every revenue target and actual is in (the portal's own, as Leadership's money). */
+export const BASE_CURRENCY = 'AUD';
+/** What a target counts (v3, 3 Dec): applications and enrolments (milestones of the dashboards, by key) and revenue. */
 export const REVENUE = 'revenue';
-export const revenueKey = (cur: string) => `${REVENUE}:${cur}`;
-export const isRevenue = (key: string) => key.startsWith(`${REVENUE}:`);
-export const currencyOf = (key: string) => key.slice(REVENUE.length + 1);
-/** One Revenue column per currency the portal knows (AUD and the Currency exchange settings' currencies). */
-export const revenueCols = (currencies: string[]) => currencies.map((c) => ({ col: `Revenue (${c})`, key: revenueKey(c) }));
-/** The currencies targets can be set in: the base currency (AUD) and those in Admin › Currency exchange. */
-export const targetCurrencies = (fx: { rows: { code: string }[] }[]) => [...new Set(['AUD', ...(fx[0]?.rows.map((r) => r.code) ?? [])])];
-export const metricCols = (currencies: string[]) => [...TARGET_METRICS, ...revenueCols(currencies)];
-export const metricName = (key: string) => (isRevenue(key) ? `Revenue (${currencyOf(key)})` : TARGET_METRICS.find((m) => m.key === key)?.col ?? key);
+export const TARGET_METRICS: { col: string; key: string }[] = [
+  { col: 'Applications', key: 'received' },
+  { col: 'Enrolments', key: 'enrolled' },
+  { col: `Revenue (${BASE_CURRENCY})`, key: REVENUE },
+];
+/** The student counts among them (not revenue). */
+export const COUNT_METRICS = TARGET_METRICS.filter((m) => m.key !== REVENUE);
+/**
+ * Columns a file from before v3 may still have (3 Dec): the middle stages are no longer targets (their conversion stays
+ * on the dashboards). A file with them uploads; the columns are ignored and the upload says so.
+ */
+export const RETIRED_COLS = ['Submitted', 'Offers', 'Deposits', CONFIRM_DOC, 'CoE/CAS'];
+export const isRevenue = (key: string) => key === REVENUE;
+export const metricName = (key: string) => TARGET_METRICS.find((m) => m.key === key)?.col ?? key;
 /**
  * The levels revenue can be counted for: the commission lines carry the sales region and the university (and so its
  * destination and IP), not the application BDM, and they name the portal's own RPs, not the reporting set's.
@@ -51,6 +50,9 @@ export const REVENUE_LEVELS: readonly TargetLevel[] = ['Company', 'Sales region'
 /** What a version is (Jovial, 3 Dec): the plan (AOP) or a revision of it. */
 export const VERSION_KINDS = ['AOP', 'Revision'] as const;
 export type VersionKind = (typeof VERSION_KINDS)[number];
+/** v3: a version is a draft (changed freely, compared with nowhere) until it's published from a day; then it's fixed. */
+export const VERSION_STATUSES = ['Draft', 'Published'] as const;
+export type VersionStatus = (typeof VERSION_STATUSES)[number];
 /**
  * Jovial, 3 Dec (answers): a version can be ticked **Projection** (a country manager's projection), on upload or later
  * on the version. A projection is never the default: the dashboards compare with it only when it's picked, and the
@@ -67,11 +69,28 @@ export const QUARTERS: [string, number[]][] = [
 ];
 
 export type TargetRow = { level: TargetLevel; name: string; period: string; months: string[]; values: Record<string, number> };
+/** Plan rates: how many AUD one unit of each currency is worth, for this version's revenue (v3). */
+export type Rates = Record<string, number>;
 /**
- * A version: dated from the day it takes effect (`from`), never rewritten once it has started (3 Dec: an edit then
- * makes a new version from today; edits on the day it starts replace). `base`: the version it was made from.
+ * A version (v3): a **draft** until published, then in use from `from` and never changed. `rates`: its plan rates,
+ * filled from Admin › Currency exchange when it's made, changed only while it's a draft. `base`: the version it was
+ * made from.
  */
-export type TargetVersion = { id: string; name: string; kind: VersionKind; projection?: boolean; from: string; by: string; at: string; base?: string; rows: TargetRow[] };
+export type TargetVersion = {
+  id: string;
+  name: string;
+  kind: VersionKind;
+  projection?: boolean;
+  status: VersionStatus;
+  /** Published: the day it's in use from. A draft has none yet. */
+  from: string;
+  by: string;
+  at: string;
+  published?: { by: string; at: string };
+  base?: string;
+  rates: Rates;
+  rows: TargetRow[];
+};
 /**
  * One line of the dashboards' log (3 Dec: one log for Targets and Dashboard settings): who, when, what changed (old →
  * new). Targets' lines name the version; Settings' the setting.
@@ -81,7 +100,7 @@ export type DashLog = {
   at: number;
   by: string;
   area: 'targets' | 'settings';
-  what: 'upload' | 'edit' | 'version' | 'delete' | 'mark' | 'setting';
+  what: 'upload' | 'edit' | 'version' | 'delete' | 'mark' | 'setting' | 'publish' | 'rate';
   versionId?: string;
   version?: string;
   level?: TargetLevel;
@@ -95,13 +114,20 @@ export type DashLog = {
 };
 export type TargetLog = DashLog;
 
-/** The versions in effect order, latest first. */
-export const byFrom = (vs: TargetVersion[]) => [...vs].sort((a, b) => b.from.localeCompare(a.from) || b.at.localeCompare(a.at));
-/** The latest active version: the plan version (AOP or revision) with the latest start on or before today. */
-export const latestActive = (vs: TargetVersion[], today: string) => byFrom(vs).find((v) => !v.projection && v.from <= today);
-/** The version a dashboard compares with: the one picked, else the latest active. */
-export const pickedVersion = (vs: TargetVersion[], pick: string | null, today: string) => (pick ? vs.find((v) => v.id === pick) : undefined) ?? latestActive(vs, today);
+export const isDraft = (v: Pick<TargetVersion, 'status'>) => v.status === 'Draft';
+/** The published versions in effect order, latest first, then the drafts (newest first). */
+export const byFrom = (vs: TargetVersion[]) => [...vs].sort((a, b) => Number(isDraft(a)) - Number(isDraft(b)) || b.from.localeCompare(a.from) || b.at.localeCompare(a.at));
+/** The published versions, latest first: the ones a dashboard can compare with. */
+export const published = (vs: TargetVersion[]) => byFrom(vs).filter((v) => !isDraft(v));
+/** The latest active version: the published plan version (AOP or revision) with the latest start on or before today. */
+export const latestActive = (vs: TargetVersion[], today: string) => published(vs).find((v) => !v.projection && v.from <= today);
+/** The version a dashboard compares with: the published one picked, else the latest active. */
+export const pickedVersion = (vs: TargetVersion[], pick: string | null, today: string) => (pick ? vs.find((v) => v.id === pick && !isDraft(v)) : undefined) ?? latestActive(vs, today);
 export const dayText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** Plan rates from Admin › Currency exchange (this week's): every currency the portal knows, to AUD. */
+export const ratesFrom = (fx: { rows: { code: string; aud: number }[] }[]): Rates => Object.fromEntries((fx[0]?.rows ?? []).filter((r) => r.code !== BASE_CURRENCY).map((r) => [r.code, r.aud]));
+/** An amount in AUD at the plan rates; null when the currency has no plan rate. */
+export const toBase = (amount: number, currency: string, rates: Rates) => (currency === BASE_CURRENCY ? amount : rates[currency] ? amount * rates[currency] : null);
 
 /* ---------- reading a file ---------- */
 /** A period as the file gives it: a month (2027-02 or Feb 2027) or a quarter (OND 26, JFM'27). */
@@ -157,25 +183,27 @@ const levelWord = (l: TargetLevel) => (l === 'BDM' || l === 'RP' || l === 'IP' ?
 /** A line of a file: its row, why it's left out, or (`warning`) why part or all of it is ignored. */
 export type ReadRow = { line: number; row?: TargetRow; error?: string; warning?: string };
 /**
- * Reads a targets CSV: columns Level, Name, Period, then one per metric (Applications … Enrolments, Revenue (AUD) and a
- * Revenue column per currency); found by their headings, in any order; a metric left out or empty has no target. Each
- * line is checked against the records.
+ * Reads a targets CSV: columns Level, Name, Period, then Applications, Enrolments and Revenue (AUD); found by their
+ * headings, in any order; a target left out or empty has none. Each line is checked against the records. `retired`:
+ * the columns of an older file that are no longer targets (ignored, v3).
  */
-export function readTargets(text: string, names: Record<TargetLevel, string[]>, currencies: string[] = ['AUD']): { rows: ReadRow[]; error?: string } {
+export function readTargets(text: string, names: Record<TargetLevel, string[]>): { rows: ReadRow[]; error?: string; retired?: string[] } {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { rows: [], error: 'The file has no rows.' };
-  const head = split(lines[0]).map((h) => h.toLowerCase());
+  const raw = split(lines[0]);
+  const head = raw.map((h) => h.toLowerCase());
   const col = (w: string) => head.findIndex((h) => h === w.toLowerCase());
   const cLevel = col('Level'), cName = col('Name'), cPeriod = col('Period');
   if (cLevel < 0 || cName < 0 || cPeriod < 0) return { rows: [], error: 'The file needs Level, Name and Period columns.' };
-  const all = metricCols(currencies);
-  const cMetric = all.map((m) => [m, col(m.col) >= 0 || !('was' in m && m.was) ? col(m.col) : col((m as { was?: string }).was!)] as const).filter(([, i]) => i >= 0);
-  if (!cMetric.length) return { rows: [], error: `The file needs at least one of: ${all.map((m) => m.col).join(', ')}.` };
-  const unknown = head.find((h) => /^revenue\b/.test(h) && !all.some((m) => m.col.toLowerCase() === h));
-  if (unknown) return { rows: [], error: `“${unknown}” isn’t a currency the portal knows: use ${revenueCols(currencies).map((m) => m.col).join(', ')}.` };
+  const cMetric = TARGET_METRICS.map((m) => [m, col(m.col)] as const).filter(([, i]) => i >= 0);
+  const other = raw.find((h) => /^revenue\b/i.test(h) && h.toLowerCase() !== metricName(REVENUE).toLowerCase());
+  if (other) return { rows: [], error: `“${other}”: revenue is one column, ${metricName(REVENUE)}, at the version’s plan rates. Add the currencies up in ${BASE_CURRENCY} first.` };
+  if (!cMetric.length) return { rows: [], error: `The file needs at least one of: ${TARGET_METRICS.map((m) => m.col).join(', ')}.` };
+  const retired = raw.filter((h) => RETIRED_COLS.some((r) => r.toLowerCase() === h.toLowerCase()));
   const seen = new Set<string>();
   const out = {
-    rows: lines.slice(1).map((l, i) => {
+    retired,
+    rows: lines.slice(1).map((l, i): ReadRow => {
       const c = split(l);
       const line = i + 2;
       const level = TARGET_LEVELS.find((x) => x.toLowerCase() === (c[cLevel] ?? '').toLowerCase());
@@ -199,7 +227,7 @@ export function readTargets(text: string, names: Record<TargetLevel, string[]>, 
       return { line, row: { level, name, period: p.label, months: p.months, values } };
     }),
   };
-  return quarterWins(out);
+  return { ...quarterWins(out), retired };
 }
 /**
  * Jovial, 3 Dec: a file with a quarter row and month rows for the same name and target: the quarter row is used, the
@@ -231,12 +259,9 @@ export function quarterFirst(rows: TargetRow[], key: string) {
   return rows.filter((r) => r.months.length > 1 || !qs.some((q) => q.level === r.level && q.name === r.name && q.months.includes(r.months[0])));
 }
 
-const HEAD = (currencies: string[]) => ['Level', 'Name', 'Period', ...metricCols(currencies).map((m) => m.col)];
-/**
- * The columns a template has for some levels: revenue per currency when any of them can have revenue (in the every-level
- * template, a BDM's or RP's revenue cells stay empty: upload refuses revenue there).
- */
-export const templateCols = (levels: readonly TargetLevel[], currencies: string[]) => (levels.some((l) => REVENUE_LEVELS.includes(l)) ? metricCols(currencies) : [...TARGET_METRICS]);
+const HEAD = ['Level', 'Name', 'Period', ...TARGET_METRICS.map((m) => m.col)];
+/** The columns a template has for some levels: revenue only when any of them can have revenue (upload refuses it elsewhere). */
+export const templateCols = (levels: readonly TargetLevel[]) => (levels.some((l) => REVENUE_LEVELS.includes(l)) ? TARGET_METRICS : COUNT_METRICS);
 /** How the template's rows are cut (Jovial, 19 Nov: monthly targets too, e.g. for BDMs). */
 export const TEMPLATE_GRAINS = ['Quarter', 'Month'] as const;
 export type TemplateGrain = (typeof TEMPLATE_GRAINS)[number];
@@ -248,21 +273,18 @@ export const fyPeriods = (fy: number, fyStart: number, grain: TemplateGrain) =>
   grain === 'Month' ? fyMonths(fy, fyStart) : QUARTERS.map(([q, mm]) => `${q} ${String(mm[0] >= fyStart ? fy - 1 : fy).slice(2)}`);
 /**
  * The file Admin downloads to fill in (Jovial, 18 Nov; 3 Dec: one per level and period type): every name the portal
- * knows at the level, one row per quarter (or month) of the financial year, the target columns empty; revenue per
- * currency only where the level can have revenue. Rows left empty are skipped on upload.
+ * knows at the level, one row per quarter (or month) of the financial year, the target columns empty; revenue (AUD)
+ * only where the level can have revenue. Rows left empty are skipped on upload.
  */
-export function templateRows(names?: Record<TargetLevel, string[]>, fy?: number, fyStart = 4, grain: TemplateGrain = 'Quarter', levels: readonly TargetLevel[] = TARGET_LEVELS, currencies: string[] = ['AUD']) {
-  const cols = templateCols(levels, currencies);
+export function templateRows(names?: Record<TargetLevel, string[]>, fy?: number, fyStart = 4, grain: TemplateGrain = 'Quarter', levels: readonly TargetLevel[] = TARGET_LEVELS) {
+  const cols = templateCols(levels);
   const head = ['Level', 'Name', 'Period', ...cols.map((m) => m.col)];
   if (!names || !fy) return [head];
   const periods = fyPeriods(fy, fyStart, grain);
   return [head, ...levels.flatMap((lv) => names[lv].map((n) => [lv, n] as const)).flatMap(([lv, n]) => periods.map((p) => [lv, n, p, ...cols.map(() => '')]))];
 }
 /** A version as a CSV, to download or send round. */
-export const versionRows = (v: TargetVersion, currencies: string[] = ['AUD']) => [
-  HEAD(currencies),
-  ...v.rows.map((r) => [r.level, r.name, r.period, ...metricCols(currencies).map((m) => r.values[m.key] ?? '')]),
-];
+export const versionRows = (v: TargetVersion) => [HEAD, ...v.rows.map((r) => [r.level, r.name, r.period, ...TARGET_METRICS.map((m) => r.values[m.key] ?? '')])];
 
 /** A version's target for someone over some months (a quarter's, summed; a month's share of a quarter isn't guessed). */
 export function targetFor(v: TargetVersion | undefined, level: TargetLevel, name: string, key: string, months?: string[]) {
@@ -283,24 +305,7 @@ export function periodOf(intake: string[], now: number, fyStart: number): { mont
   return { months: fyMonths(fy, fyStart), label: `FY${String(fy).slice(2)}` };
 }
 const monthWords = (k: string) => new Date(`${k}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-/** The share of a period's days gone by `now` (0 to 1): its months' days, whether or not they run on. */
-export function paceOf(months: string[], now: number) {
-  let all = 0, gone = 0;
-  months.forEach((m) => {
-    const [y, mo] = m.split('-').map(Number);
-    const a = new Date(y, mo - 1, 1).getTime();
-    const b = new Date(y, mo, 1).getTime();
-    all += b - a;
-    gone += Math.min(b - a, Math.max(0, now - a));
-  });
-  return all ? gone / all : 0;
-}
-export type PaceState = 'met' | 'on' | 'behind';
-/** Where an actual stands: the target met, at or ahead of the share of the period gone, or behind it. */
-export const paceState = (actual: number, target: number, pace: number): PaceState => (actual >= target ? 'met' : target && actual / target >= pace ? 'on' : 'behind');
-export const PACE_WORDS: Record<PaceState, string> = { met: 'Target met', on: 'On pace', behind: 'Behind pace' };
-
-/* ---------- actuals: unique students, by intake; revenue by invoice month, per currency ---------- */
+/* ---------- actuals: unique students and revenue, by intake (course start) ---------- */
 /** What names an application's entity at each level (the reporting record's own fields; the university's IP and RP's label). */
 export type Keys = { company: string; rp: Map<string, string>; ip: Map<string, string>; dest: Map<string, string> };
 export function keysOf(d: Reporting, company: string, unis: { id: string; ip?: string; country?: string }[], ipName: (id?: string) => string): Keys {
@@ -340,46 +345,54 @@ export function countedApps(apps: RepApp[], s: InsightSettings, key: string): Re
   return out;
 }
 
-/** A commission line as revenue counts it: the month it's invoiced (or can be), its currency, and who it's for. */
-export type RevLine = { month: string; currency: string; amount: number; region: string; uni: string; uniName: string };
 /**
- * Revenue lines (3 Dec: revenue counts by invoice month): University → GSP lines that count, by the date of the invoice
- * they're on, else the day GSP can invoice them, else the day they're earned. A line not dated yet isn't counted.
+ * A commission line as revenue counts it (v3, 3 Dec): the intake (course start) of the enrolment it's for, as Lav's
+ * P&L and the rest of Leadership; its currency; who it's for; and whether it's **booked** (invoiced or paid, as
+ * Leadership's money) or still **expected** (earned or forecast, not invoiced yet).
  */
-export function revenueLines<T extends { side: string; amount: number; currency: string; region: string; uni: string; uniName: string; invoice?: string; invoiceFrom?: string; trigger: string }>(txs: T[], invoices: { number: string; date: string }[], counts: (t: T) => boolean): RevLine[] {
-  return revLines(txs, invoices, counts as never);
-}
-function revLines(txs: { side: string; amount: number; currency: string; region: string; uni: string; uniName: string; invoice?: string; invoiceFrom?: string; trigger: string }[], invoices: { number: string; date: string }[], counts: (t: (typeof txs)[number]) => boolean): RevLine[] {
-  const inv = new Map(invoices.map((i) => [i.number, i.date]));
+export type RevLine = { month: string; currency: string; amount: number; region: string; uni: string; uniName: string; booked: boolean };
+/** A commission line's intake ("Feb 2027") as a month key (2027-02). */
+export const intakeKey = (x: string) => {
+  if (/^\d{4}-\d{2}/.test(x)) return x.slice(0, 7);
+  if (!/^[A-Za-z]{3,} \d{4}$/.test(x.trim())) return '';
+  const d = new Date(`1 ${x}`);
+  return isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+/**
+ * Revenue lines: University → GSP lines that count toward something (not Not payable, not Credited), placed in their
+ * enrolment's intake month; `booked` says which are invoiced or paid (the rule in money.ts).
+ */
+export function revenueLines<T extends { side: string; amount: number; currency: string; region: string; uni: string; uniName: string; intake: string; status: string; invoice?: string }>(txs: T[], counts: (t: T) => boolean, booked: (t: T) => boolean): RevLine[] {
   return txs
     .filter((t) => t.side === 'uni' && counts(t))
-    .map((t) => ({ month: ((t.invoice && inv.get(t.invoice)) || t.invoiceFrom || t.trigger || '').slice(0, 7), currency: t.currency, amount: t.amount, region: t.region, uni: t.uni, uniName: t.uniName }))
+    .map((t) => ({ month: intakeKey(t.intake ?? ''), currency: t.currency, amount: t.amount, region: t.region, uni: t.uni, uniName: t.uniName, booked: booked(t) }))
     .filter((l) => /^\d{4}-\d{2}$/.test(l.month));
 }
 export const revEntity = (k: Keys, level: TargetLevel, l: RevLine): string | null =>
   level === 'Company' ? k.company : level === 'Sales region' ? l.region : level === 'Destination' ? k.dest.get(l.uni) ?? null : level === 'University' ? l.uniName : level === 'IP' ? k.ip.get(l.uni) ?? null : null;
 
 /* ---------- the figures a dashboard shows ---------- */
-/** Everything a dashboard needs to compare with targets: the version, the period, the pace, who may see what. */
+/** Everything a dashboard needs to compare with targets: the version, the period, the forecast's rates, who may see what. */
 export type TargetCtx = {
   v?: TargetVersion;
   months: string[];
   period: string;
-  pace: number;
-  /** Today, for the pace. */
-  now: number;
   keys: Keys;
   s: InsightSettings;
   rev: RevLine[];
-  currencies: string[];
+  /** Each stage's conversion to enrolment (the Country report's forecast rates). */
+  conv: Map<string, number>;
+  /** Plan rates when no version is picked: this week's (Admin › Currency exchange). */
+  rates: Rates;
   scope: Scope | null;
 };
 /**
- * A figure: the students counted, the target, and the pace. When the version's rows for the entity cover only part of
- * the period (an OND target in a financial year), the actual and the pace are those of the months the rows cover, so a
- * quarter's target is never compared with a year's students. `periods`: the rows' own periods, when that happens.
+ * A figure: the students counted and the target; for enrolments, `forecast`, the students likely to enrol on top
+ * (each student with a live application in the period, at their furthest stage's conversion). When the version's rows
+ * for the entity cover only part of the period (an OND target in a financial year), the actual is that of the months
+ * the rows cover, so a quarter's target is never compared with a year's students. `periods`: the rows' own periods.
  */
-export type Figure = { actual: RepApp[]; target: number | null; hidden: boolean; pace: number; months: string[]; periods?: string[] };
+export type Figure = { actual: RepApp[]; target: number | null; hidden: boolean; months: string[]; periods?: string[]; forecast: number | null };
 const rowsIn = (v: TargetVersion | undefined, level: TargetLevel, name: string, key: string, months: string[]) =>
   quarterFirst((v?.rows ?? []).filter((r) => r.level === level && r.name === name && r.values[key] !== undefined && r.months.every((m) => months.includes(m))), key);
 /** Months as words: "Oct 2026 – Mar 2027" (first to last), or one month. */
@@ -391,37 +404,110 @@ function span(rows: TargetRow[], months: string[]) {
   const covered = months.filter((m) => rows.some((r) => r.months.includes(m)));
   return rows.length && covered.length < months.length ? { months: covered, periods: spanWords([...new Set(rows.map((r) => r.period))], covered) } : { months, periods: undefined };
 }
+/** Students likely to enrol on top of those enrolled: one per student, at their furthest live application's stage. */
+function likely(t: TargetCtx, base: RepApp[], level: TargetLevel, name: string, months: string[], done: Set<string>) {
+  const best = new Map<string, number>();
+  base.forEach((a) => {
+    if (!isLive(a) || done.has(a.student) || !months.includes(a.intake) || entityOf(t.keys, level, a) !== name) return;
+    const r = t.conv.get(milestoneOf(a, t.s.milestones).key) ?? 0;
+    best.set(a.student, Math.max(best.get(a.student) ?? 0, r));
+  });
+  return [...best.values()].reduce((n, r) => n + r, 0);
+}
 /** A count against its target, for an entity, over the period's months (or others: a quarter of the Leadership pack). */
-export function figure(t: TargetCtx, base: RepApp[], level: TargetLevel, name: string, key: string, months = t.months, now = t.now): Figure {
+export function figure(t: TargetCtx, base: RepApp[], level: TargetLevel, name: string, key: string, months = t.months): Figure {
   const rows = rowsIn(t.v, level, name, key, months);
   const sp = span(rows, months);
   const actual = countedApps(base, t.s, key).filter((a) => sp.months.includes(a.intake) && entityOf(t.keys, level, a) === name);
-  return { actual, target: rows.length ? rows.reduce((n, r) => n + r.values[key], 0) : null, hidden: !inScope(t.scope, level, name), pace: paceOf(sp.months, now), months: sp.months, periods: sp.periods };
+  const forecast = key === 'enrolled' ? actual.length + likely(t, base, level, name, sp.months, new Set(actual.map((a) => a.student))) : null;
+  return { actual, target: rows.length ? rows.reduce((n, r) => n + r.values[key], 0) : null, hidden: !inScope(t.scope, level, name), months: sp.months, periods: sp.periods, forecast };
 }
-export type Money = { currency: string; actual: number; target: number | null; pace: number; periods?: string[] };
-/** Revenue against target, one figure per currency (no conversion): the currencies with a target or an actual. */
-export function revenueFigure(t: TargetCtx, level: TargetLevel, name: string, months = t.months, now = t.now): Money[] {
-  if (!REVENUE_LEVELS.includes(level)) return [];
-  const l = t.rev.filter((x) => revEntity(t.keys, level, x) === name);
-  return t.currencies
-    .map((c) => {
-      const rows = rowsIn(t.v, level, name, revenueKey(c), months);
-      const sp = span(rows, months);
-      const actual = l.filter((x) => x.currency === c && sp.months.includes(x.month)).reduce((a, x) => a + x.amount, 0);
-      return { currency: c, actual, target: rows.length ? rows.reduce((n, r) => n + r.values[revenueKey(c)], 0) : null, pace: paceOf(sp.months, now), periods: sp.periods };
-    })
-    .filter((x) => x.target !== null || x.actual);
+/**
+ * Revenue against target (v3): one figure in AUD at the version's plan rates (constant currency, so a moving exchange
+ * rate never reads as performance). `actual`: booked (invoiced or paid); `expected`: earned or forecast, not invoiced
+ * yet. `unrated`: currencies with lines but no plan rate (left out, and said).
+ */
+export type Money = { actual: number; expected: number; target: number | null; periods?: string[]; unrated: string[] };
+export function revenueFigure(t: TargetCtx, level: TargetLevel, name: string, months = t.months): Money | null {
+  if (!REVENUE_LEVELS.includes(level)) return null;
+  const rows = rowsIn(t.v, level, name, REVENUE, months);
+  const sp = span(rows, months);
+  const rates = t.v?.rates ?? t.rates;
+  const unrated = new Set<string>();
+  let actual = 0, expected = 0;
+  t.rev.forEach((x) => {
+    if (!sp.months.includes(x.month) || revEntity(t.keys, level, x) !== name) return;
+    const v = toBase(x.amount, x.currency, rates);
+    if (v === null) return void unrated.add(x.currency);
+    if (x.booked) actual += v;
+    else expected += v;
+  });
+  return { actual, expected, target: rows.length ? rows.reduce((n, r) => n + r.values[REVENUE], 0) : null, periods: sp.periods, unrated: [...unrated] };
 }
 
-/* ---------- coverage ---------- */
-/** Per level: how many of the names it knows have a target in the version, and which don't. */
-export function coverage(v: TargetVersion | undefined, names: Record<TargetLevel, string[]>, levels: readonly TargetLevel[] = TARGET_LEVELS) {
-  return levels.map((level) => {
-    const have = new Set((v?.rows ?? []).filter((r) => r.level === level).map((r) => r.name));
-    const all = names[level];
-    return { level, have: all.filter((n) => have.has(n)).length, total: all.length, missing: all.filter((n) => !have.has(n)) };
-  });
+/* ---------- allocation: do the levels add up? ---------- */
+/** The levels under a target, and who is under it at each (from the records: regions' queues, RPs' BDMs, universities). */
+export type Tree = (level: TargetLevel, name: string) => { level: TargetLevel; names: string[] }[];
+export function treeOf(d: Reporting, company: string, unis: { name: string; country?: string; ip?: string }[]): Tree {
+  const bdmsOf = (region: string) => {
+    const r = d.regions.find((x) => x.name === region);
+    const q = r && d.queues.find((x) => x.id === r.recruitment);
+    return q ? [...new Set(peopleOf(q, d.queues).map((id) => d.users.find((u) => u.id === id)?.name ?? '').filter(Boolean))] : [];
+  };
+  return (level, name) =>
+    level === 'Company' && name === company
+      ? [
+          { level: 'Sales region', names: d.regions.map((r) => r.name) },
+          { level: 'Destination', names: [...DESTINATIONS] },
+        ]
+      : level === 'Sales region'
+        ? [{ level: 'BDM', names: bdmsOf(name) }]
+        : level === 'BDM'
+          ? [{ level: 'RP', names: d.rps.filter((r) => r.bdm === name).map(rpLabel) }]
+          : level === 'Destination'
+            ? [{ level: 'University', names: unis.filter((u) => u.country === name).map((u) => u.name) }]
+            : level === 'IP'
+              ? [{ level: 'University', names: unis.filter((u) => u.ip === name).map((u) => u.name) }]
+              : [];
 }
+/**
+ * `rest`: under a BDM, RP targets that add up to less: only key RPs get one, so the rest is the other RPs' share, not a
+ * gap. `none`: nothing set at the level below (the target isn't broken down there).
+ */
+export type AllocState = 'adds' | 'short' | 'over' | 'none' | 'rest';
+/** The states that are a real mismatch (Allocation shows only these unless asked for all). */
+export const ALLOC_GAPS: readonly AllocState[] = ['over', 'short'];
+/** One target and what's set under it: the sum of the level below's targets over the same months, and the gap. */
+export type Alloc = { level: TargetLevel; name: string; period: string; key: string; set: number; below: TargetLevel; sum: number; withTarget: number; total: number; gap: number; state: AllocState };
+/**
+ * Allocation (v3, replaces Coverage): for every target with a level under it, what the level below adds up to over
+ * the same months. Not enforced: the business may keep headroom, so a gap is shown, never blocked. Mismatches first.
+ */
+export function allocation(v: TargetVersion | undefined, tree: Tree): Alloc[] {
+  if (!v) return [];
+  const out: Alloc[] = [];
+  const order = (l: TargetLevel) => TARGET_LEVELS.indexOf(l);
+  TARGET_METRICS.forEach(({ key }) => {
+    quarterFirst(v.rows.filter((r) => r.values[key] !== undefined), key).forEach((r) => {
+      tree(r.level, r.name).forEach((c) => {
+        if (isRevenue(key) && !REVENUE_LEVELS.includes(c.level)) return;
+        const per = c.names.map((n) => targetFor(v, c.level, n, key, r.months));
+        const sum = per.reduce<number>((a, x) => a + (x ?? 0), 0);
+        const withTarget = per.filter((x) => x !== null).length;
+        const gap = r.values[key] - sum;
+        const state: AllocState = !withTarget ? 'none' : Math.abs(gap) < 0.5 ? 'adds' : gap < 0 ? 'over' : c.level === 'RP' ? 'rest' : 'short';
+        out.push({ level: r.level, name: r.name, period: r.period, key, set: r.values[key], below: c.level, sum, withTarget, total: c.names.length, gap, state });
+      });
+    });
+  });
+  const rank: Record<AllocState, number> = { over: 0, short: 1, rest: 2, none: 3, adds: 4 };
+  return out.sort((a, b) => rank[a.state] - rank[b.state] || order(a.level) - order(b.level) || a.name.localeCompare(b.name) || a.period.localeCompare(b.period));
+}
+/** A gap in words: "Adds up", "40 not set below", "Over by 12", "Nothing set below", "5 for the other RPs". */
+export const allocWords = (x: Alloc) => {
+  const n = (v: number) => (isRevenue(x.key) ? `${BASE_CURRENCY} ${Math.round(Math.abs(v)).toLocaleString('en-GB')}` : Math.abs(v).toLocaleString('en-GB'));
+  return x.state === 'adds' ? 'Adds up' : x.state === 'none' ? 'Nothing set below' : x.state === 'rest' ? `${n(x.gap)} for the other RPs` : x.state === 'short' ? `${n(x.gap)} not set below` : `Over by ${n(x.gap)}`;
+};
 
 /* ---------- who sees which targets ---------- */
 /**
@@ -446,79 +532,76 @@ export const inScope = (sc: Scope | null, level: TargetLevel, name: string) =>
 /** A version as a scoped person sees it: only the rows they may see. */
 export const scoped = (v: TargetVersion, sc: Scope | null): TargetVersion => (sc ? { ...v, rows: v.rows.filter((r) => inScope(sc, r.level, r.name)) } : v);
 
-/* ---------- changing targets: dated versions, every change logged ---------- */
+/* ---------- changing targets: drafts, published versions, every change logged ---------- */
 let seq = 0;
 const nid = (p: string, at: number) => `${p}-${at.toString(36)}-${(++seq).toString(36)}`;
-const valText = (key: string, v: number | null | undefined) => (v === null || v === undefined ? 'no target' : `${isRevenue(key) ? `${currencyOf(key)} ` : ''}${v.toLocaleString('en-GB')}`);
+const valText = (key: string, v: number | null | undefined) => (v === null || v === undefined ? 'no target' : `${isRevenue(key) ? `${BASE_CURRENCY} ` : ''}${v.toLocaleString('en-GB')}`);
+type St = { versions: TargetVersion[]; log: TargetLog[] };
+/** Why a version can't be changed, or null (v3): only a draft changes; a published one is fixed for good. */
+export const lockedWhy = (v?: TargetVersion) => (!v ? 'No such version.' : isDraft(v) ? null : `${v.name} is published, so it stays as it is. Start a revision to change it.`);
 /**
- * Where an edit to a version lands (3 Dec, as commission terms): a version that hasn't started, or starts today, is
- * changed; one that started earlier keeps its history, and the change goes into a version from today made from it
- * (the one already made today, if there is one). A started plan version that's no longer the latest active can't be
- * edited: its successor is.
+ * Saves one row's targets in a draft (on-screen editing): the values given replace the row's (an empty one clears it);
+ * every change is a log line, old → new.
  */
-export function editTarget(versions: TargetVersion[], versionId: string, today: string): { into: TargetVersion | null; make: boolean; blocked?: string } {
-  const v = versions.find((x) => x.id === versionId);
-  if (!v) return { into: null, make: false, blocked: 'No such version.' };
-  if (v.from >= today) return { into: v, make: false };
-  const latest = latestActive(versions, today);
-  if (!v.projection && latest && latest.id !== v.id) {
-    const made = versions.find((x) => x.base === v.id && x.from === today);
-    if (made) return { into: made, make: false };
-    return { into: null, make: false, blocked: `${v.name} has been followed by ${latest.name}: change ${latest.name} instead.` };
-  }
-  const made = versions.find((x) => x.base === v.id && x.from === today);
-  return made ? { into: made, make: false } : { into: v, make: true };
-}
-/** The name of a version made from another by an edit: "Revised 3 Dec 2026" (a projection keeps its name, dated). */
-const madeName = (v: TargetVersion, today: string, taken: string[]) => {
-  const base = v.projection ? `${v.name.replace(/, \d+ \w+ \d{4}$/, '')}, ${dayText(today)}` : `Revised ${dayText(today)}`;
-  let n = base;
-  for (let i = 2; taken.includes(n); i++) n = `${base} (${i})`;
-  return n;
-};
-/**
- * Saves one row's targets (on-screen editing): the values given replace the row's (an empty one clears it); every
- * change is a log line, old → new, with the version it went into.
- */
-export function saveRow(
-  state: { versions: TargetVersion[]; log: TargetLog[] },
-  p: { versionId: string; level: TargetLevel; name: string; period: string; values: Record<string, number | null>; by: string; today: string; at: number },
-): { versions: TargetVersion[]; log: TargetLog[]; into?: TargetVersion; made: boolean; blocked?: string } {
+export function saveRow(state: St, p: { versionId: string; level: TargetLevel; name: string; period: string; values: Record<string, number | null>; by: string; at: number }): St & { blocked?: string; changed: number } {
   const per = readPeriod(p.period);
-  if (!per) return { ...state, made: false, blocked: `Period “${p.period}” can’t be read.` };
-  const where = editTarget(state.versions, p.versionId, p.today);
-  if (!where.into) return { ...state, made: false, blocked: where.blocked };
-  const from = where.into;
-  const was = from.rows.find((r) => r.level === p.level && r.name === p.name && r.period === per.label);
+  if (!per) return { ...state, changed: 0, blocked: `Period “${p.period}” can’t be read.` };
+  const v = state.versions.find((x) => x.id === p.versionId);
+  const why = lockedWhy(v);
+  if (why || !v) return { ...state, changed: 0, blocked: why ?? '' };
+  const was = v.rows.find((r) => r.level === p.level && r.name === p.name && r.period === per.label);
   const values: Record<string, number> = { ...(was?.values ?? {}) };
   const changes: [string, number | null, number | null][] = [];
-  Object.entries(p.values).forEach(([k, v]) => {
+  Object.entries(p.values).forEach(([k, x]) => {
     const old = was?.values[k] ?? null;
-    if (old === v) return;
-    changes.push([k, old, v]);
-    if (v === null) delete values[k];
-    else values[k] = v;
+    if (old === x) return;
+    changes.push([k, old, x]);
+    if (x === null) delete values[k];
+    else values[k] = x;
   });
-  if (!changes.length) return { ...state, made: false, into: from };
-  const rows = [...from.rows.filter((r) => r !== was), ...(Object.keys(values).length ? [{ level: p.level, name: p.name, period: per.label, months: per.months, values }] : [])];
-  let versions = state.versions;
-  let into: TargetVersion;
-  const log: TargetLog[] = [];
-  if (where.make) {
-    into = { id: nid('tv', p.at), name: madeName(from, p.today, versions.map((x) => x.name)), kind: 'Revision', projection: from.projection, from: p.today, by: p.by, at: p.today, base: from.id, rows };
-    versions = [...versions, into];
-    log.push({ id: nid('tl', p.at), at: p.at, by: p.by, area: 'targets', versionId: into.id, version: into.name, what: 'version', text: `${p.by} made ${into.name} from ${from.name}, in use from ${dayText(p.today)}: ${from.name} had started on ${dayText(from.from)}, so it stays as it was.` });
-  } else {
-    into = { ...from, rows };
-    versions = versions.map((x) => (x.id === from.id ? into : x));
-  }
-  changes.forEach(([k, o, n]) =>
-    log.push({ id: nid('tl', p.at), at: p.at, by: p.by, area: 'targets', versionId: into.id, version: into.name, what: 'edit', level: p.level, name: p.name, period: per.label, metric: metricName(k), old: o, new: n, text: `${p.by} changed ${p.name} (${p.level}), ${per.label}, ${metricName(k)}: ${valText(k, o)} → ${valText(k, n)}, in ${into.name}.` }),
-  );
-  return { versions, log: [...log, ...state.log], into, made: where.make };
+  if (!changes.length) return { ...state, changed: 0 };
+  const rows = [...v.rows.filter((r) => r !== was), ...(Object.keys(values).length ? [{ level: p.level, name: p.name, period: per.label, months: per.months, values }] : [])];
+  const into = { ...v, rows };
+  const log = changes.map(([k, o, n]): TargetLog => ({ id: nid('tl', p.at), at: p.at, by: p.by, area: 'targets', versionId: v.id, version: v.name, what: 'edit', level: p.level, name: p.name, period: per.label, metric: metricName(k), old: o, new: n, text: `${p.by} changed ${p.name} (${p.level}), ${per.label}, ${metricName(k)}: ${valText(k, o)} → ${valText(k, n)}, in the draft ${v.name}.` }));
+  return { versions: state.versions.map((x) => (x.id === v.id ? into : x)), log: [...log, ...state.log], changed: changes.length };
 }
-/** The log line for an upload. */
-export const uploadLog = (v: TargetVersion, by: string, at: number, replaced: boolean, ignored = 0): TargetLog => ({
+/** Changes a draft's plan rates: a line per currency changed, old → new. */
+export function setRates(state: St, id: string, rates: Rates, by: string, at: number): St & { blocked?: string } {
+  const v = state.versions.find((x) => x.id === id);
+  const why = lockedWhy(v);
+  if (why || !v) return { ...state, blocked: why ?? '' };
+  const codes = [...new Set([...Object.keys(v.rates), ...Object.keys(rates)])].filter((c) => v.rates[c] !== rates[c]);
+  if (!codes.length) return state;
+  const log = codes.map((c): TargetLog => ({ id: nid('tl', at), at, by, area: 'targets', versionId: v.id, version: v.name, what: 'rate', metric: `Plan rate (${c})`, old: v.rates[c] ?? null, new: rates[c] ?? null, text: `${by} changed the plan rate for ${c} in the draft ${v.name}: ${v.rates[c] ?? 'none'} → ${rates[c] ?? 'none'} ${BASE_CURRENCY}.` }));
+  return { versions: state.versions.map((x) => (x.id === id ? { ...x, rates: { ...rates } } : x)), log: [...log, ...state.log] };
+}
+/** A new draft made from a version (Start a revision): its rows and plan rates, to change and publish. */
+export function startRevision(state: St, baseId: string, name: string, by: string, at: number, today: string): St & { made?: TargetVersion; blocked?: string } {
+  const b = state.versions.find((x) => x.id === baseId);
+  if (!b) return { ...state, blocked: 'No such version.' };
+  const n = name.trim();
+  if (!n) return { ...state, blocked: 'Name the revision.' };
+  if (state.versions.some((x) => x.name.toLowerCase() === n.toLowerCase())) return { ...state, blocked: 'There’s a version with this name.' };
+  const made: TargetVersion = { id: nid('tv', at), name: n, kind: 'Revision', ...(b.projection ? { projection: true } : {}), status: 'Draft', from: '', by, at: today, base: b.id, rates: { ...b.rates }, rows: b.rows.map((r) => ({ ...r, values: { ...r.values } })) };
+  return { versions: [...state.versions, made], log: [{ id: nid('tl', at), at, by, area: 'targets', versionId: made.id, version: made.name, what: 'version', text: `${by} started ${made.name}, a draft made from ${b.name} (${b.rows.length} targets, its plan rates).` }, ...state.log], made };
+}
+/**
+ * Publishes a draft from a day (today or later): from then on it's fixed, and the dashboards can compare with it (the
+ * latest active one by default, unless it's a projection).
+ */
+export function publish(state: St, id: string, from: string, by: string, at: number, today: string): St & { blocked?: string } {
+  const v = state.versions.find((x) => x.id === id);
+  if (!v || !isDraft(v)) return { ...state, blocked: v ? `${v.name} is already published.` : 'No such version.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ...state, blocked: 'Pick the day it’s in use from.' };
+  if (from < today) return { ...state, blocked: 'A version is in use from today or later: the past stays as it was.' };
+  if (!v.rows.length) return { ...state, blocked: 'The draft has no targets yet.' };
+  const done: TargetVersion = { ...v, status: 'Published', from, published: { by, at: today } };
+  return { versions: state.versions.map((x) => (x.id === id ? done : x)), log: [{ id: nid('tl', at), at, by, area: 'targets', versionId: v.id, version: v.name, what: 'publish', old: 'Draft', new: 'Published', text: `${by} published ${v.name} (${kindText(v)}, ${v.rows.length} targets), in use from ${dayText(from)}: it doesn’t change from now on.` }, ...state.log] };
+}
+/** Whether a version can be deleted: a draft always; a published one only before it's in use. */
+export const canDelete = (v: TargetVersion, today: string) => isDraft(v) || v.from > today;
+/** The log line for an upload into a draft. */
+export const uploadLog = (v: TargetVersion, by: string, at: number, replaced: boolean, ignored = 0, retired: string[] = []): TargetLog => ({
   id: nid('tl', at),
   at,
   by,
@@ -526,12 +609,12 @@ export const uploadLog = (v: TargetVersion, by: string, at: number, replaced: bo
   versionId: v.id,
   version: v.name,
   what: 'upload',
-  text: `${by} uploaded ${v.rows.length} targets ${replaced ? 'in place of' : 'as'} ${v.name} (${kindText(v)}, in use from ${dayText(v.from)})${ignored ? `; ${ignored} month ${ignored === 1 ? 'line' : 'lines'} ignored for a quarter row` : ''}.`,
+  text: `${by} uploaded ${v.rows.length} targets ${replaced ? 'in place of the draft' : 'as the draft'} ${v.name} (${kindText(v)})${ignored ? `; ${ignored} month ${ignored === 1 ? 'line' : 'lines'} ignored for a quarter row` : ''}${retired.length ? `; ${retired.join(', ')} ignored (no longer targets)` : ''}.`,
 });
-/** The log line for a version deleted before it was used. */
-export const deleteLog = (v: TargetVersion, by: string, at: number): TargetLog => ({ id: nid('tl', at), at, by, area: 'targets', versionId: v.id, version: v.name, what: 'delete', text: `${by} deleted ${v.name} (${kindText(v)}, from ${dayText(v.from)}) before it was used.` });
+/** The log line for a version deleted. */
+export const deleteLog = (v: TargetVersion, by: string, at: number): TargetLog => ({ id: nid('tl', at), at, by, area: 'targets', versionId: v.id, version: v.name, what: 'delete', text: `${by} deleted ${isDraft(v) ? 'the draft' : ''} ${v.name} (${kindText(v)}${isDraft(v) ? '' : `, from ${dayText(v.from)}, before it was used`}).`.replace('deleted  ', 'deleted ') });
 /** Ticks or unticks Projection on a version (3 Dec), logged old → new. */
-export function markProjection(state: { versions: TargetVersion[]; log: TargetLog[] }, id: string, on: boolean, by: string, at: number) {
+export function markProjection(state: St, id: string, on: boolean, by: string, at: number) {
   const v = state.versions.find((x) => x.id === id);
   if (!v || !!v.projection === on) return state;
   const yes = (b: boolean) => (b ? 'yes' : 'no');
@@ -543,107 +626,126 @@ export function markProjection(state: { versions: TargetVersion[]; log: TargetLo
 
 /* ---------- the seeded versions (sample records, as the business might share them) ---------- */
 /**
- * The plan for FY27 as the business might have shared it, by quarter of the course start: the company, the five
- * biggest sales regions (the rest have none yet, for the coverage view), the BDMs with the most students, a few RPs,
- * destinations, universities and IPs. Revenue per currency. RPs are written by their ID, as the file allows.
+ * The plan for FY27 as the business might have shared it, by quarter of course start: the company, the five biggest
+ * sales regions (the rest have none yet), the BDMs with the most students, a few RPs, destinations, universities and
+ * IPs. Revenue in AUD. RPs are written by their ID, as the file allows. The levels don't all add up (as a real plan's
+ * don't), so Allocation has gaps to show.
  */
-const AOP = `Level,Name,Period,Applications,Submitted,Offers,Deposits,Confirmation letter,Enrolments,Revenue (AUD),Revenue (GBP),Revenue (NZD),Revenue (CAD)
-Company,{company},AMJ 26,110,85,65,20,17,8,20000,1500,1500,800
-Company,{company},JAS 26,280,210,170,30,24,14,35000,1500,1500,800
-Company,{company},OND 26,520,400,310,55,45,25,25000,2000,1500,800
-Company,{company},JFM 27,700,520,380,80,62,45,40000,2500,1500,1500
-Sales region,India,AMJ 26,40,30,24,7,6,3,8000,600,,
-Sales region,India,JAS 26,110,85,68,12,10,6,14000,600,,
-Sales region,India,OND 26,200,155,120,22,18,10,10000,800,,
-Sales region,India,JFM 27,260,200,145,30,24,18,16000,1000,,
-Sales region,Bangladesh,AMJ 26,20,16,12,4,3,1,,,,
-Sales region,Bangladesh,JAS 26,55,42,34,6,5,3,,,,
-Sales region,Bangladesh,OND 26,100,78,60,11,9,5,,,,
-Sales region,Bangladesh,JFM 27,140,105,76,16,12,9,,,,
-Sales region,Sri Lanka,OND 26,60,46,36,6,5,3,,,,
-Sales region,Sri Lanka,JFM 27,80,60,44,9,7,5,,,,
-Sales region,Vietnam,OND 26,45,35,27,5,4,2,6000,,1500,
-Sales region,Vietnam,JFM 27,60,45,33,7,6,4,8000,,1500,
-Sales region,Nepal,OND 26,30,23,18,3,3,2,4000,,,
-Sales region,Nepal,JFM 27,40,30,22,5,4,3,5000,,,
-BDM,Sania,OND 26,100,78,60,11,9,5,,,,
-BDM,Kanchani,OND 26,60,46,36,6,5,3,,,,
-BDM,Tina,OND 26,45,35,27,5,4,2,,,,
-BDM,Balkaran Singh,OND 26,40,31,24,5,4,2,,,,
-BDM,Aditya Rao,OND 26,32,25,19,4,3,2,,,,
-BDM,Anil Shrestha,OND 26,30,23,18,3,3,2,,,,
-BDM,Mayank Kansal,OND 26,24,19,14,3,2,1,,,,
-BDM,Gaurav Hans,OND 26,16,12,9,2,2,1,,,,
-BDM,Riya Shah,OND 26,14,11,8,2,1,1,,,,
-BDM,Nadia,OND 26,12,9,7,2,1,1,,,,
-BDM,Harsh,OND 26,6,5,4,1,1,1,,,,
-BDM,Sania,2027-01,40,30,22,5,4,3,,,,
-BDM,Sania,2027-02,60,45,33,7,5,4,,,,
-BDM,Sania,2027-03,40,30,21,4,3,2,,,,
-BDM,Aditya Rao,JFM 27,45,34,25,6,5,3,,,,
-RP,RP-13886,OND 26,14,11,8,2,2,1,,,,
-RP,RP-14367,OND 26,11,8,6,1,1,1,,,,
-RP,RP-12036,OND 26,12,9,7,2,1,1,,,,
-RP,RP-11370,OND 26,10,8,6,1,1,1,,,,
-RP,RP-12480,OND 26,10,8,6,1,1,1,,,,
-RP,RP-12480,JFM 27,14,11,8,2,2,1,,,,
-RP,RP-12295,OND 26,9,7,5,1,1,1,,,,
-RP,RP-15699,OND 26,14,11,8,2,1,1,,,,
-Destination,Australia,AMJ 26,,,,,,4,,,,
-Destination,Australia,JAS 26,,,,,,8,,,,
-Destination,Australia,OND 26,,,,,,14,,,,
-Destination,Australia,JFM 27,,,,,,26,,,,
-Destination,UK,AMJ 26,,,,,,3,,,,
-Destination,UK,JAS 26,,,,,,4,,,,
-Destination,UK,OND 26,,,,,,8,,,,
-Destination,UK,JFM 27,,,,,,14,,,,
-Destination,New Zealand,OND 26,,,,,,2,,,1500,
-Destination,New Zealand,JFM 27,,,,,,4,,,1500,
-Destination,Ireland,JFM 27,,,,,,1,,,,
-University,University of Wollongong,OND 26,,,,,,2,8000,,,
-University,University of Wollongong,JFM 27,,,,,,3,6000,,,
-University,Flinders University,OND 26,,,,,,2,4000,,,
-University,Flinders University,JFM 27,,,,,,3,6000,,,
-University,Victoria University,OND 26,,,,,,2,,,,
-University,Victoria University,JFM 27,,,,,,3,,,,
-University,Northumbria University,OND 26,,,,,,1,,,,
-University,University of Greenwich,OND 26,,,,,,1,,800,,
-University,University of Greenwich,JFM 27,,,,,,2,,1000,,
-University,RMIT University,JFM 27,,,,,,3,,,,
-University,University of Leeds,JFM 27,,,,,,2,,,,
-University,CQUniversity,OND 26,,,,,,1,3000,,,
-IP,Southbridge Pathways,OND 26,,,,,,3,,,,
-IP,Southbridge Pathways,JFM 27,,,,,,6,,,,
-IP,Northgate University Group,OND 26,,,,,,3,,,,
-IP,Northgate University Group,JFM 27,,,,,,5,,,,
-IP,Campus Connect Global,JFM 27,,,,,,1,,,,`;
+const AOP = `Level,Name,Period,Applications,Enrolments,Revenue (AUD)
+Company,{company},AMJ 26,110,8,25000
+Company,{company},JAS 26,280,14,40000
+Company,{company},OND 26,520,25,31000
+Company,{company},JFM 27,700,45,48000
+Sales region,India,AMJ 26,40,3,9000
+Sales region,India,JAS 26,110,6,15000
+Sales region,India,OND 26,200,10,11500
+Sales region,India,JFM 27,260,18,18000
+Sales region,Bangladesh,AMJ 26,20,1,
+Sales region,Bangladesh,JAS 26,55,3,
+Sales region,Bangladesh,OND 26,100,5,
+Sales region,Bangladesh,JFM 27,140,9,
+Sales region,Sri Lanka,OND 26,60,3,
+Sales region,Sri Lanka,JFM 27,80,5,
+Sales region,Vietnam,OND 26,45,2,7500
+Sales region,Vietnam,JFM 27,60,4,9500
+Sales region,Nepal,OND 26,30,2,4000
+Sales region,Nepal,JFM 27,40,3,5000
+BDM,Sania,OND 26,100,5,
+BDM,Kanchani,OND 26,60,3,
+BDM,Tina,OND 26,45,2,
+BDM,Balkaran Singh,OND 26,40,2,
+BDM,Aditya Rao,OND 26,32,2,
+BDM,Anil Shrestha,OND 26,30,2,
+BDM,Mayank Kansal,OND 26,24,1,
+BDM,Gaurav Hans,OND 26,16,1,
+BDM,Riya Shah,OND 26,14,1,
+BDM,Nadia,OND 26,12,1,
+BDM,Harsh,OND 26,6,1,
+BDM,Sania,2027-01,40,3,
+BDM,Sania,2027-02,60,4,
+BDM,Sania,2027-03,40,2,
+BDM,Aditya Rao,JFM 27,45,3,
+RP,RP-13886,OND 26,14,1,
+RP,RP-14367,OND 26,11,1,
+RP,RP-12036,OND 26,12,1,
+RP,RP-11370,OND 26,10,1,
+RP,RP-12480,OND 26,10,1,
+RP,RP-12480,JFM 27,14,1,
+RP,RP-12295,OND 26,9,1,
+RP,RP-15699,OND 26,14,1,
+Destination,Australia,AMJ 26,,4,
+Destination,Australia,JAS 26,,8,
+Destination,Australia,OND 26,,14,
+Destination,Australia,JFM 27,,26,
+Destination,UK,AMJ 26,,3,
+Destination,UK,JAS 26,,4,
+Destination,UK,OND 26,,8,
+Destination,UK,JFM 27,,14,
+Destination,New Zealand,OND 26,,2,1500
+Destination,New Zealand,JFM 27,,4,1500
+Destination,Ireland,JFM 27,,1,
+University,University of Wollongong,OND 26,,2,8000
+University,University of Wollongong,JFM 27,,3,6000
+University,Flinders University,OND 26,,2,4000
+University,Flinders University,JFM 27,,3,6000
+University,Victoria University,OND 26,,2,
+University,Victoria University,JFM 27,,3,
+University,Northumbria University,OND 26,,1,
+University,University of Greenwich,OND 26,,1,1500
+University,University of Greenwich,JFM 27,,2,2000
+University,RMIT University,JFM 27,,3,
+University,University of Leeds,JFM 27,,2,
+University,CQUniversity,OND 26,,1,3000
+IP,Southbridge Pathways,OND 26,,3,
+IP,Southbridge Pathways,JFM 27,,6,
+IP,Northgate University Group,OND 26,,3,
+IP,Northgate University Group,JFM 27,,5,
+IP,Campus Connect Global,JFM 27,,1,`;
 /** Revised 30 Oct: a full copy of the plan, with India's and Harsh's OND targets lowered. */
-const REVISED = AOP.replace('Sales region,India,OND 26,200,155,120,22,18,10,10000,800,,', 'Sales region,India,OND 26,170,130,100,18,15,8,9000,800,,').replace('BDM,Harsh,OND 26,6,5,4,1,1,1,,,,', 'BDM,Harsh,OND 26,5,4,3,1,1,1,,,,');
+const REVISED = AOP.replace('Sales region,India,OND 26,200,10,', 'Sales region,India,OND 26,170,8,').replace('BDM,Harsh,OND 26,6,1,', 'BDM,Harsh,OND 26,5,1,');
 /** A country manager's projection (Lav's Bangladesh report): enrolments by month. */
 const PROJECTION_CSV = `Level,Name,Period,Enrolments
 Sales region,Bangladesh,2026-12,3
 Sales region,Bangladesh,2027-01,2
 Sales region,Bangladesh,2027-02,5
 Sales region,Bangladesh,2027-03,4`;
+/** A draft (2 Dec): the JFM re-forecast Jovial is working on, made from Revised 30 Oct, not published yet. */
+const JFM_DRAFT = REVISED.replace(/Company,\{company\},JFM 27,700,45,/, 'Company,{company},JFM 27,640,40,').replace('Sales region,India,JFM 27,260,18,', 'Sales region,India,JFM 27,230,15,');
 
-export function sampleTargets(d: Reporting, company: string, ips: string[], currencies: string[]): TargetVersion[] {
+/**
+ * The seeded versions. Plan rates come from Admin › Currency exchange (the week the version was made), as an upload
+ * fills them; the drafts and published states are records, like the rows.
+ */
+export function sampleTargets(d: Reporting, company: string, ips: string[], rates: Rates): TargetVersion[] {
   const names = namesFor(d, company, ips);
+  const rowsOf = (csv: string) => readTargets(csv.split('{company}').join(company), names).rows.flatMap((r) => (r.row ? [r.row] : []));
   const ver = (id: string, name: string, kind: VersionKind, from: string, at: string, csv: string, base?: string, projection?: boolean): TargetVersion => ({
     id,
     name,
     kind,
     ...(projection ? { projection } : {}),
+    status: from ? 'Published' : 'Draft',
     from,
     by: 'Jovial Lejo',
     at,
+    ...(from ? { published: { by: 'Jovial Lejo', at } } : {}),
     base,
-    rows: readTargets(csv.split('{company}').join(company), names, currencies).rows.flatMap((r) => (r.row ? [r.row] : [])),
+    rates: { ...rates },
+    rows: rowsOf(csv),
   });
   return [
     ver('tv-aop', 'AOP FY27', 'AOP', '2026-04-01', '2026-03-24', AOP),
     ver('tv-30oct', 'Revised 30 Oct', 'Revision', '2026-10-30', '2026-10-30', REVISED, 'tv-aop'),
     ver('tv-bd-proj', 'Bangladesh projection', 'Revision', '2026-11-15', '2026-11-15', PROJECTION_CSV, undefined, true),
+    ver('tv-jfm-draft', 'JFM re-forecast', 'Revision', '', '2026-12-02', JFM_DRAFT, 'tv-30oct'),
   ];
 }
-/** The log the seeded versions start with: their uploads (from the versions' own records). */
-export const sampleTargetLog = (vs: TargetVersion[]): TargetLog[] => byFrom(vs).map((v) => uploadLog(v, v.by, new Date(`${v.at}T10:00:00`).getTime(), false));
+/** The log the seeded versions start with: their uploads and publishing (from the versions' own records). */
+export const sampleTargetLog = (vs: TargetVersion[]): TargetLog[] =>
+  byFrom(vs)
+    .flatMap((v) => {
+      const at = new Date(`${v.at}T10:00:00`).getTime();
+      const up = uploadLog(v, v.by, at, false);
+      return v.published ? [{ ...up, at: at + 60_000, what: 'publish' as const, old: 'Draft', new: 'Published', text: `${v.by} published ${v.name} (${kindText(v)}, ${v.rows.length} targets), in use from ${dayText(v.from)}: it doesn’t change from now on.` }, up] : [up];
+    })
+    .sort((a, b) => b.at - a.at);
