@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import type { Application } from '../../data/applications';
-import { agreementOf, agreementState, type InstitutionPartner } from '../../institution/data/records';
+import { agreementEndText, agreementOf, agreementState, type InstitutionPartner } from '../../institution/data/records';
 import type { UniRec } from '../../institution/data/catalogue';
 import { Pill } from '../../institution/records/parts';
 import { saveFollowUp } from '../commission/store';
@@ -317,7 +317,7 @@ function ipAgreementPanel(t: IwTask, c: PanelCtx): TaskPanel | null {
               <Pill tone={tone}>{state}</Pill>
               {a && (
                 <span className="iw-sub">
-                  {a.type} · {dateText(a.start)} to {dateText(a.end)}
+                  {a.type} · {dateText(a.start)} to {agreementEndText(a)}
                 </span>
               )}
             </p>

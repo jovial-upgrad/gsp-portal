@@ -45,65 +45,54 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   await p.click('label[for=ff-short]'); await p.waitForTimeout(300);
   ok('Shortlisted only: 1', (await count()) === 1);
   await p.click('label[for=ff-short]'); await p.waitForTimeout(200);
-  // details
+  // details: 3 Dec (Jovial, Nesil's 20 Nov design): no Overview, Eligibility and documents first, then Costs and University
   await p.locator('.course__open').first().click(); await p.waitForTimeout(600);
-  ok('details sheet opens on Overview, with 4 tabs', await p.getByRole('dialog').isVisible() && (await p.$$('[role=tab]')).length === 4 && (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-overview');
+  ok('details opens on Eligibility and documents, with 3 tabs', await p.getByRole('dialog').isVisible() && (await p.$$('[role=tab]')).length === 3 && (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-entry' && !(await p.$('#cs-tab-overview')));
   const web = await p.getAttribute('.sheet__sub .cs-web', 'href');
-  // the link opens the course's own page on the university's site (an intended change, see tests/e2e/README.md)
-  ok('course page link on the university’s site, new tab', /^https:\/\/[a-z.]+\.(ac\.uk|edu\.au|ca|ie|edu|ac\.nz|nz)\/\S+$/.test(web) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank', web);
-  ok('campus with address and a map link', (await txt('.cs-campus__addr')).length > 8 && (await p.getAttribute('.cs-campus__map', 'href')).startsWith('https://www.google.com/maps/search/'), await txt('.cs-campus__addr'));
-  ok('no About the course (27 Oct, 3rd round); similar courses', !(await p.$('#cs-about')) && (await p.$$('.cs-sim')).length > 0);
+  // RP Admin keeps the course's own page (View in Institution is for GSP's roles)
+  ok('course page link on the university’s site, new tab; no View in Institution for an RP', /^https:\/\/[a-z.]+\.(ac\.uk|edu\.au|ca|ie|edu|ac\.nz|nz)\/\S+$/.test(web) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank' && (await p.locator('.sheet__sub', { hasText: 'View in Institution' }).count()) === 0, web);
   ok('apply waits for verification', await p.locator('.csheet__acts button', { hasText: 'Apply' }).isDisabled() && (await txt('.csheet__lock')).includes('verifies'));
-  await p.focus('#cs-tab-overview'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
-  ok('arrow key moves to Costs', (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-costs' && (await p.evaluate(() => document.activeElement.id)) === 'cs-tab-costs');
-  const costs = await txt('#cs-panel');
-  ok('costs: other costs and first year all in', costs.includes('Immigration Health Surcharge') && costs.includes('First year, all in'));
-  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
-  ok('no offer time anywhere: card, dialog, filter or sort', !/Offer in|Offer within|Fastest offer|Typical offer time/.test(await p.evaluate(() => document.body.innerText + [...document.querySelectorAll('option')].map((o) => o.textContent).join('|'))));
+  // Eligibility: one country (no All countries), the academic table and the English cards from the course record
+  { const opts = await (async () => { await p.locator('#cm-cpick').click(); await p.waitForTimeout(250); const o = await p.$$eval('.smenu__list [role=option]', (e) => e.map((x) => x.textContent.trim())); await p.keyboard.press('Escape'); await p.waitForTimeout(200); return o; })();
+    ok('entry: a country list without All countries', opts.length >= 5 && !opts.some((x) => /All countries/.test(x)), JSON.stringify(opts)); }
+  { const heads = await p.$$eval('[aria-labelledby=ereq-academic] .ereq__row--head [role=columnheader]', (e) => e.map((x) => x.textContent.trim()));
+    const rows = await p.$$eval('[aria-labelledby=ereq-academic] .ereq__row:not(.ereq__row--head)', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    ok('entry: Academic requirements, a row with qualification, board, scale and minimum', heads.join('|') === 'Qualification|Board|Grading scale|Minimum requirement' && rows.length >= 1 && /\d+%/.test(rows[0]), JSON.stringify(rows)); }
+  { const tests = await p.$$eval('[aria-labelledby=ereq-english] .eng__test', (e) => e.map((x) => x.textContent.trim()));
+    ok('entry: English cards, one per test on the record', tests.includes('IELTS Academic') && tests.includes('PTE Academic') && (await p.$$('[aria-labelledby=ereq-english] .eng__need')).length === tests.length, JSON.stringify(tests)); }
   // 30 Oct: only the passport, the academic documents and the English test score (optional), in equal columns
   { const names = await p.$$eval('.cs-doc__name', (e) => e.map((x) => x.textContent.trim()));
     const needs = await p.$$eval('.cs-doc .cs-need', (e) => e.map((x) => x.textContent.trim()));
     const cols = await p.$eval('.cs-doc', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').slice(1));
     ok('entry: passport, academic documents, English test (optional)', names[0] === 'Passport' && names[names.length - 1] === 'English test score' && names.length >= 3 && names.length <= 4 && needs[needs.length - 1] === 'Optional' && needs.slice(0, -1).every((x) => x === 'Required'), JSON.stringify(names));
     ok('entry: the documents’ columns are equal', new Set(cols.map((x) => Math.round(parseFloat(x)))).size === 1, JSON.stringify(cols)); }
-  await p.keyboard.press('End'); await p.waitForTimeout(400);
+  await p.focus('#cs-tab-entry'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
+  ok('arrow key moves to Costs', (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-costs' && (await p.evaluate(() => document.activeElement.id)) === 'cs-tab-costs');
+  const costs = await txt('#cs-panel');
+  ok('costs: other costs, the first-year fee and first year all in', costs.includes('Immigration Health Surcharge') && costs.includes('First year, all in') && costs.includes('First-year fee'));
+  { const order = await p.$$eval('#cs-panel section, #cs-panel .cbox, #cs-panel [id^=cs-]', (e) => e.map((x) => x.id).filter(Boolean));
+    ok('costs: scholarships first', order[0] === 'cs-schol' || (await p.evaluate(() => { const a = document.getElementById('cs-schol'), b = document.querySelector('.cm-total'); return !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })), JSON.stringify(order.slice(0, 3))); }
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
+  ok('no offer time anywhere: card, dialog, filter or sort', !/Offer in|Offer within|Fastest offer|Typical offer time/.test(await p.evaluate(() => document.body.innerText + [...document.querySelectorAll('option')].map((o) => o.textContent).join('|'))));
   ok('University tab: about, campuses', (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-uni' && (await p.$$('.cs-campuses .cs-campus')).length >= 1 && !!(await p.$('.cs-campus.is-current')));
+  ok('campus with address and a map link', (await txt('.cs-campus__addr')).length > 8 && (await p.getAttribute('.cs-campus__map', 'href')).startsWith('https://www.google.com/maps/search/'), await txt('.cs-campus__addr'));
   ok('no "Show only this university in results" (review decision, 27 Oct)', (await p.getByRole('button', { name: 'Show only this university in results' }).count()) === 0);
   // review round (27 Oct): a dialog in the middle, the flag header, a fact strip, the first year as a bar
   { const d = await p.locator('.sheet--modal').boundingBox(), vw = p.viewportSize().width;
     ok('details is a dialog in the middle of the window', !!d && Math.abs(d.x + d.width / 2 - vw / 2) < 2 && d.y > 0, JSON.stringify(d)); }
   ok('header names the country, fact strip has 4 facts (study mode, duration, total tuition, base commission)', (await txt('.cm-country')).trim().length > 1 && (await p.$$('.cs-stats .cs-stat')).length === 4);
-  // review round 2 (27 Oct): no GSP priority, no "Likely", the page scrolls as one, rows line up, entry tiles
-  await p.click('#cs-tab-overview'); await p.waitForTimeout(400);
   ok('no GSP priority tag in the dialog', (await p.locator('.sheet .tag', { hasText: 'GSP priority' }).count()) === 0);
-  { const states = await p.$$eval('.cm-state', (e) => e.map((x) => x.textContent.trim()));
-    ok('intakes: no "Likely", no days left (a closed one still says so)', states.every((x) => x === 'Closed') && !/days? left|Likely/.test(await txt('.sheet')), JSON.stringify(states)); }
-  { const a = await p.locator('[aria-labelledby=cs-intakes]').boundingBox(), b = await p.locator('[aria-labelledby=cs-campus]').boundingBox();
-    ok('cards side by side start and end together', Math.abs(a.y - b.y) < 1 && Math.abs(a.height - b.height) < 1); }
   await p.click('#cs-tab-costs'); await p.waitForTimeout(400);
   { const rights = await p.$$eval('.cbar__amt', (e) => e.map((x) => Math.round(x.getBoundingClientRect().right)));
     ok('cost legend: amounts line up', rights.length > 1 && rights.every((r) => r === rights[0]), JSON.stringify(rights)); }
-  await p.click('#cs-tab-entry'); await p.waitForTimeout(400);
-  // 3 Nov: one country's card, open, with no arrow: Grade 10, Grade 12 and the highest degree for India, then English
-  await p.waitForSelector('.ecard .cm-tile dt', { timeout: 30000 }).catch(() => {});
-  { const tiles = await p.$$eval('.ecard .cm-tile dt', (e) => e.map((x) => x.textContent));
-    const vals = await p.$$eval('.ecard .cm-tile__v', (e) => e.map((x) => x.textContent));
-    ok('entry: India’s card: Grade 10, Grade 12, highest degree, English test', tiles.slice(0, 3).join('|') === 'Grade 10|Grade 12|Highest degree' && vals.slice(0, 3).every((v) => /^\d+%\+$/.test(v)) && tiles.includes('English test') && (await p.$$('.ecard button.ecard__head')).length === 0 && (await p.$$('.ecard .cs-doc')).length >= 3, JSON.stringify(tiles)); }
-  await p.locator('#cm-cpick').click(); await p.waitForTimeout(250);
-  await p.locator('.smenu__list [role=option]').first().click(); await p.waitForTimeout(400);
-  ok('All countries: a card a country, closed, each with its arrow', (await p.$$('.ecard')).length === 6 && (await p.$$('.ecard.is-open')).length === 0 && (await p.$$('.ecard button.ecard__head[aria-expanded=false]')).length === 6);
-  await p.locator('.ecard button.ecard__head').nth(1).click(); await p.waitForTimeout(300);
-  ok('opening one shows its needs and documents, without Grade 10 outside India', (await p.$$('.ecard.is-open')).length === 1 && !(await p.locator('.ecard.is-open').innerText()).includes('Grade 10') && (await p.$$('.ecard.is-open .cs-doc')).length >= 3);
   await p.click('#cs-tab-uni'); await p.waitForTimeout(400);
   { const r = await p.evaluate(() => { const sc = document.querySelector('.sheet__scroll'); const before = sc.scrollHeight > sc.clientHeight; sc.scrollTo({ top: 600 }); return before; });
     await p.waitForTimeout(300);
     const barTop = await p.evaluate(() => document.querySelector('.cm-bar').getBoundingClientRect().top - document.querySelector('.sheet__scroll').getBoundingClientRect().top);
     ok('the dialog scrolls as one; the tabs bar stays at the top', r && Math.abs(barTop) < 1 && (await p.locator('.cm-bar').evaluate((e) => e.classList.contains('is-stuck'))), `bar at ${barTop}`);
     await p.evaluate(() => document.querySelector('.sheet__scroll').scrollTo({ top: 0 })); await p.waitForTimeout(200); }
-  await p.click('#cs-tab-overview'); await p.waitForTimeout(400);
   await p.click('#cs-tab-costs'); await p.waitForTimeout(400);
   { const segs = await p.$$('.cbar__seg'), items = await p.$$('.cbar__item');
-    const sum = await p.$$eval('.cbar__item dd', (e) => e.reduce((n, x) => n + Number(x.textContent.replace(/[^0-9]/g, '').slice(0, -2) || 0), 0));
     ok('costs: a bar of the first year with its parts listed', segs.length >= 3 && segs.length === items.length, `${segs.length} parts`); }
   await p.locator('.cbar__seg').first().hover(); await p.waitForTimeout(250);
   ok('pointing at a part shows its amount and share', /\d+%/.test(await txt('.cbar__tip')));
@@ -141,11 +130,9 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   ok('card shows the emblem', await p.$eval('.course .umark--logo img', (i) => i.complete && i.naturalWidth > 0));
   await p.locator('.course__open').first().click(); await p.waitForTimeout(600);
   ok('sheet shows the full logo', await p.$eval('.sheet .ulogo img', (i) => i.complete && i.naturalWidth > 0 && i.alt === 'University of Canberra logo'));
+  await p.click('#cs-tab-uni'); await p.waitForTimeout(400);
   ok('Canberra campus: its address, nothing about regional visas', !(await txt('.cs-campus')).includes('Regional area for visa purposes') && !(await txt('.cs-campus')).includes('post-study work visa') && (await txt('.cs-campus__addr')).includes('Bruce ACT 2617'));
   ok('Australian course: no About the course, so no CRICOS line', !(await p.$('[aria-labelledby=cs-about]')));
-  const before = await txt('#sheet-title');
-  await p.locator('.cs-sim').first().click(); await p.waitForTimeout(600);
-  ok('a similar course opens in place, focus on its tabs', (await txt('.sheet__sub')) !== '' && !(await txt('.sheet__sub')).startsWith('University of Canberra') && (await p.evaluate(() => document.activeElement.id)) === 'cs-tab-overview', before + ' → ' + (await txt('.sheet__sub')));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   // the examples take turns in the empty box
   await p.goto(URL + '#courses'); await p.reload(); await p.waitForTimeout(1200);
@@ -175,6 +162,25 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   await p.selectOption('#fc-student', ''); await p.waitForTimeout(300);
   ok('no student: back to the agency’s own country', (await p.inputValue('#fc-student')) === '');
 
+  // 3 Dec (Jovial, from Nesil's 20 Nov): course tags on the cards and as the filters, from Admin's Course tags
+  await p.fill('#fc-q', 'business'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Master’s degree'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(600);
+  ok('the count says how many universities: "N courses from M universities"', /^\d+ courses? from \d+ universit(y|ies)/.test(await txt('#fc-count')), await txt('#fc-count'));
+  { const labels = await p.$$eval('.ffilters .fpanel__checks label', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    const tagLabels = labels.filter((x) => /\(\d+\)$/.test(x) && !/^Shortlisted/.test(x));
+    ok('filters: the results’ course tags, each with its count, then Shortlisted only; no old ticks', tagLabels.length >= 2 && labels[labels.length - 1].startsWith('Shortlisted only') && !labels.some((x) => /Intake open now|Deadline within 45 days|No application fee/.test(x)), JSON.stringify(labels));
+    const first = tagLabels[0].replace(/\s*\(\d+\)$/, ''), n = +tagLabels[0].match(/\((\d+)\)$/)[1];
+    await p.locator('.ffilters .fpanel__checks label', { hasText: first }).first().click(); await p.waitForTimeout(500);
+    ok(`ticking "${first}" shows its ${n} courses, each tagged, and a chip`, (await count()) === n && (await p.$$eval('.fchip', (e) => e.map((x) => x.textContent.trim()))).includes(first), `${await count()} vs ${n}`);
+    const tagged = await p.$$eval('.course', (cs, t) => cs.every((c) => [...c.querySelectorAll('.course__tags .tag')].some((x) => x.textContent.trim() === t) || /\+\d/.test(c.querySelector('.tagmore__btn')?.textContent ?? '')), first);
+    ok('…every card shows the tag or a +n with more', tagged);
+    await p.locator('.fchip', { hasText: first }).click(); await p.waitForTimeout(400); }
+  { const many = p.locator('.course', { has: p.locator('.tagmore__btn') }).first();
+    ok('a card shows two tags, then +n', (await many.count()) === 1 && (await many.locator('.course__tags > .tag').count()) === 2);
+    await many.locator('.tagmore__btn').click(); await p.waitForTimeout(200);
+    ok('…+n shows the rest in a pop-over', (await many.locator('.tagmore__pop .tag').count()) >= 1); }
+  // fees by region: a student from India sees South Asia's fee where a course has one
+  { const sub = await p.$$eval('.course .course__facts > div:first-child .course__sub', (e) => e.map((x) => x.textContent.trim()));
+    ok('fees by region: a course with an India fee says so under its tuition', sub.length > 0 && sub.every((x) => x === 'Fee for students from India'), JSON.stringify(sub.slice(0, 3))); }
   console.log('ERRORS:', errs.length ? errs : 'none');
   await b.close();
 })();

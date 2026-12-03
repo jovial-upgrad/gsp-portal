@@ -128,7 +128,10 @@ export const DOC_TYPES = ['New agreement', 'Renewal', 'Commission change', 'Terr
 export type DocType = (typeof DOC_TYPES)[number];
 /** Only these carry the agreement's dates. */
 export const DATED: DocType[] = ['New agreement', 'Renewal'];
-export type PartnerDoc = { id: string; type: DocType; file: string; start: string; end: string; added: string; by: string };
+/** perpetual (Jovial, 3 Dec, from Nesil's 25 Nov): a New agreement or Renewal with no end date. */
+export type PartnerDoc = { id: string; type: DocType; file: string; start: string; end: string; added: string; by: string; perpetual?: boolean };
+/** "No end date" for a perpetual agreement, else the day it ends. */
+export const PERPETUAL = 'No end date (perpetual)';
 
 export const CONTACT_FOR = ['Agreement and renewal', 'Finance and invoices', 'Marketing', 'Admissions'] as const;
 export type ContactFor = (typeof CONTACT_FOR)[number];
@@ -170,13 +173,21 @@ export type InstitutionPartner = {
   created: Stamp;
   /** Who last changed its status, details, documents and contacts. */
   stamps: Stamps;
+  /** Every change, newest first, for the Logs tab (3 Dec, from Nesil's 23 Nov). */
+  log?: LogLine[];
 };
 
-/** The agreement as it stands: the New agreement or Renewal that ends last sets the dates. */
+/**
+ * The agreement as it stands: the New agreement or Renewal that ends last sets the dates. 3 Dec (from Nesil's 25 Nov):
+ * a perpetual one never ends, so it wins; its `end` is empty and `perpetual` says so.
+ */
 export function agreementOf(p: InstitutionPartner) {
-  const d = p.docs.filter((x) => DATED.includes(x.type) && x.end).sort((a, b) => b.end.localeCompare(a.end))[0];
-  return d ? { start: d.start, end: d.end, file: d.file, type: d.type } : null;
+  const endOf = (x: PartnerDoc) => (x.perpetual ? '9999-12-31' : x.end);
+  const d = p.docs.filter((x) => DATED.includes(x.type) && (x.end || x.perpetual)).sort((a, b) => endOf(b).localeCompare(endOf(a)))[0];
+  return d ? { start: d.start, end: d.perpetual ? '' : d.end, file: d.file, type: d.type, perpetual: !!d.perpetual } : null;
 }
+/** When the agreement ends, in words: its date, or "No end date (perpetual)". */
+export const agreementEndText = (a: { end: string; perpetual?: boolean } | null) => (!a ? '' : a.perpetual ? PERPETUAL : dateText(a.end));
 /**
  * Whether the agreement is in force today (Finance, 2 Dec: start, end and active as columns and in the export). Read
  * from the New agreement or Renewal that ends last: Not started, In force, Ending (within 60 days), Ended, or none.
@@ -187,6 +198,8 @@ export function agreementState(p: InstitutionPartner): AgreementState {
   const a = agreementOf(p);
   if (!a) return 'No agreement';
   if (a.start && daysTo(a.start) > 0) return 'Not started';
+  // a perpetual agreement is in force from its start, with no end
+  if (a.perpetual) return 'In force';
   const n = daysTo(a.end);
   return n < 0 ? 'Ended' : n <= 60 ? 'Ending' : 'In force';
 }
@@ -196,12 +209,12 @@ export function stagesOf(p: InstitutionPartner): Stage[] {
   if (isClosed(p.status)) return ['closed'];
   if (p.status !== EXECUTED) return ['before'];
   const a = agreementOf(p);
-  if (!a) return ['executed'];
+  if (!a || a.perpetual) return ['executed'];
   const n = daysTo(a.end);
   return n < 0 ? ['ended'] : n <= 60 ? ['executed', 'ending'] : ['executed'];
 }
 /** Its universities can go live only while its agreement is executed and in date. */
-export const canGoLive = (p: InstitutionPartner | undefined) => !!p && p.status === EXECUTED && (agreementOf(p) ? daysTo(agreementOf(p)!.end) >= 0 : false);
+export const canGoLive = (p: InstitutionPartner | undefined) => !!p && p.status === EXECUTED && (agreementOf(p) ? agreementOf(p)!.perpetual || daysTo(agreementOf(p)!.end) >= 0 : false);
 
 let n = 0;
 const nid = (p: string) => `${p}-${(++n).toString(36)}`;
@@ -240,14 +253,30 @@ function direct(id: string, rm: string, start: string, end: string, contacts: Co
  * cover several each. A few are still being agreed, and one didn't go ahead. Dates that matter for the tiles (an
  * agreement ending soon, one that ended) are set from today.
  */
-export const samplePartners = (): InstitutionPartner[] => rawPartners().map((p) => ({ ...p, contacts: withPhones(p.contacts, p.country) }));
+export const samplePartners = (): InstitutionPartner[] => rawPartners().map((p) => ({ ...p, contacts: withPhones(p.contacts, p.country), log: seedLog(p) }));
+/**
+ * A sample partner's Logs (3 Dec, from Nesil's 23 Nov): its documents as they were added, and its last status, details
+ * and contacts changes, from the seeded records' own stamps.
+ */
+function seedLog(p: InstitutionPartner): LogLine[] {
+  const t = (iso: string) => (iso.length > 10 ? iso : `${iso}T10:00`);
+  return [
+    ...(p.stamps.contacts ? [logLine(p.stamps.contacts.by, 'contacts', 'Changed the contacts', t(p.stamps.contacts.at))] : []),
+    ...(p.stamps.details ? [logLine(p.stamps.details.by, 'details', 'Changed the details', t(p.stamps.details.at))] : []),
+    ...(p.stamps.status ? [logLine(p.stamps.status.by, 'status', `Status: ${p.status}`, t(p.stamps.status.at))] : []),
+    ...p.docs.map((d) => logLine(d.by, 'documents', `Added ${d.type}: ${d.file}${d.perpetual ? ', perpetual' : ''}`, t(d.added))),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+}
 const rawPartners = (): InstitutionPartner[] => [
   direct('flinders', 'Raj Shamani', '2025-01-01', '2027-12-31', [contact('Sarah Lim', 'International partnerships', 'Agreement and renewal', 'partnerships@flinders.edu.au')], {
     docs: [doc('New agreement', 'Flinders_GSP_agreement_2025.pdf', '2025-01-01', '2027-12-31', '2025-01-01'), doc('Commission change', 'Flinders_rate_variation_2027.pdf', '2027-01-01', '', inDays(-12), 'Kavya Menon')],
     stamps: { documents: { by: 'Kavya Menon', at: inDays(-12) }, contacts: { by: 'Raj Shamani', at: inDays(-30) } },
   }),
   direct('adelaide', 'Raj Shamani', '2026-01-01', '2028-12-31', [contact('Tom Nguyen', 'Agent relations', 'Agreement and renewal', 'partnerships@adelaideuni.edu.au'), contact('Megan Price', 'Accounts', 'Finance and invoices', 'accounts@adelaideuni.edu.au')]),
-  direct('deakin', 'Kavya Menon', '2025-07-01', '2027-06-30', [contact('Hannah Clarke', 'International partnerships manager', 'Agreement and renewal', 'partnerships@deakin.edu.au')]),
+  // 3 Dec: a perpetual New agreement (no end date): in force, no renewal reminder
+  direct('deakin', 'Kavya Menon', '2025-07-01', '2027-06-30', [contact('Hannah Clarke', 'International partnerships manager', 'Agreement and renewal', 'partnerships@deakin.edu.au')], {
+    docs: [{ ...doc('New agreement', 'Deakin_GSP_agreement_2025.pdf', '2025-07-01', '', '2025-07-01', 'Kavya Menon'), perpetual: true }],
+  }),
   direct('newcastle', 'Arjun Mehta', '2025-03-01', '2028-02-29', [contact('Priya Raman', 'Agent manager, South Asia', 'Agreement and renewal', 'partnerships@newcastle.edu.au')]),
   direct('uow', 'Kavya Menon', '2025-01-01', '2027-12-31', [contact('Liam Foster', 'Partnerships officer', 'Agreement and renewal', 'partnerships@uow.edu.au')]),
   direct('cqu', 'Arjun Mehta', '2025-01-01', '2027-12-31', [contact('Grace Wu', 'International recruitment', 'Agreement and renewal', 'partnerships@cqu.edu.au')]),

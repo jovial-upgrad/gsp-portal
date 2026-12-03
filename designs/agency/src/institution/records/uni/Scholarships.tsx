@@ -4,9 +4,9 @@ import { Sheet } from '../../../components/Sheet';
 import { Button } from '../../../components/Button';
 import { Field, SelectInput, TextInput } from '../../../components/forms';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
-import { AREAS, LEVELS, type Area, type Level } from '../../../data/courses';
+import { AREAS, CURRENCY, LEVELS, type Area, type Level } from '../../../data/courses';
 import { COUNTRIES } from '../../../data/partners';
-import { AMOUNT_TYPES, CURRENCIES, type AmountType, type Scholarship, type UniRec } from '../../data/catalogue';
+import { AMOUNT_TYPES, type AmountType, type Scholarship, type UniRec } from '../../data/catalogue';
 import { AddButton, ErrorText, Section } from '../parts';
 import { MultiPick } from '../MultiPick';
 import type { Stamp } from '../../data/records';
@@ -73,6 +73,7 @@ export function Scholarships({ u, upd, say, updated }: { u: UniRec; upd: UniUpd;
       )}
       <ScholarshipForm
         s={form}
+        currency={CURRENCY[u.country]}
         onCancel={() => setForm(null)}
         onSave={(s) => {
           upd((x) => ({ ...x, scholarships: x.scholarships.some((y) => y.id === s.id) ? x.scholarships.map((y) => (y.id === s.id ? s : y)) : [...x.scholarships, s] }), `${u.scholarships.some((y) => y.id === s.id) ? 'Changed' : 'Added'} ${s.name}`);
@@ -97,8 +98,9 @@ export function Scholarships({ u, upd, say, updated }: { u: UniRec; upd: UniUpd;
   );
 }
 
-function ScholarshipForm({ s, onCancel, onSave }: { s: Scholarship | 'new' | null; onCancel: () => void; onSave: (s: Scholarship) => void }) {
-  const blank: Scholarship = { id: '', name: '', amountType: 'Percentage', low: 0, high: 0, currency: 'AUD', from: [], levels: [], areas: [], description: '' };
+/** 3 Dec (Jovial, from Nesil's 23 Nov): an absolute amount is in the university's currency, so there's no currency to pick. */
+function ScholarshipForm({ s, currency, onCancel, onSave }: { s: Scholarship | 'new' | null; currency: string; onCancel: () => void; onSave: (s: Scholarship) => void }) {
+  const blank: Scholarship = { id: '', name: '', amountType: 'Percentage', low: 0, high: 0, currency, from: [], levels: [], areas: [], description: '' };
   const [v, setV] = useState<Scholarship>(blank);
   // the range as typed, so a box can be empty while it's being filled in
   const [low, setLow] = useState('');
@@ -137,7 +139,7 @@ function ScholarshipForm({ s, onCancel, onSave }: { s: Scholarship | 'new' | nul
               <Button
                 onClick={() => {
                   setTried(true);
-                  if (!Object.values(err).some(Boolean)) onSave({ ...v, name: v.name.trim(), low: lo, high: hi, description: v.description.trim() });
+                  if (!Object.values(err).some(Boolean)) onSave({ ...v, currency, name: v.name.trim(), low: lo, high: hi, description: v.description.trim() });
                 }}
               >
                 Save
@@ -168,15 +170,7 @@ function ScholarshipForm({ s, onCancel, onSave }: { s: Scholarship | 'new' | nul
               to
             </label>
             <TextInput id="isch-high" inputMode="decimal" value={high} invalid={!!show('amount') && (!high || hi < lo)} onChange={(e) => setHigh(e.target.value.replace(/[^\d.]/g, ''))} />
-            {pct ? (
-              <span className="irange__unit">% of tuition</span>
-            ) : (
-              <SelectInput id="isch-cur" aria-label="Currency" value={v.currency} onChange={(e) => set({ currency: e.target.value })}>
-                {CURRENCIES.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </SelectInput>
-            )}
+            <span className="irange__unit">{pct ? '% of tuition' : currency}</span>
           </div>
         </Field>
         <Field id="isch-from" label="Students from" optional className="iform__wide">

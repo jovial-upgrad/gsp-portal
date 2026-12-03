@@ -5,13 +5,13 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { DESTINATIONS, FLAG, type Destination } from '../../data/courses';
-import { PARTNER_STATUSES, PARTNER_TYPES, TEAM, agreementOf, agreementState, contactName, dateText, endsText, inDays, stagesOf, stampBy, type InstitutionPartner, type PartnerStatus, type PartnerType, type Stage } from '../data/records';
+import { PARTNER_STATUSES, PARTNER_TYPES, TEAM, agreementEndText, agreementOf, agreementState, contactName, dateText, endsText, inDays, stagesOf, stampBy, type InstitutionPartner, type PartnerStatus, type PartnerType, type Stage } from '../data/records';
 import { Filter, NoMatch, PageHead, Pager, Tiles, downloadCsv, passes, usePaged, useRecord, type Tone } from './parts';
 import { AgreementPill, PartnerPill, statusGroup } from './pills';
 import { PartnerPage } from './PartnerPage';
 import type { PageProps } from '../portal/model';
 
-const TILES: { key: Stage; label: string; sub: string; tone: Tone }[] = [
+export const TILES: { key: Stage; label: string; sub: string; tone: Tone }[] = [
   { key: 'executed', label: 'Agreement executed', sub: 'Its universities can go live', tone: 'ok' },
   { key: 'before', label: 'Before agreement', sub: 'Prospect to agreement received', tone: 'gsp' },
   { key: 'ending', label: 'Ending in 60 days', sub: 'Renewal reminder sent', tone: 'you' },
@@ -73,7 +73,7 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
               ['Partner', 'Type', 'Country', 'Universities', 'Relationship manager', 'Status', 'Agreement starts', 'Agreement ends', 'Agreement'],
               ...rows.map((p) => {
                 const a = agreementOf(p);
-                return [p.name, p.type, p.country, unisOf(p).map((u) => uniName(u.id)).join('; '), p.rm, p.status, a?.start ?? '', a?.end ?? '', agreementState(p)];
+                return [p.name, p.type, p.country, unisOf(p).map((u) => uniName(u.id)).join('; '), p.rm, p.status, a?.start ?? '', a?.perpetual ? 'Perpetual' : a?.end ?? '', agreementState(p)];
               }),
             ])
           }
@@ -151,7 +151,7 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
                       <td>
                         {a ? (
                           <>
-                            <span className="num">{dateText(a.end)}</span>
+                            <span className={a.perpetual ? undefined : 'num'}>{agreementEndText(a)}</span>
                             {(st.includes('ending') || st.includes('ended')) && <span className={`irow__sub ${st.includes('ended') ? 'is-bad' : 'is-warn'}`}>{endsText(a.end)}</span>}
                           </>
                         ) : (

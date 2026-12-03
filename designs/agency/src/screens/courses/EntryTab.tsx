@@ -1,21 +1,24 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { SelectMenu } from '../../components/SelectMenu';
 import type { Course } from '../../data/courses';
-import { ALL_COUNTRIES, ENTRY_COUNTRIES, entryFor, flagOf } from '../../data/entry';
-import { Tile } from './parts';
+import { ENTRY_COUNTRIES, entryFor, flagOf } from '../../data/entry';
+import { academicFor, englishFor } from '../../data/requirements';
+import { Box } from './parts';
 
 /**
- * Eligibility and documents, in every role's course dialog. Entry differs by where the student studied, so it opens
- * with one dropdown: **All countries** first, then the countries GSP recruits from most, each with its flag; the RP's
- * own country (India, for now) by default. 3 Nov (Nesil): each country is **one card** with what its students need
- * (Grade 10 and Grade 12 where the country counts them, the highest degree for a postgraduate course, English, work
- * experience) and the documents to collect. All countries lists the cards closed, each opened with its arrow; one
- * country shows its card open, with no arrow.
+ * Eligibility and documents, in every role's course dialog (3 Dec, Jovial: Nesil's 20 Nov design, the first tab). One
+ * dropdown picks where the student studied (the RP's own country by default; no "All countries"), then three sections
+ * for that country: **Academic requirements** (a row per rule: qualification, board, grading scale, the minimum, and
+ * notes where there are some), **English requirements** (a card per test: the overall, the least in each part, who
+ * it's for, notes) and **Documents to collect**. The requirements are the course record's (Course › Academic and
+ * English in GSP · Institution), read by `data/requirements.ts`.
  */
 export function EntryTab({ c, country, onCountry }: { c: Course; country: string; onCountry: (c: string) => void }) {
-  const all = country === ALL_COUNTRIES;
-  const [open, setOpen] = useState<string[]>([]);
+  // an older choice of "All countries" falls back to the first country
+  const from = ENTRY_COUNTRIES.includes(country) ? country : ENTRY_COUNTRIES[0];
+  const r = entryFor(c, from);
+  const req = r.docs.filter(([, need]) => need === 'Required').length;
   return (
     <div className="cm-stack">
       <div className="cm-cpick">
@@ -23,38 +26,100 @@ export function EntryTab({ c, country, onCountry }: { c: Course; country: string
           Requirements for students from
         </label>
         <div className="cm-cpick__menu">
-          <SelectMenu
-            id="cm-cpick"
-            value={country}
-            label="Countries"
-            options={[{ value: ALL_COUNTRIES, label: 'All countries' }, ...ENTRY_COUNTRIES.map((n) => ({ value: n, label: `${flagOf(n)}  ${n}` }))]}
-            onChange={onCountry}
-          />
+          <SelectMenu id="cm-cpick" value={from} label="Countries" options={ENTRY_COUNTRIES.map((n) => ({ value: n, label: `${flagOf(n)}  ${n}` }))} onChange={onCountry} />
         </div>
       </div>
-      {all ? (
-        <>
-          <div className="ecards__bar">
-            <p className="ecards__n">
-              {ENTRY_COUNTRIES.length} countries. Open one to see what its students need and the documents to collect.
-            </p>
-            <button type="button" className="btn btn--link" onClick={() => setOpen((o) => (o.length === ENTRY_COUNTRIES.length ? [] : [...ENTRY_COUNTRIES]))}>
-              {open.length === ENTRY_COUNTRIES.length ? 'Close all' : 'Open all'}
-            </button>
-          </div>
-          <ul className="ecards">
-            {ENTRY_COUNTRIES.map((n) => (
-              <li key={n}>
-                <CountryCard c={c} country={n} open={open.includes(n)} onToggle={() => setOpen((o) => (o.includes(n) ? o.filter((x) => x !== n) : [...o, n]))} />
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <CountryCard c={c} country={country} open />
-      )}
+      <Academic c={c} country={from} />
+      <English c={c} country={from} />
+      <Box id="ereq-docs" icon="doc" title="Documents to collect" meta={`${req} required`}>
+        <DocList docs={r.docs} />
+      </Box>
       <Pathway c={c} />
     </div>
+  );
+}
+
+/** The academic requirement for students from one country: a row per rule, its notes opened from the row. */
+function Academic({ c, country }: { c: Course; country: string }) {
+  const rows = academicFor(c, country);
+  const [open, setOpen] = useState<string[]>([]);
+  return (
+    <Box id="ereq-academic" icon="cap" title="Academic requirements">
+      {rows.length === 0 ? (
+        <p className="cnote">No academic rule for students from {country} yet: GSP checks the equivalent grade with the university.</p>
+      ) : (
+        <div className="ereq__tab" role="table" aria-label={`Academic requirements for students from ${country}`}>
+          <div className="ereq__row ereq__row--head" role="row">
+            <span role="columnheader">Qualification</span>
+            <span role="columnheader">Board</span>
+            <span role="columnheader">Grading scale</span>
+            <span role="columnheader">Minimum requirement</span>
+          </div>
+          {rows.map((x) => {
+            const on = open.includes(x.key);
+            return (
+              <Fragment key={x.key}>
+                <div className="ereq__row" role="row">
+                  <span role="cell" className="ereq__strong">
+                    {x.qual}
+                    {x.countries.length > 0 && <span className="ereq__for">For {x.countries.join(', ')}</span>}
+                  </span>
+                  <span role="cell">{x.board}</span>
+                  <span role="cell">
+                    <span className="ereq__scale">{x.scale}</span>
+                  </span>
+                  <span role="cell">
+                    {x.notes ? (
+                      <button type="button" className="ereq__min is-btn" aria-expanded={on} aria-controls={`ereq-n-${x.key}`} onClick={() => setOpen((o) => (on ? o.filter((y) => y !== x.key) : [...o, x.key]))}>
+                        <span className="num">{x.min}</span> · See notes
+                        <Icon name="chevronDown" size={14} className={on ? 'is-up' : ''} />
+                      </button>
+                    ) : (
+                      <span className="ereq__min num">{x.min}</span>
+                    )}
+                  </span>
+                </div>
+                {on && x.notes && (
+                  <div className="ereq__notes" role="row" id={`ereq-n-${x.key}`}>
+                    <span role="cell">{x.notes}</span>
+                  </div>
+                )}
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+    </Box>
+  );
+}
+
+/** The English requirement for students from one country: a card per test. */
+function English({ c, country }: { c: Course; country: string }) {
+  const cards = englishFor(c, country);
+  return (
+    <Box id="ereq-english" icon="chat" title="English requirements">
+      {cards.length ? (
+        <ul className="eng">
+          {cards.map((x) => (
+            <li key={x.key} className="eng__item">
+              <h4 className="eng__test">{x.test}</h4>
+              <div className="eng__card">
+                <p className="eng__k">Overall</p>
+                <p className="eng__need num">{x.overall}</p>
+                {x.least && <p className="eng__sub">{x.least}</p>}
+                <p className="eng__chips">
+                  <span className="eng__chip">{x.countries.length ? x.countries.join(', ') : 'All countries'}</span>
+                </p>
+                {x.notes && <p className="eng__notes">{x.notes}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="cnote">No English rule yet: GSP checks with the university.</p>
+      )}
+      {c.englishFlex && <p className="cnote">The English test can wait: a conditional offer is possible.</p>}
+    </Box>
   );
 }
 
@@ -84,59 +149,5 @@ function DocList({ docs }: { docs: Course['docs'] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/**
- * One country's card: its flag and name with the main figures in one line, then what its students need as tiles, a
- * note where the country has one, how the English test can wait, and the documents to collect. With `onToggle` its
- * header opens and closes it (All countries); without, it's always open.
- */
-function CountryCard({ c, country, open, onToggle }: { c: Course; country: string; open: boolean; onToggle?: () => void }) {
-  const r = entryFor(c, country);
-  const req = r.docs.filter(([, need]) => need === 'Required').length;
-  const id = `ec-${country.replace(/\W+/g, '-').toLowerCase()}`;
-  const head = (
-    <>
-      <span className="ecard__flag" aria-hidden="true">
-        {flagOf(country)}
-      </span>
-      <span className="ecard__t">
-        <span className="ecard__name">Students from {country}</span>
-        <span className="ecard__sum">{r.reqs.filter(([k]) => !['Grade 10', 'Backlogs', 'Work experience'].includes(k)).map(([k, v]) => `${k} ${v}`).join(' · ')}</span>
-      </span>
-    </>
-  );
-  return (
-    <section className={`ecard ${open ? 'is-open' : ''}`} aria-labelledby={`${id}-h`}>
-      {onToggle ? (
-        <h3 className="ecard__h" id={`${id}-h`}>
-          <button type="button" className="ecard__head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
-            {head}
-            <Icon name="chevronDown" size={20} className="ecard__chev" />
-          </button>
-        </h3>
-      ) : (
-        <h3 className="ecard__h ecard__head is-static" id={`${id}-h`}>
-          {head}
-        </h3>
-      )}
-      {open && (
-        <div className="ecard__body" id={id}>
-          <p className="ecard__k">What they need</p>
-          <dl className="cm-tiles ecard__reqs">
-            {r.reqs.map(([k, v, sub]) => (
-              <Tile key={k} k={k} v={v} sub={sub} />
-            ))}
-          </dl>
-          {r.note && <p className="cnote">{r.note}</p>}
-          {c.englishFlex && <p className="cnote">The English test can wait: a conditional offer is possible{r.waiver ? `, or ${r.waiver}` : ''}.</p>}
-          <p className="ecard__k">
-            Documents to collect <span className="ecard__kn">· {req} required</span>
-          </p>
-          <DocList docs={r.docs} />
-        </div>
-      )}
-    </section>
   );
 }

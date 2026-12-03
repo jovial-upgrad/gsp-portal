@@ -874,6 +874,10 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 - `DocView`: Preview and Download icon buttons (32 px) and the **preview** pop-up (`PreviewSheet`, `.dprev`; Demo 1): 960 wide, expandable to the window, a toolbar above the page with **Zoom out**, the zoom in %, **Zoom in** (50–300%, steps of 25), **Rotate** (90° steps) and **Reset**; the page sits in a 62vh viewer that scrolls when zoomed; an optional `note` line above (a rejected file's state); Close and Download at the bottom right. Every role uses it for documents.
 - `DocHistory` (`dochistory.css`, `.dhist`; Demo 1): a document's earlier files, folded under it as **History (n)**: each file (opens it), its state tag (`.dhist__st`, tone from `src/data/rpDocs.ts`), who uploaded it and when, who decided and the reason. View only: nothing in it can be changed.
 - `AdminsDialog` (`admins.css`; Demo 1): Change admins. The team as checkboxes (email and role under each name), "Keep at least one RP Admin." when none is ticked, and a "New role for …" dropdown for anyone losing the role. Used by RP Admin's Profile and RP Ops' record.
+- **Course tags** (3 Dec, Find courses' cards): two `.tag`s, then `+n` (`.tagmore__btn`, semi-bold) that shows the rest in a small white pop-over above it (`.tagmore__pop`) on hover, focus-and-Enter or a click. The tags are the course record's, in Admin's order; a deactivated tag isn't shown.
+- **A block form** (3 Dec, Territory, `.iblockform`): three columns (country, state, city; program levels, study areas; from, to), then the add button, then each block as a bordered row (`.iblocks`) with its place in medium weight and when in a grey caption, × to remove. Read-only, the same rows without borders (`.iblocks--read`). One column under 900 px.
+- **Overview cards** (3 Dec, GSP · Institution's Home, `.iover__stat`): a card each, icon and label with a chevron, the number at 2 rem semi-bold, then the breakdown as caption words (amber for what needs doing, red for what ended); the whole card is the button.
+- **Requirements** (3 Dec, the course dialog's Eligibility and documents): `.ereq__tab`, a table whose rows are subgrids (Qualification, Board, Grading scale as a green pill, Minimum as a blue pill that opens the row's notes); on phones each row stacks. `.eng`, English cards two to a row (one on phones): the test, Overall, the least in each part, who it's for. Both read the course record (`src/data/requirements.ts`).
 - `CodeInput`: the email code at registration.
 - `PasswordInput`: shows and hides the password, and warns about Caps Lock.
 - `RangeSlider`.
@@ -1099,7 +1103,7 @@ Twelve roles share the same tokens, frame and components, plus a reference copy 
 | Sign in, Become a partner, Check your email | `AuthScene`: photo and glass panel; forgotten password; email code (`CodeInput`) |
 | Home while registering | Setup steps (`.sstep` / `.scard`), verification track (`.vtrack`), document list (`.ldoc`), partner agreement (`.agr`), the GSP contact |
 | Home once verified | Summary: 4 KPI tiles (`.hkpi`), to-do rows, stage bar |
-| Find courses | One forgiving search (`.fsearch`); sticky filters (a bottom sheet at 1,100 px or less); course cards; compare; shortlist; Student view hides earnings; course dialog (`modal`, `expandable`) with tabs Overview, Costs, Eligibility and documents, University |
+| Find courses | One forgiving search (`.fsearch`); sticky filters (a bottom sheet at 1,100 px or less; 3 Dec: the ticks are the course tags the results carry, from Admin's Course tags, each with its count, then Shortlisted only); course cards (3 Dec: up to two `.tag`s, then a `+n` tag button that opens the rest in `.tagmore__pop`; the tuition says "Fee for students from India" under it when the student's region has its own fee); the count reads "N courses from M universities"; compare; shortlist; Student view hides earnings; course dialog (`modal`, `expandable`) with tabs **Eligibility and documents** (first), Costs (Scholarships first), University; no Overview tab (3 Dec) |
 | Applications | Page head; 4 owner tiles; toolbar; application table (`.astat`) |
 | Application | Header (`.ahead`) with stages and next step; tabs Chat, Documents, Logs; side column; GSP Assist |
 | New application | Centred, expandable pop-up with an eligibility check |
@@ -1148,9 +1152,10 @@ The agency's own people (Nesil, 6 Nov, from the access sheet; the two columns ar
 | Students, Applications | List page with Pager (20 a page) |
 | Recruitment partners | RP Ops' page since 6 Nov, view only: Overview (with Branches and Team), Documents (with agreements), Logs |
 | Master Partners | RP Ops' page, view only: Overview, RPs, Logs |
-| Institution partners | List; record tabs Overview, Universities, Documents, Commission, Contacts |
-| Universities | List + CSV import; record tabs Overview, Campuses, Images, Courses, Scholarships, Territory, Submission, Logs |
-| Courses | List; record tabs Basics, Intakes, Fees, Academic, English, Logs, each read-only until Edit |
+| Home | (3 Dec) **Overview cards** first (`.iover`): Institution partners, Universities, Courses, Open applications, each with its breakdown, opening its page; then **Tasks**, the queue |
+| Institution partners | List; record tabs Overview, Universities, Documents, Commission, Contacts, **Logs** (3 Dec). A New agreement or Renewal can be **Perpetual** (a tick under Ends that turns Ends off); its Ends reads "No end date (perpetual)" |
+| Universities | List + CSV import; record tabs Overview, Campuses, Images, Courses, Scholarships, Territory, Submission, Logs. Territory's blocks use the block form (`.iblockform`, `.iblocks`; 3 Dec). A scholarship's absolute amount is in the university's currency, shown as the unit (no currency field) |
+| Courses | List; record tabs Basics, Intakes, Fees, Academic, English, Logs, each read-only until Edit. Fees (3 Dec): the all-countries fees, then **Fees by region**, a table (countries, full course fee, first-year fee, application fee optional); Basics' tags are Admin's Course tags |
 | Announcements | List; form with preview (`.ianbody`, `1fr 320px`), System info and Logs folds |
 
 ### 8.4 GSP · Admin

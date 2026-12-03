@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { EditOnly } from '../../../proto/viewOnly';
 import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/Icon';
-import { SelectInput } from '../../../components/forms';
+import { Field, SelectInput, TextInput } from '../../../components/forms';
+import { citiesFor } from '../../../data/cities';
+import { useCfg } from '../../../admin/data/cfg';
 import { COUNTRIES, TOP_MARKETS, countryByName } from '../../../data/partners';
-import { canApplyFrom, type Territory as T, type UniRec } from '../../data/catalogue';
+import { blockPlace, blockText, blockWhen, canApplyFrom, sameBlock, type Block, type Territory as T, type UniRec } from '../../data/catalogue';
 import { type RecruitmentPartner } from '../../data/records';
 import { Facts, Section, downloadCsv, useAsk } from '../parts';
 import { CountryPicker } from '../CountryPicker';
@@ -27,14 +29,23 @@ const EVERY = [...TOP_MARKETS, ...COUNTRIES.map((c) => c.name).filter((n) => !TO
  * 29 Oct (8th round): no "In short" summary. 3 Nov: it shows what's saved, read-only, with Edit territory; only then
  * can it be changed, and Save or Cancel closes it. 4 Nov: priority countries are picked from every country that can
  * apply (any country, for Any country), the recruitment partners it's hidden from from a list of several, and
- * taking out something saved asks first; no lines under the titles.
+ * taking out something saved asks first; no lines under the titles. 3 Dec (Jovial, from Nesil's 23 Nov): a block is a
+ * state, or a city in it, optionally only for some program levels and study areas (Admin's lists), and from and to
+ * some dates; Course search and Add an application read each block (`blockedFor`).
  */
 export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPartner[]; upd: UniUpd; say: (m: string) => void }) {
   const [t, setT] = useState<T>(u.territory);
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [bc, setBc] = useState('');
-  const [bs, setBs] = useState('');
+  // the block being put together: country, state, a city (optional), levels, areas and dates (optional)
+  const NO_BLOCK: Block = { country: '', state: '', city: '', levels: [], areas: [], from: '', to: '' };
+  const [nb, setNb] = useState<Block>(NO_BLOCK);
+  const bc = nb.country;
+  const bs = nb.state;
+  const setB = (f: Partial<Block>) => setNb((x) => ({ ...x, ...f }));
+  const [cfg] = useCfg();
+  const levels = cfg.levels.filter((l) => l.on).map((l) => l.name);
+  const areas = cfg.areas.filter((a) => a.on).map((a) => a.name);
   const { ask, dialog } = useAsk();
   const changed = JSON.stringify(t) !== JSON.stringify(u.territory);
   const rpName = (id: string) => rps.find((r) => r.id === id)?.name ?? id;
@@ -47,10 +58,12 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
   const blockable = pool.filter((c) => (countryByName(c)?.states.length ?? 0) > 0);
   const set = (f: Partial<T>) => setT((x) => ({ ...x, ...f }));
   const states = bc ? countryByName(bc)?.states ?? [] : [];
+  const cities = bc && bs ? citiesFor(bc, bs).map((c) => c.city) : [];
+  const clean = (b: Block): Block => ({ country: b.country, state: b.state, ...(b.city ? { city: b.city } : {}), ...(b.levels?.length ? { levels: b.levels } : {}), ...(b.areas?.length ? { areas: b.areas } : {}), ...(b.from ? { from: b.from } : {}), ...(b.to ? { to: b.to } : {}) });
+  const datesBad = !!nb.from && !!nb.to && nb.to < nb.from;
   const cancel = () => {
     setT(u.territory);
-    setBc('');
-    setBs('');
+    setNb(NO_BLOCK);
     setEditing(false);
   };
   const saved = u.territory;
@@ -81,7 +94,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
                   ['Rule', 'Value'],
                   ['Who can apply', saved.mode === 'all' ? 'Any country' : `${saved.mode === 'only' ? 'Only' : 'All but'}: ${saved.countries.join('; ')}`],
                   ['Priority countries', saved.priority.join('; ')],
-                  ...saved.blocked.map((b) => ['Blocked', `${b.state}, ${b.country}`]),
+                  ...saved.blocked.map((b) => ['Blocked', blockText(b)]),
                   ...saved.hiddenFrom.map((id) => ['Hidden from', rpName(id)]),
                 ])
               }
@@ -97,7 +110,21 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
           items={[
             ['Countries', saved.mode === 'all' ? 'All countries' : saved.mode === 'only' ? `Only ${listOr(saved.countries, 'none picked')}` : `All but ${listOr(saved.countries, 'none left out')}`],
             ['Priority countries', listOr(saved.priority, 'None')],
-            ['Blocked country and state pairs', listOr(saved.blocked.map((b) => `${b.state}, ${b.country}`), 'None')],
+            [
+              'Blocked states or cities',
+              saved.blocked.length ? (
+                <ul key="b" className="iblocks iblocks--read">
+                  {saved.blocked.map((b) => (
+                    <li key={blockText(b)}>
+                      <span className="iblocks__place">{blockPlace(b)}</span>
+                      {blockWhen(b) && <span className="iblocks__when">{blockWhen(b)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                'None'
+              ),
+            ],
             ['RPs it’s hidden from', listOr(saved.hiddenFrom.map(rpName), 'Nobody')],
           ]}
         />
@@ -187,57 +214,88 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
 
         <li className="isteps__item">
           <h3 className="isteps__k">Blocked states or cities</h3>
-          <div className="ipicker__row">
-            <SelectInput id="iut-bc" aria-label="Country" value={bc} placeholder="Country" allowEmpty onChange={(e) => (setBc(e.target.value), setBs(''))}>
-              {blockable.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </SelectInput>
-            <SelectInput id="iut-bs" aria-label="State" value={bs} placeholder={bc ? 'Pick a state' : 'Pick the country first'} allowEmpty disabled={!bc} onChange={(e) => setBs(e.target.value)}>
-              {states.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </SelectInput>
-            <EditOnly>
+          <div className="iblockform">
+            <Field id="iut-bc" label="Country">
+              <SelectInput id="iut-bc" value={bc} placeholder="Pick a country" allowEmpty onChange={(e) => setB({ country: e.target.value, state: '', city: '' })}>
+                {blockable.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field id="iut-bs" label="State">
+              <SelectInput id="iut-bs" value={bs} placeholder={bc ? 'Pick a state' : 'Pick the country first'} allowEmpty disabled={!bc} onChange={(e) => setB({ state: e.target.value, city: '' })}>
+                {states.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field id="iut-bcity" label="City" optional>
+              <SelectInput id="iut-bcity" value={nb.city ?? ''} placeholder={!bs ? 'Pick the state first' : cities.length ? 'The whole state' : 'No cities listed: the whole state'} allowEmpty disabled={!bs || !cities.length} onChange={(e) => setB({ city: e.target.value })}>
+                {cities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field id="iut-blv" label="Program levels" optional>
+              <MultiPick id="iut-blv" label="Program levels" value={nb.levels ?? []} options={levels} onChange={(l) => setB({ levels: l })} empty="Every program level" />
+            </Field>
+            <Field id="iut-bar" label="Study areas" optional>
+              <MultiPick id="iut-bar" label="Study areas" value={nb.areas ?? []} options={areas} onChange={(a) => setB({ areas: a })} empty="Every study area" search />
+            </Field>
+            <div className="iblockform__dates">
+              <Field id="iut-bfrom" label="From" optional>
+                <TextInput id="iut-bfrom" type="date" value={nb.from ?? ''} onChange={(e) => setB({ from: e.target.value })} />
+              </Field>
+              <Field id="iut-bto" label="To" optional error={datesBad ? 'It has to end after it starts.' : null}>
+                <TextInput id="iut-bto" type="date" value={nb.to ?? ''} invalid={datesBad} onChange={(e) => setB({ to: e.target.value })} />
+              </Field>
+            </div>
+          </div>
+          <EditOnly>
+            <div className="iblockform__acts">
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={!bc || !bs || t.blocked.some((b) => b.country === bc && b.state === bs)}
+                iconLeft={<Icon name="plus" size={16} />}
+                disabled={!bc || !bs || datesBad || t.blocked.some((b) => sameBlock(b, clean(nb)))}
                 onClick={() => {
-                  set({ blocked: [...t.blocked, { country: bc, state: bs }] });
-                  setBs('');
+                  set({ blocked: [...t.blocked, clean(nb)] });
+                  setNb({ ...NO_BLOCK, country: bc });
                 }}
               >
                 Block
               </Button>
-            </EditOnly>
-          </div>
+            </div>
+          </EditOnly>
           {t.blocked.length > 0 && (
-            <div className="itags">
+            <ul className="iblocks">
               {t.blocked.map((b) => (
-                <span key={`${b.country}-${b.state}`} className="itag itag--x">
-                  {b.state}, {b.country}
+                <li key={blockText(b)}>
+                  <span className="iblocks__t">
+                    <span className="iblocks__place">{blockPlace(b)}</span>
+                    <span className="iblocks__when">{blockWhen(b) || 'Every program level and study area, always'}</span>
+                  </span>
                   <EditOnly>
                     <button
                       type="button"
-                      aria-label={`Unblock ${b.state}, ${b.country}`}
+                      className="icon-btn"
+                      aria-label={`Unblock ${blockText(b)}`}
                       onClick={() =>
-                        drop(saved.blocked.some((x) => x.country === b.country && x.state === b.state), `Students from ${b.state} can apply again.`, `Unblock ${b.state}, ${b.country}?`, () =>
-                          setT((x) => ({ ...x, blocked: x.blocked.filter((y) => !(y.country === b.country && y.state === b.state)) })),
-                        'Unblock',
-                        )
+                        drop(saved.blocked.some((x) => sameBlock(x, b)), `Students from ${b.city ?? b.state} can apply again.`, `Unblock ${blockPlace(b)}?`, () => setT((x) => ({ ...x, blocked: x.blocked.filter((y) => !sameBlock(y, b)) })), 'Unblock')
                       }
                     >
-                      <Icon name="close" size={14} />
+                      <Icon name="close" size={16} />
                     </button>
                   </EditOnly>
-                </span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </li>
 
@@ -314,7 +372,7 @@ function territoryChanges(a: T, b: T, rpName: (id: string) => string) {
     if (off.length) out.push(`${k}: removed ${off.join(', ')}`);
   };
   diff('Priority countries', a.priority, b.priority);
-  diff('Blocked', a.blocked.map((x) => `${x.state}, ${x.country}`), b.blocked.map((x) => `${x.state}, ${x.country}`));
+  diff('Blocked', a.blocked.map(blockText), b.blocked.map(blockText));
   diff('Hidden from', a.hiddenFrom.map(rpName), b.hiddenFrom.map(rpName));
   return out.join('; ') || 'Saved with no changes';
 }

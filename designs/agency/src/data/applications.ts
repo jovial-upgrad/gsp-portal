@@ -11,7 +11,7 @@
  * checking a document before GSP sees it, checking eligibility, forecasting dates and drafting messages.
  * They answer only from the application's own data, and they never change it.
  */
-import { COURSES, blockedFor, daysTo, earnOf, earnText, intakeState, money, type Course, type Destination } from './courses';
+import { COURSES, blockOf, blockPlace, blockWhen, blockedFor, daysTo, earnOf, earnText, intakeState, money, pricedFor, type Course, type Destination } from './courses';
 import { eduDocKey, fullName, pctOf, type DocStatus, type Level as EduLevel, type Owner, type Student, type StudentApp } from './students';
 import { shortDate } from './dates';
 import { STAGES } from './stages';
@@ -758,7 +758,11 @@ export function checkFit(s: Student, c: Course, intake: string): { verdict: Verd
   const uni = c.uni.name;
   const so = (ok: boolean) => `so ${s.first} ${ok ? 'is eligible' : 'isn’t eligible'}`;
   // where the student lives: the country says it (a state only where a university turns that state down)
-  if (blockedFor(c.uni, s.country, s.state))
+  // 3 Dec (from Nesil's 23 Nov): a block can be a city, and only for some levels, areas or dates
+  const fine = blockOf(c.uni, s.country, s.state, { city: s.city, level: c.level, area: c.area });
+  if (fine)
+    reasons.push({ ok: 'no', title: 'Where they live', text: `${uni} doesn’t take students from ${blockPlace(fine)}${blockWhen(fine) ? ` (${blockWhen(fine)})` : ''} through GSP.` });
+  else if (blockedFor(c.uni, s.country, s.state))
     reasons.push({ ok: 'no', title: 'Where they live', text: `${uni} doesn’t take students from ${s.state ? `${s.state}, ` : ''}${s.country} through GSP.` });
   else reasons.push({ ok: 'yes', title: 'Where they live', text: `${uni} takes students from ${s.country}.` });
   // academics: what the university asks for against what the student has, or the profile to complete first
@@ -901,8 +905,9 @@ export function intakeStart(intake: string) {
 
 
 /** What the agency earns on the application, once the student enrols and the census date passes. */
-export const earnFor = (a: Application) => {
-  const c = courseOf(a);
+export const earnFor = (a: Application, country?: string) => {
+  // 3 Dec: at the fees of the student's region, where the course has them
+  const c = pricedFor(courseOf(a), country);
   return { amount: earnOf(c) ?? 0, currency: c.currency, text: earnText(c) ?? '—' };
 };
 

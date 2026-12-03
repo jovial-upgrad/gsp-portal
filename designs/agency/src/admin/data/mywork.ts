@@ -274,7 +274,8 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
         .filter((p) => !isClosed(p.status))
         .flatMap((p): Hit[] => {
           const a = agreementOf(p);
-          if (!a) return [];
+          // 3 Dec: a perpetual agreement never ends, so it's never renewed
+          if (!a || a.perpetual) return [];
           const since = at(a.end) - (rule.param?.n ?? 0) * 24 * HOUR;
           return since <= now ? [{ key: p.id, since, region: 'Global', ref: p.name, about: p.name, owner: p.rm, vars: { partner: p.name } }] : [];
         });
@@ -345,7 +346,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
         .filter((p) => !isClosed(p.status) && rec.unis.some((u) => u.ip === p.id && withTerms.has(u.id)))
         .flatMap((p): Hit[] => {
           const a = agreementOf(p);
-          if (!a) return [];
+          if (!a || a.perpetual) return [];
           const since = Math.max(at(a.end) - (rule.param?.n ?? 0) * 24 * HOUR, liveOf(rec));
           return since <= now ? [{ key: p.id, since, region: 'Global', ref: p.name, about: p.name, keep: `ip:${p.id}`, vars: { IP: p.name, date: new Date(`${a.end}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } }] : [];
         });

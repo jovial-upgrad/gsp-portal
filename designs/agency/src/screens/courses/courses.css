@@ -1216,3 +1216,46 @@ button.ecard__head:focus-visible { outline: 2px solid var(--focus); outline-offs
 .fseg__dd { position: static; display: flex; width: 100%; min-width: 0; }
 .fseg__select { display: flex; align-items: center; text-align: left; overflow: hidden; white-space: nowrap; }
 .fseg__select:disabled { cursor: not-allowed; }
+/* 3 Dec (from Nesil's 20 Nov): a course's tags beyond two sit behind +n, shown on hover, focus or a click */
+.tagmore { position: relative; display: inline-flex; }
+.tagmore__btn { font: inherit; font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text); cursor: pointer; }
+.tagmore__btn:hover, .tagmore__btn[aria-expanded='true'] { border-color: var(--line-strong); background: var(--surface); }
+.tagmore__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tagmore__pop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-6); width: max-content; max-width: 260px; padding: var(--sp-10); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-md, 0 8px 24px rgba(9, 30, 66, 0.14)); }
+.fpanel__n { color: var(--text-3); }
+/* Eligibility and documents (3 Dec, from Nesil's 20 Nov): the academic table (rows on a subgrid) and English cards */
+.ereq__tab { display: grid; grid-template-columns: minmax(0, max-content) max-content max-content max-content; justify-content: space-between; column-gap: var(--sp-24); margin: 0 calc(var(--sp-20) * -1); padding: 0 var(--sp-20); }
+.ereq__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 14px var(--sp-20); margin: 0 calc(var(--sp-20) * -1); border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--text-2); }
+.ereq__row--head { border-top: 0; background: var(--surface-2); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.ereq__row > * { min-width: 0; }
+.ereq__strong { display: grid; gap: 2px; font-weight: var(--fw-semi); color: var(--text); }
+.ereq__for { font-size: var(--t-caption); font-weight: var(--fw-book); color: var(--text-3); }
+.ereq__scale { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--sp-10); border: 1px solid var(--ok-line); border-radius: var(--r-pill); background: var(--ok-bg); color: var(--ok); font-size: var(--t-caption); font-weight: var(--fw-medium); white-space: nowrap; }
+.ereq__min { display: inline-flex; align-items: center; gap: var(--sp-4); height: 28px; padding: 0 var(--sp-12); border: 1px solid var(--uni-line); border-radius: var(--r-pill); background: var(--uni-bg); color: var(--uni); font: inherit; font-size: var(--t-label); font-weight: var(--fw-semi); white-space: nowrap; }
+.ereq__min.is-btn { cursor: pointer; }
+.ereq__min.is-btn:hover { border-color: var(--uni); }
+.ereq__min.is-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ereq__min .is-up { transform: rotate(180deg); }
+.ereq__notes { grid-column: 1 / -1; padding: 0 0 14px; color: var(--text-2); font-size: var(--t-label); }
+.eng { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-20) var(--sp-24); margin: 0; padding: 0; list-style: none; }
+.eng__item { display: grid; grid-template-rows: auto 1fr; gap: var(--sp-8); min-width: 0; }
+.eng__test { font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+.eng__card { display: grid; align-content: start; gap: var(--sp-4); padding: var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.eng__k { font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+.eng__need { font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--uni); }
+.eng__sub { font-size: var(--t-label); color: var(--text-2); }
+.eng__chips { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-6); }
+.eng__chip { display: inline-flex; align-items: center; height: 26px; padding: 0 var(--sp-10); border-radius: var(--r-pill); background: var(--surface); font-size: var(--t-caption); color: var(--text-2); }
+.eng__notes { margin-top: var(--sp-6); font-size: var(--t-label); color: var(--text-2); }
+@media (max-width: 720px) {
+  .eng { grid-template-columns: minmax(0, 1fr); }
+  /* phones: each rule is a block, the qualification across the top, its board, scale and minimum under it */
+  .ereq__tab { grid-template-columns: minmax(0, 1fr); }
+  .ereq__row--head { display: none; }
+  .ereq__row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-8) var(--sp-12); }
+  .ereq__row > :first-child { grid-column: 1 / -1; }
+  .ereq__row > :nth-child(2) { grid-column: 1 / -1; }
+  .ereq__min { white-space: normal; height: auto; min-height: 28px; }
+}
+/* 3 Dec: View in Institution is a button that reads as the link beside it */
+button.cs-web { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }

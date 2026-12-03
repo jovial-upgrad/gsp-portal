@@ -4,7 +4,7 @@ import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput } from '../../components/forms';
-import { AREAS, COURSES, DESTINATIONS, FLAG, LEVELS, UNIVERSITIES, daysTo, intakeState, money, type Course } from '../../data/courses';
+import { AREAS, COURSES, DESTINATIONS, FLAG, LEVELS, UNIVERSITIES, feeNote, firstYearOf, pricedFor, daysTo, intakeState, money, type Course } from '../../data/courses';
 import { shortDate } from '../../data/dates';
 import { LEVEL_NAME, eduDocName, fullName, type Member, type Student } from '../../data/students';
 import {
@@ -340,7 +340,8 @@ export function NewApplication({
                       {c.uni.name} · {campusLabel(c.campus)} · <span aria-hidden="true">{FLAG[c.uni.country]}</span> {c.uni.country}
                     </p>
                     <p className="nacourse__meta num">
-                      {money(c.tuition, c.currency)} a year · IELTS {c.ielts[0].toFixed(1)}
+                      {/* 3 Dec: the student's region's fees where the course has them */}
+                      {((p) => `${money(p.tuition, p.currency)} a year · first year ${money(firstYearOf(p), p.currency)}${feeNote(p) ? ` (${feeNote(p).toLowerCase()})` : ''}`)(pricedFor(c, s?.country))} · IELTS {c.ielts[0].toFixed(1)}
                     </p>
                   </div>
                   <Button
