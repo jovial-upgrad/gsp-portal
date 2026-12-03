@@ -108,7 +108,12 @@ export const sampleUsers = (): User[] => [
   u('Jo', 'Admission', 'Admissions Officer', 'Australia Onshore', '+61', '412 300 118'),
   u('Meera Pillai', 'Admission Ops', 'Admission Ops Lead', 'Global', '+91', '98450 30021'),
   u('Freddy Forrest', 'Admission', 'Admissions Officer', 'India', '+91', '98450 11930'),
-  ...team('Admission Ops', 'Global Ops', 'Global', '+91', ['Karan Malhotra', 'Neha Kulkarni', 'Ishita Rao', 'Vikram Shetty']),
+  ...team('Admission Ops', 'Global Ops', 'Global', '+91', ['Karan Malhotra']),
+  // Jovial, 3 Dec: Neha signs in as GSP · Global Ops, so her record says so (she stays in Global Admissions' queue)
+  ...team('GSP · Global Ops', 'Global Ops', 'Global', '+91', ['Neha Kulkarni']),
+  ...team('Admission Ops', 'Global Ops', 'Global', '+91', ['Ishita Rao', 'Vikram Shetty']),
+  // Jovial, 3 Dec: the View Only sign-in has a record of its own, so Admin can give her dashboard access
+  u('Tanvi Kapoor', 'GSP · View Only', 'Leadership (view only)', 'Global', '+91', '98110 52260'),
   u('Saurabh', 'Recruitment', 'Recruitment Head', 'India', '+91', '98110 77201'),
   u('Nadia', 'Recruitment', 'BDM', 'India', '+91', '98950 22018'),
   u('Harsh', 'Recruitment', 'BDM', 'India', '+91', '98110 41870'),
