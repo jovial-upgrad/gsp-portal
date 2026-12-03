@@ -1075,6 +1075,17 @@ A field filled from a document (a passport) looks like any other field: no tint,
 ### 6.18 Applications list columns (3 Dec)
 
 From Nesil's 23 Nov work, in every role's applications list: equal 20 px margins and equal gaps between columns; the course and university are one line each, at most **170 px**, ending in … with the whole in `title`; the status column is **170 to 180 px**, at most two lines, wrapping where the width ends.
+### 6.17 A record's Documents tab (Jovial, 3 Dec)
+
+`RecordDocs` (`src/components/RecordDocs.tsx`, `recorddocs.css`) on a university, an RP and a Master Partner.
+
+- **Section** head: the title, a line under it saying what the tab holds (from `DOCS_NOTE`), **Upload a document** (secondary, upload icon) on the right where the role may change them.
+- **Category filter** (the records' `Filter`, picks several, "All categories") above the table, only when there are documents.
+- **Table** (`.itab`): File Name (a link that opens the preview, file icon, the size under it in `--text-3`), Category, Sub Category (only for a list that has sub-categories), Added By ("Migrated" in italics, `--text-3`, for the old platform's documents), Added On (`dateText`, tabular). Then four icon buttons: Preview (eye), Download, Replace (refresh), Delete (trash, `--bad`); each has its action and the file as its label and title. Newest first, 20 a page, the portal's pager.
+- **Phones** (≤ 640 px): no header row; each document is a card: the file and its size, then Category, Sub Category, Added By, Added On as label (104 px, `--t-caption`, `--text-3`) and value, then the icon buttons.
+- **Upload pop-up**: "* Required"; File (`FileDrop`: PDF, Word, JPG or PNG, up to 20 MB); Category (dropdown); Sub Category (dropdown, only once the category has them; picking another category clears it). Errors under each field. **Replace** asks for the file only and says where it stays.
+- **Delete** asks first (`ConfirmDialog`): "Delete <file>?", what it leaves.
+- **Logs** name the category and sub-category, never the file.
 
 ## 7. Writing
 

@@ -55,7 +55,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   {
     const { p, ctx } = await open('rp-ops');
     await openRp(p, 'Dhaka');
-    await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     const verify = p.locator('.ops-doc').getByRole('button', { name: /^Verify/ }).first();
     const docName = (await verify.innerText()).replace(/^Verify\s*/, '').trim();
     await verify.click(); await wait(p, 400);

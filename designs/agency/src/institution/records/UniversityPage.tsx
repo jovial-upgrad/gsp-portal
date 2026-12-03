@@ -1,7 +1,9 @@
 import { useRecordThreads } from '../../components/Threads';
 import { sampleThreads } from '../../data/threads';
 import { useEffect, useRef, useState } from 'react';
-import { EditOnly, ViewOnlyProvider, useHides, useViewOnly } from '../../proto/viewOnly';
+import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
+import { RecordDocs } from '../../components/RecordDocs';
+import { DOCS_NOTE, UNI_DOC_CATEGORIES, newRecordDoc, recordDocLogLine } from '../../data/recordDocs';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -28,13 +30,13 @@ import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { courseOf } from '../../data/applications';
 
-type Tab = 'overview' | 'campuses' | 'images' | 'courses' | 'scholarships' | 'territory' | 'submission' | 'commission' | 'threads' | 'logs';
-const TABS: Tab[] = ['overview', 'campuses', 'images', 'courses', 'scholarships', 'territory', 'submission', 'commission', 'threads', 'logs'];
+type Tab = 'overview' | 'campuses' | 'images' | 'courses' | 'scholarships' | 'territory' | 'submission' | 'commission' | 'documents' | 'threads' | 'logs';
+const TABS: Tab[] = ['overview', 'campuses', 'images', 'courses', 'scholarships', 'territory', 'submission', 'commission', 'documents', 'threads', 'logs'];
 /** Changes one part of the university; `what` is its line in the Logs tab. */
 export type UniUpd = (fn: (u: UniRec) => UniRec, what?: string) => void;
 const SENT = { 'Own portal': 'applications on its own portal', StudyLink: 'applications through StudyLink', Email: 'applications by email' } as const;
 /** Each part of a university as its Logs tab names it. */
-const PARTS: Record<string, string> = { threads: 'Threads', status: 'Status', partner: 'Institution partner', profile: 'Profile', campuses: 'Campuses', images: 'Images', courses: 'Courses', scholarships: 'Scholarships', territory: 'Territory', forms: 'Forms', submission: 'How applications are sent', logins: 'Portal logins', contacts: 'University contacts' };
+const PARTS: Record<string, string> = { threads: 'Threads', documents: 'Documents', status: 'Status', partner: 'Institution partner', profile: 'Profile', campuses: 'Campuses', images: 'Images', courses: 'Courses', scholarships: 'Scholarships', territory: 'Territory', forms: 'Forms', submission: 'How applications are sent', logins: 'Portal logins', contacts: 'University contacts' };
 /** "Australia · South Australia": the state follows the country (3 Nov). */
 export const whereOf = (u: UniRec) => (u.state ? `${u.country} · ${u.state}` : u.country);
 
@@ -61,6 +63,8 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
   // GSP · Global Ops (6 Nov): Territory to look at
   const territoryView = useHides('uni.territory.view');
   const viewOnly = useViewOnly();
+  // Jovial, 3 Dec: GSP · Institution and Institution Ops change a university's Documents; every other role looks
+  const editDocs = useShows('uni.documents.edit');
   useEffect(() => {
     if (start && TABS.includes(start as Tab)) setTab(start as Tab);
   }, [start]);
@@ -195,6 +199,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
           // 9 Nov (Jovial): the university's commission terms, for the teams that can see the university; 13 Nov: not
           // GSP · Admissions or RP Ops, who see no commission at all
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
+          { key: 'documents', label: 'Documents', n: u.files?.length ?? 0 },
           ...th.tab,
           { key: 'logs', label: 'Logs', n: u.log.length + 1 },
         ]}
@@ -344,6 +349,28 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
         )}
         {tab === 'submission' && !noSubmission && <Submission u={u} p={p} part={part} say={say} me={me} />}
         {tab === 'commission' && !noCommission && <UniCommissionTab uni={u} />}
+        {tab === 'documents' && (
+          <RecordDocs
+            id="iu-docs"
+            note={DOCS_NOTE.university}
+            docs={u.files ?? []}
+            cats={UNI_DOC_CATEGORIES}
+            canEdit={editDocs}
+            onAdd={(v) => {
+              const d = newRecordDoc(v, me);
+              part('documents')((x) => ({ ...x, files: [...(x.files ?? []), d] }), recordDocLogLine(d, 'added'));
+              say(`${v.file.name} uploaded.`);
+            }}
+            onReplace={(d, file) => {
+              part('documents')((x) => ({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }), recordDocLogLine(d, 'replaced'));
+              say(`${d.file.name} replaced.`);
+            }}
+            onDelete={(d) => {
+              part('documents')((x) => ({ ...x, files: (x.files ?? []).filter((y) => y.id !== d.id) }), recordDocLogLine(d, 'deleted'));
+              say(`${d.file.name} deleted.`);
+            }}
+          />
+        )}
         {tab === 'logs' && <Logs id="iu-logs" lines={u.log} created={u.created} added="Added the university" parts={PARTS} />}
         {th.inTab}
       </TabPanel>

@@ -31,7 +31,7 @@ const wait = (p, ms = 600) => p.waitForTimeout(ms);
       if (w < 600) { await p.locator('.tabbar').getByRole('button', { name: /^More/ }).click().catch(() => {}); await wait(p, 400); await shot(p, '04a-rpops-more'); await p.keyboard.press('Escape'); await wait(p, 400); await p.locator('.tabbar .tab').nth(3).click(); await wait(p, 1200); }
       else { await p.locator('.pnav__item', { hasText: /^\s*Recruitment partners\s*$/ }).first().click(); await wait(p, 900); }
       await p.locator('.irow__open, .icard, [class*=card] button', { hasText: 'Colombo' }).first().click(); await wait(p, 800);
-      await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
+      await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
       await p.locator('.ops-doc', { hasText: 'Business registration certificate' }).getByRole('button', { name: /History/ }).click(); await wait(p, 300);
       await shot(p, '04-rpops-docs', true);
       await p.locator('.ops-doc', { hasText: 'Business registration certificate' }).getByRole('button', { name: /^Preview/ }).click(); await wait(p, 600);

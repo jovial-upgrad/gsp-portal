@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { RecordDocs } from '../../components/RecordDocs';
+import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docKind, newRecordDoc, recordDocLogLine, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { RpCommissionTab } from '../../finance/commission/tabs';
 import { Sheet } from '../../components/Sheet';
@@ -222,7 +224,7 @@ export function RecruitmentPartners({
   );
 }
 
-type Tab = 'overview' | 'documents' | 'commission' | 'threads' | 'logs';
+type Tab = 'overview' | 'documents' | 'files' | 'commission' | 'threads' | 'logs';
 type Pop =
   | { kind: 'details' }
   | { kind: 'recruitment' }
@@ -261,7 +263,7 @@ function RpPage({
   open: (t: OpsTarget) => void;
   update: (fn: (r: OpsRp) => OpsRp) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'logs' || start === 'threads' ? start : 'overview');
+  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'files' || start === 'logs' || start === 'threads' ? start : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   const showCommission = useShows('rp.commission');
   // GSP · Global Ops (6 Nov): no Documents (and agreements), no commission details
@@ -271,6 +273,8 @@ function RpPage({
   const docsView = useHides('rp.documents.view');
   const commissionView = useHides('rp.commission.view');
   const viewOnly = useViewOnly();
+  // Jovial, 3 Dec: RP Ops adds, replaces and deletes the Documents tab's files; every other role looks
+  const editFiles = useShows('partner.documents.edit');
   // GSP · Admissions (6 Nov): no Master Partners, so no Master Partner line
   const noMaster = useHides('rp.master');
   const close = () => setPop(null);
@@ -295,6 +299,8 @@ function RpPage({
           ? 'Verifying'
           : was;
   const docLog = (x: OpsRp, doc: string, action: DocAction, by: string, reason?: string): OpsRp => ({ ...x, log: [...x.log, { at: now(), what: docLogLine(doc, action, by, reason), doc, action }] });
+  // Jovial, 3 Dec: a line for the Documents tab names the category and sub-category, never the file
+  const fileLog = (x: OpsRp, d: RecordDoc, action: RecordDocAction): OpsRp => ({ ...x, log: [...x.log, { at: now(), what: recordDocLogLine(d, action, me), doc: docKind(d), action }] });
   const decide = (d: OpsDoc, state: 'Verified' | 'Sent back', reason?: string) => {
     update((x) => {
       const docs = x.docs.map((y) => (y.name === d.name ? { ...y, state, by: me, at: now(), reason } : y));
@@ -365,7 +371,10 @@ function RpPage({
         setTab={setTab}
         tabs={[
           { key: 'overview', label: 'Overview' },
-          ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Documents', n: r.docs.length, badge: r.docs.filter((d) => d.state === 'With BAP').length || undefined }]),
+          // Jovial, 3 Dec: the new platform's onboarding documents and agreements read "Onboarding" (key unchanged), and
+          // "Documents" holds the partner's documents from the old platform and those RP Ops files since
+          ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Onboarding', n: r.docs.length, badge: r.docs.filter((d) => d.state === 'With BAP').length || undefined }]),
+          ...(noDocs ? [] : [{ key: 'files' as Tab, label: 'Documents', n: r.files?.length ?? 0 }]),
           // GSP · Finance (6 Nov): the commission terms, the one tab it changes
           ...(showCommission ? [{ key: 'commission' as Tab, label: 'Commission' }] : []),
           ...th.tab,
@@ -634,6 +643,29 @@ function RpPage({
               </Section>
             </>
           </ViewOnlyProvider>
+        )}
+
+        {tab === 'files' && !noDocs && (
+          <RecordDocs
+            id="orp-files"
+            note={DOCS_NOTE.partner}
+            docs={r.files ?? []}
+            cats={PARTNER_DOC_CATEGORIES}
+            canEdit={editFiles && !docsView}
+            onAdd={(v) => {
+              const d = newRecordDoc(v, me);
+              update((x) => fileLog({ ...x, files: [...(x.files ?? []), d] }, d, 'added'));
+              say(`${v.file.name} uploaded.`);
+            }}
+            onReplace={(d, file) => {
+              update((x) => fileLog({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }, d, 'replaced'));
+              say(`${d.file.name} replaced.`);
+            }}
+            onDelete={(d) => {
+              update((x) => fileLog({ ...x, files: (x.files ?? []).filter((y) => y.id !== d.id) }, d, 'deleted'));
+              say(`${d.file.name} deleted.`);
+            }}
+          />
         )}
 
         {tab === 'commission' && showCommission && (

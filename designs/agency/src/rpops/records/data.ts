@@ -12,6 +12,7 @@ import type { TeamRole } from '../../data/students';
 import { commissionUsers } from '../../data/team';
 import { sampleRps, todayIso, type RecruitmentPartner, type RpDoc } from '../../institution/data/records';
 import type { DocAction, DocVersion } from '../../data/rpDocs';
+import { sampleRpRecordDocs, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
 
 const DAY = 86_400_000;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -32,7 +33,7 @@ export const stampOf = (t: number) => {
  */
 export type OpsDoc = RpDoc & { by?: string; at?: number; reason?: string; upBy?: string; upAt?: number; history?: DocVersion[] };
 /** A log entry; one about a document names its type (`doc`) and what happened (`action`), never the file (Demo 1). */
-export type OpsLog = { at: number; what: string; doc?: string; action?: DocAction };
+export type OpsLog = { at: number; what: string; doc?: string; action?: DocAction | RecordDocAction };
 export type FileMeta = { name: string; size: number };
 export type AgreementStatus = 'draft' | 'sent' | 'signed' | 'sent-back' | 'accepted' | 'replaced';
 export type OpsAgreement = {
@@ -81,6 +82,11 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
   mpSince?: string;
   /** GSP · Finance's commission terms for the partner (6 Nov); until saved, the standard terms. */
   commission?: RpCommission;
+  /**
+   * Its Documents tab (Jovial, 3 Dec): the documents migrated from the old platform and those RP Ops has filed since,
+   * by category and sub-category; apart from the onboarding documents and agreements above.
+   */
+  files?: RecordDoc[];
   /** What RP Ops did, newest last, with the time. */
   log: OpsLog[];
   /** GSP's threads on the partner (R345): notes for the team; until one is added, the seeded ones (data/threads.ts). */
@@ -159,7 +165,7 @@ export function sampleOps(): OpsRp[] {
         invited: invited || undefined,
       })),
     ];
-    return { ...r, docs, recruitment: r.bdm, agreements, branches, team, log: [], ...more };
+    return { ...r, docs, recruitment: r.bdm, agreements, branches, team, files: sampleRpRecordDocs(r), log: [], ...more };
   });
 }
 

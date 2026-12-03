@@ -1,0 +1,27 @@
+/* A record's Documents tab (Jovial, 3 Dec): the category filter, the table, the upload pop-up. */
+.recdocs__filters { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-bottom: var(--sp-16); }
+.recdocs__filters .ifilter { min-width: 220px; }
+.recdocs__file { min-width: 220px; }
+.recdocs__name { display: inline-flex; align-items: flex-start; gap: var(--sp-6, 6px); text-align: left; font-weight: var(--fw-medium); word-break: break-word; }
+.recdocs__name svg { flex: none; margin-top: 2px; }
+.recdocs__on { white-space: nowrap; }
+.recdocs__mig { color: var(--text-3); font-style: italic; }
+.recdocs__acts { display: inline-flex; align-items: center; gap: var(--sp-4, 4px); white-space: nowrap; }
+.recdocs__del { color: var(--bad); }
+.recdocs__keep { margin: 0; color: var(--text-2); }
+.recdocs__nw { white-space: nowrap; }
+
+/* phones: each document a card (its name, then label and value for the rest, then its actions) */
+@media (max-width: 640px) {
+  .irsec .stab-wrap:has(.recdocs) { margin: 0; border-top: 0; overflow: visible; }
+  .irsec table.recdocs, .irsec table.recdocs tbody { display: block; width: 100%; }
+  .irsec table.recdocs thead { display: none; }
+  .irsec table.recdocs tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); padding: var(--sp-14, 14px) 0; border-bottom: 1px solid var(--line); }
+  .irsec table.recdocs td { display: flex; gap: var(--sp-12); min-width: 0; padding: 0; border: 0; white-space: normal; }
+  .irsec table.recdocs td.recdocs__file { flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+  .irsec table.recdocs td[data-label]::before { content: attr(data-label); flex: 0 0 104px; color: var(--text-3); font-size: var(--t-caption); line-height: inherit; }
+  .recdocs__name { max-width: 100%; }
+  .recdocs__name, .recdocs__name span { white-space: normal; }
+  .recdocs__name span { min-width: 0; overflow-wrap: anywhere; }
+  .irsec table.recdocs td.recdocs__actcell { margin-top: var(--sp-4); margin-left: calc(var(--sp-8) * -1); }
+}
