@@ -117,6 +117,46 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   }
   await nav('Universities').click(); await wait(600);
   ok((await p.getByRole('button', { name: 'Update QS ranking' }).count()) === 0, 'Universities: no Update QS ranking');
+  // QA r3b (N9): Finance looks at applications and acts on none: no "Pending on you", on screen or in the file
+  await nav('Applications').click(); await wait(900);
+  const appsTxt = await p.locator('main').innerText();
+  ok(!/Pending on you|pending on you/.test(appsTxt), 'N9 Applications: no “Pending on you” for a view-only role');
+  ok(/With GSP/.test(appsTxt), 'N9 Applications: GSP’s turn reads “With GSP”');
+  await p.getByRole('button', { name: 'Download', exact: true }).click(); await wait(700);
+  const xs = p.locator('.xsheet');
+  ok(!/Pending on you/.test(await xs.innerText()), 'N9 Download: the preview says who has it in neutral words');
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), xs.getByRole('button', { name: 'Download CSV' }).click()]);
+  const csv = require('fs').readFileSync(await dl.path(), 'utf8');
+  ok(!/Pending on you/.test(csv) && /With GSP|With RP|With university/.test(csv), 'N9 Download CSV: no viewer-relative words in the file');
+  await wait(900);
+  await p.getByText(/^GSP-\d+$/).first().click().catch(() => {}); await wait(1200);
+  ok(!/Pending on you/.test(await p.locator('main').innerText()), 'N9 an application: no “Pending on you” either');
+  // S23: the address follows the page; back and forward move between pages and Setup's tabs; a link opens its page
+  const hash = () => p.evaluate(() => location.hash);
+  await nav('My work').click(); await wait(500);
+  ok((await hash()) === '#home/mywork', `S23 My work is #home/mywork (${await hash()})`);
+  await nav('Commission lines').click(); await wait(500);
+  ok((await hash()) === '#home/commission-lines', `S23 Commission lines is #home/commission-lines (${await hash()})`);
+  await nav('Setup').click(); await wait(800);
+  await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(600);
+  ok((await hash()) === '#home/setup/notices', `S23 Setup › Notices is #home/setup/notices (${await hash()})`);
+  await p.goBack(); await wait(1000);
+  ok(/^#home\/setup\/rps$/.test(await hash()) && (await p.locator('main [role=tab][aria-selected=true]').first().innerText()).startsWith('RP records'), 'S23 Back: Setup’s previous tab');
+  await p.goBack(); await wait(1200);
+  ok((await hash()) === '#home/commission-lines' && /Commission lines/.test(await p.locator('h1').first().innerText()), 'S23 Back: the page before');
+  await p.goForward(); await wait(1200);
+  ok(/^#home\/setup/.test(await hash()) && /Setup/.test(await p.locator('h1').first().innerText()), 'S23 Forward: Setup again');
+  await p.goto(URL + '#home/setup/notices'); await wait(1500);
+  ok(/Setup/.test(await p.locator('h1').first().innerText()) && (await p.locator('main [role=tab][aria-selected=true]').first().innerText()).startsWith('Notices'), 'S23 a link to #home/setup/notices opens Setup on Notices');
+  await p.goto(URL + '#line/T00492176'); await p.waitForSelector('.lw', { timeout: 120000 }); await wait(800);
+  ok((await hash()) === '#line/T00492176', 'S23 a line link still opens its window');
+  await p.keyboard.press('Escape'); await wait(900);
+  // a line link opens its window over the page on screen (polish-lines); closing it goes back to that page's address
+  ok((await hash()) === '#home/setup/notices', `S23 closing the line window goes back to the page’s address (${await hash()})`);
+  // a role switch opens the new role on its Home, and the address with it
+  await p.locator('.proto__rolebtn').click(); await wait(500);
+  await p.locator('.proto__role', { hasText: 'GSP · Admin' }).first().click(); await wait(3000);
+  ok((await hash()) === '#home', `S23 a role switch lands on Home (${await hash()})`);
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(`${pass} passed, ${fails.length} failed`);

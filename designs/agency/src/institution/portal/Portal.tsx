@@ -51,6 +51,10 @@ import '../../screens/signup/signup.css';
 import '../../screens/portal/portal.css';
 import '../institution.css';
 import { usePublishApps } from '../../components/AppCounts';
+import { usePageLink } from '../../proto/pageLink';
+
+/** S23: every page this portal has, for its address (the menu's, and the account page). */
+const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -188,6 +192,8 @@ export function Portal({
     setNavKey((n) => n + 1);
     scrollTop();
   };
+  // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
+  usePageLink(section, PAGES, (p) => go(p as Section));
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });

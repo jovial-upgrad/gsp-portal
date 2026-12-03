@@ -88,16 +88,19 @@ export function notesFromChange(role: 'rp' | 'gsp', before: Application | undefi
   const theirs: string[] = role === 'rp' ? ['gsp', 'uni'] : ['you'];
   const about = `${c.student} · ${c.uni}`;
   const to = { app: after.id };
-  // Q10 (Jovial, 2 Dec): a deferral's copy is news of the deferral, not a new application
-  if (!before && after.deferredFrom)
-    return [{ id: `live-${after.id}-new`, kind: 'system', title: `Deferred to the ${after.intake} intake`, text: `${about}: ${after.deferredFrom} continues as ${after.id}.`, at: after.created, to }];
+  // Q10 (Jovial, 2 Dec): a deferral's copy is news of the deferral, not a new application.
+  // QA r3b (N7): one deferral is one notification. The copy arriving and the original closing both say it, with the
+  // same id, so whichever comes first is kept and the other is dropped as a repeat; it opens the copy.
+  const deferNote = (from: string, copy: string, intake: string, at: number): Note => ({ id: `live-defer-${copy}`, kind: 'system', title: `Deferred to the ${intake} intake`, text: `${about}: ${from} continues as ${copy}.`, at, to: { app: copy } });
+  if (!before && after.deferredFrom) return [deferNote(after.deferredFrom, after.id, after.intake, after.created)];
   if (!before)
     return [{ id: `live-${after.id}-new`, kind: 'system', title: role === 'rp' ? 'GSP started an application' : `New application from ${c.agency}`, text: about, at: after.created, to }];
   const had = new Set(before.chat.map((m) => m.id));
   const msgs = after.chat.filter((m) => !had.has(m.id) && theirs.includes(m.from));
   const seen = new Set(before.history.map((e) => `${e.who}|${e.text}`));
   const said = new Set(msgs.map((m) => m.at));
-  const acts = after.history.filter((e) => theirs.includes(e.who) && !seen.has(`${e.who}|${e.text}`) && !said.has(e.at));
+  const deferred = after.deferredTo && !before.deferredTo && after.end ? after.end : null;
+  const acts = after.history.filter((e) => theirs.includes(e.who) && !seen.has(`${e.who}|${e.text}`) && !said.has(e.at) && !(deferred && e.at === deferred.at));
   const clip = (s: string) => (s.length > 110 ? `${s.slice(0, 107).trimEnd()}…` : s);
   const actor = (by: string | undefined, who: string) => by ?? (who === 'uni' ? c.uni : who === 'gsp' ? 'GSP' : c.agency);
   const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
@@ -109,6 +112,7 @@ export function notesFromChange(role: 'rp' | 'gsp', before: Application | undefi
           : { id: `live-${after.id}-${m.id}`, kind: 'chat', title: `${m.name} sent a message`, text: `${about}: “${clip(m.text)}”`, at: m.at + i, to },
     ),
     ...acts.map((e, i): Note => ({ id: `live-${after.id}-${e.at}-${i}`, kind: 'system', title: `${actor(e.by, e.who)} ${lower(e.text)}`, text: about, at: e.at + i, to })),
+    ...(deferred && theirs.includes('gsp') ? [deferNote(after.id, after.deferredTo!, deferred.intake ?? after.intake, deferred.at)] : []),
   ];
 }
 

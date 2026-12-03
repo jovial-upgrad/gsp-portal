@@ -15,6 +15,8 @@ async function open(b, width) {
   return { ctx, p, errs };
 }
 const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.ced__map')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
+// QA r3b (N5): Esc on a sheet with changes asks "Discard your changes?"; these closes mean to discard
+const esc = async (p, ms = 400) => { await p.keyboard.press('Escape'); await wait(ms); const d = p.locator('[role=alertdialog]', { hasText: 'Discard your changes?' }); if (await d.count()) { await d.getByRole('button', { name: 'Discard', exact: true }).click(); await wait(500); } };
 const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr', { hasText: name }).first(); await row.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: item }).first().click(); await wait(900); };
 (async () => {
   const b = await chromium.launch();
@@ -52,7 +54,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     // an empty exception is an error: the map and the footer say where
     await p.locator('.sheet__foot').getByRole('button', { name: 'Save version' }).click(); await wait(500);
     ok((await p.locator('.ced__link--error').count()) > 0 && (await p.locator('.ced__errs').count()) === 1, `${width}px: errors show on the map and in the footer`);
-    await p.keyboard.press('Escape'); await wait(400);
+    await esc(p, 400);
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -76,13 +78,13 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok((await p.locator('.cver__item').first().innerText()).includes('In force') && /4,321/.test(await p.locator('.cver__diff').first().innerText()), 'Versions: the version in force, with what changed');
     await p.locator('.cver__item').nth(1).getByRole('button', { name: 'Restore' }).click(); await wait(900);
     ok(/Restoring version/.test(await p.locator('.sheet').last().innerText()), 'Restore: opens the editor with the earlier terms, to save as a new version');
-    await p.keyboard.press('Escape'); await wait(400);
+    await esc(p, 400);
     // IP terms: an edit is a version too
     await p.locator('main [role=tab]', { hasText: /^Institution partners/ }).first().click(); await wait(500);
     const g = (await p.locator('main tbody tr').first().locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, g, /^Edit/);
     ok((await p.locator('#cgr-from').count()) === 1 && (await p.locator('.ced__ver').count()) === 1, 'IP terms: an edit makes a new version from a date');
-    await p.keyboard.press('Escape'); await wait(400);
+    await esc(p, 400);
     ok(!errs.length, `versions: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -114,7 +116,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await rowMenu(p, uni, /^Edit/);
     ok((await p.inputValue('#cut-from')) === today && /Saving replaces version/.test(await p.locator('.ced__ver').innerText()), 'B2: editing again the same day replaces the version, and the lead says so');
     ok(/Replaces version/.test(await p.locator('#cut-from-hint').innerText().catch(() => '')), 'B2: the day’s hint says it replaces it');
-    await p.keyboard.press('Escape'); await wait(500);
+    await esc(p, 500);
     // B1: Restore the version before: every field comes back, and saving it today withdraws the mistake
     await rowMenu(p, uni, /Versions/);
     const nBefore = await p.locator('.cver__item').count();
@@ -129,7 +131,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await rowMenu(p, uni, /Versions/).catch(() => {});
     const nAfter = await p.locator('.cver__item').count();
     ok(nAfter === nBefore - 1 || (nBefore === 2 && nAfter === 0), `B1: one version fewer (${nBefore} → ${nAfter})`);
-    await p.keyboard.press('Escape'); await wait(500);
+    await esc(p, 500);
     // B3: a version from tomorrow is Upcoming; the list shows today's terms with "From tomorrow" under them
     await rowMenu(p, uni, /^Edit/);
     await p.fill('#cut-from', tomorrow); await p.fill('#cut-pay', '77'); await wait(300);
@@ -140,7 +142,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await rowMenu(p, uni, /Versions/);
     const first = await p.locator('.cver__item').first().innerText();
     ok(/Upcoming/.test(first) && !/In force/.test(first) && /In force today/.test(await p.locator('.cver__item').nth(1).innerText()), 'B3: Versions: the newest is Upcoming, the one before In force today');
-    await p.keyboard.press('Escape'); await wait(500);
+    await esc(p, 500);
     // S11: an exception: a region and its own countries aren't both picked; intakes before the version are flagged
     await rowMenu(p, uni, /^Edit/);
     await p.locator('.sheet').getByRole('button', { name: 'Add exception', exact: true }).first().click(); await wait(500);
@@ -152,9 +154,9 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok(afterN < before, `S11: picking ${region.trim()} leaves out its own countries (${before} → ${afterN})`);
     const pan = await p.evaluate(() => { const x = document.querySelector('.imp__panel'); if (!x) return 'none'; const r = x.getBoundingClientRect(); return [...x.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right - 1).length; });
     ok(pan === 0, `P1: nothing in the picker touches its right edge (${pan})`);
-    await p.keyboard.press('Escape'); await wait(300);
+    await esc(p, 300);
     ok((await p.locator('#sec-rows .ced__link, .ced__map .ced__link', { hasText: 'Exceptions' }).first().getAttribute('class')).includes('done') === false, 'S11: an exception with no Pays isn’t ticked done');
-    await p.keyboard.press('Escape'); await wait(500);
+    await esc(p, 500);
     // MP terms: Edit (not Change terms), today valid, a confirm, and a version from tomorrow shown as From
     await p.locator('main [role=tab]', { hasText: /^Master partner/ }).first().click(); await wait(500);
     const mpRow = p.locator('main tbody tr').filter({ hasText: 'MP on top' }).first();
@@ -178,6 +180,94 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
       ok(mpSec.includes(`${pctBefore} of what GSP earns`) && /From/.test(mpSec) && /13%/.test(mpSec) && !mpSec.includes(`13% of what GSP earns`), `B3: RP Commission tab: today's ${pctBefore}, its own From, 13% labelled From tomorrow`);
     }
     ok(!errs.length, `QA r3: no page errors ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+  // QA r3b (N5): the four editors (and the other Setup forms) ask before throwing away changes, and only then
+  {
+    const { ctx, p, errs } = await open(b, 1440);
+    await p.addStyleTag({ content: '.proto{display:none!important}' });
+    const ask = () => p.locator('[role=alertdialog]', { hasText: 'Discard your changes?' });
+    // the sheet fades out: on a busy machine, give it time before saying it's still open
+    const sheetOpen = async () => { for (let i = 0; i < 10 && (await p.locator('.sheet').count()); i++) await wait(300); return (await p.locator('.sheet').count()) > 0; };
+    const keep = async () => { await ask().getByRole('button', { name: 'Keep editing' }).click(); await wait(500); };
+    const tab = async (t) => { await p.locator('main [role=tab]', { hasText: t }).first().click(); await wait(600); };
+    const firstRow = async () => (await p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).first().locator('td').first().innerText()).split('\n')[0].trim();
+    // University terms: no changes, Esc closes at once
+    await tab(/^University terms/);
+    const uni = await firstRow();
+    await rowMenu(p, uni, /^Edit/);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5 University terms: with no changes, Esc closes without asking');
+    // with a change: Esc, ×, Cancel and a click outside each ask; Keep editing keeps the change
+    await rowMenu(p, uni, /^Edit/);
+    const cap0 = await p.inputValue('#cut-cap');
+    await p.fill('#cut-cap', '9876'); await wait(300);
+    await p.keyboard.press('Escape'); await wait(500);
+    ok((await ask().count()) === 1, 'N5 University terms: Esc with a change asks “Discard your changes?”');
+    await keep();
+    ok((await sheetOpen()) && (await p.inputValue('#cut-cap')) === '9876', 'N5: Keep editing keeps the sheet and the change');
+    await p.locator('.sheet .sheet__close').first().click(); await wait(500);
+    ok((await ask().count()) === 1, 'N5 University terms: × asks too');
+    await keep();
+    await p.locator('.sheet__foot').getByRole('button', { name: 'Cancel', exact: true }).click(); await wait(500);
+    ok((await ask().count()) === 1, 'N5 University terms: Cancel asks too');
+    await keep();
+    await p.mouse.click(5, 450); await wait(500);
+    ok((await ask().count()) === 1, 'N5 University terms: a click outside asks too');
+    await ask().getByRole('button', { name: 'Discard', exact: true }).click(); await wait(600);
+    ok(!(await sheetOpen()), 'N5: Discard closes the sheet');
+    await rowMenu(p, uni, /^Edit/);
+    ok((await p.inputValue('#cut-cap')) === cap0, `N5: the change was thrown away (cap back to “${cap0}”)`);
+    // changed and changed back is no change
+    await p.fill('#cut-cap', '9876'); await wait(200); await p.fill('#cut-cap', cap0); await wait(300);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5: a change undone is no change: Esc closes without asking');
+    // IP terms
+    await tab(/^Institution partners/);
+    await rowMenu(p, await firstRow(), /^Edit/);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5 IP terms: no changes, no question');
+    await rowMenu(p, await firstRow(), /^Edit/);
+    await p.fill('#cgr-from', '2031-01-01'); await wait(300);
+    await p.keyboard.press('Escape'); await wait(500);
+    ok((await ask().count()) === 1, 'N5 IP terms: a change asks before closing');
+    await ask().getByRole('button', { name: 'Discard', exact: true }).click(); await wait(600);
+    // Agreements
+    await tab(/^Agreements/);
+    await rowMenu(p, await firstRow(), /^Edit/);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5 Agreements: no changes, no question');
+    await rowMenu(p, await firstRow(), /^Edit/);
+    await p.fill('#cag-pay', '45'); await wait(300);
+    await p.locator('.sheet .sheet__close').first().click(); await wait(500);
+    ok((await ask().count()) === 1, 'N5 Agreements: a change asks before closing');
+    await ask().getByRole('button', { name: 'Discard', exact: true }).click(); await wait(600);
+    // Master partner terms
+    await tab(/^Master partner/);
+    await rowMenu(p, await firstRow(), /^Edit$/);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5 MP terms: no changes, no question');
+    await rowMenu(p, await firstRow(), /^Edit$/);
+    await p.fill('#cmp-share', '12'); await wait(300);
+    await p.locator('.sheet__foot').getByRole('button', { name: 'Cancel', exact: true }).click(); await wait(500);
+    ok((await ask().count()) === 1, 'N5 MP terms: a change asks before closing');
+    await ask().getByRole('button', { name: 'Discard', exact: true }).click(); await wait(600);
+    // Notices and RP records: the same, through the same sheet
+    await tab(/^Notices/);
+    await p.locator('main').getByRole('button', { name: 'Add notice' }).first().click().catch(async () => { await p.getByRole('button', { name: 'Add notice' }).first().click(); });
+    await wait(700);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5 Add notice: an empty form closes without asking');
+    await p.getByRole('button', { name: 'Add notice' }).first().click(); await wait(700);
+    await p.fill('#cnt-name', 'Half-typed notice'); await wait(300);
+    await p.keyboard.press('Escape'); await wait(500);
+    ok((await ask().count()) === 1, 'N5 Add notice: a typed name asks before closing');
+    await ask().getByRole('button', { name: 'Discard', exact: true }).click(); await wait(600);
+    await tab(/^RP records/);
+    await rowMenu(p, await firstRow(), /^Edit/);
+    await p.keyboard.press('Escape'); await wait(600);
+    ok(!(await ask().count()) && !(await sheetOpen()), 'N5 RP record: no changes, no question');
+    ok(!errs.length, `N5: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
   // #13: the line window's RP terms: the agreement on the intake start, and only the notices that cover the student

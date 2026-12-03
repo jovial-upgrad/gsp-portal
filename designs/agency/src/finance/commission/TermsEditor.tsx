@@ -4,6 +4,7 @@
  * extras), a map on the left that says what each section holds, optional sections folded until used, and every edit
  * a new version from a date. The contract itself lives with the institution partner, in its Documents.
  */
+import { useDirty } from '../../components/useDirty';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -181,6 +182,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const { ask, dialog } = useAsk();
   // Q41 (Jovial, 10 Nov): an edit applies from a date (intake start); earlier intakes keep the version before
   const [from, setFrom] = useState(todayIso());
+  const dirty = useDirty(open, { v, from });
   useEffect(() => {
     if (!open) return;
     // QA r3 (B1): Restore copies the whole version, field by field: nothing of the current terms is kept but the contract file
@@ -321,6 +323,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
         sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? 'What the university pays GSP. Your changes make a new version from the date you pick.' : 'What the university pays GSP, as its contract says. University, What GSP earns and When GSP is paid are needed; the rest are there when the contract has them.'}
         secs={secs}
         onClose={onClose}
+        dirty={dirty}
         onSave={save}
         saveLabel={was ? 'Save version' : 'Save'}
         footNote={was ? (changes.length ? `${plural(changes.length, 'change')} from version ${vs.length}` : 'No changes yet') : undefined}
@@ -513,6 +516,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   const [v, setV] = useState<GroupDraft>(blankGroup);
   const [tried, setTried] = useState(false);
   const [from, setFrom] = useState(todayIso());
+  const dirty = useDirty(open, { v, from });
   const { ask, dialog } = useAsk();
   const lastFrom = edit ? [...(edit.earlier ?? [])].map((x) => x.until).sort().pop() ?? '' : '';
   const vs = edit ? versionsOf<GroupTerms>(groupBody(edit), edit.earlier) : [];
@@ -580,6 +584,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
       sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : 'An institution partner whose universities count together for a tier or GSP’s bonus. Each university keeps its own terms.'}
       secs={secs}
       onClose={onClose}
+      dirty={dirty}
       onSave={save}
       saveLabel={edit ? 'Save version' : 'Save'}
       footNote={edit ? (changes.length ? `${plural(changes.length, 'change')} from version ${vs.length}` : 'No changes yet') : undefined}

@@ -5,7 +5,7 @@
  * them, and open themselves when they hold an error. On phones the map is a row of chips above the sections.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Sheet } from '../../components/Sheet';
+import { Sheet, SheetCancel } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { dayText } from './model';
@@ -29,6 +29,7 @@ export function EditorSheet({
   saveLabel = 'Save',
   footNote,
   children,
+  dirty = false,
 }: {
   open: boolean;
   title: string;
@@ -41,6 +42,8 @@ export function EditorSheet({
   saveLabel?: string;
   footNote?: ReactNode;
   children: ReactNode;
+  /** Unsaved changes: Esc, ×, Cancel and a click outside ask "Discard your changes?" first (QA r3b N5). */
+  dirty?: boolean;
 }) {
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   const [active, setActive] = useState(secs[0]?.id ?? '');
@@ -104,6 +107,7 @@ export function EditorSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      dirty={dirty}
       center
       expandable
       className="ced"
@@ -119,9 +123,7 @@ export function EditorSheet({
             footNote && <p className="ced__note">{footNote}</p>
           )}
           <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
+            <SheetCancel />
             <Button onClick={onSave}>{saveLabel}</Button>
           </div>
         </div>

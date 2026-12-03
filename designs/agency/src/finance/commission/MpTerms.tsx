@@ -5,6 +5,7 @@
  * MP has no tiers), of what GSP earns from the university. Terms change from a day (no back-dating) and never end.
  * The RPs linked to an MP are RP Ops' link on the RP record (one MP per RP).
  */
+import { useDirty } from '../../components/useDirty';
 import { useEffect, useMemo, useState } from 'react';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { MoreMenu } from '../../components/MoreMenu';
@@ -116,6 +117,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const [v, setV] = useState<Draft>(blank);
   const [tried, setTried] = useState(false);
   const { ask, dialog } = useAsk();
+  const dirty = useDirty(!!form, v);
   const vs = was ? mpVersions(was) : [];
   // QA r3 (B2): one rule for the day a version starts (words.ts); MP terms are never back-dated
   const nv = nextVersion({ latest: was?.from ?? '', count: vs.length, today, backdate: false });
@@ -166,7 +168,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const now = was ? mpTermsOn(s, { mp: was.mp }, today) : undefined;
   return (
     <>
-    <FormSheet open={!!form} title={was ? `Edit ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `${now ? `In force today: ${now.T.model}, ${pct(now.T.share)}. ` : ''}Your changes make a new version from the date you pick.` : 'How GSP pays a master partner for its RPs’ students. A flat %, of what GSP earns from the university.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'}>
+    <FormSheet open={!!form} title={was ? `Edit ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `${now ? `In force today: ${now.T.model}, ${pct(now.T.share)}. ` : ''}Your changes make a new version from the date you pick.` : 'How GSP pays a master partner for its RPs’ students. A flat %, of what GSP earns from the university.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'} dirty={dirty}>
       {was && (
         <div className="iform__wide">
           <VersionLead n={n} replaces={nv.replaces(v.from)} since={sinceText(vs.length, was.from, nv.replaces(v.from), 'Intakes')} onVersions={was.earlier.length && onVersions ? onVersions : undefined}>

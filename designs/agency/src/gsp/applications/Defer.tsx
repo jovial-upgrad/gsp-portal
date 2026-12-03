@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Sheet } from '../../components/Sheet';
+import { Sheet, SheetCancel } from '../../components/Sheet';
+import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
@@ -51,6 +52,8 @@ export function DeferSheet({
     setOther('');
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // QA r3b (N5): closing with a reason or another intake picked asks first
+  const dirty = useDirty(open, { intake, why, other });
   const reason = why === OTHER_REASON ? other.trim() : why;
   const whyErr = !why ? 'Choose why it’s deferred.' : why === OTHER_REASON && !other.trim() ? 'Say why, in a few words.' : '';
   const go = () => {
@@ -71,6 +74,7 @@ export function DeferSheet({
     <Sheet
       open={open}
       onClose={onCancel}
+      dirty={dirty}
       center
       className="defer"
       title={`Defer ${s.first}’s application`}
@@ -79,9 +83,7 @@ export function DeferSheet({
         <div className="asf">
           <p className="asf__note">The change goes into Logs on both applications.</p>
           <div className="asf__acts">
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
+            <SheetCancel />
             <Button onClick={go} disabled={!intakes.length}>
               {intake ? `Defer to ${intake}` : 'Defer'}
             </Button>

@@ -56,7 +56,7 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       ok(!acts.includes('Open application') && !acts.includes('History') && !acts.includes('Open'), `Actions leaves out what the window shows (${acts.join(', ')})`);
       ok((await p.locator('.lw-hero .lw-applink').count()) === 1, 'the application is a link at the top of the window');
       await p.keyboard.press('Escape'); await wait(500);
-      ok((await p.evaluate(() => location.hash)) === '#home', 'closing the window clears the line from the address');
+      { const h = await p.evaluate(() => location.hash); ok(/^#home(\/commission-lines)?$/.test(h), `closing the window puts back the page’s address (${h})`); }
       ok(!(await p.locator('main [role=tab]', { hasText: /^Review/ }).count()), 'no Review tab any more');
       const quick = (await p.locator('main .clines__switch[aria-label="Status"] .ichip').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
       ok(quick.join('|') === 'Not ready yet|Ready to invoice|Invoiced|Paid|All', `quick filters ${quick.join(', ')}`);

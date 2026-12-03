@@ -33,7 +33,6 @@ import {
   stageOf,
   statusText,
   type Application,
-  type AppOwner,
   type EndKind,
   type Need,
 } from '../../data/applications';
@@ -53,7 +52,7 @@ import { DocButtons, downloadDoc } from '../../components/DocView';
 import { Celebrate } from '../../components/Celebrate';
 import { CondCard, CondDialog, condViews } from '../../screens/applications/Conditions';
 import { NameDialog, nameFromFile } from './NameDialog';
-import { OWNER_TAG } from './owners';
+import { useOwnerWords } from './owners';
 import { GSP_USER } from '../user';
 import { useAppList } from '../../components/AppCounts';
 import { allocationOf } from '../../admin/data/mywork';
@@ -67,8 +66,6 @@ const TABS: [AppTab, string, IconName][] = [
   // 4 Nov (Nesil): Logs, as everywhere in this role
   ['activity', 'Logs', 'clock'],
 ];
-/** The one tag in the header's corner: who has the application now, as GSP sees it, never two at once. */
-const HEAD_TAG: Record<AppOwner, string> = OWNER_TAG;
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const initials = (name: string) =>
   name
@@ -133,6 +130,7 @@ export function AppDetail({
   /** Opens another application (the other end of a deferral). */
   onOpenApp?: (id: string) => void;
 }) {
+  const ownerWords = useOwnerWords();
   const viewOnly = useViewOnly();
   // GSP · Global Ops (6 Nov): no commission on the application
   const noBaseCommission = useHides('app.base-commission');
@@ -180,7 +178,7 @@ export function AppDetail({
   const open = a.needs.filter((n) => !n.profile && !needMet(n, s));
   const reviews = reviewsOf(a, s);
   const pending = reviews.filter((r) => toReview(r, a));
-  const reached = stageDates(a);
+  const reached = stageDates(a, a.deferredFrom ? (allApps ?? mine).find((x) => x.id === a.deferredFrom) : undefined);
   const unreadMail = linkedMailOnly ? 0 : desk.mails.filter((m) => m.box === 'in' && !m.read).length;
   const refMissing = isOpen(a) && isSubmitted(a) && !a.uniRef && !a.noRef;
 
@@ -413,7 +411,7 @@ export function AppDetail({
               <span className="ahead__k">Status</span>
               <span className="ahead__st">{statusText(a)}</span>
               <span className="gstat__line">
-                <span className={`who who--${o === 'done' ? 'ok' : o}`}>{HEAD_TAG[o]}</span>
+                <span className={`who who--${o === 'done' ? 'ok' : o}`}>{ownerWords.tag[o]}</span>
                 {/* S17: a deferred application is history; its copy carries on */}
                 {!a.deferredTo && (
                 <EditOnly>
@@ -493,7 +491,7 @@ export function AppDetail({
               <Icon name="doc" size={20} />
             </span>
             <div className="aneed__t">
-              <p className="aneed__title">Pending on you: {pending.length === 1 ? '1 document to review' : `${pending.length} documents to review`}</p>
+              <p className="aneed__title">{ownerWords.viewOnly ? 'With GSP' : 'Pending on you'}: {pending.length === 1 ? '1 document to review' : `${pending.length} documents to review`}</p>
               <p className="aneed__text">{pending.map((r) => r.name).join(' · ')}</p>
             </div>
             <EditOnly>
@@ -734,9 +732,13 @@ export function AppDetail({
 }
 
 /** When each stage was reached, from the activity: submitted, offer, deposit, acceptance document and so on. */
-function stageDates(a: Application): (number | undefined)[] {
+function stageDates(a: Application, from?: Application): (number | undefined)[] {
   const at = (re: RegExp) => a.history.find((e) => re.test(e.text))?.at;
-  return [a.created, at(/checked the documents|Sent to GSP/i), at(/^Submitted to/i), at(/conditional offer/i), at(/Verified the financial|unconditional offer/i), at(/Deposit/i), at(/uploaded the (CoE|CAS|I-20|LOA)|Visa/i), undefined];
+  const own = [a.created, at(/checked the documents|Sent to GSP/i), at(/^Submitted to/i), at(/conditional offer/i), at(/Verified the financial|unconditional offer/i), at(/Deposit/i), at(/uploaded the (CoE|CAS|I-20|LOA)|Visa/i), undefined];
+  // QA r3b (P-f): a deferred copy reached its first stages in the application it continues; their days are that one's
+  if (!from) return own;
+  const was = stageDates(from);
+  return own.map((d, i) => (i < stageOf(a) && (i === 0 || d === undefined) && was[i] !== undefined ? was[i] : d));
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {

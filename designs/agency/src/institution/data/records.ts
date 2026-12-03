@@ -358,6 +358,26 @@ export const partnerIdOf = (uniId: string) => PARTNER_OF[uniId] ?? `ip-${uniId}`
  */
 export const RP_STATUSES = ['Not activated', 'Verifying', 'Documents sent back', 'Activated', 'Agreement signed', 'Rejected', 'Suspended', 'Dormant'] as const;
 export type RpStatus = (typeof RP_STATUSES)[number];
+/**
+ * QA r3b (N8): what each status lets a partner earn. `earns`: its students' commission is worked out and paid;
+ * `held`: worked out but held until the status changes (D23, Suspended); `none`: it can't earn (not yet a partner,
+ * turned down, or gone quiet), so no line is paid and no notice applies. One rule for the engine, a notice's RPs and
+ * their count.
+ */
+export const RP_STATUS_EARNING: Record<RpStatus, 'earns' | 'held' | 'none'> = {
+  'Not activated': 'none',
+  Verifying: 'none',
+  'Documents sent back': 'none',
+  Activated: 'none',
+  'Agreement signed': 'earns',
+  Rejected: 'none',
+  Suspended: 'held',
+  Dormant: 'none',
+};
+/** How a status earns; a partner with no status known (a sandbox's) earns. */
+export const rpEarning = (status?: string): 'earns' | 'held' | 'none' => (status ? RP_STATUS_EARNING[status as RpStatus] ?? 'none' : 'earns');
+/** The partner's status lets it earn (paid or held). */
+export const rpCanEarn = (status?: string) => rpEarning(status) !== 'none';
 export type RpDoc = { name: string; state: 'With BAP' | 'Verified' | 'Sent back' | 'Missing'; file: string };
 export type RecruitmentPartner = {
   id: string;

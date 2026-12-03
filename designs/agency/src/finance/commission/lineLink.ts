@@ -41,12 +41,18 @@ const subscribe = (f: () => void) => {
 /** The line the address points at (null: none). */
 export const useLineLink = () => useSyncExternalStore(subscribe, () => current, () => null);
 
-/** Show a line's address in the address bar while its record is open (null: back to the portal's home address). */
+// S23: the address to go back to when a line's window closes: the page's own (proto/pageLink.ts sets it)
+let base: () => string = () => '#home';
+export const setLineBase = (f: () => string) => {
+  base = f;
+};
+
+/** Show a line's address in the address bar while its record is open (null: back to the page's own address). */
 export function setLineLink(id: string | null) {
   if (id === current) return;
   current = id;
   try {
-    window.history.replaceState(null, '', id ? `#${PREFIX}${encodeURIComponent(id)}` : '#home');
+    window.history.replaceState(null, '', id ? `#${PREFIX}${encodeURIComponent(id)}` : base());
   } catch {
     /* the address can't change here (a sandboxed preview): the record still opens */
   }

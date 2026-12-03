@@ -47,6 +47,10 @@ export type Seat = { kind: 'branch' | 'counsellor'; member: Member; title: strin
 const SEAT_HIDE: Feature[] = ['courses.commission', 'app.base-commission'];
 import '../signup/signup.css';
 import './portal.css';
+import { usePageLink } from '../../proto/pageLink';
+
+/** S23: every page this portal has, for its address (the menu's, and the account page). */
+const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -252,6 +256,8 @@ export function Portal({
     setNavKey((n) => n + 1);
     scrollTop();
   };
+  // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
+  usePageLink(section, PAGES, (p) => go(p as Section));
   const openDocs = () => setDocsOpen(true);
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });

@@ -163,7 +163,7 @@ export function AppDetail({
   const open = a.needs.filter((n) => !n.profile && !needMet(n, s));
   const reviews = reviewsOf(a, s);
   const pending = reviews.filter((r) => toReview(r, a));
-  const reached = stageDates(a);
+  const reached = stageDates(a, a.deferredFrom ? (mine).find((x) => x.id === a.deferredFrom) : undefined);
   const unreadMail = desk.mails.filter((m) => m.box === 'in' && !m.read).length;
   const refMissing = isOpen(a) && isSubmitted(a) && !a.uniRef && !a.noRef;
 
@@ -744,9 +744,13 @@ export function AppDetail({
 }
 
 /** When each stage was reached, from the activity: submitted, offer, deposit, acceptance document and so on. */
-function stageDates(a: Application): (number | undefined)[] {
+function stageDates(a: Application, from?: Application): (number | undefined)[] {
   const at = (re: RegExp) => a.history.find((e) => re.test(e.text))?.at;
-  return [a.created, at(/checked the documents|Sent to GSP/i), at(/^Submitted to/i), at(/conditional offer/i), at(/Verified the financial|unconditional offer/i), at(/Deposit/i), at(/uploaded the (CoE|CAS|I-20|LOA)|Visa/i), undefined];
+  const own = [a.created, at(/checked the documents|Sent to GSP/i), at(/^Submitted to/i), at(/conditional offer/i), at(/Verified the financial|unconditional offer/i), at(/Deposit/i), at(/uploaded the (CoE|CAS|I-20|LOA)|Visa/i), undefined];
+  // QA r3b (P-f): a deferred copy reached its first stages in the application it continues; their days are that one's
+  if (!from) return own;
+  const was = stageDates(from);
+  return own.map((d, i) => (i < stageOf(a) && (i === 0 || d === undefined) && was[i] !== undefined ? was[i] : d));
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {

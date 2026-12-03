@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { STAGES, STAGE_HINT, type AppOwner } from '../../data/applications';
-import { OWNER_TAG, OWNER_WORD } from './owners';
+import { useOwnerWords } from './owners';
 import { shortDate } from '../../data/dates';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -91,6 +91,7 @@ export function StageMeter({ stage, owner }: { stage: number; owner: AppOwner })
  * current one, who has it; or just "Now" where the page already says who (`who={false}`).
  */
 export function StageTrack({ stage, owner, dates = [], who = true }: { stage: number; owner: AppOwner; dates?: (number | undefined)[]; who?: boolean }) {
+  const { word: OWNER_WORD } = useOwnerWords();
   const reduce = useReducedMotion();
   const ended = owner === 'end';
   const pct = (Math.min(stage, STAGES.length - 1) / (STAGES.length - 1)) * 100;
@@ -138,5 +139,6 @@ export function StageTrack({ stage, owner, dates = [], who = true }: { stage: nu
 /** Who has it, in their colour and in words. */
 export function OwnerTag({ owner, short = false }: { owner: AppOwner; short?: boolean }) {
   const cls = owner === 'done' ? 'ok' : owner;
+  const { word: OWNER_WORD, tag: OWNER_TAG } = useOwnerWords();
   return <span className={`who who--${cls}`}>{short ? OWNER_TAG[owner] : OWNER_WORD[owner]}</span>;
 }

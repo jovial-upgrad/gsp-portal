@@ -1,8 +1,26 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from './Icon';
+import { Button } from './Button';
+import { ConfirmDialog } from './ConfirmDialog';
 import './sheet.css';
+
+/** The sheet's own close: it asks first when the sheet holds unsaved changes (see `dirty`). */
+const SheetCloseCtx = createContext<(() => void) | null>(null);
+/** Inside a sheet: its close, which asks "Discard your changes?" first when there are any. */
+export function useSheetClose() {
+  return useContext(SheetCloseCtx);
+}
+/** A footer's Cancel: closes the sheet it's in, asking first when there are unsaved changes. */
+export function SheetCancel({ children = 'Cancel', onClick }: { children?: ReactNode; /** Outside a sheet (never, in practice): what to run. */ onClick?: () => void }) {
+  const close = useSheetClose();
+  return (
+    <Button variant="secondary" onClick={close ?? onClick}>
+      {children}
+    </Button>
+  );
+}
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([tabindex="-1"]), textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -29,6 +47,7 @@ export function Sheet({
   keepCentre = false,
   className = '',
   style,
+  dirty = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -55,12 +74,22 @@ export function Sheet({
   keepCentre?: boolean;
   className?: string;
   style?: CSSProperties;
+  /** QA r3b (N5): the sheet holds changes not yet saved. Esc, ×, Cancel (`SheetCancel`) and a click outside then ask
+   *  "Discard your changes?" first; with no changes they close at once. Saving closes through `onClose` directly. */
+  dirty?: boolean;
 }) {
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const layer = typeof document === 'undefined' ? null : document.getElementById('layer');
   const [full, setFull] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const shut = onClose;
+  // every way out of the sheet but Save comes through here
+  const requestClose = useCallback(() => (dirty ? setAsking(true) : shut()), [dirty, shut]);
+  useEffect(() => {
+    if (!open) setAsking(false);
+  }, [open]);
 
   // it opens at its normal size every time
   useEffect(() => {
@@ -87,16 +116,16 @@ export function Sheet({
       if (a && a !== document.body && a.isConnected) return;
       const wraps = layer ? [...layer.querySelectorAll('.sheet-wrap, [role=alertdialog]')] : [];
       if (!panel.current || wraps[wraps.length - 1] !== panel.current.closest('.sheet-wrap')) return;
-      onClose();
+      requestClose();
     };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [open, onClose, layer]);
+  }, [open, requestClose, layer]);
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      onClose();
+      requestClose();
       return;
     }
     if (e.key !== 'Tab' || !panel.current) return;
@@ -122,7 +151,7 @@ export function Sheet({
     </button>
   );
   const close = (
-    <button type="button" className="icon-btn sheet__close" aria-label="Close" onClick={onClose}>
+    <button type="button" className="icon-btn sheet__close" aria-label="Close" onClick={requestClose}>
       <Icon name="close" size={18} />
     </button>
   );
@@ -154,13 +183,14 @@ export function Sheet({
   );
   const from = phone ? { y: 48 } : modal ? { y: 18, scale: 0.98 } : center ? { y: 12, scale: 0.97 } : { x: 40 };
   return createPortal(
+    <SheetCloseCtx.Provider value={requestClose}>
     <AnimatePresence>
       {open && (
         <div className={`sheet-wrap ${modal ? 'is-modal' : ''} ${center ? 'sheet-wrap--center' : ''} ${center && keepCentre ? 'sheet-wrap--keep' : ''} ${full ? 'is-full' : ''}`} onKeyDown={onKey}>
           <motion.div
             className="sheet__scrim"
             aria-hidden="true"
-            onClick={onClose}
+            onClick={requestClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -193,7 +223,21 @@ export function Sheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>,
+    </AnimatePresence>
+    <ConfirmDialog
+      open={open && asking}
+      title="Discard your changes?"
+      confirm="Discard"
+      cancel="Keep editing"
+      onCancel={() => setAsking(false)}
+      onConfirm={() => {
+        setAsking(false);
+        shut();
+      }}
+    >
+      <p>The changes you’ve made here aren’t saved. Discard them, or keep editing.</p>
+    </ConfirmDialog>
+    </SheetCloseCtx.Provider>,
     layer,
   );
 }

@@ -9,7 +9,7 @@ import { fullName, type Member, type Student } from '../../data/students';
 import { shortDate } from '../../data/dates';
 import { STAGES, courseOf, destOf, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application } from '../../data/applications';
 import { RankTag } from '../../components/RankTag';
-import { OWNER_WORD, pendingFromGsp } from './owners';
+import { pendingFromGsp, useOwnerWords } from './owners';
 import { StageMeter } from './parts';
 import { Pager, usePaged } from '../records/parts';
 import { MultiPick } from '../../components/MultiPick';
@@ -70,7 +70,10 @@ export function AppList({
   say: (m: string) => void;
 }) {
   const reduce = useReducedMotion();
-  const stu = (a: Application) => students.find((s) => s.id === a.studentId);
+  // QA r3b (N9): a view-only role sees who has it in neutral words
+  const { word: OWNER_WORD, viewOnly } = useOwnerWords();
+  const ownerWord = (o: AppOwner) => OWNER_WORD[o];
+    const stu = (a: Application) => students.find((s) => s.id === a.studentId);
   const counsellorOf = (a: Application) => team.find((m) => m.id === stu(a)?.counsellor);
   // Jovial, 18 Nov (Commissions): more columns, picked by each viewer and remembered in their browser
   const COLS_KEY = 'gsp-app-columns';
@@ -136,7 +139,7 @@ export function AppList({
       <header className="stu__head">
         <div className="stu__titles">
           <h1 className="page__title">Applications</h1>
-          <p className="stu__lead">Who has each application, and what’s pending on you.</p>
+          <p className="stu__lead">{viewOnly ? 'Who has each application, and how far it has got.' : 'Who has each application, and what’s pending on you.'}</p>
         </div>
         <div className="apps__acts">
           <div className="apps__cols">
@@ -172,7 +175,7 @@ export function AppList({
         {(
           [
             ['', 'All applications'],
-            ['gsp', 'Pending on you'],
+            ['gsp', OWNER_WORD.gsp],
             ['you', 'With RP'],
             ['uni', 'With university'],
           ] as [OwnerView, string][]
@@ -302,7 +305,7 @@ export function AppList({
               </>
             ) : (
               <>
-                <p className="snone__title">{st.owner === 'gsp' ? 'Nothing pending on you' : st.owner === 'you' ? 'Nothing with an RP right now' : 'Nothing with a university right now'}</p>
+                <p className="snone__title">{st.owner === 'gsp' ? (viewOnly ? 'Nothing with GSP right now' : 'Nothing pending on you') : st.owner === 'you' ? 'Nothing with an RP right now' : 'Nothing with a university right now'}</p>
                 <p className="snone__text">{st.owner === 'gsp' ? 'When something is, it shows here first.' : 'Applications move here as they progress.'}</p>
               </>
             )}
@@ -398,7 +401,6 @@ export function AppList({
   );
 }
 
-const ownerWord = (o: AppOwner) => OWNER_WORD[o];
 
 /** No applications yet: the journey an application takes, and how to start one. */
 function Empty({ hasStudents, onAdd, onFindCourses }: { hasStudents: boolean; onAdd: () => void; onFindCourses: () => void }) {

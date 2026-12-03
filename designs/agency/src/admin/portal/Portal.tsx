@@ -70,6 +70,10 @@ import '../../screens/portal/portal.css';
 import '../../institution/institution.css';
 import '../admin.css';
 import { usePublishApps } from '../../components/AppCounts';
+import { usePageLink } from '../../proto/pageLink';
+
+/** S23: every page this portal has, for its address (the menu's, and the account page). */
+const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string), 'profile'])];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -239,6 +243,8 @@ export function Portal({
     setNavKey((n) => n + 1);
     scrollTop();
   };
+  // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
+  usePageLink(section, PAGES, (p) => go(p as Section));
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
     else if ('student' in t) jumpTo({ section: 'students', open: t.student, tab: 'personal' });
@@ -440,7 +446,7 @@ export function Portal({
     ) : section === 'commlines' ? (
       <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'commsetup' ? (
-      <Setup me={GSP_USER.name} say={say} apps={apps} students={students} openRp={(id) => openRecord({ section: 'rps', id, tab: 'commission' })} />
+      <Setup page="commsetup" me={GSP_USER.name} say={say} apps={apps} students={students} openRp={(id) => openRecord({ section: 'rps', id, tab: 'commission' })} />
     ) : CONFIG.includes(section as ConfigSection) ? (
       <ConfigPage section={section as ConfigSection} cfg={cfg} setCfg={setCfg} me={GSP_USER.name} say={say} courses={db.courses} />
     ) : (
