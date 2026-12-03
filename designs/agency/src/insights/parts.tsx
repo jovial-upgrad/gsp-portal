@@ -1,14 +1,24 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Sheet } from '../components/Sheet';
-import { Filter, downloadCsv } from '../institution/records/parts';
+import { Filter, Pager, downloadCsv, usePaged } from '../institution/records/parts';
 import { STAGES, STATUS } from '../data/applications';
 import type { Reporting, RepApp } from './data';
-import { courseOf, daysSince, intakeText, lastChange, options, stageNow, uniOf, type Filters, type Grain, type InsightSettings, noFilters, filtersOn } from './metrics';
+import { COUNT_BY, countByOf, courseOf, daysSince, intakeText, lastChange, options, stageNow, uniOf, type CountBy, type Filters, type Grain, type InsightSettings, noFilters, filtersOn } from './metrics';
+import { SelectInput } from '../components/forms';
+import { todayIso } from '../institution/data/records';
 
 /* ---------- the filter bar, the same on every dashboard ---------- */
+/**
+ * The filter bar every dashboard shares (one per role, kept in the dashboards' store, so every section has the same):
+ * the filters, the From–To range with **Count by** (which date puts an application in it) and **Data as of** (a past
+ * day: every number as it stood at that day's end, read back from the applications' dated history). The line under it
+ * says how the page counts and when its data is from.
+ */
 export function FilterBar({ d, f, set }: { d: Reporting; f: Filters; set: (f: Filters) => void }) {
   const o = useMemo(() => options(d), [d]);
+  const cb = countByOf(f.countBy);
+  const today = todayIso();
   const put = <K extends keyof Filters>(k: K) => (v: Filters[K]) => set({ ...f, [k]: v });
   return (
     <div className="ins-filters" role="group" aria-label="Filters">
@@ -21,22 +31,54 @@ export function FilterBar({ d, f, set }: { d: Reporting; f: Filters; set: (f: Fi
       <Filter id="df-bdm" label="Application BDM" all="All application BDMs" value={f.bdm} options={o.bdm} onChange={put('bdm')} />
       <Filter id="df-rp" label="RP" all="All RPs" value={f.rp} options={o.rp} onChange={put('rp')} />
       <span className="ins-filters__dates">
-        <label htmlFor="df-from">Received</label>
-        <input id="df-from" type="date" value={f.from} onChange={(e) => set({ ...f, from: e.target.value })} />
+        <label htmlFor="df-from">{cb.range}</label>
+        <input id="df-from" type={f.countBy === 'intake' ? 'month' : 'date'} value={f.countBy === 'intake' ? f.from.slice(0, 7) : f.from} onChange={(e) => set({ ...f, from: e.target.value })} />
         <span aria-hidden="true">–</span>
         <label htmlFor="df-to" className="vh">
-          Received to
+          {cb.range} to
         </label>
-        <input id="df-to" type="date" value={f.to} onChange={(e) => set({ ...f, to: e.target.value })} />
+        <input id="df-to" type={f.countBy === 'intake' ? 'month' : 'date'} value={f.countBy === 'intake' ? f.to.slice(0, 7) : f.to} onChange={(e) => set({ ...f, to: e.target.value })} />
       </span>
-      <Seg label="Applications" value={f.state} items={[['all', 'All'], ['live', 'Live'], ['closed', 'Closed']]} onPick={(v) => set({ ...f, state: v })} />
+      <Seg label="Applications" value={f.state} items={[['all', 'All'], ['live', 'Live'], ['closed', STATUS.closed.text]]} onPick={(v) => set({ ...f, state: v })} />
+      <span className="ins-filters__when" role="group" aria-label="Count by and data as of">
+        <span className="ins-filters__field">
+          <label htmlFor="df-countby">Count by</label>
+          <SelectInput id="df-countby" value={f.countBy} onChange={(e) => set({ ...f, countBy: e.target.value as CountBy, from: '', to: '' })}>
+            {COUNT_BY.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </SelectInput>
+        </span>
+        <span className="ins-filters__field">
+          <label htmlFor="df-asof">Data as of</label>
+          <input id="df-asof" type="date" max={today} value={f.asOf} onChange={(e) => set({ ...f, asOf: e.target.value && e.target.value < today ? e.target.value : '' })} />
+        </span>
+      </span>
       {filtersOn(f) > 0 && (
         <Button variant="secondary" size="sm" className="ins-filters__clear" onClick={() => set(noFilters())}>
           Clear filters
         </Button>
       )}
+      <p className="ins-filters__asof" role="status">
+        <strong>Data as of {f.asOf ? `${dayWords(f.asOf)}, end of day` : `${dayWords(today)}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (live)`}</strong>
+        {` · counted ${cb.words}${f.from || f.to ? `, ${rangeWords(f)}` : ''}`}
+        {f.asOf && (
+          <button type="button" className="tg-edit" onClick={() => set({ ...f, asOf: '' })}>
+            Back to live
+          </button>
+        )}
+      </p>
     </div>
   );
+}
+const dayWords = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const monthWords = (ym: string) => new Date(`${ym.slice(0, 7)}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+/** The From–To range as words, in the Count by's own terms (days, or intake months). */
+function rangeWords(f: Filters) {
+  const w = f.countBy === 'intake' ? monthWords : dayWords;
+  return f.from && f.to ? `${w(f.from)} to ${w(f.to)}` : f.from ? `from ${w(f.from)}` : `up to ${w(f.to)}`;
 }
 
 /** A small set of choices, one picked. */
@@ -148,10 +190,11 @@ export function TimeBars({ points, grain, running, label, open }: { points: { at
 
 /* ---------- the applications behind a number ---------- */
 export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; title: string; apps: RepApp[]; d: Reporting; s: InsightSettings; now: number; onClose: () => void }) {
-  const [n, setN] = useState(50);
   const student = useMemo(() => new Map(d.students.map((x) => [x.id, x])), [d]);
   const rp = useMemo(() => new Map(d.rps.map((x) => [x.id, x])), [d]);
   const rows = [...apps].sort((a, b) => lastChange(a) - lastChange(b));
+  // 3 Dec: 10 a page, like every dashboard table; the CSV has them all
+  const pg = usePaged(rows, [apps, title], DASH_PER_PAGE);
   const csv = () =>
     downloadCsv(`${title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`, [
       ['Application', 'Student', 'University', 'Course', 'Destination', 'Intake', 'Application BDM', 'RP', 'RP counsellor', 'Stage', 'Status', 'Days since last change'],
@@ -159,7 +202,7 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
     ]);
   return (
     <Sheet open={open} onClose={onClose} center wide title={title} sub={`${apps.length.toLocaleString('en-GB')} ${apps.length === 1 ? 'application' : 'applications'}`} className="ins-drill" footer={<div className="asf"><div className="asf__acts"><Button variant="secondary" onClick={csv}>Download CSV</Button><Button onClick={onClose}>Done</Button></div></div>}>
-      <p className="ins-drill__meta">Oldest status change first.</p>
+      <p className="ins-drill__meta">Oldest status change first; 10 a page, the CSV has them all.</p>
       <div className="ins-scroll">
         <table className="itab">
           <thead>
@@ -177,7 +220,7 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, n).map((a) => (
+            {pg.rows.map((a) => (
               <tr key={a.id}>
                 <td>
                   <span className="cfg__strong">{student.get(a.student)?.name}</span>
@@ -197,52 +240,71 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
           </tbody>
         </table>
       </div>
-      {rows.length > n && (
-        <div className="imore">
-          <span className="imore__n">
-            {n} of {rows.length.toLocaleString('en-GB')}
-          </span>
-          <Button variant="secondary" size="sm" onClick={() => setN(n + 100)}>
-            Show more
-          </Button>
-        </div>
-      )}
+      <div className="ins-pager">
+        <Pager pg={pg} what="applications" />
+      </div>
     </Sheet>
   );
 }
 /** The status in words: the portal's own status text, or the closing reason. */
-export const statusOf = (a: RepApp) => (a.end ? `Closed: ${a.end.kind}` : STATUS[a.moves[a.moves.length - 1].s].text);
+export const statusOf = (a: RepApp) => (a.end ? `${STATUS.closed.text}: ${a.end.kind}` : STATUS[a.moves[a.moves.length - 1].s].text);
 
 /* ---------- a table: columns say how to show and how to export each cell ---------- */
 export type Col<R> = { h: string; n?: boolean; v: (r: R) => ReactNode; csv?: (r: R) => string | number };
-export function Table<R>({ rows, cols, rowKey, empty, foot }: { rows: R[]; cols: Col<R>[]; rowKey: (r: R) => string; empty?: string; foot?: ReactNode }) {
+/** Rows a page on every dashboard table and list (Jovial, 3 Dec): 10, with the portal's pager; CSVs hold every row. */
+export const DASH_PER_PAGE = 10;
+/** A value that means "nothing to show" (a rate with nothing under it): a muted blank, never "—" (3 Dec). */
+const isNil = (x: ReactNode) => x === '—' || x === '' || x === null || x === undefined;
+/**
+ * A dashboard table (3 Dec): numbers right-aligned in tabular figures and never wrapped, the first column stays put
+ * when the table scrolls sideways, an empty cell is a muted blank, and 10 rows a page.
+ */
+export function Table<R>({ rows, cols, rowKey, empty, foot, what = 'rows' }: { rows: R[]; cols: Col<R>[]; rowKey: (r: R) => string; empty?: string; foot?: ReactNode; what?: string }) {
+  const pg = usePaged(rows, [rows.length, cols.length], DASH_PER_PAGE);
   if (!rows.length) return <p className="ins-empty">{empty ?? 'Nothing for these filters.'}</p>;
   return (
-    <div className="ins-scroll">
-      <table className="itab ins-tab">
-        <thead>
-          <tr>
-            {cols.map((c) => (
-              <th key={c.h} scope="col" className={c.n ? 'n' : undefined}>
-                {c.h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={rowKey(r)}>
+    <>
+      <div className="ins-scroll">
+        <table className="itab ins-tab">
+          <thead>
+            <tr>
               {cols.map((c) => (
-                <td key={c.h} className={c.n ? 'n' : undefined}>
-                  {c.v(r)}
-                </td>
+                <th key={c.h} scope="col" className={c.n ? 'n' : undefined}>
+                  {c.h}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-        {foot}
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {pg.rows.map((r) => (
+              <tr key={rowKey(r)}>
+                {cols.map((c) => {
+                  const x = c.v(r);
+                  return (
+                    <td key={c.h} className={c.n ? 'n' : undefined}>
+                      {isNil(x) ? <span className="ins-nil" aria-label="None" /> : x}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+          {foot}
+        </table>
+      </div>
+      <div className="ins-pager">
+        <Pager pg={pg} what={what} />
+      </div>
+    </>
+  );
+}
+/** A table cell with a main number and, smaller and muted beneath it, its share or detail ("14" over "61%"). */
+export function Split({ main, sub }: { main: ReactNode; sub?: ReactNode }) {
+  return (
+    <span className="ins-split">
+      <span className="ins-split__m">{main}</span>
+      {sub !== undefined && sub !== '' && <span className="ins-split__s">{sub}</span>}
+    </span>
   );
 }
 /** A table's rows for a CSV: its headings, then each row's export value (or its text). */
@@ -302,7 +364,7 @@ export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number })
     ['Sales region', a.region],
     ['Admissions officer', a.officer],
     ['Stage', `${STAGES[stageNow(a)]}: ${STATUS[a.moves[a.moves.length - 1].s].text}`],
-    ...(a.end ? ([['Closed', `${a.end.kind}: ${a.end.reason}, ${day(a.end.at)}`]] as [string, ReactNode][]) : []),
+    ...(a.end ? ([[STATUS.closed.text, `${a.end.kind}: ${a.end.reason}, ${day(a.end.at)}`]] as [string, ReactNode][]) : []),
   ];
   return (
     <>
@@ -344,6 +406,28 @@ export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number })
           </table>
         </Sheet>
       )}
+    </>
+  );
+}
+
+/**
+ * The dashboards' log (3 Dec: one log for Targets and Dashboard settings): who, what changed (old → new) and when,
+ * newest first; 10 a page.
+ */
+export function ChangeLog({ lines, empty = 'No changes yet.' }: { lines: { id: string; at: number; text: string }[]; empty?: string }) {
+  const pg = usePaged(lines, [lines.length], DASH_PER_PAGE);
+  if (!lines.length) return <p className="ins-note">{empty}</p>;
+  return (
+    <>
+      <ol className="tg-log">
+        {pg.rows.map((l) => (
+          <li key={l.id}>
+            <span>{l.text}</span>
+            <time dateTime={new Date(l.at).toISOString()}>{new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+          </li>
+        ))}
+      </ol>
+      <Pager pg={pg} what="changes" />
     </>
   );
 }

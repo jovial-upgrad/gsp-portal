@@ -2,7 +2,7 @@
  * Everything the dashboards show, worked out from the reporting records (`data.ts`) and the dashboard settings: no
  * count, rate or list is stored anywhere.
  */
-import { STAGES, STATUS, STATUS_ORDER, type EndKind, type StatusKey } from '../data/applications';
+import { DEFER_KIND, STAGES, STATUS, STATUS_ORDER, type EndKind, type StatusKey } from '../data/applications';
 import type { CloseReasons } from '../admin/data/config';
 import { COURSES, UNIVERSITIES } from '../data/courses';
 import { queueTree, type Queue, type Region, type User } from '../admin/data/config';
@@ -76,8 +76,22 @@ export type InsightSettings = {
   rpShare: number;
   /** Commission line types that are direct commission; the rest are bonus and additional (IP / RP analysis, P&L). */
   directTypes: string[];
-  /** Receivables ageing buckets: days past due, upper bounds (<30, 30–60 … >365). */
-  arBuckets: number[];
+  /**
+   * Jovial, 3 Dec: the ranges and windows the pages used to fix in code, now settings (their old values the defaults).
+   * `docBands`: the pre-submission tracker's document bands, each band's fewest documents (0, 1–3, 4–6, 7–9, 10+).
+   */
+  docBands: number[];
+  /** RP tracker: the months named by the last application (This month, M-1 … M-n); older is "M-n++". */
+  rpActivityMonths: number;
+  /** Overview's charts: the days (by day) and weeks (by week) shown; by month shows every month. */
+  chartDays: number;
+  chartWeeks: number;
+  /** Sales › App generation: the days, weeks and months shown. */
+  genDays: number;
+  genWeeks: number;
+  genMonths: number;
+  /** Leadership › Country report: the weeks of app generation shown. */
+  reportWeeks: number;
 };
 export const sampleInsightSettings = (): InsightSettings => ({
   idleDays: 5,
@@ -112,14 +126,82 @@ export const sampleInsightSettings = (): InsightSettings => ({
   cosOptional: 'Additional commission',
   registeredStatuses: ['Activated', 'Agreement signed'],
   rpShare: 70,
-  arBuckets: [30, 60, 90, 180, 365],
+  docBands: [0, 1, 4, 7, 10],
+  rpActivityMonths: 2,
+  chartDays: 60,
+  chartWeeks: 52,
+  genDays: 14,
+  genWeeks: 12,
+  genMonths: 12,
+  reportWeeks: 12,
   directTypes: ['Course commission', 'IP commission'],
 });
 
+/**
+ * The settings' names, as Dashboard settings shows them and the log writes them (3 Dec: every change is logged, old →
+ * new). One list, so the page and the log never name a setting differently.
+ */
+export const SETTING_LABELS: Partial<Record<keyof InsightSettings, string>> = {
+  idleDays: 'Idle after (days)',
+  idleSteps: 'Idle filter steps (days)',
+  ageBuckets: 'Age buckets (first day of each)',
+  deadlineWindows: 'Deadline report windows (days)',
+  docBands: 'Document bands (fewest documents in each)',
+  rpActivityMonths: 'RP tracker: months named by the last application',
+  chartDays: 'Overview charts: days shown (by day)',
+  chartWeeks: 'Overview charts: weeks shown (by week)',
+  genDays: 'App generation: days shown',
+  genWeeks: 'App generation: weeks shown',
+  genMonths: 'App generation: months shown',
+  reportWeeks: 'Country report: weeks of app generation',
+  fyStartMonth: 'Financial year starts in',
+  nextFyTemplateFrom: 'Next year’s targets template from',
+  priorityTarget: 'Priority IP share target (%)',
+  incentive: 'Incentive per admission',
+  analysisMonths: 'IP / RP analysis window (months)',
+  marginPerStudent: 'Good margin per student (AUD)',
+  bigRpEnrolments: 'A big RP gives at least (enrolments a year)',
+  registeredStatuses: 'Registered RPs: record statuses',
+  forecastMonths: 'Forecast learns from the last (months)',
+};
+const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString('en-GB', { month: 'long' });
+/** A setting's value as words, for the log. */
+export function settingText(k: keyof InsightSettings, v: unknown, s?: InsightSettings): string {
+  if (k === 'fyStartMonth' || k === 'nextFyTemplateFrom') return monthName(v as number);
+  if (k === 'incentive') {
+    const x = v as InsightSettings['incentive'];
+    return `${x.currency} ${x.amount.toLocaleString('en-GB')} per ${(s?.milestones.find((m) => m.key === x.milestone)?.label ?? x.milestone).toLowerCase()}`;
+  }
+  if (Array.isArray(v)) return v.length ? v.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(', ') : 'none';
+  return typeof v === 'object' ? JSON.stringify(v) : String(v);
+}
+/** What changed between two settings: each setting, old → new, as words. */
+export function settingsChanges(a: InsightSettings, b: InsightSettings) {
+  return (Object.keys(b) as (keyof InsightSettings)[])
+    .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+    .map((k) => ({ key: k, label: SETTING_LABELS[k] ?? k, old: settingText(k, a[k], a), new: settingText(k, b[k], b) }));
+}
+
 /* ---------- one application ---------- */
 const order = (s: StatusKey) => STATUS_ORDER.indexOf(s);
-/** When the application first reached a status (or any later one), if it has. */
-export const reachedAt = (a: RepApp, status: StatusKey): number | undefined => a.moves.find((m) => m.s !== 'closed' && order(m.s) >= order(status))?.at;
+/**
+ * When the application first reached a status (or any later one), if it has. Counting by the date of the status change
+ * (`win`, 3 Dec): only a status reached inside the window counts.
+ */
+export const reachedAt = (a: RepApp, status: StatusKey): number | undefined => {
+  const at = a.moves.find((m) => m.s !== 'closed' && order(m.s) >= order(status))?.at;
+  return at !== undefined && a.win && (at < a.win[0] || at > a.win[1]) ? undefined : at;
+};
+/** Closed as Deferred (the portal's closing kind): the original of a deferral; its copy is another application (3 Dec). */
+export const isDeferred = (a: RepApp) => endedIn(a) && a.end?.kind === DEFER_KIND;
+/** Closed (inside the window, when counting by the date of the status change). */
+const endedIn = (a: RepApp) => !!a.end && (!a.win || (a.end.at >= a.win[0] && a.end.at <= a.win[1]));
+/** How the closed applications closed: each closing kind with its applications (Deferred among them). */
+export function closedBy(apps: RepApp[]) {
+  const m = new Map<EndKind, RepApp[]>();
+  apps.forEach((a) => a.end && endedIn(a) && m.set(a.end.kind, [...(m.get(a.end.kind) ?? []), a]));
+  return [...m.entries()].map(([kind, l]) => ({ kind, apps: l })).sort((a, b) => b.apps.length - a.apps.length);
+}
 export const isClosed = (a: RepApp) => !!a.end;
 export const isEnrolled = (a: RepApp) => a.moves[a.moves.length - 1].s === 'enrolled';
 export const isLive = (a: RepApp) => !isClosed(a) && !isEnrolled(a);
@@ -143,9 +225,46 @@ export type Filters = {
   state: 'all' | 'live' | 'closed';
   from: string;
   to: string;
+  /** Which date the From–To range counts by (3 Dec, the PRD's Count by). */
+  countBy: CountBy;
+  /** Data as of (3 Dec): a past day (YYYY-MM-DD) to show the numbers as they stood at its end; empty = live. */
+  asOf: string;
 };
-export const noFilters = (): Filters => ({ intake: [], dest: [], country: [], region: [], uni: [], rm: [], bdm: [], rp: [], state: 'all', from: '', to: '' });
-export const filtersOn = (f: Filters) => (Object.keys(f) as (keyof Filters)[]).filter((k) => (Array.isArray(f[k]) ? (f[k] as string[]).length > 0 : k === 'state' ? f.state !== 'all' : !!f[k])).length;
+/**
+ * Count by (PRD, Jovial 3 Dec): which date puts an application in the From–To range. `created`: the day it was
+ * received. `reached`: the day of each status change, so each number counts what happened in the range (offers made in
+ * it, deposits paid in it …). `intake`: the course-start month (the cohort).
+ */
+export const COUNT_BY = [
+  { key: 'created', label: 'Date received', range: 'Received', words: 'by the date received' },
+  { key: 'reached', label: 'Date of the status change', range: 'Status changed', words: 'by when each step happened' },
+  { key: 'intake', label: 'Intake', range: 'Intake', words: 'by intake (course start)' },
+] as const;
+export type CountBy = (typeof COUNT_BY)[number]['key'];
+export const countByOf = (k: CountBy) => COUNT_BY.find((x) => x.key === k) ?? COUNT_BY[0];
+export const noFilters = (): Filters => ({ intake: [], dest: [], country: [], region: [], uni: [], rm: [], bdm: [], rp: [], state: 'all', from: '', to: '', countBy: COUNT_BY[0].key, asOf: '' });
+export const filtersOn = (f: Filters) =>
+  (Object.keys(f) as (keyof Filters)[]).filter((k) => (Array.isArray(f[k]) ? (f[k] as string[]).length > 0 : k === 'state' ? f.state !== 'all' : k === 'countBy' ? f.countBy !== COUNT_BY[0].key : !!f[k])).length;
+
+/**
+ * The reporting set as it stood at a moment (Data as of, 3 Dec), from each application's dated history: applications
+ * received by then, their status changes up to then, closed only if they had closed by then (a deferral's copy only once
+ * it was made). Nothing is stored per day: the past is read back from the dated moves.
+ */
+export function asOfSet(d: Reporting, at: number): Reporting {
+  return {
+    ...d,
+    apps: d.apps
+      .filter((a) => a.created <= at)
+      .map((a) => {
+        if (a.moves[a.moves.length - 1].at <= at && (!a.end || a.end.at <= at)) return a;
+        const end = a.end && a.end.at <= at ? a.end : undefined;
+        return { ...a, moves: a.moves.filter((m) => m.at <= at), end, deferredTo: end ? a.deferredTo : undefined };
+      }),
+  };
+}
+/** The moment Data as of stands for: the end of the day picked (never after now), else now. */
+export const asOfAt = (asOf: string, now: number) => (asOf ? Math.min(now, new Date(`${asOf}T23:59:59`).getTime()) : now);
 
 const uniName = new Map(UNIVERSITIES.map((u) => [u.id, u.name]));
 export const uniOf = (id: string) => uniName.get(id) ?? id;
@@ -193,7 +312,11 @@ export function options(d: Reporting) {
   };
 }
 
-/** The applications the filters let through. */
+/**
+ * The applications the filters let through. The From–To range counts by `f.countBy`: the date received, the intake
+ * month, or (each status change) the applications with a status change in the range, each marked with the window so a
+ * checkpoint counts only when it was reached inside it (`reachedAt`).
+ */
 export function applyFilters(d: Reporting, f: Filters) {
   const rms = regionalManagers(d.queues, d.users, d.regions);
   const underRm = f.rm.length ? new Set(f.rm.flatMap((m) => [...(rms.get(m) ?? [])])) : null;
@@ -201,7 +324,7 @@ export function applyFilters(d: Reporting, f: Filters) {
   const from = f.from ? new Date(`${f.from}T00:00:00`).getTime() : -Infinity;
   const to = f.to ? new Date(`${f.to}T23:59:59`).getTime() : Infinity;
   const has = (l: string[], v: string) => !l.length || l.includes(v);
-  return d.apps.filter(
+  const kept = d.apps.filter(
     (a) =>
       has(f.intake, a.intake) &&
       has(f.dest, a.dest) &&
@@ -212,9 +335,14 @@ export function applyFilters(d: Reporting, f: Filters) {
       has(f.rp, rpName.get(a.rp) ?? '') &&
       (!underRm || underRm.has(a.bdm)) &&
       (f.state === 'all' || (f.state === 'live' ? isLive(a) : isClosed(a))) &&
-      a.created >= from &&
-      a.created <= to,
+      inRange(a, f.countBy, from, to, f),
   );
+  return f.countBy === 'reached' && (f.from || f.to) ? kept.map((a) => ({ ...a, win: [from, to] as [number, number] })) : kept;
+}
+function inRange(a: RepApp, by: CountBy | undefined, from: number, to: number, f: Filters) {
+  if (by === 'intake') return (!f.from || a.intake >= f.from.slice(0, 7)) && (!f.to || a.intake <= f.to.slice(0, 7));
+  if (by === 'reached') return a.moves.some((m) => m.at >= from && m.at <= to);
+  return a.created >= from && a.created <= to;
 }
 
 /* ---------- counts ---------- */
@@ -326,7 +454,9 @@ export function convRow(apps: RepApp[], s: InsightSettings) {
   const r = (k: string) => reached(apps, msOf(s, k));
   const live = apps.filter(isLive);
   const offers = r('offer');
-  return { apps, live, submitted: r('submitted'), offers, uncond: r('uncond'), deposits: r('deposit'), enroldoc: r('enroldoc'), visalodged: r('visalodged'), visa: r('visa'), enrolled: r('enrolled'), liveNoOffer: live.filter((a) => !offers.includes(a)) };
+  // 3 Dec: a deferral is two applications (the original, closed as Deferred, and its copy), so each counts; `deferred`
+  // is the originals, from the closing kind
+  return { apps, live, submitted: r('submitted'), offers, uncond: r('uncond'), deposits: r('deposit'), enroldoc: r('enroldoc'), visalodged: r('visalodged'), visa: r('visa'), enrolled: r('enrolled'), liveNoOffer: live.filter((a) => !offers.includes(a)), deferred: apps.filter(isDeferred) };
 }
 export const rate = (a: number, b: number) => (b ? a / b : null);
 /** The financial year and quarter a course-start month falls in: "FY27", "OND". */
@@ -344,7 +474,8 @@ export function fyMonths(fy: number, startMonth: number) {
     return `${y}-${String(m).padStart(2, '0')}`;
   });
 }
-export const monthText = (k: string) => new Date(`${k}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }).toUpperCase().replace(' ', '-');
+/** A month as a table header (3 Dec: sentence case, "Apr 26", never all caps). */
+export const monthText = (k: string) => `${new Date(`${k}-01T12:00:00`).toLocaleDateString('en-US', { month: 'short' })} ${k.slice(2, 4)}`;
 /** Days between two milestones for every application that reached both: median, average, 90th percentile. */
 export function between(apps: RepApp[], from: StatusKey, to: StatusKey) {
   const d = apps

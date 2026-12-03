@@ -1,23 +1,17 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { PageHead } from '../institution/records/parts';
-import { Button } from '../components/Button';
 import type { Reporting, RepApp } from './data';
-import { ageing, applyFilters, byUniversity, msOf, daysSince, funnel, isLive, lastChange, pct, reached, reachedAt, series, studentStates, type Filters, type Grain, type InsightSettings } from './metrics';
-import { Card, Drill, FilterBar, Num, Seg, TimeBars } from './parts';
-import { figure, inScope, revenueFigure, TARGET_METRICS, type TargetCtx } from './targets';
-import { TargetMeter, TargetMoney } from './TargetMeter';
+import { DEFER_KIND } from '../data/applications';
+import { ageing, applyFilters, isDeferred, byUniversity, daysSince, funnel, isLive, lastChange, pct, reached, reachedAt, series, studentStates, type Filters, type Grain, type InsightSettings } from './metrics';
+import { Card, CsvButton, Drill, FilterBar, Num, Seg, Table, TimeBars, type Col } from './parts';
 
 /**
  * Overview (dashboards round 1, 18 Nov): where every application is, for the filters picked. Every number opens
  * the applications behind it. Built on the India team's portal (Overview) and Ramish's Admissions overview.
  */
-export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; tg: TargetCtx; picker: ReactNode }) {
+/** Jovial, 3 Dec (later): no targets here; they're compared on Leadership only. */
+export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number }) {
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
-  // Jovial, 3 Dec: the Company targets with pace, for the period (the intake filter, else this financial year); unique
-  // students, by intake, from the applications the other filters let through
-  const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
-  const company = tg.keys.company;
-  const showTargets = inScope(tg.scope, 'Company', company);
   const [drill, setDrill] = useState<{ title: string; apps: RepApp[] } | null>(null);
   const open = (title: string, l: RepApp[]) => setDrill({ title, apps: l });
   const [grain, setGrain] = useState<Grain>('week');
@@ -34,17 +28,25 @@ export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: 
     return apps.filter((a) => set.has(a.student));
   };
   const age = useMemo(() => ageing(apps, s, now), [apps, s, now]);
-  // Jovial, 18 Nov: the top 10, and Show all with 25 a page
+  // Jovial, 3 Dec: every university, most applications first, 10 a page (as every dashboard table)
   const allUnis = useMemo(() => byUniversity(apps, s), [apps, s]);
-  const [uniAll, setUniAll] = useState(false);
-  const [uniPage, setUniPage] = useState(0);
-  const UNI_PAGE = 25;
-  const uniPages = Math.max(1, Math.ceil(allUnis.length / UNI_PAGE));
-  const unis = uniAll ? allUnis.slice(uniPage * UNI_PAGE, uniPage * UNI_PAGE + UNI_PAGE) : allUnis.slice(0, 10);
-  const lim = grain === 'day' ? 60 : grain === 'week' ? 52 : undefined;
-  const pts = useMemo(() => series(apps, (a) => a.created, grain, now, lim), [apps, grain, now, lim]);
+  type U = (typeof allUnis)[number];
+  const ucols: Col<U>[] = [
+    { h: 'University', v: (u) => u.name },
+    { h: 'Applications', n: true, v: (u) => <Num apps={u.apps} open={open} title={`${u.name}: applications`} />, csv: (u) => u.apps.length },
+    { h: 'Offers', n: true, v: (u) => <Num apps={u.offers} open={open} title={`${u.name}: offers`} />, csv: (u) => u.offers.length },
+    { h: 'Deposits', n: true, v: (u) => <Num apps={u.deposits} open={open} title={`${u.name}: deposits`} />, csv: (u) => u.deposits.length },
+    { h: 'App → offer', n: true, v: (u) => pct(u.rate) },
+  ];
+  // 3 Dec: how far back the charts go is a setting
+  const lim = (g: Grain) => (g === 'day' ? s.chartDays : g === 'week' ? s.chartWeeks : undefined);
+  const rec = M('received');
+  // received = reached the first checkpoint (so counting by the date of the status change keeps only those received in the range)
+  const received = useMemo(() => reached(apps, rec), [apps, rec]);
+  const pts = useMemo(() => series(apps, (a) => reachedAt(a, rec.status), grain, now, lim(grain)), [apps, grain, now, rec.status, s.chartDays, s.chartWeeks]); // eslint-disable-line react-hooks/exhaustive-deps
   const dep = M('deposit');
-  const dpts = useMemo(() => series(apps, (a) => reachedAt(a, dep.status), dgrain, now, dgrain === 'day' ? 60 : dgrain === 'week' ? 52 : undefined), [apps, dgrain, now, dep.status]);
+  const dpts = useMemo(() => series(apps, (a) => reachedAt(a, dep.status), dgrain, now, lim(dgrain)), [apps, dgrain, now, dep.status, s.chartDays, s.chartWeeks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deferred = apps.filter(isDeferred);
   const n = (k: string) => fun.find((x) => x.key === k)!;
   const share = (a: number, b: number) => (b ? pct(a / b) : '—');
   const maxCell = Math.max(1, ...age.rows.flatMap((r) => r.cells.map((c) => c.length)));
@@ -58,31 +60,18 @@ export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: 
   );
   return (
     <div className="ins">
-      <PageHead title="Overview" lead="Where every application is, for the filters you pick. Every number opens the students behind it." />
+      <PageHead title="Overview" lead="Where every application is, for the filters you pick. A deferral is two applications (the original, closed as Deferred, and its copy); students count each student once. Every number opens the applications behind it." />
       <FilterBar d={d} f={f} set={setF} />
-      <div className="ins-tgbar">{picker}</div>
       <div className="ins-stats">
-        <Stat k="apps" title="Applications" l={apps} sub={`${live.length.toLocaleString('en-GB')} live`} />
-        <Stat k="sub" title={n('submitted').label} l={reached(apps, M('submitted'))} sub={`${share(n('submitted').n, apps.length)} of applications`} />
+        <Stat k="apps" title="Applications" l={received} sub={`${live.length.toLocaleString('en-GB')} live`} />
+        <Stat k="sub" title={n('submitted').label} l={reached(apps, M('submitted'))} sub={`${share(n('submitted').n, received.length)} of applications`} />
         <Stat k="off" title={n('offer').label} l={reached(apps, M('offer'))} sub={`${n('uncond').n.toLocaleString('en-GB')} ${n('uncond').label}`} />
         <Stat k="dep" title={n('deposit').label} l={reached(apps, dep)} sub={`${share(n('deposit').n, n('offer').n)} of offers`} />
         <Stat k="doc" title={n('enroldoc').label} l={reached(apps, M('enroldoc'))} sub={`${n('visalodged').n.toLocaleString('en-GB')} ${n('visalodged').label}`} />
-        <Stat k="enr" title={n('enrolled').label} l={reached(apps, M('enrolled'))} sub={`${share(n('enrolled').n, apps.length)} of applications`} />
+        <Stat k="enr" title={n('enrolled').label} l={reached(apps, M('enrolled'))} sub={`${share(n('enrolled').n, received.length)} of applications`} />
+        <Stat k="def" title={DEFER_KIND} l={deferred} sub="Closed to defer; each copy counts as a new application" />
         <Stat k="idle" title={`Idle ${s.idleDays}+ days`} l={idle} sub={`${share(idle.length, live.length)} of live applications`} />
       </div>
-
-      {showTargets && (
-        <Card title="Against the company’s targets" sub={`${tg.period} · unique students, by intake; revenue by invoice month, per currency · targets: ${tg.v?.name ?? 'no version'}`}>
-          <div className="tgm-grid">
-            {TARGET_METRICS.map((m) => {
-              const x = figure(tg, base, 'Company', company, m.key);
-              const label = m.key === 'received' ? 'Applications' : msOf(s, m.key)?.label ?? m.col;
-              return <TargetMeter key={m.key} label={label} actual={x.actual.length} actualNode={<Num apps={x.actual} open={open} title={`${label}: unique students, ${tg.period}`} />} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} />;
-            })}
-            <TargetMoney label="Revenue" figs={revenueFigure(tg, 'Company', company)} pace={tg.pace} version={tg.v?.name} />
-          </div>
-        </Card>
-      )}
 
       <Card title="Students" sub="Each student counts once, however many applications they have (Ramish's overview). Safe: a visa granted on any of them. Drop: every application closed. WIP: the rest.">
         <div className="ins-stats">
@@ -97,7 +86,7 @@ export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: 
       <div className="ins__grid">
         <Card
           title="Applications"
-          sub="By date received · a bar opens its students"
+          sub="By date received · a bar opens its applications"
           action={
             <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Seg label="Show" value={run} items={[['per', 'Per period'], ['run', 'Running total']]} onPick={setRun} />
@@ -146,54 +135,8 @@ export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: 
             ))}
           </div>
         </Card>
-        <Card
-          title={uniAll ? 'Universities' : 'Top universities'}
-          sub={uniAll ? `All ${allUnis.length}, most applications first · page ${uniPage + 1} of ${uniPages}` : `The 10 with the most applications, of ${allUnis.length}`}
-          flush
-          action={
-            <span className="ins-acts">
-              {uniAll && uniPages > 1 && (
-                <>
-                  <Button variant="secondary" size="sm" disabled={uniPage === 0} onClick={() => setUniPage(uniPage - 1)}>
-                    Previous
-                  </Button>
-                  <Button variant="secondary" size="sm" disabled={uniPage >= uniPages - 1} onClick={() => setUniPage(uniPage + 1)}>
-                    Next
-                  </Button>
-                </>
-              )}
-              {allUnis.length > 10 && (
-                <Button variant="secondary" size="sm" onClick={() => (setUniAll(!uniAll), setUniPage(0))}>
-                  {uniAll ? 'Top 10' : 'Show all'}
-                </Button>
-              )}
-            </span>
-          }
-        >
-          <div className="ins-scroll">
-            <table className="itab ins-tab">
-              <thead>
-                <tr>
-                  <th scope="col">University</th>
-                  <th scope="col" className="n">Applications</th>
-                  <th scope="col" className="n">Offers</th>
-                  <th scope="col" className="n">Deposits</th>
-                  <th scope="col" className="n">App → offer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {unis.map((u) => (
-                  <tr key={u.uni}>
-                    <td>{u.name}</td>
-                    <td className="n"><Num apps={u.apps} open={open} title={`${u.name}: applications`} /></td>
-                    <td className="n"><Num apps={u.offers} open={open} title={`${u.name}: offers`} /></td>
-                    <td className="n"><Num apps={u.deposits} open={open} title={`${u.name}: deposits`} /></td>
-                    <td className="n">{pct(u.rate)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <Card title="Universities" sub={`Most applications first, ${allUnis.length} in all`} flush action={<CsvButton name="universities" rows={allUnis} cols={ucols} />}>
+          <Table rows={allUnis} cols={ucols} rowKey={(u) => u.uni} what="universities" />
         </Card>
       </div>
 
@@ -213,7 +156,7 @@ export function Overview({ d, s, f, setF, now, tg, picker }: { d: Reporting; s: 
             <tbody>
               {age.rows.map((r) => (
                 <tr key={r.m.key}>
-                  <th scope="row" style={{ background: 'none', fontSize: 'inherit', color: 'var(--text)', fontWeight: 500 }}>{r.m.label}</th>
+                  <th scope="row" style={{ background: 'var(--surface)', fontSize: 'inherit', color: 'var(--text)', fontWeight: 500 }}>{r.m.label}</th>
                   {r.cells.map((c, i) => (
                     <td key={i} className={`n h${heat(c.length)}`}>
                       <Num apps={c} open={open} title={`${r.m.label}, ${age.labels[i]} since last change`} />

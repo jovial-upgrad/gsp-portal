@@ -13,7 +13,8 @@ import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effecti
 import { groupOf } from '../finance/commission/model';
 import { ctxUnis, ipName } from '../finance/commission/store';
 import { keysOf, namesFor, paceOf, periodOf, pickedVersion, revenueLines, scopeOf, targetCurrencies, type TargetCtx } from './targets';
-import { reportingBase, targetIps, useDashFilters, useDashSettings, useTargetPick, useTargets } from './store';
+import { reportingBase, targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
+import { asOfAt, asOfSet } from './metrics';
 import { VersionPicker } from './TargetMeter';
 import { Overview } from './Overview';
 import { Admissions } from './Admissions';
@@ -65,6 +66,7 @@ export function Dashboards({
 }) {
   const [cfg] = useCfg();
   const eff = useDashAccess(role, email);
+  const [f, setF] = useDashFilters(role);
   const open = allowed(eff);
   const [own, setOwn] = useState<DashKey | undefined>(open[0]?.key);
   const want = section ?? own;
@@ -75,18 +77,22 @@ export function Dashboards({
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [ins, setIns] = useDashSettings();
+  const dlog = useDashLog();
   const [targets, tlog, setTargets] = useTargets();
   const [pick, setPick] = useTargetPick();
-  const [f, setF] = useDashFilters(role);
-  const rep = useMemo(() => ({ ...reportingBase(), users: cfg.users, queues: cfg.queues, regions: cfg.regions }), [cfg.users, cfg.queues, cfg.regions]);
+  const live = useMemo(() => ({ ...reportingBase(), users: cfg.users, queues: cfg.queues, regions: cfg.regions }), [cfg.users, cfg.queues, cfg.regions]);
+  const liveNow = useMemo(() => new Date(`${todayIso()}T12:00:00`).getTime(), []);
+  // 3 Dec: Data as of: the reporting set as it stood at the end of the day picked, from the applications' dated history
+  const now = asOfAt(f.asOf, liveNow);
+  const rep = useMemo(() => (f.asOf ? asOfSet(live, now) : live), [live, f.asOf, now]);
   const company = commState().settings.gsp.name;
   const ipList = useMemo(() => targetIps(), []);
-  const tnames = useMemo(() => namesFor(rep, company, ipList), [rep, company, ipList]);
+  const tnames = useMemo(() => namesFor(live, company, ipList), [live, company, ipList]);
   const currencies = useMemo(() => targetCurrencies(cfg.fx), [cfg.fx]);
   const comm = useComm();
   const cres = useLines(apps, students);
-  const today = todayIso();
-  const now = useMemo(() => new Date(`${todayIso()}T12:00:00`).getTime(), []);
+  // as of a past day, the targets compared with are the ones active then
+  const today = f.asOf || todayIso();
   // 3 Dec: the version picked for every dashboard, the period (the intake filter, else this financial year) and its pace
   const version = pickedVersion(targets, pick, today);
   const keys = useMemo(() => keysOf(rep, company, ctxUnis(), ipName), [rep, company]);
@@ -98,25 +104,26 @@ export function Dashboards({
     return { v: version, months: p.months, period: p.label, pace: paceOf(p.months, now), now, keys, s: ins, rev, currencies, scope };
   }, [version, f.intake, now, ins, keys, rev, currencies, scope]);
   const picker = <VersionPicker versions={targets} pick={pick} setPick={setPick} today={today} />;
+  const targetsToday = todayIso();
 
   if (!key) return <p className="muted">You don’t have any dashboards.</p>;
   const readOnly = !canEdit(eff, key);
   const viewLine = (what: string) => (readOnly ? <ViewOnlyNote page>{`View only: you can look at ${what}, not change them.`}</ViewOnlyNote> : null);
   const body =
     key === 'overview' ? (
-      <Overview d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} />
+      <Overview d={rep} s={ins} f={f} setF={setF} now={now} />
     ) : key === 'admissions' ? (
-      <Admissions d={rep} s={ins} f={f} setF={setF} now={now} unlocks={cres.unlocks} courses={courses} tg={tg} picker={picker} closeReasons={cfg.closeReasons} />
+      <Admissions d={rep} s={ins} f={f} setF={setF} now={now} unlocks={cres.unlocks} courses={courses} closeReasons={cfg.closeReasons} />
     ) : key === 'sales' ? (
-      <Sales d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} bdmRows={cfg.bdm} names={tnames} />
+      <Sales d={rep} s={ins} f={f} setF={setF} now={now} bdmRows={cfg.bdm} />
     ) : key === 'finance' ? (
-      <Finance res={cres} comm={comm} fx={cfg.fx} s={ins} now={now} me={me} say={say} />
+      <Finance res={cres} fx={cfg.fx} s={ins} now={liveNow} />
     ) : key === 'leadership' ? (
       <Leadership d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} versions={targets} names={tnames} res={cres} ips={ips} fx={cfg.fx} />
     ) : key === 'settings' ? (
-      <DashSettings s={ins} set={setIns} me={me} say={say} readOnly={readOnly} note={viewLine('these settings')} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
+      <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings')} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
     ) : (
-      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} version={version} picker={picker} currencies={currencies} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
+      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} version={pickedVersion(targets, pick, targetsToday)} picker={<VersionPicker versions={targets} pick={pick} setPick={setPick} today={targetsToday} />} currencies={currencies} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
     );
   return (
     // the dashboards decide what can be changed themselves, whatever the page around them is

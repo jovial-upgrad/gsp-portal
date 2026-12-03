@@ -21,6 +21,15 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   };
   const dash = async (p, label) => { await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300); await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + label + '\\s*$') }).first().click(); await wait(1500); };
   const main = (p) => p.locator('main').innerText();
+  // 3 Dec: the version's table is 10 a page: go through the pages to the row
+  const toRow = async (p, name) => {
+    for (let i = 0; i < 30 && !(await p.getByRole('button', { name }).count()); i++) {
+      const next = p.locator('.ins-pager button[aria-label="Next page"]').first();
+      if (!(await next.count()) || (await next.isDisabled())) break;
+      await next.click(); await wait(250);
+    }
+    return p.getByRole('button', { name });
+  };
   const picked = (p) => p.$eval('select#tg-ver', (s) => s.options[s.selectedIndex].textContent.trim());
 
   /* ---------- 1. Admin: Targets, coverage, edit, log ---------- */
@@ -35,7 +44,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/Revised 30 Oct had started|started on 30 Oct 2026: a change makes a new version from today/.test(t), 'says a change makes a new version from today');
     ok(/uploaded \d+ targets as Revised 30 Oct/.test(t), 'the log shows the version’s upload');
     // change Harsh's OND enrolments: 1 → 3
-    await p.getByRole('button', { name: "Change Harsh, OND '26" }).click(); await wait(600);
+    await (await toRow(p, "Change Harsh, OND '26")).click(); await wait(600);
     const sh = p.getByRole('dialog');
     ok(/has started: saving makes a new version from today/.test(await sh.innerText()), 'the change sheet says where it goes');
     await p.fill('#te-enrolled', '3');
@@ -46,7 +55,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/made Revised \d+ \w+ \d{4} from Revised 30 Oct, in use from/.test(t), 'logged: the new version and why');
     ok(/changed Harsh \(BDM\), OND '26, Enrolments: 1 → 3, in Revised/.test(t), 'logged: who, old → new, the version');
     // a second change the same day goes into the same version
-    await p.getByRole('button', { name: "Change Harsh, OND '26" }).click(); await wait(600);
+    await (await toRow(p, "Change Harsh, OND '26")).click(); await wait(600);
     ok(/In Revised \d+ \w+ \d{4}/.test(await p.getByRole('dialog').innerText()), 'a second change goes into today’s version');
     await p.fill('#te-deposit', ''); await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(1000);
     ok(/Deposits: 1 → no target/.test(await main(p)), 'clearing a value is logged as no target');
@@ -61,30 +70,25 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(cov2.some((x) => /^Sales region: 6 of/.test(x)), 'coverage follows: 6 sales regions');
     // the old version stays as it was
     await p.selectOption('#tg-ver', 'tv-30oct'); await wait(800);
+    await toRow(p, "Change Harsh, OND '26");
     const harsh = await p.locator('tr', { hasText: 'Harsh' }).first().innerText();
     ok(/OND '26/.test(harsh) && /\b1\b/.test(harsh.split('\t').slice(-8).join(' ')), 'Revised 30 Oct keeps Harsh’s 1');
     ok(!(await p.getByRole('button', { name: /^Delete$/ }).count()), 'a started version can’t be deleted');
 
-    /* ---------- 2. the version picker is one choice for every dashboard ---------- */
-    await dash(p, 'Overview');
-    ok(/Revised 30 Oct/.test(await picked(p)), 'Overview has the version picked on Targets');
-    await p.selectOption('#tg-ver', 'tv-aop'); await wait(1000);
-    ok(/Targets: AOP FY27/.test(await main(p)) && (await p.locator('.tgm__pace').count()) > 0, 'Overview compares with AOP FY27, with pace');
-    await dash(p, 'Sales');
-    ok(/^AOP FY27/.test(await picked(p)) && /targets: AOP FY27/.test(await main(p)), 'Sales has the same choice');
-    t = await main(p);
-    ok(/No target/.test(t), 'a row with no target says No target');
-    await p.getByRole('tab', { name: 'RP tracker' }).click().catch(async () => p.locator('.ins-tabs__t', { hasText: 'RP tracker' }).click()); await wait(1200);
-    ok(/Applications vs target/.test(await main(p)) && (await p.locator('.tgm').count()) > 0, 'RP tracker: actual vs target per RP');
-    await p.locator('.ins-tabs__t', { hasText: 'An RP’s view' }).click(); await wait(1200);
-    ok((await p.locator('.tgm').count()) === 0 && !(await p.locator('#tg-ver').count()), 'An RP’s view shows no targets');
-    await dash(p, 'Admissions');
-    ok(/Enrolment targets by destination/.test(await main(p)) && /^AOP FY27/.test(await picked(p)), 'Admissions: destination and university targets, same version');
+    /* ---------- 2. Jovial, 3 Dec (later): only Leadership compares with targets; its picker is the one choice ---------- */
+    for (const sec of ['Overview', 'Sales', 'Admissions']) {
+      await dash(p, sec);
+      ok(!(await p.locator('#tg-ver').count()) && !(await p.locator('.tgm').count()), `${sec}: no targets and no version picker`);
+    }
     await dash(p, 'Leadership');
+    ok(/Revised 30 Oct/.test(await picked(p)), 'Leadership has the version picked on Targets');
+    await p.selectOption('#tg-ver', 'tv-aop'); await wait(1000);
     await p.locator('.ins-tabs__t', { hasText: 'Targets by level' }).click(); await wait(1500);
+    ok(/in AOP FY27/.test(await main(p)), 'Leadership compares with AOP FY27');
     for (const lv of ['IP', 'RP', 'University']) {
       await p.locator('[aria-label="Level"] button', { hasText: new RegExp('^' + lv + '$') }).click(); await wait(1200);
       ok(new RegExp(`${lv} targets, FY\\d\\d`).test(await main(p)) && (await p.locator('.tgm').count()) > 0, `Leadership › Targets by level: ${lv}`);
+      if (lv === 'RP') ok(/No target/.test(await main(p)), 'a row with no target says No target');
     }
     await p.selectOption('#tg-ver', ''); await wait(800);
     ok(/^Latest active/.test(await picked(p)), 'back to the latest active');
@@ -101,10 +105,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(names.length > 0 && names.every((n) => n === 'Aditya Rao' || n === 'India' || /\(RP-\d+\)$/.test(n)), 'Targets: only Aditya’s, India’s and his RPs’: ' + [...new Set(names)].join(', '));
     ok(!(await p.locator('.tg-cov__row').count()) && !(await p.getByRole('button', { name: /^Change / }).count()), 'no coverage, no changes (view only)');
     await p.selectOption('#dash-pick', 'sales'); await wait(2000);
-    const t = await main(p);
-    ok(/Not shared with you/.test(t), 'Sales: other BDMs’ targets say Not shared with you');
-    const own = await p.locator('tr', { hasText: 'Aditya Rao' }).nth(1).innerText(); // the BDM row (the first is his regional-manager group, Not shared: Mohd Sohail's is in it)
-    ok(/ \/ \d/.test(own), 'Sales: Aditya’s own row shows actual / target');
+    ok(!(await p.locator('.tgm').count()), 'Sales: no targets (Leadership only)');
     await ctx.close();
   }
 

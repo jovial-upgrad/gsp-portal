@@ -76,6 +76,93 @@ try {
   const cr = cfgMod.sampleCloseReasons();
   const rej = m.rejectionKinds(cr);
   ok('every rejection has a reason from Admin’s Closing reasons', d.apps.filter((a) => a.end && rej.includes(a.end.kind)).every((a) => cr.find((x) => x.kind === a.end.kind).reasons.includes(a.end.reason)));
+  /* ---------- 3 Dec: the sample follows the portal's rules ---------- */
+  const byId = new Map(d.apps.map((a) => [a.id, a]));
+  const broken = d.apps.map((a) => [a.id, data.ruleBreaks(a, byId)]).filter(([, l]) => l.length);
+  ok('every generated application follows the stage, status and closing rules', broken.length === 0, broken.slice(0, 5).map(([id, l]) => `${id}: ${l.join('; ')}`).join(' | '));
+  const one = d.apps.find((a) => !a.end && !a.deferredFrom && a.moves.length > 3);
+  const bad = (x) => data.ruleBreaks(x, byId).length > 0;
+  ok('the rule check catches a move back a stage', bad({ ...one, moves: [...one.moves, { s: 'docs', at: one.moves.at(-1).at + 1 }] }));
+  ok('the rule check catches Deferred without its copy', bad({ ...one, moves: [...one.moves, { s: 'closed', at: one.moves.at(-1).at + 1 }], end: { kind: 'Deferred', at: one.moves.at(-1).at + 1, reason: 'x' } }));
+  ok('the rule check catches a way of closing its stage doesn’t allow', bad({ ...one, moves: [one.moves[0], { s: 'closed', at: one.moves[0].at + 1 }], end: { kind: 'Visa refused', at: one.moves[0].at + 1, reason: cr.find((x) => x.kind === 'Visa refused').reasons[0] } }));
+  ok('the rule check catches a change after closing', bad({ ...one, moves: [one.moves[0], { s: 'closed', at: one.moves[0].at + 1 }, { s: 'checking', at: one.moves[0].at + 2 }], end: { kind: 'Student withdrawn', at: one.moves[0].at + 1, reason: cr.find((x) => x.kind === 'Student withdrawn').reasons[0] } }));
+  ok('no visa is refused after it was granted', d.apps.filter((a) => a.end?.kind === 'Visa refused').every((a) => a.moves.at(-2).s === 'visasub'));
+
+  /* ---------- 3 Dec: a deferral is two applications; a student is one student ---------- */
+  const deferred = d.apps.filter((a) => a.end?.kind === 'Deferred');
+  ok('the sample has deferrals', deferred.length > 0);
+  const all = m.convRow(d.apps, s);
+  ok('application counts count the original and its copy', all.apps.length === d.apps.length && deferred.every((a) => all.apps.includes(a) && all.apps.some((x) => x.id === a.deferredTo)));
+  ok('both count as submitted (the copy restarts with the university)', deferred.every((a) => all.submitted.includes(a) && all.submitted.some((x) => x.id === a.deferredTo)));
+  ok('Deferred counts the originals, by the closing kind', all.deferred.length === deferred.length && all.deferred.every((a) => m.isDeferred(a)));
+  ok('closed by kind includes Deferred', m.closedBy(d.apps).find((x) => x.kind === 'Deferred')?.apps.length === deferred.length);
+  ok('a student is still one student (Safe + Drop + WIP)', st.students === new Set(d.apps.map((a) => a.student)).size);
+  ok('a deferred student is not Drop: the copy goes on', deferred.every((a) => !st.drop.includes(a.student) || d.apps.find((x) => x.id === a.deferredTo).end));
+
+  /* ---------- 3 Dec: Data as of, from the dated history ---------- */
+  const at = new Date('2026-09-30T23:59:59').getTime();
+  const past = m.asOfSet(d, at);
+  ok('as of a day: only applications received by then', past.apps.length > 0 && past.apps.length < d.apps.length && past.apps.every((a) => a.created <= at) && d.apps.filter((a) => a.created <= at).length === past.apps.length);
+  ok('as of a day: no status change after it', past.apps.every((a) => a.moves.every((x) => x.at <= at) && (!a.end || a.end.at <= at)));
+  ok('as of a day: closed only if closed by then', past.apps.filter((a) => a.end).length === d.apps.filter((a) => a.end && a.end.at <= at).length);
+  const late2 = deferred.find((a) => a.end.at > at && a.created <= at);
+  ok('as of a day: a deferral made later is still open then, its copy not there yet', !late2 || (!past.apps.find((a) => a.id === late2.id).end && !past.apps.find((a) => a.id === late2.id).deferredTo && !past.apps.some((a) => a.id === late2.deferredTo)));
+  const fNow = m.funnel(d.apps, s.milestones), fPast = m.funnel(past.apps, s.milestones);
+  ok('as of a day: no checkpoint has more then than now', fPast.every((x, i) => x.n <= fNow[i].n), fPast.map((x) => x.n).join());
+  ok('as of now: the same as live', m.asOfSet(d, Math.max(...d.apps.flatMap((a) => a.moves.map((x) => x.at)))).apps.every((a, i) => a === d.apps[i]));
+  ok('as of picks the end of the day, never after now', m.asOfAt('2026-09-30', Date.now()) === at && m.asOfAt('', 5) === 5 && m.asOfAt('2999-01-01', 5) === 5);
+
+  /* ---------- 3 Dec: Count by ---------- */
+  const F = { ...m.noFilters(), from: '2026-10-01', to: '2026-10-31' };
+  const lo2 = new Date('2026-10-01T00:00:00').getTime(), hi2 = new Date('2026-10-31T23:59:59').getTime();
+  const byCreated = m.applyFilters(d, { ...F, countBy: 'created' });
+  ok('Count by date received: applications received in the range', byCreated.length > 0 && byCreated.every((a) => a.created >= lo2 && a.created <= hi2));
+  const byReached = m.applyFilters(d, { ...F, countBy: 'reached' });
+  const offerKey = m.msOf(s, 'offer').status;
+  const offersInOct = d.apps.filter((a) => { const x = m.reachedAt(a, offerKey); return x !== undefined && x >= lo2 && x <= hi2; });
+  ok('Count by the status change: offers are those made in the range', m.reached(byReached, m.msOf(s, 'offer')).length === offersInOct.length && offersInOct.length > 0, `${m.reached(byReached, m.msOf(s, 'offer')).length} vs ${offersInOct.length}`);
+  ok('Count by the status change: applications are those received in the range', m.reached(byReached, m.msOf(s, 'received')).length === byCreated.length);
+  ok('Count by the status change: the funnel can widen (each step counts its own month)', m.funnel(byReached, s.milestones).length === s.milestones.length);
+  ok('Count by the status change: the records themselves are untouched', d.apps.every((a) => !a.win));
+  const byIntake = m.applyFilters(d, { ...F, countBy: 'intake', from: '2027-02', to: '2027-02' });
+  ok('Count by intake: the course-start months in the range', byIntake.length > 0 && byIntake.every((a) => a.intake === '2027-02'));
+  ok('Count by is a filter only when it isn’t the default', m.filtersOn(m.noFilters()) === 0 && m.filtersOn({ ...m.noFilters(), countBy: 'intake' }) === 1 && m.filtersOn({ ...m.noFilters(), asOf: '2026-10-01' }) === 1);
+
+  /* ---------- 3 Dec: ranges are settings; changes are logged ---------- */
+  ok('the old fixed ranges are the settings’ defaults', s.docBands.join() === '0,1,4,7,10' && s.rpActivityMonths === 2 && s.chartDays === 60 && s.chartWeeks === 52 && s.genDays === 14 && s.genWeeks === 12 && s.genMonths === 12 && s.reportWeeks === 12 && s.deadlineWindows.join() === '7,15,30');
+  const ch = m.settingsChanges(s, { ...s, idleDays: 7, docBands: [0, 2, 5], fyStartMonth: 7 });
+  ok('a settings change lists each setting, old → new, by its name on the page', ch.length === 3 && ch.find((c) => c.key === 'idleDays').old === '5' && ch.find((c) => c.key === 'idleDays').new === '7' && ch.find((c) => c.key === 'fyStartMonth').old === 'April' && ch.find((c) => c.key === 'docBands').label === m.SETTING_LABELS.docBands);
+  const storeMod = await vite.ssrLoadModule('/src/insights/store.ts');
+  const lines = storeMod.settingsLog(s, { ...s, chartWeeks: 26 }, 'Jovial Lejo', 1);
+  ok('the settings log line: who, the setting, old → new, in the one log', lines.length === 1 && lines[0].area === 'settings' && lines[0].by === 'Jovial Lejo' && /Jovial Lejo changed Overview charts: weeks shown \(by week\): 52 → 26/.test(lines[0].text));
+  const money = await vite.ssrLoadModule('/src/insights/money.ts');
+  ok('Leadership money: invoiced or paid only', !money.invoicedOrPaid({ side: 'uni', status: 'Expected' }) && !money.invoicedOrPaid({ side: 'uni', status: 'Ready to invoice' }) && money.invoicedOrPaid({ side: 'uni', status: 'Invoiced', invoice: 'INV-1' }) && money.invoicedOrPaid({ side: 'uni', status: 'Paid' }) && !money.invoicedOrPaid({ side: 'uni', status: 'Credited', invoice: 'INV-1' }) && money.invoicedOrPaid({ side: 'rp', status: 'Approved' }) && !money.invoicedOrPaid({ side: 'rp', status: 'Expected' }));
+
+  /* ---------- 3 Dec: stages, statuses and closing kinds come from the application model ---------- */
+  {
+    const model = [...appsMod.STAGES, ...Object.values(appsMod.STATUS).map((x) => x.text), ...appsMod.CLOSE_AT.flat()];
+    const named = new Set(model.map((x) => x.toLowerCase()));
+    const keys = new Set([...Object.keys(appsMod.STATUS), ...s.milestones.map((x) => x.key)]);
+    // names retired on 2–3 Dec (R246–R259): no dashboard may show them
+    const RETIRED = ['payment proof under review', 'visa lodgement pending', 'not eligible', 'university withdrawn', 'university assessment', 'acceptance letter', 'tuition paid', 'payment proof pending', '(gs)', '(non gs)'];
+    const { readdirSync: rd, readFileSync: rf } = await import('node:fs');
+    const idir = new URL('../../src/insights/', import.meta.url);
+    const bad = rd(idir).filter((f) => f.endsWith('.tsx') || f === 'targets.ts').flatMap((f) => {
+      const src = rf(new URL(f, idir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ .*$/gm, '');
+      const lits = [...src.matchAll(/'([^'\n]{3,80})'|"([^"\n]{3,80})"|>\s*([^<>{}\n]{3,80}?)\s*</g)].map((x) => (x[1] ?? x[2] ?? x[3]).trim());
+      const tpl = [...src.matchAll(/`([^`]*)`/g)].flatMap((x) => x[1].split(/\$\{[^}]*\}/)).map((x) => x.trim());
+      const all = [...lits, ...tpl];
+      return [
+        ...all.filter((x) => named.has(x.toLowerCase()) && !keys.has(x)).map((x) => `${f}: “${x}” written by hand (read it from the model)`),
+        ...all.filter((x) => RETIRED.some((r) => x.toLowerCase().includes(r))).map((x) => `${f}: retired name “${x}”`),
+      ];
+    });
+    ok('no dashboard writes a stage, status or closing kind by hand, nor a retired name', bad.length === 0, bad.join(' | '));
+    ok('every checkpoint, stage row and closing kind the dashboards show is in the model', [...s.milestones.map((x) => x.label), ...m.ageing(d.apps, s, now).rows.map((r) => r.m.label), ...m.closedBy(d.apps).map((x) => x.kind)].every((x) => named.has(x.toLowerCase())));
+    ok('the reporting set holds only the model’s statuses and closing kinds', d.apps.every((a) => a.moves.every((x) => x.s in appsMod.STATUS) && (!a.end || appsMod.CLOSE_AT.flat().includes(a.end.kind))));
+    ok('the sample uses the nine stages, each reached by some application', appsMod.STAGES.length === 9 && appsMod.STAGES.every((_, i) => d.apps.some((a) => a.moves.some((x) => x.s !== 'closed' && appsMod.STATUS[x.s].stage === i))));
+  }
+
   // hard-coded scan: no options written by hand, no milestone statuses compared in the pages
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../../src/insights/', import.meta.url);
