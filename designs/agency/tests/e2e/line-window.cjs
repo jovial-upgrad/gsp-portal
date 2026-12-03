@@ -35,6 +35,13 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       const want = { Line: /What it is/, Documents: /Proof of enrolment|No GSP documents/, 'University terms': /How and when it pays/, 'RP terms': /Agreement/, Application: /Fees and dates/, Working: /How the amount was worked out/, Log: /Nothing done to this line yet|\d/ }[t];
       ok(want.test(txt), `${width}px: ${t} shows its content`);
       if (t === 'Documents') ok((await p.locator('.lw-docs .dpaper').count()) === 1, `${width}px: a GSP document shows as a preview`);
+      // Jovial, 3 Dec (R286): every GSP document for the application, grouped by where it came from, with who and when; no destination names
+      if (t === 'Documents') {
+        const src = await p.locator('.lw-docs__src').allInnerTexts();
+        const items = await p.locator('.lw-docs .lw-doc .lw-quiet').allInnerTexts();
+        ok(src.length >= 1 && src.every((x) => /^(Application|Chat|Mail|Student record|The deferred original|Finance’s uploads)$/.test(x)) && items.length >= 1 && items.every((x) => /\d{4}|GSP|\w+ \w+/.test(x)), `${width}px R286: Documents groups GSP's documents by source, each with who and when (${src.join(', ')})`);
+        ok(!/CoE|CAS|I-20/.test(await p.locator('.lw').innerText()), `${width}px R286: no destination names in Documents`);
+      }
       if (SHOT) await p.screenshot({ path: `${SHOT}-${width}-${t.replace(/\W+/g, '')}.png` });
     }
     const sov = await p.evaluate(() => { const s = document.querySelector('.lw'); const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.className).join(' | '); });

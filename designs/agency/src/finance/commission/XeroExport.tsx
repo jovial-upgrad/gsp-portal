@@ -14,10 +14,10 @@ import { money } from './model';
 const monthText = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 /**
- * Export for Xero (R202, Jovial and Suman, 27 Nov): once a month Finance picks the month and downloads two files in its
- * own Xero import formats, Sales (invoices and credit notes, credit notes as minus lines; write-offs as credit notes)
+ * Export for Xero (R202, Jovial and Suman, 27 Nov): anyone in Finance, any time (Jovial, 3 Dec, R283: no once-a-month
+ * limit), picks how far to go and downloads two files in its own Xero import formats, Sales (invoices and credit notes, credit notes as minus lines; write-offs as credit notes)
  * and Bills (approved RP invoices; recoveries as bill credits). Lines with a gap are listed to fix and left out. Each
- * line goes out once: once both files are downloaded, the lines are marked Exported in {month}.
+ * line goes out once: once both files are downloaded, the lines are marked exported, and a later export leaves them out.
  */
 export function XeroExportSheet({ open, res, apps, students, by, onClose, say }: { open: boolean; res: Result; apps: Application[]; students: Student[]; by: string; onClose: () => void; say: (m: string) => void }) {
   const s = useComm();
@@ -42,7 +42,7 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
     if (sales.length) downloadCsv(`xero-sales-${month}.csv`, file(sales, X.salesColumns));
     if (bills.length) downloadCsv(`xero-bills-${month}.csv`, file(bills, X.billColumns));
     recordExport(month, sales.map((r) => r.key), bills.map((r) => r.key), by);
-    say(`Exported ${monthText(month)} for Xero: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} bill ${bills.length === 1 ? 'line' : 'lines'}. Import both files in Xero.`);
+    say(`Exported for Xero, up to the end of ${monthText(month)}: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} bill ${bills.length === 1 ? 'line' : 'lines'}. Import both files in Xero.`);
     onClose();
   };
   const total = (rs: XeroRow[]) =>
@@ -58,7 +58,7 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
       expandable
       className="iform"
       title="Export for Xero"
-      sub="Once a month: two files in Finance’s Xero import formats. Each line goes out once."
+      sub="Any time, as often as needed: two files in Finance’s Xero import formats. Each line goes out once."
       footer={
         <div className="asf">
           <div className="asf__acts">
@@ -73,7 +73,7 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
       }
     >
       <div className="iform__grid">
-        <Field id="cxe-month" label="Month" required hint="Everything invoiced, credited, written off or approved up to the month’s end, not in an earlier export.">
+        <Field id="cxe-month" label="Up to the end of" required hint="Everything invoiced, credited, written off or approved up to the month’s end that no earlier export took.">
           <SelectInput id="cxe-month" value={month} onChange={(e) => setMonth(e.target.value)}>
             {months.map((m) => (
               <option key={m} value={m}>

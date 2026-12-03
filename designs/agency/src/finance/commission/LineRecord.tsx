@@ -10,13 +10,15 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { DocButtons, Paper } from '../../components/DocView';
 import { RecordTabs } from '../../institution/records/parts';
+import { MAIL_GROUPS, messagesOf, type BoxMail } from '../../data/mailbox';
+import { useLinkedMails } from '../../mailbox/LinkedMail';
 import { STATUS, courseOf, statusText, type Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { agreementOn, mpTermsOn, noticeStatus, startOf, type Result, type Tx } from './engine';
 import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
-import { StatusPill } from './parts';
+import { StatusPill, reducedWords, shortWords } from './parts';
 import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
@@ -100,11 +102,12 @@ export function LineRecord({
     setTab('line');
     setCopied(false);
   }, [id]);
+  const mails = useLinkedMails(t?.app ?? '');
   if (!t) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const a = apps.find((x) => x.id === t.app);
   const en = s.enrolments.find((e) => e.app === t.app);
   const review = (s.reviews ?? []).find((r) => r.app === t.app);
-  const docs = (a?.files ?? []).filter((f) => f.from === 'gsp');
+  const docs = a ? gspDocsOf(a, apps, students.find((x) => x.id === a.studentId), mails, s) : [];
   const logs = s.logs.filter((l) => l.txs?.includes(t.id));
   const appLines = res.txs.filter((x) => x.app === t.app);
   const copy = async () => {
@@ -192,6 +195,9 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
     ['Due', t.reverses || inv?.credit || t.status === CREDITED ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
     [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : t.invoiceFrom ? <>Not invoiced<span className="lw-quiet">{`Can be invoiced from ${dayText(t.invoiceFrom)}`}</span></> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
     ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
+    // Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it, with the working
+    ...(t.shortPaid ? [['Paid less', shortWords(t).replace(/^Paid less: /, '')] as [string, ReactNode]] : []),
+    ...(t.reduced ? [['Reduced', <>{reducedWords(t).replace(/^Reduced /, '')}<span className="lw-quiet">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></>] as [string, ReactNode]] : []),
   ];
   return (
     <div className="lw-hero">
@@ -322,28 +328,68 @@ function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
   );
 }
 
-/** The application's documents GSP uploaded (any of them may hold what Finance checks), one shown large. */
-function DocsTab({ t, a, docs, students }: { t: Tx; a?: Application; docs: Application['files']; students: Student[] }) {
+/** Where a document GSP uploaded came from (Jovial, 3 Dec): the groups of the line window's Documents, in this order. */
+const DOC_SOURCES = ['Application', 'Chat', 'Mail', 'Student record', 'Deferred from', 'Finance'] as const;
+type DocSource = (typeof DOC_SOURCES)[number];
+type GspDoc = { name: string; file: string; by: string; at: number; source: DocSource; where?: string };
+
+/**
+ * Every document GSP uploaded that relates to the line's application (Jovial, 3 Dec, 16:23), grouped by where it came
+ * from: the application's own GSP files; files GSP sent in its chat; files GSP sent in mail linked to it (GSP's
+ * inboxes); the student's documents GSP uploaded on the student record; the deferred original's GSP documents (along
+ * the chain); and Finance's own uploads on its lines (a withdrawal's proof). All read from the records, none written here.
+ */
+export function gspDocsOf(a: Application, apps: Application[], st: Student | undefined, mails: BoxMail[], s: Pick<CommState, 'withdrawals'>): GspDoc[] {
+  const out: GspDoc[] = [];
+  const gspMail = (email: string) => MAIL_GROUPS.some((g) => g.email === email) || MAIL_GROUPS.some((g) => email.endsWith(g.email.slice(g.email.indexOf('@'))));
+  const own = (x: Application, source: DocSource, where?: string) => {
+    x.files.filter((f) => f.from === 'gsp' && f.via !== 'chat').forEach((f) => out.push({ name: f.name, file: f.file, by: 'GSP', at: f.at, source, where }));
+    x.chat.filter((m) => m.from === 'gsp' && m.files?.length).forEach((m) => m.files!.forEach((file) => out.push({ name: file, file, by: m.name, at: m.at, source: source === 'Application' ? 'Chat' : source, where })));
+  };
+  own(a, 'Application');
+  mails.forEach((m) => messagesOf(m).filter((x) => gspMail(x.from.email)).forEach((x) => (x.files ?? []).forEach((f) => out.push({ name: f.name, file: f.file, by: x.from.name, at: x.at, source: 'Mail', where: m.subject }))));
+  Object.values(st?.docs ?? {}).forEach((d) => d && d.from === 'gsp' && out.push({ name: d.name, file: d.file, by: 'GSP', at: d.at ?? 0, source: 'Student record' }));
+  // a deferral copy: the original's GSP documents, and its original's, along the chain
+  const seen = new Set([a.id]);
+  for (let id = a.deferredFrom; id && !seen.has(id); ) {
+    seen.add(id);
+    const o = apps.find((x) => x.id === id);
+    if (!o) break;
+    own(o, 'Deferred from', o.id);
+    id = o.deferredFrom;
+  }
+  (s.withdrawals ?? []).filter((w) => w.app === a.id && w.file).forEach((w) => out.push({ name: `Withdrawal proof (${dayText(w.date)})`, file: w.file!.name, by: w.by, at: w.at, source: 'Finance' }));
+  return out.sort((x, y) => DOC_SOURCES.indexOf(x.source) - DOC_SOURCES.indexOf(y.source) || y.at - x.at);
+}
+
+/** The documents GSP uploaded for the line's application, grouped by where they came from, one shown large. */
+function DocsTab({ t, a, docs, students }: { t: Tx; a?: Application; docs: GspDoc[]; students: Student[] }) {
   const [pick, setPick] = useState(0);
   const st = a ? students.find((x) => x.id === a.studentId) : undefined;
   if (!a) return <Empty icon="doc" title="No application in the portal" text={`${t.app} was entered as a commission record only, so there are no documents to show.`} />;
-  if (!docs.length) return <Empty icon="doc" title="No GSP documents yet" text={`GSP hasn’t uploaded a document to ${t.app} yet. The offer, the confirmation letter (CoE, CAS, I-20) and others appear here once uploaded.`} />;
+  if (!docs.length) return <Empty icon="doc" title="No GSP documents yet" text={`GSP hasn’t uploaded a document for ${t.app} yet. The offer, the confirmation letter and others appear here once uploaded, from the application, its chat and mail, the student record and Finance.`} />;
   const cur = docs[Math.min(pick, docs.length - 1)];
+  const groups = DOC_SOURCES.filter((g) => docs.some((d) => d.source === g));
   return (
     <div className="lw-docs">
-      <ul className="lw-docs__list" role="listbox" aria-label="GSP documents">
-        {docs.map((f, i) => (
-          <li key={f.file + i}>
-            <button type="button" role="option" aria-selected={i === pick} className={`lw-doc ${i === pick ? 'is-on' : ''}`} onClick={() => setPick(i)}>
-              <Icon name="file" size={18} />
-              <span className="lw-doc__t">
-                <span className="lw-doc__n">{f.name}</span>
-                <span className="lw-quiet">{at(f.at)}</span>
-              </span>
-            </button>
-          </li>
+      <div className="lw-docs__list" role="listbox" aria-label="GSP documents">
+        {groups.map((g) => (
+          <div key={g} role="group" aria-label={g} className="lw-docs__grp">
+            <p className="lw-docs__src">{g === 'Finance' ? 'Finance’s uploads' : g === 'Deferred from' ? 'The deferred original' : g}</p>
+            {docs.map((f, i) =>
+              f.source !== g ? null : (
+                <button key={`${f.file}-${i}`} type="button" role="option" aria-selected={i === pick} className={`lw-doc ${i === pick ? 'is-on' : ''}`} onClick={() => setPick(i)}>
+                  <Icon name="file" size={18} />
+                  <span className="lw-doc__t">
+                    <span className="lw-doc__n">{f.name}</span>
+                    <span className="lw-quiet">{[f.by, f.at ? at(f.at) : '', f.where].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+              ),
+            )}
+          </div>
         ))}
-      </ul>
+      </div>
       <figure className="lw-docs__view">
         <div className="lw-docs__bar">
           <span className="lw-doc__n">{cur.name}</span>

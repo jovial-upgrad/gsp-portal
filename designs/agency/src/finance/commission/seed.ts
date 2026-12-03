@@ -54,8 +54,9 @@ export const sampleSettings = (): Settings => ({
   rpGst: 10,
   invPrefix: 'INV-',
   billPrefix: 'BIL-',
-  // Jovial, 10 Nov (Q47): days after an invoice request (RP) and after a line's due date (university); no escalation
-  reminders: { rpInvoice: [3, 7, 14], uniPayment: [0, 7, 14], rpPayment: [0, 7, 14] },
+  // Jovial, 10 Nov (Q47): days after a line's due date (university) and after Pay within (RP payments); no escalation.
+  // Jovial, 3 Dec (R280): no reminders to the RP about its invoice
+  reminders: { uniPayment: [0, 7, 14], rpPayment: [0, 7, 14] },
   // Jovial, 3 Dec: a university's chat message about commission notifies Commissions: IP lines (T104's words, now a notification)
   chatAlert: { words: ['commission', 'invoice', 'remittance'], queue: 'q-comm-ip' },
   // R202 (Jovial and Suman, 27 Nov): Finance's chart of accounts, tax types, tracking, banks and import files, as Xero has them

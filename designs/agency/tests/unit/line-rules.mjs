@@ -304,7 +304,9 @@ try {
       const got = Math.round(d.amount * 50) / 100;
       const outD = store.shortPayment([{ tx: d.id, invoice: d.invoice, uni: d.uni, paid: got }], 'SP-L1', 'Lower fee', '2026-12-01', 'Tester', d.currency, undefined, extra);
       r = run().res;
-      ok('E39 paid less: full credit note and a new invoice for what came in, Paid', !!r.byId.get(d.id)?.credited && outD.credits[0]?.startsWith(`CN-${d.invoice}`) && r.txs.some((x) => x.invoice === 'SP-L1' && Math.abs(x.amount - got) < 0.01 && x.status === 'Paid'));
+      // R281 (Jovial, 3 Dec): not in an Export for Xero yet, it's edited down and Paid; once exported, credit and re-invoice
+      if (outD.edited.includes(d.id)) ok('R281 paid less, not exported yet: the line is edited down to what came in, Paid, no credit note', !r.byId.get(d.id)?.credited && Math.abs(r.byId.get(d.id).amount - got) < 0.01 && r.byId.get(d.id).status === 'Paid' && !outD.credits.length);
+      else ok('E39 paid less: full credit note and a new invoice for what came in, Paid', !!r.byId.get(d.id)?.credited && outD.credits[0]?.startsWith(`CN-${d.invoice}`) && r.txs.some((x) => x.invoice === 'SP-L1' && Math.abs(x.amount - got) < 0.01 && x.status === 'Paid'));
     } else ok('E39 paid less: a line to test', false, 'none left');
     // write off the rest of a line paid short (instalments): counts as Paid
     const e = fresh().find((x) => ![a.id, b.id, c.id, d?.id].includes(x.id));

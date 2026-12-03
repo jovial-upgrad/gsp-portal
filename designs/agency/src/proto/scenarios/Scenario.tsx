@@ -134,7 +134,7 @@ export function ScenarioBar({ role, onRole }: { role: Role; onRole: (r: Role) =>
           GSP · Finance <span>Commission lines, Setup</span>
         </button>
         <button type="button" aria-pressed={role === 'rp-admin'} onClick={() => onRole('rp-admin')}>
-          RP Admin <span>Earnings{rpName ? `, as ${rpName}` : ''}</span>
+          RP Admin <span>Commission{rpName ? `, as ${rpName}` : ''}</span>
         </button>
       </div>
 

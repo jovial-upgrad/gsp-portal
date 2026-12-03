@@ -13,7 +13,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'rp-admin'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(URL + '#home'); await wait(1500);
-    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Earnings'); x && x.click(); }); await wait(1000);
+    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Commission'); x && x.click(); }); await wait(1000);
     // three tabs (12 Nov): Overview, Invoices to send, Commission lines
     const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
     ok(tabs.join('|') === 'Overview|Invoices to send|Commission lines', `${width}px: tabs ${tabs.join('|')}`);
@@ -42,6 +42,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const lead = await p.locator('main .stu__lead').first().innerText();
     const acct = await p.evaluate(() => document.body.innerText);
     ok(/Horizon Overseas/.test(lead) && /Horizon Overseas/.test(acct) && !/GSP test agency/.test(lead + acct), `${width}px Jovial 3 Dec: one agency name, Horizon Overseas, on Earnings and the account (${lead.slice(0, 50)}…)`);
+    // Jovial, 3 Dec: the RP never sees a calculation ID; the page is "Commission" (one word for RPs)
+    const mainTxt = await p.locator('main').innerText();
+    ok(!/Calculation/i.test(mainTxt) && !/\bC-[0-9A-Z]{7}\b/.test(mainTxt), `${width}px 3 Dec: no calculation ID on the RP's Commission page`);
+    ok(/^Commission$/.test((await p.locator('main h1').first().innerText()).trim()) && !/Earnings/.test(acct), `${width}px 3 Dec: the page is Commission, and nothing reads Earnings`);
     const all = await p.locator('main table tbody tr').allInnerTexts();
     const today = new Date(new Date().toDateString()).getTime();
     const past = all.filter((r) => { const m = r.match(/About (\d{1,2} \w{3} \d{4})/); return m && new Date(m[1]).getTime() < today; });

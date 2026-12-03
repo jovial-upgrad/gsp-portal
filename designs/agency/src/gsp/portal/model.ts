@@ -39,7 +39,7 @@ export const LOCKED_COPY: Partial<Record<Section, { title: string; text: string 
   profile: { title: 'Profile', text: 'Your business details, documents and team.' },
   students: { title: 'Students', text: 'Add students once and keep their documents in one place.' },
   applications: { title: 'Applications', text: 'Apply for your students and see who has each application.' },
-  earnings: { title: 'Earnings', text: 'See the commission you’ve earned and when it’s paid.' },
+  earnings: { title: 'Commission', text: 'See the commission you’ve earned and when it’s paid.' },
 };
 
 /** The owner who registered is the agency's admin. */

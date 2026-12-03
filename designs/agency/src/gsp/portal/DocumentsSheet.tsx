@@ -147,7 +147,7 @@ export function DocumentsSheet({
           <>
             <span className="who who--ok">Verified</span>
             <p className="dstatus__title">GSP verified your documents</p>
-            <p className="dstatus__text">Verified {whenLabel(join.verifiedAt)}. Students, applications and earnings are open.</p>
+            <p className="dstatus__text">Verified {whenLabel(join.verifiedAt)}. Students, applications and commission are open.</p>
           </>
         )}
       </div>

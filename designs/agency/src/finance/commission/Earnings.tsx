@@ -148,7 +148,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
     <div className="ipage cearn">
       <header className="stu__head ihead">
         <div className="stu__titles">
-          <h1 className="page__title">Earnings</h1>
+          <h1 className="page__title">Commission</h1>
           <p className="stu__lead">The commission {rpShown} earns on each enrolled student, and when GSP pays it. In each university’s currency.</p>
         </div>
       </header>
@@ -161,7 +161,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
 
       <RecordTabs
         id="cearn-page"
-        label="Earnings"
+        label="Commission"
         tab={tab}
         setTab={setTab}
         tabs={[

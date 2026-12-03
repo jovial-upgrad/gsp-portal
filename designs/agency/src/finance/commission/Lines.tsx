@@ -11,7 +11,7 @@ import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
-import { HowWorked, InvoiceSheet, StatusPill, numOf, numText } from './parts';
+import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, totalsText, type Tx } from './engine';
 import { blankView, csvRows, filterLines, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
@@ -27,7 +27,7 @@ import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
 import { ShortPaymentSheet, type ShortItem } from './ShortPayment';
-import { shortPayment } from './store';
+import { shortPathOf, shortPayment } from './store';
 import type { BankAccount } from './model';
 import { AddLinesSheet, BulkWithdrawSheet, CreditSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCredit, withPrefix } from './credit';
 import { LineRecord } from './LineRecord';
@@ -49,7 +49,7 @@ type Who = { name: string; email: string; role: string; region: string };
  * Finance's to-do (Jovial, 10 Nov, D1): worklist tiles (Ready to invoice, Overdue, Part paid, Invoices to check, Approved
  * to pay, To confirm) that filter the lines; **Exceptions** (lines that can't be priced safely, held, each a T82 task);
  * **Students to confirm** (D19; no button to close a tier period, Jovial 16 Nov); (no lump sums: Jovial, 13 Nov, a university's one-off payment is a Record payment on its lines or goes in Xero);
- * and GSP's invoice recorded here with the number Finance types; the monthly Export for Xero takes it to Xero (R202).
+ * and GSP's invoice recorded here with the number Finance types; the next Export for Xero takes it to Xero (R202).
  */
 export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, start, windowOnly }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string; /** 1 Dec: opened from a My work task, on its lines. */ start?: LinesStart; /** QA r3b (N2): only the line's window and its actions' sheets, over the page it was opened from (My work's task panel). */ windowOnly?: boolean }) {
   const s = useComm();
@@ -83,7 +83,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [creditFor, setCreditFor] = useState<{ txs: Tx[]; amounts: Record<string, number>; why: string } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [bulkOut, setBulkOut] = useState(false);
-  // R202 (27 Nov): the monthly Export for Xero
+  // R202 (27 Nov): the Export for Xero (any time, by anyone in Finance: Jovial, 3 Dec, R283)
   const [xeroOut, setXeroOut] = useState(false);
   const extra = useMemo(() => enrolmentsOf(apps, students), [apps, students]);
   // 17 Nov: Key details and Add lines from a line, without leaving the page
@@ -196,7 +196,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               Not at the earned date yet: {lines.filter(beforeEarned).map((t) => `${t.id} (${t.trigger ? `earned ${dayText(t.trigger)}` : 'earned date not known yet'}${t.forecast ? ', an estimate' : ''})`).join('; ')}. The invoice goes out now; the lines stay as worked out.
             </p>
           )}
-          <p>{totalsText(sumBy(lines))}{lines.some((t) => t.gst) ? ', plus GST' : ''}{credits.length ? `, after ${credits.length} ${credits.length === 1 ? 'credit' : 'credits'} (${totalsText(sumBy(credits))}) that ${credits.length === 1 ? 'goes' : 'go'} on this invoice` : ''}. Enter the invoice number: the lines are Invoiced, and the month’s Export for Xero takes the invoice to Xero, which sends it.</p>
+          <p>{totalsText(sumBy(lines))}{lines.some((t) => t.gst) ? ', plus GST' : ''}{credits.length ? `, after ${credits.length} ${credits.length === 1 ? 'credit' : 'credits'} (${totalsText(sumBy(credits))}) that ${credits.length === 1 ? 'goes' : 'go'} on this invoice` : ''}. Enter the invoice number: the lines are Invoiced, and the next Export for Xero takes the invoice to Xero, which sends it.</p>
           {fees.length > 0 && (
             <ul className="cline">
               {fees.map(([id, f]) => (
@@ -239,7 +239,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       'Request invoice',
       <p>
         {totalsText(sumBy(lines))}
-        {rec.length ? `, less ${rec.length} ${rec.length === 1 ? 'recovery' : 'recoveries'} (${totalsText(sumBy(rec))}) that ${rec.length === 1 ? 'goes' : 'go'} with it` : ''}. {rpName(rp)} sees {lines.length === 1 ? 'it' : 'them'} on Earnings › Invoices to send and is told (N16{rec.length ? ', and N26 for the recovery' : ''}); reminders follow at {(s.settings.reminders?.rpInvoice ?? []).join(', ')} days.
+        {rec.length ? `, less ${rec.length} ${rec.length === 1 ? 'recovery' : 'recoveries'} (${totalsText(sumBy(rec))}) that ${rec.length === 1 ? 'goes' : 'go'} with it` : ''}. {rpName(rp)} sees {lines.length === 1 ? 'it' : 'them'} on its Commission page › Invoices to send and is told (N16{rec.length ? ', and N26 for the recovery' : ''}).
         {wait.length ? ` ${wait.length} ${wait.length === 1 ? 'recovery waits' : 'recoveries wait'} (${totalsText(sumBy(wait))}): ${wait.length === 1 ? 'it’s' : 'they’re'} in another currency, so ${wait.length === 1 ? 'it goes' : 'they go'} with ${rpName(rp)}’s next request in that currency.` : ''}
       </p>,
       () => {
@@ -265,7 +265,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /**
    * One line's actions: its ⋯ menu, and the same in its window (Finance, 1 Dec). QA round 3 (S4): one way to change the
    * amount for each state of the line: Override before it's invoiced (or Correct amount, entered by hand); Edit amount
-   * once invoiced and until the month's Export for Xero; Change amount or Credit note after it. On a kept line Override
+   * once invoiced and until it's in an Export for Xero; Change amount or Credit note after it. On a kept line Override
    * changes only the due date or the hold, and says so. Change status offers only what no record has to stand behind.
    */
   const menuOf = (t: Tx) => {
@@ -324,6 +324,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /** What the Status cell says under the pill, most important first (the table shows the first; all are its title). */
   const statusNotes = (t: Tx) =>
     [
+      // Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it
+      t.reduced ? reducedWords(t) : '',
+      shortWords(t),
       t.heldWhy,
       t.nopayWhy,
       t.statusWhy,
@@ -332,7 +335,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.reverses ? `Credit note: reverses ${t.reverses}` : '',
       t.followsWhy ? `Follows ${t.matches} (moved by ${t.followsWhy})` : '',
       t.forecast ? 'Estimate: the student isn’t enrolled yet' : '',
-      t.override && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}: ${t.override.reason}`) : '',
+      t.override && !t.shortPaid && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}: ${t.override.reason}`) : '',
     ].filter((x): x is string => !!x);
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
@@ -479,7 +482,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   !pay && (
                     <span className="cmuted">
                       {sel.every((t) => t.status === ASKED_RP) && onlyOne('rp')
-                        ? `Waiting for ${sel[0].rpName}’s invoice, asked for on ${dayText(sel.map((t) => t.requested ?? '').sort()[0])}. Reminders go at ${(s.settings.reminders?.rpInvoice ?? []).join(', ')} days; when it arrives, it’s in To do › Invoices to check.`
+                        ? `Waiting for ${sel[0].rpName}’s invoice, asked for on ${dayText(sel.map((t) => t.requested ?? '').sort()[0])}. No reminders go to the RP; when it arrives, it’s in To do › Invoices to check.`
                         : `Tick ${ACTION_FROM.request.join(' or ')} lines of one RP to ask for its invoice, or its ${ACTION_FROM.pay.join(' or ')} lines to mark them paid.`}
                     </span>
                   )
@@ -717,6 +720,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       <td className="num ctab__num">
                         {money(t.amount, t.currency)}
                         {!!t.gst && t.currency !== 'AUD' && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
+                        {t.shortPaid && <span className="iw-sub">{shortWords(t)}</span>}
+                        {t.reduced && <span className="iw-sub">{reducedWords(t)}</span>}
                       </td>
                       {side === 'uni' && <td className="num ctab__num">{gstOf(t) === '' ? <span className="cmuted">—</span> : money(gstOf(t) as number, t.currency)}</td>}
                       {side === 'uni' && <td className="num ctab__num">{totalOf(t) === '' ? <span className="cmuted">—</span> : money(totalOf(t) as number, t.currency)}</td>}
@@ -791,7 +796,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             const came = roundMoney(ids.reduce((n, x) => n + (gross[x] ?? paid[x] ?? 0), 0), t.currency);
             const nPaid = ids.length - instal.length;
             recordPayment(t.uni, ids, came, t.currency, date, who.name, Object.fromEntries(ids.map((x) => [x, paid[x]])), Object.fromEntries(instal.map((x) => [x, s.settings.partReasons[0] ?? ''])), lessIds.length ? part(amount) : bank, Object.fromEntries(ids.filter((x) => gross[x] != null).map((x) => [x, gross[x]])));
-            say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${money(came, t.currency)} from ${t.uniName} recorded into ${bank.name}${nPaid ? `: ${nPaid === 1 && ids.length === 1 ? `${ids[0]} is Paid` : `${nPaid} ${nPaid === 1 ? 'line' : 'lines'} Paid`}` : ''}${instal.length ? `${nPaid ? ',' : ':'} ${instal.length === 1 ? `${instal[0]} stays Part paid` : `${instal.length} lines stay Part paid`}, the rest coming later` : ''}${lessIds.length ? `. ${lessIds.length === 1 ? 'One line was' : `${lessIds.length} lines were`} paid less: credit and re-invoice next` : ''}.`);
+            say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${money(came, t.currency)} from ${t.uniName} recorded into ${bank.name}${nPaid ? `: ${nPaid === 1 && ids.length === 1 ? `${ids[0]} is Paid` : `${nPaid} ${nPaid === 1 ? 'line' : 'lines'} Paid`}` : ''}${instal.length ? `${nPaid ? ',' : ':'} ${instal.length === 1 ? `${instal[0]} stays Part paid` : `${instal.length} lines stay Part paid`}, the rest coming later` : ''}${lessIds.length ? `. ${lessIds.length === 1 ? 'One line was' : `${lessIds.length} lines were`} paid less: settle ${lessIds.length === 1 ? 'it' : 'them'} next` : ''}.`);
           }
           setPaying(null);
           setTicked([]);
@@ -808,7 +813,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           const cur = sp.items[0].t.currency;
           const got = roundMoney(sp.items.reduce((n, x) => n + x.paid, 0), cur);
           const out = shortPayment(sp.items.map((x) => ({ tx: x.t.id, invoice: x.t.invoice!, uni: x.t.uni, paid: x.paid })), number, why, sp.date, who.name, cur, sp.bank, extra);
-          say(`${out.credits.join(', ')} credits the original in full; ${number} invoices ${money(got, cur)}, recorded Paid.`);
+          // R281: the edit path (not exported yet) or the credit path (exported), line by line
+          say([out.edited.length ? `${out.edited.join(', ')} edited down to what was paid and recorded Paid, no credit note` : '', out.credits.length ? `${out.credits.join(', ')} credits the original in full; ${number} invoices what came in, recorded Paid` : ''].filter(Boolean).join('. ') + `. ${money(got, cur)} in all; the RP lines shrink in proportion.`);
           setShort(null);
         }}
       />
@@ -1050,8 +1056,8 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
       <p>
         {full.length - instal.length - less.length ? `${full.length - instal.length - less.length} ${full.length - instal.length - less.length === 1 ? 'line becomes' : 'lines become'} Paid, and the matching RP lines Ready to request.` : ''}
         {instal.length ? ` ${instal.length} ${instal.length === 1 ? 'line stays' : 'lines stay'} Part paid, open for the rest (chased when overdue).` : ''}
-        {less.length ? ` ${less.length} paid less, and no more is coming: the credit note and new invoice for what came in open next.` : ''} Into {bank} ({money(landed ?? 0, bk?.currency ?? cur)} landed).
-        {early.length ? ` Paid early: invoice ${invFull} is raised for ${early.length === 1 ? 'it' : `these ${early.length} lines`} first, and goes to Xero in the month’s export.` : ''}
+        {less.length ? ` ${less.length} paid less, and no more is coming: next, ${less.length === 1 ? 'it’s' : 'they’re'} settled for what came in (edited down if not yet exported to Xero, else a credit note and new invoice).` : ''} Into {bank} ({money(landed ?? 0, bk?.currency ?? cur)} landed).
+        {early.length ? ` Paid early: invoice ${invFull} is raised for ${early.length === 1 ? 'it' : `these ${early.length} lines`} first, and goes to Xero in the next Export for Xero.` : ''}
       </p>
     );
     ask(`Record ${money(total, cur)}${anyGst ? ' (including GST)' : ''} received from ${txs[0].uniName} on ${dayText(date)}?`, 'Record payment', body, () =>
@@ -1072,7 +1078,7 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
       <div className="iform__grid">
         {(txs ?? []).map((t) => (
           <div key={t.id} className="iform__wide cpay__line">
-            <Field id={`cpay-${t.id}`} label={`${t.id} · ${t.student}${t.invoice ? ` · invoice ${t.invoice}` : ''}: received (${t.currency}${t.gst ? ', including GST' : ''})`} required error={tried ? lineErr(t) : null} hint={isLess(t) ? (later[t.id] ? 'The rest is coming later: the line stays Part paid, open for the rest.' : 'Paid less, and no more is coming: the line is credited and invoiced again at what came in, next.') : `Still owed: ${owedText(t)}`}>
+            <Field id={`cpay-${t.id}`} label={`${t.id} · ${t.student}${t.invoice ? ` · invoice ${t.invoice}` : ''}: received (${t.currency}${t.gst ? ', including GST' : ''})`} required error={tried ? lineErr(t) : null} hint={isLess(t) ? (later[t.id] ? 'The rest is coming later: the line stays Part paid, open for the rest.' : shortPathOf(commState(), t.id) === 'edit' ? 'Paid less, and no more is coming: not in an Export for Xero yet, so the line is edited down to what came in, next. No credit note.' : 'Paid less, and no more is coming: already exported to Xero, so it’s credited in full and invoiced again at what came in, next.') : `Still owed: ${owedText(t)}`}>
               <TextInput id={`cpay-${t.id}`} inputMode="decimal" value={numText(paid[t.id] ?? null)} invalid={tried && !!lineErr(t)} onChange={(e) => setPaid((x) => ({ ...x, [t.id]: numOf(e.target.value) }))} />
             </Field>
             {isLess(t) && (
@@ -1083,7 +1089,7 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
           </div>
         ))}
         {early.length > 0 && (
-          <Field id="cpay-inv" label="Invoice number" required error={tried ? err.inv : null} className="iform__wide" hint={`Paid early: ${early.map((t) => t.id).join(', ')} ${early.length === 1 ? 'isn’t' : 'aren’t'} invoiced yet. Finance’s number for the invoice; it’s raised first and goes to Xero in the month’s export.`}>
+          <Field id="cpay-inv" label="Invoice number" required error={tried ? err.inv : null} className="iform__wide" hint={`Paid early: ${early.map((t) => t.id).join(', ')} ${early.length === 1 ? 'isn’t' : 'aren’t'} invoiced yet. Finance’s number for the invoice; it’s raised first and goes to Xero in the next Export for Xero.`}>
             <TextInput id="cpay-inv" value={invNo} invalid={tried && !!err.inv} onChange={(e) => setInvNo(e.target.value)} />
           </Field>
         )}
@@ -1145,7 +1151,7 @@ function CorrectSheet({ t, onClose, onDone, ask, mode = 'hand' }: { t: Tx | null
       sub={inv ? `${t.id} · ${t.student}: on invoice ${t.invoice}, not exported to Xero yet` : `${t.id} · ${t.student}: entered by hand, nothing paid on it yet`}
       footer={<Foot onClose={onClose} label={inv ? 'Edit amount' : 'Correct'} onGo={go} />}
     >
-      {inv && <p className="cline">Until the month’s Export for Xero, an invoiced line can be changed here. After that, use Change amount or Credit note.</p>}
+      {inv && <p className="cline">Until it’s in an Export for Xero, an invoiced line can be changed here. After that, use Change amount or Credit note.</p>}
       <div className="iform__grid">
         <Field id="ccor-amt" label={`Right amount (${t.currency})`} required error={tried ? err.amount : null}>
           <TextInput id="ccor-amt" inputMode="decimal" value={numText(amount)} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
@@ -1174,7 +1180,7 @@ function WriteOffSheet({ t, reasons, kinds, onClose, onDone, ask }: { t: Tx | nu
   const go = () => {
     setTried(true);
     if (!reason || !kind) return;
-    ask(`Write off ${money(rest, t.currency)} on ${t.id}?`, 'Write off', <p>The line counts as Paid at {money(t.received ?? 0, t.currency)}. Its RP line stays at its share of what came in. {kind === kinds[1] ? 'In the month’s Xero export it’s a credit note coded to bad debt.' : 'In the month’s Xero export it’s a credit note against the line’s revenue account.'}</p>, () => onDone(rest, reason, kind));
+    ask(`Write off ${money(rest, t.currency)} on ${t.id}?`, 'Write off', <p>The line counts as Paid at {money(t.received ?? 0, t.currency)}. Its RP line stays at its share of what came in. {kind === kinds[1] ? 'In the next Export for Xero it’s a credit note coded to bad debt.' : 'In the next Export for Xero it’s a credit note against the line’s revenue account.'}</p>, () => onDone(rest, reason, kind));
   };
   return (
     <Sheet open onClose={onClose} center className="iform" title={`Write off the rest of ${t.id}`} sub={`${t.uniName} paid ${money(t.received ?? 0, t.currency)} of ${money(t.amount, t.currency)}`} footer={<Foot onClose={onClose} label="Write off" onGo={go} />}>
@@ -1392,7 +1398,7 @@ function OverrideSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => vo
   return (
     <Sheet open onClose={onClose} center className="iform" title={locked ? `Due date or hold: ${t.id}` : `Override ${t.id}`} sub={`${SIDES[t.side]} · ${t.what}`} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
       <div className="iform__grid">
-        <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until the month’s Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}`}>
+        <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}`}>
           <TextInput id="cov-amount" inputMode="decimal" value={numText(locked ? t.amount : amount)} disabled={locked} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
         </Field>
         <Field id="cov-due" label="Due date" required error={tried ? err.due : null} hint={`Worked out: ${dayText(t.base.due)}`}>

@@ -133,7 +133,7 @@ const openApp = async (p, nav, id) => {
   /* ---------- RP Admin ---------- */
   {
     const { ctx, p, errs, nav, main } = await role(b, 'rp-admin');
-    await nav('Earnings').click();
+    await nav('Commission').click();
     await wait(1200);
     // the lines are on Earnings' Commission lines tab (12 Nov)
     await p.locator('main [role=tab]', { hasText: /^Overview/ }).first().click(); await wait(400);

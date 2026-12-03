@@ -51,7 +51,7 @@ export function MpEarnings({ mp, me = '', apps = [], students = [], start = '' }
     <div className="ipage cearn cmp-earn">
       <header className="stu__head ihead">
         <div className="stu__titles">
-          <h1 className="page__title">Earnings</h1>
+          <h1 className="page__title">Commission</h1>
           <p className="stu__lead">{`What GSP pays ${name} on its RPs’ students${rps.length ? ` (${rps.join(', ')})` : ''}, and when. In each university’s currency.`}</p>
         </div>
         {toSend.length > 0 && (
@@ -60,7 +60,7 @@ export function MpEarnings({ mp, me = '', apps = [], students = [], start = '' }
           </Button>
         )}
       </header>
-      <Tiles label="Earnings" value={tile} onPick={setTile} items={tiles} />
+      <Tiles label="Commission" value={tile} onPick={setTile} items={tiles} />
       {shown.length ? (
         <div className="stab-wrap">
           <table className="itab ctab">

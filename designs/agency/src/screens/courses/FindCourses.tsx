@@ -155,7 +155,7 @@ export function FindCourses({
           <Switch id="fc-view" checked={s.studentView} onChange={(v) => set((p) => ({ ...p, studentView: v }))}>
             Student view
           </Switch>
-          <p className="find__view-note">Hides earnings while you share your screen.</p>
+          <p className="find__view-note">Hides commission while you share your screen.</p>
         </div>}
       </header>
 

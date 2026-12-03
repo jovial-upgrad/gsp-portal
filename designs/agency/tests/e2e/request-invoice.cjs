@@ -47,7 +47,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     // the RP's side: what it sees
     // the address may be an open line's link (#line/…), which opens Finance's Commission lines: go home as the RP
     await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.goto(URL + '#home'); await p.reload(); await p.waitForSelector('button.pnav__item, .shell__side nav button', { timeout: 120000, state: 'attached' }); await wait(1500);
-    await nav('Earnings');
+    // 3 Dec: the RP's page is Commission (the menu's, not another button with that word)
+    await p.evaluate(() => { const x = [...document.querySelectorAll('.shell__side nav button, button.pnav__item')].find((e) => e.textContent.trim() === 'Commission'); x && x.click(); }); await wait(900);
     await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
     await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click(); await wait(400);
     const st = await p.locator('main tbody').innerText();

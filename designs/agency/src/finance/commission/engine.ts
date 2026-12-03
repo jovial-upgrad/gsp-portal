@@ -13,7 +13,7 @@
  *
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
-import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
+import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { ADDS, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
@@ -152,6 +152,15 @@ export type Tx = {
   promo?: string;
   /** An Adjustment: the line it adjusts. */
   adjusts?: string;
+  /** A line invoiced again after a credit note reversed the one before (17 Nov): that line's ID. */
+  replaces?: string;
+  /** University → GSP (Jovial, 3 Dec, R281): paid less than invoiced, nothing more coming, and how it was settled. */
+  shortPaid?: ShortPay;
+  /**
+   * GSP → RP (Jovial, 3 Dec, R282): reduced in proportion to a short payment on the university line it follows: `pct`
+   * of what it would have been, as the university paid `paid` of the `invoiced` (both before GST, the university's currency).
+   */
+  reduced?: { pct: number; paid: number; invoiced: number; currency: string; line: string; full: number };
   /** Invoiced, requested or paid: its amount and what it's for are kept as they were. */
   frozen?: boolean;
   /** The invoice it's on: GSP's to the university (its number), or the RP's (its file). */
@@ -385,7 +394,7 @@ export function feesMissing(e: Pick<Enrolment, 'fees'>, terms?: Pick<TermsBody, 
 
 /* ---------- the engine ---------- */
 
-type Draft = { slot: string; type: TxType; what: string; rpWhat: string; amount: number; trigger: string; due?: string; period?: number; year?: number; term?: number; matches?: string; notice?: string; currency?: string; trace?: Step[]; estimated?: boolean; credit?: string; mp?: string; invoiceFrom?: string };
+type Draft = { reduced?: Tx['reduced']; slot: string; type: TxType; what: string; rpWhat: string; amount: number; trigger: string; due?: string; period?: number; year?: number; term?: number; matches?: string; notice?: string; currency?: string; trace?: Step[]; estimated?: boolean; credit?: string; mp?: string; invoiceFrom?: string };
 const HOLDS = new Set<string>(EXCEPTIONS.filter((x) => x.hold).map((x) => x.type));
 
 /**
@@ -412,6 +421,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   // credit notes (17 Nov): the head line each one reverses, and the new invoice its new lines go on
   const creditOf = new Map<string, CreditNote>();
   (state.credits ?? []).forEach((c) => c.txs.forEach((t) => creditOf.set(t, c)));
+  // Jovial, 3 Dec (R281): the short payments, the latest for each line
+  const shortBy = new Map<string, ShortPay>();
+  [...(state.shorts ?? [])].sort((a, b) => a.at - b.at).forEach((x) => shortBy.set(x.tx, x));
   const reissueOf = (key: string) => reissueIn(state, key);
   // lines Finance marked Not payable by hand, with why (17 Nov); a lifted one is payable again
   const markedNP = new Map<string, { reason: string; by: string; at: number }>();
@@ -746,6 +758,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         trace: f?.trace ?? x.trace,
         estimated: x.estimated,
         invoiceFrom: x.invoiceFrom,
+        ...(x.reduced ? { reduced: x.reduced } : {}),
         // Jovial, 2 Dec: a master partner's line: it pays the MP; the RP the student came through stays on it
         ...(x.mp ? { rp: x.mp, rpName: mpNameOf(x.mp), mp: x.mp, viaRp: e.rp, viaRpName: base.rpName } : {}),
         _base: f ? f.base : round2(x.amount, x.currency ?? cur),
@@ -781,7 +794,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const m = slot.match(/#r(\d+)$/);
         const next = m ? slot.replace(/#r\d+$/, `#r${Number(m[1]) + 1}`) : `${slot}#r1`;
         const amt = cn.revised[id] ?? (d ? d.amount : undefined);
-        return [...lines, ...(amt == null ? [] : chain(side, next, d ?? { slot: next, type: fr.type, what: fr.what, rpWhat: fr.rpWhat, amount: amt, trigger: fr.trigger, period: fr.period, matches: fr.matches, notice: fr.notice, currency: fr.currency }, { amount: amt, cn, was: id }))];
+        const again = amt == null ? [] : chain(side, next, d ?? { slot: next, type: fr.type, what: fr.what, rpWhat: fr.rpWhat, amount: amt, trigger: fr.trigger, period: fr.period, matches: fr.matches, notice: fr.notice, currency: fr.currency }, { amount: amt, cn, was: id });
+        again.filter((l) => l.key === lineKey(e.app, side, next)).forEach((l) => (l.replaces = id));
+        return [...lines, ...again];
       }
       // E27: kept lines on an application that no longer earns stay exactly as they were, with nothing taken back
       if (e.only && !over.get(id)) return lines;
@@ -1144,6 +1159,46 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const mpOn = mpTermsOn(state, rp, startOf(e));
     const rpKept = Object.values(state.frozen).some((f) => f.app === e.app && f.side === 'rp' && !f.mp) || Object.entries(state.ids).some(([k, id]) => k.startsWith(`${e.app}|rp|`) && !/\|rp\|mp/.test(k) && rpActed.has(id));
     const viaMp = mpOn?.T.model === 'All through the MP' && !rpKept;
+    // Jovial, 3 Dec (R281): a line paid less, nothing more coming, carries its short payment: the line itself (edited down
+    // while it wasn't exported) or the line invoiced again in place of the one credited
+    uniTxs.forEach((t) => {
+      if (t.credited || t.reverses) return;
+      const sp = shortBy.get(t.id) ?? (t.replaces ? shortBy.get(t.replaces) : undefined);
+      if (!sp) return;
+      t.shortPaid = sp;
+      t.trace = [...(t.trace ?? []), step('Paid less', sp.path === 'edit' ? `${uniName0(sp.uni)} paid ${money(sp.paid, t.currency)} of the ${money(sp.invoiced, t.currency)} invoiced on ${sp.invoice}, and no more is coming (${sp.reason}). It wasn’t in an Export for Xero yet, so the line was edited down to what was paid (${sp.by}, ${dayText(sp.date)}): no credit note.` : `${uniName0(sp.uni)} paid ${money(sp.paid, t.currency)} of the ${money(sp.invoiced, t.currency)} invoiced on ${sp.invoice}, and no more is coming (${sp.reason}). ${sp.invoice} had gone out in an Export for Xero, so ${sp.credit ?? `CN-${sp.invoice}`} credited it in full and this line invoices what was paid${sp.reissue ? ` on ${sp.reissue}` : ''}.`)];
+    });
+    /** The short payment on the university line an RP line follows, as a share of what was invoiced (R282). */
+    const shortOn = (L: Tx | undefined): Tx['reduced'] | undefined => {
+      const sp = L?.shortPaid;
+      if (!L || !sp || !(sp.invoiced > 0) || sp.paid >= sp.invoiced - 0.005) return undefined;
+      return { pct: Math.round((sp.paid / sp.invoiced) * 10000) / 100, paid: sp.paid, invoiced: sp.invoiced, currency: L.currency, line: sp.tx, full: 0 };
+    };
+    const reducedStep = (r: NonNullable<Tx['reduced']>, cur0: string, now: number) => step('Paid less', `Reduced to ${pct(r.pct)} because the university paid ${money(r.paid, r.currency)} of ${money(r.invoiced, r.currency)} (${r.line}): ${money(round2(r.full, cur0), cur0)} → ${money(round2(now, cur0), cur0)}.`);
+    /**
+     * Jovial, 3 Dec (R282): a short payment shrinks what the RP (or its MP) gets on that student, all in proportion to what
+     * the university paid of what was invoiced: the share lines follow the university line they match (worked out on what
+     * was paid, the working says so), and the notice and agreement lines on top (bonus, % of tuition) shrink by the same
+     * proportion as the line they follow (study period 1's). A milestone (a count of students) doesn't.
+     */
+    const shrink = (ds: Draft[], onTop: RegExp) => {
+      const top = shortOn(first());
+      ds.forEach((d) => {
+        if (d.type === 'Recovery') return;
+        if (d.matches) {
+          const r = shortOn(uniTxs.find((x) => x.id === d.matches));
+          if (!r) return;
+          const full = r.paid > 0 ? (d.amount * r.invoiced) / r.paid : d.amount;
+          d.reduced = { ...r, full: round2(full, d.currency ?? cur) };
+          d.trace = [...(d.trace ?? []), reducedStep(d.reduced, d.currency ?? cur, d.amount)];
+        } else if (top && onTop.test(d.slot)) {
+          const full = d.amount;
+          d.amount = (full * top.paid) / top.invoiced;
+          d.reduced = { ...top, full: round2(full, d.currency ?? cur) };
+          d.trace = [...(d.trace ?? []), reducedStep(d.reduced, d.currency ?? cur, d.amount)];
+        }
+      });
+    };
     // GSP → RP
     const rec = state.records.find((x) => x.rp === e.rp);
     const rpView = rec?.view ?? state.settings.rpView;
@@ -1286,6 +1341,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       (A.bonuses ?? []).forEach((b) => {
         if (b.when === 'Every enrolment' || n === b.nth) drafts.push({ slot: `ab:${b.id}`, type: 'Bonus', what: `${b.desc} (${ag.name})${b.when === 'Every enrolment' ? '' : `: enrolment ${b.nth}`}`, rpWhat: `Bonus: ${b.desc}`, amount: b.amount, trigger: firstT?.trigger ?? e.enrolled, currency: b.currency || undefined, trace: [step('Agreement bonus', `${b.desc}: ${money(b.amount, b.currency || cur)}${b.when === 'Every enrolment' ? ' on every enrolment' : `, on the ${b.nth}th enrolment GSP is paid for in the window`}.`)] });
       });
+      shrink(drafts, /^(nt|tp|ab):/);
       // Jovial, 2 Dec: an MP "on top", taken from the RP's share: the RP's line drops by the MP's %
       if (mpOn?.T.model === 'MP on top' && mpOn.T.fromRp)
         drafts.forEach((d) => {
@@ -1374,6 +1430,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
             mpDrafts.push({ slot: `mpms:${nt.id}:${m.count}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), ${nt.name}: milestone of ${m.count} paid enrolments across its RPs`, rpWhat: `Milestone: ${nt.name}`, amount: m.amount, trigger: firstPaidOn(e.app), notice: nt.id, currency: nt.currency || undefined, trace: [step('Milestone', `${nt.name}, issued to ${mpName}: ${m.count} enrolments of its RPs GSP has been paid for → ${money(m.amount, nt.currency || cur)}.`)] });
           });
         });
+      shrink(mpDrafts, /^(mpnt|mptp):/);
       mpDrafts.forEach((d) => {
         rpDone.add(lineKey(e.app, 'rp', d.slot));
         rpTxs.push(...chain('rp', d.slot, d));
@@ -1415,6 +1472,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         t.followsWhy = `${fol.by}: ${fol.reason}`;
       }
       const anchor = (t.matches ? uniTxs.find((x) => x.id === t.matches) : undefined) ?? first();
+      // R282: a line kept since a short payment still says it was reduced (its working was frozen with it)
+      if (!t.reduced && t.type !== 'Recovery' && !t.adjusts && (t.matches || /\|rp\|(nt|tp|ab|mpnt|mptp):/.test(t.key))) {
+        const L = t.matches ? uniTxs.find((x) => x.id === t.matches) : first();
+        const r = shortOn(L);
+        if (r && (!fr || fr.at >= L!.shortPaid!.at)) t.reduced = { ...r, full: r.paid > 0 ? round2((t.amount * r.invoiced) / r.paid, t.currency) : t.amount };
+      }
       // the bill number: the university invoice it follows, under the bill prefix (a notice bonus has none)
       if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S);
       if (!fr?.final) t.due = inv?.state === 'Accepted' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
@@ -1462,7 +1525,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       return per ? keepMonth(startOf(e), Math.round(((t.period ?? 1) * 12) / per)) : t.trigger;
     }
     function first() {
-      return uniTxs.find((t) => t.type === 'Course commission' && !t.adjusts) ?? uniTxs.find((t) => !t.adjusts);
+      // R281: a line credited and invoiced again is followed by the line that took its place
+      return uniTxs.find((t) => t.type === 'Course commission' && !t.adjusts && !t.credited && !t.reverses) ?? uniTxs.find((t) => t.type === 'Course commission' && !t.adjusts) ?? uniTxs.find((t) => !t.adjusts);
     }
     function firstPaidOn(app: string) {
       const k = lineKey(app, 'uni', 'p1');
@@ -1733,7 +1797,7 @@ export const rpsWithoutRecord = <R extends { id: string }>(state: CommState, acc
 /** Universities without terms: each makes a T81 task, and the "without terms" tile counts them. */
 export const unisWithoutTerms = <U extends { id: string }>(state: CommState, unis: U[]) => unis.filter((u) => !state.terms.some((t) => t.uni === u.id));
 
-export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N21' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27'; title: string; text: string; at: number };
+export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27'; title: string; text: string; at: number };
 /** Whether an RP is shown a line, by its view (Jovial, 11 Nov): its kind (a promotion is course commission; an adjustment
  * is what it adjusts) and its study period. */
 export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
@@ -1774,24 +1838,16 @@ const at9 = (d: string) => Date.parse(`${d}T09:00:00`);
 /**
  * The notifications the records make (bell and email): N16 to the RP when its invoice is asked for, N17 to Finance
  * when an RP sends one, N18 when GSP pays; and (Jovial, 10 Nov) N19 when an RP's invoice is sent back, with the reason,
- * N20 when it's approved (Q54); reminders (Q47, days from Settings, no escalation): N21 to the RP while lines it was
- * asked to invoice still aren't on an invoice, N22 to Finance while a University → GSP line is past due and not paid;
+ * N20 when it's approved (Q54); Finance's reminders (Q47, days from Settings, no escalation; Jovial, 3 Dec, R280: none to
+ * the RP about its invoice, N21 is retired): N22 to Finance while a University → GSP line is past due and not paid;
  * N23 to Finance while an approved RP line is past Pay within (D24), N24 when a university's terms are edited, and N25,
  * monthly, the notices and university contracts ending soon. (N6 and N15 are retired.)
  */
 export function commNotes(state: CommState, res: Result, rpName: (id: string) => string, today = new Date().toISOString().slice(0, 10), unis: Pick<CtxUni, 'id' | 'name' | 'agreement'>[] = []): CommNote[] {
   const total = (ids: string[]) => totalsText(sumBy(ids.map((i) => res.byId.get(i)).filter((x): x is Tx => !!x)));
-  const R = state.settings.reminders ?? { rpInvoice: [], uniPayment: [] };
+  const R = state.settings.reminders ?? { uniPayment: [], rpPayment: [] };
   // the RP hears only of lines it's shown (Jovial, 11 Nov): asking for a hidden line's invoice sends it nothing
   const seen = (ids: string[]) => ids.filter((i) => res.byId.get(i)?.rpSees !== false);
-  const rpReminders = state.requests.flatMap((r) => {
-    const open = seen(r.txs).filter((t) => ['Invoice requested', 'Sent back'].includes(res.byId.get(t)?.status ?? ''));
-    if (!open.length) return [];
-    return R.rpInvoice
-      .map((d) => addDays(r.date, d))
-      .filter((d) => d <= today)
-      .map((d, i): CommNote => ({ id: `n21-${r.id}-${i}`, to: 'rp', rp: r.rp, code: 'N21', title: 'Reminder: send your invoice to GSP', text: `${open.length} ${open.length === 1 ? 'line' : 'lines'}, ${total(open)}, asked for on ${dayText(r.date)}. Upload it on Earnings.`, at: at9(d) }));
-  });
   const uniReminders = res.txs
     .filter((t) => t.side === 'uni' && t.due && ['Invoiced', 'Overdue', 'Part paid'].includes(t.status))
     .flatMap((t) =>
@@ -1823,11 +1879,11 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
     ...state.requests
       .map((r) => ({ ...r, txs: seen(r.txs) }))
       .filter((r) => r.txs.length)
-      .map((r): CommNote => ({ id: `n16-${r.id}`, to: 'rp', rp: r.rp, code: 'N16', title: 'GSP is ready to pay you: send your invoice', text: `${r.txs.length} ${r.txs.length === 1 ? 'line' : 'lines'}, ${total(r.txs)}. Download GSP’s invoice on Earnings, or upload your own.`, at: r.at })),
+      .map((r): CommNote => ({ id: `n16-${r.id}`, to: 'rp', rp: r.rp, code: 'N16', title: 'GSP is ready to pay you: send your invoice', text: `${r.txs.length} ${r.txs.length === 1 ? 'line' : 'lines'}, ${total(r.txs)}. Download GSP’s invoice on the Commission page, or upload your own.`, at: r.at })),
     ...state.rpInvoices.map((i): CommNote => ({ id: `n17-${i.id}`, to: 'finance', rp: i.rp, code: 'N17', title: `${rpName(i.rp)} sent an invoice for ${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'}`, text: `${i.file.name}: ${total(i.txs)}. Check it on Commission lines.`, at: i.at })),
     ...state.rpInvoices
       .filter((i) => i.state === 'Sent back' && i.decided)
-      .map((i): CommNote => ({ id: `n19-${i.id}`, to: 'rp', rp: i.rp, code: 'N19', title: `GSP sent back your invoice ${i.file.name}`, text: `${i.reason ?? ''} Upload a new invoice on Earnings for ${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'}, ${total(i.txs)}.`.trim(), at: i.decided!.at })),
+      .map((i): CommNote => ({ id: `n19-${i.id}`, to: 'rp', rp: i.rp, code: 'N19', title: `GSP sent back your invoice ${i.file.name}`, text: `${i.reason ?? ''} Upload a new invoice on the Commission page for ${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'}, ${total(i.txs)}.`.trim(), at: i.decided!.at })),
     ...state.rpInvoices
       .filter((i) => i.state === 'Accepted' && i.decided)
       .map((i): CommNote => ({ id: `n20-${i.id}`, to: 'rp', rp: i.rp, code: 'N20', title: `GSP approved your invoice ${i.file.name}`, text: `${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'}, ${total(i.txs)}. GSP pays it next.`, at: i.decided!.at })),
@@ -1841,8 +1897,7 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
       .filter((t) => t.side === 'rp' && t.type === 'Recovery' && ((t.status === 'To recover' && !!t.requested) || (!t.requested && t.status === 'Recovered')))
       .map((t): CommNote => ({ id: `n26-${t.id}`, to: 'rp', rp: t.rp, code: 'N26', title: `${t.uniName} took back commission on ${t.student}`, text: `${money(-t.amount, t.currency)} is set against this payment from GSP (${t.id}). Questions: reply to the commission email.`, at: state.requests.find((r) => r.txs.includes(t.id))?.at ?? state.rpPayments.find((r) => r.txs.includes(t.id))?.at ?? Date.now() })),
     // N27 (Jovial, 13 Nov, Q118/Q125): GSP's debit note asks the RP to pay back a recovery it had nothing to set against
-    ...(state.debitNotes ?? []).map((d): CommNote => ({ id: `n27-${d.id}`, to: 'rp', rp: d.rp, code: 'N27', title: `GSP asks you to pay back ${totalsText(sumBy(d.txs.map((i) => res.byId.get(i)).filter((x): x is Tx => !!x).map((x) => ({ ...x, amount: -x.amount - (x.recovered ?? 0) }))))}`, text: `Debit note ${d.number}, ${dayText(d.date)}: commission universities took back on your students, with no payment from GSP to set it against. Download it on Earnings; pay it as the note says.`, at: d.at })),
-    ...rpReminders,
+    ...(state.debitNotes ?? []).map((d): CommNote => ({ id: `n27-${d.id}`, to: 'rp', rp: d.rp, code: 'N27', title: `GSP asks you to pay back ${totalsText(sumBy(d.txs.map((i) => res.byId.get(i)).filter((x): x is Tx => !!x).map((x) => ({ ...x, amount: -x.amount - (x.recovered ?? 0) }))))}`, text: `Debit note ${d.number}, ${dayText(d.date)}: commission universities took back on your students, with no payment from GSP to set it against. Download it on the Commission page; pay it as the note says.`, at: d.at })),
     ...uniReminders,
     ...rpPayReminders,
     ...termsChanged,

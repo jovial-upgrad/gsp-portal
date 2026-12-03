@@ -119,7 +119,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
 
     // the RP's side: Earnings as the case's RP
     await p.locator('.scen__go button', { hasText: 'RP Admin' }).click(); await wait(1200);
-    await nav('Earnings');
+    await nav('Commission');
     const e = await p.locator('main').innerText();
     ok(/\(sample\)/.test(e), `${width}px: RP Admin › Earnings shows the case's RP`);
 

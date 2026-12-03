@@ -1,5 +1,5 @@
 /**
- * The monthly Export for Xero (R202, Jovial and Suman, 27 Nov). Commissions is a sub-ledger: every invoiced line, credit
+ * The Export for Xero (R202, Jovial and Suman, 27 Nov). Commissions is a sub-ledger: every invoiced line, credit
  * note, write-off and approved RP bill goes to Xero line for line, in Finance's own import files (Sales and Bills), with
  * a reference key that ties the portal's line to Xero's. Each line goes out once; a change after that is a difference
  * line of its own (/ADJ{n}). The Xero API is Phase 2. Everything here is read from the store, its Settings and the

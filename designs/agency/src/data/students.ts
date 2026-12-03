@@ -184,7 +184,8 @@ export function englishFields(s: Pick<Student, 'englishTest' | 'tests'>): [strin
 /* ---------- documents ---------- */
 
 export type DocStatus = 'uploaded' | 'checking' | 'verified';
-export type Doc = { name: string; file: string; status: DocStatus };
+/** `from`: 'gsp' when GSP uploaded it on the student record (Jovial, 3 Dec), with when. */
+export type Doc = { name: string; file: string; status: DocStatus; from?: 'gsp'; at?: number };
 export const eduDocKey = (l: Level) => `edu-${l}`;
 export const eduDocName = (l: Level) => (isSchool(l) ? `${LEVEL_NAME[l]} marksheet` : `${LEVEL_NAME[l]} transcript and degree certificate`);
 export const testDocKey = (t: Test) => `test-${t.id}`;

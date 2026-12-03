@@ -97,17 +97,18 @@ export type Settings = {
   invPrefix?: string;
   billPrefix?: string;
   /**
-   * Reminders, email and bell (Jovial, 10 Nov, Q47), in days: to the RP after its invoice is asked for and not sent;
-   * to Finance (and the university's contact) from a University → GSP line's due date while it isn't paid. No escalation.
+   * Reminders, email and bell (Jovial, 10 Nov, Q47), in days, Finance's own only: from a University → GSP line's due
+   * date while it isn't paid, and after an approved RP line's Pay within. No escalation. Jovial, 3 Dec (R280): the RP
+   * gets no reminders about its invoice (`rpInvoice` and N21 are gone).
    */
-  reminders: { rpInvoice: number[]; uniPayment: number[]; rpPayment: number[] };
+  reminders: { uniPayment: number[]; rpPayment: number[] };
   /**
    * Jovial, 3 Dec ("mentions should just be a notification perhaps"; T104 is off): a university's message in an
    * application's chat that names any of these words notifies the people in this queue (its id, from the queue
    * settings) on the bell. No task.
    */
   chatAlert?: { words: string[]; queue: string };
-  /** R202 (Jovial and Suman, 27 Nov): how each line goes to Xero in the monthly export. */
+  /** R202 (Jovial and Suman, 27 Nov): how each line goes to Xero in an Export for Xero. */
   xero?: XeroSettings;
 };
 /**
@@ -677,6 +678,14 @@ export type Clawback = { id: string; tx: string; amount: number; reason: string;
  */
 export type CreditNote = { number: string; invoice: string; uni: string; date: string; txs: string[]; revised: Record<string, number>; fees: Record<string, number>; reason: string; reissue?: string; by: string; at: number };
 /**
+ * A short payment (Jovial, 3 Dec, in Suman's doc; R281): a university paid less than a line was invoiced at and no more
+ * is coming. `path`: **edit** while the line isn't in an Export for Xero yet (the invoiced line is edited down to what
+ * was paid, then Paid; no credit note), **credit** once it has gone out (CN-{invoice} reverses it in full and a new
+ * invoice, `reissue`, carries what came in). `invoiced` and `paid` are before GST, the line's own amounts: the RP's
+ * share and its notice lines on top shrink by paid / invoiced. No write-off threshold: small amounts the same.
+ */
+export type ShortPay = { id: string; tx: string; invoice: string; uni: string; invoiced: number; paid: number; path: 'edit' | 'credit'; reason: string; date: string; by: string; at: number; credit?: string; reissue?: string };
+/**
  * Finance records that a student withdrew (17 Nov): the university said so, usually in reply to an invoice. The
  * application's stage doesn't change. Lines triggered after the date are Not payable; invoiced ones are credited.
  */
@@ -746,7 +755,7 @@ export type CommState = {
   debitNotes?: DebitNote[];
   rpPayments: RpPayment[];
   writeOffs: WriteOff[];
-  /** R202: the monthly exports to Xero. */
+  /** R202: the Exports for Xero done so far (any time, as often as Finance likes). */
   exports?: XeroExport[];
   /** Commission review (Jovial with Finance, 1 Dec): applications past the visa stage that someone in Finance checked, with who, when and a note. */
   reviews?: Review[];
@@ -754,6 +763,8 @@ export type CommState = {
   followUps?: FollowUp[];
   clawbacks?: Clawback[];
   credits?: CreditNote[];
+  /** Jovial, 3 Dec (R281): the short payments recorded, each with the path it took. */
+  shorts?: ShortPay[];
   withdrawals?: Withdrawal[];
   manual?: ManualLine[];
   /** Jovial, 2 Dec (A11): an application Finance put on another version of its university's terms, with why. */
