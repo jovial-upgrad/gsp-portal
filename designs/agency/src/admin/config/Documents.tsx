@@ -3,6 +3,8 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Field, SelectInput, Switch, TextInput } from '../../components/forms';
+import { FilePick } from '../../components/FilePick';
+import { DocButtons } from '../../components/DocView';
 import { COUNTRIES } from '../../data/partners';
 import { MultiPick } from '../../institution/records/MultiPick';
 import { PageHead } from '../../institution/records/parts';
@@ -23,6 +25,8 @@ type Draft = { docRules: DocRule[]; rpDocs: RpDocRule[]; reasons: string[]; cate
  */
 export function Documents({ cfg, change, say }: ConfigProps) {
   const [adding, setAdding] = useState(false);
+  // R346: the rule whose template is being uploaded, replaced or deleted, in its own pop-up
+  const [tplFor, setTplFor] = useState<DocRule | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [ask, asking] = useAsk();
   const saved: Draft = { docRules: cfg.docRules, rpDocs: cfg.rpDocs, reasons: cfg.reasons, categories: cfg.categories };
@@ -38,7 +42,7 @@ export function Documents({ cfg, change, say }: ConfigProps) {
       const was = cfg.docRules.find((y) => y.id === r.id);
       if (!was) what.push(`added ${r.doc} (${r.stage}, ${whenText(r)}, ${r.setting.toLowerCase()}, uploaded by ${r.by})`);
       else {
-        const ch = [was.stage !== r.stage && `stage → ${r.stage}`, whenText(was) !== whenText(r) && `applies when ${whenText(r)}`, was.setting !== r.setting && r.setting.toLowerCase(), was.by !== r.by && `uploaded by ${r.by}`, was.on !== r.on && (r.on ? 'switched on' : 'switched off')].filter(Boolean);
+        const ch = [was.stage !== r.stage && `stage → ${r.stage}`, whenText(was) !== whenText(r) && `applies when ${whenText(r)}`, was.setting !== r.setting && r.setting.toLowerCase(), was.by !== r.by && `uploaded by ${r.by}`, was.on !== r.on && (r.on ? 'switched on' : 'switched off'), (was.template ?? '') !== (r.template ?? '') && (r.template ? `template ${r.template}` : 'template deleted')].filter(Boolean);
         if (ch.length) what.push(`${r.doc}: ${ch.join(', ')}`);
       }
     });
@@ -81,6 +85,8 @@ export function Documents({ cfg, change, say }: ConfigProps) {
                 <th scope="col">Applies when</th>
                 <th scope="col">Setting</th>
                 <th scope="col">Uploaded by</th>
+                {/* Nesil, 23 Nov; R346: a template the uploader fills in */}
+                <th scope="col">Template</th>
                 <th scope="col">Status</th>
                 {draft && (
                   <th scope="col">
@@ -127,6 +133,25 @@ export function Documents({ cfg, change, say }: ConfigProps) {
                       </SelectInput>
                     ) : (
                       r.by
+                    )}
+                  </td>
+                  <td className="cfg__tplcell">
+                    {r.template ? (
+                      <span className="cfg__tpl">
+                        <Icon name="file" size={14} />
+                        <span className="cfg__tplname" title={r.template}>
+                          {r.template}
+                        </span>
+                        <DocButtons d={{ name: `${r.doc}: template`, file: r.template }} />
+                      </span>
+                    ) : (
+                      !draft && <span className="cfg__muted">Not available</span>
+                    )}
+                    {draft && (
+                      <button type="button" className="btn btn--link cfg__tplbtn" onClick={() => setTplFor(r)}>
+                        {r.template ? 'Change' : 'Upload'}
+                        <span className="vh"> the template for {r.doc}</span>
+                      </button>
                     )}
                   </td>
                   <td>
@@ -202,6 +227,14 @@ export function Documents({ cfg, change, say }: ConfigProps) {
         onSave={(r) => {
           setDraft((x) => ({ ...x!, docRules: [...x!.docRules, r] }));
           setAdding(false);
+        }}
+      />
+      <TemplateSheet
+        rule={tplFor}
+        onClose={() => setTplFor(null)}
+        onSave={(template) => {
+          if (tplFor) set(tplFor, { template: template || undefined });
+          setTplFor(null);
         }}
       />
     </>
@@ -396,7 +429,7 @@ function RpDocs({ rules, editing, ask, set }: { rules: RpDocRule[]; editing: boo
  * **student's current countries**, several of each (none picked: any).
  */
 function AddRule({ open, levels, areas, onClose, onSave }: { open: boolean; levels: string[]; areas: string[]; onClose: () => void; onSave: (r: DocRule) => void }) {
-  const blank = { doc: '', stage: STAGES[0] as DocRule['stage'], levels: [] as string[], areas: [] as string[], uni: [] as string[], now: [] as string[], setting: 'Mandatory' as DocRule['setting'], by: 'RP' as DocRule['by'] };
+  const blank = { doc: '', stage: STAGES[0] as DocRule['stage'], levels: [] as string[], areas: [] as string[], uni: [] as string[], now: [] as string[], setting: 'Mandatory' as DocRule['setting'], by: 'RP' as DocRule['by'], template: '' };
   const [v, setV] = useState(blank);
   const [tried, setTried] = useState(false);
   useEffect(() => {
@@ -405,7 +438,7 @@ function AddRule({ open, levels, areas, onClose, onSave }: { open: boolean; leve
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const err = !v.doc.trim() ? 'Name the document.' : null;
-  const rule: DocRule = { id: `d${Date.now()}`, ...v, doc: v.doc.trim(), on: true };
+  const rule: DocRule = { id: `d${Date.now()}`, ...v, doc: v.doc.trim(), on: true, template: v.template || undefined };
   return (
     <Sheet
       open={open}
@@ -455,7 +488,51 @@ function AddRule({ open, levels, areas, onClose, onSave }: { open: boolean; leve
             <option>GSP</option>
           </SelectInput>
         </Field>
+        {/* Nesil, 23 Nov; R346: a template the uploader fills in; once chosen, Preview, Replace and Delete */}
+        <Field id="ar-template" label="Template" optional hint="PDF, Word or an image, for whoever uploads the document to fill in. A request for this document carries it." className="iform__wide">
+          <FilePick id="ar-template" file={v.template} previewName={v.doc.trim() ? `${v.doc.trim()}: template` : 'Template'} placeholder="Upload a template" testId="ar-template-input" onChange={(template) => setV((x) => ({ ...x, template }))} />
+        </Field>
         <p className="cfg__note iform__wide">Applies when: {whenText(rule)}.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * A document rule's template (Nesil, 23 Nov; Jovial, 3 Dec, R346), in its own pop-up while the page is in Edit: upload
+ * one, then preview it, replace it or delete it. Save Changes on the page keeps it; a request for the document (the
+ * chat's Request document, R230) then carries it to the RP to fill in.
+ */
+function TemplateSheet({ rule, onClose, onSave }: { rule: DocRule | null; onClose: () => void; onSave: (template: string) => void }) {
+  const [file, setFile] = useState('');
+  useEffect(() => {
+    if (rule) setFile(rule.template ?? '');
+  }, [rule]);
+  return (
+    <Sheet
+      open={!!rule}
+      onClose={onClose}
+      center
+      className="iform cfg__sheet"
+      title={rule ? `${rule.doc}: template` : ''}
+      sub="Whoever uploads this document downloads it, fills it in and uploads it."
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button disabled={!rule || file === (rule.template ?? '')} onClick={() => onSave(file)}>
+              Done
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="iform__grid">
+        <Field id="dt-template" label="Template" optional className="iform__wide">
+          <FilePick id="dt-template" file={file} previewName={rule ? `${rule.doc}: template` : 'Template'} placeholder="Upload a template" testId="dt-template-input" onChange={setFile} />
+        </Field>
       </div>
     </Sheet>
   );

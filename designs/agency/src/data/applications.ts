@@ -15,7 +15,7 @@ import { COURSES, blockedFor, daysTo, earnOf, earnText, intakeState, money, type
 import { eduDocKey, fullName, pctOf, type DocStatus, type Level as EduLevel, type Owner, type Student, type StudentApp } from './students';
 import { shortDate } from './dates';
 import { STAGES } from './stages';
-import { currentDocRules, docRuleApplies, whenText } from '../admin/data/config';
+import { currentDocRules, docRuleApplies, docTemplateFor, whenText } from '../admin/data/config';
 
 export const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -347,6 +347,8 @@ export type Need = {
   step?: StatusKey;
   /** A conditions form: the offer's conditions, each a question to answer or a document to upload, sent together. */
   form?: Cond[];
+  /** A template to download, fill in and upload (Nesil, 23 Nov; R346): its file name, from the document rule when the request was sent. */
+  template?: string;
 };
 
 /** One of an offer's conditions: a question to answer, or a document to upload; and the agency's answer. */
@@ -1102,6 +1104,15 @@ export function sampleApplications(): Application[] {
           request: { by: 'Meera Pillai', at: ago(0, 0.3) },
           due: now + 3 * DAY,
         },
+        // 3 Dec (R346, Nesil's 23 Nov example): a request whose document rule has a template; the request carries it
+        {
+          id: 'req-consent',
+          title: 'Consent form',
+          why: 'Flinders needs Sneha’s consent to check her records with her previous university. Download the template, have her fill it in and sign it, then upload it.',
+          request: { by: 'Meera Pillai', at: ago(0, 0.25) },
+          due: now + 5 * DAY,
+          template: docTemplateFor('Consent form'),
+        },
       ],
       files: [
         f('Passport', 'sneha_passport.jpg', 'you', ago(0, 1), 'checking', 'profile'),
@@ -1117,9 +1128,13 @@ export function sampleApplications(): Application[] {
         { at: ago(0, 1), who: 'ai', text: 'GSP Assist reused 3 documents from Sneha’s profile and read 2 new ones' },
         { at: ago(0, 0.6), who: 'system', text: 'Sent to GSP: checking documents' },
         { at: ago(0, 0.3), who: 'gsp', text: 'GSP asked for a gap explanation', by: 'Meera Pillai' },
+        { at: ago(0, 0.25), who: 'gsp', text: 'Asked the RP for the consent form', by: 'Meera Pillai' },
       ],
-      chat: [m('m1', ago(0, 0.3), 'gsp', 'Meera Pillai', 'Before I submit to Flinders, could you upload a short gap explanation from Sneha? Everything else looks good.', { request: 'req-gap', requestName: 'Gap explanation document' })],
-      unread: 1,
+      chat: [
+        m('m1', ago(0, 0.3), 'gsp', 'Meera Pillai', 'Before I submit to Flinders, could you upload a short gap explanation from Sneha? Everything else looks good.', { request: 'req-gap', requestName: 'Gap explanation document' }),
+        m('m2', ago(0, 0.25), 'gsp', 'Meera Pillai', '', { request: 'req-consent', requestName: 'Consent form' }),
+      ],
+      unread: 2,
     },
     {
       id: 'GSP-24061',

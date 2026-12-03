@@ -1,3 +1,5 @@
+import { useRecordThreads } from '../../components/Threads';
+import { sampleThreads } from '../../data/threads';
 import { useRef, useState } from 'react';
 import { EditOnly, useHides } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
@@ -18,8 +20,8 @@ import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { courseOf } from '../../data/applications';
 
-type Tab = 'overview' | 'universities' | 'documents' | 'commission' | 'contacts';
-const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'contacts'];
+type Tab = 'overview' | 'universities' | 'documents' | 'commission' | 'contacts' | 'threads';
+const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'contacts', 'threads'];
 
 /**
  * An institution partner's page (29 Oct, 2nd round, after the PM prototype): its status, set by hand at the header's
@@ -70,6 +72,23 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
     say(`${p.name}: ${s}. Its universities have ended.`);
   };
 
+  // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, the team's notes, a tab before Logs that pops out beside the record
+  const th = useRecordThreads<Tab>({
+    kind: 'ip',
+    threads: p.threads ?? sampleThreads(p.id),
+    me,
+    what: p.name,
+    tab,
+    setTab,
+    home: 'overview',
+    save: (next, line, added) => {
+      // an institution partner has no Logs tab yet: the thread stamps the record (who and when)
+      updPart('threads', (x) => ({ ...x, threads: next }));
+      void line;
+      say(added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.');
+    },
+  });
+
   return (
     <div className="ipage irecord">
       <RecordHead back={backLabel} onBack={onBack} title={p.name} sub={`${p.type} · ${unis.length === 1 ? '1 university' : `${unis.length} universities`} · relationship manager ${p.rm === me ? `${p.rm} (you)` : p.rm}`} updated={p.stamps.status} status={
@@ -106,6 +125,8 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
         }
       />
 
+      {th.wrap(
+      <>
       <RecordTabs
         id="iptab"
         label="Partner"
@@ -117,6 +138,8 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
           { key: 'documents', label: 'Documents', n: p.docs.length },
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
           { key: 'contacts', label: 'Contacts', n: p.contacts.length },
+          // no Logs tab on an institution partner yet: Threads comes last
+          ...th.tab,
         ]}
       />
 
@@ -257,7 +280,10 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
         )}
 
         {tab === 'contacts' && <Contacts p={p} upd={(fn) => updPart('contacts', fn)} say={say} />}
+        {th.inTab}
       </TabPanel>
+      </>,
+      )}
 
       <ConfirmDialog
         open={!!ending}

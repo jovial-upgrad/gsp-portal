@@ -4,8 +4,6 @@
    ========================================================================== */
 
 /* ---------- sign in ---------- */
-.banner.isign__unset { background: var(--gsp-bg); border: 1px solid var(--gsp-line); }
-.banner.isign__unset > svg { color: var(--gsp); }
 .isign__note { margin-top: var(--sp-10); text-align: center; }
 
 /* ---------- a records page: title, tiles, then the list in one card ---------- */

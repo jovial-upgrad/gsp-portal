@@ -114,12 +114,12 @@ export function Portal({
   // Ishaan (set before anything draws), and whoever it was comes back when GSP Admin closes
   const [handBack] = useState(() => {
     const was = { ...INSTITUTION_USER };
-    actAsInInstitution({ ...GSP_USER, set: true });
+    actAsInInstitution({ ...GSP_USER });
     return was;
   });
   useEffect(
     () => () => {
-      actAsInInstitution({ ...handBack, set: true });
+      actAsInInstitution({ ...handBack });
     },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   );

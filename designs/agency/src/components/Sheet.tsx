@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from './Icon';
+import { usePopLayer } from './popStack';
 import { Button } from './Button';
 import { ConfirmDialog } from './ConfirmDialog';
 import './sheet.css';
@@ -82,6 +83,14 @@ export function Sheet({
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const layer = typeof document === 'undefined' ? null : document.getElementById('layer');
+  // one pop-up at a time (Nesil, 3 Dec; R343): a pop-up opened over this one hides it until it closes
+  const covered = usePopLayer(open);
+  // while covered, keys belong to the pop-up on top: focus leaves this one (it comes back when it shows again)
+  useEffect(() => {
+    if (!covered) return;
+    const a = document.activeElement as HTMLElement | null;
+    if (a && panel.current?.closest('.sheet-wrap')?.contains(a)) a.blur();
+  }, [covered]);
   const [full, setFull] = useState(false);
   const [asking, setAsking] = useState(false);
   const shut = onClose;
@@ -114,7 +123,7 @@ export function Sheet({
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const a = document.activeElement;
       if (a && a !== document.body && a.isConnected) return;
-      const wraps = layer ? [...layer.querySelectorAll('.sheet-wrap, [role=alertdialog]')] : [];
+      const wraps = layer ? [...layer.querySelectorAll('.sheet-wrap, [role=alertdialog]')].filter((w) => !w.closest('.is-covered')) : [];
       if (!panel.current || wraps[wraps.length - 1] !== panel.current.closest('.sheet-wrap')) return;
       requestClose();
     };
@@ -123,6 +132,7 @@ export function Sheet({
   }, [open, requestClose, layer]);
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (covered) return;
     if (e.key === 'Escape') {
       e.stopPropagation();
       requestClose();
@@ -186,7 +196,7 @@ export function Sheet({
     <SheetCloseCtx.Provider value={requestClose}>
     <AnimatePresence>
       {open && (
-        <div className={`sheet-wrap ${modal ? 'is-modal' : ''} ${center ? 'sheet-wrap--center' : ''} ${center && keepCentre ? 'sheet-wrap--keep' : ''} ${full ? 'is-full' : ''}`} onKeyDown={onKey}>
+        <div className={`sheet-wrap ${covered ? 'is-covered' : ''} ${modal ? 'is-modal' : ''} ${center ? 'sheet-wrap--center' : ''} ${center && keepCentre ? 'sheet-wrap--keep' : ''} ${full ? 'is-full' : ''}`} onKeyDown={onKey}>
           <motion.div
             className="sheet__scrim"
             aria-hidden="true"

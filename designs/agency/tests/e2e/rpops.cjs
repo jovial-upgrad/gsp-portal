@@ -104,7 +104,8 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const sheet = () => p.locator('.sheet').last();
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'EduVista' }).click(); await wait(p, 700);
     await p.getByRole('tab', { name: /Documents/ }).click(); await wait(p, 500);
-    for (let i = 0; i < 3; i++) { await p.getByRole('button', { name: /^Verify / }).first().click(); await wait(p, 300); }
+    // 3 Dec (R344): every Verify asks first
+    for (let i = 0; i < 3; i++) { await p.getByRole('button', { name: /^Verify / }).first().click(); await wait(p, 300); await p.locator('.confirm').last().getByRole('button', { name: 'Verify' }).click(); await wait(p, 300); }
     ok('Verify all: “Verified by Rohan Desai”; the partner is Activated', (await main()).includes('Verified by Rohan Desai') && (await p.locator('.irhead').innerText()).includes('Activated'));
     const send = p.getByRole('button', { name: /^Send agreement$/ });
     ok('…Send agreement turns on', await send.isEnabled());
@@ -123,7 +124,9 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…sent: “With the RP”; the button is off while it’s open', (await main()).includes('With the RP') && (await main()).includes(`${agrV}: with the RP to sign`) && await p.getByRole('button', { name: /Send new agreement/ }).isDisabled());
     await p.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
     ok('Prototype: the signed copy comes in, to Accept or Send back', (await main()).includes('Signed copy in') && /uploaded by Kiran Reddy/.test(await main()));
-    await p.getByRole('button', { name: /^Accept$/ }).click(); await wait(p, 600);
+    await p.getByRole('button', { name: /^Accept$/ }).click(); await wait(p, 400);
+    ok('Accept asks first (R344)', (await p.locator('.confirm').last().innerText()).includes('Accept the signed copy of'));
+    await p.locator('.confirm').last().getByRole('button', { name: 'Accept' }).click(); await wait(p, 600);
     ok('Accept: “Accepted (active)”, the partner is approved (Agreement signed)', (await main()).includes('Accepted (active)') && (await p.locator('.irhead').innerText()).includes('Agreement signed') && /Accepted by Rohan Desai/.test(await main()));
     ok('…“Send new agreement” now', await p.getByRole('button', { name: /Send new agreement/ }).isEnabled());
     // Kathmandu: send back a signed copy with a note
@@ -170,7 +173,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…saved: its page opens as MP-1003, Active', (await p.locator('.irhead').innerText()).includes('MP-1003') && (await p.locator('.irhead').innerText()).includes('Active'));
     ok('…Overview: Details and System information', (await main()).includes('Details') && (await main()).includes('System information') && (await main()).includes('Created by'));
     // 13 Nov (Jovial): no commission for RP Ops, not even to look at; 2 Dec: a Users tab (the MP's own login); Activity is Logs
-    ok('…tabs Overview, RPs, Users, Documents, Logs', (await p.getByRole('tab').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim()).join('|') === 'Overview|RPs|Users|Documents|Logs', (await p.getByRole('tab').allInnerTexts()).join('|'));
+    ok('…tabs Overview, RPs, Users, Documents, Threads, Logs (R345)', (await p.getByRole('tab').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim()).join('|') === 'Overview|RPs|Users|Documents|Threads|Logs', (await p.getByRole('tab').allInnerTexts()).join('|'));
     // Edit (no notes since 4 Nov)
     await p.getByRole('button', { name: /Edit the details/ }).click(); await wait(p, 500);
     await p.fill('#mp-cname', 'Rafiq Hasan Chowdhury'); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);

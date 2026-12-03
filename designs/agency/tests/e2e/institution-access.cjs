@@ -41,7 +41,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
 
   await nav('Students').click(); await wait(700);
   ok((await edits()).length === 0, 'Students list: V ' + (await edits()).join(', '));
-  await p.locator('main tr.srow').first().click(); await wait(800);
+  await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
   ok((await edits()).length === 0, 'Student record: V ' + (await edits()).join(', '));
   await tab('Documents').click(); await wait(400);
   ok((await edits()).length === 0, 'Student documents: V');
@@ -65,7 +65,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok((await edits()).length === 0, 'Master Partners list: V');
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
   // 2 Dec (Jovial): the Master Partner login adds a Users tab
-  ok((await tabNames()).join('|') === 'Overview|RPs|Users|Logs', 'Master Partner: Overview, RPs, Users, Logs (' + (await tabNames()).join(', ') + ')');
+  ok((await tabNames()).join('|') === 'Overview|RPs|Users|Threads|Logs', 'Master Partner: Overview, RPs, Users, Threads (R345), Logs (' + (await tabNames()).join(', ') + ')');
   ok((await edits()).length === 0, 'Master Partner record: V');
 
   await nav('Institution partners').click(); await wait(700);

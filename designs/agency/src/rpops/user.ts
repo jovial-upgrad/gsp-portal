@@ -1,6 +1,6 @@
 /**
  * Who's signed in to RP Ops (4 Nov): Rohan Desai by default; whoever signs in after that (Nisha Kapoor, once a
- * password is set up). A GSP admin gives team members
+ * has signed in). A GSP admin gives team members
  * access; they sign in with their GSP email (see signin/model.ts). The agency's own data in the copied Students and
  * Applications (its name, admin and counsellors) stays the RP's.
  */

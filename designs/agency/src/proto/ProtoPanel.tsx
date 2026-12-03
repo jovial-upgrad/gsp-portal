@@ -141,11 +141,10 @@ export function ProtoPanel({
 
           <Section title="Try" open={isOpen('Try', true)} onToggle={() => toggle('Try', true)}>
             <ul className="proto__tips">
-              <li>Sign in with <code>nesil@upgard.com</code> and <code>upGrad1234</code>. Any other password is wrong; 5 in a row pause sign-in.</li>
-              <li><code>ananya</code>, <code>rahul@horizonoverseas.in</code> and <code>lan@saigonbridge.vn</code> use the same password.</li>
-              <li>The email code is <code>000000</code>, when becoming a partner and in password reset. Any other code is wrong.</li>
-              <li>Becoming a partner: a short form with a password, then the code. The account opens the portal with only Home open; Home asks for the business details and documents, and sending them opens Find courses and Profile.</li>
-              <li>A password you set with “Forgot password” works until you reload the page.</li>
+              <li>Sign in with <code>nesil@upgard.com</code>, then the code <code>000000</code>. There are no passwords. Any other code is wrong; 5 in a row pause sign-in.</li>
+              <li><code>ananya</code>, <code>rahul@horizonoverseas.in</code> and <code>lan@saigonbridge.vn</code> sign in the same way. An email with no account is told a code was sent, and no code works.</li>
+              <li>The email code is <code>000000</code>, when signing in and becoming a partner. Any other code is wrong.</li>
+              <li>Becoming a partner: a short form, then the code. The account opens the portal with only Home open; Home asks for the business details and documents, and sending them opens Find courses and Profile.</li>
               <li>Documents: any PDF, JPG or PNG up to 20 MB uploads; other formats or bigger files show what to do. Drag a file onto a slot, or choose one.</li>
               <li>Find courses: try <code>MBA in UK under 25 lakhs</code>, <code>mba uk under 22k jan</code>, a typo like <code>abertey</code>, or the old name <code>University of Adelaide</code>. State Punjab with Australia hides some courses, and says which.</li>
               <li>Add an application, Documents: GSP Assist checks each marksheet by its file name. <code>blurry_12th.jpg</code> isn’t clear, <code>10th_marks.pdf</code> uploaded for the 12th is the wrong document, and a file with another person’s first name (<code>rohit_12th.pdf</code> for Priya) is a name mismatch: each asks to re-upload. Anything else is uploaded.</li>

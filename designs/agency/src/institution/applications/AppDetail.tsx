@@ -175,6 +175,8 @@ export function AppDetail({
   const earn = earnFor(a);
   const [withdraw, setWithdraw] = useState(false);
   const [changing, setChanging] = useState(false);
+  // 3 Dec (Nesil; Jovial, R344): verifying a document asks first, everywhere
+  const [verifying, setVerifying] = useState<Review | null>(null);
   const [deferring, setDeferring] = useState(false);
   const deferOk = !!onDefer && !!nextAppId && canDefer(a);
   // no later intake on the course: Deferred can't be picked yet, and says why
@@ -641,7 +643,7 @@ export function AppDetail({
                 pending={pending}
                 onPreview={(r, list) => setRev({ key: r.key, reject: false, list })}
                 onReject={(r, list) => setRev({ key: r.key, reject: true, list })}
-                onAccept={accept}
+                onAccept={setVerifying}
                 onRequest={requestDoc}
                 onCond={setCond}
                 onUpload={(f) => f && setNaming(f)}
@@ -742,13 +744,25 @@ export function AppDetail({
       />
       {nextAppId && <DeferSheet open={deferring} a={a} s={s} agency={agency} nextId={nextAppId} onCancel={() => setDeferring(false)} onConfirm={defer} />}
       <CondDialog v={cond ? condViews(a).find((v) => v.id === cond) ?? null : null} s={s} onClose={() => setCond(null)} />
+      <ConfirmDialog
+        open={!!verifying}
+        title="Verify the document?"
+        confirm="Verify"
+        onCancel={() => setVerifying(null)}
+        onConfirm={() => {
+          if (verifying) accept(verifying);
+          setVerifying(null);
+        }}
+      >
+        <p>You’ve checked the file and it’s right. It’s marked verified, for the RP too.</p>
+      </ConfirmDialog>
       <ReviewDialog
         r={revR}
         a={a}
         s={s}
         rejecting={!!rev?.reject}
         onClose={() => setRev(null)}
-        onAccept={accept}
+        onAccept={setVerifying}
         onReject={reject}
         pos={rev && revAt >= 0 ? { i: revAt, n: rev.list.length } : undefined}
         onStep={(by) => rev && setRev({ ...rev, key: rev.list[revAt + by] ?? rev.key, reject: false })}

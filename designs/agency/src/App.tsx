@@ -26,7 +26,7 @@ const CounsellorPortal = (p: Parameters<typeof Portal>[0]) => <Portal {...p} sea
 
 /** GSP · View Only (6 Nov): GSP · Institution's portal, to look at; only Course search can be used. */
 const ViewOnlyPortal = (p: Parameters<typeof InstitutionPortal>[0]) => <InstitutionPortal {...p} viewOnly />;
-// the Institution Team (GSP · Institution) signs in its own way: a GSP email, a password set up the first time, no registering
+// the Institution Team (GSP · Institution) signs in its own way: a GSP email and the code emailed to it, no registering
 import { TeamSignIn } from './institution/signin/TeamSignIn';
 import { TEAM_AUTH_PRESETS } from './institution/signin/model';
 // GSP Admin (GSP · Admin, 30 Oct): builds on the Institution Team, with its own sign-in
@@ -285,8 +285,8 @@ export default function App() {
                   setSignup(toRegister);
                   go('signup', 'signup');
                 }}
-                onSignedIn={(acc) => {
-                  if (auth.remember) writePref('gsp-remember-id', auth.id.trim());
+                onSignedIn={(acc, email) => {
+                  if (auth.remember) writePref('gsp-remember-id', email);
                   setAccount(acc);
                   go('home', 'home');
                 }}
@@ -316,8 +316,7 @@ export default function App() {
 
   const teamGroups = useMemo(
     () => [
-      { title: 'Sign in', items: ['signin', 'signin-error', 'signin-locked', 'signin-unset', 'forgot', 'forgot-code', 'forgot-new', 'forgot-done'].map((k) => ({ key: k, label: teamPresets[k].label })) },
-      { title: 'Set up a password (first time)', items: ['setup', 'setup-code', 'setup-new', 'setup-done'].map((k) => ({ key: k, label: teamPresets[k].label })) },
+      { title: 'Sign in (email and code)', items: Object.entries(teamPresets).map(([key, v]) => ({ key, label: v.label })) },
       { title: 'Portal', items: [{ key: 'home', label: 'Signed in' }] },
       { title: 'Course search', items: Object.entries(COURSE_PRESETS).map(([key, v]) => ({ key, label: v.label })) },
       { title: 'Students', items: Object.entries(STUDENT_PRESETS).map(([key, v]) => ({ key, label: v.label, sub: v.label.startsWith('Add: ') })) },
@@ -328,8 +327,8 @@ export default function App() {
   const groups = useMemo(
     () => [
       {
-        title: 'Sign in',
-        items: ['signin', 'signin-error', 'signin-locked', 'forgot', 'forgot-code', 'forgot-new', 'forgot-done'].map((k) => ({ key: k, label: AUTH_PRESETS[k].label })),
+        title: 'Sign in (email and code)',
+        items: Object.entries(AUTH_PRESETS).map(([key, v]) => ({ key, label: v.label })),
       },
       { title: 'Become a partner', items: Object.entries(PRESETS).map(([key, v]) => ({ key, label: v.label })) },
       {

@@ -329,3 +329,16 @@
   .dslot .dfile__end { flex-basis: 100%; padding-left: 52px; }
   .dfile__replace { margin-left: auto; }
 }
+
+/* 20 Nov (Nesil; Jovial, 3 Dec, R341): the four-field form fits the panel without scrolling */
+.signup--short { gap: var(--sp-20); }
+.signup--short .signup__head { gap: var(--sp-6); }
+.signup--short .signup__form { gap: var(--sp-16); }
+.signup--short .signup__submit { gap: var(--sp-10); margin-top: var(--sp-4); }
+/* a short laptop screen (768 high): tighter, so the four fields still fit without scrolling */
+@media (max-height: 820px) and (min-width: 900px) {
+  .auth:not(.auth--narrow) .auth__center:has(.signup--short) { padding-block: var(--sp-12); -webkit-mask-image: none; mask-image: none; }
+  .signup--short { gap: var(--sp-12); }
+  .signup--short .signup__form { gap: var(--sp-10); }
+  .signup--short .signup__next { display: none; }
+}

@@ -1,3 +1,5 @@
+import { useRecordThreads } from '../../components/Threads';
+import { sampleThreads } from '../../data/threads';
 import { useState, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { EditOnly, ViewOnlyProvider, useShows, useViewOnly } from '../../proto/viewOnly';
 import { Button } from '../../components/Button';
@@ -17,10 +19,10 @@ import { MultiPick } from './MultiPick';
 import { missingOf } from './CourseForm';
 import type { PageProps } from '../portal/model';
 
-type Tab = 'basics' | 'intakes' | 'fees' | 'academic' | 'english' | 'logs';
-const TABS: Tab[] = ['basics', 'intakes', 'fees', 'academic', 'english', 'logs'];
+type Tab = 'basics' | 'intakes' | 'fees' | 'academic' | 'english' | 'threads' | 'logs';
+const TABS: Tab[] = ['basics', 'intakes', 'fees', 'academic', 'english', 'threads', 'logs'];
 /** Each part of a course as its Logs tab names it. */
-const PARTS: Record<string, string> = { status: 'Status', basics: 'Basics', intakes: 'Intakes', fees: 'Fees', academic: 'Academic', english: 'English' };
+const PARTS: Record<string, string> = { threads: 'Threads', status: 'Status', basics: 'Basics', intakes: 'Intakes', fees: 'Fees', academic: 'Academic', english: 'English' };
 const CHANGED: Record<string, string> = { basics: 'Changed the basics', intakes: 'Changed the intakes', fees: 'Changed the fees', academic: 'Changed the academic entry and rules', english: 'Changed the English rules' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const YEARS = Array.from({ length: 4 }, (_, i) => String(new Date().getFullYear() + i));
@@ -80,6 +82,20 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
       </EditOnly>
     );
 
+  // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, the team's notes, a tab before Logs that pops out beside the record
+  const th = useRecordThreads<Tab>({
+    kind: 'course',
+    threads: c.threads ?? sampleThreads(c.id),
+    me,
+    what: c.name,
+    tab,
+    setTab,
+    home: 'basics',
+    save: (next, line, added) => {
+      save((x) => ({ ...x, threads: next }), added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.', 'threads', line);
+    },
+  });
+
   return (
     <div className="ipage irecord">
       <RecordHead
@@ -114,6 +130,8 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
         </div>
       </RecordHead>
 
+      {th.wrap(
+      <>
       <RecordTabs
         id="ictab"
         label="Course"
@@ -125,6 +143,7 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
           { key: 'fees', label: 'Fees' },
           { key: 'academic', label: 'Academic' },
           { key: 'english', label: 'English', n: c.englishRules.length },
+          ...th.tab,
           { key: 'logs', label: 'Logs', n: c.log.length + 1 },
         ]}
       />
@@ -149,7 +168,10 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
           </ViewOnlyProvider>
         )}
         {tab === 'logs' && <Logs id="ic-logs" lines={c.log} created={c.created} added={c.source === 'CSV upload' ? 'Added as a draft from a CSV upload' : 'Added the course'} parts={PARTS} />}
+        {th.inTab}
       </TabPanel>
+      </>,
+      )}
 
       <ConfirmDialog
         open={deleting}

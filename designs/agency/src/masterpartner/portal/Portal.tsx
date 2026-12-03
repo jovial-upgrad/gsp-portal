@@ -180,7 +180,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         <header className="stu__head">
           <div className="stu__titles">
             <h1 className="page__title">Users</h1>
-            <p className="stu__lead">Everyone who signs in to {mp.name}’s portal. Each gets an email to set a password.</p>
+            <p className="stu__lead">Everyone who signs in to {mp.name}’s portal. Each gets an email with a link to sign in with their email and a code.</p>
           </div>
           <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setPop({ kind: 'add' })}>
             Add user

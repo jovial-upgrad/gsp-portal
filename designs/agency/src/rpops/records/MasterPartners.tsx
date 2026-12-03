@@ -1,3 +1,5 @@
+import { useRecordThreads } from '../../components/Threads';
+import { sampleThreads } from '../../data/threads';
 import { useMemo, useState } from 'react';
 import { EditOnly, useHides, useShows } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
@@ -199,10 +201,10 @@ export function MasterPartners({
   );
 }
 
-type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'log';
+type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'threads' | 'log';
 type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'upload' } | { kind: 'remove-doc'; d: MasterPartner['docs'][number] } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
-const PART: Record<string, string> = { details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
-const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user'> = { details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
+const PART: Record<string, string> = { threads: 'Threads', details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
+const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user' | 'chat'> = { threads: 'chat', details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
 export const USER_TONE: Record<MpUser['status'], Tone> = { Invited: 'gsp', Active: 'ok', Deactivated: 'grey' };
 
 /** A Master Partner, as RP Ops keeps it. */
@@ -231,7 +233,7 @@ function MpPage({
   me: string;
   update: (fn: (m: MasterPartner) => MasterPartner) => void;
 }) {
-  const tabs: Tab[] = ['overview', 'rps', 'users', 'documents', 'commission', 'log'];
+  const tabs: Tab[] = ['overview', 'rps', 'users', 'documents', 'commission', 'threads', 'log'];
   const [tab, setTab] = useState<Tab>(tabs.includes(start as Tab) ? (start as Tab) : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   // GSP · Global Ops (6 Nov): no Documents or Commission
@@ -253,6 +255,20 @@ function MpPage({
   // newest first; changes in the same minute keep their order (the later one on top)
   const lines = [...m.log].reverse().sort((a, b) => b.at.localeCompare(a.at));
   const none = <span className="muted">—</span>;
+  // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, a tab before Logs that pops out beside the record
+  const th = useRecordThreads<Tab>({
+    kind: 'mp',
+    threads: m.threads ?? sampleThreads(m.id),
+    me,
+    what: m.name,
+    tab,
+    setTab,
+    home: 'overview',
+    save: (next, line, added) => {
+      change('threads', line, (x) => ({ ...x, threads: next }));
+      say(added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.');
+    },
+  });
 
   return (
     <div className="ipage irecord ops-page">
@@ -272,6 +288,8 @@ function MpPage({
           </span>
         }
       />
+      {th.wrap(
+      <>
       <RecordTabs
         id="omptab"
         label="Master Partner"
@@ -283,6 +301,7 @@ function MpPage({
           { key: 'users', label: 'Users', n: m.users.length },
           ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Documents', n: m.docs.length }]),
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
+          ...th.tab,
           { key: 'log', label: 'Logs', n: m.log.length + 1 },
         ]}
       />
@@ -554,7 +573,10 @@ function MpPage({
             </ol>
           </Section>
         )}
+        {th.inTab}
       </TabPanel>
+      </>,
+      )}
 
       {/* the pop-ups */}
       <MpForm
@@ -900,7 +922,7 @@ function UploadSheet({ open, onClose, onSave }: { open: boolean; onClose: () => 
 }
 
 
-/** Add a Master Partner user (Jovial, 2 Dec): name, email, phone; they get an invite to set a password. */
+/** Add a Master Partner user (Jovial, 2 Dec): name, email, phone; they get an invite to sign in (email and a code). */
 export function UserSheet({ open, m, taken, onClose, onSave }: { open: boolean; m: Pick<MasterPartner, 'name' | 'countries'>; taken: string[]; onClose: () => void; onSave: (v: { name: string; email: string; phone: string }) => void }) {
   const first = countryByName(m.countries[0] ?? '')?.dial ?? '';
   const [v, setV] = useState({ name: '', email: '', dial: first, number: '' });
@@ -938,7 +960,7 @@ export function UserSheet({ open, m, taken, onClose, onSave }: { open: boolean; 
         </Foot>
       }
     >
-      <p className="muted">They get an email to set a password and sign in to {m.name}’s portal.</p>
+      <p className="muted">They get an email to sign in, with their email and a code, to {m.name}’s portal.</p>
       <div className="ops-form">
         <Field id="mpu-name" label="Name" required error={show('name')}>
           <TextInput id="mpu-name" value={v.name} invalid={!!show('name')} onChange={(e) => set({ name: e.target.value })} />

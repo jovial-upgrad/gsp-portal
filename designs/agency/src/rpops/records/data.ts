@@ -1,3 +1,4 @@
+import type { Thread } from '../../data/threads';
 /**
  * RP Ops' recruitment partners (Nesil, 4 Nov): the Institution Team's records of them, plus what RP Ops does with
  * them. It verifies or sends back each onboarding document (with a note), keeps the GSP side (the BDM, the Master
@@ -82,6 +83,8 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
   commission?: RpCommission;
   /** What RP Ops did, newest last, with the time. */
   log: OpsLog[];
+  /** GSP's threads on the partner (R345): notes for the team; until one is added, the seeded ones (data/threads.ts). */
+  threads?: Thread[];
 };
 
 /** The sales region a country falls in (GSP · Admin's Sales Regions, sample). */

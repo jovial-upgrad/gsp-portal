@@ -1,3 +1,4 @@
+import type { Thread } from '../../data/threads';
 /**
  * What the Institution Team keeps (29 Oct): the institution partners GSP has agreements with, the universities under
  * them and their courses (GSP's catalogue, the one Course search reads, in catalogue.ts), and the recruitment
@@ -170,6 +171,8 @@ export type InstitutionPartner = {
   created: Stamp;
   /** Who last changed its status, details, documents and contacts. */
   stamps: Stamps;
+  /** GSP's threads (R345); until one is added, the seeded ones (data/threads.ts). */
+  threads?: Thread[];
 };
 
 /** The agreement as it stands: the New agreement or Renewal that ends last sets the dates. */

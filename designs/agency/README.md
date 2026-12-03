@@ -3,7 +3,7 @@
 The agency (recruitment partner) side of GSP 3.0, built screen by screen. The plan and build order are in [`PLAN.md`](PLAN.md). Changes agreed in review meetings are listed by page in [`REVIEW.md`](REVIEW.md).
 
 **Built so far:**
-- **Sign in**, the portal's front door, in Liquid Glass: username and password, a forgotten-password flow, and "Become a GSP partner" for new agencies.
+- **Sign in**, the portal's front door, in Liquid Glass: the email, then the 6-digit code emailed to it (no passwords: Nesil, 23 Nov; Jovial, 3 Dec, final, R340), in every role, and "Become a GSP partner" for new agencies.
 - **Becoming a partner**, the screen behind "Become an upGrad GSP Partner" on upgradgsp.com (`app.globalstudypartners.com/signup` today), on the same photo, statement and glass panel as sign-in (no steps beside it): a short form (name, business, country, business email, password), then a 6-digit code to the email, which creates the account. The rest of registering happens in the portal: the business details and documents, on Home, with everything else locked until they've gone to GSP.
 - **Find courses:** optionally for one of the agency's students, one search box that reads plain words and forgives typos, the five things the brief needs before showing results plus the intake, filters, sorting, a Student view that hides earnings, a shortlist and a course detail sheet.
 - **Students** (once GSP has verified the agency): an empty page that explains how to start, the list with contact details to copy, the counsellor (a name with a pencil to change it, after a confirmation), how ready each profile is and the applications, each student's record, and **Add a student** (a dialog in the middle of the window, which can expand) with passport autofill, duplicate checks and the student's documents, all at once or later from the profile.
@@ -39,13 +39,9 @@ If a screen fails anyway, the page says so instead of going blank: **This screen
 
 | Link | State |
 | --- | --- |
-| `#signin` | Sign in (the default) |
-| `#signin-error` | Wrong password, 2 tries left |
-| `#signin-locked` | Too many tries: sign-in paused for 15 minutes |
-| `#forgot` | Forgot password: enter username or email |
-| `#forgot-code` | Code sent to the masked email |
-| `#forgot-new` | Choose a new password (strength and rules) |
-| `#forgot-done` | Password changed |
+| `#signin` | Sign in: the email (the default) |
+| `#signin-code` | The code sent to the masked email |
+| `#signin-locked` | Five wrong codes: sign-in paused for 15 minutes |
 | `#home` | An established partner signed in: everything open |
 | `#home/<page>[/<tab>]` | QA r3b (S23): the signed-in portal's page, and Setup's tab: `#home/mywork`, `#home/commission-lines`, `#home/setup/notices`. The address follows the page, so links open it and Back and Forward move between pages and tabs. A role switch opens the new role on Home (`#home`); a line's link (`#line/<ID>`) still opens its window, and closing it goes back to the page's address. |
 | `#courses` | Find courses, before searching |
@@ -53,7 +49,7 @@ If a screen fails anyway, the page says so instead of going blank: **This screen
 | `#courses-renamed` | A misspelt old university name ("univeristy of adelaide") finds Adelaide University |
 | `#courses-none` | Nothing matches the filters |
 | `#signup` | Become a partner: empty form |
-| `#signup-filled` | Filled in, with a password |
+| `#signup-filled` | Filled in |
 | `#signup-errors` | Sent with errors (inline messages) |
 | `#signup-email-used` | Email already has a GSP account |
 | `#signup-code` | Check your email: the code sent |
@@ -94,12 +90,10 @@ If a screen fails anyway, the page says so instead of going blank: **This screen
 | `#application-new-miss` | Add: Rohan isn't eligible for Hertfordshire; three close courses he can be offered |
 
 **Try these in sign-in:**
-- **Test account:** `nesil@upgard.com` with password `upGrad1234`. `nesil@upgrad.com` and plain `nesil` work too.
-- `ananya`, `rahul@horizonoverseas.in` (a counsellor) and `lan@saigonbridge.vn` use the same password, if you want a different name on the welcome.
-- Any other password is wrong, and so is any unknown username, with the same message, so nobody can find out who has an account. Five wrong tries in a row pause sign-in for 15 minutes.
-- **Forgot password:** type the username first and "Forgot password?" carries it over. The email code is `000000`; any other code is wrong.
-- A password you set with "Forgot password" works until you reload the page. After that, it's `upGrad1234` again.
-- "Keep me signed in" (a switch) remembers your username for next time. Sign out lands back here with it filled in.
+- **There are no passwords** (Nesil, 23 Nov, in every role): enter the email, Send code, then the 6-digit code. The test account is `nesil@upgard.com` (`nesil@upgrad.com` and plain `nesil` work too); the code is `000000`.
+- `ananya`, `rahul@horizonoverseas.in` (a counsellor) and `lan@saigonbridge.vn` sign in the same way, if you want a different name on the welcome. GSP's roles use their GSP email, such as `raj.shamani@gsp.upgrad.com`, `ishaan.verma@gsp.upgrad.com` or `rohan.desai@gsp.upgrad.com`.
+- An email with no account is told the same ("If n••••@… has an account, we've sent it a 6-digit code"), and no code works for it, so nobody can find out who has an account. A wrong code says so; five in a row pause sign-in for 15 minutes. Send a new code waits 30 seconds; Change email goes back with the email kept.
+- "Keep me signed in" (a switch) remembers your email for next time. Sign out lands back here with it filled in.
 - Move the pointer towards the edge of the glass panel: its rim catches the light.
 
 **Try these in documents:**
@@ -123,8 +117,8 @@ If a screen fails anyway, the page says so instead of going blank: **This screen
 - **Inbox** (3 Nov), in GSP Team, GSP · Institution and GSP · Admin (not RP Admin), right after Home: GSP's shared inboxes. Pick **All inboxes** or one email group, a folder (Inbox, Sent, Drafts, Archive), search, or **With attachments**. Open a mail to read it beside the list; **Reply**, **Reply all**, **Forward**, **Archive**, **Mark as unread** or **Summarise**. Attachments: **Preview**, **Open in a new tab**, **Download**. **New mail** goes from any connected inbox, with Cc and files; **Save draft** keeps it in Drafts. **Connect inboxes** lists all 14 groups: Connect one (it brings in mail from the last 7, 30 or 90 days) or Disconnect it. In GSP Admission, a university's mail about an application has **Open application**. **Categories** (5 Nov): a Category dropdown beside the email group (All categories, **Not linked**, **Linked to an application**, **Forwarded**, **Others**, each with its count); a Not linked mail shows a nudge above its text to **Link** it to an application or **Forward** it to another inbox.
 
 **Try these in Profile (RP Admin only):**
-- **Four tabs** in one underlined row (Nesil, 3 Nov): **Business details** (the business, and **You**: name, email, role and Sign out), **Documents** (the business documents sent at registration, each with its file, size and status, **Preview** (its first page in a pop-up, with Download) and **Download**, and GSP's note on one it sent back; **Replace documents** when there is one; a partner who signed in without registering in this browser sees a verified agency's three), **Branches and team** and **Email preferences**. Arrow keys move along the tabs.
-- **Email preferences:** emails come from no-reply@gsp.upgrad.com, and turning one off doesn't turn off the bell. Each can be turned off: Welcome, Documents received, Document sent back, Agreement to sign, Signed agreement sent back, Agreement accepted, Account status, Linked to a Master Partner, Onboarding reminder, Agreement reminder, Announcement, Request, Sent back, Reminder and Daily update (all on to start; kept in this browser). Always on, for the account's security: Set up your account, Your code and Password changed.
+- **Four tabs** in one underlined row (Nesil, 3 Nov): **Business details** (the business, and **You**: name, email and role; Sign out is in the account menu, not here, Nesil, 23 Nov), **Documents** (the business documents sent at registration, each with its file, size and status, **Preview** (its first page in a pop-up, with Download) and **Download**, and GSP's note on one it sent back; **Replace documents** when there is one; a partner who signed in without registering in this browser sees a verified agency's three), **Branches and team** and **Email preferences**. Arrow keys move along the tabs.
+- **Email preferences:** emails come from no-reply@gsp.upgrad.com, and turning one off doesn't turn off the bell. Each can be turned off: Welcome, Documents received, Document sent back, Agreement to sign, Signed agreement sent back, Agreement accepted, Account status, Linked to a Master Partner, Onboarding reminder, Agreement reminder, Announcement, Request, Sent back, Reminder and Daily update (all on to start; kept in this browser). Always on, for the account's security: Set up your account and Your sign-in code.
 - The page uses the whole width. On **Branches and team**, **Branches** lists each office with its location, its branch BDM and how many of the team work there. **Add branch** asks for the name, country, state and city; the system gives it a branch BDM, shown in the table once it's added: Mumbai gets Sneha Kulkarni, GSP's partner manager there; a city where GSP has no one gets your agency's own.
 - **Team** lists each member's name and email, phone with the country code, role and branch. **Invite team member** asks for the full name, work email, phone, role (RP Admin, Branch Admin or Counsellor) and branch; they show as Invited.
 - Each row's ••• menu edits it (a member's role and branch included, so that's where someone moves branch) or removes it. You can't remove yourself or the only RP Admin, or the head office. A removed member's students move to you; a removed branch's team moves to the head office. A message in the bottom-left corner confirms each change.
@@ -143,7 +137,7 @@ If a screen fails anyway, the page says so instead of going blank: **This screen
 - The course name or "Details" opens the full course. While GSP verifies your agency, Apply explains it opens after verification.
 
 **Try these when becoming a partner:**
-- The form asks for first and last name, the registered business name, the country, a business email and a password typed twice; all are required. The password needs 8 characters with upper and lowercase letters and a number, and can't contain the email's name.
+- The form asks for four things (R341): the business name, the country, a mobile number (the country's flag and dial code beside it) and the email; all are required. No names and no password: your name is asked in the portal, and you sign in with the email and a code (R340).
 - "Continue" sends a code: it's `000000`, and any other code shows the "doesn't match" message. "Change email" goes back with everything kept. The right code shows "Creating your account…", then the portal opens on Home.
 - In the portal only Home is open. Home asks for every business detail the old form asked (name, business and country already in, the email shown verified), then the documents. "Send to GSP for verification" opens Find courses and Profile; Students, Applications and Commission open once GSP verifies.
 - "How did you find us?" is optional: leave it empty and the details still save. There's no referral code since 4 Nov: the state and city decide the GSP Recruitment contact.
@@ -158,16 +152,15 @@ src/
   styles/tokens.css     colour (light + dark), type, spacing, radius, shadow, motion tokens
   styles/base.css       reset, focus ring, reduced motion
   theme.tsx             theme context (light / dark)
-  components/           Logo, Icon, Button, Field/TextInput/Select/Checkbox/Switch, PasswordInput,
+  components/           Logo, Icon, Button, Field/TextInput/Select/Checkbox/Switch, EmailCodeSignIn, Threads, FilePick, popStack,
                         CountryCombobox, PhoneInput, CodeInput, ContactCard, ThemeToggle, Sheet, ConfirmDialog,
                         CounsellorPicker (a name with a pencil that opens the team),
                         glass.css + GlassRim (the Liquid Glass material and its lit edge)
   assets/               the two sign-in photos (full size, and a tiny copy of each for the blurred extension)
-  data/testing.ts       test values: the email code and the sample password
+  data/testing.ts       test values: the email code
   shell/                AuthScene (photo + glass panel shared by sign in and registration),
                         AppShell (glass sidebar ⇄ glass top bar and tab bar)
-  screens/signin/       model (accounts, attempts and lock, password rules, states),
-                        SignInPage (hero + panel), SignInForm, ForgotFlow
+  screens/signin/       model (accounts, states), SignInPage (hero + panel with EmailCodeSignIn)
   screens/signup/       model (fields, the two validations, states), SignupFlow (hero card, bar, panel),
                         SignupForm (the short form), EmailVerify (the code screen), Documents (upload slots),
                         SignupForm, EmailVerify, Documents (upload, sent)
@@ -228,6 +221,20 @@ What changed, by area (REVIEW.md › Demo 1; REGRESSION R300–R323):
 
 Try: RP Admin › Prototype › **Onboarding: Verification Failed (2)** (Home's next step, the bell, Profile › Documents); GSP · RP Ops › Recruitment partners › **Colombo EduConnect** › Documents (history, Send back on a verified one, the Prototype upload) and **Horizon Overseas** (agreement signed: no Send back; Overview › Team › Change admins); Students › Add student with a file named like `priya_lakshmi_raman_passport.jpg`. Tests: `tests/e2e/demo1.cjs`, `tests/unit/demo1.mjs`; screenshots: `tests/e2e/demo1-shots.cjs`.
 
+## Nesil's work brought across (Jovial, 3 Dec; branch `port-every`)
+
+From Nesil's branch (`claude/sweet-allen-1fds3h`, 23 Nov to 3 Dec), re-built in our code (REVIEW.md › "Nesil's work brought across"; REGRESSION R340–R346):
+
+- **Sign in with the email and a code, in every role** (R340, final). One component, `EmailCodeSignIn` (`src/components/`): the email, **Send code**, then the 6-digit code to the masked address; Send a new code after 30 seconds, Change email, a 15-minute pause after five wrong codes; an email with no account is told the same and no code works. No passwords, no Forgot password, no first-time set-up; `PasswordInput`, `SignInForm` and `ForgotFlow` are gone. Review links: `#signin`, `#signin-code`, `#signin-locked` (every GSP role has the same three). Admin's login mail, Master Partner invites and RP emails now speak of signing in with the email and a code.
+- **Become a partner: four fields** (R341): Business name, Country, Mobile number (flag and dial code), Email. Demo 1 stays: the email's "This email gets admin rights and will see commissions." (R311) and one email per account across every user (R313). Your name comes in the portal's business details.
+- **Light lines between table columns** (R342), every role, on wide screens: each list table in a portal page (`.itab` but form tables, `.stab`, `.atab`, `.ttable`) is a grid whose columns fit their content and share what's left; 1 px `--line` between columns, 12 px either side, 20 px at both ends (`AppShell lined`, `src/shell/lined.css`). Not dashboard tables (`.ins-tab`, R306), not tables in pop-ups, not phones (their own card layouts).
+- **One pop-up at a time** (R343): a pop-up opened from another (a preview from a form, a confirmation from a sheet) hides it until it closes; the one under it keeps what was typed and gets its focus back (`popStack.ts`, used by `Sheet`, `ConfirmDialog` and RP Ops' `Confirm`).
+- **A confirmation before every Verify or Accept** (R344): "Verify the document?" ("You've checked the file and it's right…", with no "change it later" line) for RP Ops' onboarding documents and an application's documents (GSP · Admissions, and the Institution copy every other GSP role uses); "Accept the signed copy of v…?" for an RP agreement. Finance's Accept on an RP invoice already asked. R325 still holds: a verified document can be sent back only until the agreement is signed.
+- **Threads** (R345): GSP's internal notes on **Recruitment partners** (RP Ops' record, every role that opens it), **Master Partners**, **Institution partners**, **Universities** and **Courses**. A **Threads** tab just before Logs (last on an institution partner, which has no Logs tab yet); its pop-out icon puts the panel to the right of the record and back. Each thread has a category, the note with **@mentions** (GSP · Admin's users), who and when, and replies; a topic filter; **Add thread** opens a bottom sheet in the panel; a line goes to the record's Logs. The title is in **Pacifico**, as Nesil drew it. **GSP · View Only** reads them and adds nothing. The categories are one list per kind of record, a seeded setting in `src/data/threads.ts` (no Admin screen, Jovial: "categories hard coded"; not in a component, by our nothing-hard-coded rule); the sample threads are seeded records there too.
+- **Document templates** (R346): GSP · Admin › Application Configuration › Document Configuration has a **Template** column ("Not available" when there's none, else the file with Preview and Download). In Edit, each row's **Upload** or **Change** opens the template's own pop-up (`FilePick`: Preview, Replace, Delete); Add Document Rule has a Template field. Save Changes logs it. A request for that document (the chat's Request document, R230; GSP · Admissions' list now also names the rules' documents) carries the template (`docTemplateFor`), and the RP's request shows it to preview, download, fill in and upload. Sample: a tenth rule, **Consent form** (Australia, at Submitted to university, so new applications don't ask for it) with `Consent_form_template.pdf`, and Sneha's Flinders application asking for it.
+
+Try: any role › Prototype › Sign in (`nesil@upgard.com` or a GSP email, then `000000`); `#signup`; GSP · RP Ops › Recruitment partners › **Dhaka Global Education** › Documents (Verify) and Threads (pop out, Add thread, @Lav); GSP · Institution › Universities › **Flinders University** › Threads; GSP · Admin › Document Configuration (Template column, Edit › Upload); RP Admin › Applications › **Sneha**'s Flinders application (the Consent form's template). Tests: `tests/e2e/signin-code.cjs`, `tests/e2e/port-every.cjs`; screenshots: `tests/e2e/port-every-shots.cjs`.
+
 ## Components: the same in every role (for developers)
 
 Nesil, 4 Nov: every role uses the same pop-ups, dropdowns and buttons. Build each once and use it everywhere; the prototype does (`src/components/`).
@@ -236,8 +243,8 @@ Nesil, 4 Nov: every role uses the same pop-ups, dropdowns and buttons. Build eac
 | --- | --- | --- |
 | **Dropdown** (every select) | Never the browser's own list. The field (48px, white, the arrow on the right) opens a **white list that drops from the field**, as wide as it (or wider for a narrow field), with a tick on the current choice, groups under small headings, and choices that can't be picked greyed. It opens above the field only when there's no room below, and it's never clipped by a pop-up or a table. Keyboard: Arrow keys, Home and End, typing a letter to jump, Enter or Space to pick, Escape to close (the list only, never the pop-up it's in), Tab to move on. A click outside closes it. Filters' "All statuses" or "Any" is a choice in the list; a required field shows its placeholder (Choose, Pick a…) until something is picked | `Dropdown` and `SelectMenu` (`SelectMenu.tsx`); `SelectInput` (`forms.tsx`) for every form and filter, written like a native select. Compact variants, with the same list: the phone's dial code (its list as wide as the phone field), course search's student, Sort and search-bar fields, table-row cells, the Inbox's From |
 | **Searchable dropdown** | The same list, with typing to filter, for long lists (country, university, RP) | `CountryCombobox`, `SearchPick` |
-| **Pop-up** | A white panel in the middle of the window (a bottom sheet on phones): the title and a line under it at the top left, a **close icon in the top-right corner**, the content, and the **buttons at the bottom right**: Cancel (or Close, secondary) first, the main action last, on the far right. A note that goes with the buttons sits on their left. Escape, the close icon and the scrim close it; focus stays inside and goes back to what opened it. On phones the buttons share the width, the main one still last | `Sheet` (`Sheet.tsx`, `sheet.css`): every pop-up in every role is one |
-| **Confirmation** | A small pop-up asking before something that's hard to undo (Delete, Set inactive, Unlink, Discard): the question as its title, what happens in a line or two, the close icon in the top-right corner (it cancels), Cancel and the action at the bottom right | `ConfirmDialog` |
+| **Pop-up** | A white panel in the middle of the window (a bottom sheet on phones): the title and a line under it at the top left, a **close icon in the top-right corner**, the content, and the **buttons at the bottom right**: Cancel (or Close, secondary) first, the main action last, on the far right. A note that goes with the buttons sits on their left. Escape, the close icon and the scrim close it; focus stays inside and goes back to what opened it. On phones the buttons share the width, the main one still last | `Sheet` (`Sheet.tsx`, `sheet.css`): every pop-up in every role is one. **One at a time** (R343): one opened from another hides it until it closes (`popStack.ts`) |
+| **Confirmation** | A small pop-up asking before something that's hard to undo (Delete, Set inactive, Unlink, Discard), and before every Verify or Accept (R344): the question as its title, what happens in a line or two, the close icon in the top-right corner (it cancels), Cancel and the action at the bottom right | `ConfirmDialog` |
 | **Panels from the top bar** | The bell's and the megaphone's panels have the close icon in their top-right corner too, beside Mark all as read | `screens/portal/Inbox.tsx` |
 | **Menus** | The three dots (More) and other small menus drop from their button, close on a click outside or Escape, and have no close icon: they're menus, not pop-ups | `MoreMenu` |
 
@@ -276,17 +283,12 @@ Not product UI: the dark **Prototype** and **Role** controls at the bottom right
 **Two photos, taking turns** (Nesil, 27 Oct). A panorama of landmarks along one waterfront (a Gothic university, the Eiffel Tower, Big Ben, the Statue of Liberty, the Leaning Tower of Pisa, New York's skyline), then the student in Paris. The panorama is the original picture, untouched, extended with more of its sky above and its water below to 9:20, so all of it shows in every photo area, from a wide desktop or a split-screen window to the phone band. Each shows for 6 seconds, then the next fades in over 1.2 seconds; each has its own crop, so its student stays clear of the statement (and of the band's text on phones). Under the statement, a dot per photo: the one showing is a rounded bar that fills over its 6 seconds. Clicking a dot shows that photo; hovering or focusing the dots holds the current one. With reduced motion the photos don't change on their own (the dots still switch them). Registration shares the scene, so the photos and dots carry on there.
 
 **The flows.**
-- **Sign in:**
-  - "Forgot password?" sits beside the password label;
-  - show/hide password and a Caps Lock warning;
-  - wrong passwords count down ("2 tries left") before a 15-minute pause with a reset button;
-  - success shows a short welcome by first name.
-- **Forgot password** has three steps with a progress bar; finished steps turn green.
-  1. Username or email.
-  2. A code sent to the hidden email (n••••@…).
-  3. A new password, then "Type it again", then one hint line: "Use at least 8 characters, with upper and lowercase letters and a number." The hint is grey while you type, green once it's met, and red if you try to save without meeting it.
+- **Sign in** (no passwords, Nesil, 23 Nov; one component, `EmailCodeSignIn`, in every role):
+  1. The email, "Keep me signed in", **Send code**, and "We'll email you a 6-digit code to sign in. No password needed."
+  2. **Check your email:** "If n••••@… has an account, we've sent it a 6-digit code", the six boxes, "The code works for 10 minutes", **Send a new code** (after 30 seconds) and **Change email**. A full code is checked at once; wrong codes count down ("2 tries left") before a 15-minute pause.
+  3. A short welcome by first name, then the portal.
 
-  The flow returns to sign-in with the username filled in.
+  There's no forgotten password and no first-time set-up: a GSP admin's login mail, or registering, is all an account needs.
 - **New agencies** use the "Become a GSP partner" button, which opens registration. Registration links back with "Already a partner? Sign in".
 
 **Phone.** The photo becomes a band with the brand pill and a clear-glass theme switch on it. The panel becomes a glass sheet over it, sitting on the photo's extension mirrored downwards.
@@ -307,7 +309,7 @@ Check this on a mid-range Windows laptop and a low-end Android phone before hand
 
 ## Design decisions: becoming a partner
 
-**Short first, the rest in the portal** (26 Oct 2026). "Become a GSP partner" asks only what an account needs: who you are, the business, its country, the email you'll sign in with, and a password. A 6-digit code to that email creates the account. Everything else the one-page form used to ask is asked in the portal, on Home, before the documents, and nothing else in the portal opens until both have gone to GSP. Nothing is dropped: every field from the old form is still asked, with the same rules.
+**Short first, the rest in the portal** (26 Oct 2026; four fields since 20 Nov, Nesil; Jovial, 3 Dec, R341). "Become a GSP partner" asks only what an account needs: the business name, its country, a mobile number and the email. There's no password: everyone signs in with the email and a 6-digit code (R340). A 6-digit code to that email creates the account. Everything else, your name too, is asked in the portal, on Home, before the documents, and nothing else in the portal opens until both have gone to GSP.
 
 **It looks like sign in.** Becoming a partner uses the sign-in page as it is: the same photo with its statement ("The global marketplace for international student recruitment."), the same glass panel at the same width, and no steps or progress beside the form, on desktop or phone. Moving between them, the photo, statement and panel stay put and only the panel's content changes. "Already a partner? Sign in" goes back.
 
@@ -315,13 +317,12 @@ Check this on a mid-range Windows laptop and a low-end Android phone before hand
 
 **On the glass: the short form.**
 - **Scrolling** (4 Nov): on desktop the glass panel keeps the window's height; a long form scrolls inside it, between the top bar and the footer, which stay put, with its edges fading where there's more. Sign in shares the panel. Phones scroll the page, as before.
-- **Header:** "Become a GSP partner", and one line: "You’ll add the rest of your business details and documents in your portal."
-- **Fields,** all required: About you (first name, last name), Your business (registered business name, country), Signing in (business email, password, "Type it again"). The password rule is the one from "Forgot password", said once under both fields: grey while typing, green once met, red if they try to go on without it. "Passwords match" confirms the second.
-- **Business email:** its note says "This email gets admin rights and will see commissions." (Demo 1). An email that's already any RP user's or any GSP user's is refused inline (`src/data/directory.ts`); the company's domain isn't checked. The code to verify it is mentioned under Continue.
+- **Header:** "Become a GSP partner" only, so the four fields fit the panel without scrolling (a short laptop screen tightens the gaps).
+- **Fields,** all required, no sections (R341): **Business name**, **Country**, **Mobile number** (the country's flag and dial code, which follow the country), **Email**.
+- **Email:** its note says "This email gets admin rights and will see commissions." (Demo 1). An email that's already any RP user's or any GSP user's is refused inline (`src/data/directory.ts`); the company's domain isn't checked. The code to verify it is mentioned under Continue.
 - **Email already on GSP:** says so beside the field, with "Sign in instead" and a note on asking a team's admin for an invite.
 - **Errors** show only beside their fields. A failed "Continue" moves focus to the first field to fix; screen readers hear how many need attention.
 - **Continue** says "Sending your code…", then the code screen. A line under it says what's next.
-- **Passwords are never kept in the saved draft,** and are cleared once the account exists.
 
 **Check your email.** Its own screen: the address and the business named, six boxes for the code (paste and one-time-code autofill work), "The code works for 10 minutes", a new code after 30 seconds, and "Change email", which goes back with everything kept. A wrong code says so and clears. The right one shows "Creating your account…", then the portal opens on Home.
 
@@ -337,7 +338,7 @@ Check this on a mid-range Windows laptop and a low-end Android phone before hand
 - scrolling the form runs at 60 fps;
 - the handover itself drops frames in this software-only test container, so check it on a real laptop.
 
-- **Fields** are the PM prototype's sign-up fields, grouped into sections: About you, Your business, How we reach you, Commission, One more thing; the short form takes the first few and adds a password.
+- **Fields** are the PM prototype's sign-up fields, grouped into sections: About you, Your business, How we reach you, Commission, One more thing; the short form takes four of them (business name, country, mobile number, email).
 - **Primary actions** use a dark navy taken from the GSP logo blue. upGrad red is kept for brand moments (the heading phrase, the logo), so red can still mean an error.
 - **Logo:** the official upGrad wordmark from `references/brand/upGrad LOGO(2) 1.svg`, with "GSP" below it in the gradient sampled from the logo artwork. "GSP" is set in Figtree as a stand-in until the final vector redraw.
 - **Owner colours** follow the brief, always with a word: amber "You", violet "GSP", blue for the university.
@@ -571,9 +572,8 @@ The **GSP Team** role (Role, beside Prototype) is GSP's own team. It starts as a
 
 | Part | Institution Team |
 | --- | --- |
-| Sign in | Its own scene, with **Institution Team** beside the logo and "The universities and courses every partner relies on." on the photo. **GSP email** and password, Keep me signed in, Forgot password? **No registering**: no Become a GSP partner, just "Your GSP admin gives you access, by email. There's no signing up." |
-| The first time | **Set up your password**: someone a GSP admin gave access to enters their GSP email, gets a 6-digit code by email, chooses a password (the same rule as everywhere), and goes straight in ("You're all set"). An email without access is told to ask their GSP admin; one that already has a password is told to sign in or reset it. Signing in before setting one up says so, with Set up your password. Test values: Raj Shamani (`raj.shamani@gsp.upgrad.com`, `upGrad1234`), Kavya Menon (`kavya.menon@gsp.upgrad.com`, given access, no password yet), code `000000` |
-| Forgot password | The same three steps, by GSP email; "Can't open that email? Ask your GSP admin." |
+| Sign in | Its own scene, with **Institution Team** beside the logo and "The universities and courses every partner relies on." on the photo. **GSP email**, Keep me signed in, Send code, then the 6-digit code emailed to it (no passwords, R340). **No registering**: no Become a GSP partner, just "Your GSP admin gives you access, by email. There's no signing up." |
+| The first time | Nothing to set up (R340): someone a GSP admin gave access to signs in with their GSP email and the code, like everyone else. An email without access is told the same as one with access, and no code works for it. Test values: Raj Shamani (`raj.shamani@gsp.upgrad.com`), Kavya Menon (`kavya.menon@gsp.upgrad.com`), code `000000` |
 | Account | **Raj Shamani, GSP · Institution** (whoever signs in, after that), in the sidebar and the account menu; on phones the initials open an Account page with Sign out |
 | Pages | In this order: **Home**, **Students**, **Applications**, **Course search** (GSP Team's three, as they are, with Find courses renamed), **Recruitment partners**, **Institution partners**, **Universities**, **Courses**, **Announcements** (29 Oct, 2nd round). No Commission or Profile, no onboarding or verification. On phones the tab bar has Home, Applications, Universities, Courses and Institution partners |
 | Students and Applications (30 Oct) | GSP Team's, with the same required **Recruitment partner** first in Add a student and Add an application (`src/institution/rps.ts`: the ones whose agreement is signed, from this role's own Recruitment partners page) |
@@ -743,7 +743,7 @@ The team's changes stay in its own portal for now, like every role's data: RP Ad
 | Pages | **Inbox** (GSP Recruitment, GSP Commission and BAP connected to start with), **Applications**, **Students** and **Course search**: GSP · Institution's own pages, as GSP · Admin has them, so they stay the same. **Recruitment partners** and **Master Partners** are RP Ops' own (4 Nov). No Home: it opens on Applications. The bell and megaphone at the top right, as in every role |
 | Recruitment partners | GSP · Institution's list, and a partner's page where RP Ops acts. **Overview**: Details (the RP changes them until it's verified), GSP contacts and mapping (Change the Recruitment contact, Log the first call, Link a Master Partner) and Branches and team (Add branch). **Documents** (Demo 1): each onboarding document with its state next to its name (Under review, Verified, Rejected), who uploaded it and when, its **History** (earlier files, view only); **Verify**, or **Send back** (it explains "Rejects this document and sends it to the RP to fix." and asks "What's wrong, and what should the RP fix?", required), offered on verified documents too until the agreement is signed; a dashed Prototype button plays the RP uploading a new file; the larger preview (zoom, rotate). GSP never uploads or edits the RP's documents. Logs name the document type, never the file; then the **RP agreement**: Send agreement once every document is verified (the file, effective date, notes; Save draft or Send to the RP; the **version is the system's**, read-only: the RP's next number and the month, "v4 · Dec 2026", never typed: 3 Dec), the signed copy to Accept or Send back, and the table of every version. Accepting the first one approves the partner; one agreement is active at a time. **Team** has **Change admins** (add, remove or hand over the RP Admin role, at least one always; logged), and Edit details picks Commission statements from the RP's users who may see commissions. **Logs**: what happened, newest first. Try EduVista (documents to verify), Kathmandu Study Link (an agreement with the RP; the dashed Prototype button plays its upload) and Horizon Overseas (v2 active, v3 from 1 Dec) |
 | Master Partners | Aggregators with several RPs under them, onboarded in person (no portal, no users). The list and **New Master Partner** (code and sales region set by the system; Recruitment from Recruitment assignment); a Master Partner's page with Set inactive, **Overview** (Details with Edit, System information), **RPs** (Link an RP; one Master Partner per RP; applications after the link pay the Master Partner), **Documents** (uploaded by RP Ops, nothing to check or sign), **Commission** (its share of GSP's commission, from when) and **Change log** |
-| Sign-in | Its own copy of the Institution Team's: GSP email and password, Set up your password the first time, no registering; “Every recruitment partner, and every student they bring.” on the photo. Test values: Rohan Desai (`rohan.desai@gsp.upgrad.com`, `upGrad1234`), Nisha Kapoor (`nisha.kapoor@gsp.upgrad.com`, no password yet); the code is `000000` |
+| Sign-in | Its own copy of the Institution Team's: GSP email, then the code emailed to it (no passwords, R340), no registering; “Every recruitment partner, and every student they bring.” on the photo. Test values: Rohan Desai (`rohan.desai@gsp.upgrad.com`), Nisha Kapoor (`nisha.kapoor@gsp.upgrad.com`); the code is `000000` |
 | Code | `src/rpops/`: the portal (`portal/`), the sign-in (`signin/`), who's signed in (`user.ts`), and its own pages (`records/`: `RecruitmentPartners.tsx`, `MasterPartners.tsx`, their data in `data.ts` and `masters.ts`, `rpops.css`). While RP Ops is open, the shared pages act as Rohan; GSP · Institution gets its own person back after |
 
 ## Design decisions: GSP · Admin

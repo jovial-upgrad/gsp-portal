@@ -1,3 +1,4 @@
+import type { Thread } from '../../data/threads';
 /**
  * The catalogue as the Institution Team keeps it (29 Oct, 2nd round, from the PM prototype's IP team): each
  * university sits under one institution partner and goes live on its own; it has campuses that can be made inactive,
@@ -104,6 +105,8 @@ export type UniRec = Omit<University, 'campuses'> & {
   stamps: Stamps;
   /** Every change, newest first (3 Nov: the Logs tab). */
   log: LogLine[];
+  /** GSP's threads (R345); until one is added, the seeded ones (data/threads.ts). */
+  threads?: Thread[];
 };
 
 let n = 0;
@@ -350,6 +353,8 @@ export type CourseRec = Course & {
   stamps: Stamps;
   /** Every change, newest first (3 Nov: the Logs tab). */
   log: LogLine[];
+  /** GSP's threads (R345); until one is added, the seeded ones (data/threads.ts). */
+  threads?: Thread[];
 };
 /** Who changed a course last, and when: its latest stamp, or when it was added (3 Nov: the university's Courses tab). */
 export const courseUpdated = (c: CourseRec) => lastStamp(c.stamps, c.created);

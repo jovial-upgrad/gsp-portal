@@ -103,12 +103,12 @@ export function Portal({
   // the shared pages act as GSP · Institution's signed-in person: while RP Ops is open, that's Rohan
   const [handBack] = useState(() => {
     const was = { ...INSTITUTION_USER };
-    actAsInInstitution({ ...GSP_USER, set: true });
+    actAsInInstitution({ ...GSP_USER });
     return was;
   });
   useEffect(
     () => () => {
-      actAsInInstitution({ ...handBack, set: true });
+      actAsInInstitution({ ...handBack });
     },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   );

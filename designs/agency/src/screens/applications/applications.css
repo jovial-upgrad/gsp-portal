@@ -1060,3 +1060,9 @@ button.nachip:hover { border-color: var(--line-strong); }
 .acard--keys { max-height: min(560px, 62vh); overflow-y: auto; overscroll-behavior: contain; }
 .acard--keys > .acard__title { position: sticky; top: calc(-1 * var(--sp-20)); z-index: 1; background: inherit; padding-block: var(--sp-4); margin-block: calc(-1 * var(--sp-4)); }
 @container app (max-width: 1180px) { .acard--keys { max-height: none; overflow: visible; } }
+
+/* a request's template (Nesil, 23 Nov; R346): preview or download it, fill it in, upload it */
+.nrow__tpl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); margin-top: var(--sp-6); padding: var(--sp-6) var(--sp-6) var(--sp-6) var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); width: fit-content; max-width: 100%; box-sizing: border-box; }
+.nrow__tplk { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.nrow__tpl .nrow__fname > svg { flex: none; color: var(--text-3); }
+.nrow__tplname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

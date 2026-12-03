@@ -92,6 +92,7 @@ These come from the brief and the review meetings. Every screen follows them.
   - `--fw-semi` 600: titles, emphasis, counts.
 
   Weight 800 is loaded but not used in the UI.
+- **One second face, one place** (Nesil, 23 Nov; Jovial, 3 Dec, R345): the **Threads** panel's title is set in **Pacifico** (400, Google Fonts), and nothing else is. Its count beside it stays in the portal's font.
 - **Numbers:** add class `.num` (`font-variant-numeric: tabular-nums`) to every number in tables, counts, dates and money, so the digits line up.
 - **Body defaults** (`base.css`): `--t-body` on `--lh-body`, colour `--text-2`, antialiased, `text-rendering: optimizeLegibility`.
   - Headings use `text-wrap: balance`; paragraphs use `text-wrap: pretty`.
@@ -503,6 +504,7 @@ Example: a partner, university, course, recruitment partner or Master Partner.
 4. The tab's **sections** (`Section`, `.card.irsec`), each with an h2 title, a note and an action on the right.
 5. Each section reads as **Facts** until **Edit** (section 6.7).
 6. **Logs** is the last tab or a fold: a timeline of who did what and when.
+7. **Threads** (R345), on partner, university and course records: a tab just before Logs (`Threads`, section 5.22), which can pop out to the right of the record and back.
 
 ### 4.4 Settings pages (GSP · Admin)
 
@@ -672,6 +674,8 @@ One `.control` holding:
 
 ### 5.10 Pop-up: `Sheet` (`sheet.css`, `.sheet`)
 
+- **One at a time** (Nesil, 3 Dec; Jovial, 3 Dec, R343; `popStack.ts`, `usePopLayer`): sheets and confirmations open on a stack; only the top one shows. One opened from another hides it (`.is-covered`: `visibility: hidden`, still open, its form kept); closing the top one shows the one under it with focus back where it was. Esc closes only the top one; a covered pop-up gives up the keyboard (its focus leaves it, and it ignores keys) until it shows again. A pop-up that is just opening is on top, never covered, so its own focus holds. `Sheet`, `ConfirmDialog` and RP Ops' `Confirm` all use it.
+
 - **Props:**
   - required: `open`, `onClose`, `title`;
   - content slots: `sub`, `lead`, `band`, `nav`, `footer`;
@@ -713,7 +717,7 @@ One `.control` holding:
 
 ### 5.11 Confirmation: `ConfirmDialog` / `useConfirm()` (`confirm.css`, `.confirm`)
 
-Use it for **every remove, delete, deactivate or unlink of something saved.**
+Use it for **every remove, delete, deactivate or unlink of something saved**, and **before every Verify or Accept** (Nesil, 3 Dec; Jovial, 3 Dec, R344): "Verify the document?" with "You've checked the file and it's right. The RP sees it as verified." (no promise to change it later: a verified document can be sent back only until the agreement is signed, R325); "Accept the signed copy of v…?" for an agreement; Finance's "Accept …'s invoice …?". The action button is the primary one (not red).
 
 - **How to write it:**
   - the title is the question ("Delete Nepal Admissions?");
@@ -802,6 +806,8 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 
 ### 5.17 Tables: `.itab` (+ `.cfg__tab` in GSP · Admin)
 
+- **Column lines, in every role** (Nesil, 23 Nov; Jovial, 3 Dec, R342; `AppShell lined`, on by default, `src/shell/lined.css`): on wide screens (761 px and up) every list table in a portal page (`.itab` but `.itab--form` and the dashboards' `.ins-tab`, `.stab`, `.atab`, `.ttable`) becomes a grid with one column per header cell (`--ncol`, set by AppShell, counting `colspan`); each row is a subgrid with a 1 px `--line` rule; a 1 px `--line` between columns with 12 px either side, 20 px at both ends; columns fit their content (a cell is never narrower than its content, so controls never overlap; long words wrap) and share the leftover width equally; each cell is a block centred vertically (`align-content: center`), so its own `text-align` still applies; a colgroup is ignored; a `colspan` cell spans that many columns. A table that sizes its own columns (Finance's commission lines, `.clines__tab`, tuned in QA) keeps its layout and only gets the lines between columns (`.is-lined-native`). This overrides the widths, paddings and fixed layouts below. Phones keep the rules below (and their card layouts); tables in pop-ups and dashboard tables (6.15, R306) too.
+
 - **Table:** full width, collapsed borders, `--t-label`.
 - **Header:** padding `10px 12px`, `--surface-2` background, bottom border, `--t-caption` medium, `--text-3`, no wrapping.
 - **Cell:** padding `14px 12px`, bottom border `--line`, `--text`, aligned to the top when cells hold two lines.
@@ -874,8 +880,12 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 - `DocView`: Preview and Download icon buttons (32 px) and the **preview** pop-up (`PreviewSheet`, `.dprev`; Demo 1): 960 wide, expandable to the window, a toolbar above the page with **Zoom out**, the zoom in %, **Zoom in** (50–300%, steps of 25), **Rotate** (90° steps) and **Reset**; the page sits in a 62vh viewer that scrolls when zoomed; an optional `note` line above (a rejected file's state); Close and Download at the bottom right. Every role uses it for documents.
 - `DocHistory` (`dochistory.css`, `.dhist`; Demo 1): a document's earlier files, folded under it as **History (n)**: each file (opens it), its state tag (`.dhist__st`, tone from `src/data/rpDocs.ts`), who uploaded it and when, who decided and the reason. View only: nothing in it can be changed.
 - `AdminsDialog` (`admins.css`; Demo 1): Change admins. The team as checkboxes (email and role under each name), "Keep at least one RP Admin." when none is ticked, and a "New role for …" dropdown for anyone losing the role. Used by RP Admin's Profile and RP Ops' record.
-- `CodeInput`: the email code at registration.
-- `PasswordInput`: shows and hides the password, and warns about Caps Lock.
+- `CodeInput`: the email code, at registration and sign-in.
+- `EmailCodeSignIn` (Nesil, 23 Nov; Jovial, 3 Dec: final, R340): signing in, in every role, with no passwords. The email and **Send code**; then **Check your email** (the masked address, `CodeInput`, whose six boxes share the panel's width, `.ev__panel--signin`), **Send a new code** after 30 seconds and **Change email**; five wrong codes pause sign-in for 15 minutes; an unknown email is told the same as a known one. Props: the lead, label and placeholder (GSP's roles: "GSP email", name@gsp.upgrad.com), the account lookup, the welcome line and what sits below (Become a GSP partner, or who gives access). There is no `PasswordInput` any more.
+- `FilePick` (`filepick.css`; Nesil, 23 Nov; R346): a file chosen in a form. Before: a dashed 48 px button ("Upload a template"). After: a 48 px row with the file icon, the name (cut short with …) and three 32 px icon buttons, **Preview** (the `PreviewSheet`, over the form: one pop-up at a time), **Replace** and **Delete** (red; doesn't ask, nothing is saved until the form is).
+- **A document rule's template** (R346, `.cfg__tpl`): in Document Configuration's Template column, the file icon, the name (180 px at most) and `DocView`'s Preview and Download (28 px); "Not available" in `--text-3` when there's none; while editing, a link button **Upload** or **Change** opens the template's own pop-up with `FilePick`.
+- **A request's template** (R346, `.nrow__tpl`): under a document request's reason on the RP's application, a small grey box (`--surface-2`, `--r-sm`): "Template" in `--text-3`, the file icon and name, and `DocView`'s Preview and Download; the request's own Upload stays on the right.
+- `Threads` (`components/Threads.tsx`, `threads.css`; Nesil, 23 Nov; Jovial, 3 Dec, R345): GSP's notes on a record, in GSP Assist's chat frame (`.achat`). Head: "For GSP" eyebrow, the title **Threads** (Pacifico, 2.1) with its count, a topic filter (`SelectInput`, 150 px) and the pop-out icon (`external` / `collapse`). Each thread: initials avatar (32 px, `--gsp`), name ("(you)") and time, a card with the category tag (`--gsp-bg`) and the note (mentions as `.thr__at` chips), replies indented under a 2 px rule, **Reply**. Foot: who sees it, and **Add thread**, which opens a bottom sheet inside the panel (grab bar, Category, the note with an @-mention list, Cancel and Add thread). `useRecordThreads` puts a **Threads** tab before Logs and pops the panel out to the right of the record (`.orp-split.is-popped`, 340–400 px, sticky; one column under 1,180 px) and back, as one smooth move. Read only under `EditOnly` (View Only). Categories, people and sample threads come from `src/data/threads.ts`.
 - `RangeSlider`.
 - `CounsellorPicker`.
 - `ContactCard`.
@@ -1096,7 +1106,7 @@ Twelve roles share the same tokens, frame and components, plus a reference copy 
 
 | Page | Patterns |
 | --- | --- |
-| Sign in, Become a partner, Check your email | `AuthScene`: photo and glass panel; forgotten password; email code (`CodeInput`) |
+| Sign in, Become a partner, Check your email | `AuthScene`: photo and glass panel; `EmailCodeSignIn` (the email, then the code; no passwords, R340); Become a partner's four fields (R341); email code (`CodeInput`) |
 | Home while registering | Setup steps (`.sstep` / `.scard`), verification track (`.vtrack`), document list (`.ldoc`), partner agreement (`.agr`), the GSP contact |
 | Home once verified | Summary: 4 KPI tiles (`.hkpi`), to-do rows, stage bar |
 | Find courses | One forgiving search (`.fsearch`); sticky filters (a bottom sheet at 1,100 px or less); course cards; compare; shortlist; Student view hides earnings; course dialog (`modal`, `expandable`) with tabs Overview, Costs, Eligibility and documents, University |

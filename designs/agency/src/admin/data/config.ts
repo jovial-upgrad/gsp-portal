@@ -69,7 +69,7 @@ export const GSP_ROLES: string[] = PROTO_ROLES.filter((r) => r.key !== 'rp-admin
 export type GspRole = string;
 /** The roles the samples were written with (Nesil's first eight, 30 Oct), and the prototype role each is now. */
 const WAS: Record<string, string> = { Admin: 'GSP · Admin', Admission: 'GSP · Admissions', 'Admission Ops': 'GSP · Admissions', Recruitment: 'GSP · Recruitment', 'Recruitment Ops': 'GSP · RP Ops', Institution: 'GSP · Institution', 'Institution Ops': 'GSP · Institution Ops', Finance: 'GSP · Finance' };
-/** Not sent: added, no link yet; Link sent: waiting for them to set a password; Active: they've signed in;
+/** Not sent: added, no link yet; Link sent: waiting for them to sign in; Active: they've signed in;
  *  Deactivated (Nesil, 3 Nov): can't sign in until they're reactivated. */
 export type UserStatus = 'Not sent' | 'Link sent' | 'Active' | 'Deactivated';
 /** `regions` (Jovial, 19 Nov): the sales regions a person covers, several. */
@@ -589,10 +589,10 @@ export const STAGES = JOURNEY_STAGES;
  * is any): the **program levels**, the **study areas**, the **university's country** and the **student's current
  * country**; `note` is a condition the team checks by hand (the university has its own form).
  */
-export type DocRule = { id: string; doc: string; stage: (typeof STAGES)[number]; levels: string[]; areas: string[]; uni: string[]; now: string[]; note?: string; setting: 'Mandatory' | 'Optional'; by: 'RP' | 'GSP'; on: boolean };
+export type DocRule = { id: string; doc: string; stage: (typeof STAGES)[number]; levels: string[]; areas: string[]; uni: string[]; now: string[]; note?: string; setting: 'Mandatory' | 'Optional'; by: 'RP' | 'GSP'; on: boolean; /** A template to fill in (Nesil, 23 Nov; R346): its file name. A request for this document carries it. */ template?: string };
 /** The universities' countries a rule can name. */
 export const DOC_UNI_COUNTRIES = ['Australia', 'UK', 'Canada', 'USA', 'New Zealand', 'Ireland', 'Malaysia'];
-type When = Partial<Pick<DocRule, 'levels' | 'areas' | 'uni' | 'now' | 'note'>>;
+type When = Partial<Pick<DocRule, 'levels' | 'areas' | 'uni' | 'now' | 'note' | 'template'>>;
 let d = 0;
 const dr = (doc: string, stage: DocRule['stage'], when: When, setting: DocRule['setting'], by: DocRule['by']): DocRule => ({ id: `d${++d}`, doc, stage, levels: [], areas: [], uni: [], now: [], ...when, setting, by, on: true });
 const PG_UP = ['Postgraduate diploma', 'Master’s degree', 'PhD or research'];
@@ -607,7 +607,18 @@ export const sampleDocRules = (): DocRule[] => [
   dr('LORs', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
   dr('IP transfer proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
   dr('RPL proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
+  // 3 Dec (Jovial, R346, after Nesil's 23 Nov): a document GSP asks for when the university needs it, with the form to fill in.
+  // Not at Application initiated, so a new application doesn't ask for it; GSP requests it from the chat.
+  dr('Consent form', 'Submitted to university', { uni: ['Australia'], template: 'Consent_form_template.pdf' }, 'Optional', 'RP'),
 ];
+/**
+ * The template a request for a document carries (R346): the switched-on document rule for that document, if it has one.
+ * The chat's Request document (R230) reads it when GSP sends the request; the RP downloads it, fills it in and uploads it.
+ */
+export const docTemplateFor = (doc: string): string | undefined => {
+  const d = doc.trim().toLowerCase();
+  return currentDocRules().find((r) => r.on && !!r.template && r.doc.trim().toLowerCase() === d)?.template;
+};
 /** The rules as Admin last saved them (the same store Add application reads, 18 Nov). */
 let liveDocRules: DocRule[] | null = null;
 export const currentDocRules = () => (liveDocRules ??= sampleDocRules());

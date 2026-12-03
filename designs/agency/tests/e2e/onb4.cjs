@@ -20,14 +20,19 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   };
   const nav = (p, name) => p.locator('.pnav__item', { hasText: new RegExp(`^\\s*${name}`) }).first();
 
-  /* ---------- Become a partner: the panel keeps its size ---------- */
+  /* ---------- Become a partner (Nesil, 20 Nov; Jovial, 3 Dec, R341): four fields, no scrolling ---------- */
   { const { p, ctx } = await open('signup');
-    const before = await p.locator('.auth__panel').boundingBox();
-    await p.mouse.move(1150, 500); await p.mouse.wheel(0, 800); await wait(p, 500);
-    const after = await p.locator('.auth__panel').boundingBox();
-    const r = await p.evaluate(() => ({ win: window.scrollY, inner: document.querySelector('.auth__center').scrollTop }));
-    ok('Become a partner: the form scrolls inside the panel; the panel and page stay put', r.win === 0 && r.inner > 100 && Math.abs(after.y - before.y) < 1 && Math.abs(after.height - before.height) < 1 && before.height <= 900, JSON.stringify({ ...r, h: before.height }));
+    const labels = (await p.locator('.signup__form .field__label').allInnerTexts()).map((x) => x.replace(/\s*\*.*$/s, '').trim());
+    ok('Become a partner: only Business name, Country, Mobile number, Email', labels.join('|') === 'Business name|Country|Mobile number|Email' && (await p.locator('#su-first, #su-last, #su-pw, #su-pw2').count()) === 0, labels.join('|'));
+    const r = await p.evaluate(() => { const c = document.querySelector('.auth__center'); return { win: document.documentElement.scrollHeight - window.innerHeight, inner: c.scrollHeight - c.clientHeight }; });
+    ok('…the form fits without scrolling (1440 × 900)', r.win <= 0 && r.inner <= 1, JSON.stringify(r));
     ok('…the footer stays in view', (await p.locator('.auth__foot').boundingBox()).y + 20 < 900);
+    await p.locator('form button[type=submit]').last().click(); await wait(p, 300);
+    const t = await p.locator('main, body').first().innerText();
+    ok('…each is required: it says so', ['Enter your business name', 'Enter a mobile number.', 'Enter your business email.'].every((x) => t.includes(x)));
+    await p.fill('#su-biz', 'BrightPath Overseas'); await p.fill('#su-phone', '98450 12345'); await p.fill('#su-email', 'asha@brightpathoverseas.in');
+    await p.locator('form button[type=submit]').last().click(); await p.waitForSelector('.signup--code', { timeout: 15000 }).catch(() => {});
+    ok('…then the code to verify the email, as before', (await p.locator('.signup--code').count()) === 1);
     await ctx.close(); }
 
   /* ---------- Setup: the GSP Recruitment contact ---------- */

@@ -56,14 +56,14 @@ export function EmailCode({ s, set, onCreated, onBack }: { s: SignupState; set: 
         window.setTimeout(() => codeRef.current?.focus(), 60);
         return;
       }
-      // the email is verified: the account is made, the password is set, and nothing about it stays in the draft
+      // the email is verified: the account is made, and nothing about it stays in the draft
       set((p) => ({ ...p, stage: 'creating', email: { ...p.email, status: 'verified', code: '', codeError: null } }));
       timer.current = window.setTimeout(() => {
         set((p) => ({
           ...p,
           stage: 'details',
           detailsDone: false,
-          form: { ...p.form, pw: '', pw2: '' },
+          form: { ...p.form },
           submitted: false,
           attempts: 0,
           touched: {},
