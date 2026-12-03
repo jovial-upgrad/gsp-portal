@@ -7,13 +7,14 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { AREAS, LEVELS, type Area, type IntakeStatus, type Level, type StudyMode } from '../../data/courses';
 import { COUNTRIES, TOP_MARKETS } from '../../data/partners';
 import { UniMark, campusLabel } from '../courses/parts';
-import { CURRENCIES, DURATION_UNITS, MIN_EDUCATION, QUALIFICATIONS, SCALES, SOURCES, TAGS, TESTS, TEST_MIN, courseUpdated, newRuleId, withSearchFields, type AcademicRule, type CourseRec, type DurationUnit, type EnglishRule, type IntakeDates, type MinEducation, type Qualification, type Scale, type Source, type Test, type UniRec } from '../data/catalogue';
+import { CURRENCIES, DURATION_UNITS, MIN_EDUCATION, QUALIFICATIONS, SCALES, SOURCES, TESTS, TEST_MIN, courseUpdated, newRuleId, withSearchFields, type AcademicRule, type CourseRec, type DurationUnit, type EnglishRule, type IntakeDates, type MinEducation, type RegionFee, type Qualification, type Scale, type Source, type Test, type UniRec } from '../data/catalogue';
 import { checkedAt, dateText, isoOf, logLine, stampBy } from '../data/records';
 import { patch } from '../data/store';
 import { Facts, Logs, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, toggle, useAsk } from './parts';
 import { CoursePill } from './pills';
 import { money } from '../../data/courses';
 import { MultiPick } from './MultiPick';
+import { useCfg } from '../../admin/data/cfg';
 import { missingOf } from './CourseForm';
 import type { PageProps } from '../portal/model';
 
@@ -259,6 +260,8 @@ const basicsOf = (c: CourseRec) => ({ code: c.code, cricos: c.cricos ?? '', name
  * Edit opens the form; Save or Cancel closes it.
  */
 function Basics({ c, unis, courses, save }: { c: CourseRec; unis: UniRec[]; courses: CourseRec[]; save: Save }) {
+  const [cfgNow] = useCfg();
+  const tagNames = cfgNow.tags.filter((t) => t.on).map((t) => t.name);
   const first = () => basicsOf(c);
   const [v, setV] = useState(first);
   const [tried, setTried] = useState(false);
@@ -415,7 +418,8 @@ function Basics({ c, unis, courses, save }: { c: CourseRec; unis: UniRec[]; cour
       <div className="iblock itagblock">
         <h3 className="iblock__title">Tags</h3>
         <div className="ichecks__list itaglist">
-          {TAGS.map((t) => (
+          {/* 3 Dec: Admin's Course tags in use (Admin › Catalogue), and any the course still carries */}
+          {[...tagNames, ...v.tags.filter((t) => !tagNames.includes(t))].map((t) => (
             <button key={t} type="button" className="ichip" aria-pressed={v.tags.includes(t)} onClick={() => set({ tags: toggle(v.tags, t) })}>
               {v.tags.includes(t) && <Icon name="check" size={14} />}
               {t}
@@ -629,20 +633,34 @@ function Intakes({ c, save }: { c: CourseRec; save: Save }) {
   );
 }
 
-/** Fees (30 Oct): the full course fee (it was tuition a year; Course search works out the yearly figure), and optional first-year and application fees. */
+/**
+ * Fees (30 Oct): the full course fee (it was tuition a year; Course search works out the yearly figure), and optional
+ * first-year and application fees. 3 Dec (Jovial, from Nesil's 11 and 23 Nov): **fees by region**: the fees above are
+ * for all countries, and rows below give students from particular countries their own full course fee and first-year
+ * fee (both needed) and application fee (optional); each country in one row only. Course search, the course dialog,
+ * Add an application and the commission estimate read the student's row (`pricedFor`).
+ */
 function Fees({ c, save }: { c: CourseRec; save: Save }) {
   const first = () => ({ currency: c.currency, full: str(c.fullFee), firstYear: str(c.firstYearFee), appFee: str(c.appFee) });
   const [v, setV] = useState(first);
+  const [rows, setRows] = useState<RegionFee[]>(c.regionFees ?? []);
   const [tried, setTried] = useState(false);
   const filled = c.fullFee > 0;
   const ed = useEditing(filled);
   const set = (p: Partial<ReturnType<typeof first>>) => setV((x) => ({ ...x, ...p }));
-  const changed = JSON.stringify(v) !== JSON.stringify(first());
-  const err = { full: !(num(v.full) > 0) ? 'Enter the full course fee.' : null };
-  const cancel = () => (setV(first()), setTried(false), ed.close());
+  const upd = (id: string, p: Partial<RegionFee>) => setRows((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)));
+  const changed = JSON.stringify(v) !== JSON.stringify(first()) || JSON.stringify(rows) !== JSON.stringify(c.regionFees ?? []);
+  const twice = rows.flatMap((r) => r.countries).filter((x, i, l) => l.indexOf(x) !== i);
+  const err = {
+    full: !(num(v.full) > 0) ? 'Enter the full course fee.' : null,
+    firstYear: null as string | null,
+    rows: rows.some((r) => !r.countries.length || !(r.full > 0) || !(r.firstYear > 0)) ? 'Each row needs its countries, a full course fee and a first-year fee.' : twice.length ? `${twice[0]} is in two rows.` : null,
+  };
+  const cancel = () => (setV(first()), setRows(c.regionFees ?? []), setTried(false), ed.close());
+  const regional = c.regionFees ?? [];
   const amount = (id: string, label: string, k: 'full' | 'firstYear' | 'appFee', required: boolean, hint?: ReactNode) => (
-    <Field id={id} label={label} required={required} optional={!required} hint={hint} error={k === 'full' && tried ? err.full : null}>
-      <TextInput id={id} inputMode="numeric" value={v[k]} invalid={k === 'full' && tried && !!err.full} onChange={(e) => set({ [k]: e.target.value.replace(/\D/g, '') })} />
+    <Field id={id} label={label} required={required} optional={!required} hint={hint} error={k !== 'appFee' && tried ? err[k] : null}>
+      <TextInput id={id} inputMode="numeric" value={v[k]} invalid={k !== 'appFee' && tried && !!err[k]} onChange={(e) => set({ [k]: e.target.value.replace(/\D/g, '') })} />
     </Field>
   );
   const shown = (n: number) => (n > 0 ? money(n, c.currency) : null);
@@ -652,9 +670,14 @@ function Fees({ c, save }: { c: CourseRec; save: Save }) {
         <Facts
           items={[
             ['Currency', c.currency],
-            ['Full course fee', shown(c.fullFee)],
-            ['First-year fee', shown(c.firstYearFee)],
-            ['Application fee', shown(c.appFee)],
+            ['Full course fee: all countries', shown(c.fullFee)],
+            ['First-year fee: all countries', shown(c.firstYearFee)],
+            ['Application fee: all countries', shown(c.appFee)],
+            ...regional.flatMap((r): [string, ReactNode][] => [
+              [`Full course fee: ${r.countries.join(', ')}`, shown(r.full)],
+              [`First-year fee: ${r.countries.join(', ')}`, shown(r.firstYear)],
+              ...(r.appFee ? [[`Application fee: ${r.countries.join(', ')}`, shown(r.appFee)] as [string, ReactNode]] : []),
+            ]),
           ]}
         />
       ) : (
@@ -667,20 +690,79 @@ function Fees({ c, save }: { c: CourseRec; save: Save }) {
                 ))}
               </SelectInput>
             </Field>
-            {amount('icf-full', 'Full course fee', 'full', true)}
-            {amount('icf-first', 'First-year fee', 'firstYear', false)}
-            {amount('icf-app', 'Application fee', 'appFee', false)}
+            {amount('icf-full', 'Full course fee: all countries', 'full', true, 'The default, unless a country has its own fee below.')}
+            {amount('icf-first', 'First-year fee: all countries', 'firstYear', false, 'A year’s tuition when it’s empty.')}
+            {amount('icf-app', 'Application fee: all countries', 'appFee', false)}
+          </div>
+          <div className="iblock icfees">
+            <h3 className="iblock__title">Fees by region</h3>
+            {rows.length ? (
+              <div className="stab-wrap">
+                <table className="itab itab--form">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        Countries
+                        <Req />
+                      </th>
+                      <th scope="col">
+                        Full course fee ({v.currency})
+                        <Req />
+                      </th>
+                      <th scope="col">
+                        First-year fee ({v.currency})
+                        <Req />
+                      </th>
+                      <th scope="col">
+                        Application fee ({v.currency}) <span className="field__optional">(optional)</span>
+                      </th>
+                      <th scope="col">
+                        <span className="vh">Remove</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, n) => (
+                      <tr key={r.id}>
+                        <td className="icell-wide">
+                          <MultiPick id={`icf-${r.id}-c`} label={`Countries, fee ${n + 1}`} value={r.countries} options={COUNTRY_LIST} onChange={(countries) => upd(r.id, { countries })} empty="Choose countries" search />
+                        </td>
+                        <td>
+                          <input aria-label={`Full course fee, fee ${n + 1}`} inputMode="numeric" className={`icell icell--num ${tried && !(r.full > 0) ? 'is-invalid' : ''}`} value={r.full || ''} onChange={(x) => upd(r.id, { full: Number(x.target.value.replace(/\D/g, '')) || 0 })} />
+                        </td>
+                        <td>
+                          <input aria-label={`First-year fee, fee ${n + 1}`} inputMode="numeric" className={`icell icell--num ${tried && !(r.firstYear > 0) ? 'is-invalid' : ''}`} value={r.firstYear || ''} onChange={(x) => upd(r.id, { firstYear: Number(x.target.value.replace(/\D/g, '')) || 0 })} />
+                        </td>
+                        <td>
+                          <input aria-label={`Application fee, fee ${n + 1}`} inputMode="numeric" className="icell icell--num" value={r.appFee || ''} onChange={(x) => upd(r.id, { appFee: Number(x.target.value.replace(/\D/g, '')) || 0 })} />
+                        </td>
+                        <td>
+                          <EditOnly>
+                            <button type="button" className="btn btn--link idanger" onClick={() => setRows((l) => l.filter((y) => y.id !== r.id))}>
+                              Remove<span className="vh"> fee {n + 1}</span>
+                            </button>
+                          </EditOnly>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="iempty">Every country pays the full course fee above.</p>
+            )}
+            <AddRow onClick={() => setRows((l) => [...l, { id: newRuleId(), countries: [], full: 0, firstYear: 0 }])}>Add a region fee</AddRow>
           </div>
           <SaveBar
             show={filled || changed}
             cancel={filled}
             note={filled && !changed ? 'Nothing changed yet.' : undefined}
-            error={tried && err.full ? 'Fix what’s marked, then save.' : null}
+            error={tried && (err.full || err.firstYear || err.rows) ? (err.rows && !err.full && !err.firstYear ? err.rows : 'Fix what’s marked, then save.') : null}
             onDiscard={cancel}
             onSave={() => {
               setTried(true);
-              if (err.full) return;
-              save((x) => ({ ...x, currency: v.currency, fullFee: num(v.full), firstYearFee: num(v.firstYear), appFee: num(v.appFee) }), 'Fees saved.');
+              if (err.full || err.firstYear || err.rows) return;
+              save((x) => ({ ...x, currency: v.currency, fullFee: num(v.full), firstYearFee: num(v.firstYear), appFee: num(v.appFee), regionFees: rows }), 'Fees saved.');
               setTried(false);
               ed.close();
             }}

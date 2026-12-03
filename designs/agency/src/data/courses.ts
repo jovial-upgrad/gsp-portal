@@ -72,6 +72,11 @@ export type University = {
   priority?: number;
   /** Students the university doesn't take through GSP: a whole country, or some of its states. */
   blocked?: { country: string; states?: string[] }[];
+  /**
+   * 3 Dec (Jovial, from Nesil's 23 Nov): finer blocks from GSP · Institution's Territory tab: a state, or a city in it,
+   * optionally only for some program levels and study areas, and only from and to some dates.
+   */
+  blocks?: Block[];
   rate: number;
   offerDays: number;
   checked: string;
@@ -222,7 +227,20 @@ export type Course = {
   backlogs?: number;
   /** Its page on the university's website (4 Nov: the course dialog links to it). */
   url?: string;
+  /** The first year's tuition for every country without a fee of its own (3 Dec, from Nesil's 23 Nov). */
+  firstYearFee?: number;
+  /** Fees for students from particular countries (3 Dec, from Nesil's 11 and 23 Nov): GSP · Institution's Course › Fees. */
+  regionFees?: RegionFee[];
+  /** The course's tags (GSP · Institution's Course › Basics, from Admin's Course tags): on Find courses' cards and filters. */
+  tags?: string[];
 };
+
+/**
+ * A fee for students from some countries (Nesil, 11 and 23 Nov; Jovial, 3 Dec): the full course fee and the first-year
+ * fee (both needed) and an application fee (optional: the course's own applies when there's none). A country is in one
+ * row only. Everyone else pays the course's own fees.
+ */
+export type RegionFee = { id: string; countries: string[]; full: number; firstYear: number; appFee?: number };
 
 /* ---------- generated, the same every time ---------- */
 
@@ -494,7 +512,62 @@ function closeThird(c: Course): Course {
   return { ...c, intakes: c.intakes.map((i, n) => (n === 2 ? { ...i, deadline: iso, status: 'closed' as const } : i)) };
 }
 
-export const COURSES: Course[] = build().map(closeThird);
+/**
+ * The fields GSP · Institution keeps on each course record that the generator doesn't make (seeded records, 3 Dec):
+ * the first-year fee (a year's tuition), a lower fee for South Asian students on every seventh course (Nesil's 11 Nov
+ * sample), and the course's tags, from what the record says about it.
+ */
+const MAJOR_CITIES = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'London', 'Birmingham', 'Manchester', 'Toronto', 'Vancouver', 'Dublin', 'Auckland'];
+function seedTags(c: Course): string[] {
+  const t: string[] = [];
+  if (c.offerDays <= 5) t.push('Faster offer TAT');
+  if (c.scholarship) t.push('Scholarship available');
+  if (c.englishFlex) t.push('English test waiver');
+  if (c.placement) t.push('Co-op and built-in internships');
+  if (MAJOR_CITIES.includes(c.campus.city)) t.push('Major city');
+  if (c.campus.regional) t.push('Regional university (Australia)');
+  if (c.psw) t.push('Post-study work visa');
+  if (c.uni.group === 'Russell Group') t.push('Russell Group (UK)');
+  if (c.uni.kind === 'Public university') t.push('Public university');
+  if (c.backlogs !== undefined && c.backlogs >= 10) t.push('Higher backlog acceptance');
+  return t;
+}
+function seedRecord(c: Course, i: number): Course {
+  const regionFees: RegionFee[] =
+    i % 7 === 0 ? [{ id: `rf-${c.id}`, countries: [...SOUTH_ASIA_FEES], full: Math.round((c.tuition * c.months * 0.9) / 12 / 50) * 50, firstYear: Math.round((c.tuition * 0.9) / 50) * 50 }] : [];
+  return { ...c, firstYearFee: c.tuition, regionFees, tags: seedTags(c) };
+}
+const SOUTH_ASIA_FEES = ['India', 'Bangladesh', 'Nepal', 'Sri Lanka'];
+
+export const COURSES: Course[] = build().map(closeThird).map(seedRecord);
+
+/* ---------- fees for a student's country (3 Dec) ---------- */
+
+/** The region fee row a student from this country pays, if the course has one. */
+export const regionFeeFor = (c: Course, country: string | undefined): RegionFee | undefined => (country ? (c.regionFees ?? []).find((r) => r.countries.includes(country)) : undefined);
+/**
+ * What a student from this country pays (Jovial, 3 Dec): their region's fees where the course has a row for them, else
+ * the course's own. Tuition a year follows from the full course fee over the years it takes; the first-year fee is the
+ * record's (a year's tuition when the record has none).
+ */
+export function feesFor(c: Course, country: string | undefined) {
+  const r = regionFeeFor(c, country);
+  if (!r) return { tuition: c.tuition, firstYear: c.firstYearFee || c.tuition, appFee: c.appFee, region: undefined };
+  return { tuition: Math.round(r.full / Math.max(1, c.months / 12)), firstYear: r.firstYear, appFee: r.appFee ?? c.appFee, region: r };
+}
+/** The course as a student from this country sees it: tuition, first-year and application fees for their region. */
+export type PricedCourse = Course & { feeFor?: string };
+export function pricedFor<T extends Course>(c: T, country: string | undefined): T & { feeFor?: string } {
+  const f = feesFor(c, country);
+  if (!f.region) return c;
+  return { ...c, tuition: f.tuition, firstYearFee: f.firstYear, appFee: f.appFee, feeFor: country };
+}
+/** The whole course's tuition: the region's full course fee, the record's full course fee, or a year's tuition over its length. */
+export const totalTuition = (c: Course & { feeFor?: string; fullFee?: number }) => regionFeeFor(c, c.feeFor)?.full ?? (c.fullFee || Math.round((c.tuition * c.months) / 12));
+/** The first year's tuition the student pays (the region's where it has one). */
+export const firstYearOf = (c: Course) => c.firstYearFee || c.tuition;
+/** "The fee for students from India" when a course is priced for a region, for the card and the dialog. */
+export const feeNote = (c: Course & { feeFor?: string }) => (c.feeFor ? `Fee for students from ${c.feeFor}` : '');
 
 /** What the agency earns: 70% of GSP's commission on first-year tuition after any scholarship. */
 /**
@@ -527,10 +600,47 @@ export const intakeState = (i: Intake): IntakeStatus => (daysTo(i.deadline) < 0 
 /** Whole days since a closed intake's deadline. */
 export const daysSince = (iso: string) => Math.max(1, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso + 'T00:00:00').getTime()) / 86_400_000));
 
-/** Does the university take students from this country and state through GSP? */
-export function blockedFor(u: University, country: string, state: string) {
-  return (u.blocked ?? []).some((b) => b.country === country && (!b.states || b.states.includes(state)));
+/**
+ * A block on a university's territory (Nesil, 23 Nov; Jovial, 3 Dec): a state, or a city in it, optionally only for some
+ * program levels and study areas, and only from and to some dates (none: every level, every area, always).
+ */
+export type Block = { country: string; state: string; city?: string; levels?: string[]; areas?: string[]; from?: string; to?: string };
+/** What's known about the student and the course when a block is checked: the student's city, the course's level and area, the day. */
+export type BlockAsk = { city?: string; level?: string; area?: string; day?: string };
+const isoToday = () => new Date().toISOString().slice(0, 10);
+/**
+ * The block that stops this student applying, if any. A block for a city stops a student whose city is known to be it
+ * (Course search without a student doesn't know the city, so a city block doesn't hide a course there); one for some
+ * levels or areas stops only those courses; one with dates only while they run.
+ */
+export function blockOf(u: University, country: string, state: string, o: BlockAsk = {}): Block | undefined {
+  const day = o.day ?? isoToday();
+  const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  return (u.blocks ?? []).find(
+    (b) =>
+      b.country === country &&
+      same(b.state, state) &&
+      (!b.city || same(b.city, o.city)) &&
+      (!b.levels?.length || !o.level || b.levels.includes(o.level)) &&
+      (!b.areas?.length || !o.area || b.areas.includes(o.area)) &&
+      (!b.from || b.from <= day) &&
+      (!b.to || b.to >= day),
+  );
 }
+/** Does the university take students from this country and state (and city, for this course, today) through GSP? */
+export function blockedFor(u: University, country: string, state: string, o: BlockAsk = {}) {
+  return (u.blocked ?? []).some((b) => b.country === country && (!b.states || b.states.includes(state))) || !!blockOf(u, country, state, o);
+}
+/** The same, for a course: its program level and study area are part of the check. */
+export const courseBlockedFor = (c: Course, country: string, state: string, city?: string) => blockedFor(c.uni, country, state, { city, level: c.level, area: c.area });
+const fmtBlockDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** "Amritsar, Punjab, India". */
+export const blockPlace = (b: Block) => [b.city, b.state, b.country].filter(Boolean).join(', ');
+/** "Master’s degree · Computing and IT · 1 Jan 2027 to 31 Mar 2027", or "" when it's every level and area, always. */
+export const blockWhen = (b: Block) =>
+  [b.levels?.length ? b.levels.join(', ') : '', b.areas?.length ? b.areas.join(', ') : '', b.from && b.to ? `${fmtBlockDay(b.from)} to ${fmtBlockDay(b.to)}` : b.from ? `from ${fmtBlockDay(b.from)}` : b.to ? `until ${fmtBlockDay(b.to)}` : ''].filter(Boolean).join(' · ');
+export const blockText = (b: Block) => [blockPlace(b), blockWhen(b)].filter(Boolean).join(' · ');
+export const sameBlock = (a: Block, b: Block) => blockText(a) === blockText(b);
 
 /** The course's page on the university's website, as a link (4 Nov: the course dialog's header). None when it has none. */
 export const coursePage = (c: Course) => (c.url ? (/^https?:\/\//i.test(c.url) ? c.url : `https://${c.url}`) : undefined);

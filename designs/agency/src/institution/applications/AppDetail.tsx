@@ -175,7 +175,7 @@ export function AppDetail({
   // B8: another partner's application shows that partner's own contact, from its record
   const partnerContact = a.rp && a.rp !== HOME_RP ? sampleRps().find((r) => r.name === a.rp)?.contact : undefined;
   const rp = partnerContact ? { ...partnerContact, first: partnerContact.name.split(' ')[0], role: `Contact, ${a.rp}` } : rpContact(counsellor?.name ?? team[0].name, counsellor?.role ?? 'Admin', agency);
-  const earn = earnFor(a);
+  const earn = earnFor(a, s.country);
   const [withdraw, setWithdraw] = useState(false);
   const [changing, setChanging] = useState(false);
   const [deferring, setDeferring] = useState(false);

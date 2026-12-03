@@ -5,7 +5,7 @@
  * the RP's own terms (its own flat share, a share notice it's on, else its agreement's band reached so far). GSP's views
  * (no RP) get GSP's own amount. None when the university has no terms, or the RP isn't shown course commission.
  */
-import { CURRENCY, setEarnOf, type Course } from '../../data/courses';
+import { CURRENCY, firstYearOf, setEarnOf, type Course } from '../../data/courses';
 import { agreementOn, bandStanding, noticeCovers, termsAt } from './engine';
 import { pickRate } from './pricing';
 import { commState, ctxOf, ctxRps, ctxUnis } from './store';
@@ -22,8 +22,9 @@ export function estimateFor(s: CommState, c: Course, rpId: string | null, today:
   const rp = rpId ? ctxRps().find((r) => r.id === rpId) : undefined;
   const { best } = pickRate(T, { level: c.level as Level, course: c.name, campus: c.campus.name, nationality: rp?.country, start: today }, 1, S);
   if (!best) return null;
-  const gross = c.tuition;
-  const net = c.tuition - (c.scholarship ?? 0);
+  // 3 Dec: on the first-year fee the student pays (their region's, when the course is priced for it: `pricedFor`)
+  const gross = firstYearOf(c);
+  const net = gross - (c.scholarship ?? 0);
   const fee = T.feeBasis === 'Tuition before scholarship' ? gross : net;
   const gsp = best.amt != null ? best.amt : (fee * (best.pct ?? 0)) / 100;
   const currency = T.currency || CURRENCY[c.uni.country as keyof typeof CURRENCY] || c.currency;

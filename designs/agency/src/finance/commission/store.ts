@@ -98,13 +98,15 @@ const courses = new Map(COURSES.map((c) => [c.id, c]));
 export const ctxUnis = (): CtxUni[] => world?.unis ?? (unis ??= sampleUniRecs().map((u) => ({ id: u.id, name: u.name, country: u.country, ip: u.ip, status: u.status, added: u.added, agreement: agreementDates(u.ip) }) as CtxUni & { status: string; added: string }));
 /**
  * A university's agreement dates, from its institution partner's documents (the IP tab's rule): from the earliest start
- * to the latest end of its New agreement and Renewal documents. Enrolments outside them are held (D11).
+ * to the latest end of its New agreement and Renewal documents. Enrolments outside them are held (D11). 3 Dec: a
+ * perpetual New agreement or Renewal has no end, so the end is empty: nothing is held or flagged as ended.
  */
 function agreementDates(ip?: string) {
   const p = ip ? samplePartners().find((x) => x.id === ip) : undefined;
-  const docs = (p?.docs ?? []).filter((d) => d.start && d.end && /agreement|renewal/i.test(d.type));
+  const docs = (p?.docs ?? []).filter((d) => d.start && (d.end || d.perpetual) && /agreement|renewal/i.test(d.type));
   if (!docs.length) return null;
-  return { start: docs.map((d) => d.start).sort()[0], end: docs.map((d) => d.end).sort().slice(-1)[0] };
+  const start = docs.map((d) => d.start).sort()[0];
+  return { start, end: docs.some((d) => d.perpetual) ? '' : docs.map((d) => d.end).sort().slice(-1)[0] };
 }
 /** The recruitment partners, as RP Ops keeps them (seeded), with their sales region. */
 export const ctxRps = () => world?.rps ?? (rps ??= sampleOps().map((r) => ({ ...r, region: regionOf(r.country) })));

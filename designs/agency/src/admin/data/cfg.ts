@@ -51,6 +51,7 @@ import { sampleNationalities, type NationalityRow } from './nationalities';
 import { TAGS } from '../../institution/data/catalogue';
 import { REJECT_REASONS } from '../../institution/applications/review';
 import { GSP_USER } from '../user';
+import { setCourseTagSource } from '../../data/courseTags';
 import { sampleDashAccess, type DashAccess } from '../../insights/access';
 
 /** Everything GSP Admin configures, kept in one shared store; each change is logged. */
@@ -149,5 +150,7 @@ const subscribe = (f: () => void) => {
   subs.add(f);
   return () => void subs.delete(f);
 };
+// Course search reads Admin's Course tags in use through data/courseTags.ts
+setCourseTagSource(() => cfgState().tags.filter((t) => t.on).map((t) => t.name));
 /** The configuration, for any role's page: it redraws when Admin saves a change. */
 export const useCfg = (): [Cfg, (fn: (c: Cfg) => Cfg) => void] => [useSyncExternalStore(subscribe, cfgState, cfgState), setCfg];

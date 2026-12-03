@@ -9,7 +9,7 @@ import { DESTINATIONS, type Destination } from '../../data/courses';
 import { UniMark, campusLabel } from '../courses/parts';
 import { COUNTRIES, countryByName } from '../../data/partners';
 import { PRIORITY_DEFAULT, UNI_TYPES, courseUpdated, coursesOf, searchable, type CampusRec, type CourseRec, type UniRec, type UniType } from '../data/catalogue';
-import { agreementOf, canGoLive, dateText, isClosed, logLine, stampBy } from '../data/records';
+import { agreementEndText, agreementOf, canGoLive, dateText, isClosed, logLine, stampBy } from '../data/records';
 import { patch } from '../data/store';
 import { AddButton, ErrorText, Facts, Logs, Pager, RecordHead, RecordTabs, Section, TabPanel, useAsk, usePaged } from './parts';
 import { UniCommissionTab } from '../../finance/commission/tabs';
@@ -233,7 +233,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
                     ['Type', p.type],
                     ['Relationship manager', p.rm],
                     ['Status', <PartnerPill key="s" p={p} />],
-                    ['Agreement', a ? `${dateText(a.start)} to ${dateText(a.end)}` : null],
+                    ['Agreement', a ? `${dateText(a.start)} to ${agreementEndText(a)}` : null],
                   ]}
                 />
               )}

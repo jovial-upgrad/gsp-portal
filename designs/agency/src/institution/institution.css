@@ -667,3 +667,33 @@ input[type='date'].icell { min-width: 150px; }
 .appstrip__btn { background: none; border: 0; padding: 2px 6px; border-radius: var(--r-8, 8px); font: inherit; font-size: var(--t-label); cursor: pointer; color: var(--text-2); }
 .appstrip__btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .appstrip__btn:disabled { cursor: default; opacity: .65; }
+
+/* Territory › Blocked states or cities (3 Dec, from Nesil's 23 Nov): country, state, city; program levels, study areas; from and to */
+.iblockform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-16); max-width: 960px; }
+.iblockform > * { min-width: 0; }
+.iblockform__dates { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-16); }
+.iblockform__acts { margin-top: var(--sp-12); }
+.iblocks { display: grid; gap: var(--sp-8); margin: var(--sp-16) 0 0; padding: 0; list-style: none; max-width: 960px; }
+.iblocks > li { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-10) var(--sp-8) var(--sp-10) var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.iblocks__t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.iblocks__place { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
+.iblocks__when { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.iblocks--read { margin: 0; gap: var(--sp-6); }
+.iblocks--read > li { display: grid; gap: 2px; padding: 0; border: 0; background: none; }
+@media (max-width: 900px) { .iblockform, .iblockform__dates { grid-template-columns: minmax(0, 1fr); } }
+
+/* GSP · Institution's Home overview (3 Dec, from Nesil's 23 Nov): where things stand, then the queue as Tasks */
+.iover { display: grid; gap: var(--sp-16); }
+.iover__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--sp-16); }
+.iover__stat { display: grid; gap: var(--sp-8); align-content: start; padding: var(--sp-20); border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.iover__stat:hover { box-shadow: var(--shadow-card); transform: translateY(-1px); }
+.iover__stat:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.iover__label { display: flex; align-items: center; gap: var(--sp-8); font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text-2); }
+.iover__label > svg { flex: none; color: var(--text-3); }
+.iover__label > .iover__go { margin-left: auto; }
+.iover__n { font-size: 2rem; line-height: 2.5rem; font-weight: var(--fw-semi); letter-spacing: -0.01em; }
+.iover__parts { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.iover__part.is-warn { color: var(--you); font-weight: var(--fw-medium); }
+.iover__part.is-bad { color: var(--bad); font-weight: var(--fw-medium); }
+.iover__sect { margin-top: var(--sp-8); font-size: var(--t-title); font-weight: var(--fw-semi); }
+@media (prefers-reduced-motion: reduce) { .iover__stat { transition: none; } .iover__stat:hover { transform: none; } }

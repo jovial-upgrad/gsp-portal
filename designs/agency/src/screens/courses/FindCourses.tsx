@@ -7,7 +7,7 @@ import { Checkbox, Field, Form, SelectInput, Switch } from '../../components/for
 import { Sheet } from '../../components/Sheet';
 import { COUNTRIES } from '../../data/partners';
 import { fullName, type Student } from '../../data/students';
-import { COURSES, FLAG, FLAG_COLOURS, earnText, money, type Course } from '../../data/courses';
+import { COURSES, FLAG, FLAG_COLOURS, earnText, feeNote, money, pricedFor, type Course } from '../../data/courses';
 import {
   AREAS,
   DESTINATIONS,
@@ -28,6 +28,8 @@ import {
   type CourseSearch,
   type Filters,
   type Need,
+  tagList,
+  tagsFor,
 } from './search';
 import { CourseSheet } from './CourseSheet';
 import { StudentPick, ShortNudge, type Nudge } from './Shortlist';
@@ -129,7 +131,8 @@ export function FindCourses({
   const [picked, setPicked] = useState<string[]>([]);
   const [comparing, setComparing] = useState(false);
   const [downloading, setDownloading] = useState<{ compare: boolean } | null>(null);
-  const pickedCourses = picked.map((id) => COURSES.find((c) => c.id === id)).filter((c): c is Course => !!c);
+  // 3 Dec: compared at the student's region's fees, as the cards show them
+  const pickedCourses = picked.map((id) => COURSES.find((c) => c.id === id)).filter((c): c is Course => !!c).map((c) => pricedFor(c, s.need.country));
   const togglePick = (id: string) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length < MAX_PICK ? [...l, id] : l));
   const search = () => set((p) => runSearch(p));
   // a student, optionally: their country and state decide what they can apply to; none goes back to the agency's
@@ -137,8 +140,8 @@ export function FindCourses({
     const st = students.find((x) => x.id === id);
     set((p) =>
       st
-        ? { ...p, student: fullName(st), studentId: st.id, shortlist: st.shortlist ?? [], need: { ...p.need, country: st.country || st.nationality, state: st.state }, shown: 20 }
-        : { ...p, student: undefined, studentId: undefined, need: { ...p.need, country: home.country, state: home.state }, shown: 20 },
+        ? { ...p, student: fullName(st), studentId: st.id, city: st.city || undefined, shortlist: st.shortlist ?? [], need: { ...p.need, country: st.country || st.nationality, state: st.state }, shown: 20 }
+        : { ...p, student: undefined, studentId: undefined, city: undefined, need: { ...p.need, country: home.country, state: home.state }, shown: 20 },
     );
   };
   const months = intakeMonths(s.need);
@@ -288,6 +291,8 @@ export function FindCourses({
                 <strong className="num">
                   {r.list.length} {r.list.length === 1 ? 'course' : 'courses'}
                 </strong>
+                {/* 3 Dec (from Nesil's 20 Nov): and how many universities they're at */}
+                {!r.uni && r.list.length > 0 && ((n) => ` from ${n} ${n === 1 ? 'university' : 'universities'}`)(new Set(r.list.map((x) => x.uni.id)).size)}
                 {r.uni && <> at {r.uni.name}</>}
               </p>
               <Button variant="secondary" size="sm" className="fbar__filters" iconLeft={<Icon name="sliders" size={16} />} onClick={() => setFiltersOpen(true)}>
@@ -341,8 +346,8 @@ export function FindCourses({
             {active.length > 0 && (
               <ul className="fchips" aria-label="Filters in use">
                 {active.map((a) => (
-                  <li key={a.key}>
-                    <button type="button" className="fchip" onClick={() => set((p) => ({ ...p, filters: { ...p.filters, [a.key]: NO_FILTERS[a.key], ...(a.key === 'maxFee' ? { feeLakh: undefined, minFee: 0 } : {}), ...(a.key === 'maxMonths' ? { minMonths: 0 } : {}) }, shown: 20 }))} aria-label={`Remove filter: ${a.label}`}>
+                  <li key={a.tag ?? a.key}>
+                    <button type="button" className="fchip" onClick={() => set((p) => ({ ...p, filters: a.tag ? { ...p.filters, tags: (p.filters.tags ?? []).filter((x) => x !== a.tag) } : { ...p.filters, [a.key]: NO_FILTERS[a.key], ...(a.key === 'maxFee' ? { feeLakh: undefined, minFee: 0 } : {}), ...(a.key === 'maxMonths' ? { minMonths: 0 } : {}) }, shown: 20 }))} aria-label={`Remove filter: ${a.label}`}>
                       {a.label}
                       <Icon name="close" size={14} />
                     </button>
@@ -567,6 +572,7 @@ function statesOf(country: string) {
 
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
+/** Filters an older search or the box may still hold: shown as chips only (3 Dec: the course tags replace their ticks). */
 const TOGGLES: [keyof Filters, string][] = [
   ['open', 'Intake open now'],
   ['soon', 'Deadline within 45 days'],
@@ -580,7 +586,7 @@ const TOGGLES: [keyof Filters, string][] = [
 function activeFilters(s: CourseSearch) {
   const f = s.filters;
   const cur = currencyOf(s.need);
-  const out: { key: keyof Filters; label: string }[] = [];
+  const out: { key: keyof Filters; label: string; tag?: string }[] = [];
   if (f.unis.length) {
     const names = f.unis.map((id) => universitiesFor(s.need).find((u) => u.id === id)?.name ?? 'University');
     out.push({ key: 'unis', label: names.length <= 2 ? names.join(', ') : `${names.length} universities` });
@@ -605,6 +611,7 @@ function activeFilters(s: CourseSearch) {
     out.push({ key: 'maxMonths', label: `${duration(f.minMonths || b[0])} to ${duration(f.maxMonths || b[1])}` });
   }
   TOGGLES.forEach(([k, t]) => f[k] && out.push({ key: k, label: t }));
+  (f.tags ?? []).forEach((t) => out.push({ key: 'tags', label: t, tag: t }));
   if (f.shortlisted) out.push({ key: 'shortlisted', label: 'Shortlisted' });
   return out;
 }
@@ -693,9 +700,10 @@ function FilterPanel({
         </Field>
       )}
       <div className="fpanel__checks">
-        {TOGGLES.map(([k, t]) => (
-          <Checkbox key={k} id={id(k)} checked={!!f[k]} onChange={(v) => setFilter(k, v as never)}>
-            {t}
+        {/* 3 Dec (from Nesil's 20 Nov): the course tags the results carry, from Admin's Course tags; a course shows when it has every one ticked */}
+        {tagsFor(s).map(({ tag, n }, i) => (
+          <Checkbox key={tag} id={id(`tag${i}`)} checked={(f.tags ?? []).includes(tag)} onChange={(v) => setFilter('tags', v ? [...(f.tags ?? []), tag] : (f.tags ?? []).filter((x) => x !== tag))}>
+            {tag} <span className="num fpanel__n">({n})</span>
           </Checkbox>
         ))}
         <Checkbox id={id('short')} checked={f.shortlisted} onChange={(v) => setFilter('shortlisted', v)}>
@@ -741,18 +749,15 @@ function CourseCard({
   const reduce = useReducedMotion();
   const [why, setWhy] = useState(false);
   const facts: [string, string, string?, string?][] = [
-    ['Tuition a year', money(c.tuition, c.currency)],
+    // 3 Dec: the student's region's fee where the course has one, said under it
+    ['Tuition a year', money(c.tuition, c.currency), undefined, feeNote(c) || undefined],
     ['Application fee', c.appFee ? money(c.appFee, c.currency) : 'Free'],
     ['Duration', duration(c.months)],
     ['QS world ranking', c.uni.qs ? `#${c.uni.qs}` : 'Not ranked'],
   ];
   if (!s.studentView && !noCommission && earnText(c)) facts.push(['You earn', earnText(c)!, 'earn']);
-  const tags = [
-    c.scholarship > 0 && `Scholarship up to ${money(c.scholarship, c.currency)}`,
-    c.englishFlex && 'English test can wait',
-    c.psw && 'Post-study work visa',
-    c.uni.group,
-  ].filter(Boolean) as string[];
+  // 3 Dec (from Nesil's 20 Nov): the course's tags as its record keeps them, those Admin has in use, in Admin's order
+  const tags = tagList().filter((t) => (c.tags ?? []).includes(t));
 
   return (
     <motion.li
@@ -827,11 +832,7 @@ function CourseCard({
 
       <div className="course__foot">
         <div className="course__tags">
-          {tags.map((t) => (
-            <span key={t} className="tag">
-              {t}
-            </span>
-          ))}
+          <CourseTags id={`ct-${c.id}`} tags={tags} />
           <span className="course__checked">Last updated on {c.checked} 26</span>
         </div>
         <div className="course__acts">
@@ -849,5 +850,38 @@ function CourseCard({
         </p>
       )}
     </motion.li>
+  );
+}
+
+/** A course's tags (3 Dec, from Nesil's 20 Nov): none, one, two, or two and +n; +n shows the rest on hover, focus or a click. */
+function CourseTags({ id, tags }: { id: string; tags: string[] }) {
+  // hover shows the rest while the pointer is there; a click (or Enter) keeps it open until it's clicked again or left
+  const [open, setOpen] = useState<'' | 'hover' | 'click'>('');
+  if (!tags.length) return null;
+  const rest = tags.slice(2);
+  return (
+    <>
+      {tags.slice(0, 2).map((t) => (
+        <span key={t} className="tag">
+          {t}
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <span className="tagmore" onMouseEnter={() => setOpen((o) => o || 'hover')} onMouseLeave={() => setOpen((o) => (o === 'hover' ? '' : o))}>
+          <button type="button" className="tag tagmore__btn" aria-expanded={!!open} aria-controls={`${id}-more`} aria-label={`${rest.length} more: ${rest.join(', ')}`} onClick={() => setOpen((o) => (o === 'click' ? '' : 'click'))} onBlur={() => setOpen('')}>
+            +{rest.length}
+          </button>
+          {open && (
+            <span className="tagmore__pop" id={`${id}-more`} role="tooltip">
+              {rest.map((t) => (
+                <span key={t} className="tag">
+                  {t}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+      )}
+    </>
   );
 }

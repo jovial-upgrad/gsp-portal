@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { COURSES, FLAG, FLAG_COLOURS, blockedFor, coursePage, earnOf, intakeState, money, scholarshipsOf, type Course } from '../../data/courses';
+import { COURSES, FLAG, FLAG_COLOURS, blockedFor, coursePage, feeNote, firstYearOf, pricedFor, totalTuition, earnOf, intakeState, money, scholarshipsOf, type Course } from '../../data/courses';
 import { RP_COUNTRY } from '../../data/entry';
 import { EntryTab } from './EntryTab';
 import type { CourseSearch } from './search';
@@ -15,19 +15,20 @@ import { Box, UniLogo, UniMark, campusLabel, duration } from './parts';
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
+// 3 Dec (from Nesil's 20 Nov): Overview is hidden for now (it may come back), so Eligibility and documents comes first
 const TABS = [
-  ['overview', 'Overview'],
-  ['costs', 'Costs'],
   ['entry', 'Eligibility and documents'],
+  ['costs', 'Costs'],
   ['uni', 'University'],
 ] as const;
-type Tab = (typeof TABS)[number][0];
+type Tab = (typeof TABS)[number][0] | 'overview';
 
 
 /** The same course for the same student at other universities in the destination, closest in price first. */
 function similarTo(c: Course, s: CourseSearch) {
   const seen = new Set<string>([c.uni.id]);
-  return COURSES.filter((x) => x.uni.country === c.uni.country && x.level === c.level && x.area === c.area && !blockedFor(x.uni, s.need.country, s.need.state))
+  return COURSES.filter((x) => x.uni.country === c.uni.country && x.level === c.level && x.area === c.area && !blockedFor(x.uni, s.need.country, s.need.state, { city: s.city, level: x.level, area: x.area }))
+    .map((x) => pricedFor(x, s.need.country))
     .sort((a, b) => Math.abs(a.tuition - c.tuition) - Math.abs(b.tuition - c.tuition))
     .filter((x) => !seen.has(x.uni.id) && seen.add(x.uni.id))
     .slice(0, 3);
@@ -85,19 +86,19 @@ export function CourseSheet({
   /** Open another course here: a similar one, or the same course on another campus. */
   onPick: (c: Course) => void;
 }) {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>('entry');
   // whose entry requirements: the RP's own country to start with, kept from tab to tab
   const [from, setFrom] = useState(RP_COUNTRY);
   // the button that opened the next course goes away with this one, so focus moves to the new course's tabs
   const pick = (x: Course) => {
     onPick(x);
-    requestAnimationFrame(() => document.getElementById('cs-tab-overview')?.focus());
+    requestAnimationFrame(() => document.getElementById('cs-tab-entry')?.focus());
   };
   const body = useRef<HTMLDivElement>(null);
   const id = c?.id;
   // a new course opens on its overview, at the top
   useEffect(() => {
-    setTab('overview');
+    setTab('entry');
     body.current?.closest('.sheet__scroll')?.scrollTo({ top: 0 });
   }, [id]);
   // once the bar reaches the top it stays there, over the content, and makes room for the close button
@@ -234,7 +235,7 @@ function Facts({ c, s, canApply, agency }: { c: Course; s: CourseSearch; canAppl
         <div className="cs-stat">
           <dt>Total tuition</dt>
           <dd className="cs-stat__v">
-            <Money v={Math.round((c.tuition * c.months) / 12)} cur={c.currency} />
+            <Money v={totalTuition(c)} cur={c.currency} />
           </dd>
           <dd className="cs-stat__sub">{money(c.tuition, c.currency)} a year</dd>
         </div>
@@ -392,16 +393,26 @@ function Overview({ c, s, onPick }: { c: Course; s: CourseSearch; onPick: (c: Co
 function Costs({ c }: { c: Course }) {
   const schols = scholarshipsOf(c);
   const others = c.otherFees.reduce((n, [, v]) => n + v, 0);
-  const firstYear = c.tuition - c.scholarship + c.appFee + c.living + others;
+  // 3 Dec: the first-year fee the record keeps (the student's region's, where it has one)
+  const fy = firstYearOf(c);
+  const firstYear = fy - c.scholarship + c.appFee + c.living + others;
   // the first year, part by part, in a fixed order: each part keeps its colour whatever the course
   const parts = [
-    { key: 'tuition', label: c.scholarship ? 'Tuition, after the scholarship' : 'Tuition', v: c.tuition - c.scholarship },
+    { key: 'tuition', label: c.scholarship ? 'Tuition, after the scholarship' : 'Tuition', v: fy - c.scholarship },
     { key: 'living', label: 'Living costs', v: c.living },
     { key: 'visa', label: 'Visa and health cover', v: others },
     { key: 'app', label: 'Application fee', v: c.appFee },
   ].filter((x) => x.v > 0);
   return (
     <>
+      {/* 3 Dec (from Nesil's 20 Nov): scholarships first */}
+      <Box id="cs-schol" icon="award" title="Scholarships" meta={schols.length === 1 ? '1 listed' : `${schols.length} listed`}>
+          {schols.length ? (
+            <ScholarshipCards list={schols} />
+          ) : (
+            <p className="cnote">No scholarships listed for this course.</p>
+          )}
+        </Box>
       <section className="cm-total" aria-labelledby="cs-total">
         <div className="cm-total__head">
           <h3 id="cs-total" className="cm-total__k">
@@ -416,9 +427,10 @@ function Costs({ c }: { c: Course }) {
       </section>
 
       <div className="cm-grid">
-        <Box id="cs-fees" icon="wallet" title="Fees">
+        <Box id="cs-fees" icon="wallet" title="Fees" meta={feeNote(c) || undefined}>
           <dl className="cdl">
-            <Row k="Total tuition" v={money(Math.round((c.tuition * c.months) / 12), c.currency)} />
+            <Row k="Total tuition" v={money(totalTuition(c), c.currency)} />
+            <Row k="First-year fee" v={money(fy, c.currency)} />
             <Row k="Application fee" v={c.appFee ? money(c.appFee, c.currency) : 'Free'} />
           </dl>
         </Box>
@@ -430,13 +442,6 @@ function Costs({ c }: { c: Course }) {
             ))}
           </dl>
           <p className="cs-fine">Visa and health cover are approximate, for one student. Check the official sites before quoting them.</p>
-        </Box>
-        <Box id="cs-schol" icon="award" title="Scholarships" meta={schols.length === 1 ? '1 listed' : `${schols.length} listed`}>
-          {schols.length ? (
-            <ScholarshipCards list={schols} />
-          ) : (
-            <p className="cnote">No scholarships listed for this course.</p>
-          )}
         </Box>
       </div>
     </>

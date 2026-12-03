@@ -4,7 +4,9 @@ import { Icon } from '../../components/Icon';
 import { ANYONE, TASK_TYPES, tasksFor, type Task } from '../data/queue';
 import { waitedText } from '../data/records';
 import { Filter, Pager, Pill, Tiles, passes, usePaged } from './parts';
-import type { PageProps } from '../portal/model';
+import type { PageProps, Section } from '../portal/model';
+import type { Application } from '../../data/applications';
+import { Overview } from './Overview';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const greeting = () => {
@@ -15,9 +17,10 @@ const greeting = () => {
 /**
  * The Institution Team's Home (29 Oct; 2nd round, after the PM prototype's My queues): the team's queue. Every task
  * waiting on it, made from the records as they stand (agreements to renew, universities to get
- * live, draft courses), oldest first. A task leaves the queue when it's done.
+ * live, draft courses), oldest first. A task leaves the queue when it's done. 3 Dec (Jovial, from Nesil's 23 Nov): in
+ * GSP · Institution it opens on an overview (`overview`): four cards for where the records stand, then the queue as Tasks.
  */
-export function TeamHome({ first, db, open, me }: Pick<PageProps, 'db' | 'open' | 'me'> & { first: string }) {
+export function TeamHome({ first, db, open, me, overview }: Pick<PageProps, 'db' | 'open' | 'me'> & { first: string; overview?: { apps: Application[]; go: (s: Section) => void } }) {
   const reduce = useReducedMotion();
   const tasks = useMemo(() => tasksFor(db.ips, db.unis, db.courses), [db]);
   const [tile, setTile] = useState<'open' | 'late' | 'mine' | ''>('');
@@ -42,9 +45,12 @@ export function TeamHome({ first, db, open, me }: Pick<PageProps, 'db' | 'open' 
           <h1 className="page__title">
             {greeting()}, {first}
           </h1>
-          <p className="stu__lead">Every task waiting on the Institution Team. Do the oldest first; a task leaves the queue when it’s done.</p>
+          <p className="stu__lead">{overview ? 'Where the Institution Team’s records stand, and the team’s tasks.' : 'Every task waiting on the Institution Team. Do the oldest first; a task leaves the queue when it’s done.'}</p>
         </div>
       </header>
+
+      {overview && <Overview db={db} apps={overview.apps} go={overview.go} />}
+      {overview && <h2 className="iover__sect">Tasks</h2>}
 
       <Tiles
         label="The queue"

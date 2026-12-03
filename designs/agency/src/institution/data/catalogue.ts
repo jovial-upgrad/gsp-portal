@@ -9,7 +9,8 @@
  * team fills in the rest on its page; a course is added with its basics and its details are entered on its page. The
  * four-weekly check is gone.
  */
-import { COURSES, UNIVERSITIES, type Area, type Campus, type Course, type Level, type University } from '../../data/courses';
+import { COURSES, UNIVERSITIES, type Area, type Block, type Campus, type RegionFee, type Course, type Level, type University } from '../../data/courses';
+export { blockPlace, blockText, blockWhen, sameBlock, type Block, type RegionFee } from '../../data/courses';
 import { COUNTRIES } from '../../data/partners';
 import { photosOf } from '../../screens/courses/CampusLife';
 import { TEAM, inDays, lastStamp, logLine, nowIso, partnerIdOf, today, withPhones, type Contact, type InstitutionPartner, type LogLine, type Stamp, type Stamps } from './records';
@@ -48,7 +49,8 @@ export type Territory = {
   countries: string[];
   /** Of the countries that can apply: their applications get a Priority tag for GSP's teams. */
   priority: string[];
-  blocked: { country: string; state: string }[];
+  /** 3 Dec (from Nesil's 23 Nov): a state, or a city in it, optionally for some levels and areas, from and to some dates. */
+  blocked: Block[];
   /** Recruitment partners that never see it, by id. */
   hiddenFrom: string[];
 };
@@ -137,7 +139,7 @@ function territoryOf(u: University): Territory {
     mode: whole.length ? 'except' : 'all',
     countries: whole,
     priority: [...(u.priorityFor ?? [])],
-    blocked: (u.blocked ?? []).flatMap((b) => (b.states ?? []).map((s) => ({ country: b.country, state: s }))),
+    blocked: [...(u.blocked ?? []).flatMap((b) => (b.states ?? []).map((s): Block => ({ country: b.country, state: s }))), ...(u.blocks ?? [])],
     hiddenFrom: [],
   };
 }
@@ -221,11 +223,11 @@ export function sampleUniRecs(): UniRec[] {
   const get = (id: string) => list.find((u) => u.id === id)!;
   // what the samples show: the Flinders set-up from the PM prototype, and who last changed some of it
   const f = get('flinders');
-  f.territory = { mode: 'only', countries: ['India', 'Nepal', 'Sri Lanka', 'Bangladesh', 'Vietnam'], priority: ['India'], blocked: [{ country: 'India', state: 'Punjab' }], hiddenFrom: ['rp-delhi'] };
+  f.territory = { mode: 'only', countries: ['India', 'Nepal', 'Sri Lanka', 'Bangladesh', 'Vietnam'], priority: ['India'], blocked: [{ country: 'India', state: 'Punjab' }, { country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Bachelor’s degree'] }], hiddenFrom: ['rp-delhi'] };
   f.forms = [{ id: nid('fm'), name: 'Flinders postgraduate international application form', file: 'Flinders_PG_international_application_form.pdf', for: 'Postgraduate' }];
   f.stamps = { territory: { by: 'Raj Shamani', at: `${inDays(-5)}T15:42` }, profile: { by: 'Kavya Menon', at: `${inDays(-20)}T11:05` }, forms: { by: 'Kavya Menon', at: `${inDays(-20)}T11:12` } };
   f.log = [
-    logLine('Raj Shamani', 'territory', 'Only India, Nepal, Sri Lanka, Bangladesh and Vietnam can apply; India is a priority country; Punjab, India blocked; hidden from Capital Career Abroad', f.stamps.territory!.at),
+    logLine('Raj Shamani', 'territory', 'Only India, Nepal, Sri Lanka, Bangladesh and Vietnam can apply; India is a priority country; Punjab, India blocked; Ahmedabad, Gujarat, India blocked for Bachelor’s degree; hidden from Capital Career Abroad', f.stamps.territory!.at),
     logLine('Kavya Menon', 'forms', 'Added Flinders postgraduate international application form (Postgraduate)', f.stamps.forms!.at),
     logLine('Kavya Menon', 'profile', 'Changed Search priority from 5 to 8', f.stamps.profile!.at),
   ];
@@ -242,17 +244,20 @@ export function newUniRec(f: { name: string; utype: UniType; country: University
   return { ...u, ip: f.ip, status: 'Setting up', utype: f.utype, priority: PRIORITY_DEFAULT, created: { by: f.by, at: nowIso() }, log: [], cricos: '', state: '', images: [], logins: [], contacts: [], scholarships: [], territory: { mode: 'all', countries: [], priority: [], blocked: [], hiddenFrom: [] }, channel: '', link: '', added: inDays(0), stamps: {} };
 }
 
-/** A university as Course search reads it: its live campuses, its territory as blocks, and its partner's commission. */
+/**
+ * A university as Course search reads it: its live campuses, its territory (countries that can't apply as whole-country
+ * blocks; 3 Dec: every state or city block as it's kept, with its levels, areas and dates, for `blockedFor` to read),
+ * and its partner's commission.
+ */
 export function forSearch(u: UniRec, p: InstitutionPartner | undefined): University {
   const t = u.territory;
-  const states = new Map<string, string[]>();
-  t.blocked.forEach((b) => states.set(b.country, [...(states.get(b.country) ?? []), b.state]));
   const out = t.mode === 'except' ? t.countries : t.mode === 'only' ? COUNTRIES.map((c) => c.name).filter((c) => !t.countries.includes(c)) : [];
   return {
     ...u,
     campuses: u.campuses.filter((c) => !u.inactive.includes(c.name)),
     priorityFor: t.priority,
-    blocked: [...out.map((country) => ({ country })), ...[...states].filter(([c]) => !out.includes(c)).map(([country, s]) => ({ country, states: s }))],
+    blocked: out.map((country) => ({ country })),
+    blocks: t.blocked.filter((b) => !out.includes(b.country)),
     rate: p?.commission?.state === 'Active' ? p.commission.rate : u.rate,
   };
 }
@@ -336,6 +341,8 @@ export type CourseRec = Course & {
   url: string;
   firstYearFee: number;
   fullFee: number;
+  /** 3 Dec (from Nesil's 11 and 23 Nov): fees for students from particular countries. */
+  regionFees: RegionFee[];
   /** By intake ("Feb 2027"). */
   dates: Record<string, IntakeDates>;
   /** 4 Nov: the academic entry for the whole course; the rules below it are for particular countries or qualifications. */
@@ -354,18 +361,6 @@ export type CourseRec = Course & {
 /** Who changed a course last, and when: its latest stamp, or when it was added (3 Nov: the university's Courses tab). */
 export const courseUpdated = (c: CourseRec) => lastStamp(c.stamps, c.created);
 
-const MAJOR = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'London', 'Birmingham', 'Manchester', 'Toronto', 'Vancouver', 'Dublin', 'Auckland'];
-function tagsOf(c: Course): string[] {
-  const t: string[] = [];
-  if (c.offerDays <= 5) t.push('Faster offer TAT');
-  if (c.scholarship) t.push('Scholarship available');
-  if (c.englishFlex) t.push('English test waiver');
-  if (c.placement) t.push('Co-op and built-in internships');
-  if (MAJOR.includes(c.campus.city)) t.push('Major city');
-  if (c.campus.regional) t.push('Regional university (Australia)');
-  if (c.psw) t.push('Post-study work visa');
-  return t;
-}
 const plusDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + n);
@@ -376,6 +371,14 @@ const ruleId = () => `r${(++rid).toString(36)}`;
 /** The least education each program level asks for (sample data). */
 const ENTRY_FOR: Partial<Record<Level, MinEducation>> = { Foundation: 'Grade 12', Diploma: 'Grade 12', 'Bachelor’s degree': 'Grade 12', 'Postgraduate diploma': 'Bachelor (3 years)', 'Master’s degree': 'Bachelor (3 years)', 'PhD or research': 'Master’s degree' };
 export const newRuleId = ruleId;
+/** A course record's academic entry as the samples start (4 Nov): what its one rule for everyone used to hold. */
+export const seedEntry = (c: Course): AcademicEntry => ({ edu: ENTRY_FOR[c.level] ?? 'Grade 12', scale: 'Percentage', min: c.academic, backlogs: c.backlogs !== undefined ? String(c.backlogs) : '' });
+/** A course record's English rules as the samples start: IELTS, TOEFL and PTE for every country, from the course's scores. */
+export const seedEnglish = (c: Course): EnglishRule[] => [
+  { id: ruleId(), countries: [], test: 'IELTS Academic', overall: c.ielts[0], min: c.ielts[1], note: '' },
+  { id: ruleId(), countries: [], test: 'TOEFL iBT', overall: c.toefl[0], min: c.toefl[1], note: '' },
+  { id: ruleId(), countries: [], test: 'PTE Academic', overall: c.pte[0], min: c.pte[1], note: '' },
+];
 
 export function sampleCourseRecs(): CourseRec[] {
   return COURSES.map((c, i) => ({
@@ -385,20 +388,18 @@ export function sampleCourseRecs(): CourseRec[] {
     durUnit: 'Months',
     durValue: c.months,
     url: `https://${c.uni.website ?? `${c.uni.id}.edu`}/courses/${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
-    firstYearFee: 0,
+    // 3 Dec: the first-year fee and fees by region, as seeded on the course record
+    firstYearFee: c.firstYearFee ?? 0,
+    regionFees: c.regionFees ?? [],
     // 30 Oct: the fee the team enters is the full course fee; tuition a year follows from it
     fullFee: Math.round((c.tuition * c.months) / 12),
     dates: Object.fromEntries(c.intakes.map((x) => [x.month, { deposit: plusDays(x.deadline, 30), accept: '', start: '', census: '' }])),
     // 4 Nov: the course's academic entry holds what its one rule for everyone used to
-    entry: { edu: ENTRY_FOR[c.level] ?? 'Grade 12', scale: 'Percentage', min: c.academic, backlogs: c.backlogs !== undefined ? String(c.backlogs) : '' },
+    entry: seedEntry(c),
     academicRules: [],
-    englishRules: [
-      { id: ruleId(), countries: [], test: 'IELTS Academic', overall: c.ielts[0], min: c.ielts[1], note: '' },
-      { id: ruleId(), countries: [], test: 'TOEFL iBT', overall: c.toefl[0], min: c.toefl[1], note: '' },
-      { id: ruleId(), countries: [], test: 'PTE Academic', overall: c.pte[0], min: c.pte[1], note: '' },
-    ],
+    englishRules: seedEnglish(c),
     source: i % 10 === 3 ? 'Added by hand' : i % 5 === 1 ? 'StudyLink' : 'University website',
-    tags: tagsOf(c),
+    tags: c.tags ?? [],
     created: sampleStamp(i, 40 + ((i * 37) % 300)),
     // the 2027 fees Kavya entered for Flinders
     stamps: c.uni.id === 'flinders' ? { fees: { by: 'Kavya Menon', at: `${inDays(-8)}T14:20` } } : {},

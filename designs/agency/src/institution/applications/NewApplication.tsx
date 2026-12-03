@@ -4,7 +4,8 @@ import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput } from '../../components/forms';
-import { AREAS, COURSES, DESTINATIONS, FLAG, LEVELS, UNIVERSITIES, daysSince, daysTo, intakeState, money, type Course } from '../../data/courses';
+import { catalogue } from '../courses/search';
+import { AREAS, COURSES, DESTINATIONS, FLAG, LEVELS, UNIVERSITIES, feeNote, firstYearOf, pricedFor, daysSince, daysTo, intakeState, money, type Course } from '../../data/courses';
 import { shortDate } from '../../data/dates';
 import { LEVEL_NAME, eduDocName, fullName, type Member, type Student } from '../../data/students';
 import {
@@ -107,7 +108,8 @@ export function NewApplication({
   // a file that can't be used (type or size), said on its card until another is picked
   const [bad, setBad] = useState<Partial<Record<string, string>>>({});
   const s = students.find((x) => x.id === studentId);
-  const c = COURSES.find((x) => x.id === courseId);
+  // 3 Dec: the course as GSP · Institution keeps it (its university's territory blocks, its fees by region), where it's live
+  const c = ((x) => (x ? catalogue.courses.find((y) => y.id === x.id) ?? x : x))(COURSES.find((x) => x.id === courseId));
   // every intake shows, the closed ones too (4 Nov), but only an open or likely one can be picked
   const intakes = c ? c.intakes.filter((i) => intakeState(i) !== 'closed') : [];
   const courseRef = useRef<HTMLInputElement>(null);
@@ -369,7 +371,8 @@ export function NewApplication({
                       {c.uni.name} · {campusLabel(c.campus)} · <span aria-hidden="true">{FLAG[c.uni.country]}</span> {c.uni.country}
                     </p>
                     <p className="nacourse__meta num">
-                      {money(c.tuition, c.currency)} a year · IELTS {c.ielts[0].toFixed(1)}
+                      {/* 3 Dec: the student's region's fees where the course has them */}
+                      {((p) => `${money(p.tuition, p.currency)} a year · first year ${money(firstYearOf(p), p.currency)}${feeNote(p) ? ` (${feeNote(p).toLowerCase()})` : ''}`)(pricedFor(c, s?.country))} · IELTS {c.ielts[0].toFixed(1)}
                     </p>
                   </div>
                   <Button

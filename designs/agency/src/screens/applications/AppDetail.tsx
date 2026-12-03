@@ -122,7 +122,7 @@ export function AppDetail({
   const o = ownerOf(a);
   const gsp = gspContact(d);
   const counsellor = team.find((m) => m.id === s.counsellor);
-  const earn = earnFor(a);
+  const earn = earnFor(a, s.country);
   const [withdraw, setWithdraw] = useState(false);
   // 4 Nov: removing a file that's on the application asks first
   const { ask, dialog: askDialog } = useConfirm();

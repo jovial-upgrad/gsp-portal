@@ -82,6 +82,8 @@ No changes from the 27 Oct review.
 
 ## Find courses: search and results
 
+- [x] Jovial, 3 Dec (from Nesil's 20 Nov), every role: **course tags** on the cards (two, then +n) and as the filters, from the course record and Admin's Course tags in use; the old ticks are gone (chips only for an older search); the count reads "N courses from M universities"; the tuition is the student's region's where the course has one. (3 Dec 2026, branch port-inst, R382, R386)
+
 - [x] Add **Intake** to the main search bar, next to Destination (there's room). Today it's only in the side filters. Free text like "nursing in Australia, Feb" fills it in. (27 Oct: sixth part of the bar, optional, "Any" by default; out of the side filters)
 - [x] Rename **You earn** to **Base commission**. The Student view still hides it. (27 Oct: on the cards, the sort ("Highest base commission"), the course page, the application page and GSP Assist's answer)
 - [ ] …with an **eye icon** whose tooltip lists the other incentives on top of it.
@@ -106,6 +108,9 @@ No changes from the 27 Oct review.
   - Chosen in the build, for Nesil to confirm: the Duration slider already existed but rarely showed; sample course lengths were varied so it does. Campus lists the campuses in the results, as "University · Campus, City" when there are several universities.
 
 ## Course page
+
+- [x] Jovial, 3 Dec (from Nesil's 20 Nov), every role: **no Overview tab**; Eligibility and documents first (one country, Academic requirements table and English cards **read from the course record**, Documents to collect), Costs with Scholarships first and the First-year fee, University; **View in Institution** in GSP's roles. (3 Dec 2026, branch port-inst, R387)
+  - Note: hiding Overview also hides the campus card, the intakes with their apply-by dates and similar courses (see question 6 in the 3 Dec report).
 
 - [x] Jovial, 3 Dec: **You earn** (RP Admin) and Base commission read an amount only, "≈ GBP 1,670 on this course", never a % of the fee (the RP could work out GSP's rate); the same in Find courses' results and Compare. The sample intakes' deadlines move with today, so open intakes never show closed. (3 Dec, commit “Jovial’s answers, 3 Dec: commissions and samples”)
 - [x] **Remove "Show only this university in results".** (Decision) (27 Oct, with the redesign below)
@@ -201,6 +206,8 @@ No changes from the 27 Oct review.
 - [x] Jovial, 3 Dec (from Nesil's 23 Nov work), every role: course and university at most 170 px on one line with … (the whole on hover); the status column 170–180 px, at most two lines; equal gaps. (3 Dec 2026, branch port-apps, R365)
 
 ## Add an application
+
+- [x] Jovial, 3 Dec: the course line shows the **student's region's** tuition and first-year fee; the eligibility check reads a university's **city, level, area and dated blocks** and names the block. GSP · Institution's form reads the course as its catalogue keeps it. (3 Dec 2026, branch port-inst, R382, R383)
 
 - [ ] Intakes: replace "Likely to open" with the deadline, batch start date and census date.
 - [x] If commission shows here, call it **Base commission**. (27 Oct: it doesn't show here)
@@ -396,6 +403,12 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
   - Note: this answers the open question above on Students and Applications (look only). It reverses the 29 Oct build, where the team added and edited courses and announcements; now it looks at them.
   - Chosen in the build, for Nesil to confirm: GSP · View Only (a copy of this role) gets the new menu too, all view only, without the sheet's hidden items; Home stays (not on the sheet).
 - [x] Jovial, 3 Dec (R225, R226): **My work: who has a task is a dropdown** of its queue's people (Unassigned and Me first), set by anyone in the queue; a **queue filter** (All my queues, then each queue the person is in) beside the other filters; cards on phones. Ticking and Assign n stay. (3 Dec, branch r3-answers-work)
+- [x] Jovial, 3 Dec, from Nesil's 23 and 25 Nov (branch port-inst): (3 Dec 2026, branch port-inst, R380, R381, R383, R384, R385, R382)
+  - **Home** opens on four overview cards, then the queue as Tasks (R384).
+  - **Institution partner › Logs**, a last tab (R380); **perpetual** New agreement or Renewal: no end date, In force, no renewal task, read the same by Finance (R381).
+  - **University › Territory**: a block can be a city, for some program levels and study areas, from and to dates; Course search and Add an application read them (R383). **Scholarships**: amounts in the university's currency (R385).
+  - **Course › Fees**: fees by region (full course fee, first-year fee, application fee) read for the student's country everywhere (R382). Basics' tags are Admin's Course tags.
+  - Not taken (not asked): the documents pop-up with `FilePick` (ours keeps the inline form), first-year fee required to publish (question 3).
 
 ## GSP · Admin
 
@@ -529,6 +542,8 @@ GSP Team members a GSP admin gives access to act for the institutions: they coll
 - [x] Jovial, 3 Dec (R264): **RP agreement versions are generated**: Send the agreement shows the version read-only (the RP's next number and the month, like "v4 · Dec 2026"); nobody types it. (3 Dec, branch stages-common)
 
 ## GSP · Institution Ops
+
+- [x] Jovial, 3 Dec (from Nesil's 23 Nov): an institution partner's **Logs** tab (view only here). (3 Dec 2026, branch port-inst, R380)
 
 GSP's Institution Ops team (Nesil, 6 Nov), from an access sheet: E edit, V view, – not shown.
 
@@ -681,7 +696,8 @@ Jovial with Ramish Jafery, Nippun Sharma, Saurabh Chaudhary and P Manikandan. Fu
 
 - [ ] AI-native name; search starts with program stream; Add application and Add student as buttons under the student view.
 - [ ] Sub-filter tags with the first filters (about five per destination).
-- [ ] "N courses from M universities" on results.
+  - 3 Dec (branch port-inst, R386): the filters are now the course tags the results carry (Admin's Course tags, with counts), so they change with the destination; not yet "about five" picked per destination.
+- [x] "N courses from M universities" on results. (3 Dec 2026, branch port-inst, R386)
 - [ ] Compare download white-labelled (RP's name only, no GSP watermark).
 - [ ] "Official course page" link, lower and clickable; deposit and CAS deadlines where known.
 - [ ] A deadlines page, downloadable per destination.

@@ -3,6 +3,7 @@
  * Results only show once five things are known (the brief): destination, the student's country and state,
  * program level and study area. Courses the student can't be offered are hidden, and the count says so.
  */
+import { courseTagList } from '../../data/courseTags';
 import {
   AREAS,
   COURSES,
@@ -11,6 +12,7 @@ import {
   LEVELS,
   UNIVERSITIES,
   blockedFor,
+  pricedFor,
   daysTo,
   earnOf,
   intakeState,
@@ -40,6 +42,8 @@ export type Filters = {
   flex: boolean;
   psw: boolean;
   shortlisted: boolean;
+  /** 3 Dec (from Nesil's 20 Nov): course tags to show, every one of them on a course; the list is Admin's Course tags. */
+  tags: string[];
   /** The tuition cap as it was typed in rupees ("under 25 lakhs"), to say it back the same way. */
   feeLakh?: number;
 };
@@ -63,9 +67,11 @@ export type CourseSearch = {
   /** The student the search was started for, from their profile. */
   student?: string;
   studentId?: string;
+  /** 3 Dec: the picked student's city, for a university's city blocks (unknown without a student). */
+  city?: string;
 };
 
-export const NO_FILTERS: Filters = { unis: [], campuses: [], intake: '', minFee: 0, maxFee: 0, minMonths: 0, maxMonths: 0, open: false, soon: false, schol: false, noFee: false, flex: false, psw: false, shortlisted: false };
+export const NO_FILTERS: Filters = { unis: [], campuses: [], intake: '', minFee: 0, maxFee: 0, minMonths: 0, maxMonths: 0, open: false, soon: false, schol: false, noFee: false, flex: false, psw: false, shortlisted: false, tags: [] };
 
 /** The student's country and state start as the agency's own (it says so, and they can be changed). */
 export const newSearch = (country = 'India', state = ''): CourseSearch => ({
@@ -283,12 +289,38 @@ export function runSearch(s: CourseSearch): CourseSearch {
     f.maxFee = Math.round((r.lakh * 100_000) / INR_PER[CURRENCY[need.dest]] / 100) * 100;
     f.feeLakh = r.lakh;
   }
-  if (r.flex) f.flex = true;
-  if (r.schol) f.schol = true;
+  // 3 Dec (from Nesil's 20 Nov): a scholarship or an English waiver asked for in the box ticks its course tag, when
+  // Admin's Course tags have one (`tagFor`); otherwise the old filter
+  f.tags = [...(f.tags ?? [])];
+  const tick = (want: 'schol' | 'flex') => {
+    const t = tagFor(want);
+    if (t) f.tags = f.tags.includes(t) ? f.tags : [...f.tags, t];
+    else f[want] = true;
+  };
+  if (r.flex) tick('flex');
+  if (r.schol) tick('schol');
   if (r.noFee) f.noFee = true;
   const said = [...r.said];
   if (uni) said.unshift(uni.uni.name);
   return { ...s, need, filters: f, keyword: r.keyword, understood: said, searched: true, shown: 20 };
+}
+
+/* ---------- course tags (3 Dec, from Nesil's 20 Nov) ---------- */
+
+/** Admin's Course tags in use, in Admin's order (Admin › Catalogue › Course tags). */
+export const tagList = (): string[] => courseTagList();
+/** The course tag the search box's "scholarship" and "English waiver" tick, from Admin's list (by what the tag says). */
+export function tagFor(want: 'schol' | 'flex'): string | undefined {
+  const re = want === 'schol' ? /scholarship/i : /english.*(waiver|wait)/i;
+  return tagList().find((t) => re.test(t));
+}
+/** The tags to filter by: Admin's tags that the courses found carry (each with how many), and any ticked already. */
+export function tagsFor(s: CourseSearch): { tag: string; n: number }[] {
+  const pool = found(s).pool;
+  const ticked = s.filters.tags ?? [];
+  return tagList()
+    .map((tag) => ({ tag, n: pool.filter((c) => (c.tags ?? []).includes(tag)).length }))
+    .filter((x) => x.n > 0 || ticked.includes(x.tag));
 }
 
 /* ---------- results ---------- */
@@ -324,8 +356,12 @@ function found(s: CourseSearch) {
   const n = s.need;
   const named = s.keyword ? universityIn(s.keyword) : null;
   const q = named ? [] : words(s.keyword).filter((w) => !STOP.has(w));
-  const pool = COURSES.filter((c) => (!n.dest || c.uni.country === n.dest) && (!n.level || c.level === n.level) && (!n.area || c.area === n.area) && (named ? c.uni.id === named.uni.id : keywordMatch(c, q)));
-  const blocked = n.country ? pool.filter((c) => blockedFor(c.uni, n.country, n.state)) : [];
+  // 3 Dec: each course at the student's region's fees (`pricedFor`), and a university's blocks read for the course's
+  // level and area, today, and the student's city when a student is picked
+  const pool = COURSES
+    .filter((c) => (!n.dest || c.uni.country === n.dest) && (!n.level || c.level === n.level) && (!n.area || c.area === n.area) && (named ? c.uni.id === named.uni.id : keywordMatch(c, q)))
+    .map((c) => pricedFor(c, n.country));
+  const blocked = n.country ? pool.filter((c) => blockedFor(c.uni, n.country, n.state, { city: s.city, level: c.level, area: c.area })) : [];
   return { pool: pool.filter((c) => !blocked.includes(c)), blocked, named };
 }
 
@@ -364,6 +400,7 @@ export function results(s: CourseSearch): Results {
       (!f.noFee || c.appFee === 0) &&
       (!f.flex || c.englishFlex) &&
       (!f.psw || c.psw) &&
+      (!f.tags?.length || f.tags.every((t) => (c.tags ?? []).includes(t))) &&
       (!f.shortlisted || s.shortlist.includes(c.id)),
   );
   const by: Record<Sort, (a: Course, b: Course) => number> = {

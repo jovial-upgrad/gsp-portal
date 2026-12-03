@@ -5,21 +5,24 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SelectMenu } from '../../components/SelectMenu';
-import { Field, SelectInput, TextInput } from '../../components/forms';
+import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { UniMark } from '../courses/parts';
 import { DESTINATIONS, type Destination } from '../../data/courses';
 import { coursesOf, searchable } from '../data/catalogue';
-import { DATED, DOC_TYPES, EXECUTED, PARTNER_STATUSES, PARTNER_TYPES, TEAM, agreementOf, dateText, daysTo, endsText, inDays, isClosed, lastStamp, stampBy, type DocType, type InstitutionPartner, type PartnerStatus, type PartnerType } from '../data/records';
+import { DATED, DOC_TYPES, EXECUTED, PARTNER_STATUSES, PARTNER_TYPES, PERPETUAL, TEAM, agreementOf, dateText, daysTo, endsText, inDays, isClosed, lastStamp, logLine, stampBy, type DocType, type InstitutionPartner, type PartnerStatus, type PartnerType } from '../data/records';
 import { patch } from '../data/store';
-import { AddButton, ErrorText, Facts, Pager, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, useAsk, usePaged } from './parts';
+import { AddButton, ErrorText, Facts, Logs, Pager, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, useAsk, usePaged } from './parts';
 import { useContacts } from './Contacts';
 import { AgreementPill, PartnerPill, UniPill, statusGroup } from './pills';
 import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { courseOf } from '../../data/applications';
 
-type Tab = 'overview' | 'universities' | 'documents' | 'commission' | 'contacts';
-const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'contacts'];
+// 3 Dec (from Nesil's 23 Nov): a Logs tab, last; Threads (port-every) goes before it
+type Tab = 'overview' | 'universities' | 'documents' | 'commission' | 'contacts' | 'logs';
+const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'contacts', 'logs'];
+/** Each part of a partner as its Logs tab names it. */
+const PARTS: Record<string, string> = { status: 'Status', details: 'Details', documents: 'Documents', contacts: 'Contacts', commission: 'Commission' };
 
 /**
  * An institution partner's page (29 Oct, 2nd round, after the PM prototype): its status, set by hand at the header's
@@ -27,7 +30,9 @@ const TABS: Tab[] = ['overview', 'universities', 'documents', 'commission', 'con
  * that carry its dates, the commission Commissions and Finance set up, and who to talk to there. 3 Nov: Overview opens
  * on its universities, live courses and applications as three cards, and ends with System information; no End
  * partnership button there (a closed status still ends its universities, after asking). 4 Nov: a document can be
- * edited; removing a document or a contact asks first; no lines under the sections' titles.
+ * edited; removing a document or a contact asks first; no lines under the sections' titles. 3 Dec (Jovial, from
+ * Nesil's 23 and 25 Nov): a **Logs** tab lists every change (status, details, each document added, changed or removed,
+ * contacts), and a New agreement or Renewal can be **perpetual** (no end date).
  */
 export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, say, me, appsByUni }: PageProps & { p: InstitutionPartner; tab?: string; backLabel: string; onBack: () => void; appsByUni: Record<string, number> }) {
   const [tab, setTab] = useState<Tab>(TABS.includes(start as Tab) ? (start as Tab) : 'overview');
@@ -46,7 +51,8 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
   const apps = unis.reduce((n, u) => n + (appsByUni[u.id] ?? 0), 0);
   const upd = (fn: (x: InstitutionPartner) => InstitutionPartner) => set((d) => ({ ...d, ips: patch(d.ips, p.id, fn) }));
   /** Changes a part of the partner and says who did, and when (29 Oct, 7th round). */
-  const updPart = (part: string, fn: (x: InstitutionPartner) => InstitutionPartner) => upd((x) => ({ ...fn(x), stamps: { ...x.stamps, [part]: stampBy(me) } }));
+  const updPart = (part: string, fn: (x: InstitutionPartner) => InstitutionPartner, what?: string) =>
+    upd((x) => ({ ...fn(x), stamps: { ...x.stamps, [part]: stampBy(me) }, log: [logLine(me, part, what ?? `Changed the ${PARTS[part]?.toLowerCase() ?? part}`), ...(x.log ?? [])] }));
 
   /** A closed status ends the universities under it, after asking. */
   const saveStatus = (s: PartnerStatus) => {
@@ -54,14 +60,14 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
       setEnding(s);
       return;
     }
-    updPart('status', (x) => ({ ...x, status: s }));
+    updPart('status', (x) => ({ ...x, status: s }), `Status: ${p.status} → ${s}`);
     setChanging(false);
     say(`Status saved: ${s}.`);
   };
   const endWith = (s: PartnerStatus) => {
     set((d) => ({
       ...d,
-      ips: patch(d.ips, p.id, (x) => ({ ...x, status: s, stamps: { ...x.stamps, status: stampBy(me) } })),
+      ips: patch(d.ips, p.id, (x) => ({ ...x, status: s, stamps: { ...x.stamps, status: stampBy(me) }, log: [logLine(me, 'status', `Status: ${x.status} → ${s}; its universities ended`), ...(x.log ?? [])] })),
       unis: d.unis.map((u) => (u.ip === p.id && u.status !== 'Ended' ? { ...u, status: 'Ended', stamps: { ...u.stamps, status: stampBy(me) } } : u)),
     }));
     setStatus(s);
@@ -101,7 +107,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
                 </EditOnly>
               </>
             )}
-            {a && p.status === EXECUTED && daysTo(a.end) <= 60 && <span className={`ipstatus__end irhead__k ${daysTo(a.end) < 0 ? 'is-bad' : 'is-warn'}`}>{endsText(a.end)}</span>}
+            {a && !a.perpetual && p.status === EXECUTED && daysTo(a.end) <= 60 && <span className={`ipstatus__end irhead__k ${daysTo(a.end) < 0 ? 'is-bad' : 'is-warn'}`}>{endsText(a.end)}</span>}
           </div>
         }
       />
@@ -117,6 +123,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
           { key: 'documents', label: 'Documents', n: p.docs.length },
           ...(noCommission ? [] : [{ key: 'commission' as Tab, label: 'Commission' }]),
           { key: 'contacts', label: 'Contacts', n: p.contacts.length },
+          { key: 'logs', label: 'Logs', n: (p.log?.length ?? 0) + 1 },
         ]}
       />
 
@@ -168,7 +175,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
                   items={[
                     ['In force', <AgreementPill key="s" p={p} />],
                     ['Starts', dateText(a.start)],
-                    ['Ends', <span key="e">{dateText(a.end)}<span className={`ifacts__sub ${p.status === EXECUTED && endsText(a.end).startsWith('Ended') ? 'is-bad' : ''}`}>{endsText(a.end)}</span></span>],
+                    ['Ends', a.perpetual ? PERPETUAL : <span key="e">{dateText(a.end)}<span className={`ifacts__sub ${p.status === EXECUTED && endsText(a.end).startsWith('Ended') ? 'is-bad' : ''}`}>{endsText(a.end)}</span></span>],
                     ['Agreement', <span key="f" className="ifile" title={a.file}><Icon name="file" size={16} /><span className="ifile__t">{a.file}</span></span>],
                   ]}
                 />
@@ -233,7 +240,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
           </Section>
         )}
 
-        {tab === 'documents' && <Documents p={p} me={me} upd={(fn) => updPart('documents', fn)} say={say} />}
+        {tab === 'documents' && <Documents p={p} me={me} upd={(fn, what) => updPart('documents', fn, what)} say={say} />}
 
         {tab === 'commission' && !noCommission && (
           <Section
@@ -256,7 +263,8 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
           </Section>
         )}
 
-        {tab === 'contacts' && <Contacts p={p} upd={(fn) => updPart('contacts', fn)} say={say} />}
+        {tab === 'contacts' && <Contacts p={p} upd={(fn) => updPart('contacts', fn, 'Changed the contacts')} say={say} />}
+        {tab === 'logs' && <Logs id="ip-logs" lines={p.log ?? []} created={p.created} added="Added the partner" parts={PARTS} />}
       </TabPanel>
 
       <ConfirmDialog
@@ -279,7 +287,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
         taken={(n) => db.ips.some((x) => x.id !== p.id && x.name.toLowerCase() === n.trim().toLowerCase())}
         onCancel={() => setEditing(false)}
         onSave={(f) => {
-          updPart('details', (x) => ({ ...x, ...f }));
+          updPart('details', (x) => ({ ...x, ...f }), detailChanges(p, f));
           setEditing(false);
           say(`${f.name} saved.`);
         }}
@@ -288,18 +296,21 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
   );
 }
 
-type DocDraft = { type: DocType | ''; file: string; start: string; end: string };
+type DocDraft = { type: DocType | ''; file: string; start: string; end: string; perpetual: boolean };
+const NO_DOC: DocDraft = { type: '', file: '', start: '', end: '', perpetual: false };
 /** A document can be a PDF, a Word file or an image (29 Oct, 4th round). */
 export const FILE_TYPES = '.pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.heic,image/*';
 
 /**
  * The partner's documents: each has a type and dates; the dated one that ends last sets the agreement's dates. 4 Nov:
- * each can be edited (its type, file and dates) in the same form as adding one, and removing one asks first.
+ * each can be edited (its type, file and dates) in the same form as adding one, and removing one asks first. 3 Dec
+ * (Jovial, from Nesil's 25 Nov): only a New agreement and a Renewal need dates, and either can be **Perpetual** (the
+ * tick under Ends turns Ends off): it's in force with no end, gets no renewal reminder, and its universities can go live.
  */
-function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd: (fn: (x: InstitutionPartner) => InstitutionPartner) => void; say: (m: string) => void }) {
+function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd: (fn: (x: InstitutionPartner) => InstitutionPartner, what?: string) => void; say: (m: string) => void }) {
   // the form: adding a document, or editing one (by its id)
   const [form, setForm] = useState<'new' | string | null>(null);
-  const [v, setV] = useState<DocDraft>({ type: '', file: '', start: '', end: '' });
+  const [v, setV] = useState<DocDraft>(NO_DOC);
   const [tried, setTried] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
   const { ask, dialog } = useAsk();
@@ -307,33 +318,35 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
   const pg = usePaged(p.docs);
   const editing = form && form !== 'new' ? p.docs.find((d) => d.id === form) : undefined;
   const dated = !!v.type && DATED.includes(v.type as DocType);
+  // only a New agreement or a Renewal can be perpetual
+  const perpetual = dated && v.perpetual;
   const err = {
     type: !v.type ? 'Pick the type.' : null,
     file: !v.file ? 'Choose the file.' : null,
     start: dated && !v.start ? 'Enter when it starts.' : null,
-    end: dated && !v.end ? 'Enter when it ends.' : v.start && v.end && v.end <= v.start ? 'It has to end after it starts.' : null,
+    end: dated && !perpetual && !v.end ? 'Enter when it ends, or tick Perpetual.' : !perpetual && v.start && v.end && v.end <= v.start ? 'It has to end after it starts.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const close = () => {
     setForm(null);
     setTried(false);
-    setV({ type: '', file: '', start: '', end: '' });
+    setV(NO_DOC);
   };
   const edit = (d: InstitutionPartner['docs'][number]) => {
     setForm(d.id);
     setTried(false);
-    setV({ type: d.type, file: d.file, start: d.start, end: d.end });
+    setV({ type: d.type, file: d.file, start: d.start, end: d.end, perpetual: !!d.perpetual });
   };
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    const f = { type: v.type as DocType, file: v.file, start: v.start, end: v.end };
+    const f = { type: v.type as DocType, file: v.file, start: v.start, end: perpetual ? '' : v.end, perpetual };
     if (editing) {
-      upd((x) => ({ ...x, docs: x.docs.map((y) => (y.id === editing.id ? { ...y, ...f } : y)) }));
+      upd((x) => ({ ...x, docs: x.docs.map((y) => (y.id === editing.id ? { ...y, ...f } : y)) }), `Changed ${f.type}: ${f.file}${f.file !== editing.file ? ` (was ${editing.file})` : ''}${perpetual ? ', perpetual' : ''}`);
       say(DATED.includes(f.type) || DATED.includes(editing.type) ? `${f.type} saved. The agreement’s dates are updated.` : `${f.type} saved.`);
     } else {
       const d = { id: `doc-${Date.now().toString(36)}`, ...f, added: inDays(0), by: me };
-      upd((x) => ({ ...x, docs: [d, ...x.docs] }));
+      upd((x) => ({ ...x, docs: [d, ...x.docs] }), `Added ${d.type}: ${d.file}${d.perpetual ? ', perpetual' : ''}`);
       say(DATED.includes(d.type) ? `${d.type} added. The agreement’s dates are updated.` : `${d.type} added.`);
     }
     close();
@@ -361,8 +374,13 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
             <Field id="ipd-start" label="Starts" optional={!dated} required={dated} error={show('start')}>
               <TextInput id="ipd-start" type="date" value={v.start} invalid={!!show('start')} onChange={(e) => setV({ ...v, start: e.target.value })} />
             </Field>
-            <Field id="ipd-end" label="Ends" optional={!dated} required={dated} error={show('end')}>
-              <TextInput id="ipd-end" type="date" value={v.end} invalid={!!show('end')} onChange={(e) => setV({ ...v, end: e.target.value })} />
+            <Field id="ipd-end" label="Ends" optional={!dated} required={dated && !perpetual} error={show('end')}>
+              <TextInput id="ipd-end" type="date" value={perpetual ? '' : v.end} disabled={perpetual} invalid={!!show('end')} onChange={(e) => setV({ ...v, end: e.target.value })} />
+              {dated && (
+                <Checkbox id="ipd-perpetual" checked={v.perpetual} onChange={(on) => setV({ ...v, perpetual: on, end: on ? '' : v.end })}>
+                  Perpetual (no end date)
+                </Checkbox>
+              )}
             </Field>
           </div>
           <input
@@ -409,7 +427,7 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
                 <tr key={d.id} className={editing?.id === d.id ? 'is-editing' : ''}>
                   <td>
                     {d.type}
-                    {a && a.file === d.file && a.end === d.end && <span className="irow__sub">Sets the partner’s dates</span>}
+                    {a && a.file === d.file && (a.perpetual ? !!d.perpetual : a.end === d.end) && <span className="irow__sub">Sets the partner’s dates</span>}
                   </td>
                   <td>
                     <span className="ifile">
@@ -418,7 +436,7 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
                     </span>
                   </td>
                   <td className="num">{d.start ? dateText(d.start) : '—'}</td>
-                  <td className="num">{d.end ? dateText(d.end) : '—'}</td>
+                  <td className={d.perpetual ? undefined : 'num'}>{d.perpetual ? 'Perpetual' : d.end ? dateText(d.end) : '—'}</td>
                   <td>
                     <span className="num">{dateText(d.added)}</span>
                     <span className="irow__sub">{d.by}</span>
@@ -441,7 +459,7 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
                               <p>{a && a.file === d.file && a.end === d.end ? 'It sets the partner’s dates now. Once it’s gone, they come from the New agreement or Renewal that ends last.' : `It leaves ${p.name}’s documents.`}</p>,
                               () => {
                                 if (form === d.id) close();
-                                upd((x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) }));
+                                upd((x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) }), `Removed ${d.type}: ${d.file}`);
                                 say(`${d.file} removed.`);
                               },
                             )
@@ -461,7 +479,7 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
         <p className="iempty">No documents yet.</p>
       )}
       <Pager pg={pg} what="documents" />
-      {a && <p className="irsec__foot">A renewal reminder goes to {p.rm} 60 days before the end date.</p>}
+      {a && !a.perpetual && <p className="irsec__foot">A renewal reminder goes to {p.rm} 60 days before the end date.</p>}
       {dialog}
     </Section>
   );
@@ -558,4 +576,16 @@ function EditPartner({ p, taken, onCancel, onSave }: { p: InstitutionPartner | n
       {tried && err.name && <ErrorText>{err.name}</ErrorText>}
     </Sheet>
   );
+}
+
+/** What Edit details changed, for the Logs tab: "Relationship manager Raj Shamani → Kavya Menon". */
+function detailChanges(p: InstitutionPartner, f: Edit) {
+  const out = [
+    p.name !== f.name && `Name ${p.name} → ${f.name}`,
+    p.type !== f.type && `Type ${p.type} → ${f.type}`,
+    p.rm !== f.rm && `Relationship manager ${p.rm} → ${f.rm}`,
+    p.country !== f.country && `Country ${p.country} → ${f.country}`,
+    p.website !== f.website && `Website ${p.website || 'none'} → ${f.website || 'none'}`,
+  ].filter(Boolean);
+  return out.length ? out.join('; ') : 'Saved the details with no changes';
 }
