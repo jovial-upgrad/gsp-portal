@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { PageHead } from '../institution/records/parts';
-import { CONFIRM_DOC, ENROL_DOC, STAGES, STATUS } from '../data/applications';
+import { CONFIRM_DOC, STAGES, STATUS } from '../data/applications';
 import { COURSE_STATUSES, type CourseRec } from '../institution/data/catalogue';
 /** A course students can apply to: the catalogue's first status. */
 const LIVE = COURSE_STATUSES[0];
@@ -305,7 +305,7 @@ function Offers({ apps, s, n, open }: { apps: RepApp[]; s: InsightSettings; n: N
   );
 }
 
-/* The confirmation letter by destination (3 Dec: one name everywhere; the destination's own name for it is a helper column) */
+/* The confirmation letter by destination (3 Dec: one name everywhere; Jovial, 3 Dec: no "Called there" column) */
 function EnrolDocs({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettings; now: number; n: N; open: (t: string, a: RepApp[]) => void }) {
   const doc = msOf(s, 'enroldoc'), off = msOf(s, 'offer'), dep = msOf(s, 'deposit');
   const all = convRow(apps, s);
@@ -314,12 +314,11 @@ function EnrolDocs({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettin
   const rows = [...groupBy(apps, (a) => a.dest).entries()].map(([k, l]) => {
     const c = convRow(l, s);
     const nr = c.offers.filter((a) => isLive(a) && reachedAt(a, doc.status) === undefined);
-    return { k, doc: ENROL_DOC[l[0].dest], c, nr, late: nr.filter((a) => daysSince(reachedAt(a, off.status)!, now) >= s.idleDays), med: between(l, off.status, doc.status).median };
+    return { k, c, nr, late: nr.filter((a) => daysSince(reachedAt(a, off.status)!, now) >= s.idleDays), med: between(l, off.status, doc.status).median };
   }).sort((a, b) => b.c.offers.length - a.c.offers.length);
   type R = (typeof rows)[number];
   const cols: Col<R>[] = [
     { h: 'Destination', v: (r) => r.k },
-    { h: 'Called there', v: (r) => r.doc },
     { h: 'Offers', n: true, v: (r) => n(r.c.offers, `${r.k}: offers`), csv: (r) => r.c.offers.length },
     { h: 'Unconditional', n: true, v: (r) => n(r.c.uncond, `${r.k}: unconditional`), csv: (r) => r.c.uncond.length },
     { h: 'Deposits', n: true, v: (r) => n(r.c.deposits, `${r.k}: deposits`), csv: (r) => r.c.deposits.length },
@@ -337,7 +336,7 @@ function EnrolDocs({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettin
         <Stat title={`Offer, ${CONFIRM_DOC.toLowerCase()} not received`} apps={notYet} sub="Live offers without it" open={open} />
         <Stat title={`Deposited, ${CONFIRM_DOC.toLowerCase()} pending`} apps={depNo} sub="Deposit paid, not issued" open={open} />
       </div>
-      <Card title="By destination" sub="Called there: what the destination names the confirmation letter · issued = this stage or later" flush action={<CsvButton name="enrolment-documents" rows={rows} cols={cols} />}>
+      <Card title="By destination" sub="Issued = this stage or later" flush action={<CsvButton name="enrolment-documents" rows={rows} cols={cols} />}>
         <Table rows={rows} cols={cols} rowKey={(r) => r.k} />
       </Card>
       <p className="ins-note">{`A deposit is "${dep.label}" reached.`}</p>
