@@ -125,7 +125,7 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
       <p>
         {creditNote ? `Credit note ${cn.join(', ')} takes ${money(-downSum, cur)} off ${txs.length === 1 ? txs[0].id : `${txs.length} lines`}${now <= 0.005 ? ', so nothing is owed on it any more' : ''}.` : 'Only the difference is posted; the invoiced lines don’t change.'}
         {!creditNote && ups.length ? ` ${money(upSum, cur)} more goes on invoice ${withPrefix(xero, commState().settings.invPrefix)}.` : ''}
-        {!creditNote && downs.length ? ` ${money(-downSum, cur)} less goes on credit note ${cn.join(', ')}.` : ''} {creditNote ? 'It’s its own line' : 'Each difference is its own line'}, its reference the original’s plus /ADJ, and goes to Xero in the month’s export. The RP lines follow.
+        {!creditNote && downs.length ? ` ${money(-downSum, cur)} less goes on credit note ${cn.join(', ')}.` : ''} {creditNote ? 'It’s its own line' : 'Each difference is its own line'}, its reference the original’s plus /ADJ, and goes to Xero in the next Export for Xero. The RP lines follow.
       </p>,
       () => {
         const out = changeAmounts(
@@ -183,7 +183,7 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
           </div>
         ))}
         {ups.length > 0 && (
-          <Field id="ccn-xero" label="New invoice number" required error={tried ? err.xero : null} hint="For the differences that are more. It goes to Xero in the month’s export.">
+          <Field id="ccn-xero" label="New invoice number" required error={tried ? err.xero : null} hint="For the differences that are more. It goes to Xero in the next Export for Xero.">
             <TextInput id="ccn-xero" value={xero} invalid={tried && !!err.xero} onChange={(e) => setXero(e.target.value)} />
           </Field>
         )}
@@ -426,7 +426,7 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
 }
 
 /**
- * Raise invoice: Finance types the invoice number (Suman, 27 Nov, R202); the lines go on it and the month's Export for
+ * Raise invoice: Finance types the invoice number (Suman, 27 Nov, R202); the lines go on it and the next Export for
  * Xero takes it to Xero, which sends it.
  */
 export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open: boolean; title: string; sub?: string; body: ReactNode; taken: string[]; go: (number: string) => void; onClose: () => void }) {
@@ -465,7 +465,7 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
     >
       <div className="iform__grid">
         <div className="iform__wide">{body}</div>
-        <Field id="cxero-no" label="Invoice number" required error={tried ? err : null} hint={`Finance’s number for this invoice. It goes to Xero in the month’s export.${commState().settings.invPrefix ? ` It’s saved as ${full || `${commState().settings.invPrefix}…`}.` : ''}`}>
+        <Field id="cxero-no" label="Invoice number" required error={tried ? err : null} hint={`Finance’s number for this invoice. It goes to Xero in the next Export for Xero.${commState().settings.invPrefix ? ` It’s saved as ${full || `${commState().settings.invPrefix}…`}.` : ''}`}>
           <TextInput id="cxero-no" value={n} invalid={tried && !!err} onChange={(e) => setN(e.target.value)} />
         </Field>
       </div>

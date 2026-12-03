@@ -75,7 +75,7 @@ export function notesFor(role: 'rp' | 'gsp', o: { access: 'setup' | 'verifying' 
   if (o.access !== 'all') return onboardingNotes(o.access);
   const all = role === 'rp' ? rpNotes(o.agency) : gspNotes(o.agency);
   const kept = all.filter((n) => !n.to || ('app' in n.to ? o.apps.includes(n.to.app) : 'student' in n.to ? o.students.includes(n.to.student) : true));
-  return [...kept, { id: 'n-verified', kind: 'system', title: `GSP verified ${o.agency}`, text: 'Students, applications and earnings are open.', at: ago(5), read: true, to: { page: 'home' } }];
+  return [...kept, { id: 'n-verified', kind: 'system', title: `GSP verified ${o.agency}`, text: 'Students, applications and commission are open.', at: ago(5), read: true, to: { page: 'home' } }];
 }
 
 /**

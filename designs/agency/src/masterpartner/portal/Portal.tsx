@@ -161,7 +161,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
             <span className="atile__label">Enrolments</span>
           </button>
         </div>
-        <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Earnings</Button>}>
+        <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Commission</Button>}>
           <MpEarningTiles mp={mp.id} onPick={(k) => (setEarnStart({ tile: k, key: Date.now() }), go('earnings'))} />
         </Block>
       </div>

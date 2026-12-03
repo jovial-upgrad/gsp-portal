@@ -20,7 +20,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
     const menu = (await p.locator('.shell__side nav button').allInnerTexts()).map((x) => x.trim());
     // 18 Nov (Suman call, nav order): Students before Applications
-    ok(menu.join('|') === 'Home|Find courses|Students|Applications|Earnings|Profile', R('menu: no My work, Inbox or GSP pages (' + menu.join(', ') + ')'));
+    ok(menu.join('|') === 'Home|Find courses|Students|Applications|Commission|Profile', R('menu: no My work, Inbox or GSP pages (' + menu.join(', ') + ')'));
     await nav('Find courses').click(); await wait(800);
     await (p.fill('#fc-q', 'mba uk').then(() => p.press('#fc-q', 'Enter')).catch(() => {})); await wait(1200);
     ok((await p.locator('main').getByRole('button', { name: /^Apply/ }).count()) > 0, R('Find courses: E'));

@@ -88,13 +88,13 @@ const ctxFor = async (b, role, width) => {
     const { ctx, p, errs } = await ctxFor(b, 'master-partner', width);
     await p.waitForSelector('main', { timeout: T });
     const nav = width > 900 ? (await p.locator('.shell__side nav').innerText()) : (await p.locator('.tabbar').innerText());
-    ok(/Home/.test(nav) && /(Recruitment partners|RPs)/.test(nav) && /Earnings/.test(nav) && /Users/.test(nav) && /Profile/.test(nav) && !/Students|Applications|Find courses|Course search/.test(nav), `${width}px: the menu is Home, Recruitment partners, Earnings, Users, Profile`);
+    ok(/Home/.test(nav) && /(Recruitment partners|RPs)/.test(nav) && /Commission/.test(nav) && !/Earnings/.test(nav) && /Users/.test(nav) && /Profile/.test(nav) && !/Students|Applications|Find courses|Course search/.test(nav), `${width}px: the menu is Home, Recruitment partners, Earnings, Users, Profile`);
     ok(/Hello, Ramesh/.test(await p.locator('main').innerText()), `${width}px: signed in as the Master Partner’s user`);
     // Jovial, 2 Dec: Home's commission tiles, from the Earnings code path; a tile opens Earnings on it
     const homeTiles = await p.locator('main').innerText();
     ok(/Your commission[\s\S]*Not yet ready[\s\S]*In progress[\s\S]*Paid[\s\S]*Invoices to send/.test(homeTiles), `${width}px: Home shows the commission tiles`);
     await p.locator('main button', { hasText: /In progress/ }).first().click(); await p.waitForTimeout(500);
-    ok(/Earnings/.test(await p.locator('main h1').first().innerText()), `${width}px: a Home tile opens Earnings`);
+    ok(/Commission/.test(await p.locator('main h1').first().innerText()), `${width}px: a Home tile opens Earnings`);
     await p.locator(width > 900 ? '.shell__side nav button' : '.tabbar button', { hasText: width > 900 ? /^Recruitment partners$/ : /^RPs$/ }).first().click();
     await p.waitForTimeout(500);
     const rows = await p.locator('main tbody tr').allInnerTexts();

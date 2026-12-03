@@ -408,7 +408,7 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
       open={open}
       dirty={dirty}
       title={`What ${rp.name} sees`}
-      sub="Of its commission, on Earnings and its applications"
+      sub="Of its commission, on its Commission page and its applications"
       onClose={onClose}
       onSave={() => {
         saveRpView(rp.id, v, me);
@@ -681,7 +681,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const [v, setV] = useState<Settings>(s.settings);
   const [gstRows, setGstRows] = useState<{ dest: string; pct: number | null }[]>([]);
   const [grpRows, setGrpRows] = useState<{ name: string; countries: string[] }[]>([]);
-  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', rpInvoice: '', uniPayment: '', rpPayment: '', chatWords: '', chatQueue: '' });
+  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', uniPayment: '', rpPayment: '', chatWords: '', chatQueue: '' });
   const [tried, setTried] = useState(false);
   const dirty = useDirty(open, { v, gstRows, grpRows, t });
   useEffect(() => {
@@ -694,7 +694,6 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       rpGst: x.rpGst == null ? '' : String(x.rpGst),
       invPrefix: x.invPrefix ?? '',
       billPrefix: x.billPrefix ?? '',
-      rpInvoice: daysText(x.reminders.rpInvoice),
       uniPayment: daysText(x.reminders.uniPayment),
       rpPayment: daysText(x.reminders.rpPayment),
       chatWords: (x.chatAlert?.words ?? []).join(', '),
@@ -714,7 +713,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
     gst: gstRows.some((g) => !g.dest || pctBad(g.pct, true)) ? 'Choose the destination and a % from 0 to 100.' : new Set(gstRows.map((g) => g.dest)).size < gstRows.length ? 'Each destination once.' : null,
     groups: grpRows.some((g) => !g.name.trim() || !g.countries.length) ? 'Name each group and choose its countries.' : new Set(grpRows.map((g) => g.name.trim().toLowerCase())).size < grpRows.length ? 'Each group name once.' : null,
     rpGst: t.rpGst.trim() !== '' && !(Number(t.rpGst) >= 0 && Number(t.rpGst) <= 100) ? 'A % from 0 to 100.' : null,
-    days: ![t.rpInvoice, t.uniPayment, t.rpPayment].every(days) ? 'Days, like 0, 7, 14.' : null,
+    days: ![t.uniPayment, t.rpPayment].every(days) ? 'Days, like 0, 7, 14.' : null,
     chatQueue: wordsOf(t.chatWords).length && !t.chatQueue ? 'Choose the queue to notify.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -729,7 +728,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         rpGst: t.rpGst.trim() === '' ? undefined : Number(t.rpGst),
         invPrefix: t.invPrefix.trim() || undefined,
         billPrefix: t.billPrefix.trim() || undefined,
-        reminders: { rpInvoice: daysOf(t.rpInvoice), uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment) },
+        reminders: { uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment) },
         chatAlert: { words: wordsOf(t.chatWords), queue: t.chatQueue },
       },
       me,
@@ -812,10 +811,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       <Field id="cst-billpre" label="Bill number prefix (RP lines)" optional hint="An RP line's bill number: this, then the number of the university invoice it follows. Finance only.">
         <TextInput id="cst-billpre" value={t.billPrefix} onChange={up('billPrefix')} />
       </Field>
-      <FormSec title="Reminders" note="Days, separated by commas. Bell and email; no escalation." />
-      <Field id="cst-r1" label="Remind the RP to invoice (days)" required error={show('days')} hint="After its invoice is asked for.">
-        <TextInput id="cst-r1" value={t.rpInvoice} invalid={!!show('days')} onChange={up('rpInvoice')} />
-      </Field>
+      <FormSec title="Reminders to Finance" note="Days, separated by commas. Bell and email; no escalation. The RP gets no reminders about its invoice." />
       <Field id="cst-r2" label="Remind Finance of a university payment (days)" required error={show('days')} hint="From the line’s due date.">
         <TextInput id="cst-r2" value={t.uniPayment} invalid={!!show('days')} onChange={up('uniPayment')} />
       </Field>

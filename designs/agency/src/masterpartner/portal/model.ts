@@ -10,7 +10,7 @@ export type NavItem = { key: Section; label: string; short: string; icon: IconNa
 export const NAV: NavItem[] = [
   { key: 'home', label: 'Home', short: 'Home', icon: 'home' },
   { key: 'rps', label: 'Recruitment partners', short: 'RPs', icon: 'partner' },
-  { key: 'earnings', label: 'Earnings', short: 'Earnings', icon: 'wallet' },
+  { key: 'earnings', label: 'Commission', short: 'Commission', icon: 'wallet' },
   // Jovial, 2 Dec: after GSP adds the first user, the Master Partner's users add more (one type of user)
   { key: 'users', label: 'Users', short: 'Users', icon: 'people' },
   { key: 'profile', label: 'Profile', short: 'Profile', icon: 'user' },

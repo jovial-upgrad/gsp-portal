@@ -7,7 +7,7 @@ import { downloadInvoice, invoiceHtml, type InvoiceDoc } from './invoice';
 import { TextInput } from '../../components/forms';
 import { Fold, Pill } from '../../institution/records/parts';
 import type { Tx } from './engine';
-import { recordClass, ASKED_RP, IN_REVIEW, READY_RP, READY_UNI, RP_ESTIMATE, STATUS_TONE, TO_RECOVER, rpLabel, dayText, money, sizeText, type Band, type FileRef, type Log, type Step, type TxStatus } from './model';
+import { recordClass, ASKED_RP, IN_REVIEW, READY_RP, READY_UNI, RP_ESTIMATE, STATUS_TONE, TO_RECOVER, rpLabel, dayText, money, pct, sizeText, type Band, type FileRef, type Log, type Step, type TxStatus } from './model';
 import { useComm } from './store';
 import { todayIso } from '../../institution/data/records';
 import './commission.css';
@@ -21,6 +21,16 @@ export type SetupTab = 'rps' | 'agreements' | 'notices' | 'terms' | 'groups' | '
 const NavCtx = createContext<CommNav | null>(null);
 export const CommNavProvider = ({ nav, children }: { nav: CommNav; children: ReactNode }) => <NavCtx.Provider value={nav}>{children}</NavCtx.Provider>;
 export const useCommNav = () => useContext(NavCtx);
+
+/**
+ * Jovial, 3 Dec (R281, R282): the words for a short payment. GSP's views: the university line paid less and how it was
+ * settled, and an RP line reduced with its working. The RP's own view says it was reduced, without GSP's amounts (GSP's
+ * invoice to the university is never shown to the RP).
+ */
+export const shortWords = (t: Pick<Tx, 'shortPaid' | 'currency'>) =>
+  t.shortPaid ? `Paid less: ${money(t.shortPaid.paid, t.currency)} of ${money(t.shortPaid.invoiced, t.currency)}, ${t.shortPaid.path === 'edit' ? 'edited down before export (no credit note)' : `credited on ${t.shortPaid.credit ?? `CN-${t.shortPaid.invoice}`} and invoiced again`}` : '';
+export const reducedWords = (t: Pick<Tx, 'reduced'>, rpView = false) =>
+  !t.reduced ? '' : rpView ? `Reduced to ${pct(t.reduced.pct)}: the university paid less than GSP invoiced` : `Reduced to ${pct(t.reduced.pct)} because the university paid ${money(t.reduced.paid, t.reduced.currency)} of ${money(t.reduced.invoiced, t.reduced.currency)}`;
 
 /** A line's status; `rpView`: as the RP reads it (R112: Estimate before its invoice is asked for, then To invoice). */
 export const StatusPill = ({ s, rpView }: { s: TxStatus; rpView?: boolean }) => <Pill tone={rpView && rpLabel(s) === 'Estimate' ? 'grey' : STATUS_TONE[s]}>{rpView ? rpLabel(s) : s}</Pill>;
@@ -335,6 +345,8 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn }: {
                 {isEstimate(t) && <span className="iw-sub">{ESTIMATE}</span>}
                 {/* S15: shown to the RP as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
                 {rpView && t.side === 'rp' && t.status === READY_RP && <span className="iw-sub">GSP has been paid: this amount stands.</span>}
+                {t.reduced && <span className="iw-sub">{reducedWords(t, rpView)}</span>}
+                {!rpView && t.shortPaid && <span className="iw-sub">{shortWords(t)}</span>}
                 {changes(t.id).map((h) => (
                   <span key={h.at} className="iw-sub">
                     Was {money(h.from, t.currency)} until {dayText(new Date(h.at).toISOString())}

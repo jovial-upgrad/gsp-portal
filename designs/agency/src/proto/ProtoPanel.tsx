@@ -151,7 +151,7 @@ export function ProtoPanel({
               <li>Add an application, Documents: GSP Assist checks each marksheet by its file name. <code>blurry_12th.jpg</code> isn’t clear, <code>10th_marks.pdf</code> uploaded for the 12th is the wrong document, and a file with another person’s first name (<code>rohit_12th.pdf</code> for Priya) is a name mismatch: each asks to re-upload. Anything else is uploaded.</li>
               <li>Applications: GSP Assist reads each upload by its file name. For a marksheet or transcript, a file named <code>ielts_result.pdf</code> is caught as the wrong document and <code>blurry_photo.jpg</code> as unreadable; anything else reads as right. The chat is with your GSP contact, who replies in a moment; documents go in Documents, not the chat.</li>
               <li>Students: name a passport file after a person (<code>meera_iyer_passport.jpg</code>) and autofill uses that name. Email <code>priya.raman@gmail.com</code> is already a student; passport <code>P7712045</code> is on another agency's student. In a record, drop several files at once on “Upload … documents”: the file name says what each is (<code>passport</code>, <code>btech</code> or <code>transcript</code>, <code>12th</code>, <code>ielts</code>, <code>cv</code>, <code>sop</code>…), and anything else goes to Additional documents. Passports, marksheets and score reports are read in with sample values.</li>
-              <li>Portal: “Registered: Onboarding” and “Onboarding: Documents” show registering on Home. “Onboarding: Verification Failed” plays GSP returning 1 or 2 documents with a note each, and “Verified: Agreement to sign” plays GSP verifying the agency: the partner agreement comes next. “Agreement: With GSP” and “Agreement: Not accepted” play GSP checking the signed copy, and “Agreement accepted: All Access” opens Earnings and the Home summary. After registering, they act on yours.</li>
+              <li>Portal: “Registered: Onboarding” and “Onboarding: Documents” show registering on Home. “Onboarding: Verification Failed” plays GSP returning 1 or 2 documents with a note each, and “Verified: Agreement to sign” plays GSP verifying the agency: the partner agreement comes next. “Agreement: With GSP” and “Agreement: Not accepted” play GSP checking the signed copy, and “Agreement accepted: All Access” opens Commission and the Home summary. After registering, they act on yours.</li>
               <li>Email <code>ananya@horizonoverseas.in</code> is already registered.</li>
               <li>Referral code <code>ADI-204</code> assigns Aditya Rao as your contact.</li>
               <li>City Bengaluru, Mumbai, Delhi, Kathmandu, Dhaka or Colombo picks a named contact.</li>
@@ -266,9 +266,9 @@ function EarnAs() {
   return (
     <>
       <p className="proto__label" id="proto-earn">
-        Earnings as
+        Commission as
       </p>
-      <p className="proto__note">See another RP’s Earnings: one that reached a new band, one whose terms changed, one on notices.</p>
+      <p className="proto__note">See another RP’s Commission page: one that reached a new band, one whose terms changed, one on notices.</p>
       <select className="proto__select" aria-labelledby="proto-earn" value={as} onChange={(e) => setEarnAs(e.target.value)}>
         <option value="">Your agency</option>
         {rps.map((r) => (

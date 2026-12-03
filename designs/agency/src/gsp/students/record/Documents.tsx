@@ -19,6 +19,9 @@ const STATUS: Record<Doc['status'], [string, string]> = {
 
 const check = (f: File) => (!OK_TYPES.test(f.name) ? 'Use a PDF, JPG or PNG.' : f.size > MAX ? 'This file is over 20 MB. Upload a smaller scan.' : '');
 
+/** Jovial, 3 Dec: a document GSP uploads on the student record is marked as GSP's, with when (the line window's Documents lists it). */
+const gspDoc = (p: Student, key: string): Student => (p.docs[key] ? { ...p, docs: { ...p.docs, [key]: { ...p.docs[key]!, from: 'gsp', at: Date.now() } } } : p);
+
 /** One document the profile keeps: where it's saved, and, uploaded into an empty part of the profile, what it fills in. */
 type Slot = { key: string; name: string; place: (p: Student, file: string) => Student };
 type Group = { id: string; title: string; slots: Slot[] };
@@ -139,7 +142,7 @@ export function Documents({ s, update }: { s: Student; update: Update }) {
           </h3>
           <ul className="card dlist">
             {g.slots.map((x) => (
-              <DocRow key={x.key} id={`rd-${x.key}`} slot={x} s={s} doc={s.docs[x.key]!} onFile={(file) => update((p) => x.place(p, file))} />
+              <DocRow key={x.key} id={`rd-${x.key}`} slot={x} s={s} doc={s.docs[x.key]!} onFile={(file) => update((p) => gspDoc(x.place(p, file), x.key))} />
             ))}
             {g.id === 'more' &&
               others.map(([key, d]) => (

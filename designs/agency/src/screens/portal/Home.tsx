@@ -122,7 +122,7 @@ export function Home({
               {join?.agreement?.acceptedAt && (
                 <DoneStrip
                   title="Your partner agreement is accepted"
-                  text={`Signed on ${dayText(join.agreement.signedOn)}, accepted ${whenLabel(join.agreement.acceptedAt)}. Every page is open now, Earnings too.`}
+                  text={`Signed on ${dayText(join.agreement.signedOn)}, accepted ${whenLabel(join.agreement.acceptedAt)}. Every page is open now, Commission too.`}
                   action="View documents"
                   onAction={onProfileDocs}
                 />

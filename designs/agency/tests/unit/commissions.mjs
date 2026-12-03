@@ -164,7 +164,10 @@ try {
   {
     // Suman, 1 Dec: paid less, no more coming: the invoice is credited in full and the line invoiced again at what came in, Paid
     const r0 = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
-    const t0 = r0.txs.find((t) => t.side === 'uni' && t.invoice && ['Invoiced', 'Overdue'].includes(t.status) && !t.adjusts);
+    // Jovial, 3 Dec (R281): an invoice already in an Export for Xero (an earlier month) still takes credit and re-invoice
+    const t0 = r0.txs.find((t) => t.side === 'uni' && t.invoice && ['Invoiced', 'Overdue'].includes(t.status) && !t.adjusts && store.exportedTx(store.commState(), t.id) && r0.txs.some((x) => x.side === 'rp' && x.matches === t.id && x.amount > 0));
+    ok('R281 credit path: the line is in an Export for Xero, so it takes the credit path', !!t0 && store.shortPathOf(store.commState(), t0.id) === 'credit');
+    const rpBefore = r0.txs.find((x) => x.side === 'rp' && x.matches === t0.id && x.amount > 0);
     const got = Math.round(t0.amount * 60) / 100;
     const out = store.shortPayment([{ tx: t0.id, invoice: t0.invoice, uni: t0.uni, paid: got }], 'SPTEST-1', 'Paid on the university’s lower fee', '2026-12-01', 'Tester', t0.currency, undefined, extra);
     const r1 = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
@@ -172,6 +175,64 @@ try {
     const fresh = r1.txs.filter((t) => t.invoice === 'SPTEST-1');
     ok('paid less: the original is credited in full on CN-{invoice}', !!was?.credited && out.credits[0] === `CN-${t0.invoice}`, `${was?.status} ${was?.credited} ${out.credits}`);
     ok('paid less: a new invoice for what came in, recorded Paid', fresh.length === 1 && Math.abs(fresh[0].amount - got) < 0.01 && fresh[0].status === 'Paid', fresh.map((t) => `${t.id} ${t.amount} ${t.status}`).join());
+    {
+      // R282: the RP's share shrinks in proportion, and the working says why
+      const rpNow = r1.txs.find((x) => x.side === 'rp' && x.matches === fresh[0]?.id && x.amount > 0);
+      ok('R282 credit path: the RP’s line shrinks to 60% of what it was', !!rpNow && Math.abs(rpNow.amount - rpBefore.amount * 0.6) < 0.02, `${rpBefore?.amount} → ${rpNow?.amount}`);
+      ok('R282 credit path: the RP line shows the working (reduced to 60% because the university paid …)', !!rpNow?.reduced && rpNow.reduced.pct === 60 && (rpNow.trace ?? []).some((x) => /Reduced to 60% because the university paid/.test(`${x.h} ${x.t}`)), JSON.stringify(rpNow?.reduced));
+      ok('R281 credit path: the short payment is kept with its path, the credit note and the new invoice', (store.commState().shorts ?? []).some((x) => x.tx === t0.id && x.path === 'credit' && x.credit === `CN-${t0.invoice}` && x.reissue === 'SPTEST-1'));
+      ok('R281 credit path: the new university line carries the short payment', fresh[0]?.shortPaid?.path === 'credit' && fresh[0]?.replaces === t0.id);
+    }
+    {
+      // R281 (Jovial, 3 Dec): the same month (not in an Export for Xero yet): the invoiced line is edited down to what was paid, then Paid; no credit note
+      const rA = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
+      // a line whose RP line has a notice line on top, so both shrink
+      const onTop = (app) => rA.txs.some((x) => x.side === 'rp' && x.app === app && /\|rp\|(nt|tp):/.test(x.key) && x.amount > 0);
+      const cand = rA.txs.filter((t) => t.side === 'uni' && t.status === 'Ready to invoice' && t.amount > 0 && !t.adjusts && t.type === 'Course commission' && rA.txs.some((x) => x.side === 'rp' && x.matches === t.id && x.amount > 0));
+      const u = cand.find((t) => onTop(t.app) && /\|uni\|p1$/.test(t.key)) ?? cand[0];
+      ok('R281 edit path: a Ready to invoice line to test', !!u, `${cand.length}`);
+      if (u) {
+        const no = store.raiseInvoice(u.uni, [u.id], 'Tester', 'SAME-1');
+        const rB = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
+        const inv = rB.byId.get(u.id);
+        const share0 = rB.txs.find((x) => x.side === 'rp' && x.matches === u.id && x.amount > 0);
+        const top0 = rB.txs.filter((x) => x.side === 'rp' && x.app === u.app && /\|rp\|(nt|tp|ab):/.test(x.key) && x.amount > 0);
+        // Jovial, 3 Dec: Verify (Review) isn't a gate: the line is invoiced with its application not verified
+        ok('3 Dec Verify isn’t a gate: invoiced without the application being verified', !(store.commState().reviews ?? []).some((x) => x.app === u.app) && inv.invoice === no && inv.status !== 'Ready to invoice');
+        ok('R281 edit path: a fresh invoice isn’t exported, so it takes the edit path', store.shortPathOf(store.commState(), u.id) === 'edit' && inv.invoice === no);
+        const paidNow = Math.round(inv.amount * 80) / 100;
+        const cns = (store.commState().credits ?? []).length;
+        const outE = store.shortPayment([{ tx: u.id, invoice: no, uni: u.uni, paid: paidNow }], '', 'Lower fee on the statement', '2026-12-02', 'Tester', u.currency, undefined, extra);
+        const rC = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
+        const after = rC.byId.get(u.id);
+        ok('R281 edit path: the invoiced line is edited down to what was paid and is Paid', Math.abs(after.amount - paidNow) < 0.01 && after.status === 'Paid' && after.invoice === no && !after.credited, `${after.amount} ${after.status}`);
+        ok('R281 edit path: no credit note, no new invoice', (store.commState().credits ?? []).length === cns && !outE.credits.length && !outE.invoice && outE.edited[0] === u.id && !rC.txs.some((x) => x.adjusts === u.id && x.side === 'uni'), JSON.stringify(outE) + rC.txs.filter((x) => x.adjusts === u.id).map((x) => x.id + ' ' + x.amount).join());
+        ok('R281 edit path: logged with the old and new amounts', store.commState().logs.some((l) => l.text.includes(`edited ${u.id} on ${no} down to what`) && l.text.includes('no credit note')));
+        ok('R281 edit path: the short payment is kept as the edit path', (store.commState().shorts ?? []).some((x) => x.tx === u.id && x.path === 'edit' && Math.abs(x.invoiced - inv.amount) < 0.01 && Math.abs(x.paid - paidNow) < 0.01));
+        const share1 = rC.txs.find((x) => x.side === 'rp' && x.matches === u.id && x.amount > 0);
+        ok('R282 edit path: the RP’s share shrinks to 80%', !!share1 && Math.abs(share1.amount - share0.amount * 0.8) < 0.02 && share1.reduced?.pct === 80, `${share0?.amount} → ${share1?.amount}`);
+        ok('R282 edit path: the RP line’s working says why', (share1?.trace ?? []).some((x) => new RegExp(`Reduced to 80% because the university paid ${u.currency} [\\d,.]+ of ${u.currency} [\\d,.]+`).test(x.t)), (share1?.trace ?? []).map((x) => x.t).join(' | '));
+        const top1 = rC.txs.filter((x) => x.side === 'rp' && x.app === u.app && /\|rp\|(nt|tp|ab):/.test(x.key) && x.amount > 0);
+        if (top0.length) ok('R282 edit path: notice lines on top shrink by the same 80%', top1.length === top0.length && top1.every((x) => { const w = top0.find((y) => y.key === x.key); return w && Math.abs(x.amount - w.amount * 0.8) < 0.02 && x.reduced?.pct === 80; }), top1.map((x) => `${x.key} ${x.amount}`).join());
+        else ok('R282 edit path: a sample with a notice line on top', false, 'none of the Ready to invoice lines has one');
+      }
+    }
+    {
+      // R282: the proportional shrink on its own (engine): a short payment record halves the RP's share and every notice line on top
+      const base = engine.settleAll(seed.sampleComm(), store.ctxOf(TODAY), extra);
+      const r = engine.compute(base, store.ctxOf(TODAY), extra);
+      // study period 1's line (the notice line on top follows it), with its RP share line not kept yet
+      const u1 = r.txs.find((x) => x.side === 'uni' && x.status === 'Ready to invoice' && /\|uni\|p1$/.test(x.key) && r.txs.some((y) => y.side === 'rp' && y.app === x.app && /\|rp\|(nt|tp):/.test(y.key) && y.amount > 0 && !y.frozen) && r.txs.some((y) => y.side === 'rp' && y.matches === x.id && !y.frozen && y.amount > 0));
+      const app = u1?.app;
+      ok('R282 engine: a sample with a share line and a notice line on top', !!u1);
+      if (u1) {
+        const half = { ...base, overrides: [...base.overrides, { id: 'ov-t', tx: u1.id, amount: u1.amount / 2, due: null, hold: false, reason: 'Paid less', by: 'T', at: 1, via: 'Edit amount' }], shorts: [{ id: 'sp-t', tx: u1.id, invoice: 'X', uni: u1.uni, invoiced: u1.amount, paid: u1.amount / 2, path: 'edit', reason: 'Lower fee', date: TODAY, by: 'T', at: 1 }] };
+        const r2 = engine.compute(half, store.ctxOf(TODAY), extra);
+        const pairs = r.txs.filter((x) => x.side === 'rp' && x.app === app && !x.frozen && x.amount > 0 && x.type !== 'Recovery' && (x.matches === u1.id || /\|rp\|(nt|tp|ab):/.test(x.key)));
+        ok('R282 engine: the share line and the notice lines on top are all halved', pairs.length >= 2 && pairs.every((x) => { const y = r2.txs.find((z) => z.key === x.key || z.key === x.key); return y && Math.abs(y.amount - x.amount / 2) < 0.02 && y.reduced?.pct === 50; }), pairs.map((x) => `${x.key} ${x.amount} → ${r2.txs.find((z) => z.key === x.key)?.amount}`).join(' | '));
+        ok('R282 engine: a milestone isn’t reduced', r2.txs.filter((x) => /\|rp\|ms:/.test(x.key)).every((x) => !x.reduced));
+      }
+    }
     // Finance, 1 Dec: calculation ID, promotion, transaction date and GST on every line, and in the CSV
     const uniL = res.txs.filter((t) => t.side === 'uni'), rpL = res.txs.filter((t) => t.side === 'rp');
     ok('1 Dec every line has a calculation ID (C-…)', res.txs.every((t) => /^C-[0-9A-Z]{7}$/.test(t.calc ?? '')), res.txs.filter((t) => !t.calc).map((t) => t.id).slice(0, 5).join());

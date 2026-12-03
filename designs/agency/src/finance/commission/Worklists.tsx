@@ -224,7 +224,7 @@ export function RecoveriesToChase({ res, rp, who, say }: { res: Result; rp?: str
                           `Send ${rpName(id)} a debit note for ${fresh.length} ${fresh.length === 1 ? 'recovery' : 'recoveries'}?`,
                           'Send debit note',
                           <p>
-                            {totalsText(sumBy(fresh.map((t) => ({ ...t, amount: -t.amount - (t.recovered ?? 0) }))))} to pay back. {rpName(id)} is told (N27) and can download it on Earnings.
+                            {totalsText(sumBy(fresh.map((t) => ({ ...t, amount: -t.amount - (t.recovered ?? 0) }))))} to pay back. {rpName(id)} is told (N27) and can download it on its Commission page.
                           </p>,
                           () => {
                             const number = sendDebitNote(id, fresh.map((t) => t.id), who.name);

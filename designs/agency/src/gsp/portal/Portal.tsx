@@ -210,7 +210,7 @@ export function Portal({
       // the details are in now: course search starts from the agency's own country and state
       if (was.current === 'setup' && join) setSearch(newSearch(join.form.country || 'India', join.form.state || ''));
       if (phase === 'setup') setAnnounce('');
-      else if (phase === 'verified') setAnnounce(`GSP verified ${acc.agency}. Students, applications and earnings are open.`);
+      else if (phase === 'verified') setAnnounce(`GSP verified ${acc.agency}. Students, applications and commission are open.`);
       else if (phase === 'sent-back') setAnnounce(`GSP couldn’t verify ${back === 1 ? '1 document' : `${back} documents`}. Replace ${back === 1 ? 'it' : 'them'} to finish verification.`);
       else setAnnounce('Sent to GSP. Course search and your profile are open. Verification usually takes 1 working day.');
     }

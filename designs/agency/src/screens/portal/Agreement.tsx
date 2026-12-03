@@ -83,7 +83,7 @@ export function AgreementCard({ join, set, onPreview }: { join: SignupState; set
           </h2>
           <p className="agr__text">
             Sent {whenLabel(a.sentAt)}. GSP usually checks it within 1 working day, so expect it by <strong className="num">{expectedBy(a.sentAt)}</strong>.
-            Earnings opens once it’s accepted.
+            Commission opens once it’s accepted.
           </p>
         </div>
         {a.file && <SignedFile a={a} pill={<span className="pill pill--gsp">Checking</span>} />}
@@ -102,8 +102,8 @@ export function AgreementCard({ join, set, onPreview }: { join: SignupState; set
         </h2>
         <p className="agr__text">
           {back
-            ? 'Sign it again where GSP says, then upload the new signed copy. Earnings opens once GSP accepts it.'
-            : 'Download it, sign it, then upload the signed copy. GSP checks it, and Earnings opens once it’s accepted.'}
+            ? 'Sign it again where GSP says, then upload the new signed copy. Commission opens once GSP accepts it.'
+            : 'Download it, sign it, then upload the signed copy. GSP checks it, and Commission opens once it’s accepted.'}
         </p>
         {back && a.reason && (
           <p className="agr__why">

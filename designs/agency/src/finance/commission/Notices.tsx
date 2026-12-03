@@ -73,7 +73,7 @@ export function Notices({ me }: { me: string }) {
                           size="sm"
                           iconLeft={<Icon name="send" size={16} />}
                           onClick={() =>
-                            ask(`Issue ${n.name}?`, 'Issue', <p>It applies from now to {who}, and they see it on their Commission tab and Earnings. Finance can still edit or end it.</p>, () => {
+                            ask(`Issue ${n.name}?`, 'Issue', <p>It applies from now to {who}, and they see it on their Commission tab and Commission page. Finance can still edit or end it.</p>, () => {
                               issueNotice(n.id, me);
                               setMsg({ text: `${n.name} issued to ${who}.`, key: Date.now() });
                             })

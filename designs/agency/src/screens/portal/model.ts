@@ -19,7 +19,7 @@ export const NAV: { key: Section; label: string; short: string; icon: IconName; 
   { key: 'courses', label: 'Find courses', short: 'Courses', icon: 'search', locked: false },
   { key: 'students', label: 'Students', short: 'Students', icon: 'people', locked: true },
   { key: 'applications', label: 'Applications', short: 'Applications', icon: 'doc', locked: true },
-  { key: 'earnings', label: 'Earnings', short: 'Earnings', icon: 'wallet', locked: true },
+  { key: 'earnings', label: 'Commission', short: 'Commission', icon: 'wallet', locked: true },
   { key: 'profile', label: 'Profile', short: 'Profile', icon: 'building', locked: false },
 ];
 
@@ -29,7 +29,7 @@ export const LOCKED_COPY: Partial<Record<Section, { title: string; text: string 
   profile: { title: 'Profile', text: 'Your business details, documents and team.' },
   students: { title: 'Students', text: 'Add students once and keep their documents in one place.' },
   applications: { title: 'Applications', text: 'Apply for your students and see who has each application.' },
-  earnings: { title: 'Earnings', text: 'See the commission you’ve earned and when it’s paid.' },
+  earnings: { title: 'Commission', text: 'See the commission you’ve earned and when it’s paid.' },
 };
 
 /** The owner who registered is the agency's admin. */

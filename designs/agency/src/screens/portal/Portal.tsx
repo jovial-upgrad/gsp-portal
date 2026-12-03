@@ -166,7 +166,7 @@ export function Portal({
     apps,
     students,
     anns,
-    // 9 and 10 Nov (Jovial): N16, N18, N21 (reminder), N19 (sent back) and N20 (approved), to the RP Admin; seats see no commission
+    // 9 and 10 Nov (Jovial): N16, N18, N19 (sent back) and N20 (approved), to the RP Admin; seats see no commission
     extra: seat ? [] : commExtra,
     onOpen: (t) => openNote(t),
     onCourses: (uni) => {
@@ -229,7 +229,7 @@ export function Portal({
       // the details are in now: course search starts from the agency's own country and state
       if (was.current === 'setup' && join) setSearch(newSearch(join.form.country || 'India', join.form.state || ''));
       if (phase === 'setup') setAnnounce('');
-      else if (phase === 'verified') setAnnounce(`GSP verified ${acc.agency}. Students and applications are open. Sign your partner agreement to open Earnings.`);
+      else if (phase === 'verified') setAnnounce(`GSP verified ${acc.agency}. Students and applications are open. Sign your partner agreement to open Commission.`);
       else if (phase === 'sent-back') setAnnounce(`GSP couldn’t verify ${back === 1 ? '1 document' : `${back} documents`}. Replace ${back === 1 ? 'it' : 'them'} to finish verification.`);
       else setAnnounce('Sent to GSP. Course search and your profile are open. Verification usually takes 1 working day.');
     }
@@ -240,7 +240,7 @@ export function Portal({
   useEffect(() => {
     if (wasAgr.current !== agreement) {
       if (agreement === 'with-gsp') setAnnounce('Signed agreement sent to GSP. GSP usually checks it within 1 working day.');
-      else if (agreement === 'accepted' && wasAgr.current !== 'none') setAnnounce('GSP accepted your partner agreement. Earnings is open.');
+      else if (agreement === 'accepted' && wasAgr.current !== 'none') setAnnounce('GSP accepted your partner agreement. Commission is open.');
       else if (agreement === 'sent-back') setAnnounce('GSP couldn’t accept your signed agreement. See why on Home.');
     }
     wasAgr.current = agreement;
@@ -324,7 +324,7 @@ export function Portal({
               <>
                 <span className="who who--you">With you</span>
                 <p className="sstatus__title">Sign your agreement</p>
-                <p className="sstatus__text">It opens Earnings</p>
+                <p className="sstatus__text">It opens Commission</p>
               </>
             )}
             {section !== 'home' && (
