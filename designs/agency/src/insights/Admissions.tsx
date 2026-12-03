@@ -1,16 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { PageHead } from '../institution/records/parts';
-import { CONFIRM_DOC, STAGES, STATUS } from '../data/applications';
+import { CONFIRM_DOC, DEFER_KIND, STAGES, STATUS } from '../data/applications';
 import { COURSE_STATUSES, type CourseRec } from '../institution/data/catalogue';
 /** A course students can apply to: the catalogue's first status. */
 const LIVE = COURSE_STATUSES[0];
 import type { Reporting, RepApp } from './data';
 import type { StatusKey } from '../data/applications';
-import { applyFilters, between, convRow, courseOf, daysSince, groupBy, isLive, lastChange, msOf, pct, rate, reachedAt, rejectionKinds, stageNow, stageSince, uniOf, type Filters, type InsightSettings } from './metrics';
+import { applyFilters, between, convRow, courseOf, daysSince, groupBy, isDeferred, isLive, lastChange, msOf, pct, rate, reachedAt, rejectionKinds, stageNow, stageSince, uniOf, type Filters, type InsightSettings } from './metrics';
 import type { CloseReasons } from '../admin/data/config';
 import type { Unlock } from '../finance/commission/engine';
-import { figure, type TargetCtx } from './targets';
-import { TargetMeter } from './TargetMeter';
 import { AppLink, Card, CsvButton, Drill, FilterBar, Num, Seg, Stat, Table, Tabs, statusOf, useDrill, type Col } from './parts';
 
 type Tab = 'tracker' | 'pipeline' | 'pre' | 'post' | 'offers' | 'docs' | 'visa' | 'interview' | 'reports';
@@ -30,21 +28,18 @@ const TABS: [Tab, string][] = [
  * Admissions dashboards (round 2, 18 Nov): Ramish's university tracker, the India team's pipeline, submission, offer,
  * confirmation letter and visa views, the Interview tracker and Ali's four reports. Every number opens its students.
  */
-export function Admissions({ d, s, f, setF, now, unlocks, courses, tg, picker, closeReasons }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; tg: TargetCtx; picker: ReactNode; closeReasons: CloseReasons[] }) {
+export function Admissions({ d, s, f, setF, now, unlocks, courses, closeReasons }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; closeReasons: CloseReasons[] }) {
   const rejects = useMemo(() => rejectionKinds(closeReasons), [closeReasons]);
   const [tab, setTab] = useState<Tab>('tracker');
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
-  // 3 Dec: enrolment targets by destination and university, unique students by intake, over the period
-  const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
   return (
     <div className="ins">
       <PageHead title="Admissions" lead="Applications by university and stage, how long they wait, and what to chase. Every number opens the students behind it." />
       <FilterBar d={d} f={f} set={setF} />
-      {tab === 'tracker' && <div className="ins-tgbar">{picker}</div>}
       <Tabs label="Admissions dashboards" value={tab} items={TABS} onPick={setTab} />
-      {tab === 'tracker' && <Tracker apps={apps} base={base} s={s} n={n} unlocks={unlocks} tg={tg} />}
+      {tab === 'tracker' && <Tracker apps={apps} s={s} n={n} unlocks={unlocks} />}
       {tab === 'pipeline' && <Pipeline apps={apps} s={s} now={now} n={n} open={open} d={d} />}
       {tab === 'pre' && <PreSub apps={apps} s={s} now={now} n={n} open={open} d={d} />}
       {tab === 'post' && <PostSub apps={apps} s={s} now={now} n={n} open={open} />}
@@ -60,10 +55,7 @@ export function Admissions({ d, s, f, setF, now, unlocks, courses, tg, picker, c
 type N = (l: RepApp[], t: string) => JSX.Element;
 
 /* Ramish's university-wise tracker, with what's needed for the top commission slab */
-function Tracker({ apps, base, s, n, unlocks, tg }: { apps: RepApp[]; base: RepApp[]; s: InsightSettings; n: N; unlocks: Unlock[]; tg: TargetCtx }) {
-  const enr = msOf(s, 'enrolled').label;
-  const meter = (x: ReturnType<typeof figure>, who: string) => <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${who}: ${enr.toLowerCase()}, unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />;
-  const dests = [...new Set([...apps.map((a) => a.dest), ...(tg.v?.rows.filter((r) => r.level === 'Destination').map((r) => r.name) ?? [])])].sort();
+function Tracker({ apps, s, n, unlocks }: { apps: RepApp[]; s: InsightSettings; n: N; unlocks: Unlock[] }) {
   // Jovial, 18 Nov: the top slab and how many more it needs, from the commission rules (the same count as Finance's
   // Bonus tracking): the university's own tier, else its IP group's, in the tier's own counting window
   const tierOf = (uni: string) => unlocks.find((u) => u.kind === 'Tier' && u.who === 'university' && u.unis.includes(uni)) ?? unlocks.find((u) => u.kind === 'Tier' && u.unis.includes(uni));
@@ -72,8 +64,7 @@ function Tracker({ apps, base, s, n, unlocks, tg }: { apps: RepApp[]; base: RepA
       const c = convRow(l, s);
       const t = tierOf(uni);
       const top = t?.bands[t.bands.length - 1];
-      const tgt = figure(tg, base, 'University', uniOf(uni), 'enrolled');
-      return { uni, name: uniOf(uni), dest: l[0].dest, c, top: top?.from ?? null, need: top ? top.more : null, tier: t ? `${t.name}, ${t.window}, ${t.count} counted` : '', tgt };
+      return { uni, name: uniOf(uni), dest: l[0].dest, c, top: top?.from ?? null, need: top ? top.more : null, tier: t ? `${t.name}, ${t.window}, ${t.count} counted` : '' };
     })
     .sort((a, b) => b.c.apps.length - a.c.apps.length);
   type R = (typeof rows)[number];
@@ -87,20 +78,12 @@ function Tracker({ apps, base, s, n, unlocks, tg }: { apps: RepApp[]; base: RepA
     { h: 'App → deposit', n: true, v: (r) => pct(rate(r.c.deposits.length, r.c.apps.length)) },
     { h: msOf(s, 'enroldoc').label, n: true, v: (r) => n(r.c.enroldoc, `${r.name}: ${CONFIRM_DOC.toLowerCase()} issued`), csv: (r) => r.c.enroldoc.length },
     { h: 'Enrolments', n: true, v: (r) => n(r.c.enrolled, `${r.name}: enrolled`), csv: (r) => r.c.enrolled.length },
-    { h: `${enr} vs target, ${tg.period}`, n: true, v: (r) => meter(r.tgt, r.name), csv: (r) => `${r.tgt.actual.length}${r.tgt.target !== null && !r.tgt.hidden ? ` / ${r.tgt.target}` : ''}` },
+    { h: DEFER_KIND, n: true, v: (r) => n(r.c.deferred, `${r.name}: ${DEFER_KIND.toLowerCase()}`), csv: (r) => r.c.deferred.length },
     { h: 'Needed for top slab', n: true, v: (r) => (r.need === null ? <span className="ins-note">No tiers</span> : <span title={`Top slab from ${r.top} enrolments · ${r.tier}`}>{r.need}</span>), csv: (r) => r.need ?? '' },
-  ];
-  type D = { k: string };
-  const dcols: Col<D>[] = [
-    { h: 'Destination', v: (x) => x.k },
-    { h: `${enr} vs target`, n: true, v: (x) => meter(figure(tg, base, 'Destination', x.k, 'enrolled'), x.k), csv: (x) => { const y = figure(tg, base, 'Destination', x.k, 'enrolled'); return `${y.actual.length}${y.target !== null && !y.hidden ? ` / ${y.target}` : ''}`; } },
   ];
   return (
     <>
-      <Card title="Enrolment targets by destination" sub={`${tg.period} · unique students, by intake · targets: ${tg.v?.name ?? 'no version'}`} flush action={<CsvButton name="destination-targets" rows={dests.map((k) => ({ k }))} cols={dcols} />}>
-        <Table rows={dests.map((k) => ({ k }))} cols={dcols} rowKey={(x) => x.k} />
-      </Card>
-      <Card title="University performance tracker" sub={`Per application, by university · ${enr} vs target: unique students, ${tg.period}, targets ${tg.v?.name ?? 'none'} · Needed for top slab: from the commission rules (the university's tier, else its IP group's), counted in the tier's own window`} flush action={<CsvButton name="university-tracker" rows={rows} cols={cols} />}>
+      <Card title="University performance tracker" sub={`Per application, by university (a deferral is two applications: the original, closed as ${DEFER_KIND}, and its copy for the new intake) · Needed for top slab: from the commission rules (the university's tier, else its IP group's), counted in the tier's own window`} flush action={<CsvButton name="university-tracker" rows={rows} cols={cols} />}>
         <Table rows={rows} cols={cols} rowKey={(r) => r.uni} />
       </Card>
     </>
@@ -135,7 +118,7 @@ function Pipeline({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSett
     { h: 'Average', n: true, v: (r) => `${r.avg.toFixed(1)} d` },
   ];
   const rp = new Map(d.rps.map((x) => [x.id, x.name]));
-  const chase = [...aged].sort((a, b2) => ageOf(b2) - ageOf(a)).slice(0, 50);
+  const chase = [...aged].sort((a, b2) => ageOf(b2) - ageOf(a));
   const ccols: Col<RepApp>[] = [
     { h: 'Application', v: (a) => <AppLink a={a} d={d} now={now} />, csv: (a) => a.id },
     { h: 'University', v: (a) => uniOf(a.uni) },
@@ -157,6 +140,7 @@ function Pipeline({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSett
       </div>
       <div className="ins-stats">
         <Stat title="Live applications" apps={live} sub="Not closed, not enrolled" open={open} />
+        <Stat title={DEFER_KIND} apps={apps.filter(isDeferred)} sub="Closed to defer: the copy is live" open={open} />
         <Stat title={`Aged ${step}+ days`} apps={aged} sub={`${pct(rate(aged.length, live.length))} of live`} open={open} />
         {rows.slice(0, 4).map((r) => (
           <Stat key={r.m.key} title={`${r.m.label} · aged ${step}+ d`} apps={r.here.filter((a) => ageOf(a) >= step)} sub={`avg ${r.avg.toFixed(1)} d`} open={open} />
@@ -165,7 +149,7 @@ function Pipeline({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSett
       <Card title="Ageing matrix" sub={basis === 'change' ? 'Live applications · days since last status change' : 'Live applications · days in the current stage'} flush action={<CsvButton name="ageing" rows={rows} cols={cols} />}>
         <Table rows={rows} cols={cols} rowKey={(r) => r.m.key} />
       </Card>
-      <Card title={`Aged ${step}+ days · who to chase`} sub="Oldest first (the first 50; the tile opens them all)" flush action={<CsvButton name="chase-list" rows={aged} cols={ccols} />}>
+      <Card title={`Aged ${step}+ days · who to chase`} sub="Oldest first, 10 a page; the CSV has them all" flush action={<CsvButton name="chase-list" rows={aged} cols={ccols} />}>
         <Table rows={chase} cols={ccols} rowKey={(a) => a.id} />
       </Card>
     </>
@@ -186,12 +170,16 @@ function PreSub({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSettin
     { h: 'Average documents', n: true, v: (r) => r.docs.toFixed(1) },
     { h: `Idle ${s.idleDays}+`, n: true, v: (r) => n(r.idle, `${r.label}: idle`), csv: (r) => r.idle.length },
   ];
-  const bands: [string, (x: number) => boolean][] = [['0', (x) => x === 0], ['1–3', (x) => x >= 1 && x <= 3], ['4–6', (x) => x >= 4 && x <= 6], ['7–9', (x) => x >= 7 && x <= 9], ['10+', (x) => x >= 10]];
+  // 3 Dec: the bands are a setting (each band's fewest documents; the last is open-ended)
+  const bands: [string, (x: number) => boolean][] = s.docBands.map((lo, i, l) => {
+    const hi = l[i + 1];
+    return [hi === undefined ? `${lo}+` : hi - 1 === lo ? String(lo) : `${lo}–${hi - 1}`, (x: number) => x >= lo && (hi === undefined || x < hi)];
+  });
   void d;
   return (
     <>
       <div className="ins-stats">
-        <Stat title="Pre-submission" apps={pre} sub="Received, not yet lodged with the university" open={open} />
+        <Stat title="Pre-submission" apps={pre} sub={`Received, not yet ${msOf(s, "submitted").label.toLowerCase()}`} open={open} />
         <Stat title="No documents uploaded" apps={zero} sub={`${pct(rate(zero.length, pre.length))} of pre-submission`} open={open} />
         <Stat title={`Idle ${s.idleDays}+ days`} apps={idle} sub="Since the last status change" open={open} />
       </div>
@@ -250,16 +238,16 @@ function PostSub({ apps, s, now, n, open }: { apps: RepApp[]; s: InsightSettings
   return (
     <>
       <div className="ins-stats">
-        <Stat title="Submitted to university" apps={lodged} sub={`${lodged.filter(isLive).length.toLocaleString('en-GB')} still live`} open={open} />
+        <Stat title={sub.label} apps={lodged} sub={`${lodged.filter(isLive).length.toLocaleString('en-GB')} still live`} open={open} />
         <Stat title="Awaiting offer" apps={waiting} open={open} />
-        <Stat title={`Awaiting offer ${s.idleDays}+ d`} apps={late} sub="Since lodged" open={open} />
-        <Stat title="Median lodged → offer" apps={[]} count={d1(lo.median)} sub={`90th percentile ${d1(lo.p90)} · ${lo.n.toLocaleString('en-GB')} offers`} open={open} />
+        <Stat title={`Awaiting offer ${s.idleDays}+ d`} apps={late} sub={`Since ${sub.label.toLowerCase()}`} open={open} />
+        <Stat title={`Median ${sub.label.toLowerCase()} → ${off.label.toLowerCase()}`} apps={[]} count={d1(lo.median)} sub={`90th percentile ${d1(lo.p90)} · ${lo.n.toLocaleString('en-GB')} offers`} open={open} />
       </div>
       <div className="ins__grid">
         <Card title="Time between steps" sub="Every application with both dates" flush action={<CsvButton name="time-between-steps" rows={steps} cols={scols} />}>
           <Table rows={steps} cols={scols} rowKey={(r) => r.from.key} />
         </Card>
-        <Card title="Universities sitting on applications" sub="Lodged, no offer yet" flush action={<CsvButton name="universities-sitting" rows={unis} cols={ucols} />}>
+        <Card title="Universities sitting on applications" sub={`${sub.label}, no ${off.label.toLowerCase()} yet`} flush action={<CsvButton name="universities-sitting" rows={unis} cols={ucols} />}>
           <Table rows={unis} cols={ucols} rowKey={(r) => r.u} />
         </Card>
       </div>
@@ -289,6 +277,7 @@ function Offers({ apps, s, n, open }: { apps: RepApp[]; s: InsightSettings; n: N
     { h: 'Offer → uncond.', n: true, v: (r) => pct(rate(r.c.uncond.length, r.c.offers.length)) },
     { h: 'App → offer', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
     { h: 'Closed after submission', n: true, v: (r) => n(r.dec, `${r.k}: closed after submission`), csv: (r) => r.dec.length },
+    { h: `Of them ${DEFER_KIND.toLowerCase()}`, n: true, v: (r) => n(r.c.deferred, `${r.k}: ${DEFER_KIND.toLowerCase()}`), csv: (r) => r.c.deferred.length },
   ];
   return (
     <>
@@ -297,6 +286,7 @@ function Offers({ apps, s, n, open }: { apps: RepApp[]; s: InsightSettings; n: N
         <Stat title="Submission → offer" apps={all.offers} count={pct(rate(all.offers.length, all.submitted.length))} sub={`${all.offers.length.toLocaleString('en-GB')} of ${all.submitted.length.toLocaleString('en-GB')}`} open={open} />
         <Stat title="Offer → unconditional" apps={all.uncond} count={pct(rate(all.uncond.length, all.offers.length))} sub={`${all.uncond.length.toLocaleString('en-GB')} of ${all.offers.length.toLocaleString('en-GB')}`} open={open} />
         <Stat title="Application → offer" apps={all.offers} count={pct(rate(all.offers.length, all.apps.length))} sub="Conditional and unconditional" open={open} />
+        <Stat title={DEFER_KIND} apps={all.deferred} sub="Closed to defer; each goes on as a new application" open={open} />
       </div>
       <Card title="Offer conversion" sub="An unconditional offer counts every later stage too" flush action={<span className="ins-acts"><Seg label="Group by" value={dim} items={DIMS} onPick={setDim} /><CsvButton name="offer-conversion" rows={rows} cols={cols} /></span>}>
         <Table rows={rows} cols={cols} rowKey={(r) => r.k} />
@@ -363,7 +353,7 @@ function Visa({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSettings
     awaitDoc: `Before ${M('enroldoc').label}`,
     docNoVisa: `${M('enroldoc').label}, before ${M('visalodged').label}`,
     lodged: M('visalodged').label,
-    refused: `Closed: ${s.visaRefused}`,
+    refused: `${STATUS.closed.text}: ${s.visaRefused}`,
     gone: 'Closed after deposit',
     granted: `${M('visa').label} or later`,
   };
@@ -390,7 +380,7 @@ function Visa({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSettings
     { h: 'RP counsellor', v: (a) => a.counsellor },
     { h: 'Stage', v: (a) => STAGES[stageNow(a)] },
     { h: 'Status', v: (a) => STATUS[a.moves[a.moves.length - 1].s].text },
-    { h: 'Deposit', v: (a) => new Date(reachedAt(a, M('deposit').status)!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) },
+    { h: M('deposit').label, v: (a) => new Date(reachedAt(a, M('deposit').status)!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) },
     { h: 'Days since', n: true, v: (a) => daysSince(reachedAt(a, M('deposit').status)!, now) },
   ];
   const share = (l: RepApp[]) => `${pct(rate(l.length, dep.length), 0)} of deposits`;
@@ -409,7 +399,7 @@ function Visa({ apps, s, now, n, open, d }: { apps: RepApp[]; s: InsightSettings
         <Table rows={rows} cols={cols} rowKey={(r) => r.k} />
       </Card>
       <Card title="Visa chasing list" sub="Deposited, no visa yet, still live · oldest first" flush action={<CsvButton name="visa-chasing" rows={chase} cols={ccols} />}>
-        <Table rows={chase.slice(0, 50)} cols={ccols} rowKey={(a) => a.id} />
+        <Table rows={chase} cols={ccols} rowKey={(a) => a.id} />
       </Card>
     </>
   );
@@ -504,7 +494,7 @@ function Rejections({ apps, n, rejects }: { apps: RepApp[]; n: N; rejects: strin
   ];
   return (
     <Card title="Rejection analysis" sub={`Closed as ${rejects.join(', ')} (marked as a rejection in Admin › Closing reasons), by the reason picked when closing`} flush action={<span className="ins-acts"><Seg label="Group by" value={by} items={[['uni', 'By university'], ['course', 'By course']]} onPick={setBy} /><CsvButton name="rejections" rows={rows} cols={cols} /></span>}>
-      <Table rows={by === 'course' ? rows.slice(0, 100) : rows} cols={cols} rowKey={(r) => r.k} />
+      <Table rows={rows} cols={cols} rowKey={(r) => r.k} />
     </Card>
   );
 }
@@ -526,7 +516,7 @@ function Deadlines({ s, now, courses }: { s: InsightSettings; now: number; cours
   ];
   return (
     <Card title="Upcoming deadlines" sub="Live courses' intake deadlines" flush action={<span className="ins-acts"><Seg label="Within" value={String(within)} items={s.deadlineWindows.map((x) => [String(x), `${x} days`] as [string, string])} onPick={(v) => setWithin(+v)} /><CsvButton name="deadlines" rows={rows} cols={cols} /></span>}>
-      <Table rows={rows.slice(0, 200)} cols={cols} rowKey={(r) => `${r.c.id}|${r.i.month}`} empty="No intake deadline in this window." />
+      <Table rows={rows} cols={cols} rowKey={(r) => `${r.c.id}|${r.i.month}`} empty="No intake deadline in this window." />
       {rows.length > 200 && <p className="ins-note" style={{ padding: '8px 20px' }}>The first 200 of {rows.length}; the CSV has them all.</p>}
     </Card>
   );

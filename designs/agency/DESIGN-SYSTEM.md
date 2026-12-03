@@ -46,7 +46,7 @@ Open the prototype with `npm run build:artifact` and then open `dist-artifact/gs
 3. [Layout and grid](#3-layout-and-grid)
 4. [Page anatomy](#4-page-anatomy)
 5. [Components](#5-components)
-6. [Patterns](#6-patterns): who has it, status, SLA, tiles, filters, tables, settings, confirmations, logs, mail threads, dashboard access, targets
+6. [Patterns](#6-patterns): who has it, status, SLA, tiles, filters, tables, settings, confirmations, logs, mail threads, dashboard access, targets, dashboard tables
 7. [Writing](#7-writing)
 8. [Roles and pages](#8-roles-and-pages)
 9. [Accessibility](#9-accessibility)
@@ -1008,18 +1008,26 @@ Who sees which dashboard is one setting, Admin › User Roles › Permission Rol
 - **In a role's portal:** a **Dashboards** menu item (`chart` icon) only while the person has a section; it sits after My work (after Setup in GSP · Finance, so under More on phones). With more than one section, the page opens with a **Dashboard** dropdown (`.dash-pick`, `SelectInput`) above the section's own page head, not tabs, as Admissions, Sales, Finance and Leadership have tabs of their own. One section: no dropdown. GSP · Admin keeps its Dashboards menu group, listing the sections it may open.
 - **Read only:** Targets without Edit has no template, Upload targets, Change, Add a target or Delete (versions still open and download); Dashboard settings without Edit sits in a disabled fieldset with no Save. Both carry the view-only line: "View only: you can look at … , not change them."
 
-### 6.14 Targets: `TargetMeter`, `TargetMoney`, `VersionPicker` (`src/insights/TargetMeter.tsx`, `insights.css`, `.tgm` / `.tgv`; 3 Dec)
+### 6.14 Targets: `TargetMeter`, `TargetMoney`, `VersionPicker` (`src/insights/TargetMeter.tsx`, `insights.css`, `.tgm` / `.tgv`; 3 Dec, plain numbers since Jovial's 3 Dec answers)
 
-The one way a dashboard shows a figure against its target. Never write "12 / 20" or a target column by hand.
+The one way a dashboard shows a figure against its target. **Only Leadership compares with targets** (Targets by level, the pack's destination and BDM targets, the Country report); no other dashboard shows a target or the version picker. Never write "12 / 20" or a target column by hand.
 
-- **Anatomy** (top to bottom): an optional label (`--t-caption`, `--text-3`); **actual / target** (`--t-body`, the actual `--fw-semi` in `--text`, and a `Num` link when it opens students; " / target" in `--text-2`); a **thin bar** (6 px, 4 px in a table cell, 3 px radius) whose track is a lighter step of the fill's ramp; a **pace marker** (2 px wide, 4 px above and below the bar, `--text`, a 1 px `--surface` ring) at the share of the period gone; a line of words ("84% of target · 68% of the period gone"; "for OND '26" when the target covers only part of the period); the **state in words**; the **version** ("Targets: Revised 30 Oct", `--t-caption`, `--text-3`).
-- **States** (`data-state`): **On pace** (actual ÷ target ≥ the share gone): fill `--viz-1` on `--viz-seq-1`, words `--text-2`. **Target met**: fill `--ok-dot` on `--ok-bg`, words `--ok`. **Behind pace**: fill `--bad-dot` on `--bad-bg`, words `--bad`. The words always say it; colour only repeats it. The fill stops at 100%; the words carry more ("240% of target").
-- **No target**: the actual and "No target" (`--t-caption`, `--text-3`), no bar. Never "—". **Not shared with you**: a target the viewer may not see (a BDM looking at another BDM's).
-- **`compact`** (a table cell, `.tgm--compact`, at least 112 px): actual / target, the 4 px bar and marker, "84% · On pace"; the full sentence and the version go in the tooltip and the bar's accessible name, and the card's subtitle names the version. Right-aligned cells keep the meter left-aligned inside them.
-- **Lists**: several meters (a stage each) sit in `.tgm-grid` (columns of at least 220 px). **`TargetMoney`**: revenue, one meter per currency, never converted.
-- **`VersionPicker`** (`.tgv`): "Targets" and a `SelectInput` beside the filter bar (`.ins-tgbar`), on every dashboard that shows targets. The empty choice reads "Latest active: <name>"; each version reads "<name> · <kind>, from <date>". One choice for every dashboard (the dashboards' store). Phones: full width, its label above.
+- **Plain numbers, no visualisation:** **"21 / 20 · 105%"**: the actual (`--fw-semi`, `--text`, a `Num` link when it opens students), " / target" in `--text-2`, " · share reached" in `--text-2`, tabular figures. **No bar, no pace marker.**
+- **Pace in words** only where it fits on the same line: a card (not `compact`) adds " · On pace" / " · Target met" / " · Behind pace" (`--fw-medium`; `--ok` for met, `--bad` for behind, `--text-2` on pace); each segment is `nowrap` and the line may break between them. A table cell (`compact`) leaves the pace out; the full sentence ("84% of target, 68% of the period gone, on pace. Targets: Revised 30 Oct") is the tooltip. "for OND '26" in `--t-caption` under it when the target covers only part of the period. A card also names the version ("Targets: Revised 30 Oct", `--t-caption`, `--text-3`).
+- **No target**: the actual and " · No target" (`--t-caption`, `--text-3`). Never "—". **Not shared with you**: a target the viewer may not see.
+- **`compact`** (a table cell, `.tgm--compact`): one line, right-aligned, never wrapped.
+- **Lists**: several meters (a stage each) sit in `.tgm-grid` (columns of at least 220 px). **`TargetMoney`**: revenue, one per currency, never converted.
+- **`VersionPicker`** (`.tgv`): "Targets" and a `SelectInput` beside the filter bar (`.ins-tgbar`), on Leadership and the Targets page only. The empty choice reads "Latest active: <name>" (never a projection); each version reads "<name> · <kind>, from <date>", a projection "<name> · Revision, projection, from <date>". One choice (the dashboards' store). Phones: full width, its label above.
 - **Coverage** (Targets, `.tg-cov`): per level, a row with the level, a 6 px bar (`--viz-1` on `--viz-seq-1`) and "5 of 9"; a disclosure lists those without.
-- **Changes** (Targets, `.tg-log`): a sentence per change ("Ishaan Verma changed Harsh (BDM), OND '26, Enrolments: 1 → 3, in Revised 3 Dec 2026."), the time under it in `--text-3`, newest first.
+- **Changes** (Targets and Dashboard settings, one log, `ChangeLog` in `.tg-log`): a sentence per change ("Ishaan Verma changed Harsh (BDM), OND '26, Enrolments: 1 → 3, in Revised 3 Dec 2026."; "Jovial Lejo changed Idle after (days): 5 → 7."), the time under it in `--text-3`, newest first, 10 a page.
+
+### 6.15 Dashboard tables and the filter bar (`src/insights/parts.tsx`, `insights.css`; Jovial, 3 Dec)
+
+- **`Table`** (`.ins-tab`): **10 rows a page** with the portal's `Pager` ("Showing 1–10 of 42 universities", Previous, pages, Next), every dashboard table and list (the drill-down, the changes log, Targets' rows); the CSV always holds every row. Numbers right-aligned in **tabular figures**, never wrapped (`white-space: nowrap`, at least 72 px). The **first column is sticky** when the table scrolls sideways (`--surface`, a 1 px `--line` edge on its right). An empty cell is a **muted blank** (`.ins-nil`), never "—"; a zero count is a muted "0".
+- **A count with its share** (`Split`, `.ins-split`): the count as the main number, the share or detail beneath it in `--t-caption`, `--text-3` ("14" over "61%"; "65%" over "75 of 115"); never "14 · 61%" on one line.
+- **Headers**: months in sentence case, "Apr 26"; quarters "AMJ 26"; the year "FY27". Never all caps.
+- **Filter bar** (`.ins-filters`): the filters; the From–To range named for **Count by** (Received, Status changed, Intake: months); **Count by** and **Data as of** (36 px fields, `--t-label`); then a line, **"Data as of 3 Dec 2026, 16:42 (live) · counted by the date received"** (the date and time `--fw-semi` `--text-2`, the rest `--text-3`), with **Back to live** when a past day is picked. Phones: each field a full-width row, its label in an 84 px column.
+- **Stage, status and closing names** on a dashboard come from the application model (`STAGES`, `STATUS`, `CLOSE_AT`, the milestones' labels); a unit test fails on one written by hand.
 
 ---
 

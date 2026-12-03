@@ -101,7 +101,43 @@ try {
   const r5 = t.saveRow({ versions: [...vs, fut], log: [] }, { versionId: 'tv-28', level: 'Company', name: 'upGrad GSP', period: 'AMJ 27', values: { received: 200 }, by: 'x', today, at: 5 });
   ok('a version that hasn’t started is changed in place', !r5.made && r5.into.id === 'tv-28' && r5.into.rows.length === 1);
   ok('a version not started isn’t the default', t.latestActive([...vs, fut], today).id === 'tv-30oct');
-  ok('a projection is never the default, but can be picked', t.latestActive(vs, today).kind !== 'Projection' && t.pickedVersion(vs, 'tv-bd-proj', today).kind === 'Projection');
+  ok('a projection is never the default, but can be picked', !t.latestActive(vs, today).projection && t.pickedVersion(vs, 'tv-bd-proj', today).projection === true);
+  // 3 Dec: the Projection tick, on any version, logged old → new
+  const pm = t.markProjection(st0, 'tv-aop', true, 'Jovial Lejo', 9);
+  ok('ticking Projection marks the version and logs old → new', pm.versions.find((v) => v.id === 'tv-aop').projection === true && pm.log[0].area === 'targets' && pm.log[0].old === 'no' && pm.log[0].new === 'yes' && /ticked Projection on AOP FY27/.test(pm.log[0].text));
+  ok('a version ticked Projection is never the default', t.latestActive(t.markProjection(st0, 'tv-30oct', true, 'x', 10).versions, today).id === 'tv-aop');
+  ok('ticking what is already ticked changes nothing', t.markProjection(st0, 'tv-bd-proj', true, 'x', 11) === st0);
+  ok('an edit to a projection makes a projection', (() => { const r = t.saveRow(st0, { versionId: 'tv-bd-proj', level: 'Sales region', name: 'Bangladesh', period: '2027-01', values: { enrolled: 7 }, by: 'x', today, at: 12 }); return r.made && r.into.projection === true; })());
+
+  /* ---------- 3 Dec: month and quarter rows for the same name and target: the quarter row is used ---------- */
+  const mq = t.readTargets('Level,Name,Period,Applications,Enrolments\nBDM,Sania,JFM 27,100,10\nBDM,Sania,2027-01,40,3\nBDM,Sania,2027-02,,4\nBDM,Harsh,2027-01,5,1\nBDM,Sania,OND 26,,2\nBDM,Sania,2026-10,30,', names, CUR);
+  const w = mq.rows.filter((r) => r.warning);
+  ok('upload: month rows under a quarter row are listed as ignored', w.length === 2 && w.every((r) => /JFM '27 \(line 2\) has a quarter target/.test(r.warning)) && w.map((r) => r.line).join() === '3,4', JSON.stringify(w));
+  ok('upload: a month row with nothing left is left out whole', !mq.rows.find((r) => r.line === 4).row);
+  ok('upload: only the overlapping target is ignored (OND has only Enrolments; October keeps Applications)', mq.rows.find((r) => r.line === 7).row?.values.received === 30 && !mq.rows.find((r) => r.line === 7).warning);
+  ok('upload: another name’s month row is untouched', mq.rows.find((r) => r.line === 5).row && !mq.rows.find((r) => r.line === 5).warning);
+  const both = { id: 'tv-mq', name: 'MQ', kind: 'Revision', from: today, by: 'x', at: today, rows: [
+    { level: 'BDM', name: 'Sania', period: "JFM '27", months: ['2027-01', '2027-02', '2027-03'], values: { enrolled: 10 } },
+    { level: 'BDM', name: 'Sania', period: '2027-01', months: ['2027-01'], values: { enrolled: 3 } },
+    { level: 'BDM', name: 'Sania', period: '2027-02', months: ['2027-02'], values: { enrolled: 4 } },
+  ] };
+  ok('a quarter column uses the quarter row, never quarter + months', t.targetFor(both, 'BDM', 'Sania', 'enrolled', ['2027-01', '2027-02', '2027-03']) === 10);
+  ok('a month column uses the month row', t.targetFor(both, 'BDM', 'Sania', 'enrolled', ['2027-01']) === 3);
+  const fig = t.figure({ v: both, months: m.fyMonths(2027, 4), period: 'FY27', pace: 0, now: Date.now(), keys: t.keysOf(d, 'upGrad GSP', [], () => ''), s, rev: [], currencies: CUR, scope: null }, d.apps, 'BDM', 'Sania', 'enrolled');
+  ok('a dashboard figure over the year counts the quarter row once', fig.target === 10, String(fig.target));
+
+  /* ---------- 3 Dec: a template per level and period type ---------- */
+  for (const lv of t.TARGET_LEVELS) {
+    for (const g of t.TEMPLATE_GRAINS) {
+      const tp = t.templateRows(names, 2027, 4, g, [lv], CUR);
+      const rev = tp[0].filter((h) => /^Revenue/.test(h)).length;
+      const per = g === 'Month' ? 12 : 4;
+      ok(`template ${lv}, ${t.grainText(g)}: its names pre-filled, a row per ${g.toLowerCase()}, revenue ${t.REVENUE_LEVELS.includes(lv) ? 'per currency' : 'none'}`, tp.length - 1 === names[lv].length * per && tp.slice(1).every((r) => r[0] === lv && names[lv].includes(r[1])) && rev === (t.REVENUE_LEVELS.includes(lv) ? CUR.length : 0));
+    }
+  }
+  ok('template file names say the level and period type', t.templateFile(2027, 'Sales region', 'Month') === 'targets-template-fy27-sales-region-monthly.csv' && t.templateFile(2027, null, 'Quarter') === 'targets-template-fy27-every-level-quarterly.csv');
+  const back2 = t.readTargets(t.templateRows(names, 2027, 4, 'Month', ['BDM'], CUR).map((r, i) => (i === 1 ? [...r.slice(0, 3), '5'] : r).join(',')).join('\n'), names, CUR);
+  ok('a filled template reads back', back2.rows.filter((r) => r.row).length === 1 && !back2.rows.some((r) => r.error));
   ok('no change, no log line', t.saveRow(st0, { versionId: 'tv-30oct', level: 'BDM', name: 'Harsh', period: 'OND 26', values: { enrolled: 1 }, by: 'x', today, at: 6 }).log === st0.log);
 
   /* ---------- coverage ---------- */

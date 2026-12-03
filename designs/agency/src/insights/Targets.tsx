@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Sheet } from '../components/Sheet';
-import { Field, SelectInput, TextInput } from '../components/forms';
+import { Checkbox, Field, SelectInput, TextInput } from '../components/forms';
+import { ChangeLog, DASH_PER_PAGE } from './parts';
 import { Icon } from '../components/Icon';
-import { Filter, PageHead, downloadCsv, useAsk } from '../institution/records/parts';
+import { Filter, PageHead, Pager, downloadCsv, useAsk, usePaged } from '../institution/records/parts';
 import { todayIso } from '../institution/data/records';
 import {
   byFrom,
   coverage,
   dayText,
+  deleteLog,
   editTarget,
   fyPeriods,
+  grainText,
+  kindText,
+  markProjection,
+  PROJECTION,
+  templateCols,
+  templateFile,
   isRevenue,
+  metricName,
   metricCols,
   readPeriod,
   readTargets,
@@ -30,7 +39,6 @@ import {
   type TargetLog,
   type TargetRow,
   type TargetVersion,
-  type TemplateGrain,
   type VersionKind,
 } from './targets';
 
@@ -81,6 +89,7 @@ export function Targets({
   const [levels, setLevels] = useState<string[]>([]);
   const [periods, setPeriods] = useState<string[]>([]);
   const [allLog, setAllLog] = useState(false);
+  const [tplOpen, setTplOpen] = useState(false);
   const { ask, dialog } = useAsk();
   const cols = metricCols(currencies);
   const v = version ? scoped(version, scope) : undefined;
@@ -91,50 +100,24 @@ export function Targets({
   const m = now.getMonth() + 1;
   const fys = (m - nextFrom + 12) % 12 < (fyStart - nextFrom + 12) % 12 ? [thisFy, thisFy + 1] : [thisFy];
   const [tfy, setTfy] = useState(thisFy);
-  const [grain, setGrain] = useState<TemplateGrain>(TEMPLATE_GRAINS[0]);
-  const [tlevel, setTlevel] = useState('');
   const fy = fys.includes(tfy) ? tfy : thisFy;
   const rows = (v?.rows ?? []).filter((r) => (!levels.length || levels.includes(r.level)) && (!periods.length || periods.includes(r.period)));
+  // 3 Dec: 10 a page, as every dashboard table (Download has them all)
+  const pg = usePaged(rows, [rows.length, version?.id, levels.join(), periods.join()], DASH_PER_PAGE);
   const where = version && !readOnly ? editTarget(versions, version.id, today) : null;
   const cov = useMemo(() => coverage(version, names), [version, names]);
-  const shownLog = (scope ? log.filter((l) => !l.level || (v?.rows.some((r) => r.level === l.level && r.name === l.name) ?? false) || l.what !== 'edit') : log).filter((l) => allLog || l.versionId === version?.id);
+  const shownLog = (scope ? log.filter((l) => !l.level || (v?.rows.some((r) => r.level === l.level && r.name === l.name) ?? false) || l.what !== 'edit') : log).filter((l) => l.area === 'targets' && (allLog || l.versionId === version?.id));
   const canDelete = (x: TargetVersion) => x.from >= today;
   const remove = (x: TargetVersion) => {
-    setTargets((s) => ({ versions: s.versions.filter((y) => y.id !== x.id), log: [{ id: `tl-${Date.now()}`, at: Date.now(), by: me, versionId: x.id, version: x.name, what: 'delete', text: `${me} deleted ${x.name} (${x.kind}, from ${dayText(x.from)}) before it was used.` }, ...s.log] }));
+    setTargets((s) => ({ versions: s.versions.filter((y) => y.id !== x.id), log: [deleteLog(x, me, Date.now()), ...s.log] }));
     say(`${x.name} deleted.`);
   };
   const cell = (r: TargetRow, k: string) => (r.values[k] !== undefined ? r.values[k].toLocaleString('en-GB') : <span className="tgm__none">No target</span>);
   return (
     <div className="ins">
-      <PageHead title="Targets" lead="What the business aims for, for the company and by sales region, BDM, RP, destination, university or IP, per month or quarter. Every dashboard compares with the version picked here: the latest active one unless you pick another.">
-        {!readOnly && fys.length > 1 && (
-          <SelectInput id="tg-fy" aria-label="Template year" value={String(fy)} onChange={(e) => setTfy(+e.target.value)}>
-            {fys.map((y) => (
-              <option key={y} value={y}>
-                {`FY${String(y).slice(2)}`}
-              </option>
-            ))}
-          </SelectInput>
-        )}
+      <PageHead title="Targets" lead="What the business aims for, for the company and by sales region, BDM, RP, destination, university or IP, per month or quarter. Leadership compares with the version picked here: the latest active one unless you pick another.">
         {!readOnly && (
           <>
-            <SelectInput id="tg-grain" aria-label="Template rows per" value={grain} onChange={(e) => setGrain(e.target.value as TemplateGrain)}>
-              {TEMPLATE_GRAINS.map((g) => (
-                <option key={g} value={g}>
-                  {`Per ${g.toLowerCase()}`}
-                </option>
-              ))}
-            </SelectInput>
-            <SelectInput id="tg-level" aria-label="Template level" value={tlevel} placeholder="Every level" allowEmpty onChange={(e) => setTlevel(e.target.value)}>
-              {TARGET_LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </SelectInput>
-            <Button variant="secondary" iconLeft={<Icon name="download" size={18} />} onClick={() => downloadCsv(`targets-template-fy${String(fy).slice(2)}${tlevel ? `-${tlevel.toLowerCase().replace(/\W+/g, '-')}` : ''}-${grain.toLowerCase()}.csv`, templateRows(names, fy, fyStart, grain, tlevel ? [tlevel as TargetLevel] : TARGET_LEVELS, currencies))}>
-              Download template
-            </Button>
             <Button iconLeft={<Icon name="upload" size={18} />} onClick={() => setUp(true)}>
               Upload targets
             </Button>
@@ -146,22 +129,83 @@ export function Targets({
         <h2 className="ins-card__t">How targets get in, and where they show</h2>
         <ol className="ins-steps">
           <li>
-            <strong>Download template</strong>: every name the portal knows at each level ({TARGET_LEVELS.join(', ')}), one row per quarter (or per month) of FY{String(fy).slice(2)}. Fill only what the business sets; empty rows are skipped. Revenue has a column per currency ({currencies.join(', ')}), never converted.
+            <strong>Download a template</strong> below: one per level ({TARGET_LEVELS.join(', ')}) and period type (quarterly or monthly), every name the portal knows at the level already in it, for FY{String(fy).slice(2)}. Fill only what the business sets; empty rows are skipped. Revenue has a column per currency ({currencies.join(', ')}), never converted, at the levels revenue is counted for. A file with a quarter row and month rows for the same name and target uses the quarter row; the upload lists the month lines ignored.
           </li>
           <li>
-            <strong>Upload targets</strong> as a dated version (AOP, a revision, a projection), or <strong>change a value on screen</strong>. A version that has started stays as it was: a change makes a new version from today. Every change is in the log below.
+            <strong>Upload targets</strong> as a dated version (AOP or a revision; tick <strong>Projection</strong> for a country manager’s projection, which is never the default), or <strong>change a value on screen</strong>. A version that has started stays as it was: a change makes a new version from today. Every change is in the log below.
           </li>
           <li>
-            Targets count <strong>unique students</strong> (a deferral once), applications by <strong>intake</strong>, revenue by <strong>invoice month</strong>, over the dashboard's intake filter, else this financial year. The bar's marker is the share of the period gone.
+            Targets count <strong>unique students</strong> (a deferral once), applications by <strong>intake</strong>, revenue by <strong>invoice month</strong>, over the dashboard's intake filter, else this financial year, shown as actual / target · share reached.
             <ul>
-              <li>Company: Overview, Leadership</li>
-              <li>Sales region, BDM and RP: Sales (RP targets are GSP's: no RP screen shows them), Leadership</li>
-              <li>Destination and University: Admissions › University tracker, Leadership</li>
-              <li>IP: Leadership › Targets by level (revenue and bonus tiers)</li>
+              <li>Only <strong>Leadership</strong> compares with targets (Jovial, 3 Dec): Targets by level (every level), the pack's destination and BDM targets, the Country report's region targets. No other dashboard shows them, and no RP screen.</li>
             </ul>
           </li>
         </ol>
       </section>
+      {!readOnly && (
+        <section className="ins-card ins-card--flush" aria-labelledby="tg-tpl-t">
+          <div className="ins-card__head">
+            <div>
+              <h2 id="tg-tpl-t" className="ins-card__t">
+                Templates
+              </h2>
+              <p className="ins-card__sub">One per level and period type, with the level’s names and columns, for FY{String(fy).slice(2)}{fys.length > 1 ? ' (next year’s is offered from the Dashboard settings’ month)' : ''}</p>
+            </div>
+            <span className="ins-acts">
+              {fys.length > 1 && (
+                <SelectInput id="tg-fy" aria-label="Template year" value={String(fy)} onChange={(e) => setTfy(+e.target.value)}>
+                  {fys.map((y) => (
+                    <option key={y} value={y}>
+                      {`FY${String(y).slice(2)}`}
+                    </option>
+                  ))}
+                </SelectInput>
+              )}
+              <Button variant="secondary" size="sm" aria-expanded={tplOpen} onClick={() => setTplOpen(!tplOpen)}>
+                {tplOpen ? 'Hide templates' : 'Show templates'}
+              </Button>
+            </span>
+          </div>
+          {tplOpen && (
+            <div className="ins-scroll">
+              <table className="itab ins-tab tg-tpl">
+                <thead>
+                  <tr>
+                    <th scope="col">Level</th>
+                    <th scope="col" className="n">Names</th>
+                    <th scope="col">Columns</th>
+                    {TEMPLATE_GRAINS.map((g) => (
+                      <th key={g} scope="col">
+                        {grainText(g)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...TARGET_LEVELS.map((l) => [l] as TargetLevel[]), [...TARGET_LEVELS]].map((ls) => {
+                    const one = ls.length === 1 ? ls[0] : null;
+                    const tcols = templateCols(ls, currencies);
+                    return (
+                      <tr key={one ?? 'all'}>
+                        <td>{one ?? 'Every level'}</td>
+                        <td className="n">{ls.reduce((n, l) => n + names[l].length, 0).toLocaleString('en-GB')}</td>
+                        <td className="tg-tpl__cols">{!tcols.some((c) => isRevenue(c.key)) ? 'Stages only: no revenue at this level' : one ? `Stages and revenue (${currencies.join(', ')})` : `Stages and revenue (${currencies.join(', ')}; revenue only at ${REVENUE_LEVELS.join(', ')})`}</td>
+                        {TEMPLATE_GRAINS.map((g) => (
+                          <td key={g}>
+                            <button type="button" className="tg-edit" aria-label={`Download the ${grainText(g).toLowerCase()} template for ${one ?? 'every level'}`} onClick={() => downloadCsv(templateFile(fy, one, g), templateRows(names, fy, fyStart, g, ls, currencies))}>
+                              Download
+                            </button>
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       <div className="ins-tgbar">{picker}</div>
       {version && v ? (
         <>
@@ -202,7 +246,7 @@ export function Targets({
               <div>
                 <h2 className="ins-card__t">{version.name}</h2>
                 <p className="ins-card__sub">
-                  {version.kind}, in use from {dayText(version.from)}
+                  {kindText(version)}, in use from {dayText(version.from)}
                   {version.from > today ? ' (not started)' : ''} · by {version.by} on {dayText(version.at)}
                   {version.base ? ` · made from ${versions.find((x) => x.id === version.base)?.name ?? 'an earlier version'}` : ''}
                   {scope ? ' · your own targets and your region’s' : ''}
@@ -218,6 +262,13 @@ export function Targets({
                   <Button size="sm" onClick={() => setEdit({})}>
                     Add a target
                   </Button>
+                )}
+                {!readOnly && !scope && (
+                  <span className="tg-proj">
+                    <Checkbox id="tg-proj" checked={!!version.projection} onChange={(on) => (setTargets((st) => markProjection(st, version.id, on, me, Date.now())), say(on ? `${version.name} is marked as a projection.` : `${version.name} is no longer a projection.`))}>
+                      {PROJECTION}
+                    </Checkbox>
+                  </span>
                 )}
                 {!readOnly && canDelete(version) && (
                   <Button variant="secondary" size="sm" onClick={() => ask(`Delete ${version.name}?`, 'Delete version', <p>It hasn’t been used yet. Its {version.rows.length} targets go; the deletion is logged.</p>, () => remove(version))}>
@@ -251,7 +302,7 @@ export function Targets({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {pg.rows.map((r) => (
                     <tr key={`${r.level}|${r.name}|${r.period}`}>
                       <td>{r.name}</td>
                       <td>{r.level}</td>
@@ -273,6 +324,9 @@ export function Targets({
                 </tbody>
               </table>
             </div>
+            <div className="ins-pager">
+              <Pager pg={pg} what="targets" />
+            </div>
             {!rows.length && <p className="ins-empty">{scope ? 'No targets of yours or your region’s in this version.' : 'No targets in this version for these filters.'}</p>}
           </section>
         </>
@@ -291,18 +345,7 @@ export function Targets({
             {allLog ? 'This version only' : 'Every version'}
           </Button>
         </div>
-        {shownLog.length ? (
-          <ol className="tg-log">
-            {shownLog.slice(0, 40).map((l) => (
-              <li key={l.id}>
-                <span>{l.text}</span>
-                <time dateTime={new Date(l.at).toISOString()}>{new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="ins-note">No changes yet.</p>
-        )}
+        <ChangeLog lines={shownLog} />
       </section>
       {dialog}
       <EditSheet
@@ -337,8 +380,8 @@ export function Targets({
         onSave={(p) => {
           const id = p.into || `tv-${Date.now()}`;
           const was = versions.find((x) => x.id === p.into);
-          const nv: TargetVersion = { id, name: p.name, kind: p.kind, from: p.from, by: me, at: today, rows: p.rows };
-          setTargets((s) => ({ versions: [...s.versions.filter((x) => x.id !== p.into), nv], log: [uploadLog(nv, me, Date.now(), !!was), ...s.log] }));
+          const nv: TargetVersion = { id, name: p.name, kind: p.kind, ...(p.projection ? { projection: true } : {}), from: p.from, by: me, at: today, rows: p.rows };
+          setTargets((s) => ({ versions: [...s.versions.filter((x) => x.id !== p.into), nv], log: [uploadLog(nv, me, Date.now(), !!was, p.ignored), ...s.log] }));
           setUp(false);
           say(`${p.rows.length} targets saved in ${p.name}.`);
         }}
@@ -366,6 +409,9 @@ function EditSheet({ open, row, version, versions, names, currencies, periods, o
   const cols = metricCols(currencies).filter((c) => !isRevenue(c.key) || REVENUE_LEVELS.includes(level));
   const per = readPeriod(period);
   const taken = !row && per && version?.rows.some((r) => r.level === level && r.name === name && r.period === per.label);
+  // 3 Dec: a month inside a quarter that has its own target: the quarter's is used
+  const pr = row ? readPeriod(row.period) : per;
+  const quarter = pr && pr.months.length === 1 ? version?.rows.find((r) => r.level === (row?.level ?? level) && r.name === (row?.name ?? name) && r.months.length > 1 && r.months.includes(pr.months[0])) : undefined;
   const e = {
     name: !name ? 'Pick who the target is for.' : null,
     period: !per ? 'Pick a quarter or a month.' : taken ? 'This one has targets already: use Change on its row.' : null,
@@ -438,14 +484,20 @@ function EditSheet({ open, row, version, versions, names, currencies, periods, o
             {e.vals}
           </p>
         )}
-        {!REVENUE_LEVELS.includes(level) && <p className="iform__wide cmuted">Revenue isn’t counted per {level}: the commission lines don’t carry it.</p>}
+        {quarter && (
+          <p className="iform__wide cmuted" role="note">
+            {quarter.period} has a quarter target for {Object.keys(quarter.values).map(metricName).join(', ')}: the dashboards use the quarter’s for {Object.keys(quarter.values).length === 1 ? 'it' : 'those'}, not this month’s.
+          </p>
+        )}
+        {!REVENUE_LEVELS.includes(row?.level ?? level) && <p className="iform__wide cmuted">Revenue isn’t counted per {level}: the commission lines don’t carry it.</p>}
       </div>
     </Sheet>
   );
 }
 
-function UploadSheet({ open, names, currencies, versions, today, onClose, onSave }: { open: boolean; names: Record<TargetLevel, string[]>; currencies: string[]; versions: TargetVersion[]; today: string; onClose: () => void; onSave: (p: { name: string; into: string; kind: VersionKind; from: string; rows: TargetRow[] }) => void }) {
+function UploadSheet({ open, names, currencies, versions, today, onClose, onSave }: { open: boolean; names: Record<TargetLevel, string[]>; currencies: string[]; versions: TargetVersion[]; today: string; onClose: () => void; onSave: (p: { name: string; into: string; kind: VersionKind; projection: boolean; from: string; rows: TargetRow[]; ignored: number }) => void }) {
   const [into, setInto] = useState('');
+  const [proj, setProj] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<VersionKind>(VERSION_KINDS[1]);
   const [from, setFrom] = useState(today);
@@ -456,6 +508,7 @@ function UploadSheet({ open, names, currencies, versions, today, onClose, onSave
     setInto('');
     setName('');
     setKind(VERSION_KINDS[1]);
+    setProj(false);
     setFrom(today);
     setRead([]);
     setErr(null);
@@ -466,6 +519,7 @@ function UploadSheet({ open, names, currencies, versions, today, onClose, onSave
   const was = versions.find((x) => x.id === into);
   const good = useMemo(() => read.flatMap((r) => (r.row ? [r.row] : [])), [read]);
   const bad = read.filter((r) => r.error);
+  const warned = read.filter((r) => r.warning);
   const v = name.trim();
   const e = {
     name: !into && !v ? 'Name the version, like “AOP FY28”.' : !into && versions.some((x) => x.name.toLowerCase() === v.toLowerCase()) ? 'There’s a version with this name: pick it under “Replace a version”, or name this one differently.' : null,
@@ -475,7 +529,7 @@ function UploadSheet({ open, names, currencies, versions, today, onClose, onSave
   const save = () => {
     setTried(true);
     if (e.name || e.file || e.from) return;
-    onSave({ name: was ? was.name : v, into, kind: was ? was.kind : kind, from: was ? was.from : from, rows: good });
+    onSave({ name: was ? was.name : v, into, kind: was ? was.kind : kind, projection: was ? !!was.projection : proj, from: was ? was.from : from, rows: good, ignored: warned.length });
   };
   return (
     <Sheet
@@ -512,7 +566,7 @@ function UploadSheet({ open, names, currencies, versions, today, onClose, onSave
             <Field id="tu-name" label="Version name" required error={tried ? e.name : null}>
               <TextInput id="tu-name" value={name} maxLength={40} onChange={(ev) => setName(ev.target.value)} />
             </Field>
-            <Field id="tu-kind" label="Kind" required hint="The dashboards default to the latest AOP or revision that has started; a projection is compared with when picked.">
+            <Field id="tu-kind" label="Kind" required hint="The dashboards default to the latest AOP or revision that has started.">
               <SelectInput id="tu-kind" value={kind} onChange={(ev) => setKind(ev.target.value as VersionKind)}>
                 {VERSION_KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -521,6 +575,11 @@ function UploadSheet({ open, names, currencies, versions, today, onClose, onSave
                 ))}
               </SelectInput>
             </Field>
+            <div className="iform__wide">
+              <Checkbox id="tu-proj" checked={proj} onChange={setProj} hint="A country manager’s projection: never the default; a dashboard compares with it only when it’s picked, and the picker marks it.">
+                {PROJECTION}
+              </Checkbox>
+            </div>
             <Field id="tu-from" label="In use from" required error={tried ? e.from : null}>
               <input id="tu-from" className="control" type="date" min={today} value={from} onChange={(ev) => setFrom(ev.target.value)} />
             </Field>
@@ -542,8 +601,31 @@ function UploadSheet({ open, names, currencies, versions, today, onClose, onSave
         </Field>
         {read.length > 0 && (
           <p className="iform__wide cmuted" role="status">
-            {good.length} {good.length === 1 ? 'line' : 'lines'} ready{bad.length ? `, ${bad.length} left out` : ''}.
+            {good.length} {good.length === 1 ? 'line' : 'lines'} ready{bad.length ? `, ${bad.length} left out` : ''}{warned.length ? `, ${warned.length} month ${warned.length === 1 ? 'line' : 'lines'} ignored for a quarter row` : ''}.
           </p>
+        )}
+        {warned.length > 0 && (
+          <div className="iform__wide tg-warn" role="alert">
+            <p>
+              <strong>Month and quarter rows for the same target:</strong> the quarter row is used. Ignored:
+            </p>
+            <table className="itab ins-tab">
+              <thead>
+                <tr>
+                  <th scope="col">Line</th>
+                  <th scope="col">What’s ignored</th>
+                </tr>
+              </thead>
+              <tbody>
+                {warned.map((r) => (
+                  <tr key={r.line}>
+                    <td>{r.line}</td>
+                    <td>{r.warning}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {bad.length > 0 && (
           <table className="iform__wide itab ins-tab">

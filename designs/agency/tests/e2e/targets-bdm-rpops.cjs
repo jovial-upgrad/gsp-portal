@@ -23,8 +23,10 @@ const open = async (b, role) => {
     await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300);
     await p.locator('.pfly__item', { hasText: /^\s*Targets\s*$/ }).first().click(); await wait(1000);
     const t = await p.locator('main').innerText();
-    ok(/How targets get in, and where they show/.test(t) && /Company: Overview, Leadership/.test(t), 'Targets explains how they get in and where they show');
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.getByRole('button', { name: 'Download template' }).click()]);
+    ok(/How targets get in, and where they show/.test(t) && /Only Leadership compares with targets/.test(t), 'Targets explains how they get in and where they show');
+    // 3 Dec (dash-audit): a template per level and period type; Every level, quarterly, is the old one
+    await p.getByRole('button', { name: 'Show templates' }).click(); await wait(400);
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.getByRole('button', { name: 'Download the quarterly template for Every level' }).click()]);
     ok(!!dl, 'Download template downloads a file');
     if (dl) {
       const cells = (l) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map((x) => x.replace(/,$/, '').replace(/^"|"$/g, ''));
@@ -39,7 +41,7 @@ const open = async (b, role) => {
     }
     await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300);
     await p.locator('.pfly__item', { hasText: /^\s*Overview\s*$/ }).first().click(); await wait(1200);
-    ok(/Against the company’s targets/.test(await p.locator('main').innerText()) && (await p.locator('main .tgm .tgm__pace').count()) > 0, 'Overview shows the Company targets with pace');
+    ok(!/Against the company’s targets/.test(await p.locator('main').innerText()) && !(await p.locator('main .tgm').count()), 'Overview shows no targets (3 Dec: Leadership only)');
     // Queues: Sales region and Type required; Sales regions: the two queues optional, offered by type (18 Nov)
     await p.locator('.pnav__group', { hasText: 'Work' }).first().click(); await wait(300);
     await p.locator('.pfly__item').filter({ hasText: /Queues/ }).first().click(); await wait(1000);

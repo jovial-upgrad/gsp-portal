@@ -35,6 +35,14 @@
 .ins-filters__dates { display: flex; align-items: center; gap: 6px; font-size: var(--t-caption); color: var(--text-3); }
 .ins-filters__dates input { height: 36px; padding: 0 8px; border: 1px solid var(--line-input); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-label); }
 .ins-filters__clear { margin-left: auto; }
+/* 3 Dec: Count by and Data as of, then the line saying how the page counts and when its data is from */
+.ins-filters__when { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.ins-filters__field { display: flex; align-items: center; gap: 6px; font-size: var(--t-caption); color: var(--text-3); }
+.ins-filters__field input { height: 36px; padding: 0 8px; border: 1px solid var(--line-input); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-label); }
+.ins-filters__field .control { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; font-size: var(--t-label); border-radius: 10px; }
+.ins-filters__field .control * { font-size: var(--t-label); }
+.ins-filters__asof { flex: 1 1 100%; margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: baseline; font-size: var(--t-caption); color: var(--text-3); }
+.ins-filters__asof strong { color: var(--text-2); font-weight: 600; }
 .ins-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
 .ins-seg button { padding: 6px 12px; border: 0; background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--t-label); cursor: pointer; }
 .ins-seg button + button { border-left: 1px solid var(--line); }
@@ -60,8 +68,18 @@
 .ins-num:hover { text-decoration-color: currentColor; }
 .ins-num:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ins-num--zero { color: var(--text-3); cursor: default; }
-.ins-tab td.n, .ins-tab th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.ins-tab td.n, .ins-tab th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 72px; }
 .ins-tab td:first-child { min-width: 160px; }
+/* 3 Dec: the first column stays put when a table scrolls sideways */
+.ins-tab th:first-child, .ins-tab td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: inset -1px 0 0 var(--line); }
+.ins-tab thead th:first-child { background: var(--surface-2); }
+.ins-nil { display: inline-block; min-width: 1ch; }
+/* a main number with its share (or detail) smaller and muted beneath it */
+.ins-split { display: inline-grid; justify-items: end; line-height: 1.25; }
+.ins-split__m { font-variant-numeric: tabular-nums; }
+.ins-split__s { font-size: var(--t-caption); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ins-pager { padding: 0 var(--sp-16); }
+.ins-pager:empty { display: none; }
 
 /* funnel */
 .ins-funnel { display: grid; gap: var(--sp-8); }
@@ -145,6 +163,9 @@
   .ins-filters { position: static; }
   .ins-filters__dates { flex-wrap: wrap; }
   .ins-filters__dates input { min-width: 0; flex: 1 1 120px; }
+  .ins-filters__when, .ins-filters__field { flex: 1 1 100%; }
+  .ins-filters__field { display: grid; grid-template-columns: 84px minmax(0, 1fr); }
+  .ins-filters__field input, .ins-filters__field .control { width: 100%; min-width: 0; }
   .ins-funnel__row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 56px 48px; gap: var(--sp-8); }
   .ins-funnel__row > :nth-child(5) { display: none; }
 }
@@ -155,25 +176,19 @@
 .tgm { display: grid; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
 .tgm__k { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); }
 .tgm__v { font-size: var(--t-body); color: var(--text); }
+.tgm__v > span { white-space: nowrap; }
+.tgm--compact .tgm__v { white-space: nowrap; }
+.tgm__p { color: var(--text-2); }
 .tgm__a { font-weight: var(--fw-semi); }
 .tgm__t { color: var(--text-2); }
-.tgm__bar { position: relative; display: block; height: 6px; margin: 4px 0; border-radius: 3px; background: var(--viz-seq-1); }
-.tgm__fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--viz-1); min-width: 2px; }
-.tgm[data-state="met"] .tgm__bar { background: var(--ok-bg); }
-.tgm[data-state="met"] .tgm__fill { background: var(--ok-dot); }
-.tgm[data-state="behind"] .tgm__bar { background: var(--bad-bg); }
-.tgm[data-state="behind"] .tgm__fill { background: var(--bad-dot); }
-.tgm__pace { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
 .tgm__sub { font-size: var(--t-caption); color: var(--text-3); }
 .tgm__st { color: var(--text-2); font-weight: var(--fw-medium); }
 .tgm[data-state="behind"] .tgm__st { color: var(--bad); }
 .tgm[data-state="met"] .tgm__st { color: var(--ok); }
 .tgm__ver { font-size: var(--t-caption); color: var(--text-3); }
 .tgm__none { font-size: var(--t-caption); color: var(--text-3); }
-.tgm--compact { min-width: 112px; max-width: 220px; gap: 2px; text-align: left; }
+.tgm--compact { gap: 2px; text-align: right; }
 .tgm--compact .tgm__v { font-size: var(--t-label); }
-.tgm--compact .tgm__bar { height: 4px; margin: 3px 0; }
-.tgm--compact .tgm__pace { top: -3px; bottom: -3px; }
 .tgm-list { display: grid; gap: var(--sp-12); }
 .tgm-list .tgm--compact + .tgm--compact { margin-top: -4px; }
 /* a list of meters: one per metric, aligned */
@@ -200,6 +215,10 @@
 .tg-log li { display: grid; gap: 2px; padding: var(--sp-8) 0; border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--text); }
 .tg-log li:first-child { border-top: 0; }
 .tg-log time { font-size: var(--t-caption); color: var(--text-3); }
+.tg-tpl__cols { color: var(--text-3); font-size: var(--t-label); }
+.tg-proj { display: inline-flex; align-items: center; }
+.tg-warn { display: grid; gap: var(--sp-8); padding: var(--sp-12); border-radius: 12px; background: var(--neutral-bg); border: 1px solid var(--line); font-size: var(--t-label); }
+.tg-warn p { margin: 0; }
 .tg-edit { padding: 0; border: 0; background: none; font: inherit; color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 760px) {
   .tg-cov__row { grid-template-columns: minmax(0, 1fr) 90px; }

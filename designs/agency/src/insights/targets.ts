@@ -9,7 +9,7 @@
  * and every target from the version's rows.
  */
 import { DESTINATIONS, UNIVERSITIES } from '../data/courses';
-import { primaryOf } from '../data/applications';
+import { CONFIRM_DOC, primaryOf } from '../data/applications';
 import type { Queue, Region, User } from '../admin/data/config';
 import { peopleOf, queueTree } from '../admin/data/config';
 import type { Reporting, RepApp } from './data';
@@ -29,7 +29,7 @@ export const TARGET_METRICS: { col: string; key: string; was?: string }[] = [
   { col: 'Submitted', key: 'submitted' },
   { col: 'Offers', key: 'offer' },
   { col: 'Deposits', key: 'deposit' },
-  { col: 'Confirmation letter', key: 'enroldoc', was: 'CoE/CAS' },
+  { col: CONFIRM_DOC, key: 'enroldoc', was: 'CoE/CAS' },
   { col: 'Enrolments', key: 'enrolled' },
 ];
 /** Revenue is per currency, never converted, until exchange rates for targets are decided (Jovial, 3 Dec). */
@@ -48,11 +48,16 @@ export const metricName = (key: string) => (isRevenue(key) ? `Revenue (${currenc
  * destination and IP), not the application BDM, and they name the portal's own RPs, not the reporting set's.
  */
 export const REVENUE_LEVELS: readonly TargetLevel[] = ['Company', 'Sales region', 'Destination', 'University', 'IP'];
-/** What a version is (Jovial, 3 Dec): the plan (AOP), a revision of it, or a country manager's projection. */
-export const VERSION_KINDS = ['AOP', 'Revision', 'Projection'] as const;
+/** What a version is (Jovial, 3 Dec): the plan (AOP) or a revision of it. */
+export const VERSION_KINDS = ['AOP', 'Revision'] as const;
 export type VersionKind = (typeof VERSION_KINDS)[number];
-/** The kinds the dashboards default to: a projection is compared with only when picked. */
-export const PLAN_KINDS: readonly VersionKind[] = ['AOP', 'Revision'];
+/**
+ * Jovial, 3 Dec (answers): a version can be ticked **Projection** (a country manager's projection), on upload or later
+ * on the version. A projection is never the default: the dashboards compare with it only when it's picked, and the
+ * version picker marks it.
+ */
+export const PROJECTION = 'Projection';
+export const kindText = (v: Pick<TargetVersion, 'kind' | 'projection'>) => (v.projection ? `${v.kind}, ${PROJECTION.toLowerCase()}` : v.kind);
 /** The financial year's quarters (April to March), as the business names them. */
 export const QUARTERS: [string, number[]][] = [
   ['AMJ', [4, 5, 6]],
@@ -66,14 +71,34 @@ export type TargetRow = { level: TargetLevel; name: string; period: string; mont
  * A version: dated from the day it takes effect (`from`), never rewritten once it has started (3 Dec: an edit then
  * makes a new version from today; edits on the day it starts replace). `base`: the version it was made from.
  */
-export type TargetVersion = { id: string; name: string; kind: VersionKind; from: string; by: string; at: string; base?: string; rows: TargetRow[] };
-/** One line of the Targets log: who, when, what changed (old → new) and in which version. */
-export type TargetLog = { id: string; at: number; by: string; versionId: string; version: string; what: 'upload' | 'edit' | 'version' | 'delete'; level?: TargetLevel; name?: string; period?: string; metric?: string; old?: number | null; new?: number | null; text: string };
+export type TargetVersion = { id: string; name: string; kind: VersionKind; projection?: boolean; from: string; by: string; at: string; base?: string; rows: TargetRow[] };
+/**
+ * One line of the dashboards' log (3 Dec: one log for Targets and Dashboard settings): who, when, what changed (old →
+ * new). Targets' lines name the version; Settings' the setting.
+ */
+export type DashLog = {
+  id: string;
+  at: number;
+  by: string;
+  area: 'targets' | 'settings';
+  what: 'upload' | 'edit' | 'version' | 'delete' | 'mark' | 'setting';
+  versionId?: string;
+  version?: string;
+  level?: TargetLevel;
+  name?: string;
+  period?: string;
+  /** The target's column, or the setting's name. */
+  metric?: string;
+  old?: number | string | null;
+  new?: number | string | null;
+  text: string;
+};
+export type TargetLog = DashLog;
 
 /** The versions in effect order, latest first. */
 export const byFrom = (vs: TargetVersion[]) => [...vs].sort((a, b) => b.from.localeCompare(a.from) || b.at.localeCompare(a.at));
 /** The latest active version: the plan version (AOP or revision) with the latest start on or before today. */
-export const latestActive = (vs: TargetVersion[], today: string) => byFrom(vs).find((v) => PLAN_KINDS.includes(v.kind) && v.from <= today);
+export const latestActive = (vs: TargetVersion[], today: string) => byFrom(vs).find((v) => !v.projection && v.from <= today);
 /** The version a dashboard compares with: the one picked, else the latest active. */
 export const pickedVersion = (vs: TargetVersion[], pick: string | null, today: string) => (pick ? vs.find((v) => v.id === pick) : undefined) ?? latestActive(vs, today);
 export const dayText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -129,7 +154,8 @@ const matchName = (level: TargetLevel, names: string[], raw: string) => {
 };
 const levelWord = (l: TargetLevel) => (l === 'BDM' || l === 'RP' || l === 'IP' ? l : l.toLowerCase());
 
-export type ReadRow = { line: number; row?: TargetRow; error?: string };
+/** A line of a file: its row, why it's left out, or (`warning`) why part or all of it is ignored. */
+export type ReadRow = { line: number; row?: TargetRow; error?: string; warning?: string };
 /**
  * Reads a targets CSV: columns Level, Name, Period, then one per metric (Applications … Enrolments, Revenue (AUD) and a
  * Revenue column per currency); found by their headings, in any order; a metric left out or empty has no target. Each
@@ -148,7 +174,7 @@ export function readTargets(text: string, names: Record<TargetLevel, string[]>, 
   const unknown = head.find((h) => /^revenue\b/.test(h) && !all.some((m) => m.col.toLowerCase() === h));
   if (unknown) return { rows: [], error: `“${unknown}” isn’t a currency the portal knows: use ${revenueCols(currencies).map((m) => m.col).join(', ')}.` };
   const seen = new Set<string>();
-  return {
+  const out = {
     rows: lines.slice(1).map((l, i) => {
       const c = split(l);
       const line = i + 2;
@@ -173,23 +199,64 @@ export function readTargets(text: string, names: Record<TargetLevel, string[]>, 
       return { line, row: { level, name, period: p.label, months: p.months, values } };
     }),
   };
+  return quarterWins(out);
+}
+/**
+ * Jovial, 3 Dec: a file with a quarter row and month rows for the same name and target: the quarter row is used, the
+ * months' values for it are left out, and the upload says which lines (a month row with nothing left is left out whole).
+ */
+function quarterWins(out: { rows: ReadRow[]; error?: string }) {
+  const quarters = out.rows.filter((r) => r.row && r.row.months.length > 1);
+  return {
+    ...out,
+    rows: out.rows.map((r): ReadRow => {
+      if (!r.row || r.row.months.length !== 1) return r;
+      const row = r.row;
+      const q = quarters.find((x) => x.row!.level === row.level && x.row!.name === row.name && x.row!.months.includes(row.months[0]));
+      if (!q) return r;
+      const over = Object.keys(row.values).filter((k) => q.row!.values[k] !== undefined);
+      if (!over.length) return r;
+      const values = Object.fromEntries(Object.entries(row.values).filter(([k]) => !over.includes(k)));
+      const why = `${row.name}, ${row.period}: ${q.row!.period} (line ${q.line}) has a quarter target for ${over.map(metricName).join(', ')}, so it’s used and this month’s ${over.length === 1 ? 'value is' : 'values are'} ignored.`;
+      return Object.keys(values).length ? { line: r.line, row: { ...row, values }, warning: why } : { line: r.line, warning: why };
+    }),
+  };
+}
+/**
+ * The rows a target uses (3 Dec): for one name and target, a quarter row inside the months wins over the month rows of
+ * that quarter (never both added).
+ */
+export function quarterFirst(rows: TargetRow[], key: string) {
+  const qs = rows.filter((r) => r.months.length > 1 && r.values[key] !== undefined);
+  return rows.filter((r) => r.months.length > 1 || !qs.some((q) => q.level === r.level && q.name === r.name && q.months.includes(r.months[0])));
 }
 
 const HEAD = (currencies: string[]) => ['Level', 'Name', 'Period', ...metricCols(currencies).map((m) => m.col)];
+/**
+ * The columns a template has for some levels: revenue per currency when any of them can have revenue (in the every-level
+ * template, a BDM's or RP's revenue cells stay empty: upload refuses revenue there).
+ */
+export const templateCols = (levels: readonly TargetLevel[], currencies: string[]) => (levels.some((l) => REVENUE_LEVELS.includes(l)) ? metricCols(currencies) : [...TARGET_METRICS]);
 /** How the template's rows are cut (Jovial, 19 Nov: monthly targets too, e.g. for BDMs). */
 export const TEMPLATE_GRAINS = ['Quarter', 'Month'] as const;
 export type TemplateGrain = (typeof TEMPLATE_GRAINS)[number];
+export const grainText = (g: TemplateGrain) => (g === 'Month' ? 'Monthly' : 'Quarterly');
+/** A template's file name: the year, the level (or every level) and the period type. */
+export const templateFile = (fy: number, level: TargetLevel | null, grain: TemplateGrain) => `targets-template-fy${String(fy).slice(2)}-${level ? level.toLowerCase().replace(/\W+/g, '-') : 'every-level'}-${grainText(grain).toLowerCase()}.csv`;
 /** The periods of a financial year, by quarter or by month, as the file writes them. */
 export const fyPeriods = (fy: number, fyStart: number, grain: TemplateGrain) =>
   grain === 'Month' ? fyMonths(fy, fyStart) : QUARTERS.map(([q, mm]) => `${q} ${String(mm[0] >= fyStart ? fy - 1 : fy).slice(2)}`);
 /**
- * The file Admin downloads to fill in (Jovial, 18 Nov): every level and every name the portal knows, one row per quarter
- * (or month) of the financial year, the target columns empty. Rows left empty are skipped on upload.
+ * The file Admin downloads to fill in (Jovial, 18 Nov; 3 Dec: one per level and period type): every name the portal
+ * knows at the level, one row per quarter (or month) of the financial year, the target columns empty; revenue per
+ * currency only where the level can have revenue. Rows left empty are skipped on upload.
  */
 export function templateRows(names?: Record<TargetLevel, string[]>, fy?: number, fyStart = 4, grain: TemplateGrain = 'Quarter', levels: readonly TargetLevel[] = TARGET_LEVELS, currencies: string[] = ['AUD']) {
-  if (!names || !fy) return [HEAD(currencies)];
+  const cols = templateCols(levels, currencies);
+  const head = ['Level', 'Name', 'Period', ...cols.map((m) => m.col)];
+  if (!names || !fy) return [head];
   const periods = fyPeriods(fy, fyStart, grain);
-  return [HEAD(currencies), ...levels.flatMap((lv) => names[lv].map((n) => [lv, n] as const)).flatMap(([lv, n]) => periods.map((p) => [lv, n, p, ...metricCols(currencies).map(() => '')]))];
+  return [head, ...levels.flatMap((lv) => names[lv].map((n) => [lv, n] as const)).flatMap(([lv, n]) => periods.map((p) => [lv, n, p, ...cols.map(() => '')]))];
 }
 /** A version as a CSV, to download or send round. */
 export const versionRows = (v: TargetVersion, currencies: string[] = ['AUD']) => [
@@ -200,7 +267,7 @@ export const versionRows = (v: TargetVersion, currencies: string[] = ['AUD']) =>
 /** A version's target for someone over some months (a quarter's, summed; a month's share of a quarter isn't guessed). */
 export function targetFor(v: TargetVersion | undefined, level: TargetLevel, name: string, key: string, months?: string[]) {
   if (!v) return null;
-  const rows = v.rows.filter((r) => r.level === level && r.name === name && r.values[key] !== undefined && (!months || r.months.every((m) => months.includes(m))));
+  const rows = quarterFirst(v.rows.filter((r) => r.level === level && r.name === name && r.values[key] !== undefined && (!months || r.months.every((m) => months.includes(m)))), key);
   return rows.length ? rows.reduce((t, r) => t + r.values[key], 0) : null;
 }
 
@@ -314,7 +381,7 @@ export type TargetCtx = {
  */
 export type Figure = { actual: RepApp[]; target: number | null; hidden: boolean; pace: number; months: string[]; periods?: string[] };
 const rowsIn = (v: TargetVersion | undefined, level: TargetLevel, name: string, key: string, months: string[]) =>
-  (v?.rows ?? []).filter((r) => r.level === level && r.name === name && r.values[key] !== undefined && r.months.every((m) => months.includes(m)));
+  quarterFirst((v?.rows ?? []).filter((r) => r.level === level && r.name === name && r.values[key] !== undefined && r.months.every((m) => months.includes(m))), key);
 /** Months as words: "Oct 2026 – Mar 2027" (first to last), or one month. */
 export const rangeText = (months: string[]) => (months.length > 1 ? `${monthWords(months[0])} – ${monthWords(months[months.length - 1])}` : months.length ? monthWords(months[0]) : '');
 /** How a figure names the part of the period it counts: its rows' periods (two at most), else the months' range. */
@@ -394,7 +461,7 @@ export function editTarget(versions: TargetVersion[], versionId: string, today: 
   if (!v) return { into: null, make: false, blocked: 'No such version.' };
   if (v.from >= today) return { into: v, make: false };
   const latest = latestActive(versions, today);
-  if (PLAN_KINDS.includes(v.kind) && latest && latest.id !== v.id) {
+  if (!v.projection && latest && latest.id !== v.id) {
     const made = versions.find((x) => x.base === v.id && x.from === today);
     if (made) return { into: made, make: false };
     return { into: null, make: false, blocked: `${v.name} has been followed by ${latest.name}: change ${latest.name} instead.` };
@@ -404,7 +471,7 @@ export function editTarget(versions: TargetVersion[], versionId: string, today: 
 }
 /** The name of a version made from another by an edit: "Revised 3 Dec 2026" (a projection keeps its name, dated). */
 const madeName = (v: TargetVersion, today: string, taken: string[]) => {
-  const base = v.kind === 'Projection' ? `${v.name.replace(/, \d+ \w+ \d{4}$/, '')}, ${dayText(today)}` : `Revised ${dayText(today)}`;
+  const base = v.projection ? `${v.name.replace(/, \d+ \w+ \d{4}$/, '')}, ${dayText(today)}` : `Revised ${dayText(today)}`;
   let n = base;
   for (let i = 2; taken.includes(n); i++) n = `${base} (${i})`;
   return n;
@@ -438,28 +505,41 @@ export function saveRow(
   let into: TargetVersion;
   const log: TargetLog[] = [];
   if (where.make) {
-    into = { id: nid('tv', p.at), name: madeName(from, p.today, versions.map((x) => x.name)), kind: from.kind === 'AOP' ? 'Revision' : from.kind, from: p.today, by: p.by, at: p.today, base: from.id, rows };
+    into = { id: nid('tv', p.at), name: madeName(from, p.today, versions.map((x) => x.name)), kind: 'Revision', projection: from.projection, from: p.today, by: p.by, at: p.today, base: from.id, rows };
     versions = [...versions, into];
-    log.push({ id: nid('tl', p.at), at: p.at, by: p.by, versionId: into.id, version: into.name, what: 'version', text: `${p.by} made ${into.name} from ${from.name}, in use from ${dayText(p.today)}: ${from.name} had started on ${dayText(from.from)}, so it stays as it was.` });
+    log.push({ id: nid('tl', p.at), at: p.at, by: p.by, area: 'targets', versionId: into.id, version: into.name, what: 'version', text: `${p.by} made ${into.name} from ${from.name}, in use from ${dayText(p.today)}: ${from.name} had started on ${dayText(from.from)}, so it stays as it was.` });
   } else {
     into = { ...from, rows };
     versions = versions.map((x) => (x.id === from.id ? into : x));
   }
   changes.forEach(([k, o, n]) =>
-    log.push({ id: nid('tl', p.at), at: p.at, by: p.by, versionId: into.id, version: into.name, what: 'edit', level: p.level, name: p.name, period: per.label, metric: metricName(k), old: o, new: n, text: `${p.by} changed ${p.name} (${p.level}), ${per.label}, ${metricName(k)}: ${valText(k, o)} → ${valText(k, n)}, in ${into.name}.` }),
+    log.push({ id: nid('tl', p.at), at: p.at, by: p.by, area: 'targets', versionId: into.id, version: into.name, what: 'edit', level: p.level, name: p.name, period: per.label, metric: metricName(k), old: o, new: n, text: `${p.by} changed ${p.name} (${p.level}), ${per.label}, ${metricName(k)}: ${valText(k, o)} → ${valText(k, n)}, in ${into.name}.` }),
   );
   return { versions, log: [...log, ...state.log], into, made: where.make };
 }
 /** The log line for an upload. */
-export const uploadLog = (v: TargetVersion, by: string, at: number, replaced: boolean): TargetLog => ({
+export const uploadLog = (v: TargetVersion, by: string, at: number, replaced: boolean, ignored = 0): TargetLog => ({
   id: nid('tl', at),
   at,
   by,
+  area: 'targets',
   versionId: v.id,
   version: v.name,
   what: 'upload',
-  text: `${by} uploaded ${v.rows.length} targets ${replaced ? 'in place of' : 'as'} ${v.name} (${v.kind}, in use from ${dayText(v.from)}).`,
+  text: `${by} uploaded ${v.rows.length} targets ${replaced ? 'in place of' : 'as'} ${v.name} (${kindText(v)}, in use from ${dayText(v.from)})${ignored ? `; ${ignored} month ${ignored === 1 ? 'line' : 'lines'} ignored for a quarter row` : ''}.`,
 });
+/** The log line for a version deleted before it was used. */
+export const deleteLog = (v: TargetVersion, by: string, at: number): TargetLog => ({ id: nid('tl', at), at, by, area: 'targets', versionId: v.id, version: v.name, what: 'delete', text: `${by} deleted ${v.name} (${kindText(v)}, from ${dayText(v.from)}) before it was used.` });
+/** Ticks or unticks Projection on a version (3 Dec), logged old → new. */
+export function markProjection(state: { versions: TargetVersion[]; log: TargetLog[] }, id: string, on: boolean, by: string, at: number) {
+  const v = state.versions.find((x) => x.id === id);
+  if (!v || !!v.projection === on) return state;
+  const yes = (b: boolean) => (b ? 'yes' : 'no');
+  return {
+    versions: state.versions.map((x) => (x.id === id ? { ...x, projection: on } : x)),
+    log: [{ id: nid('tl', at), at, by, area: 'targets' as const, versionId: v.id, version: v.name, what: 'mark' as const, metric: PROJECTION, old: yes(!on), new: yes(on), text: `${by} ${on ? 'ticked' : 'unticked'} Projection on ${v.name}: ${yes(!on)} → ${yes(on)}${on ? ' (the dashboards compare with it only when it’s picked)' : ''}.` }, ...state.log],
+  };
+}
 
 /* ---------- the seeded versions (sample records, as the business might share them) ---------- */
 /**
@@ -540,7 +620,7 @@ IP,Campus Connect Global,JFM 27,,,,,,1,,,,`;
 /** Revised 30 Oct: a full copy of the plan, with India's and Harsh's OND targets lowered. */
 const REVISED = AOP.replace('Sales region,India,OND 26,200,155,120,22,18,10,10000,800,,', 'Sales region,India,OND 26,170,130,100,18,15,8,9000,800,,').replace('BDM,Harsh,OND 26,6,5,4,1,1,1,,,,', 'BDM,Harsh,OND 26,5,4,3,1,1,1,,,,');
 /** A country manager's projection (Lav's Bangladesh report): enrolments by month. */
-const PROJECTION = `Level,Name,Period,Enrolments
+const PROJECTION_CSV = `Level,Name,Period,Enrolments
 Sales region,Bangladesh,2026-12,3
 Sales region,Bangladesh,2027-01,2
 Sales region,Bangladesh,2027-02,5
@@ -548,10 +628,11 @@ Sales region,Bangladesh,2027-03,4`;
 
 export function sampleTargets(d: Reporting, company: string, ips: string[], currencies: string[]): TargetVersion[] {
   const names = namesFor(d, company, ips);
-  const ver = (id: string, name: string, kind: VersionKind, from: string, at: string, csv: string, base?: string): TargetVersion => ({
+  const ver = (id: string, name: string, kind: VersionKind, from: string, at: string, csv: string, base?: string, projection?: boolean): TargetVersion => ({
     id,
     name,
     kind,
+    ...(projection ? { projection } : {}),
     from,
     by: 'Jovial Lejo',
     at,
@@ -561,7 +642,7 @@ export function sampleTargets(d: Reporting, company: string, ips: string[], curr
   return [
     ver('tv-aop', 'AOP FY27', 'AOP', '2026-04-01', '2026-03-24', AOP),
     ver('tv-30oct', 'Revised 30 Oct', 'Revision', '2026-10-30', '2026-10-30', REVISED, 'tv-aop'),
-    ver('tv-bd-proj', 'Bangladesh projection', 'Projection', '2026-11-15', '2026-11-15', PROJECTION),
+    ver('tv-bd-proj', 'Bangladesh projection', 'Revision', '2026-11-15', '2026-11-15', PROJECTION_CSV, undefined, true),
   ];
 }
 /** The log the seeded versions start with: their uploads (from the versions' own records). */

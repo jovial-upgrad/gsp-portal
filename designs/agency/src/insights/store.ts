@@ -7,10 +7,11 @@ import { useSyncExternalStore } from 'react';
 import { commState, ctxUnis, ipName } from '../finance/commission/store';
 import { cfgState } from '../admin/data/cfg';
 import { sampleReporting, type Reporting } from './data';
-import { noFilters, sampleInsightSettings, type Filters, type InsightSettings } from './metrics';
-import { sampleTargetLog, sampleTargets, targetCurrencies, type TargetLog, type TargetVersion } from './targets';
+import { noFilters, sampleInsightSettings, settingsChanges, type Filters, type InsightSettings } from './metrics';
+import { sampleTargetLog, sampleTargets, targetCurrencies, type DashLog, type TargetVersion } from './targets';
 
-type State = { settings: InsightSettings; targets: TargetVersion[]; log: TargetLog[]; pick: string | null; filters: Record<string, Filters> };
+/** `log`: one log for Targets and Dashboard settings (3 Dec), newest first; each page shows its own lines. */
+type State = { settings: InsightSettings; targets: TargetVersion[]; log: DashLog[]; pick: string | null; filters: Record<string, Filters> };
 
 let base: Reporting | null = null;
 /** The reporting set the daily job fills (seeded once). */
@@ -35,9 +36,16 @@ const subscribe = (f: () => void) => {
 };
 const useState_ = () => useSyncExternalStore(subscribe, now, now);
 
-export const useDashSettings = (): [InsightSettings, (s: InsightSettings) => void] => [useState_().settings, (settings) => put((s) => ({ ...s, settings }))];
-/** The target versions and their log, changed together (every change is a log line). */
-export const useTargets = (): [TargetVersion[], TargetLog[], (fn: (v: { versions: TargetVersion[]; log: TargetLog[] }) => { versions: TargetVersion[]; log: TargetLog[] }) => void] => {
+let seq = 0;
+/** The Settings lines for a change: one per setting changed, old → new (3 Dec). */
+export const settingsLog = (a: InsightSettings, b: InsightSettings, by: string, at: number): DashLog[] =>
+  settingsChanges(a, b).map((c) => ({ id: `sl-${at.toString(36)}-${(++seq).toString(36)}`, at, by, area: 'settings', what: 'setting', metric: c.label, old: c.old, new: c.new, text: `${by} changed ${c.label}: ${c.old} → ${c.new}.` }));
+/** The settings, and saving them as someone: every setting changed is a log line. */
+export const useDashSettings = (): [InsightSettings, (s: InsightSettings, by: string) => void] => [useState_().settings, (settings, by) => put((s) => ({ ...s, settings, log: [...settingsLog(s.settings, settings, by, Date.now()), ...s.log] }))];
+/** The dashboards' log (Targets and Settings lines). */
+export const useDashLog = () => useState_().log;
+/** The target versions and the log, changed together (every change is a log line). */
+export const useTargets = (): [TargetVersion[], DashLog[], (fn: (v: { versions: TargetVersion[]; log: DashLog[] }) => { versions: TargetVersion[]; log: DashLog[] }) => void] => {
   const st = useState_();
   return [st.targets, st.log, (fn) => put((s) => {
     const r = fn({ versions: s.targets, log: s.log });
@@ -48,7 +56,7 @@ export const useTargets = (): [TargetVersion[], TargetLog[], (fn: (v: { versions
 /** The version every dashboard compares with (3 Dec): null follows the latest active. */
 export const useTargetPick = (): [string | null, (id: string | null) => void] => [useState_().pick, (pick) => put((s) => ({ ...s, pick }))];
 /** The filter bar every dashboard shares, as this role last left it. */
-export const useDashFilters = (who: string): [Filters, (f: Filters) => void] => [useState_().filters[who] ?? noFilters(), (f) => put((s) => ({ ...s, filters: { ...s.filters, [who]: f } }))];
+export const useDashFilters = (who: string): [Filters, (f: Filters) => void] => [{ ...noFilters(), ...useState_().filters[who] }, (f) => put((s) => ({ ...s, filters: { ...s.filters, [who]: f } }))];
 /** Back to the seeded records (tests). */
 export const resetDashboards = () => {
   state = null;
