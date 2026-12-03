@@ -3,7 +3,7 @@
 .arank svg { flex: none; }
 .arank--primary { background: var(--primary-soft); color: var(--link); }
 .arank--primary svg { fill: currentColor; }
-.arank--secondary { background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
+.arank--additional { background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
 /* on the application page, under the student's name */
 .ahead__rank { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
 .ahead__rankbtn { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: var(--t-caption); font-weight: var(--fw-medium); cursor: pointer; }

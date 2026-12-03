@@ -116,7 +116,7 @@ export function Applications({
           onOpenApp={(id) => openApp(id)}
         />
       ) : (
-        <AppList apps={apps} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} />
+        <AppList apps={apps} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} setApps={setApps} />
       )}
 
       <p className="vh" role="status" aria-live="polite">

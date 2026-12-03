@@ -481,6 +481,10 @@ export type Application = {
    * sharing picks (admin/data/mywork.ts).
    */
   officer?: string;
+  /** The university's acceptance ID for the student (Jovial, 3 Dec, from Nesil's Key details): GSP enters it; the RP sees it. */
+  acceptanceId?: string;
+  /** When GSP last opened the chat (Jovial, 3 Dec): the list's chat dot counts the RP's messages after it (`gspUnread`). */
+  gspSeen?: number;
   /** Q10 (Jovial, 2 Dec): the application this one continues after a deferral, and the one a deferred application continues as. */
   deferredFrom?: string;
   deferredTo?: string;
@@ -641,7 +645,7 @@ export function clock(a: Application) {
 
 /**
  * A student's primary application (Nesil, 6 Nov): the one GSP · Admin or GSP · Admissions marked, else their first
- * (the earliest added). A student with one application has it as primary; every other one is secondary.
+ * (the earliest added). A student with one application has it as primary; every other one is additional.
  */
 export function primaryOf(list: Pick<Application, 'id' | 'studentId' | 'created' | 'deferredTo'>[], studentId: string, chosen?: string): string | undefined {
   const mine = list.filter((a) => a.studentId === studentId);
@@ -657,8 +661,40 @@ export function primaryOf(list: Pick<Application, 'id' | 'studentId' | 'created'
   if (chosen && mine.some((a) => a.id === chosen)) return follow(chosen);
   return follow(mine.reduce<(typeof mine)[number] | undefined>((p, a) => (!p || a.created < p.created ? a : p), undefined)?.id);
 }
-export type Rank = 'Primary' | 'Secondary';
-export const rankOf = (list: Application[], a: Application, chosen?: string): Rank => (primaryOf(list, a.studentId, chosen) === a.id ? 'Primary' : 'Secondary');
+/**
+ * An application's rank for its student (Nesil, 6 Nov). Jovial, 3 Dec (from Nesil's 23 Nov work): the others read
+ * **Additional**, not Secondary. Every screen, CSV and test reads the words from here.
+ */
+export type Rank = 'primary' | 'additional';
+export const RANKS: Record<Rank, { label: string; hint: string }> = {
+  primary: { label: 'Primary', hint: 'The student’s primary application' },
+  additional: { label: 'Additional', hint: 'One of the student’s other applications' },
+};
+export const rankOf = (list: Application[], a: Application, chosen?: string): Rank => (primaryOf(list, a.studentId, chosen) === a.id ? 'primary' : 'additional');
+export const rankLabel = (r: Rank) => RANKS[r].label;
+
+/**
+ * Key details' tabs (Jovial, 3 Dec, from Nesil's 23 Nov work): **Course details** and **Additional details** in every
+ * role; **Contract details** (`gsp`), the fee and dates the IP contract and commission are worked out from, in GSP's
+ * roles only: the RP's application page never has it.
+ */
+export type KeyTab = 'course' | 'more' | 'contract';
+export const KEY_TABS: { key: KeyTab; label: string; gsp?: boolean }[] = [
+  { key: 'course', label: 'Course details' },
+  { key: 'more', label: 'Additional details' },
+  { key: 'contract', label: 'Contract details', gsp: true },
+];
+export const keyTabLabel = (k: KeyTab) => KEY_TABS.find((t) => t.key === k)!.label;
+
+/**
+ * New chat messages for GSP (Jovial, 3 Dec, from Nesil's 23 Nov work): the RP's messages after GSP's last message or
+ * GSP's last visit to the chat (`gspSeen`), whichever is later. Worked out from the chat itself, never stored.
+ */
+export function gspUnread(a: Pick<Application, 'chat' | 'gspSeen'>): number {
+  const lastGsp = a.chat.reduce((m, x) => (x.from === 'gsp' ? Math.max(m, x.at) : m), 0);
+  const since = Math.max(lastGsp, a.gspSeen ?? 0);
+  return a.chat.filter((x) => x.from === 'you' && x.at > since).length;
+}
 
 /** The sentence the student's record uses for an application. */
 export function studentApps(list: Application[], studentId: string): StudentApp[] {
@@ -1173,7 +1209,7 @@ export function sampleApplications(): Application[] {
         { at: ago(4), who: 'you', text: 'Deposit proof uploaded: GBP 3,000', by: 'You' },
         { at: ago(3, 2), who: 'gsp', text: 'Deposit confirmed with Coventry', by: 'Rahul Verma' },
       ],
-      chat: [m('m1', ago(3, 2), 'gsp', 'Rahul Verma', 'Coventry confirmed the deposit. The CAS usually follows within 5 working days.')],
+      chat: [m('m1', ago(3, 2), 'gsp', 'Rahul Verma', 'Coventry confirmed the deposit. The CAS usually follows within 5 working days.'), m('m2', ago(2, 3), 'you', 'Divya Shetty', 'Has Coventry said when the decision is due?')],
     },
     {
       id: 'GSP-23941',
@@ -1216,7 +1252,8 @@ export function sampleApplications(): Application[] {
         { at: ago(0, 3), who: 'you', text: 'Application started for Rohan Gupta', by: 'Divya Shetty' },
         { at: ago(0, 1), who: 'system', text: 'Sent to GSP: checking documents' },
       ],
-      chat: [],
+      // Jovial, 3 Dec: the RP's message GSP hasn't read yet (the list's chat dot)
+      chat: [m('m1', ago(0, 1), 'you', 'Divya Shetty', 'Rohan hopes to hear from Northumbria before the holidays. Could you check his documents first?')],
     },
     {
       id: 'GSP-23710',

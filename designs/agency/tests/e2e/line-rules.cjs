@@ -23,7 +23,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     else await p.evaluate((t) => [...document.querySelectorAll('button,a')].find((x) => x.textContent.trim() === t)?.click(), item);
     await wait(1000);
   };
-  const allLines = async (p) => { await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(800); };
+  const allLines = async (p) => { await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(800); };
   const rowOf = (p, status) => p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: new RegExp(`^${status}$`) }) });
   const idOf = async (r) => (await r.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
   // a short row can sit under the phone's bottom bar: bring it to the middle first
@@ -35,7 +35,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
 
     // A11: a university's terms change from 1 Jan 2026, so it has an earlier version
     await go(p, width, 'Setup');
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(600);
     const trow = p.locator('main tbody tr').first();
     const uni = (await trow.locator('td').first().innerText()).split('\n')[0].trim();
     await trow.locator('button').last().click(); await wait(300);

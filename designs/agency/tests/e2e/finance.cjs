@@ -23,8 +23,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
     const l = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
     return { count: () => l.count(), click: async () => { await l.click(); await p.waitForFunction((lab) => [...document.querySelectorAll('.shell__side nav button[aria-current=page]')].some((x) => x.textContent.trim().startsWith(lab)), label, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800); } };
   };
-  const tab = (name) => p.locator('main [role=tab]', { hasText: new RegExp(`^${name}`) }).first();
-  const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
+  const tab = (name) => p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: new RegExp(`^${name}`) }).first();
+  const tabNames = async () => (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
 
   const menu = (await p.locator('.shell__side nav button').allInnerTexts()).map((x) => x.trim());
   ok(menu.join('|') === 'Home|Inbox|My work|Students|Applications|Course search|Recruitment partners|Master Partners|Institution partners|Universities|Courses|Commission lines|Setup|Dashboards', 'menu (Commission lines, Setup, Dashboards): ' + menu.join(', '));
@@ -138,7 +138,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Commission lines').click(); await wait(500);
   ok((await hash()) === '#home/commission-lines', `S23 Commission lines is #home/commission-lines (${await hash()})`);
   await nav('Setup').click(); await wait(800);
-  await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(600);
+  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(600);
   ok((await hash()) === '#home/setup/notices', `S23 Setup › Notices is #home/setup/notices (${await hash()})`);
   await p.goBack(); await wait(1000);
   ok(/^#home\/setup\/rps$/.test(await hash()) && (await p.locator('main [role=tab][aria-selected=true]').first().innerText()).startsWith('RP records'), 'S23 Back: Setup’s previous tab');

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { courseOf, primaryOf, rankOf, type Application, type Rank } from '../data/applications';
+import { RANKS, courseOf, primaryOf, rankOf, type Application, type Rank } from '../data/applications';
 import type { Student } from '../data/students';
 import { EditOnly } from '../proto/viewOnly';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -7,23 +7,24 @@ import { Icon } from './Icon';
 import './rank.css';
 
 /**
- * An application's rank for its student (Nesil, 6 Nov): **Primary** (navy soft, with a star) or **Secondary** (grey).
+ * An application's rank for its student (Nesil, 6 Nov): **Primary** (navy soft, with a star) or **Additional** (grey;
+ * Secondary until 3 Dec). The words come from the data module's `RANKS`.
  * Shown in every role's applications list and on the application page; GSP · Admin and GSP · Admissions can mark
  * another application as primary.
  */
 export function RankTag({ rank }: { rank: Rank }) {
   return (
-    <span className={`arank arank--${rank.toLowerCase()}`} title={rank === 'Primary' ? 'The student’s primary application' : 'One of the student’s other applications'}>
-      {rank === 'Primary' && <Icon name="star" size={12} />}
-      {rank}
+    <span className={`arank arank--${rank}`} title={RANKS[rank].hint}>
+      {rank === 'primary' && <Icon name="star" size={12} />}
+      {RANKS[rank].label}
     </span>
   );
 }
 
 /**
  * The rank on the application page, under the student's name: the tag, and for GSP · Admin and GSP · Admissions
- * (`canMark`) **Mark as Primary** on a secondary one, asked first. The student keeps the choice (`primaryApp`), so the
- * other application turns secondary, and the recruitment partner sees it; the application's Activity says who did it.
+ * (`canMark`) **Mark as Primary** on an additional one, asked first. The student keeps the choice (`primaryApp`), so the
+ * other application turns additional, and the recruitment partner sees it; the application's Activity says who did it.
  */
 export function AppRank({
   a,
@@ -53,7 +54,7 @@ export function AppRank({
     <div className="ahead__rank">
       <RankTag rank={rank} />
       {/* S17: a closed application (a deferred one) isn't made primary */}
-      {canMark && rank === 'Secondary' && a.status !== 'closed' && (
+      {canMark && rank === 'additional' && a.status !== 'closed' && (
         <EditOnly>
           <button type="button" className="ahead__rankbtn" onClick={() => setAsking(true)}>
             Mark as Primary
@@ -73,7 +74,7 @@ export function AppRank({
         }}
       >
         <p>
-          {now && nowCourse ? `${now.id} (${nowCourse.uni.name}) becomes secondary. ` : ''}The recruitment partner sees the change on both applications.
+          {now && nowCourse ? `${now.id} (${nowCourse.uni.name}) becomes one of ${s.first}’s ${RANKS.additional.label.toLowerCase()} applications. ` : ''}The recruitment partner sees the change on both applications.
         </p>
       </ConfirmDialog>
     </div>

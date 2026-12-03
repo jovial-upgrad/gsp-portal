@@ -20,6 +20,7 @@ const keyRow = async (p) => (await p.locator('dt', { hasText: /^Allocated to$/ }
     const { p, errs } = await open(b, 'gsp-team');
     await nav(p, 'Applications');
     await p.locator('main tbody tr', { hasText: 'GSP-24097' }).first().click(); await wait(1000);
+    await p.getByRole('tab', { name: 'Additional details' }).click(); await wait(300); // 3 Dec: Key details in tabs
     const before = await keyRow(p);
     ok(/Ramish/.test(before) && /India Admissions/.test(before), 'Key details: allocated to the queue leader, with the queue: ' + before);
     const pen = p.getByRole('button', { name: 'Reassign the application' });
@@ -44,6 +45,7 @@ const keyRow = async (p) => (await p.locator('dt', { hasText: /^Allocated to$/ }
     const { p, errs } = await open(b, 'institution-partner');
     await nav(p, 'Applications');
     await p.locator('main tbody tr').first().click(); await wait(1000);
+    await p.getByRole('tab', { name: 'Additional details' }).click(); await wait(300);
     ok(/·/.test(await keyRow(p)), 'GSP · Institution sees who has it');
     ok(await p.getByRole('button', { name: 'Reassign the application' }).count() === 0, 'someone outside the queue cannot reassign it');
     ok(errs.length === 0, 'Institution: no page errors ' + errs.join(' | '));

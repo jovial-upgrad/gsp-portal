@@ -16,7 +16,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width < 900) { await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Commission lines')?.click()); }
     else await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click();
     await wait(1000);
-    await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(800);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(800);
     // QA round 3 (S2): one column per thing, two short lines a cell; course under the university, the invoice's date
     // under its number, GST under the amount; the calculation ID in the line's window and the CSV
     const heads = (await p.locator('main table thead th').evaluateAll((hs) => hs.map((h) => [...h.childNodes].filter((n) => !(n.classList && (n.classList.contains('vh') || n.querySelector?.('.vh')))).map((n) => n.textContent).join('').trim()))).filter(Boolean);

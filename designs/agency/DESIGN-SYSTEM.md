@@ -660,6 +660,7 @@ Use it wherever several values can be picked: filters, members, countries.
 - **In tables** it's the first column (52 px wide), with an empty label and a visually hidden "Tick …".
   - The header checkbox ticks **every open row shown, across pages**.
   - Ticked rows turn `--primary-soft`.
+- **Disabled** (`disabled`, `.check.is-disabled`, 3 Dec): the box and label at 0.45 opacity, a not-allowed cursor; say why nearby or in a `title` (bulk reassign: the application's queue).
 
 **Radio buttons** have no shared component yet: use 18 px native inputs with `accent-color: var(--primary)` (`.cfg__radios`).
 
@@ -777,7 +778,8 @@ A toggle button (`aria-pressed`) for views and filters, such as "Assigned to me 
 | `.cfg__state` | 26 high, `--t-caption` semibold, 7 px dot | Active or inactive in settings; `.is-on` is green |
 | `.cfg__tag` | 22 high, `--t-caption` medium | Labels; `--soft` is navy-soft; `--dl` is violet |
 | SLA pill (`.mw-pill`, `.gw-pill`…) | 26 high, `--t-caption` semibold, 7 px dot | On track (green), Due soon (grey with a red dot), Breached (red), Paused and Completed (grey) |
-| `RankTag` / `.arank` (`components/RankTag.tsx`, 6 Nov) | 22 high, `--t-caption` medium | An application's rank for its student: **Primary** (`--primary-soft`, `--link`, a 12 px filled star) or **Secondary** (`--surface-2`, `--text-2`, a 1 px `--line` ring). Under the student's name in applications lists (`.arow__rank`) and on the application page (`AppRank`, `.ahead__rank`), where GSP · Admin and GSP · Admissions get a **Mark as Primary** link (`--t-caption` medium, `--link`), asked first |
+| `RankTag` / `.arank` (`components/RankTag.tsx`, 6 Nov) | 22 high, `--t-caption` medium | An application's rank for its student (the words from `RANKS` in `data/applications.ts`; **Additional** replaced Secondary on 3 Dec): **Primary** (`--primary-soft`, `--link`, a 12 px filled star) or **Additional** (`.arank--additional`, `--surface-2`, `--text-2`, a 1 px `--line` ring). Under the student's name in applications lists (`.arow__rank`) and on the application page (`AppRank`, `.ahead__rank`), where GSP · Admin and GSP · Admissions get a **Mark as Primary** link (`--t-caption` medium, `--link`), asked first |
+| `ChatDot` / `.achatdot` (`components/ChatDot.tsx`, 3 Dec) | 36 round, a 20 px chat icon, a 10 px dot | **New chat messages on an applications list row** (RP Admin, RP Branch Manager and RP Counsellor; GSP · Admissions): `--surface-2` chip, `--text-2` icon, the dot `--bad-dot` with a 2 px `--surface` ring at the top right. The count is in its `title` and `aria-label` ("2 new messages in the chat"); nothing when there's nothing new. It sits in a ninth, 36 px column after Status (`.atab--chat`), and at a phone card's bottom right |
 | `.astat` + `.smeter` | | Application status in tables: the owner word with a dot, the status, and a 9 × 6 segment stage meter |
 
 Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word only.
@@ -927,6 +929,8 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 - Once anything is ticked, a bar appears above the table: "**N** ticked", then **Assign N** (a small primary button), then **Clear**.
 - The bulk pop-up is titled "Assign N tasks" and says "To one person. Only these tasks move."
 
+- **Reassigning applications from the list** (GSP · Admissions, 3 Dec, from Nesil's 23 Nov work; `gsp/applications/BulkReassign.tsx`): **Reassign applications** (secondary, people icon) in the page head turns on ticking; a `Checkbox` sits before each application ID (`.arow__idline`), disabled, with its queue in the title, on rows outside your queues; a row click ticks instead of opening. A bar above the table on `--primary-soft` (`.gticks`): "**N** selected", **Tick all** (a link), then **Cancel** (ghost) and **Reassign (N)** (small primary, off with none ticked). The pop-up: **Reassign to** (only people in every ticked application's queue, leader and you marked) and **Why**, both required, the IDs in a line; then a confirm step titled "Reassign N applications to {name}?" listing each (ID, student · course, "{now} → {new}"; `.greas__list`, scrolling past 320), **Back** and **Confirm reassign**. A ticked row is tinted navy-soft at 55%.
+
 ### 6.5 Assigning people
 
 - Pick from the people in the task's queue, with a searchable list (`SearchPick`).
@@ -1046,6 +1050,17 @@ The one way a dashboard shows a figure against its target. **Only Leadership com
 ### 6.16 Read from a document (Demo 1, 3 Dec)
 
 A field filled from a document (a passport) looks like any other field: no tint, never disabled or read-only. A small hint under it, `--t-micro` in `--text-3`, says **From passport** until someone edits it. Replacing a document never changes what's filled in, and says "Document replaced. Details weren't changed; check them."
+
+### 6.17 Key details in tabs (every role's application page, 3 Dec)
+
+`KeyDetails` (`screens/applications/KeyDetails.tsx`), from Nesil's 23 Nov work: the card's title, then a small segmented tab row (`.sseg.akeys__tabs`, buttons 32 high, `--t-caption`, sharing the width and wrapping to two lines on phones), then the list (`.cdl.akeys__panel`), which **scrolls inside the card past 400 px** (no limit at 1,180 px or less, where the card sits under the tabs). The tabs come from `KEY_TABS` (`data/applications.ts`): **Course details** and **Additional details** in every role; **Contract details** only on GSP's application pages (the RP's never passes it). Arrow keys, Home and End move between tabs. Every panel stays in the page (the others `hidden`), so the fee gate's link can open Contract details at the first fee still to add.
+
+- A value GSP can change has the pencil (`.gedit__pen`): text and dates edit in place (a field, **Save**, **Cancel**; Escape cancels, focus goes back to the pencil); people (Allocated to, Application BDM) open their pop-up. RP roles and view-only roles get no pencils (GSP · Finance keeps the commission pencils, `app.keydetails.edit`). "Not added yet" in `--text-3`.
+- The tabs sit in the side card beside the page's tabs, not inside them (the "no tabs inside tabs" Decision).
+
+### 6.18 Applications list columns (3 Dec)
+
+From Nesil's 23 Nov work, in every role's applications list: equal 20 px margins and equal gaps between columns; the course and university are one line each, at most **170 px**, ending in … with the whole in `title`; the status column is **170 to 180 px**, at most two lines, wrapping where the width ends.
 
 ## 7. Writing
 

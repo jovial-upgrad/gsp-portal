@@ -20,9 +20,10 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.waitForTimeout(1600);
     return { p, ctx, errs };
   };
-  const tabs = async (p) => (await p.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim());
+  const tabs = async (p) => (await p.locator('[role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim());
   const buttons = (p, sel = 'main') => p.locator(`${sel} button:visible`).evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim().replace(/\s+/g, ' ')).filter(Boolean));
-  const side = async (p) => (await p.locator('.abody__side .cdl').innerText()).replace(/\s+/g, ' ');
+  // 3 Dec: Key details in tabs; the shown panel (Course details), or every panel's rows
+  const side = async (p, all = false) => (all ? (await p.locator('.abody__side .acard--keys .cdl__row').allTextContents()).join(' ') : await p.locator('.abody__side .akeys__panel:not([hidden])').innerText()).replace(/\s+/g, ' ');
   const read = async (p) => {
     const o = { title: await p.locator('.ahead__title').innerText(), course: await p.locator('.ahead__course').innerText(), st: await p.locator('.ahead__st').innerText(), msgs: (await p.locator('.achat__list > li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').replace(/\d{1,2}:\d\d ?[ap]m/g, '')) }; // times are relative to when the page opened
     await p.getByRole('tab', { name: /^Logs/ }).click(); await p.waitForTimeout(500);
@@ -49,7 +50,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     const CHANGE = /^(Change status|Request document|Request conditions|Send|Defer|Add the |Edit the |Reassign the application|Change the application BDM)/;
     ok(!ib.some((x) => CHANGE.test(x)) && (await I.p.locator('#achat-input').count()) === 0 && (await I.p.locator('.gstat__change').count()) === 0, T('GSP · Institution: nothing to change (no status, chat box, requests or Key details pencils)'), ib.filter((x) => CHANGE.test(x)).join('|'));
     ok(['Change status', 'Request document', 'Request conditions'].every((x) => ab.includes(x)) && (await A.p.locator('#achat-input').count()) === 1, T('GSP · Admissions: Change status, the chat box and its requests'));
-    ok(!(await side(I.p)).includes('Base commission') && !(await I.p.locator('main').innerText()).includes('Commission'), T('GSP · Institution: no commission'));
+    ok(!(await side(I.p, true)).includes('Base commission') && !(await I.p.locator('main').innerText()).includes('Commission'), T('GSP · Institution: no commission'));
     // Mail: to read, not to write
     await I.p.getByRole('tab', { name: /^Mail/ }).click(); await I.p.waitForTimeout(600);
     const im = await I.p.locator('.gmail__item').count();

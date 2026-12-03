@@ -1,0 +1,128 @@
+import type { ReactNode } from 'react';
+import { FeeRows, KeyEditRow } from '../../finance/commission/AppFees';
+import { dayText } from '../../finance/commission/model';
+import { money } from '../../data/courses';
+import { blankFees, courseOf, type Application, type KeyTab, type Offer } from '../../data/applications';
+import type { Member } from '../../data/students';
+import { campusLabel, duration } from '../courses/parts';
+import { KeyRow, OfferRows, branchOf, keyDay as day } from '../../screens/applications/KeyDetails';
+
+/**
+ * Key details' three panels on GSP's application pages (Jovial, 3 Dec, from Nesil's 23 Nov work):
+ * - **Course details**: Application, Application start date, Intake (with Defer), Program level, Study area, Duration,
+ *   Campus, the course's scholarship, Course start date and Census date (study period 1's), the two dates edited in place.
+ * - **Additional details**: Acceptance ID and Institution ID (the university's reference) edited in place, the offer's
+ *   facts, Counsellor and branch, the RP, Allocated to (R201) and the Application BDM (R182).
+ * - **Contract details** (GSP only): everything the IP contract, the commission engine and the fee gate (R138) read:
+ *   the fees, scholarship, study periods and their trigger dates, student type, credit points, units, leave, campus, base commission.
+ * Course start date and Census date are the same values as Contract details' (one record, `fees`), so either place edits them.
+ */
+export function gspKeyPanels({
+  a,
+  me,
+  update,
+  log,
+  say,
+  onRef,
+  intake,
+  offer,
+  counsellor,
+  agency,
+  people,
+  showOffer = true,
+  showCounsellor = true,
+  baseCommission,
+}: {
+  a: Application;
+  me: string;
+  update: (fn: (a: Application) => Application) => void;
+  log: (text: string) => void;
+  say: (m: string) => void;
+  /** Sets the university's reference, as the Submission tab does (one log line). */
+  onRef: (ref: string, was?: string) => void;
+  /** The Intake row's value (with Defer where it's offered). */
+  intake: ReactNode;
+  offer?: Offer;
+  counsellor?: Member;
+  agency: string;
+  /** Allocated to and the Application BDM. */
+  people: ReactNode;
+  showOffer?: boolean;
+  showCounsellor?: boolean;
+  /** The base commission's words, or nothing where the role sees no commission. */
+  baseCommission?: string;
+}): Partial<Record<KeyTab, ReactNode>> {
+  const c = courseOf(a);
+  const f = a.fees ?? blankFees();
+  const setFees = (p: Partial<typeof f>, line: string) => {
+    update((x) => ({ ...x, fees: { ...(x.fees ?? blankFees()), ...p } }));
+    log(line);
+    say(`${line}.`);
+  };
+  const branch = branchOf(counsellor);
+  return {
+    course: (
+      <>
+        <KeyRow k="Application" v={<span className="num">{a.id}</span>} />
+        <KeyRow k="Application start date" v={<span className="num">{day(a.created)}</span>} />
+        <KeyRow k="Intake" v={intake} />
+        <KeyRow k="Program level" v={c.level} />
+        <KeyRow k="Study area" v={c.area} />
+        <KeyRow k="Duration" v={duration(c.months)} />
+        <KeyRow k="Campus" v={campusLabel(c.campus)} />
+        {c.scholarship > 0 && <KeyRow k="Course scholarship" v={<span className="num">Up to {money(c.scholarship, c.currency)}</span>} />}
+        <KeyEditRow prefix="gkey" id="start" k="Course start date" kind="date" value={f.start || null} onSave={(v) => setFees({ start: v as string }, `Set the course start date to ${dayText(v as string)}`)} />
+        <KeyEditRow
+          prefix="gkey"
+          id="census"
+          k="Census date"
+          kind="date"
+          value={f.census[0] || null}
+          onSave={(v) => setFees({ census: [v as string, ...f.census.slice(1)] }, `Set the census date for study period 1 to ${dayText(v as string)}`)}
+        />
+      </>
+    ),
+    more: (
+      <>
+        <KeyEditRow
+          prefix="gkey"
+          id="accept"
+          k="Acceptance ID"
+          kind="text"
+          value={a.acceptanceId || null}
+          onSave={(v) => {
+            const was = a.acceptanceId;
+            update((x) => ({ ...x, acceptanceId: v as string }));
+            const line = was ? `Changed the Acceptance ID from ${was} to ${v}` : `Added the Acceptance ID ${v}`;
+            log(line);
+            say(`${line}.`);
+          }}
+        />
+        <KeyEditRow
+          prefix="gkey"
+          id="inst"
+          k="Institution ID"
+          kind="text"
+          hint="The university’s reference for this application, as on the Submission tab."
+          value={a.uniRef || null}
+          onSave={(v) => {
+            onRef(v as string, a.uniRef);
+            say(a.uniRef ? `Institution ID changed to ${v}.` : `Institution ID ${v} added.`);
+          }}
+        />
+        {showOffer && <OfferRows offer={offer} currency={c.currency} />}
+        {showCounsellor && counsellor && <KeyRow k="Counsellor" v={counsellor.name} />}
+        {showCounsellor && branch && <KeyRow k="RP branch" v={branch} />}
+        <KeyRow k="RP" v={agency} />
+        {people}
+      </>
+    ),
+    contract: (
+      <>
+        {/* the fee and dates commission is worked out from, filled in by Admissions (9 Nov) */}
+        <FeeRows a={a} me={me} currency={c.currency} update={update} log={log} say={say} />
+        {baseCommission && <KeyRow k="Base commission" v={<span className="num">{baseCommission}</span>} />}
+      </>
+    ),
+  };
+}

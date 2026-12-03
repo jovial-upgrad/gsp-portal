@@ -69,12 +69,12 @@ const openApp = async (p, nav, id) => {
 
     await nav('Setup').click();
     await wait(1000);
-    const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
+    const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
     ok(tabs.includes('Institution partners') && tabs.includes('Settings'), `Setup tabs: ${tabs.join(', ')}`);
-    await p.locator('main [role=tab]', { hasText: /^Institution partners/ }).click();
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Institution partners/ }).click();
     await wait(600);
     ok((await main()).includes('Northgate University Group') && (await main()).includes('Northgate volume bonus'), 'Setup › Institution partners: Northgate with its volume bonus');
-    await p.locator('main [role=tab]', { hasText: /^Settings/ }).click();
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Settings/ }).click();
     await wait(600);
     const st = await main();
     ok(st.includes('Census fallback') && st.includes('GST on invoices to universities') && st.includes('Region groups'), 'Setup › Settings: fallback weeks, GST, region groups (R196: the RP share after year 1 is fixed in the product)');
@@ -83,7 +83,7 @@ const openApp = async (p, nav, id) => {
     ok((await p.getByText('Edit Commission settings').count()) > 0, 'Edit settings opens its form');
     await p.keyboard.press('Escape');
     await wait(300);
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).click();
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).click();
     await wait(600);
     await p.getByRole('button', { name: 'Add University terms' }).first().click();
     await wait(700);
@@ -96,14 +96,14 @@ const openApp = async (p, nav, id) => {
     for (const f of ['Band bonuses', 'Counted per student nationality', 'Levels in the tier']) ok(tierForm.toLowerCase().includes(f.toLowerCase()), `University terms form, with a band: ${f}`);
     await p.keyboard.press('Escape');
     await wait(300);
-    await p.locator('main [role=tab]', { hasText: /^RP records/ }).click();
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^RP records/ }).click();
     await wait(600);
     ok(!/bank/i.test(await main()), 'Setup › RP records: no bank details');
     // Jovial, 13 Nov: no own terms on an RP record; a From and a To date
     ok(!(await main()).includes('Own terms') && /\bTo\b/.test(await main()), 'Setup › RP records: From and To, no Own terms column');
     // the application's Commission tab, GSP side: terms in force, exceptions, and the working on each line
     if (await openApp(p, nav, 'GSP-23318')) {
-      await p.locator('main [role=tab]', { hasText: /^Commission/ }).first().click().catch(() => {});
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click().catch(() => {});
       await wait(800);
       // Q139 (16 Nov): the terms fold to one row; Show all opens them
       await p.locator('main .capp-terms button', { hasText: /^Show all/ }).first().click().catch(() => {});
@@ -125,7 +125,7 @@ const openApp = async (p, nav, id) => {
     const t = await main();
     ok(t.includes('Student type') && t.includes('Leave of absence from'), 'Admissions › Key details: student type (Australia), leave of absence (Q136–Q137: only the earning years’ fees)');
     ok(t.includes('Entered by'), 'Key details: who entered the fee, and when (D7)');
-    ok((await p.locator('main [role=tab]', { hasText: /^Commission/ }).count()) === 0, 'Admissions: no Commission tab (as the access sheet has it)');
+    ok((await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).count()) === 0, 'Admissions: no Commission tab (as the access sheet has it)');
     ok(errs.length === 0, `Admissions: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -136,9 +136,9 @@ const openApp = async (p, nav, id) => {
     await nav('Commission').click();
     await wait(1200);
     // the lines are on Earnings' Commission lines tab (12 Nov)
-    await p.locator('main [role=tab]', { hasText: /^Overview/ }).first().click(); await wait(400);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Overview/ }).first().click(); await wait(400);
     const over = await main();
-    await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).first().click(); await wait(500);
     const t = over + (await main());
     ok(!/bank/i.test(t), 'RP Admin › Earnings: no bank details');
     ok(t.includes('Estimate, can change until GSP is paid'), 'Earnings: amounts that can change are labelled as estimates (D21)');
@@ -148,7 +148,7 @@ const openApp = async (p, nav, id) => {
     ok(!/GST|Held:/.test(t), 'Earnings: no GST or exception text');
     const opened = await openApp(p, nav, 'GSP-23318');
     if (opened) {
-      await p.locator('main [role=tab]', { hasText: /^Commission/ }).first().click().catch(() => {});
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click().catch(() => {});
       await wait(800);
       await p.locator('main .capp-terms button', { hasText: /^Show all/ }).first().click().catch(() => {});
       await wait(400);

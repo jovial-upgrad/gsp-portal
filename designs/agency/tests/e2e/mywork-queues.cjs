@@ -151,7 +151,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     }
     // F44: Commission lines keeps no To do
     await nav(width < 700 ? 'Lines' : 'Commission lines');
-    const tabs = await p.locator('main [role=tab]').allInnerTexts();
+    const tabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();
     ok(!tabs.some((t) => /^To do/.test(t.trim())), `${width}px: Commission lines has no To do (${tabs.join('|')})`);
     // QA round 3 (S13): Home is Finance's: its queues, what to do first, and where the money is
     await nav('Home'); await wait(800);

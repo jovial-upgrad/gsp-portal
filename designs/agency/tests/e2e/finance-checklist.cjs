@@ -145,7 +145,7 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     // CM-006: University terms: GST per university
     await p.locator('.shell__side nav button', { hasText: /^Setup$/ }).first().click().catch(() => {}); await wait(900);
     
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(600);
     await p.locator('main tbody tr').first().locator('button[aria-label^="More"]').click().catch(() => {}); await wait(300);
     const edit = p.getByRole('menuitem', { name: /^Edit/ }).first();
     if (await edit.count()) {

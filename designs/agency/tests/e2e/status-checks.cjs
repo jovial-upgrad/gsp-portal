@@ -38,7 +38,7 @@ await p.setInputFiles('#gstat-letter', { name: 'uol.pdf', mimeType: 'application
 await pick('Confirmation letter', 'Confirmation letter received'); t = await dlgText(); ok(/Confirmation letter/.test(t) && !/Confirmation letter \(/.test(t) && /In the UK this is the Confirmation of Acceptance for Studies \(CAS\)/.test(t), 'Confirmation letter: asks for the Confirmation letter, the CAS only as the hint under it'); await change(); ok(await open(), 'Confirmation letter: blocked without it');
 await p.setInputFiles('#gstat-letter', { name: 'coe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change();
 // 17 Nov (after the Finance demo): commission is forecast from Confirmation letter received, so Key details' fees come first
-t = await dlgText(); ok((await open()) && /Add the tuition fee, scholarship and course start date in Key details first/.test(t), 'Confirmation letter: with the letter, still waits for the fees in Key details (commission is forecast from here)');
+t = await dlgText(); ok((await open()) && /Add the tuition fee, scholarship and course start date in Key details › Contract details first/.test(t), 'Confirmation letter: with the letter, still waits for the fees in Key details (commission is forecast from here)');
 await p.locator('.gstat-fees').click(); await wait(600);
 ok(!(await open()), 'Confirmation letter: Go to the fees in Key details closes the dialog');
 const fee = async (id, v) => { await p.locator(`#gfee-row-${id} button`).first().click(); await p.waitForSelector(`#gfee-${id}`); await p.locator(`#gfee-${id}`).fill(v); await p.locator(`#gfee-row-${id} button[type=submit]`).click(); await wait(400); };

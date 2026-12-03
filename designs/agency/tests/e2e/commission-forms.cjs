@@ -31,7 +31,7 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
   for (const width of [1440, 390]) {
     const { ctx, p, errs } = await open(b, width);
     for (const [tab, add, secs] of FORMS) {
-      await p.locator('main [role=tab]', { hasText: new RegExp('^' + tab) }).first().click(); await wait(500);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: new RegExp('^' + tab) }).first().click(); await wait(500);
       await p.getByRole('button', { name: add }).first().click(); await wait(700);
       const heads = await p.locator('.sheet .cform__sech, .sheet .ced__sect h3').allInnerTexts();
       ok(secs.every((x) => heads.includes(x)), `${width}px ${tab}: sections ${secs.join(', ')}${secs.every((x) => heads.includes(x)) ? '' : ' (found ' + heads.join(', ') + ')'}`);
@@ -46,7 +46,7 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
   // a promotion with a condition saves and comes back
   {
     const { ctx, p, errs } = await open(b, 1440);
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr').first();
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     await row.locator('button').last().click(); await wait(300);

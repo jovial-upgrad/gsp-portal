@@ -15,9 +15,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.goto(URL + '#home'); await wait(1500);
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Commission'); x && x.click(); }); await wait(1000);
     // three tabs (12 Nov): Overview, Invoices to send, Commission lines
-    const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
+    const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
     ok(tabs.join('|') === 'Overview|Invoices to send|Commission lines', `${width}px: tabs ${tabs.join('|')}`);
-    const tab = (n) => p.locator('main [role=tab]', { hasText: new RegExp('^' + n) }).first();
+    const tab = (n) => p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: new RegExp('^' + n) }).first();
     await tab('Overview').click(); await wait(400);
     const t = await p.locator('main').innerText();
     for (const k of ['Last quarter', 'This quarter', 'Next quarter', 'Your terms', 'Month by month']) ok(t.includes(k), `${width}px: Overview: ${k}`);

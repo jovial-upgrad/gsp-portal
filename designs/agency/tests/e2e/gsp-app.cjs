@@ -18,7 +18,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.waitForTimeout(1600);
     return { p, ctx, errs };
   };
-  const tabs = async (p) => (await p.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim());
+  const tabs = async (p) => (await p.locator('[role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim());
   const activity = async (p) => {
     await p.getByRole('tab', { name: /Logs|Activity/ }).click();
     await p.waitForTimeout(400);
@@ -280,6 +280,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
 
     // census date and fee: Key details' fee rows since the commission work (17 Nov: a year's tuition fee, scholarship,
     // course start and a census date a study period, which commission is worked out from)
+    await p.getByRole('tab', { name: 'Contract details' }).click(); await p.waitForTimeout(300); // 3 Dec: Key details in tabs
     await p.getByRole('button', { name: 'Add the census date for study period 1' }).click(); await p.waitForTimeout(300);
     ok(await p.locator('#gfee-period').evaluate((el) => el === document.activeElement), 'census field has focus');
     await p.locator('#gfee-period').fill('2027-03-15');
@@ -340,6 +341,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.waitForTimeout(500);
     await p.locator('.arow', { hasText: 'GSP-24102' }).first().click().catch(() => p.getByText('Priya Raman').first().click());
     await p.waitForTimeout(800);
+    await p.getByRole('tab', { name: 'Contract details' }).click(); await p.waitForTimeout(300);
     ok(/Census date 1 15 Mar 2027/.test((await p.locator('.abody__side').innerText()).replace(/\s+/g, ' ')), 'census date kept after leaving');
     ok(errs.length === 0, 'no errors (submission): ' + errs.join('|'));
     await ctx.close();

@@ -52,7 +52,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New announcement|New mail|Import|Upl
     const row = p.locator('main .irow__open, main tr.srow, main .arow, main .mbx__row, main a.irow__open').first();
     if (await row.count()) {
       await row.click(); await wait(700);
-      const tabs = p.locator('main [role=tab]');
+      const tabs = p.locator('main [role=tab]:not(.akeys__tabs *)');
       const n = await tabs.count();
       for (let i = 0; i < Math.max(1, n); i++) {
         // some records' tabs change as you move between them: count again each time

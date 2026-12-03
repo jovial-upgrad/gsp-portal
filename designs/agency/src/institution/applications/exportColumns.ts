@@ -7,7 +7,7 @@ import { STAGES, courseOf, destOf, stageOf, statusText, type Application } from 
 import { fullName } from '../../data/students';
 import { APP_COLUMNS, type ColCtx } from './columns';
 import { OWNER_WORD_NEUTRAL } from './owners';
-import { ownerOf } from '../../data/applications';
+import { OWNER_WORD as RP_OWNER_WORD, ownerOf } from '../../data/applications';
 
 export type ExportGroup = 'Application' | 'Student' | 'Course and university' | 'Fees and dates' | 'Partners and people';
 export const EXPORT_GROUPS: ExportGroup[] = ['Application', 'Student', 'Course and university', 'Fees and dates', 'Partners and people'];
@@ -53,6 +53,8 @@ const FEE_COLUMNS: ExportColumn[] = [
   { key: 'start', label: 'Course start date', group: 'Fees and dates', get: (a) => a.fees?.start ?? '' },
   { key: 'census', label: 'Census dates', group: 'Fees and dates', get: (a) => (a.fees?.census ?? []).filter(Boolean).join('; ') },
   { key: 'uniref', label: 'University reference', group: 'Application', get: (a) => a.uniRef ?? '' },
+  // Jovial, 3 Dec: Key details' Acceptance ID
+  { key: 'acceptid', label: 'Acceptance ID', group: 'Application', get: (a) => a.acceptanceId ?? '' },
 ];
 
 export const EXPORT_COLUMNS: ExportColumn[] = [
@@ -60,3 +62,12 @@ export const EXPORT_COLUMNS: ExportColumn[] = [
   ...APP_COLUMNS.filter((c) => !SAME_AS_LIST.has(c.key)).map((c) => ({ ...c, group: GROUP_OF[c.key] ?? 'Application' })),
   ...FEE_COLUMNS,
 ];
+
+/**
+ * What an RP's CSV leaves out (Jovial, 3 Dec: the column picker in RP Admin's list too): what only GSP sees, as on
+ * the application page: Contract details (the fees and scholarship entered, the student type), who has it at GSP,
+ * the BDMs, the IP and its priority. The course start date, census date and the IDs stay, as the RP's Key details show them.
+ */
+const GSP_ONLY = new Set(['partner', 'priority', 'stype', 'fee', 'cur', 'rpbdm', 'alloc', 'appbdm', 'tuitionE', 'scholarship', 'material']);
+// who has it, in the RP's own words ("Pending on you" is the RP's turn there)
+export const RP_EXPORT_COLUMNS: ExportColumn[] = EXPORT_COLUMNS.filter((c) => !GSP_ONLY.has(c.key)).map((c) => (c.key === 'who' ? { ...c, get: (a: Application) => RP_OWNER_WORD[ownerOf(a)] } : c));

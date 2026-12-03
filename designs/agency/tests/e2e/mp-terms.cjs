@@ -17,7 +17,7 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
     p.setDefaultTimeout(60000);
     await p.goto(URL + '#home'); await p.waitForSelector('main', { timeout: 60000 }); await wait(1500);
     await click(p, 'Setup'); await wait(1000);
-    await p.locator('main [role=tab]', { hasText: /^Master partner terms/ }).first().click(); await wait(600);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partner terms/ }).first().click(); await wait(600);
     const body = await p.locator('main tbody').innerText();
     ok(/Himalaya Partner Network/.test(body) && /All through the MP/.test(body) && /85%/.test(body), `${width}px: model A MP listed with its %`);
     ok(/South Asia Study Alliance/.test(body) && /MP on top/.test(body) && /Horizon Overseas/.test(body), `${width}px: model B MP listed with its RP`);
@@ -41,11 +41,11 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
       ok((await ask.count()) === 1, 'N5: Cancel with changes asks “Discard your changes?”');
       await ask.getByRole('button', { name: 'Discard', exact: true }).click(); await wait(500);
       // a notice can't list an RP under an "All through the MP" MP
-      await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
       ok(await p.locator('main tbody tr').count() > 0, 'Notices tab opens');
       // Commission lines: MP lines and the filter
       await click(p, 'Commission lines'); await wait(1200);
-      await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(600);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(600);
       await p.locator('.clines__switch button', { hasText: /^RPs/ }).click(); await wait(800);
       ok(await p.locator('#clines-mp').count() === 1, 'a Master partner filter on the RP side');
       await p.locator('#clines-mp').click(); await wait(300);

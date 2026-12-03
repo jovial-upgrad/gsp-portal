@@ -18,7 +18,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width > 800) await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click();
     else await p.evaluate(() => [...document.querySelectorAll('button,a')].find((x) => x.textContent.trim() === 'Commission lines')?.click());
     await wait(1000);
-    await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(800);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(800);
     return { ctx, p, errs };
   };
   const menu = async (p, id, item) => { await p.locator('main tbody tr').filter({ hasText: id }).first().locator('button[aria-label^="More for"]').click(); await wait(300); const m = p.getByRole('menuitem', { name: item }); if (!(await m.count())) { await p.keyboard.press('Escape'); return false; } await m.first().click(); await wait(600); return true; };

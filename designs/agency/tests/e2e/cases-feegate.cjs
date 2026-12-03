@@ -44,6 +44,7 @@ const ctxFor = async (b, role) => {
     await p.evaluate(() => [...document.querySelectorAll('.pnav__item')].find((x) => x.textContent.trim() === 'Applications').click()); await wait(1000);
     // GSP-23710 is at Visa decision pending (2 Dec), with no fees entered yet
     await p.getByText('GSP-23710', { exact: true }).first().click(); await wait(1500);
+    await p.getByRole('tab', { name: 'Contract details' }).click(); await wait(300); // 3 Dec: the fees are on Key details' Contract details
     const pick = async (stageLabel, statusLabel) => {
       await p.locator('.gstat__change').first().click(); await wait(500);
       await p.locator('#gstat-stage').click(); await wait(200); await p.locator('[role=option]', { hasText: stageLabel }).first().click(); await wait(200);
@@ -67,14 +68,14 @@ const ctxFor = async (b, role) => {
     // past the visa stage: blocked until the fees are in
     await pick('Enrolment', 'Enrolment confirmation pending'); await wait(300);
     const t = (await p.locator('.gstat').innerText()).replace(/\s+/g, ' ');
-    ok(/Add the tuition fee, material fee and scholarship in Key details first/.test(t), `past the visa stage: the fees are asked for (${t.match(/Add the[^.]*\./)?.[0] ?? 'no message'})`);
+    ok(/Add the tuition fee, material fee and scholarship in Key details › Contract details first/.test(t), `past the visa stage: the fees are asked for (${t.match(/Add the[^.]*\./)?.[0] ?? 'no message'})`);
     await p.locator('.gstat button', { hasText: /^Change status$/ }).click(); await wait(400);
     ok(await open(), 'it can’t move until then');
     await p.locator('.gstat-fees').click(); await wait(500);
     ok(!(await open()), 'Go to the fees in Key details closes the dialog');
     ok(await setFee('fee', '28000') && await setFee('material', '0') && await setFee('schol', '2000'), 'Admissions enters the tuition fee, material fee (0 for none) and scholarship');
     await pick('Enrolment', 'Enrolment confirmation pending'); await wait(300);
-    ok(!/Add the [^.]*in Key details first/.test(await p.locator('.gstat').innerText()), 'with the fees in, the gate lets it past the visa stage');
+    ok(!/Add the [^.]*in Key details › Contract details first/.test(await p.locator('.gstat').innerText()), 'with the fees in, the gate lets it past the visa stage');
     ok(!errs.length, `Admissions: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }

@@ -75,10 +75,10 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     await go('Universities');
     await p.locator('main .irow__open').first().click();
     await wait(900);
-    const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0]);
+    const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.trim().split('\n')[0]);
     ok(['Scholarships', 'Territory', 'Submission'].every((t) => tabs.some((n) => n.startsWith(t))), `${width}px university: Scholarships, Territory, Submission and contacts to look at (${tabs.join(', ')})`);
     for (const t of tabs.filter((n) => /^(Scholarships|Territory|Submission)/.test(n))) {
-      await p.locator('main [role=tab]', { hasText: t }).first().click();
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: t }).first().click();
       await wait(300);
       const edits = await p.locator('main button:visible:not([role=tab])').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim()).filter((l) => /^(Add|Edit|Save|Delete|Remove|Change|Upload)/.test(l)));
       ok(edits.length === 0, `${width}px university › ${t}: view only ${edits.join(', ')}`);
@@ -118,7 +118,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     // 4. An RP's Commission tab: its active agreement and active notices as fields
     await p.locator('main .irow__open', { hasText: 'Horizon Overseas' }).first().click().catch(async () => p.locator('main .irow__open').first().click());
     await wait(900);
-    await p.locator('main [role=tab]', { hasText: /^Commission/ }).first().click();
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click();
     await wait(800);
     const ct = await p.locator('main').innerText();
     ok(/Agreement/.test(ct) && /Retrospective/.test(ct) && /Pay within/.test(ct), `${width}px RP Commission tab: the agreement's fields`);

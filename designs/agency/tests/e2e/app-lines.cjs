@@ -13,7 +13,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.goto(URL + '#home'); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Applications$/ }).first().click(); await wait(1000);
   await p.locator('main tbody tr', { hasText: 'Kavya Reddy' }).first().click(); await wait(1200);
-  await p.locator('main [role=tab]', { hasText: /^Commission/ }).first().click(); await wait(800);
+  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click(); await wait(800);
   // room between the actions and the Terms card
   const gap = await p.evaluate(() => { const a = document.querySelector('.capp-acts')?.getBoundingClientRect(); const t = a && document.querySelector('.capp-acts')?.nextElementSibling?.getBoundingClientRect(); return a && t ? t.top - a.bottom : -1; });
   ok(gap >= 8, `room between Add lines and the Terms card (${gap}px)`);

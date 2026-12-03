@@ -73,6 +73,7 @@ const open = async (b, role) => {
     const { p, errs } = await open(b, 'gsp-team');
     await p.locator('.shell__side nav button', { hasText: /^Applications$/ }).first().click(); await wait(800);
     await p.locator('main .arow, main tbody tr').first().click(); await wait(1000);
+    await p.getByRole('tab', { name: 'Additional details' }).click(); await wait(300); // 3 Dec: Key details in tabs
     ok(/Application BDM/.test(await p.locator('main').innerText()), 'Key details has Application BDM');
     const pen = p.getByRole('button', { name: 'Change the application BDM' });
     ok(await pen.count() > 0, 'Admissions can change the application BDM');
@@ -87,7 +88,7 @@ const open = async (b, role) => {
   {
     const { p, errs } = await open(b, 'rp-ops');
     await p.locator('.shell__side nav button', { hasText: /^Commission setup$/ }).first().click(); await wait(1000);
-    const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
+    const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
     ok(tabs.length === 2 && /RP/.test(tabs[0]) && /Agreement/.test(tabs[1]), 'RP Ops Commission setup: RP records and Agreements only: ' + tabs.join(', '));
     ok(errs.length === 0, 'RP Ops: no page errors ' + errs.join(' | '));
   }

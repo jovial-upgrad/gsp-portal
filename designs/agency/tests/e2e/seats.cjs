@@ -18,7 +18,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button'); await wait(1800);
     const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
-    const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
+    const tabNames = async () => (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
     const menu = (await p.locator('.shell__side nav button').allInnerTexts()).map((x) => x.trim());
     // 18 Nov (Suman call, nav order): Students before Applications
     ok(menu.join('|') === 'Home|Find courses|Students|Applications', R('menu: no My work, Mail, Earnings, Profile or GSP pages (' + menu.join(', ') + ')'));

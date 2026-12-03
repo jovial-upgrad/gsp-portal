@@ -5,7 +5,7 @@ import { allocationOf } from '../../admin/data/mywork';
  * territory, and the RP record. A column whose field the portal doesn't hold yet says so (Application BDM is kept on the
  * application when it's made, R152; until then the RP's BDM).
  */
-import { STAGES, intakeStart, rankOf, stageOf, statusText, type Application } from '../../data/applications';
+import { STAGES, intakeStart, rankLabel, rankOf, stageOf, statusText, type Application } from '../../data/applications';
 import { fullName, type Student } from '../../data/students';
 import { courseOf } from '../../data/applications';
 import { ctxRps, ctxUnis, ipName } from '../../finance/commission/store';
@@ -54,7 +54,7 @@ export const APP_COLUMNS: AppColumn[] = [
   { key: 'priority', label: 'IP priority', get: (a) => (courseOf(a).uni.priorityFor?.includes(rpOf(a)?.country ?? '') ? 'Priority' : '') },
   { key: 'country', label: 'Country', get: (a) => courseOf(a).uni.country },
   { key: 'campus', label: 'Campus', get: (a) => a.fees?.campus || courseOf(a).campus.name },
-  { key: 'pref', label: 'Preference', get: (a, x) => rankOf(x.apps, a, x.student(a)?.primaryApp) },
+  { key: 'pref', label: 'Preference', get: (a, x) => rankLabel(rankOf(x.apps, a, x.student(a)?.primaryApp)) },
   { key: 'stage', label: 'Stage', get: (a) => STAGES[stageOf(a)] },
   { key: 'status', label: 'Status', get: (a) => statusText(a) },
   { key: 'intake', label: 'Intake', get: (a) => a.intake },

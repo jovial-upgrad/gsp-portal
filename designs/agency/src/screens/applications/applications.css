@@ -226,6 +226,12 @@
 .atab th:nth-child(6), .atab td:nth-child(6) { grid-column: 11; }
 .atab th:nth-child(7), .atab td:nth-child(7) { grid-column: 13; }
 .atab th:nth-child(8), .atab td:nth-child(8) { grid-column: 15; }
+/* 3 Dec (from Nesil's 23 Nov work): a ninth, 36 px column for new chat messages (RP Admin and GSP · Admissions) */
+.atab.atab--chat { grid-template-columns: auto var(--gap) auto var(--gap) minmax(0, auto) var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) minmax(0, auto) var(--gap) 36px; }
+.atab th:nth-child(9), .atab td:nth-child(9) { grid-column: 17; }
+.arow__chat { align-items: center !important; }
+.achatdot { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+.achatdot__dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad-dot); box-shadow: 0 0 0 2px var(--surface); }
 .atab thead tr { background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .atab th { padding: var(--sp-10) 0; font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); white-space: nowrap; }
 .atab td { padding: var(--sp-14, 14px) 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; }
@@ -242,8 +248,11 @@
 .arow__name { font-weight: var(--fw-medium); color: var(--text); white-space: nowrap; }
 /* the rank tag under the student's name (6 Nov) */
 .arow__rank { display: block; margin-top: var(--sp-4); }
-.arow__course { max-width: 240px; }
-.arow__cname { color: var(--text); font-weight: var(--fw-medium); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 3 Dec (from Nesil's 23 Nov work): the course and university on one line each, at most 170 wide, ending in … (the whole on hover) */
+.arow__course { max-width: 170px; }
+.arow__cname,
+.arow__uni { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arow__cname { color: var(--text); font-weight: var(--fw-medium); }
 .arow__uni { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .arow__intake,
 .arow__who { white-space: nowrap; color: var(--text); }
@@ -251,7 +260,27 @@
 .arow__flag { font-size: 16px; line-height: 1; }
 .arow__stage { gap: 6px !important; }
 .arow__sname { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text); white-space: nowrap; }
-.arow__status { min-width: 200px; max-width: 260px; }
+/* a narrower status (170 to 180), on at most two lines, wrapping where the width ends */
+.arow__status { min-width: 170px; max-width: 180px; }
+.arow__status .astat__text { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* bulk reassign (GSP · Admissions, 3 Dec): the tick before the ID, and the bar above the table */
+.arow__idline { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.arow__idline .check { margin: 0; }
+.arow__idline .check__label { gap: 0; }
+.arow.is-ticked { background: color-mix(in srgb, var(--primary-soft) 55%, transparent); }
+.gticks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); padding: var(--sp-10) var(--sp-20); background: var(--primary-soft); border-bottom: 1px solid var(--line); font-size: var(--t-label); }
+.gticks__n { font-weight: var(--fw-medium); color: var(--text); }
+.gticks__soft { font-weight: var(--fw-book); color: var(--text-3); }
+.gticks__acts { display: inline-flex; gap: var(--sp-8); margin-left: auto; }
+.greas__ids { margin: 0; font-size: var(--t-caption); color: var(--text-3); overflow-wrap: anywhere; }
+.greas__none { margin: 0; color: var(--text-2); }
+.greas__list { list-style: none; margin: 0; padding: 0; display: grid; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.greas__item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-12); padding: var(--sp-10) var(--sp-14, 14px); border-top: 1px solid var(--line); font-size: var(--t-label); }
+.greas__item:first-child { border-top: 0; }
+.greas__id { font-weight: var(--fw-semi); }
+.greas__what { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.greas__move { grid-column: 1 / -1; color: var(--text); font-weight: var(--fw-medium); }
+.greas__item.is-same .greas__move { color: var(--text-3); font-weight: var(--fw-book); }
 .arow__clock { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); white-space: nowrap; }
 .arow__clock.is-late { color: var(--bad); font-weight: var(--fw-medium); }
 
@@ -893,8 +922,7 @@ button.nachip:hover { border-color: var(--line-strong); }
 @container app (max-width: 1420px) {
   .atab { --gap: minmax(12px, 1fr); }
   .atab tr { padding: 0 var(--sp-16); }
-  .arow__course { max-width: 190px; }
-  .arow__status { min-width: 170px; max-width: 200px; }
+  .arow__course { max-width: 170px; }
   .abody { grid-template-columns: minmax(0, 1fr) 290px; }
 }
 @container app (max-width: 1280px) {
@@ -951,6 +979,13 @@ button.nachip:hover { border-color: var(--line-strong); }
   .atab td.arow__intake,
   .atab td.arow__dest,
   .atab td.arow__who { display: none; }
+  /* the chat chip sits at the card's bottom right */
+  .atab.atab--chat tr { grid-template-areas: 'stu id' 'course course' 'status status' 'stage chat'; }
+  .atab td.arow__chat { grid-area: chat; justify-self: end; }
+  .atab td.arow__chat:empty { display: none; }
+  .arow__course { max-width: none; }
+  .gticks { padding: var(--sp-10) var(--sp-16); }
+  .gticks__soft { display: none; }
   .arow__name { font-size: var(--t-body); font-weight: var(--fw-semi); }
   .aempty { padding: var(--sp-32) var(--sp-16) var(--sp-24); }
   .aempty__path { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: var(--sp-16); }
@@ -1056,7 +1091,18 @@ button.nachip:hover { border-color: var(--line-strong); }
 .sheet.sheet--center.conddlg { width: min(560px, 100%); }
 .conddlg__sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); margin-top: var(--sp-4); }
 .adocs__k { margin: var(--sp-16) 0 var(--sp-4); font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-2); }
-/* Key details scrolls inside its own frame, so a long list never stretches the chat beside it (Jovial, 11 Nov) */
-.acard--keys { max-height: min(560px, 62vh); overflow-y: auto; overscroll-behavior: contain; }
-.acard--keys > .acard__title { position: sticky; top: calc(-1 * var(--sp-20)); z-index: 1; background: inherit; padding-block: var(--sp-4); margin-block: calc(-1 * var(--sp-4)); }
-@container app (max-width: 1180px) { .acard--keys { max-height: none; overflow: visible; } }
+/*
+ * Key details in tabs (Jovial, 3 Dec, from Nesil's 23 Nov work): the title, a small segmented tab row (32 high), then
+ * the list, which scrolls inside the card past 400 px so a long list never stretches the chat beside it (11 Nov).
+ */
+.acard--keys { display: grid; gap: var(--sp-12); align-content: start; }
+.acard--keys > * { min-width: 0; }
+.akeys__tabs { display: flex; width: 100%; min-width: 0; padding: 3px; }
+.akeys__tabs .sseg__btn { flex: 1 1 auto; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-8); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: nowrap; }
+@container app (max-width: 420px) { .akeys__tabs .sseg__btn { white-space: normal; padding: var(--sp-4) var(--sp-6); } }
+/* a person's name and its pencil stay on one line where they fit */
+.akeys__panel dd > span:has(> .icon-btn) { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: var(--sp-4); }
+.akeys__panel { max-height: 400px; overflow-y: auto; overscroll-behavior: contain; padding-right: var(--sp-4); }
+.akeys__panel[hidden] { display: none; }
+.akeys__panel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+@container app (max-width: 1180px) { .akeys__panel { max-height: none; overflow: visible; } }

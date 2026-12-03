@@ -1,12 +1,12 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { SelectInput, TextInput } from '../../components/forms';
+import { Checkbox, SelectInput, TextInput } from '../../components/forms';
 import { FLAG } from '../../data/courses';
 import { fullName, type Member, type Student } from '../../data/students';
 import { shortDate } from '../../data/dates';
-import { STAGES, courseOf, destOf, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application, PROGRESS as STEPS, STATUS, progressOf } from '../../data/applications';
+import { STAGES, courseOf, destOf, gspUnread, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application, PROGRESS as STEPS, STATUS, progressOf } from '../../data/applications';
 import { RankTag } from '../../components/RankTag';
 import { OWNER_WORD, pendingFromGsp } from './owners';
 import { StageMeter } from './parts';
@@ -14,6 +14,9 @@ import type { ColCtx } from '../../institution/applications/columns';
 
 import { EXPORT_COLUMNS, EXPORT_GROUPS, LIST_COLUMNS } from '../../institution/applications/exportColumns';
 import { ExportSheet } from '../../components/ExportSheet';
+import { ChatDot } from '../../components/ChatDot';
+import { BulkReassign, allocationsOf, canReassign, reassignLine } from './BulkReassign';
+import { GSP_USER } from '../user';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -52,7 +55,10 @@ export function AppList({
   onAdd,
   onFindCourses,
   say,
+  setApps,
 }: {
+  /** Jovial, 3 Dec: bulk reassign changes several applications at once. */
+  setApps: (fn: (l: Application[]) => Application[]) => void;
   apps: Application[];
   students: Student[];
   team: Member[];
@@ -102,6 +108,25 @@ export function AppList({
 
   // Jovial with Finance, 2 Dec: Download picks its columns (with a preview) instead of copying the screen's
   const [exporting, setExporting] = useState(false);
+  // Jovial, 3 Dec (from Nesil's 23 Nov work): reassign several at once, by anyone in their queue (R201)
+  const me = GSP_USER.name;
+  const allocs = useMemo(() => allocationsOf(apps), [apps]);
+  const [ticking, setTicking] = useState(false);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [reassigning, setReassigning] = useState(false);
+  const mayTick = (a: Application) => canReassign(allocs.get(a.id), me);
+  const tickable = rows.filter(mayTick);
+  const anyMine = apps.some(mayTick);
+  const tick = (id: string, on: boolean) => setTicked((l) => (on ? [...new Set([...l, id])] : l.filter((x) => x !== id)));
+  const stopTicking = () => (setTicking(false), setTicked([]));
+  const reassign = (to: string, why: string) => {
+    const now = Date.now();
+    const moved = ticked.filter((id) => allocs.get(id) && allocs.get(id)!.to !== to);
+    setApps((l) => l.map((x) => (moved.includes(x.id) ? { ...x, officer: to, history: [...x.history, { at: now, who: 'gsp', by: me, text: reassignLine(allocs.get(x.id)!, to, why) }] } : x)));
+    setReassigning(false);
+    stopTicking();
+    say(`${moved.length} ${moved.length === 1 ? 'application is' : 'applications are'} now with ${to}.`);
+  };
   if (!apps.length) return <Empty hasStudents={students.length > 0} onAdd={onAdd} onFindCourses={onFindCourses} />;
 
   return (
@@ -112,6 +137,11 @@ export function AppList({
           <p className="stu__lead">Who has each application, and what’s pending on you.</p>
         </div>
         <div className="apps__acts">
+          {anyMine && (
+            <Button variant="secondary" iconLeft={<Icon name="people" size={16} />} aria-pressed={ticking} onClick={() => (ticking ? stopTicking() : setTicking(true))}>
+              Reassign applications
+            </Button>
+          )}
           <Button variant="secondary" iconLeft={<Icon name="download" size={16} />} onClick={() => setExporting(true)} disabled={!rows.length}>
             Download
           </Button>
@@ -258,6 +288,27 @@ export function AppList({
           </p>
         </div>
 
+        {ticking && (
+          <div className="gticks" role="group" aria-label="Reassign applications">
+            <span className="gticks__n" role="status">
+              <span className="num">{ticked.length}</span> selected
+              <span className="gticks__soft"> · only applications in your queues can be ticked</span>
+            </span>
+            <button type="button" className="btn btn--link" disabled={!tickable.length} onClick={() => setTicked(ticked.length === tickable.length ? [] : tickable.map((a) => a.id))}>
+              {ticked.length && ticked.length === tickable.length ? 'Untick all' : 'Tick all'}
+            </button>
+            <span className="gticks__acts">
+              <Button size="sm" variant="ghost" onClick={stopTicking}>
+                Cancel
+              </Button>
+              <Button size="sm" disabled={!ticked.length} onClick={() => setReassigning(true)}>
+                Reassign{ticked.length ? ` (${ticked.length})` : ''}
+              </Button>
+            </span>
+          </div>
+        )}
+        {reassigning && <BulkReassign picked={apps.filter((a) => ticked.includes(a.id))} allocs={allocs} students={students} me={me} onCancel={() => setReassigning(false)} onConfirm={reassign} />}
+
         {rows.length === 0 ? (
           <div className="snone">
             {filtered ? (
@@ -277,7 +328,7 @@ export function AppList({
           </div>
         ) : (
           <div className="stab-wrap">
-            <table className="atab" role="table" aria-label="Applications">
+            <table className="atab atab--chat" role="table" aria-label="Applications">
               <thead role="rowgroup">
                 <tr role="row">
                   {['Application', 'Student', 'Course', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Status'].map((h) => (
@@ -285,6 +336,9 @@ export function AppList({
                       {h}
                     </th>
                   ))}
+                  <th role="columnheader" scope="col">
+                    <span className="vh">New chat messages</span>
+                  </th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -297,16 +351,25 @@ export function AppList({
                     <motion.tr
                       key={a.id}
                       role="row"
-                      className={`arow arow--${o}`}
-                      onClick={() => onOpen(a.id)}
+                      className={`arow arow--${o} ${ticked.includes(a.id) ? 'is-ticked' : ''}`}
+                      onClick={() => (ticking ? mayTick(a) && tick(a.id, !ticked.includes(a.id)) : onOpen(a.id))}
                       initial={reduce ? false : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.24, ease, delay: Math.min(i, 10) * 0.025 }}
                     >
                       <td role="cell" className="arow__id">
-                        <button type="button" className="arow__open num" onClick={(e) => (e.stopPropagation(), onOpen(a.id))} aria-label={`${a.id}: ${s ? fullName(s) : ''}, ${c.name}`}>
-                          {a.id}
-                        </button>
+                        <span className="arow__idline">
+                          {ticking && (
+                            <span onClick={(e) => e.stopPropagation()} title={mayTick(a) ? undefined : `Not in your queues (${allocs.get(a.id)?.queue ?? 'no queue'})`}>
+                              <Checkbox id={`gtick-${a.id}`} checked={ticked.includes(a.id)} disabled={!mayTick(a)} onChange={(v) => tick(a.id, v)}>
+                                <span className="vh">Tick {a.id}</span>
+                              </Checkbox>
+                            </span>
+                          )}
+                          <button type="button" className="arow__open num" onClick={(e) => (e.stopPropagation(), onOpen(a.id))} aria-label={`${a.id}: ${s ? fullName(s) : ''}, ${c.name}`}>
+                            {a.id}
+                          </button>
+                        </span>
                         <span className="arow__sub">
                           {`Started ${shortDate(new Date(a.created))}`}
                         </span>
@@ -322,7 +385,7 @@ export function AppList({
                         <span className="arow__cname" title={c.name}>
                           {c.name}
                         </span>
-                        <span className="arow__uni">{c.uni.name}</span>
+                        <span className="arow__uni" title={c.uni.name}>{c.uni.name}</span>
                       </td>
                       <td role="cell" className="arow__intake">
                         {a.intake}
@@ -347,6 +410,9 @@ export function AppList({
                           <span className="astat__own">{ownerWord(o)}</span>
                           <span className="astat__text">{statusText(a)}</span>
                         </span>
+                      </td>
+                      <td role="cell" className="arow__chat">
+                        <ChatDot n={gspUnread(a)} />
                       </td>
                     </motion.tr>
                   );

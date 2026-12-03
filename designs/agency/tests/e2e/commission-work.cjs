@@ -33,7 +33,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const nav = async (name) => { await p.evaluate((n) => { const x = [...document.querySelectorAll('button, a')].find((y) => y.textContent.trim() === n); x && x.click(); }, name); await wait(1000); };
     // the overview, at the top of My work
     await nav('Commission lines');
-    const ltabs = await p.locator('main [role=tab]').allInnerTexts();
+    const ltabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();
     ok(!ltabs.some((t) => /^To do/.test(t.trim())), `${width}px: Commission lines has no To do (${ltabs.join('|')})`);
     await nav('My work');
     const cov = p.locator('section.cov');

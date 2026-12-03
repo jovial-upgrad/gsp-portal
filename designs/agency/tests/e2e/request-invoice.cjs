@@ -20,11 +20,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   for (const width of [1440, 390]) {
     const { ctx, p, errs, nav } = await open('gsp-finance', width);
     await nav(width < 700 ? 'Lines' : 'Commission lines');
-    await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
-    const tabs = (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
+    await p.waitForSelector('main [role=tab]:not(.akeys__tabs *)', { timeout: 60000 }).catch(() => {});
+    const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
     // 2 Dec (F44): To do moved to My work
     ok(tabs.join('|') === 'All lines|Tiers to unlock', `${width}px: Commission lines pages ${tabs.join('|')}`);
-    await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(300);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(300);
     await p.locator('.clines__switch button', { hasText: /^RPs/ }).click(); await wait(300);
     const row = p.locator('main tbody tr', { hasText: 'Ready to request' }).first();
     const id = (await row.locator('td').nth(1).innerText()).split('\n')[0];
@@ -36,7 +36,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok((await p.locator('main tbody tr').first().innerText()).includes('Invoice requested'), `${width}px: the line is Invoice requested`);
     await p.fill('#clines-q', ''); await wait(200);
     // Tiers to unlock: a card per tier or scheme, its bands, splits, and a university filter that narrows it
-    await p.locator('main [role=tab]', { hasText: /^Tiers to unlock/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Tiers to unlock/ }).first().click(); await wait(500);
     const cards = await p.locator('section.cunlock').count();
     ok(cards > 0 && (await p.locator('.cunlock__splits').first().innerText()).includes('Sales region'), `${width}px: Tiers to unlock: ${cards} cards with splits by level, region, country and course`);
     const unis = await p.locator('#cunl-uni option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
@@ -49,8 +49,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.goto(URL + '#home'); await p.reload(); await p.waitForSelector('button.pnav__item, .shell__side nav button', { timeout: 120000, state: 'attached' }); await wait(1500);
     // 3 Dec: the RP's page is Commission (the menu's, not another button with that word)
     await p.evaluate(() => { const x = [...document.querySelectorAll('.shell__side nav button, button.pnav__item')].find((e) => e.textContent.trim() === 'Commission'); x && x.click(); }); await wait(900);
-    await p.waitForSelector('main [role=tab]', { timeout: 60000 }).catch(() => {});
-    await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click(); await wait(400);
+    await p.waitForSelector('main [role=tab]:not(.akeys__tabs *)', { timeout: 60000 }).catch(() => {});
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).first().click(); await wait(400);
     const st = await p.locator('main tbody').innerText();
     ok(!/Ready to request|Invoice requested|Waiting for university|\bExpected\b/.test(st), `${width}px: the RP never reads Finance's statuses`);
     ok(/Estimate|To invoice|Paid/.test(st), `${width}px: the RP reads Estimate, To invoice or later`);
@@ -62,7 +62,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const { ctx, p, nav } = await open('gsp-team', 1440);
     await nav('Universities');
     await p.locator('main tbody tr').first().locator('button, a').first().click().catch(() => {}); await wait(700);
-    const tabs = await p.locator('main [role=tab]').allInnerTexts();
+    const tabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();
     ok(tabs.length > 0 && !tabs.some((t) => /^Commission/.test(t)), `Admissions: a university has no Commission tab (${tabs.length} tabs)`);
     await ctx.close();
   }
@@ -70,7 +70,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const { ctx, p, nav } = await open('rp-ops', 1440);
     await nav('Recruitment partners');
     await p.locator('main tbody tr').first().locator('button, a').first().click().catch(() => {}); await wait(700);
-    const tabs = await p.locator('main [role=tab]').allInnerTexts();
+    const tabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();
     ok(tabs.length > 0 && !tabs.some((t) => /^Commission/.test(t)), `RP Ops: an RP has no Commission tab (${tabs.join('|').replace(/\n/g, ' ')})`);
     await ctx.close();
   }

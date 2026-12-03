@@ -17,7 +17,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   p.setDefaultTimeout(90000);
   await p.goto(URL + '#home', { timeout: 240000 }); await p.locator('.shell__side').waitFor({ timeout: 240000 }); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1000);
-  await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click(); await wait(800);
+  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(800);
   const idOf = async (r) => (await r.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
   const menu = async (r) => { await r.locator('button[aria-label^="More for"]').evaluate((e) => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(400); };
   const pay = async (row, id, share, bankNo) => {
@@ -99,7 +99,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!/Earnings/.test(nav), `${width}px: nothing on the RP's screen reads Earnings`);
     ok((await q.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${width}px: nothing off the page`);
     if (SHOT) await q.screenshot({ path: `${SHOT}-rp-commission-${width}.png`, fullPage: true });
-    await q.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click(); await wait(600);
+    await q.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).first().click(); await wait(600);
     if (SHOT) await q.screenshot({ path: `${SHOT}-rp-commission-lines-${width}.png`, fullPage: true });
     ok(!e2.length, `${width}px: no page errors ${e2.join(' | ')}`);
     await c.close();

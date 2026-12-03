@@ -9,7 +9,7 @@ import { OTHER_REASON } from '../../admin/data/config';
 import { useCfg } from '../../admin/data/cfg';
 import { SelectMenu, type MenuOption } from '../../components/SelectMenu';
 import { useShows } from '../../proto/viewOnly';
-import { CLOSE_AT, DEFER_KIND, END_HINT, STAGES, STATUS, STATUS_NEEDS, courseOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
+import { keyTabLabel, CLOSE_AT, DEFER_KIND, END_HINT, STAGES, STATUS, STATUS_NEEDS, courseOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
 import './applications.css';
 
 /**
@@ -183,7 +183,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
           </Field>
           {enrolErr && onFees && /Key details/.test(enrolErr) && (
             <button type="button" className="btn btn--link gstat-fees" onClick={onFees}>
-              Go to the fees in Key details
+              Go to {keyTabLabel('contract')} in Key details
             </button>
           )}
 

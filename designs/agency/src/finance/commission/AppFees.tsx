@@ -51,7 +51,7 @@ export function enrolBlock(a: Pick<Application, 'courseId' | 'fees'>): string {
   const miss = [...gate.filter((g) => g === 'material fee'), ...feesMissing({ fees: a.fees }, terms, { country: courseOf(a)?.uni.country, studentTypes: commState().settings.studentTypes, typeCountries: commState().settings.studentTypeCountries })];
   if (!miss.length) return '';
   const list = miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`;
-  return `Add the ${list} in Key details first: commission is worked out from them.`;
+  return `Add the ${list} in Key details › Contract details first: commission is worked out from them.`;
 }
 
 /**
@@ -62,7 +62,7 @@ export function leaveBlock(a: Pick<Application, 'id' | 'status'> & Partial<Pick<
   // Finance, 1 Dec: past the visa stage (Settings), Admissions must have entered the fees
   if (to && a.courseId && to in STATUS && !pastFeeGate(a.status) && pastFeeGate(to)) {
     const miss = gateMissing({ courseId: a.courseId, fees: a.fees ?? blankFees() });
-    if (miss.length) return `Add the ${listText(miss)} in Key details first: past the visa stage, Finance checks commission from them.`;
+    if (miss.length) return `Add the ${listText(miss)} in Key details › Contract details first: past the visa stage, Finance checks commission from them.`;
   }
   // 17 Nov (Jovial): from Confirmation letter received (Settings), commission is forecast, so the fee, the scholarship and
   // the course start are needed before the move; the rest (census dates, units, student type) by Student enrolled
@@ -70,7 +70,7 @@ export function leaveBlock(a: Pick<Application, 'id' | 'status'> & Partial<Pick<
     const { terms } = termsForCourse(a.courseId);
     const early = ['tuition fee', 'scholarship', 'course start date'];
     const miss = feesMissing({ fees: a.fees }, terms).filter((m) => early.includes(m));
-    if (miss.length) return `Add the ${miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`} in Key details first: commission is forecast from this status.`;
+    if (miss.length) return `Add the ${miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`} in Key details › Contract details first: commission is forecast from this status.`;
   }
   if (a.status !== 'enrolled' || to === 'enrolled' || !to) return '';
   const kept = Object.values(commState().frozen).filter((f) => f.app === a.id);
@@ -182,8 +182,13 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
   );
 }
 
-/** A Key details line Admissions fills in: the value (or Not added yet) with a pencil, then a field with Save and Cancel. */
-function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, options = [], validate, className = '' }: { id: string; k: string; kind: Kind; value: number | string | null; currency?: string; zero?: boolean; onSave: (v: number | string) => void; note?: string; hint?: string; options?: string[]; validate?: (v: string) => boolean; className?: string }) {
+/**
+ * A Key details line Admissions fills in: the value (or Not added yet) with a pencil, then a field with Save and Cancel.
+ * Jovial, 3 Dec: also Course details' dates and Additional details' Acceptance ID and Institution ID (`prefix` "gkey",
+ * so the fee gate's link only looks at Contract details' rows).
+ */
+export const KeyEditRow = (p: Parameters<typeof FeeRow>[0]) => <FeeRow {...p} />;
+function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, options = [], validate, className = '', prefix = 'gfee' }: { id: string; k: string; kind: Kind; value: number | string | null; currency?: string; zero?: boolean; onSave: (v: number | string) => void; note?: string; hint?: string; options?: string[]; validate?: (v: string) => boolean; className?: string; prefix?: string }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState('');
   const [bad, setBad] = useState(false);
@@ -228,8 +233,8 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
     end();
   };
   return (
-    <div id={`gfee-row-${id}`} className={`cdl__row gedit ${editing ? 'is-editing' : ''} ${className}`}>
-      <dt>{editing ? <label htmlFor={`gfee-${id}`}>{k}</label> : k}</dt>
+    <div id={`${prefix}-row-${id}`} className={`cdl__row gedit ${editing ? 'is-editing' : ''} ${className}`}>
+      <dt>{editing ? <label htmlFor={`${prefix}-${id}`}>{k}</label> : k}</dt>
       <dd>
         {editing ? (
           <form
@@ -251,7 +256,7 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
                 </span>
               )}
               {kind === 'select' ? (
-                <SelectInput id={`gfee-${id}`} value={v} placeholder="Choose" invalid={bad} onChange={(e) => (setV(e.target.value), setBad(false))}>
+                <SelectInput id={`${prefix}-${id}`} value={v} placeholder="Choose" invalid={bad} onChange={(e) => (setV(e.target.value), setBad(false))}>
                   {options.map((o) => (
                     <option key={o} value={o}>
                       {o}
@@ -259,17 +264,17 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
                   ))}
                 </SelectInput>
               ) : kind === 'lines' ? (
-                <textarea id={`gfee-${id}`} className="control__input num" rows={3} value={v} aria-invalid={bad || undefined} aria-describedby={hint ? `gfee-${id}-hint` : undefined} onChange={(e) => (setV(e.target.value), setBad(false))} />
+                <textarea id={`${prefix}-${id}`} className="control__input num" rows={3} value={v} aria-invalid={bad || undefined} aria-describedby={hint ? `${prefix}-${id}-hint` : undefined} onChange={(e) => (setV(e.target.value), setBad(false))} />
               ) : (
                 <input
                   ref={ref}
-                  id={`gfee-${id}`}
+                  id={`${prefix}-${id}`}
                   className="control__input num"
                   type={kind === 'date' ? 'date' : 'text'}
                   inputMode={kind === 'money' || kind === 'number' ? 'numeric' : undefined}
                   value={v}
                   aria-invalid={bad || undefined}
-                  aria-describedby={bad ? `gfee-${id}-err` : undefined}
+                  aria-describedby={bad ? `${prefix}-${id}-err` : undefined}
                   onChange={(e) => {
                     setV(e.target.value);
                     setBad(false);
@@ -278,12 +283,12 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
               )}
             </span>
             {bad && (
-              <span id={`gfee-${id}-err`} className="gedit__err" role="alert">
+              <span id={`${prefix}-${id}-err`} className="gedit__err" role="alert">
                 {kind === 'date' ? 'Pick a date.' : kind === 'select' ? 'Choose one.' : kind === 'lines' ? hint ?? 'Check each line.' : kind === 'number' ? 'Enter a number.' : zero ? 'Enter the amount as a number (0 for none).' : 'Enter the fee as a number.'}
               </span>
             )}
             {hint && !bad && (
-              <span id={`gfee-${id}-hint`} className="muted">
+              <span id={`${prefix}-${id}-hint`} className="muted">
                 {hint}
               </span>
             )}

@@ -15,7 +15,7 @@ const SHOT = process.env.SHOT;
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(URL + '#home'); await wait(1500);
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((y) => y.textContent.trim() === 'Setup'); x && x.click(); }); await wait(900);
-    await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr', { hasText: 'UK tuition offer, January 2027' }).first();
     const txt = await row.innerText();
     ok(/Coventry University 10%, University of Hertfordshire 8% of the tuition fee; 6% at every other university/.test(txt), `${width}px: the list reads each university’s %`);

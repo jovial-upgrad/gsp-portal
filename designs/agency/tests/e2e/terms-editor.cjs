@@ -22,7 +22,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
   const b = await chromium.launch();
   for (const width of [1440, 390]) {
     const { ctx, p, errs } = await open(b, width);
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
     const uni = (await p.locator('main tbody tr').first().locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, uni, /^Edit/);
     const map = await p.locator('.ced__map .ced__link').count();
@@ -61,7 +61,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
   // a saved change becomes version 2; Versions shows what changed; Restore opens it as a new version
   {
     const { ctx, p, errs } = await open(b, 1440);
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).first();
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, uni, /^Edit/);
@@ -80,7 +80,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok(/Restoring version/.test(await p.locator('.sheet').last().innerText()), 'Restore: opens the editor with the earlier terms, to save as a new version');
     await esc(p, 400);
     // IP terms: an edit is a version too
-    await p.locator('main [role=tab]', { hasText: /^Institution partners/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Institution partners/ }).first().click(); await wait(500);
     const g = (await p.locator('main tbody tr').first().locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, g, /^Edit/);
     ok((await p.locator('#cgr-from').count()) === 1 && (await p.locator('.ced__ver').count()) === 1, 'IP terms: an edit makes a new version from a date');
@@ -99,7 +99,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const dlg = () => p.locator('[role=dialog], [role=alertdialog]').last();
     const confirm = async (name) => { await dlg().getByRole('button', { name, exact: true }).click(); await wait(900); };
     const save = async () => { await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700); };
-    await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Entered' }).first();
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     // B2: the default day is today and it's valid
@@ -158,7 +158,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok((await p.locator('#sec-rows .ced__link, .ced__map .ced__link', { hasText: 'Exceptions' }).first().getAttribute('class')).includes('done') === false, 'S11: an exception with no Pays isn’t ticked done');
     await esc(p, 500);
     // MP terms: Edit (not Change terms), today valid, a confirm, and a version from tomorrow shown as From
-    await p.locator('main [role=tab]', { hasText: /^Master partner/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partner/ }).first().click(); await wait(500);
     const mpRow = p.locator('main tbody tr').filter({ hasText: 'MP on top' }).first();
     const mpName = (await mpRow.locator('td').first().innerText()).split('\n')[0].trim();
     const pctBefore = (await mpRow.locator('td').nth(2).innerText()).split('\n')[0].trim();
@@ -175,7 +175,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     if (/South Asia Study Alliance/.test(mpName)) {
       await p.locator('.shell__side nav button', { hasText: /^Recruitment partners$/ }).first().click(); await wait(1200);
       await p.locator('main .irow__open', { hasText: 'Horizon Overseas' }).first().click(); await wait(900);
-      await p.locator('main [role=tab]', { hasText: /^Commission/ }).first().click(); await wait(800);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click(); await wait(800);
       const mpSec = await p.locator('section', { has: p.locator('#crp-mp') }).first().innerText();
       ok(mpSec.includes(`${pctBefore} of what GSP earns`) && /From/.test(mpSec) && /13%/.test(mpSec) && !mpSec.includes(`13% of what GSP earns`), `B3: RP Commission tab: today's ${pctBefore}, its own From, 13% labelled From tomorrow`);
     }
@@ -190,7 +190,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     // the sheet fades out: on a busy machine, give it time before saying it's still open
     const sheetOpen = async () => { for (let i = 0; i < 10 && (await p.locator('.sheet').count()); i++) await wait(300); return (await p.locator('.sheet').count()) > 0; };
     const keep = async () => { await ask().getByRole('button', { name: 'Keep editing' }).click(); await wait(500); };
-    const tab = async (t) => { await p.locator('main [role=tab]', { hasText: t }).first().click(); await wait(600); };
+    const tab = async (t) => { await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: t }).first().click(); await wait(600); };
     const firstRow = async () => (await p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).first().locator('td').first().innerText()).split('\n')[0].trim();
     // University terms: no changes, Esc closes at once
     await tab(/^University terms/);

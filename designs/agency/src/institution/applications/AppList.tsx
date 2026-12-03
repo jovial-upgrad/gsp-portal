@@ -354,7 +354,7 @@ export function AppList({
                         <span className="arow__cname" title={c.name}>
                           {c.name}
                         </span>
-                        <span className="arow__uni">{c.uni.name}</span>
+                        <span className="arow__uni" title={c.uni.name}>{c.uni.name}</span>
                       </td>
                       <td role="cell" className="arow__intake">
                         {a.intake}

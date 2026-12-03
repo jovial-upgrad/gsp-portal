@@ -129,6 +129,7 @@
 .check__input:checked + .check__label .check__box { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .check__input:checked + .check__label .check__box svg { transform: scale(1); }
 .check__input:focus-visible + .check__label .check__box { outline: 2px solid var(--focus); outline-offset: 2px; }
+.check.is-disabled .check__label { cursor: not-allowed; opacity: 0.45; }
 .check__hint { display: block; margin-top: 2px; font-size: var(--t-caption); color: var(--text-3); }
 
 /* The control draws the focus ring; the input inside it doesn't need a second one */

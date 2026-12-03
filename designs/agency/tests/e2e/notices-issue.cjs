@@ -19,7 +19,7 @@ async function as(b, role) {
   {
     const { ctx, p, errs } = await as(b, 'gsp-finance');
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
-    await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
     ok((await row.innerText()).includes('Waiting for RP Ops to issue'), 'Finance › Setup › Notices: the new notice waits for RP Ops');
     ok(!errs.length, `Finance: no page errors ${errs.join(' | ')}`);
@@ -29,7 +29,7 @@ async function as(b, role) {
   {
     const { ctx, p, errs } = await as(b, 'gsp-finance');
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
-    await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const name = 'New Zealand bonus 2027';
     const more = () => p.getByRole('button', { name: `More for ${name}` }).first();
     await more().click(); await wait(300);
@@ -64,7 +64,7 @@ async function as(b, role) {
   {
     const { ctx, p, errs } = await as(b, 'gsp-finance');
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
-    await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(500);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     ok((await p.getByRole('button', { name: 'Add notice', exact: true }).count()) > 0 && !(await p.getByRole('button', { name: 'Add Notice', exact: true }).count()), 'P4: “Add notice”, in sentence case');
     ok(/every RP in its sales regions/.test(await p.locator('main').innerText()), 'P-b: the tab says regions add RPs too');
     const name = 'South Asia Australia bonus';

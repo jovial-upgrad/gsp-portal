@@ -17,7 +17,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button'); await wait(1800);
     const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
-    const tabNames = async () => (await p.locator('main [role=tab]').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
+    const tabNames = async () => (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
     const menu = (await p.locator('.shell__side nav button').allInnerTexts()).map((x) => x.trim());
     // 18 Nov (Suman call, nav order): Students before Applications
     ok(menu.join('|') === 'Home|Find courses|Students|Applications|Commission|Profile', R('menu: no My work, Inbox or GSP pages (' + menu.join(', ') + ')'));
@@ -31,7 +31,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     ok((await p.getByRole('button', { name: /Add application/ }).count()) >= 1, R('Applications list: E'));
     await p.locator('main .arow, main tbody tr').first().click(); await wait(900);
     ok((await tabNames()).join('|') === 'Chat|Documents|Commission|Logs', R('Application record: Chat, Documents, Commission (9 Nov), Logs; no Mail or Submission (' + (await tabNames()).join(', ') + ')'));
-    ok((await p.locator('main').innerText()).includes('Base commission'), R('Application › Commission: V (shown, nothing to change)'));
+    ok((await p.locator('.acard--keys').textContent()).includes('Base commission'), R('Application › Commission: V (shown in Key details › Additional details, nothing to change)'));
     ok((await p.locator('main textarea').count()) >= 1, R('Application › Chat: E'));
     ok(errs.length === 0, R('no page errors ' + errs.join(' | ')));
     await ctx.close();

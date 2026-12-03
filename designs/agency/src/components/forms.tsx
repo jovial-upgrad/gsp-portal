@@ -259,16 +259,19 @@ export function Checkbox({
   onChange,
   children,
   hint,
+  disabled,
 }: {
   id: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   children: ReactNode;
   hint?: ReactNode;
+  /** Can't be ticked (3 Dec: an application outside your queues, in bulk reassign); say why nearby. */
+  disabled?: boolean;
 }) {
   return (
-    <div className="check">
-      <input id={id} type="checkbox" className="check__input" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <div className={`check ${disabled ? 'is-disabled' : ''}`}>
+      <input id={id} type="checkbox" className="check__input" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <label htmlFor={id} className="check__label">
         <span className="check__box" aria-hidden="true">
           <Icon name="check" size={14} strokeWidth={2.4} />

@@ -48,6 +48,9 @@ import type { RecordTab } from '../students/StudentRecord';
 import { AssistMark, StageTrack, Thinking } from './parts';
 import { Assist } from './Assist';
 import { DeferBanner, DeferredFoot } from '../../gsp/applications/Defer';
+import { KeyDetails, KeyRow, OfferRows, branchOf, keyDay } from './KeyDetails';
+import { dayText } from '../../finance/commission/model';
+import type { KeyTab } from '../../data/applications';
 
 export type AppTab = 'chat' | 'documents' | 'activity';
 /** The tabs shown: the RP's Commission tab (9 Nov) is kept here, as other roles' review states share AppTab. */
@@ -303,7 +306,8 @@ export function AppDetail({
 
   // the offer's facts sit in Key details until the deposit is paid; its conditions are needs, in Documents
   const offer = a.offer && isOpen(a) && !hasReached(a, 'paid') ? a.offer : undefined;
-  const acceptLeft = offer ? Math.max(0, Math.ceil((offer.acceptBy - Date.now()) / 86_400_000)) : 0;
+  // Key details' tab (Jovial, 3 Dec): Course details first
+  const [keysTab, setKeysTab] = useState<KeyTab>('course');
   const chaseable = isOpen(a) && STATUS[a.status].owner === 'uni' && clock(a).late && !a.chased;
   // older applications may still carry profile details as to-dos: they don't show, and don't hold Send to GSP
   const sendable = isOpen(a) && !!NEXT_AFTER_YOU[a.status] && a.needs.some((n) => !n.request);
@@ -554,42 +558,48 @@ export function AppDetail({
               </div>
             </dl>
           </section>
-          <section className="card acard acard--keys">
-            <h2 className="acard__title">Key details</h2>
-            <dl className="cdl">
-              <Row k="Application" v={<span className="num">{a.id}</span>} />
-              {a.uniRef && <Row k="University reference" v={<span className="num">{a.uniRef}</span>} />}
-              <Row k="Intake" v={a.intake} />
-              <Row k="Duration" v={duration(c.months)} />
-              <Row k="Tuition, per year" v={<span className="num">{money(c.tuition, c.currency)}</span>} />
-              {c.scholarship > 0 && <Row k="Scholarship" v={<span className="num">Up to {money(c.scholarship, c.currency)}</span>} />}
-              {offer && (
+          {/* Jovial, 3 Dec (from Nesil's 23 Nov work): Key details in two tabs; the RP never has Contract details */}
+          <KeyDetails
+            tab={keysTab}
+            onTab={setKeysTab}
+            panels={{
+              course: (
                 <>
-                  <Row k="Offer" v={`${offer.kind === 'conditional' ? 'Conditional' : 'Unconditional'}, ${shortDate(new Date(offer.at))}`} />
-                  <Row
-                    k="Accept by"
+                  <KeyRow k="Application" v={<span className="num">{a.id}</span>} />
+                  <KeyRow k="Application start date" v={<span className="num">{keyDay(a.created)}</span>} />
+                  <KeyRow k="Intake" v={a.intake} />
+                  <KeyRow k="Program level" v={c.level} />
+                  <KeyRow k="Study area" v={c.area} />
+                  <KeyRow k="Duration" v={duration(c.months)} />
+                  <KeyRow k="Campus" v={campusLabel(c.campus)} />
+                  <KeyRow k="Tuition, per year" v={<span className="num">{money(c.tuition, c.currency)}</span>} />
+                  {c.scholarship > 0 && <KeyRow k="Scholarship" v={<span className="num">Up to {money(c.scholarship, c.currency)}</span>} />}
+                  {/* GSP enters these; the RP reads them */}
+                  <KeyRow k="Course start date" v={a.fees?.start ? <span className="num">{dayText(a.fees.start)}</span> : <span className="cdl__soft">Not added yet</span>} />
+                  <KeyRow k="Census date" v={a.fees?.census[0] ? <span className="num">{dayText(a.fees.census[0])}</span> : <span className="cdl__soft">Not added yet</span>} />
+                </>
+              ),
+              more: (
+                <>
+                  <KeyRow k="Acceptance ID" v={a.acceptanceId ? <span className="num">{a.acceptanceId}</span> : <span className="cdl__soft">Not added yet</span>} />
+                  <KeyRow k="Institution ID" v={a.uniRef ? <span className="num">{a.uniRef}</span> : <span className="cdl__soft">Not added yet</span>} />
+                  <OfferRows offer={offer} currency={c.currency} />
+                  <KeyRow
+                    k="Counsellor"
                     v={
                       <span>
-                        {shortDate(new Date(offer.acceptBy))} <span className="cdl__soft num">· {acceptLeft === 1 ? '1 day left' : `${acceptLeft} days left`}</span>
+                        {counsellor?.name}
+                        {counsellor?.id === 'me' ? <span className="cdl__soft"> (you)</span> : ''}
                       </span>
                     }
                   />
-                  <Row k="Deposit" v={<span className="num">{money(offer.deposit, c.currency)}</span>} />
+                  {branchOf(counsellor) && <KeyRow k="Branch" v={branchOf(counsellor)} />}
+                  {/* the RP's own commission on this course (amounts only, R216); RP Admin only */}
+                  {!noBaseCommission && <KeyRow k="Base commission" v={<span className="num">{earn.text}</span>} />}
                 </>
-              )}
-              <Row
-                k="Counsellor"
-                v={
-                  <span>
-                    {counsellor?.name}
-                    {counsellor?.id === 'me' ? <span className="cdl__soft"> (you)</span> : ''}
-                  </span>
-                }
-              />
-              {!noBaseCommission && <Row k="Base commission" v={<span className="num">{earn.text}</span>} />}
-              <Row k="Started" v={shortDate(new Date(a.created))} />
-            </dl>
-          </section>
+              ),
+            }}
+          />
         </aside>
       </div>
 
@@ -605,14 +615,6 @@ function stageDates(a: Application): (number | undefined)[] {
   return stageDatesOf(a);
 }
 
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="cdl__row">
-      <dt>{k}</dt>
-      <dd>{v}</dd>
-    </div>
-  );
-}
 
 /* ---------- what to upload ---------- */
 

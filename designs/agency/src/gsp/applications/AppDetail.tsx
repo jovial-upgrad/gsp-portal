@@ -1,4 +1,5 @@
-import { FeeRows } from '../../finance/commission/AppFees';
+import { KeyDetails, goToFeeRow } from '../../screens/applications/KeyDetails';
+import { gspKeyPanels } from '../../institution/applications/KeyPanels';
 import { HOME_RP } from '../rps';
 import { sampleRps } from '../../institution/data/records';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -9,7 +10,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { AppRank } from '../../components/RankTag';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { MoreMenu } from '../../components/MoreMenu';
-import { FLAG, money } from '../../data/courses';
+import { FLAG } from '../../data/courses';
 import { shortDate } from '../../data/dates';
 import { fullName, readiness, TESTS, type Member, type Student } from '../../data/students';
 import {
@@ -33,9 +34,11 @@ import {
   type EndKind,
   type StatusKey,
   type Need,
+  type KeyTab,
+  gspUnread,
   reached as hasReached, stageDatesOf,
 } from '../../data/applications';
-import { campusLabel, duration, UniMark } from '../courses/parts';
+import { campusLabel, UniMark } from '../courses/parts';
 import { Avatar, CopyButton } from '../students/parts';
 import type { RecordTab } from '../students/StudentRecord';
 import { AssistMark, StageTrack } from './parts';
@@ -171,6 +174,12 @@ export function AppDetail({
   const reached = stageDates(a, a.deferredFrom ? (mine).find((x) => x.id === a.deferredFrom) : undefined);
   const unreadMail = desk.mails.filter((m) => m.box === 'in' && !m.read).length;
   const refMissing = isOpen(a) && isSubmitted(a) && !a.uniRef && !a.noRef;
+  // Key details' tab (Jovial, 3 Dec): Course details first
+  const [keysTab, setKeysTab] = useState<KeyTab>('course');
+  // Jovial, 3 Dec: opening the chat reads the RP's new messages, so the list's chat dot goes
+  useEffect(() => {
+    if (tab === 'chat' && gspUnread(a)) update((x) => ({ ...x, gspSeen: Date.now() }));
+  }, [tab, a.chat.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a request started from Documents is for this visit to the chat only
   useEffect(() => {
@@ -353,7 +362,6 @@ export function AppDetail({
 
   // the offer's facts sit in Key details until the deposit is paid; its conditions are needs, in Documents
   const offer = a.offer && isOpen(a) && !hasReached(a, 'paid') ? a.offer : undefined;
-  const acceptLeft = offer ? Math.max(0, Math.ceil((offer.acceptBy - Date.now()) / 86_400_000)) : 0;
 
   return (
     <div className="record aapp gapp">
@@ -647,59 +655,46 @@ export function AppDetail({
               </div>
             </dl>
           </section>
-          <section className="card acard acard--keys">
-            <h2 className="acard__title">Key details</h2>
-            <dl className="cdl">
-              <Row k="Application" v={<span className="num">{a.id}</span>} />
-              {a.uniRef && <Row k="University reference" v={<span className="num">{a.uniRef}</span>} />}
-              <Row
-                k="Intake"
-                v={
-                  deferOk ? (
-                    <span className="defer-row">
-                      {a.intake}
-                      <button type="button" className="btn btn--link defer-row__go" disabled={!!deferNo} aria-describedby={deferNo ? 'defer-row-note' : undefined} onClick={() => setDeferring(true)}>
-                        Defer
-                      </button>
-                      {deferNo && (
-                        <span className="defer-row__note" id="defer-row-note">
-                          {deferNo}
-                        </span>
-                      )}
+          {/* Jovial, 3 Dec (from Nesil's 23 Nov work): Key details in tabs; Contract details only in GSP's roles */}
+          <KeyDetails
+            tab={keysTab}
+            onTab={setKeysTab}
+            panels={gspKeyPanels({
+              a,
+              me: gsp.name,
+              update,
+              log,
+              say,
+              onRef: setRef,
+              agency,
+              offer,
+              counsellor,
+              intake: deferOk ? (
+                <span className="defer-row">
+                  {a.intake}
+                  <button type="button" className="btn btn--link defer-row__go" disabled={!!deferNo} aria-describedby={deferNo ? 'defer-row-note' : undefined} onClick={() => setDeferring(true)}>
+                    Defer
+                  </button>
+                  {deferNo && (
+                    <span className="defer-row__note" id="defer-row-note">
+                      {deferNo}
                     </span>
-                  ) : (
-                    a.intake
-                  )
-                }
-              />
-              {/* the fee and dates commission is worked out from, filled in by Admissions (9 Nov) */}
-              <FeeRows a={a} me={gsp.name} currency={c.currency} update={update} log={log} say={say} />
-              <Row k="Campus" v={campusLabel(c.campus)} />
-              <Row k="Length" v={duration(c.months)} />
-              {c.scholarship > 0 && <Row k="Course scholarship" v={<span className="num">Up to {money(c.scholarship, c.currency)}</span>} />}
-              {offer && (
+                  )}
+                </span>
+              ) : (
+                a.intake
+              ),
+              people: (
                 <>
-                  <Row k="Offer" v={`${offer.kind === 'conditional' ? 'Conditional' : 'Unconditional'}, ${shortDate(new Date(offer.at))}`} />
-                  <Row
-                    k="Accept by"
-                    v={
-                      <span>
-                        {shortDate(new Date(offer.acceptBy))} <span className="cdl__soft num">· {acceptLeft === 1 ? '1 day left' : `${acceptLeft} days left`}</span>
-                      </span>
-                    }
-                  />
-                  <Row k="Deposit" v={<span className="num">{money(offer.deposit, c.currency)}</span>} />
+                  {/* Jovial, 18 Nov: every Admissions user can change the application BDM (logged) */}
+                  {/* Jovial, 19 Nov: the queue's leader and members can reassign it within the queue (logged) */}
+                  <AppAllocatedRow a={a} me={GSP_USER.name} update={update} log={log} say={say} />
+                  <AppBdmRow a={a} who={{ counsellor: counsellor?.name, country: s.country }} canEdit update={update} log={log} say={say} />
                 </>
-              )}
-              {counsellor && <Row k="Counsellor" v={counsellor.name} />}
-              {/* Jovial, 18 Nov: every Admissions user can change the application BDM (logged) */}
-              {/* Jovial, 19 Nov: the queue's leader and members can reassign it within the queue (logged) */}
-              <AppAllocatedRow a={a} me={GSP_USER.name} update={update} log={log} say={say} />
-              <AppBdmRow a={a} who={{ counsellor: counsellor?.name, country: s.country }} canEdit update={update} log={log} say={say} />
-              {!noBaseCommission && <Row k="Base commission" v={<span className="num">{earn.text}</span>} />}
-              <Row k="Started" v={shortDate(new Date(a.created))} />
-            </dl>
-          </section>
+              ),
+              baseCommission: noBaseCommission ? undefined : earn.text,
+            })}
+          />
         </aside>
       </div>
 
@@ -718,14 +713,9 @@ export function AppDetail({
             : undefined
         }
         onFees={() => {
-          // Finance, 1 Dec: the gate's link to the fee rows in Key details
+          // Finance, 1 Dec: the gate's link to the fee rows in Key details (Jovial, 3 Dec: on Contract details)
           setChanging(false);
-          window.setTimeout(() => {
-            const rows = [...document.querySelectorAll<HTMLElement>('[id^="gfee-row-"]')];
-            const row = rows.find((r) => /Not added yet/.test(r.textContent ?? '')) ?? rows[0];
-            row?.scrollIntoView({ block: 'center' });
-            row?.querySelector('button')?.focus();
-          }, 60);
+          goToFeeRow(setKeysTab);
         }}
       />
       <CondDialog v={cond ? condViews(a).find((v) => v.id === cond) ?? null : null} s={s} onClose={() => setCond(null)} />
@@ -765,14 +755,6 @@ function stageDates(a: Application, from?: Application): (number | undefined)[] 
   return own.map((d, i) => (i < stageOf(a) && (i === 0 || d === undefined) && was[i] !== undefined ? was[i] : d));
 }
 
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="cdl__row">
-      <dt>{k}</dt>
-      <dd>{v}</dd>
-    </div>
-  );
-}
 
 
 /* ---------- what's with the RP ---------- */

@@ -123,7 +123,7 @@ const SHOT = process.env.SHOT;
     await p.keyboard.press('Escape'); await wait(500);
     await openApp('GSP-23941');
     ok(/Deferred/.test(await p.locator('.ahead').innerText()) && (await p.locator('.defer-band').count()) === 1, `${width}px B6: RP Admin sees the original closed as Deferred, linked to the copy`);
-    ok(/Secondary/.test(await p.locator('.ahead').innerText()), `${width}px B6: …no longer the primary`);
+    ok(/Additional/.test(await p.locator('.ahead').innerText()), `${width}px B6: …no longer the primary`);
     ok(!(await p.locator('#achat-input').count()) && (await p.locator('.defer-foot').count()) === 1, `${width}px S17: RP Admin can't message on the deferred original`);
     if (SHOT && width === 1440) await p.screenshot({ path: `${SHOT}-old-rp-${width}.png` });
     await p.locator('.defer-band').getByRole('button', { name: `Open ${copyId}` }).click(); await wait(1200);

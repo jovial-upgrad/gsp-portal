@@ -31,7 +31,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     let shown = 0;
     for (const id of width < 700 ? ['IP2', 'RP4', 'C1'] : cases) {
       await pick(id);
-      await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
       const t = await p.locator('main').innerText();
       const bar = await p.locator('.scen').innerText().catch(() => '');
       if (bar.includes(`Scenario ${id}`) && /\(sample\)/.test(t)) shown++;
@@ -46,9 +46,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const navs = await p.evaluate(() => [...new Set([...document.querySelectorAll('nav button')].map((e) => e.textContent.trim()).filter(Boolean))]);
       for (const n of navs) {
         await p.evaluate((n) => { const x = [...document.querySelectorAll('nav button')].find((e) => e.textContent.trim() === n); x && x.click(); }, n); await wait(500);
-        const tabs = await p.locator('main [role=tab]').count();
+        const tabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').count();
         for (let i = -1; i < Math.min(tabs, 8); i++) {
-          if (i >= 0) { await p.locator('main [role=tab]').nth(i).click().catch(() => {}); await wait(250); }
+          if (i >= 0) { await p.locator('main [role=tab]:not(.akeys__tabs *)').nth(i).click().catch(() => {}); await wait(250); }
           if ((await p.locator('body').innerText()).includes('This screen didn’t open')) {
             broke.push(`${n}${i >= 0 ? ` tab ${i + 1}` : ''}`);
             await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Back to the screen'); x && x.click(); }); await wait(300);
@@ -64,7 +64,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width === 1440) {
       await pick('IP6');
       await nav('Setup');
-      await p.locator('main [role=tab]', { hasText: /^University terms/ }).click(); await wait(400);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).click(); await wait(400);
       ok(/VET 10%.*ELICOS 20%/.test(await p.locator('main').innerText()), 'IP6: the terms list shows VET and ELICOS rates');
       await p.locator('main tbody tr').first().locator('button').last().click(); await wait(300);
       await p.getByRole('menuitem', { name: /Edit/ }).first().click(); await wait(700);
@@ -81,7 +81,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width === 1440) {
       await pick('IP12B');
       await nav('Setup');
-      await p.locator('main [role=tab]', { hasText: /^Institution partners/ }).click(); await wait(400);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Institution partners/ }).click(); await wait(400);
       await p.locator('main tbody tr').first().locator('button').last().click(); await wait(300);
       await p.getByRole('menuitem', { name: /Edit/ }).first().click(); await wait(700);
       const g = await p.locator('[role=dialog] select').evaluateAll((ss) => Object.fromEntries(ss.map((s) => [s.id, s.value])));
@@ -94,7 +94,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     // the clock: a month on, the date and at least one line's status move (IP3: students reach their census dates)
     await pick('IP3');
     await nav(width < 700 ? 'Lines' : 'Commission lines');
-    await p.locator('main [role=tab]', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
     const d0 = await p.locator('.scen__date').innerText();
     const s0 = await p.locator('main').innerText();
     for (let i = 0; i < 6; i++) { await p.locator('.scen__clock button', { hasText: '+1 month' }).click(); await wait(250); }
