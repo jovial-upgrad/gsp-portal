@@ -6,7 +6,7 @@
  * count, rate, list and chart is worked out from these records in `metrics.ts`.
  */
 import { COURSES, UNIVERSITIES, type Destination } from '../data/courses';
-import { CLOSE_AT, STATUS, type EndKind, type StatusKey } from '../data/applications';
+import { CLOSE_AT, DEFER_KIND, DEFER_RESTART, STATUS, type EndKind, type StatusKey } from '../data/applications';
 import { OTHER_REASON, peopleOf, sampleCloseReasons, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from '../admin/data/config';
 import { RP_STATUSES, todayIso, type RpStatus } from '../institution/data/records';
 
@@ -39,6 +39,9 @@ export type RepApp = {
   end?: { kind: EndKind; at: number; reason: string };
   /** Documents on the application. */
   docs: number;
+  /** Q10 (2 Dec): a deferral chain, as on the application: the one this continues after, and the one it continues as. */
+  deferredFrom?: string;
+  deferredTo?: string;
 };
 export type Reporting = { rps: RepRp[]; students: RepStudent[]; apps: RepApp[]; users: User[]; queues: Queue[]; regions: Region[] };
 
@@ -190,7 +193,33 @@ export function sampleReporting(seed = 18_11_2026): Reporting {
       });
     }
   }
+  deferSome(apps, rng(seed + 7), today);
   return { rps, students, apps: apps.sort((a, b) => b.created - a.created), users, queues, regions };
+}
+
+/**
+ * Deferrals (Q10, 2 Dec) in the sample: a few applications with the university and still open defer to an intake
+ * three to six months later. As on the application page, the application closes as Deferred and a linked copy starts
+ * at Submitted to university (With the university) for the new intake: a chain targets count once (3 Dec).
+ */
+function deferSome(apps: RepApp[], r: () => number, today: number) {
+  const lodged = STATUS[DEFER_RESTART].stage;
+  const can = apps.filter((a) => !a.end && a.moves[a.moves.length - 1].s !== 'enrolled' && STATUS[a.moves[a.moves.length - 1].s].stage >= lodged);
+  const why = CLOSE_REASONS[DEFER_KIND] ?? [OTHER_REASON];
+  can.forEach((a, i) => {
+    if (i % 23 !== 4 || r() < 0.3) return;
+    const last = a.moves[a.moves.length - 1].at;
+    const at = Math.min(today - DAY, last + (1 + r() * 10) * DAY);
+    if (at <= last) return;
+    const [y, m] = a.intake.split('-').map(Number);
+    const k = y * 12 + m - 1 + 3 + Math.floor(r() * 4);
+    const intake = `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+    const id = `E00${String(110_000 + apps.length).padStart(6, '0')}`;
+    a.moves = [...a.moves, { s: 'closed', at }];
+    a.end = { kind: DEFER_KIND, at, reason: why[Math.floor(r() * why.length)] };
+    a.deferredTo = id;
+    apps.push({ ...a, id, intake, created: at, moves: [{ s: DEFER_RESTART, at }], end: undefined, deferredFrom: a.id, deferredTo: undefined });
+  });
 }
 
 /** Why applications close: Admin's Closing reasons for each way of closing (Jovial, 18 Nov). */

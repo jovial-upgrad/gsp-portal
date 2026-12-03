@@ -610,7 +610,7 @@ export function clock(a: Application) {
  * A student's primary application (Nesil, 6 Nov): the one GSP · Admin or GSP · Admissions marked, else their first
  * (the earliest added). A student with one application has it as primary; every other one is secondary.
  */
-export function primaryOf(list: Application[], studentId: string, chosen?: string): string | undefined {
+export function primaryOf(list: Pick<Application, 'id' | 'studentId' | 'created' | 'deferredTo'>[], studentId: string, chosen?: string): string | undefined {
   const mine = list.filter((a) => a.studentId === studentId);
   // Q10 (2 Dec): a deferred application's place passes to its copy, down the chain
   const follow = (id: string | undefined) => {
@@ -622,7 +622,7 @@ export function primaryOf(list: Application[], studentId: string, chosen?: strin
     return id;
   };
   if (chosen && mine.some((a) => a.id === chosen)) return follow(chosen);
-  return follow(mine.reduce<Application | undefined>((p, a) => (!p || a.created < p.created ? a : p), undefined)?.id);
+  return follow(mine.reduce<(typeof mine)[number] | undefined>((p, a) => (!p || a.created < p.created ? a : p), undefined)?.id);
 }
 export type Rank = 'Primary' | 'Secondary';
 export const rankOf = (list: Application[], a: Application, chosen?: string): Rank => (primaryOf(list, a.studentId, chosen) === a.id ? 'Primary' : 'Secondary');

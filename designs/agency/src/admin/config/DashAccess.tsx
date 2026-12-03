@@ -141,7 +141,7 @@ function ByRole({ a, users, change, say }: { a: DashAccess; users: Users; change
       <p className="cfg__legend">
         {DASH_LEVELS.map(([l]) => (
           <span key={l} className="dax__key">
-            <Lv l={l} long /> {l === 'none' ? 'Not in their menu' : l === 'view' ? 'Can look' : 'Can look and change (Targets, Dashboard settings)'}
+            <Lv l={l} long /> {l === 'none' ? 'Not in their menu' : l === 'view' ? 'Can look' : 'Can look and change (Targets: upload and change values; Dashboard settings)'}
           </span>
         ))}
       </p>

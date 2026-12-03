@@ -27,7 +27,7 @@
 .ins-card__sub { margin: 2px 0 0; font-size: var(--t-caption); color: var(--text-3); }
 .ins-card--flush { padding: 0; overflow: hidden; }
 .ins-card--flush .ins-card__head { padding: var(--sp-20) var(--sp-20) 0; }
-.ins-scroll { overflow-x: auto; }
+.ins-scroll { overflow-x: auto; position: relative; }
 
 /* filter bar */
 .ins-filters { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); position: sticky; top: 0; z-index: 3; }
@@ -147,4 +147,61 @@
   .ins-filters__dates input { min-width: 0; flex: 1 1 120px; }
   .ins-funnel__row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 56px 48px; gap: var(--sp-8); }
   .ins-funnel__row > :nth-child(5) { display: none; }
+}
+
+/* 3 Dec: the one target display (TargetMeter): actual / target in text tokens, a thin bar (6px, 4px in a cell) on a
+   lighter step of its own ramp, and a 2px pace marker at the share of the period gone. The words say the state;
+   the fill only repeats it (On pace: series blue; Target met: ok; Behind pace: bad). */
+.tgm { display: grid; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.tgm__k { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.tgm__v { font-size: var(--t-body); color: var(--text); }
+.tgm__a { font-weight: var(--fw-semi); }
+.tgm__t { color: var(--text-2); }
+.tgm__bar { position: relative; display: block; height: 6px; margin: 4px 0; border-radius: 3px; background: var(--viz-seq-1); }
+.tgm__fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--viz-1); min-width: 2px; }
+.tgm[data-state="met"] .tgm__bar { background: var(--ok-bg); }
+.tgm[data-state="met"] .tgm__fill { background: var(--ok-dot); }
+.tgm[data-state="behind"] .tgm__bar { background: var(--bad-bg); }
+.tgm[data-state="behind"] .tgm__fill { background: var(--bad-dot); }
+.tgm__pace { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
+.tgm__sub { font-size: var(--t-caption); color: var(--text-3); }
+.tgm__st { color: var(--text-2); font-weight: var(--fw-medium); }
+.tgm[data-state="behind"] .tgm__st { color: var(--bad); }
+.tgm[data-state="met"] .tgm__st { color: var(--ok); }
+.tgm__ver { font-size: var(--t-caption); color: var(--text-3); }
+.tgm__none { font-size: var(--t-caption); color: var(--text-3); }
+.tgm--compact { min-width: 112px; max-width: 220px; gap: 2px; text-align: left; }
+.tgm--compact .tgm__v { font-size: var(--t-label); }
+.tgm--compact .tgm__bar { height: 4px; margin: 3px 0; }
+.tgm--compact .tgm__pace { top: -3px; bottom: -3px; }
+.tgm-list { display: grid; gap: var(--sp-12); }
+.tgm-list .tgm--compact + .tgm--compact { margin-top: -4px; }
+/* a list of meters: one per metric, aligned */
+.tgm-grid { display: grid; gap: var(--sp-16) var(--sp-24); grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.ins-tab td .tgm--compact { margin-left: auto; }
+/* the version picker, beside the filter bar on every dashboard that shows targets */
+.tgv { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.tgv__k { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text-2); }
+.tgv .control { min-width: 260px; }
+.ins-tgbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16); }
+@media (max-width: 760px) {
+  .tgv { display: grid; width: 100%; gap: var(--sp-6); }
+  .tgv .control { min-width: 0; width: 100%; }
+}
+/* Targets page: coverage and the log */
+.tg-cov { display: grid; gap: var(--sp-12); }
+.tg-cov__row { display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) 110px; gap: var(--sp-12); align-items: center; font-size: var(--t-label); }
+.tg-cov__bar { position: relative; height: 6px; border-radius: 3px; background: var(--viz-seq-1); }
+.tg-cov__fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--viz-1); }
+.tg-cov__n { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tg-cov details { grid-column: 1 / -1; font-size: var(--t-caption); color: var(--text-3); margin-top: -6px; }
+.tg-cov summary { cursor: pointer; color: var(--link); }
+.tg-log { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-8); }
+.tg-log li { display: grid; gap: 2px; padding: var(--sp-8) 0; border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--text); }
+.tg-log li:first-child { border-top: 0; }
+.tg-log time { font-size: var(--t-caption); color: var(--text-3); }
+.tg-edit { padding: 0; border: 0; background: none; font: inherit; color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .tg-cov__row { grid-template-columns: minmax(0, 1fr) 90px; }
+  .tg-cov__bar { grid-column: 1 / -1; grid-row: 2; }
 }

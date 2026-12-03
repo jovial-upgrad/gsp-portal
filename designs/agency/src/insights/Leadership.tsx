@@ -9,8 +9,9 @@ import { ACTION_FROM, groupOf } from '../finance/commission/model';
 import { ctxUnis, ipName } from '../finance/commission/store';
 import type { Reporting, RepApp } from './data';
 import { applyFilters, expected, fyMonths, fyOf, groupBy, isLive, milestoneOf, monthText, msOf, pct, rate, reachedAt, series, stageRates, type Filters, type InsightSettings } from './metrics';
-import { targetFor, QUARTERS, type TargetVersion } from './targets';
-import { Card, Drill, FilterBar, Num, Seg, Table, Tabs, useDrill, type Col } from './parts';
+import { entityOf, figure, inScope, revenueFigure, QUARTERS, REVENUE_LEVELS, TARGET_LEVELS, TARGET_METRICS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
+import { TargetMeter, TargetMoney } from './TargetMeter';
+import { Card, CsvButton, Drill, FilterBar, Num, Seg, Table, Tabs, useDrill, type Col } from './parts';
 
 /* ---------- a month × something table, with the financial year's quarters and total ---------- */
 type Period = { key: string; label: string; months: string[] };
@@ -22,11 +23,11 @@ function periodsOf(fy: number, s: InsightSettings): Period[] {
 export type Section = { title: string; sub?: string; head: string[]; rows: (string | number)[][]; node: ReactNode };
 
 /** One section: rows × periods, each cell a number from the applications in it. */
-function matrix(title: string, sub: string, rowName: string, keys: string[], periods: Period[], cell: (k: string, p: Period) => { text: string; apps?: RepApp[]; v?: number }, n: (l: RepApp[], t: string, text: string) => ReactNode): Section {
+function matrix(title: string, sub: string, rowName: string, keys: string[], periods: Period[], cell: (k: string, p: Period) => { text: string; apps?: RepApp[]; v?: number; node?: ReactNode }, n: (l: RepApp[], t: string, text: string) => ReactNode): Section {
   const head = [rowName, ...periods.map((p) => p.label)];
   const rows = keys.map((k) => [k, ...periods.map((p) => cell(k, p).text)]);
   type R = { k: string };
-  const cols: Col<R>[] = [{ h: rowName, v: (r) => r.k }, ...periods.map((p): Col<R> => ({ h: p.label, n: true, v: (r) => { const c = cell(r.k, p); return c.apps ? n(c.apps, `${r.k}, ${p.label}`, c.text) : c.text; } }))];
+  const cols: Col<R>[] = [{ h: rowName, v: (r) => r.k }, ...periods.map((p): Col<R> => ({ h: p.label, n: true, v: (r) => { const c = cell(r.k, p); return c.node ?? (c.apps ? n(c.apps, `${r.k}, ${p.label}`, c.text) : c.text); } }))];
   return { title, sub, head, rows, node: <Table rows={keys.map((k) => ({ k }))} cols={cols} rowKey={(r) => r.k} /> };
 }
 
@@ -35,25 +36,29 @@ const intakeMonth = (x: string) => {
   const d = new Date(`1 ${x}`);
   return isNaN(d.getTime()) ? x.slice(0, 7) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-type Tab = 'pack' | 'country' | 'ip';
+type Tab = 'pack' | 'targets' | 'country' | 'ip';
 /**
  * Leadership (round 5, 18 Nov): Lav's Leadership pack and country report, and Matt's IP views. Periods follow the
  * course start (commencement month), the financial year from the settings. "Download the pack" saves every section.
  */
-export function Leadership({ d, s, f, setF, now, target, versions, res, ips, fx }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; target?: TargetVersion; versions: TargetVersion[]; res: Result; ips: InstitutionPartner[]; fx: FxWeek[] }) {
+export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, res, ips, fx }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; tg: TargetCtx; picker: ReactNode; versions: TargetVersion[]; names: Record<TargetLevel, string[]>; res: Result; ips: InstitutionPartner[]; fx: FxWeek[] }) {
   // Jovial, 18 Nov: every amount in AUD at this week's rates (Admin › Currency exchange), as the Finance tabs
   const aud = useMemo(() => audOf(fx), [fx]);
   const [tab, setTab] = useState<Tab>('pack');
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
+  // 3 Dec: targets count unique students by intake; the period's months come from the intake filter or a table's own periods
+  const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string, text?: string) => <Num apps={l} open={open} title={t}>{text}</Num>;
   return (
     <div className="ins">
       <PageHead title="Leadership" lead="The Leadership pack, a country's report and the IP team's views. Periods follow the course start, in the financial year." />
       <FilterBar d={d} f={f} set={setF} />
-      <Tabs label="Leadership dashboards" value={tab} items={[['pack', 'Leadership pack'], ['country', 'Country report'], ['ip', 'IP team']]} onPick={setTab} />
-      {tab === 'pack' && <Pack d={d} apps={apps} s={s} now={now} target={target} res={res} n={n} aud={aud} />}
-      {tab === 'country' && <Country d={d} apps={apps} s={s} now={now} target={target} versions={versions} res={res} n={n} aud={aud} />}
+      {tab !== 'ip' && <div className="ins-tgbar">{picker}</div>}
+      <Tabs label="Leadership dashboards" value={tab} items={[['pack', 'Leadership pack'], ['targets', 'Targets by level'], ['country', 'Country report'], ['ip', 'IP team']]} onPick={setTab} />
+      {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} />}
+      {tab === 'targets' && <ByLevel apps={apps} base={base} s={s} tg={tg} names={names} n={n} />}
+      {tab === 'country' && <Country d={d} apps={apps} base={base} s={s} now={now} tg={tg} versions={versions} res={res} n={n} aud={aud} />}
       {tab === 'ip' && <IpTeam apps={apps} s={s} ips={ips} n={n} />}
       <Drill open={!!drill} title={drill?.title ?? ''} apps={drill?.apps ?? []} d={d} s={s} now={now} onClose={close} />
     </div>
@@ -64,7 +69,13 @@ const students = (l: RepApp[]) => new Set(l.map((a) => a.student)).size;
 /** The applications whose course starts in a period. */
 const inP = (l: RepApp[], p: Period) => l.filter((a) => p.months.includes(a.intake));
 
-function Pack({ d, apps, s, now, target, res, n, aud }: { d: Reporting; apps: RepApp[]; s: InsightSettings; now: number; target?: TargetVersion; res: Result; n: N; aud: Aud }) {
+/** A figure in a table cell, for a period of the table (its own pace). */
+const cellOf = (tg: TargetCtx, x: Figure, n: N, title: string) => ({
+  text: `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}`,
+  apps: x.actual,
+  node: <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, title)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />,
+});
+function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; res: Result; n: N; aud: Aud }) {
   const thisFy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
   const [fy, setFy] = useState(thisFy);
   const P = periodsOf(fy, s);
@@ -85,11 +96,7 @@ function Pack({ d, apps, s, now, target, res, n, aud }: { d: Reporting; apps: Re
       const l = all.filter((a) => a.dest === k);
       return { text: l.length ? `${l.length} · ${pct(rate(l.length, all.length), 0)}` : '—', apps: l };
     }, n),
-    matrix('Destination targets', `Enrolments against the ${target?.name ?? 'current'} targets (Destination level)`, 'Destination', dests, Q, (k, p) => {
-      const l = enrolled(inP(by('dest', k), p));
-      const t = targetFor(target, 'Destination', k, 'enrolled', p.months);
-      return { text: `${l.length}${t !== null ? ` / ${t}` : ''}`, apps: l };
-    }, n),
+    matrix('Destination targets', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} (Destination level) · the marker is the share of each quarter gone`, 'Destination', dests, Q, (k, p) => cellOf(tg, figure(tg, base, 'Destination', k, 'enrolled', p.months), n, `${k}, ${p.label}: enrolled`), n),
     rpCos(res, regions, P, s, aud),
     matrix('App to enrolment conversion by sales region', 'Unique students: enrolled ÷ applied', 'Sales region', regions, P, (r, p) => {
       const l = inP(by('region', r), p);
@@ -100,11 +107,7 @@ function Pack({ d, apps, s, now, target, res, n, aud }: { d: Reporting; apps: Re
       const l = inP(apps.filter((a) => a.bdm === b), p);
       return { text: `${students(l)} · ${students(enrolled(l))}`, apps: l };
     }, n),
-    matrix('BDM target vs actual', `Enrolments against the ${target?.name ?? 'current'} targets`, 'Application BDM', [...new Set(apps.map((a) => a.bdm))].sort(), Q, (b, p) => {
-      const e = enrolled(inP(apps.filter((a) => a.bdm === b), p));
-      const t = targetFor(target, 'BDM', b, 'enrolled', p.months);
-      return { text: `${e.length}${t !== null ? ` / ${t}` : ''}`, apps: e };
-    }, n),
+    matrix('BDM target vs actual', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} · the marker is the share of each quarter gone`, 'Application BDM', [...new Set(apps.map((a) => a.bdm))].sort(), Q, (b, p) => cellOf(tg, figure(tg, base, 'BDM', b, 'enrolled', p.months), n, `${b}, ${p.label}: enrolled`), n),
     matrix('Visa pass rate by sales region', 'Granted ÷ (granted + refused)', 'Sales region', regions, P, (r, p) => {
       const l = inP(by('region', r), p);
       const g = l.filter((a) => reachedAt(a, visa.status) !== undefined);
@@ -174,10 +177,11 @@ function activeRps(d: Reporting, apps: RepApp[], s: InsightSettings, fy: number)
 }
 
 /* A country's report (Lav's Bangladesh FY27): app generation against targets, forecast, payables, P&L lines */
-function Country({ d, apps, s, now, target, versions, res, n, aud }: { d: Reporting; apps: RepApp[]; s: InsightSettings; now: number; target?: TargetVersion; versions: TargetVersion[]; res: Result; n: N; aud: Aud }) {
+function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; versions: TargetVersion[]; res: Result; n: N; aud: Aud }) {
+  const projections = versions.filter((v) => v.kind === 'Projection');
   const regions = [...new Set(d.apps.map((a) => a.region))].sort();
   const [region, setRegion] = useState(regions.includes('Bangladesh') ? 'Bangladesh' : regions[0]);
-  const [proj, setProj] = useState(versions.find((v) => /projection/i.test(v.name))?.id ?? '');
+  const [proj, setProj] = useState(projections[0]?.id ?? '');
   const l = apps.filter((a) => a.region === region);
   const fy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
   const P = periodsOf(fy, s);
@@ -186,10 +190,12 @@ function Country({ d, apps, s, now, target, versions, res, n, aud }: { d: Report
   // app generation by intake
   type G = { k: string; cells: (p: Period) => ReactNode; csv: (p: Period) => string | number };
   const gen: G[] = [
-    { k: 'Target enrolment', cells: (p) => targetFor(target, 'Sales region', region, 'enrolled', p.months) ?? '—', csv: (p) => targetFor(target, 'Sales region', region, 'enrolled', p.months) ?? '' },
-    { k: 'Target unique applications', cells: (p) => targetFor(target, 'Sales region', region, 'received', p.months) ?? '—', csv: (p) => targetFor(target, 'Sales region', region, 'received', p.months) ?? '' },
-    { k: 'Actual unique applications', cells: (p) => n(inP(l, p), `${region}, ${p.label}`, String(students(inP(l, p)))), csv: (p) => students(inP(l, p)) },
-    { k: 'Actual enrolment', cells: (p) => { const e = inP(l, p).filter((a) => reachedAt(a, enr.status) !== undefined); return n(e, `${region}, ${p.label}: enrolled`, String(students(e))); }, csv: (p) => students(inP(l, p).filter((a) => reachedAt(a, enr.status) !== undefined)) },
+    // 3 Dec: the region's targets with pace, unique students (a deferral once), each period with its own pace
+    ...(['received', 'enrolled'] as const).map((k): G => ({
+      k: k === 'received' ? 'Unique applications vs target' : 'Enrolments vs target',
+      cells: (p) => cellOf(tg, figure(tg, base, 'Sales region', region, k, p.months), n, `${region}, ${p.label}`).node,
+      csv: (p) => cellOf(tg, figure(tg, base, 'Sales region', region, k, p.months), n, '').text,
+    })),
     { k: 'Actual conversion', cells: (p) => pct(rate(students(inP(l, p).filter((a) => reachedAt(a, enr.status) !== undefined)), students(inP(l, p)))), csv: (p) => pct(rate(students(inP(l, p).filter((a) => reachedAt(a, enr.status) !== undefined)), students(inP(l, p)))) },
   ];
   const gcols: Col<G>[] = [{ h: region, v: (r) => r.k }, ...P.map((p): Col<G> => ({ h: p.label, n: true, v: (r) => r.cells(p), csv: (r) => r.csv(p) }))];
@@ -239,7 +245,7 @@ function Country({ d, apps, s, now, target, versions, res, n, aud }: { d: Report
         <span className="ins-note">Sales region</span>
         <Seg label="Sales region" value={region} items={regions.map((r) => [r, r] as [string, string])} onPick={setRegion} />
       </div>
-      <Card title="App generation by intake" sub={`Targets: ${target?.name ?? 'none'} (Sales region level)`} flush>
+      <Card title="App generation by intake" sub={`Targets: ${tg.v?.name ?? 'none'} (Sales region level) · the marker is the share of each period gone`} flush>
         <Table rows={gen} cols={gcols} rowKey={(r) => r.k} />
       </Card>
       <Card title="App generation, the last 12 weeks" sub="By application BDM, by the week received" flush>
@@ -248,7 +254,7 @@ function Country({ d, apps, s, now, target, versions, res, n, aud }: { d: Report
       <div className="ins-acts">
         <span className="ins-note">Country manager's projection from</span>
         <SelectInput id="cr-proj" aria-label="Projection version" value={proj} placeholder="No projection" allowEmpty onChange={(e) => setProj(e.target.value)}>
-          {versions.map((v) => (
+          {projections.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
             </option>
@@ -264,6 +270,38 @@ function Country({ d, apps, s, now, target, versions, res, n, aud }: { d: Report
         <Table rows={pl} cols={plCols} rowKey={(r) => r.k} />
       </Card>
     </>
+  );
+}
+
+/* Targets by level (Jovial, 3 Dec): every level's targets with pace, for the period (the intake filter, else this FY) */
+function ByLevel({ apps, base, s, tg, names, n }: { apps: RepApp[]; base: RepApp[]; s: InsightSettings; tg: TargetCtx; names: Record<TargetLevel, string[]>; n: N }) {
+  const [level, setLevel] = useState<TargetLevel>(TARGET_LEVELS[0]);
+  const label = (k: string) => (k === 'received' ? 'Applications' : msOf(s, k).label);
+  // the names with a target in the version first, then those with students in the period (no target), most first
+  const withT = names[level].filter((x) => tg.v?.rows.some((r) => r.level === level && r.name === x));
+  const keyOf = (a: RepApp) => entityOf(tg.keys, level, a);
+  const busy = [...groupBy(apps.filter((a) => tg.months.includes(a.intake)), keyOf).entries()].sort((a, b) => b[1].length - a[1].length).map(([k]) => k).filter((k) => k && names[level].includes(k) && !withT.includes(k));
+  const rows = [...withT, ...busy].slice(0, 100).map((k) => ({ k }));
+  type R = { k: string };
+  const cols: Col<R>[] = [
+    { h: level, v: (r) => r.k },
+    ...TARGET_METRICS.map((m): Col<R> => ({
+      h: label(m.key),
+      n: true,
+      v: (r) => { const x = figure(tg, base, level, r.k, m.key); return <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${r.k}: ${label(m.key).toLowerCase()}, unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />; },
+      csv: (r) => { const x = figure(tg, base, level, r.k, m.key); return `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}`; },
+    })),
+    ...(REVENUE_LEVELS.includes(level) ? [{ h: 'Revenue', n: true, v: (r: R) => <TargetMoney compact figs={revenueFigure(tg, level, r.k)} pace={tg.pace} version={tg.v?.name} hidden={!inScope(tg.scope, level, r.k)} />, csv: (r: R) => revenueFigure(tg, level, r.k).map((x) => `${x.currency} ${Math.round(x.actual)}${x.target !== null ? ` / ${x.target}` : ''}`).join('; ') }] : []),
+  ];
+  return (
+    <Card
+      title={`${level} targets, ${tg.period}`}
+      sub={`${withT.length} of ${names[level].length} with a target in ${tg.v?.name ?? 'no version'} · unique students, by intake (a deferral counts once); revenue by invoice month, per currency · the marker is the share of the period gone`}
+      flush
+      action={<span className="ins-acts"><Seg label="Level" value={level} items={TARGET_LEVELS.map((l) => [l, l] as [TargetLevel, string])} onPick={setLevel} /><CsvButton name={`targets-${level.toLowerCase().replace(/\W+/g, '-')}`} rows={rows} cols={cols} /></span>}
+    >
+      <Table rows={rows} cols={cols} rowKey={(r) => r.k} empty="No targets or students at this level in the period." />
+    </Card>
   );
 }
 

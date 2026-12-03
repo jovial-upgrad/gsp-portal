@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { PageHead } from '../institution/records/parts';
 import type { Reporting, RepApp } from './data';
 import { reachedAt, applyFilters, convRow, daysSince, expected, fyOf, groupBy, intakeText, isLive, lastChange, milestoneOf, msOf, pct, rate, regionalManagers, series, stageRates, uniOf, type Filters, type Grain, type InsightSettings } from './metrics';
-import { targetFor, type TargetVersion } from './targets';
+import { figure, inScope, paceOf, revenueFigure, spanWords, type Figure, type TargetCtx, type TargetLevel } from './targets';
+import { TargetMeter, TargetMoney } from './TargetMeter';
 import type { BdmRow } from '../admin/data/config';
 import { AppLink, Card, CsvButton, Drill, FilterBar, Num, Seg, Stat, Table, Tabs, TimeBars, useDrill, type Col } from './parts';
 
@@ -17,19 +18,22 @@ const TABS: [Tab, string][] = [
 ];
 
 /** Sales dashboards (round 3, 18 Nov): targets by regional manager and BDM, RP activity, incentives, conversions and app generation. */
-export function Sales({ d, s, f, setF, now, target, bdmRows }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; target?: TargetVersion; bdmRows: BdmRow[] }) {
+export function Sales({ d, s, f, setF, now, tg, picker, bdmRows, names }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; tg: TargetCtx; picker: ReactNode; bdmRows: BdmRow[]; names: Record<TargetLevel, string[]> }) {
   const [tab, setTab] = useState<Tab>('tracker');
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
+  // 3 Dec: targets count unique students by intake over the period, from what the other filters let through
+  const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
   return (
     <div className="ins">
       <PageHead title="Sales" lead="How each regional manager, BDM and RP is doing against target, and what's still to come. Every number opens the students behind it." />
       <FilterBar d={d} f={f} set={setF} />
+      {tab !== 'rpview' && <div className="ins-tgbar">{picker}</div>}
       <Tabs label="Sales dashboards" value={tab} items={TABS} onPick={setTab} />
-      {tab === 'tracker' && <Tracker d={d} apps={apps} s={s} f={f} now={now} n={n} open={open} target={target} bdmRows={bdmRows} />}
-      {tab === 'rps' && <RpTracker d={d} apps={apps} s={s} now={now} n={n} open={open} />}
-      {tab === 'earn' && <Earn d={d} apps={apps} all={d.apps} s={s} now={now} n={n} open={open} target={target} />}
+      {tab === 'tracker' && <Tracker d={d} apps={apps} base={base} s={s} now={now} n={n} tg={tg} bdmRows={bdmRows} names={names} />}
+      {tab === 'rps' && <RpTracker d={d} apps={apps} base={base} s={s} now={now} n={n} open={open} tg={tg} />}
+      {tab === 'earn' && <Earn d={d} apps={apps} base={base} all={d.apps} s={s} now={now} n={n} open={open} tg={tg} />}
       {tab === 'conv' && <Conversions d={d} apps={apps} s={s} n={n} open={open} />}
       {tab === 'gen' && <AppGen apps={apps} s={s} now={now} n={n} open={open} />}
       {tab === 'rpview' && <RpView d={d} apps={apps} s={s} now={now} n={n} open={open} />}
@@ -41,85 +45,94 @@ type N = (l: RepApp[], t: string) => JSX.Element;
 type O = (t: string, a: RepApp[]) => void;
 const num = (x: number | null) => (x === null ? '—' : x.toLocaleString('en-GB', { maximumFractionDigits: 1 }));
 
-/* Sales tracker: regional manager → BDM, actuals against the current targets */
-function Tracker({ d, apps, s, f, now, n, open, target, bdmRows }: { d: Reporting; apps: RepApp[]; s: InsightSettings; f: Filters; now: number; n: N; open: O; target?: TargetVersion; bdmRows: BdmRow[] }) {
-  const months = f.intake.length ? f.intake : undefined;
-  // days left: to the deposit deadline of the intake picked, else to the end of this financial quarter
+/* Sales tracker: regional manager → BDM, unique students against the BDM targets (3 Dec: and the sales regions') */
+const KEYS = ['received', 'submitted', 'offer', 'deposit', 'enroldoc', 'enrolled'] as const;
+const keyLabel = (s: InsightSettings, k: string) => (k === 'received' ? 'Applications' : msOf(s, k).label);
+/**
+ * Figures added up (a regional manager's BDMs, every BDM): the targets set and the students of the BDMs that have one,
+ * over the months their targets cover (none has a target: every BDM's students, No target). A target the viewer may
+ * not see is never added in: a group with one is Not shared (`whole`), the page's total adds up the ones they may see.
+ */
+const addUp = (all: Figure[], now: number, whole = true): Figure => {
+  const hidden = whole ? all.some((x) => x.hidden) : all.every((x) => x.hidden);
+  const l = all.filter((x) => !x.hidden);
+  const set = l.filter((x) => x.target !== null);
+  const months = [...new Set(set.flatMap((x) => x.months))].sort();
+  return set.length
+    ? { actual: set.flatMap((x) => x.actual), target: set.reduce((t, x) => t + x.target!, 0), hidden, pace: paceOf(months, now), months, periods: set.some((x) => x.periods) ? spanWords([...new Set(set.flatMap((x) => x.periods ?? []))], months) : undefined }
+    : { actual: l.flatMap((x) => x.actual), target: null, hidden, pace: 0, months: [] };
+};
+function Tracker({ d, apps, base, s, now, n, tg, bdmRows, names }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; n: N; tg: TargetCtx; bdmRows: BdmRow[]; names: Record<TargetLevel, string[]> }) {
   const today = new Date(now).toISOString().slice(0, 10);
-  // Jovial, 18 Nov: deposit deadlines wait for the business (to come); Days left counts to the end of this quarter
-  const dl: string | undefined = undefined;
   // the BDM's own cities (Admin › Recruitment › BDM assignment; a row with no city covers its states, or its country)
   const citiesOf = (bdm: string) => [...new Set(bdmRows.filter((r) => r.bdm && (bdm === r.bdm || bdm.startsWith(`${r.bdm} `))).map((r) => r.city || r.state || r.country))].join(', ');
-  const qEnd = (() => {
-    const dd = new Date(now);
-    const m = dd.getMonth();
-    const end = new Date(dd.getFullYear(), m - (m % 3) + 3, 0);
-    return end.toISOString().slice(0, 10);
-  })();
-  const until = dl ?? qEnd;
-  const days = Math.max(1, Math.ceil((new Date(`${until}T23:59:00`).getTime() - now) / 86_400_000));
-  const KEYS = ['submitted', 'offer', 'deposit', 'enroldoc', 'enrolled'] as const;
+  // Days left: to the end of the period targets cover (Jovial, 18 Nov: deposit deadlines wait for the business)
+  const until = new Date(`${tg.months[tg.months.length - 1]}-01T12:00:00`);
+  until.setMonth(until.getMonth() + 1, 0);
+  const days = Math.max(1, Math.ceil((until.getTime() - now) / 86_400_000));
   const rms = regionalManagers(d.queues, d.users, d.regions);
   const rmOf = (bdm: string) => [...rms.entries()].find(([, p]) => p.has(bdm))?.[0] ?? '';
   const byBdm = [...groupBy(apps, (a) => a.bdm).entries()].map(([bdm, l]) => {
-    const c = convRow(l, s);
-    const got: Record<string, RepApp[]> = { submitted: c.submitted, offer: c.offers, deposit: c.deposits, enroldoc: c.enroldoc, enrolled: c.enrolled };
-    const tg = Object.fromEntries(KEYS.map((k) => [k, targetFor(target, 'BDM', bdm, k, months)]));
-    return { bdm, rm: rmOf(bdm), region: l[0].region, city: citiesOf(bdm), l, got, tg };
+    const fig = Object.fromEntries(KEYS.map((k) => [k, figure(tg, base, 'BDM', bdm, k)])) as Record<string, Figure>;
+    return { bdm, rm: rmOf(bdm), region: l[0].region, city: citiesOf(bdm), l, fig };
   });
   // a regional manager's row adds up their BDMs
   const gm = new Map<string, typeof byBdm>();
   byBdm.forEach((x) => gm.set(x.rm || x.region, [...(gm.get(x.rm || x.region) ?? []), x]));
   const groups = [...gm.entries()].sort((a, b) => b[1].length - a[1].length);
   type R = (typeof byBdm)[number] & { head?: boolean; label: string };
-  const sum = (l: typeof byBdm, k: string) => l.flatMap((x) => x.got[k]);
-  const tsum = (l: typeof byBdm, k: string) => (l.some((x) => x.tg[k] !== null) ? l.reduce((t, x) => t + (x.tg[k] ?? 0), 0) : null);
   const rows: R[] = groups.flatMap(([key, l]) => [
-    { ...l[0], bdm: key, label: key, head: true, l: l.flatMap((x) => x.l), got: Object.fromEntries(KEYS.map((k) => [k, sum(l, k)])), tg: Object.fromEntries(KEYS.map((k) => [k, tsum(l, k)])) } as R,
+    { ...l[0], bdm: key, label: key, head: true, l: l.flatMap((x) => x.l), fig: Object.fromEntries(KEYS.map((k) => [k, addUp(l.map((x) => x.fig[k]), now)])) } as R,
     ...l.sort((a, b) => b.l.length - a.l.length).map((x) => ({ ...x, label: x.bdm })),
   ]);
-  const ach = (r: R, k: string) => rate(r.got[k].length, r.tg[k] ?? 0);
-  const gap = (r: R, k: string) => (r.tg[k] === null ? null : Math.max(0, r.tg[k]! - r.got[k].length));
-  const col = (k: (typeof KEYS)[number], label: string): Col<R>[] => [
-    { h: label, n: true, v: (r) => n(r.got[k], `${r.label}: ${label.toLowerCase()}`), csv: (r) => r.got[k].length },
-    { h: `${label} target`, n: true, v: (r) => num(r.tg[k]), csv: (r) => r.tg[k] ?? '' },
-    { h: 'Ach %', n: true, v: (r) => (r.tg[k] ? pct(ach(r, k)) : '—') },
-    { h: 'Need/day', n: true, v: (r) => (gap(r, k) === null ? '—' : num(gap(r, k)! / days)) },
-  ];
+  const meter = (r: R, k: string) => {
+    const x = r.fig[k];
+    return <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${r.label}: ${keyLabel(s, k).toLowerCase()}, unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />;
+  };
+  const gap = (x: Figure) => (x.target === null || x.hidden ? null : Math.max(0, x.target - x.actual.length));
   const cols: Col<R>[] = [
     { h: 'Regional manager / application BDM', v: (r) => (r.head ? <strong>{r.label}</strong> : <span style={{ paddingLeft: 16 }}>{r.label}</span>) },
     { h: 'City', v: (r) => (r.head ? '' : r.city) },
-    { h: 'Applications', n: true, v: (r) => n(r.l, `${r.label}: applications`), csv: (r) => r.l.length },
-    ...col('submitted', msOf(s, 'submitted').label),
-    ...col('offer', msOf(s, 'offer').label),
-    ...col('deposit', msOf(s, 'deposit').label),
-    { h: msOf(s, 'enroldoc').label, n: true, v: (r) => n(r.got.enroldoc, `${r.label}: ${msOf(s, 'enroldoc').label}`), csv: (r) => r.got.enroldoc.length },
-    { h: msOf(s, 'enrolled').label, n: true, v: (r) => n(r.got.enrolled, `${r.label}: ${msOf(s, 'enrolled').label}`), csv: (r) => r.got.enrolled.length },
-    { h: `${msOf(s, 'enrolled').label} target`, n: true, v: (r) => num(r.tg.enrolled) },
+    ...KEYS.map((k): Col<R> => ({ h: `${keyLabel(s, k)} vs target`, n: true, v: (r) => meter(r, k), csv: (r) => `${r.fig[k].actual.length}${r.fig[k].target !== null && !r.fig[k].hidden ? ` / ${r.fig[k].target}` : ''}` })),
+    { h: `${keyLabel(s, 'enrolled')} needed/day`, n: true, v: (r) => (gap(r.fig.enrolled) === null ? '—' : num(gap(r.fig.enrolled)! / days)) },
   ];
-  const top = (k: (typeof KEYS)[number]) => {
-    const got = byBdm.flatMap((x) => x.got[k]);
-    const tg = tsum(byBdm, k);
-    return { got, tg };
-  };
+  const all = (k: string) => addUp(byBdm.map((x) => x.fig[k]), now, false);
+  // the sales regions' own targets (3 Dec), the regions in the filter's applications first, then any other with a target
+  const regions = [...new Set([...apps.map((a) => a.region), ...names['Sales region'].filter((r) => tg.v?.rows.some((x) => x.level === 'Sales region' && x.name === r))])];
+  type G = { r: string };
+  const rcols: Col<G>[] = [
+    { h: 'Sales region', v: (x) => x.r },
+    ...KEYS.map((k): Col<G> => ({ h: `${keyLabel(s, k)} vs target`, n: true, v: (x) => { const y = figure(tg, base, 'Sales region', x.r, k); return <TargetMeter compact actual={y.actual.length} actualNode={n(y.actual, `${x.r}: ${keyLabel(s, k).toLowerCase()}, unique students, ${tg.period}`)} target={y.target} pace={y.pace} periods={y.periods} version={tg.v?.name} hidden={y.hidden} />; }, csv: (x) => { const y = figure(tg, base, 'Sales region', x.r, k); return `${y.actual.length}${y.target !== null && !y.hidden ? ` / ${y.target}` : ''}`; } })),
+    { h: 'Revenue vs target', n: true, v: (x) => <TargetMoney compact figs={revenueFigure(tg, 'Sales region', x.r)} pace={tg.pace} version={tg.v?.name} hidden={!inScope(tg.scope, 'Sales region', x.r)} /> },
+  ];
   return (
     <>
-      <div className="ins-stats">
-        {KEYS.map((k) => [k, `${msOf(s, k).label} vs target`] as const).map(([k, t]) => {
-          const x = top(k);
-          return <Stat key={k} title={t} apps={x.got} count={`${x.got.length.toLocaleString('en-GB')}${x.tg !== null ? ` / ${x.tg.toLocaleString('en-GB')}` : ''}`} sub={x.tg ? `${pct(rate(x.got.length, x.tg))} · need ${num(Math.max(0, x.tg - x.got.length) / days)}/day` : 'No BDM targets for this view'} open={open} />;
-        })}
-        <Stat title="Days left" apps={[]} count={String(days)} sub={dl ? `to the deposit deadline` : 'to the end of this quarter'} open={open} />
-      </div>
-      <Card title="By regional manager and BDM" sub={`Targets: ${target ? `${target.name} (current version)` : 'no current version'}${months ? `, for ${months.map(intakeText).join(', ')}` : ''} · today ${today}`} flush action={<CsvButton name="sales-tracker" rows={rows} cols={cols} />}>
+      <Card title={tg.scope ? `Your targets, ${tg.period}` : `BDMs against target, ${tg.period}`} sub={`${tg.scope ? 'Your own,' : 'The BDMs in the filter that have a target, added up,'} over the months their targets cover · unique students, by intake · ${days} days left in the period · targets: ${tg.v?.name ?? 'no version'}`}>
+        <div className="tgm-grid">
+          {KEYS.map((k) => {
+            const x = all(k);
+            return <TargetMeter key={k} label={keyLabel(s, k)} actual={x.actual.length} actualNode={n(x.actual, `${keyLabel(s, k)}: unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />;
+          })}
+        </div>
+      </Card>
+      <Card title="By regional manager and BDM" sub={`${tg.period} · unique students, by intake · the bar's marker is the share of the period gone · targets: ${tg.v?.name ?? 'no version'} · today ${today}`} flush action={<CsvButton name="sales-tracker" rows={rows} cols={cols} />}>
         <Table rows={rows} cols={cols} rowKey={(r) => `${r.head ? 'h' : 'b'}|${r.label}`} />
+      </Card>
+      <Card title="By sales region" sub={`${tg.period} · unique students, by intake; revenue by invoice month, per currency · targets: ${tg.v?.name ?? 'no version'}`} flush action={<CsvButton name="sales-regions" rows={regions.map((r) => ({ r }))} cols={rcols} />}>
+        <Table rows={regions.map((r) => ({ r }))} cols={rcols} rowKey={(x) => x.r} />
       </Card>
     </>
   );
 }
 
 /* RP tracker: activity by when each RP last sent an application */
-function RpTracker({ d, apps, s, now, n, open }: { d: Reporting; apps: RepApp[]; s: InsightSettings; now: number; n: N; open: O }) {
+function RpTracker({ d, apps, base, s, now, n, open, tg }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; n: N; open: O; tg: TargetCtx }) {
+  // 3 Dec: GSP's targets per RP (never shown to the RP), unique students over the period
+  const vs = (id: string, k: string) => figure(tg, base, 'RP', tg.keys.rp.get(id) ?? id, k);
+  const rpMeter = (id: string, name: string, k: string) => {
+    const x = vs(id, k);
+    return <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${name}: ${keyLabel(s, k).toLowerCase()}, unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />;
+  };
   const [q, setQ] = useState('');
   const month = (t: number) => new Date(t).toISOString().slice(0, 7);
   const m0 = month(now);
@@ -144,6 +157,8 @@ function RpTracker({ d, apps, s, now, n, open }: { d: Reporting; apps: RepApp[];
     { h: 'State', v: (r) => r.rp.state || r.rp.country },
     { h: 'RP BDM', v: (r) => r.rp.bdm },
     { h: 'Applications', n: true, v: (r) => n(r.l, `${r.rp.name}: applications`), csv: (r) => r.l.length },
+    { h: `Applications vs target, ${tg.period}`, n: true, v: (r) => rpMeter(r.rp.id, r.rp.name, 'received'), csv: (r) => { const x = vs(r.rp.id, 'received'); return `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}`; } },
+    { h: `${keyLabel(s, 'enrolled')} vs target`, n: true, v: (r) => rpMeter(r.rp.id, r.rp.name, 'enrolled'), csv: (r) => { const x = vs(r.rp.id, 'enrolled'); return `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}`; } },
     { h: 'This month', n: true, v: (r) => n(r.thisMonth, `${r.rp.name}: this month`), csv: (r) => r.thisMonth.length },
     { h: 'Submitted', n: true, v: (r) => n(r.c.submitted, `${r.rp.name}: submitted`), csv: (r) => r.c.submitted.length },
     { h: 'Offers', n: true, v: (r) => n(r.c.offers, `${r.rp.name}: offers`), csv: (r) => r.c.offers.length },
@@ -163,7 +178,7 @@ function RpTracker({ d, apps, s, now, n, open }: { d: Reporting; apps: RepApp[];
         <Stat title="Last application M-2++" apps={pick('M-2++')} count={rows.filter((r) => r.bucket === 'M-2++').length} open={open} />
         <Stat title="RPs with idle students" apps={rows.flatMap((r) => r.idle)} count={rows.filter((r) => r.idle.length).length} sub={`idle ${s.idleDays}+ days`} open={open} />
       </div>
-      <Card title="RP performance" sub="The last application decides the activity bucket" flush action={<span className="ins-acts"><input className="ins-input" style={{ width: 220 }} type="search" placeholder="Search RP, BDM, state" aria-label="Search RPs" value={q} onChange={(e) => setQ(e.target.value)} /><CsvButton name="rp-tracker" rows={shown} cols={cols} /></span>}>
+      <Card title="RP performance" sub={`The last application decides the activity bucket · targets (GSP only, never shown to the RP): ${tg.v?.name ?? 'no version'}`} flush action={<span className="ins-acts"><input className="ins-input" style={{ width: 220 }} type="search" placeholder="Search RP, BDM, state" aria-label="Search RPs" value={q} onChange={(e) => setQ(e.target.value)} /><CsvButton name="rp-tracker" rows={shown} cols={cols} /></span>}>
         <Table rows={shown.slice(0, 150)} cols={cols} rowKey={(r) => r.rp.id} />
       </Card>
     </>
@@ -171,7 +186,7 @@ function RpTracker({ d, apps, s, now, n, open }: { d: Reporting; apps: RepApp[];
 }
 
 /* Potential to earn: the incentive per admission, changed live to try other amounts in a conversation */
-function Earn({ d, apps, all, s, now, n, open, target }: { d: Reporting; apps: RepApp[]; all: RepApp[]; s: InsightSettings; now: number; n: N; open: O; target?: TargetVersion }) {
+function Earn({ d, apps, base, all, s, now, n, open, tg }: { d: Reporting; apps: RepApp[]; base: RepApp[]; all: RepApp[]; s: InsightSettings; now: number; n: N; open: O; tg: TargetCtx }) {
   const [amt, setAmt] = useState(s.incentive.amount);
   const [who, setWho] = useState<'bdm' | 'rp'>('bdm');
   const adm = msOf(s, s.incentive.milestone);
@@ -182,11 +197,14 @@ function Earn({ d, apps, all, s, now, n, open, target }: { d: Reporting; apps: R
     const c = convRow(l, s);
     // Jovial, 18 Nov: an admission is the setting's checkpoint; the in-hand pipeline is a live deposit not yet admitted
     const got = l.filter((a) => reachedAt(a, adm.status) !== undefined);
-    const tg = who === 'bdm' ? targetFor(target, 'BDM', k, s.incentive.milestone) : null;
+    // 3 Dec: the BDM's admissions target over the period, against their unique students admitted
+    const fig = who === 'bdm' ? figure(tg, base, 'BDM', k, s.incentive.milestone) : null;
+    const tgt = fig && !fig.hidden ? fig.target : null;
     const dep = c.deposits.filter((a) => isLive(a) && reachedAt(a, adm.status) === undefined);
     const trend = expected(l.filter(isLive), s, rates);
-    return { k, label: who === 'bdm' ? k : rpName.get(k) ?? k, l, got, tg, dep, trend };
+    return { k, label: who === 'bdm' ? k : rpName.get(k) ?? k, l, got, fig, tg: tgt, dep, trend };
   }).sort((a, b) => (b.tg ?? 0) - (a.tg ?? 0) || b.l.length - a.l.length);
+  const left = (r: { fig: Figure | null; tg: number | null }) => (r.tg === null || !r.fig ? 0 : Math.max(0, r.tg - r.fig.actual.length));
   type R = (typeof rows)[number];
   const cols: Col<R>[] = [
     { h: who === 'bdm' ? 'Application BDM' : 'RP', v: (r) => r.label },
@@ -195,9 +213,9 @@ function Earn({ d, apps, all, s, now, n, open, target }: { d: Reporting; apps: R
     { h: 'Earned', n: true, v: (r) => money(r.got.length * amt) },
     ...(who === 'bdm'
       ? ([
-          { h: 'Target', n: true, v: (r) => num(r.tg) },
-          { h: 'Gap', n: true, v: (r) => (r.tg === null ? '—' : num(Math.max(0, r.tg - r.got.length))) },
-          { h: 'Potential (gap)', n: true, v: (r) => (r.tg === null ? '—' : money(Math.max(0, r.tg - r.got.length) * amt)) },
+          { h: `${adm.label} vs target, ${tg.period}`, n: true, v: (r) => (r.fig ? <TargetMeter compact actual={r.fig.actual.length} actualNode={n(r.fig.actual, `${r.label}: ${adm.label.toLowerCase()}, unique students, ${tg.period}`)} target={r.fig.target} pace={r.fig.pace} periods={r.fig.periods} version={tg.v?.name} hidden={r.fig.hidden} /> : null), csv: (r) => (r.fig ? `${r.fig.actual.length}${r.tg !== null ? ` / ${r.tg}` : ''}` : '') },
+          { h: 'Gap', n: true, v: (r) => (r.tg === null ? '—' : num(left(r))) },
+          { h: 'Potential (gap)', n: true, v: (r) => (r.tg === null ? '—' : money(left(r) * amt)) },
         ] as Col<R>[])
       : []),
     { h: `${msOf(s, 'deposit').label}, not yet ${adm.label}`, n: true, v: (r) => n(r.dep, `${r.label}: deposited, not yet admitted`), csv: (r) => r.dep.length },
@@ -206,7 +224,7 @@ function Earn({ d, apps, all, s, now, n, open, target }: { d: Reporting; apps: R
     { h: 'At trend', n: true, v: (r) => money(r.trend * amt) },
   ];
   const earned = rows.reduce((t, r) => t + r.got.length, 0);
-  const gapAll = rows.reduce((t, r) => t + (r.tg === null ? 0 : Math.max(0, r.tg - r.got.length)), 0);
+  const gapAll = rows.reduce((t, r) => t + left(r), 0);
   const pipe = rows.flatMap((r) => r.dep);
   const trend = rows.reduce((t, r) => t + r.trend, 0);
   return (
@@ -214,12 +232,12 @@ function Earn({ d, apps, all, s, now, n, open, target }: { d: Reporting; apps: R
       <Card title="Incentive per admission" sub={`An admission: ${adm.label}. Change the amount to try another in a conversation; it isn't saved (the default is a setting).`} action={<span className="ins-acts"><label className="ins-note" htmlFor="ie-amt">{s.incentive.currency}</label><input id="ie-amt" className="ins-input" type="number" min={0} step={500} value={amt} onChange={(e) => setAmt(Math.max(0, +e.target.value || 0))} /><Seg label="For" value={who} items={[['bdm', 'BDM'], ['rp', 'RP']]} onPick={setWho} /></span>}>
         <div className="ins-stats">
           <Stat title="Earned" apps={rows.flatMap((r) => r.got)} count={money(earned * amt)} sub={`${earned} admissions`} open={open} />
-          {who === 'bdm' && <Stat title="Potential to earn" apps={[]} count={money(gapAll * amt)} sub="Target − earned, summed per BDM" open={open} />}
+          {who === 'bdm' && <Stat title="Potential to earn" apps={[]} count={money(gapAll * amt)} sub={`Target − admitted (unique students), summed per BDM, ${tg.period}`} open={open} />}
           <Stat title="In-hand pipeline" apps={pipe} count={money(pipe.length * amt)} sub={`${pipe.length} deposited, not yet ${adm.label}`} open={open} />
           <Stat title="At current trend" apps={[]} count={money(trend * amt)} sub={`≈ ${Math.round(trend)} more admissions expected`} open={open} />
         </div>
       </Card>
-      <Card title={who === 'bdm' ? 'BDM earnings' : 'RP earnings'} sub={`Targets: ${target?.name ?? 'none'} · trend uses each live student's stage-to-enrolment rate over the last ${s.forecastMonths} months`} flush action={<CsvButton name="potential-to-earn" rows={rows} cols={cols} />}>
+      <Card title={who === 'bdm' ? 'BDM earnings' : 'RP earnings'} sub={`Targets: ${tg.v?.name ?? 'none'}, ${tg.period} · trend uses each live student's stage-to-enrolment rate over the last ${s.forecastMonths} months`} flush action={<CsvButton name="potential-to-earn" rows={rows} cols={cols} />}>
         <Table rows={rows.slice(0, 150)} cols={cols} rowKey={(r) => r.k} />
       </Card>
     </>

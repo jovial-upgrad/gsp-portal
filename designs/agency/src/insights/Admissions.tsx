@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { PageHead } from '../institution/records/parts';
 import { ENROL_DOC, STAGES, STATUS } from '../data/applications';
 import { COURSE_STATUSES, type CourseRec } from '../institution/data/catalogue';
@@ -9,7 +9,8 @@ import type { StatusKey } from '../data/applications';
 import { applyFilters, between, convRow, courseOf, daysSince, groupBy, isLive, lastChange, msOf, pct, rate, reachedAt, rejectionKinds, stageNow, stageSince, uniOf, type Filters, type InsightSettings } from './metrics';
 import type { CloseReasons } from '../admin/data/config';
 import type { Unlock } from '../finance/commission/engine';
-import { targetFor, type TargetVersion } from './targets';
+import { figure, type TargetCtx } from './targets';
+import { TargetMeter } from './TargetMeter';
 import { AppLink, Card, CsvButton, Drill, FilterBar, Num, Seg, Stat, Table, Tabs, statusOf, useDrill, type Col } from './parts';
 
 type Tab = 'tracker' | 'pipeline' | 'pre' | 'post' | 'offers' | 'docs' | 'visa' | 'interview' | 'reports';
@@ -29,18 +30,21 @@ const TABS: [Tab, string][] = [
  * Admissions dashboards (round 2, 18 Nov): Ramish's university tracker, the India team's pipeline, submission, offer,
  * CoE and visa views, the Interview tracker and Ali's four reports. Every number opens its students.
  */
-export function Admissions({ d, s, f, setF, now, unlocks, courses, target, closeReasons }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; target?: TargetVersion; closeReasons: CloseReasons[] }) {
+export function Admissions({ d, s, f, setF, now, unlocks, courses, tg, picker, closeReasons }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; tg: TargetCtx; picker: ReactNode; closeReasons: CloseReasons[] }) {
   const rejects = useMemo(() => rejectionKinds(closeReasons), [closeReasons]);
   const [tab, setTab] = useState<Tab>('tracker');
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
+  // 3 Dec: enrolment targets by destination and university, unique students by intake, over the period
+  const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
   return (
     <div className="ins">
       <PageHead title="Admissions" lead="Applications by university and stage, how long they wait, and what to chase. Every number opens the students behind it." />
       <FilterBar d={d} f={f} set={setF} />
+      {tab === 'tracker' && <div className="ins-tgbar">{picker}</div>}
       <Tabs label="Admissions dashboards" value={tab} items={TABS} onPick={setTab} />
-      {tab === 'tracker' && <Tracker apps={apps} s={s} n={n} unlocks={unlocks} target={target} />}
+      {tab === 'tracker' && <Tracker apps={apps} base={base} s={s} n={n} unlocks={unlocks} tg={tg} />}
       {tab === 'pipeline' && <Pipeline apps={apps} s={s} now={now} n={n} open={open} d={d} />}
       {tab === 'pre' && <PreSub apps={apps} s={s} now={now} n={n} open={open} d={d} />}
       {tab === 'post' && <PostSub apps={apps} s={s} now={now} n={n} open={open} />}
@@ -56,7 +60,10 @@ export function Admissions({ d, s, f, setF, now, unlocks, courses, target, close
 type N = (l: RepApp[], t: string) => JSX.Element;
 
 /* Ramish's university-wise tracker, with what's needed for the top commission slab */
-function Tracker({ apps, s, n, unlocks, target }: { apps: RepApp[]; s: InsightSettings; n: N; unlocks: Unlock[]; target?: TargetVersion }) {
+function Tracker({ apps, base, s, n, unlocks, tg }: { apps: RepApp[]; base: RepApp[]; s: InsightSettings; n: N; unlocks: Unlock[]; tg: TargetCtx }) {
+  const enr = msOf(s, 'enrolled').label;
+  const meter = (x: ReturnType<typeof figure>, who: string) => <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${who}: ${enr.toLowerCase()}, unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />;
+  const dests = [...new Set([...apps.map((a) => a.dest), ...(tg.v?.rows.filter((r) => r.level === 'Destination').map((r) => r.name) ?? [])])].sort();
   // Jovial, 18 Nov: the top slab and how many more it needs, from the commission rules (the same count as Finance's
   // Bonus tracking): the university's own tier, else its IP group's, in the tier's own counting window
   const tierOf = (uni: string) => unlocks.find((u) => u.kind === 'Tier' && u.who === 'university' && u.unis.includes(uni)) ?? unlocks.find((u) => u.kind === 'Tier' && u.unis.includes(uni));
@@ -65,7 +72,7 @@ function Tracker({ apps, s, n, unlocks, target }: { apps: RepApp[]; s: InsightSe
       const c = convRow(l, s);
       const t = tierOf(uni);
       const top = t?.bands[t.bands.length - 1];
-      const tgt = targetFor(target, 'University', uniOf(uni), 'enrolled');
+      const tgt = figure(tg, base, 'University', uniOf(uni), 'enrolled');
       return { uni, name: uniOf(uni), dest: l[0].dest, c, top: top?.from ?? null, need: top ? top.more : null, tier: t ? `${t.name}, ${t.window}, ${t.count} counted` : '', tgt };
     })
     .sort((a, b) => b.c.apps.length - a.c.apps.length);
@@ -80,13 +87,23 @@ function Tracker({ apps, s, n, unlocks, target }: { apps: RepApp[]; s: InsightSe
     { h: 'App → deposit', n: true, v: (r) => pct(rate(r.c.deposits.length, r.c.apps.length)) },
     { h: msOf(s, 'enroldoc').label, n: true, v: (r) => n(r.c.enroldoc, `${r.name}: ${ENROL_DOC[r.dest]} issued`), csv: (r) => r.c.enroldoc.length },
     { h: 'Enrolments', n: true, v: (r) => n(r.c.enrolled, `${r.name}: enrolled`), csv: (r) => r.c.enrolled.length },
-    { h: 'Enrolment target', n: true, v: (r) => (r.tgt === null ? '—' : r.tgt.toLocaleString('en-GB')), csv: (r) => r.tgt ?? '' },
+    { h: `${enr} vs target, ${tg.period}`, n: true, v: (r) => meter(r.tgt, r.name), csv: (r) => `${r.tgt.actual.length}${r.tgt.target !== null && !r.tgt.hidden ? ` / ${r.tgt.target}` : ''}` },
     { h: 'Needed for top slab', n: true, v: (r) => (r.need === null ? <span className="ins-note">No tiers</span> : <span title={`Top slab from ${r.top} enrolments · ${r.tier}`}>{r.need}</span>), csv: (r) => r.need ?? '' },
   ];
+  type D = { k: string };
+  const dcols: Col<D>[] = [
+    { h: 'Destination', v: (x) => x.k },
+    { h: `${enr} vs target`, n: true, v: (x) => meter(figure(tg, base, 'Destination', x.k, 'enrolled'), x.k), csv: (x) => { const y = figure(tg, base, 'Destination', x.k, 'enrolled'); return `${y.actual.length}${y.target !== null && !y.hidden ? ` / ${y.target}` : ''}`; } },
+  ];
   return (
-    <Card title="University performance tracker" sub="Per application, by university · Needed for top slab: from the commission rules (the university's tier, else its IP group's), counted in the tier's own window" flush action={<CsvButton name="university-tracker" rows={rows} cols={cols} />}>
-      <Table rows={rows} cols={cols} rowKey={(r) => r.uni} />
-    </Card>
+    <>
+      <Card title="Enrolment targets by destination" sub={`${tg.period} · unique students, by intake · targets: ${tg.v?.name ?? 'no version'}`} flush action={<CsvButton name="destination-targets" rows={dests.map((k) => ({ k }))} cols={dcols} />}>
+        <Table rows={dests.map((k) => ({ k }))} cols={dcols} rowKey={(x) => x.k} />
+      </Card>
+      <Card title="University performance tracker" sub={`Per application, by university · ${enr} vs target: unique students, ${tg.period}, targets ${tg.v?.name ?? 'none'} · Needed for top slab: from the commission rules (the university's tier, else its IP group's), counted in the tier's own window`} flush action={<CsvButton name="university-tracker" rows={rows} cols={cols} />}>
+        <Table rows={rows} cols={cols} rowKey={(r) => r.uni} />
+      </Card>
+    </>
   );
 }
 

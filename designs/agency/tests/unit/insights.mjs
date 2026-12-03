@@ -38,7 +38,8 @@ try {
   const now = new Date('2026-11-18T12:00:00').getTime();
   const age = m.ageing(d.apps, s, now);
   ok('every live application sits in one ageing cell', age.rows.reduce((n, r) => n + r.cells.reduce((k, c) => k + c.length, 0), 0) === age.live.filter((a) => m.milestoneOf(a, s.milestones).key !== 'enrolled').length);
-  const wk = m.series(d.apps, (a) => a.created, 'week', now);
+  // the sample runs to today, so the series runs to the latest application (the test's own date may be earlier)
+  const wk = m.series(d.apps, (a) => a.created, 'week', Math.max(now, ...d.apps.map((a) => a.created)));
   ok('the weekly series counts every application once', wk.reduce((n, p) => n + p.apps.length, 0) === d.apps.length);
   // targets: the file is read by its headings, and bad lines say why
   const names = t.namesFor(d, 'upGrad GSP');
@@ -48,9 +49,10 @@ try {
   ok('targets: a month in words is read', good[1].row.period === '2027-02' && good[1].row.values.deposit === undefined);
   ok('targets: unknown names, bad periods, twice in the file and non-numbers are left out with a reason', r.rows.filter((x) => x.error).length === 4 && r.rows.every((x) => x.row || /No BDM|can’t be read|twice|isn’t a number/.test(x.error)));
   ok('targets: a file without Level, Name and Period is refused', !!t.readTargets('A,B\n1,2', names).error);
-  const vs = t.sampleTargets(d, 'upGrad GSP');
-  ok('one target version is current', vs.filter((v) => v.current).length === 1 && vs.every((v) => v.rows.length > 0));
-  ok('a quarter target is found for its months', t.targetFor(vs.find((v) => v.current), 'BDM', 'Harsh', 'enrolled', ['2026-10', '2026-11', '2026-12']) === 34);
+  const vs = t.sampleTargets(d, 'upGrad GSP', [], ['AUD', 'GBP', 'NZD', 'CAD']);
+  // 3 Dec: versions are dated; the dashboards default to the latest plan version that has started
+  ok('the latest active version is the revision of 30 Oct', t.latestActive(vs, '2026-12-03')?.name === 'Revised 30 Oct' && vs.every((v) => v.rows.length > 0));
+  ok('a quarter target is found for its months', t.targetFor(t.latestActive(vs, '2026-12-03'), 'BDM', 'Harsh', 'enrolled', ['2026-10', '2026-11', '2026-12']) === 1);
   // rounds 2–5: durations, forecast rates, financial year
   const lo = m.between(d.apps, 'lodged', 'conditions');
   ok('time between steps: median ≤ 90th percentile, from applications with both dates', lo.n > 0 && lo.median <= lo.p90);
