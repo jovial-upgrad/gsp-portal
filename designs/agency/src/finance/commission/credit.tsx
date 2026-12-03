@@ -3,7 +3,8 @@ import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { todayIso } from '../../institution/data/records';
-import { useAsk } from '../../institution/records/parts';
+import { downloadCsv, useAsk } from '../../institution/records/parts';
+import { Icon } from '../../components/Icon';
 import { numOf, numText } from './parts';
 import { FeeRows } from './AppFees';
 import type { Application } from '../../data/applications';
@@ -313,6 +314,8 @@ const withdrawEffect = (res: Result, app: string, date: string) => {
  * uploads it as a CSV; each row is checked against the applications, and the matched ones are recorded in one go, each
  * exactly as Student withdrew on one application does.
  */
+/** Jovial, 3 Dec: the columns of the template Finance can download (each read by `readWithdrawals`). */
+export const WITHDRAW_TEMPLATE = ['GSP application ID', 'Withdrew on (YYYY-MM-DD)', 'Reason (what the university said)'];
 export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { open: boolean; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn }) {
   const [rows, setRows] = useState<WithdrawRow[]>([]);
   const [why, setWhy] = useState('');
@@ -385,6 +388,11 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
         <Field id="cbw-file" label="Withdrawals file" required className="iform__wide" hint="A CSV with the GSP application ID, the date the student withdrew and what the university said." error={tried && !rows.length ? 'Choose a file.' : null}>
           <input id="cbw-file" type="file" accept=".csv,text/csv" onChange={(e) => void read(e.target.files?.[0])} />
         </Field>
+        <div className="iform__wide">
+          <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={() => downloadCsv('students-withdrew-template.csv', [WITHDRAW_TEMPLATE])}>
+            Download template
+          </Button>
+        </div>
         {note && (
           <p className="iform__wide cmuted" role="status">
             {note}

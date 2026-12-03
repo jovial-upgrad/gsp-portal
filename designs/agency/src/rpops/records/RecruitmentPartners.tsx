@@ -175,28 +175,18 @@ export function RecruitmentPartners({
             <table className="itab itab--rp">
               <thead>
                 <tr>
-                  <th scope="col" rowSpan={2}>
+                  <th scope="col">
                     Recruitment partner
                   </th>
-                  <th scope="col" rowSpan={2}>
+                  <th scope="col">
                     Sales region and BDM
                   </th>
-                  <th scope="col" rowSpan={2}>
+                  <th scope="col">
                     Since
                   </th>
-                  <th scope="col" rowSpan={2}>
+                  <th scope="col">
                     Status
                   </th>
-                  <th scope="colgroup" colSpan={groups.length} className="orp-group">
-                    Applications, all time
-                  </th>
-                </tr>
-                <tr>
-                  {groups.map((g) => (
-                    <th key={g.label} scope="col" className="num orp-n">
-                      {g.label}
-                    </th>
-                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -218,20 +208,6 @@ export function RecruitmentPartners({
                     <td>
                       <RpPill s={r.status} />
                     </td>
-                    {groups.map((g) => {
-                      const n = counts.get(r.name)?.get(g.label)?.length ?? 0;
-                      return (
-                        <td key={g.label} className="num orp-n">
-                          {n ? (
-                            <button type="button" className="orp-count" onClick={(e) => (e.stopPropagation(), setListed({ rp: r.name, group: g.label }))} aria-label={`${r.name}: ${n} ${g.label.toLowerCase()}, open them`}>
-                              {n.toLocaleString('en-GB')}
-                            </button>
-                          ) : (
-                            <span className="orp-zero">0</span>
-                          )}
-                        </td>
-                      );
-                    })}
                   </tr>
                 ))}
               </tbody>
