@@ -5,7 +5,17 @@ import { Icon, type IconName } from './Icon';
 import './menu.css';
 
 /** With `checked`, the menu is a choice of one (like a sort): the picked item shows a tick. */
-export type MenuItem = { id: string; label: string; icon?: IconName; danger?: boolean; checked?: boolean; onPick: () => void };
+export type MenuItem = {
+  id: string;
+  label: string;
+  icon?: IconName;
+  danger?: boolean;
+  checked?: boolean;
+  onPick: () => void;
+  /** Shown but can't be picked (Jovial, 3 Dec: Defer with no later intake); `note` says why, under the label. */
+  disabled?: boolean;
+  note?: string;
+};
 
 /**
  * A "more" button (three dots, or another icon) that opens a short menu of actions or a choice of one.
@@ -152,9 +162,12 @@ export function MoreMenu({
                     role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
                     aria-checked={it.checked}
                     tabIndex={i === active ? 0 : -1}
-                    className={`mmenu__item ${it.danger ? 'is-danger' : ''}`}
+                    className={`mmenu__item ${it.danger ? 'is-danger' : ''} ${it.disabled ? 'is-off' : ''} ${it.note ? 'has-note' : ''}`}
+                    aria-disabled={it.disabled || undefined}
+                    aria-describedby={it.note ? `${id}-${it.id}-note` : undefined}
                     onPointerEnter={() => setActive(i)}
                     onClick={() => {
+                      if (it.disabled) return;
                       setOpen(false);
                       btn.current?.focus({ preventScroll: true });
                       it.onPick();
@@ -167,7 +180,16 @@ export function MoreMenu({
                     ) : (
                       it.icon && <Icon name={it.icon} size={18} />
                     )}
-                    {it.label}
+                    {it.note ? (
+                      <span className="mmenu__t">
+                        {it.label}
+                        <span className="mmenu__note" id={`${id}-${it.id}-note`}>
+                          {it.note}
+                        </span>
+                      </span>
+                    ) : (
+                      it.label
+                    )}
                   </button>
                 ))}
               </motion.div>

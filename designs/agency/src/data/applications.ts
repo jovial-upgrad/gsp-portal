@@ -418,6 +418,11 @@ const monthAt = (m: string) => {
 /** The course's intakes after the application's own (ones the university has marked closed left out). */
 export const deferIntakes = (a: Application) => courseOf(a).intakes.filter((i) => i.status !== 'closed' && monthAt(i.month) > monthAt(a.intake));
 /**
+ * Jovial, 3 Dec: why Defer can't be used yet, or none. With no later intake on the course, Defer stays disabled: the
+ * Institution Team adds the intake first.
+ */
+export const deferBlock = (a: Application): string | null => (deferIntakes(a).length ? null : `No intake after ${a.intake} yet. The Institution Team adds it first.`);
+/**
  * Defer: the application as it closes, and its copy for the new intake. The copy keeps the student, course, RP,
  * documents and key details (the fees, without the old intake's dates); the offer, its conditions,
  * the university reference and Finance's commission record start again with the university's new offer.

@@ -16,6 +16,21 @@ const SHOT = process.env.SHOT;
     const p = await ctx.newPage(); p.setDefaultTimeout(120000); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(URL + '#home'); await p.waitForSelector('.pnav__item', { timeout: 240000, state: 'attached' }); await wait(800);
     await p.evaluate(() => [...document.querySelectorAll('.pnav__item')].find((x) => x.textContent.trim() === 'Applications').click()); await wait(1200);
+    // Jovial, 3 Dec: GSP-24097's course has no intake after Feb 2027: Defer stays disabled, saying the Institution Team adds one first
+    await p.getByText('GSP-24097', { exact: true }).first().click(); await p.waitForSelector('.ahead', { timeout: 60000 }); await wait(800);
+    {
+      const go = p.locator('.defer-row__go').first();
+      const note = (await p.locator('.defer-row__note').first().innerText().catch(() => '')).trim();
+      ok((await go.isDisabled()) && note === 'No intake after Feb 2027 yet. The Institution Team adds it first.', `${width}px 3 Dec: no later intake, Defer is disabled and says why (${note})`);
+      await p.locator('#app-more').click(); await wait(400);
+      const item = p.locator('.mmenu__item', { hasText: 'Defer to a later intake' });
+      ok((await item.getAttribute('aria-disabled')) === 'true' && /The Institution Team adds it first/.test(await item.innerText()), `${width}px 3 Dec: …and in More, disabled with the same words`);
+      await item.click({ force: true }); await wait(400);
+      ok(!(await p.locator('.defer').isVisible().catch(() => false)), `${width}px 3 Dec: picking it opens nothing`);
+      await p.keyboard.press('Escape'); await wait(300);
+      if (SHOT) await p.screenshot({ path: `${SHOT}-defer-none-${width}.png`, fullPage: false });
+    }
+    await p.evaluate(() => [...document.querySelectorAll('.pnav__item, .tabbar__item, .mnav__item')].find((x) => x.textContent.trim() === 'Applications')?.click()); await wait(1200);
     // GSP-24102: Deakin, Feb 2027, with the university (conditions pending); the course has a Jul 2027 intake
     await p.getByText('GSP-24102', { exact: true }).first().click(); await p.waitForSelector('.ahead', { timeout: 60000 }); await wait(800);
     if (width === 1440) {

@@ -16,6 +16,7 @@ import {
   ENROL_DOC_LONG,
   REUPLOAD_AT,
   canDefer,
+  deferBlock,
   deferApplication,
   STAGES,
   STATUS,
@@ -144,6 +145,8 @@ export function AppDetail({
   const [changing, setChanging] = useState(false);
   const [deferring, setDeferring] = useState(false);
   const deferOk = !!onDefer && !!nextAppId && canDefer(a);
+  // Jovial, 3 Dec: no later intake on the course: Defer shows, disabled, saying the Institution Team adds one first
+  const deferNo = deferOk ? deferBlock(a) : null;
   const defer = ({ intake, reason }: { intake: string; reason: string }) => {
     if (!onDefer || !nextAppId) return;
     const [old, copy] = deferApplication(a, { id: nextAppId, intake, reason, by: gsp.name, at: Date.now() });
@@ -412,7 +415,7 @@ export function AppDetail({
               word="More"
               items={[
                 { id: 'student', label: 'Student profile', icon: 'user', onPick: () => onOpenStudent(s.id) },
-                ...(deferOk ? [{ id: 'defer', label: 'Defer to a later intake', icon: 'calendar' as IconName, onPick: () => setDeferring(true) }] : []),
+                ...(deferOk ? [{ id: 'defer', label: 'Defer to a later intake', icon: 'calendar' as IconName, disabled: !!deferNo, note: deferNo ?? undefined, onPick: () => setDeferring(true) }] : []),
                 ...(isOpen(a) ? [{ id: 'withdraw', label: 'Withdraw application', icon: 'close' as IconName, danger: true, onPick: () => setWithdraw(true) }] : []),
               ]}
             />
@@ -651,9 +654,14 @@ export function AppDetail({
                   deferOk ? (
                     <span className="defer-row">
                       {a.intake}
-                      <button type="button" className="btn btn--link defer-row__go" onClick={() => setDeferring(true)}>
+                      <button type="button" className="btn btn--link defer-row__go" disabled={!!deferNo} aria-describedby={deferNo ? 'defer-row-note' : undefined} onClick={() => setDeferring(true)}>
                         Defer
                       </button>
+                      {deferNo && (
+                        <span className="defer-row__note" id="defer-row-note">
+                          {deferNo}
+                        </span>
+                      )}
                     </span>
                   ) : (
                     a.intake
@@ -696,6 +704,7 @@ export function AppDetail({
         a={a}
         onCancel={() => setChanging(false)}
         onConfirm={changeStatus}
+        deferBlocked={deferNo}
         onDefer={
           deferOk
             ? () => {

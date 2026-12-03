@@ -4,7 +4,7 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { GROUPS, HELD, LINE_TABS, SIDES, groupOf, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
+import { GROUPS, HELD, LINE_TABS, QUICK, SIDES, UNI_STATUSES, groupOf, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
@@ -50,6 +50,17 @@ export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'perio
  */
 export const quickOfTx = (t: Pick<Tx, 'side' | 'status' | 'invoice' | 'requested'>): QuickKey | undefined =>
   (HELD as readonly string[]).includes(t.status) ? ((t.side === 'uni' ? t.invoice : t.requested) ? 'invoiced' : 'estimate') : quickOf(t.side, t.status);
+
+/**
+ * Jovial, 3 Dec: the lines To review takes: Ready to invoice (or, GSP → RP, Ready to request), plus Expected lines due
+ * within Settings' days (reviewDueDays). A line due earlier than today counts too: it's late, not out of the window.
+ */
+const EXPECTED = UNI_STATUSES[0];
+export const READY_STATES = (side: Side): readonly string[] => QUICK.find((q) => q.key === 'ready')?.[side] ?? [];
+export const reviewable = (t: Pick<Tx, 'side' | 'status' | 'due'>, today: string, days: number) =>
+  READY_STATES(t.side).includes(t.status) || (t.status === EXPECTED && !!t.due && t.due <= new Date(Date.parse(today) + days * 864e5).toISOString().slice(0, 10));
+/** "Ready to invoice lines, plus Expected lines due within 30 days": what To review takes, in words, from the same source. */
+export const reviewText = (side: Side, days: number) => `${READY_STATES(side).join(' or ')} lines, plus ${EXPECTED} lines due within ${days} ${days === 1 ? 'day' : 'days'}`;
 
 /** QA r3b (S3): a line with nothing left to do on it: Paid (or Recovered), Credited or Not payable. */
 export const isSettled = (t: Pick<Tx, 'side' | 'status'>) => ['paid', 'none'].includes(groupOf(t.side, t.status) ?? '');

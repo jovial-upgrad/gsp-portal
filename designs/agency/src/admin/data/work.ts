@@ -236,5 +236,8 @@ export const sampleRules = (): TaskRule[] => [
   r('T103', 'Commission', 'RP', 'RP terms to fix', 'An RP’s lines are held because its commission terms aren’t in force for the intake', 'Fix {RP}’s commission record: {problem} ({lines})', 'q-comm-rp', d(2), 'pool', 'The RP’s terms cover the intake'),
   r('T104', 'Commission', 'Application', 'University message', 'A university writes in an application’s chat about {words}', 'Answer {university} about {student}’s commission', 'q-comm-ip', d(1), 'pool', 'Done: the person marks it answered', { words: ['commission', 'invoice', 'remittance'] }),
   r('T105', 'Commission', 'Institution partner', 'Invoice window closing', '{days} days before the invoice window of a line not yet invoiced closes', 'Invoice {IP} before the window closes ({lines})', 'q-comm-ip', d(2), 'pool', 'The lines are invoiced, or the window closes', { param: { label: 'Days before', n: 30 } }),
+  // Jovial, 3 Dec: a line whose invoice window has passed, still unclaimed: the university can refuse it, so Finance
+  // adjusts it in Xero and marks it Not payable
+  r('T106', 'Commission', 'Institution partner', 'Claim window passed', 'A line not yet invoiced is past its university’s invoice window, still unclaimed', 'Adjust {IP}’s lines past the invoice window ({lines})', 'q-comm-ip', d(3), 'pool', 'The lines are marked Not payable, or invoiced'),
   r('T98', 'Commission', 'Notice', 'Notice to issue', 'Finance created a notice and it isn’t issued to RPs yet (and hasn’t ended)', 'Issue the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'The notice is issued, or it ends'),
 ];

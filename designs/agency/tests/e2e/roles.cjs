@@ -8,7 +8,8 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage(); p.setDefaultTimeout(90000); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   await p.goto(URL + '#applications'); await p.waitForSelector('.atab'); await p.waitForTimeout(500);
-  ok('a Role button beside Prototype, RP Admin by default', (await p.innerText('.proto__rolebtn')).replace(/\s+/g, ' ').trim() === 'Role RP Admin' && (await p.$('.proto__fabs .proto__fab')) !== null);
+  // Jovial, 3 Dec: Connect starts on All, so the button also says connected
+  ok('a Role button beside Prototype, RP Admin by default, connected (All) by default', /^Role RP Admin ?,? connected$/.test((await p.innerText('.proto__rolebtn')).replace(/\s+/g, ' ').trim()) && (await p.$('.proto__fabs .proto__fab')) !== null, (await p.innerText('.proto__rolebtn')).replace(/\s+/g, ' '));
   await p.click('.proto__rolebtn'); await p.waitForTimeout(300);
   // 4 Nov: GSP Team is "GSP · Admissions", RP Ops "GSP · RP Ops"; 6 Nov onwards: the access-sheet roles; 2 Dec: Master Partner
   ok('it opens a menu of every role, the current one ticked', (await p.$$eval('.proto__role .proto__role-name', (e) => e.map((x) => x.textContent))).join('|') === 'RP Admin|RP Admin (Backup - not for Engineering)|RP Branch Manager|RP Counsellor|GSP · Admissions|GSP · Institution|GSP · Admin|GSP · RP Ops|GSP · Finance|GSP · Global Ops|GSP · Recruitment|GSP · Institution Ops|Master Partner|GSP · View Only' && (await p.getAttribute('.proto__role:has-text("RP Admin")', 'aria-checked')) === 'true');

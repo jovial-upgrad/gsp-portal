@@ -56,6 +56,13 @@
 .mmenu__item.is-danger { color: var(--bad); }
 .mmenu__tick { flex: none; width: 18px; display: grid; place-items: center; color: var(--text); }
 .mmenu__item[aria-checked='true'] { font-weight: var(--fw-semi); }
+/* Jovial, 3 Dec: an action that's shown but can't be picked yet, with why under it (Defer with no later intake) */
+.mmenu__item.has-note { height: auto; min-height: 42px; align-items: flex-start; padding-block: var(--sp-10); }
+.mmenu__item.has-note > svg { margin-top: 1px; }
+.mmenu__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mmenu__note { max-width: 240px; color: var(--text-3); font-size: var(--t-caption); font-weight: var(--fw-book); line-height: 1.4; white-space: normal; }
+.mmenu__item.is-off { color: var(--text-3); cursor: not-allowed; }
+.mmenu__item.is-off:hover { background: none; }
 /* in a toolbar: the height of the fields beside it, with a border like theirs */
 .mmore--tool { width: 44px; height: 44px; border-color: var(--line-input); background: var(--surface); box-shadow: none; color: var(--text-2); }
 .mmore--tool:hover,

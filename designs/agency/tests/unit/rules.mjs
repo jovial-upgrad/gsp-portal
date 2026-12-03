@@ -15,7 +15,7 @@ try {
   const config = await vite.ssrLoadModule('/src/admin/data/config.ts');
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, T86–T92 (R134)
   // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
-  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T98'];
+  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T106', 'T98'];
   // 1 Dec (Finance): a new university also makes T99 (GST and invoicing) and T100 (the IP agreement)
   const KEPT = ['T5', 'T54', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
   const cfg = sampleCfg();
@@ -61,11 +61,25 @@ try {
   const rpQ = fts.filter((t) => ['T89', 'T90', 'T91', 'T92'].includes(t.rule));
   ok('17 Nov IP work lands in Commissions: IP lines, RP work in Commissions: RP lines', ipQ.length > 0 && rpQ.length > 0 && ipQ.every((t) => t.queue === 'Commissions: IP lines') && rpQ.every((t) => t.queue === 'Commissions: RP lines'), fts.map((t) => `${t.rule} ${t.queue}`).join('; '));
   // 2 Dec (Jovial with the commissions team): commission work lands in its queue unassigned; anyone in it picks it up
-  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105'].includes(t.rule));
+  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T106'].includes(t.rule));
   ok('2 Dec: commission tasks land unassigned in their queue', pooled.length > 0 && pooled.every((t) => t.assignee === ''), pooled.filter((t) => t.assignee).map((t) => `${t.id} ${t.assignee}`).join('; '));
   const t95f = fts.filter((t) => t.rule === 'T95');
   ok('2 Dec: an escalated invoice still goes to the queue’s lead', t95f.length === 1 && t95f[0].assignee === 'Suman Verma');
   // 2 Dec: a setup problem is one task per university and problem, saying what (T88); a university's message about commission (T104)
+  // Jovial, 3 Dec: Windsor's 4-month invoice window (seed) makes T105 for its lines closing soon and T106 for one past it
+  const t105 = fts.filter((t) => t.rule === 'T105'), t106 = fts.filter((t) => t.rule === 'T106');
+  ok('3 Dec: T105 shows for the lines whose invoice window closes soon', t105.length === 1 && /^Invoice University of Windsor before the window closes \(\d+ lines?\)$/.test(t105[0].title) && t105[0].queue === 'Commissions: IP lines', t105.map((t) => `${t.title} ${t.queue}`).join('; '));
+  ok('3 Dec: T106 (Claim window passed) for a line past its window, still unclaimed, in Commissions: IP lines', t106.length === 1 && /^Adjust University of Windsor’s lines past the invoice window \(1 line\)$/.test(t106[0].title) && t106[0].queue === 'Commissions: IP lines' && t106[0].assignee === '', t106.map((t) => `${t.title} ${t.queue}`).join('; '));
+  {
+    const rec = mw.sampleRecords();
+    const work = await vite.ssrLoadModule('/src/finance/commission/work.ts');
+    const res = work.commLines(rec.comm, rec.apps, rec.students);
+    const hit = work.commHits('T106', rec.comm, rec.apps, rec.students)[0];
+    const txs = (hit?.txs ?? []).map((id) => res.byId.get(id));
+    ok('3 Dec: T106’s lines are exactly the university lines past their window and not invoiced', txs.length > 0 && txs.every((t) => t.side === 'uni' && t.claimLapsed && !t.invoice) && res.txs.filter((t) => t.side === 'uni' && t.claimLapsed).length === txs.length);
+    const closed = work.commHits('T106', { ...rec.comm, terms: rec.comm.terms.map((t) => ({ ...t, claimMonths: null })) }, rec.apps, rec.students);
+    ok('3 Dec: no invoice window, no T106', closed.length === 0);
+  }
   const t88 = fts.filter((t) => t.rule === 'T88');
   ok('2 Dec: T88 names the university and the problem', t88.length > 0 && t88.every((t) => /^Fix .+’s commission setup: .+ \(\d+ applications?\)$/.test(t.title)), t88.map((t) => t.title).join('; '));
   const t104 = fts.filter((t) => t.rule === 'T104');

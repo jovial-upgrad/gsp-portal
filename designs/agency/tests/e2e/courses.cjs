@@ -4,14 +4,7 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.setDefaultTimeout(90000);
-  // The sample catalogue's intakes have fixed deadlines (UK Jan 2027: apply by 30 Nov 2026) and the search drops an
-  // intake once its deadline passes, so the suite runs on a date the sample was written for. Only Date moves back:
-  // Playwright's clock would also stop the animation clock the dialog's tabs wait on.
-  await p.addInitScript((at) => {
-    const off = at - Date.now(), N = Date;
-    class D extends N { constructor(...a) { if (a.length) super(...a); else super(N.now() + off); } static now() { return N.now() + off; } }
-    window.Date = D;
-  }, Date.parse('2026-11-20T10:00:00'));
+  // Jovial, 3 Dec: the sample intakes' deadlines move with today (data/courses.ts), so the suite runs on the real date
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource: net::')) errs.push(m.text()); });
   const txt = async (sel) => ((await p.textContent(sel)) || '').replace(/\s+/g, ' ').trim();
   const ok = (label, cond, extra = '') => console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${extra ? '  ' + extra : ''}`);
@@ -115,6 +108,8 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   await p.locator('.cbar__seg').first().hover(); await p.waitForTimeout(250);
   ok('pointing at a part shows its amount and share', /\d+%/.test(await txt('.cbar__tip')));
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  // the closing animation can run long when two browsers share the machine
+  await p.waitForSelector('[role=dialog]', { state: 'hidden', timeout: 5000 }).catch(() => {});
   ok('Esc closes it', !(await p.getByRole('dialog').isVisible()));
   await p.locator('.course .course__acts button', { hasText: 'Apply' }).first().click(); await p.waitForTimeout(200);
   ok('card Apply explains', (await txt('.course__why')).startsWith('Applications open once GSP verifies'));

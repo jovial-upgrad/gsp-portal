@@ -50,6 +50,7 @@ const LEAD: Partial<Record<CommRuleKey, string>> = {
   request: 'GSP has been paid for these. Ask the RP for its invoice.',
   pay: 'The RP’s invoice is approved. Pay it, then mark the lines paid.',
   window: 'Not invoiced yet, and their invoice window closes soon. Once it closes, the university can refuse them.',
+  lapsed: 'Past the university’s invoice window and never invoiced: the university can refuse them. Adjust them in Xero, then mark each Not payable (open a line, then Mark not payable). If the university still takes the invoice, raise it instead.',
 };
 
 /** A fact list, label over value (the record pages' ifacts). */
@@ -138,7 +139,7 @@ export function panelFor(t: IwTask, c: PanelCtx): TaskPanel | null {
           open,
         };
       default:
-        return { body: sec(hit.about, LEAD[k] ?? null, <>{summary(txs, k === 'window' ? 'to invoice before the window closes' : '')}<LineList txs={txs} /></>), open };
+        return { body: sec(hit.about, LEAD[k] ?? null, <>{summary(txs, k === 'window' ? 'to invoice before the window closes' : k === 'lapsed' ? 'past the invoice window' : '')}<LineList txs={txs} /></>), open };
     }
   }
   const appId = (rest: string) => c.apps.find((a) => rest === a.id || rest.startsWith(`${a.id}-`))?.id;

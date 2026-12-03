@@ -67,8 +67,13 @@ export type Settings = {
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
-  /** Jovial, 2 Dec: days after the course start that an application not enrolled yet stops being payable (its lines Not payable). */
+  /**
+   * Jovial, 2 Dec: days after the course start that an application not enrolled yet stops being payable (its lines Not
+   * payable). Jovial, 3 Dec: with no course start entered, counted from the end of the intake's month.
+   */
   lapseDays?: number;
+  /** Jovial, 3 Dec: Commission lines' To review takes Ready to invoice lines, plus Expected lines due within these days. */
+  reviewDueDays?: number;
   /**
    * Finance, 1 Dec: the gate on Admissions' fee details. From this status on (the first past the visa stage), the
    * application can't move until these Key details are in (0 counts: entered as none).
@@ -383,7 +388,7 @@ export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlK
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
 /** The work rules commission tasks come from (Admin › Work rules). */
-export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105' } as const;
+export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105', lapsed: 'T106' } as const;
 /** When GSP can invoice a study period (Jovial, 2 Dec, A7): the date it counts from, plus Invoice on's weeks. */
 export const INVOICE_ON = ['Census date', 'Course start', 'Enrolment confirmed', 'Fees paid'] as const;
 export type InvoiceOn = (typeof INVOICE_ON)[number];
@@ -592,9 +597,9 @@ export const ASKED_RP: RpStatus = 'Invoice requested';
  * The status as the RP reads it on Earnings (R112): a line it's shown before its invoice is asked for is its first
  * payment, an Estimate; once asked for, it's To invoice. Every other status reads the same.
  */
-// QA r3b (N1): a line whose university has paid GSP isn't an estimate any more: its amount stands and the invoice
-// request comes next, so the RP reads it as To invoice soon
-export const rpLabel = (s: TxStatus): string => (s === READY_RP ? 'To invoice soon' : (RP_ESTIMATE as readonly string[]).includes(s) ? 'Estimate' : s === 'Invoice requested' ? 'To invoice' : s);
+// Jovial, 3 Dec ("estimate is good"): a line GSP has been paid for but hasn't asked the RP to invoice yet stays an
+// Estimate (R214's "To invoice soon" reverted); its note says the amount stands (parts.tsx, TxTable)
+export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Estimate' : s === 'Invoice requested' ? 'To invoice' : s);
 /** Held lines: In progress, but not ready (Earnings leaves them out of Ready to invoice). */
 export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
 /** Each status's colour (as Pill tones). */

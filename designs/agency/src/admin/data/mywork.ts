@@ -312,6 +312,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T92':
     case 'T103':
     case 'T105':
+    case 'T106':
       // 17 Nov: commission work, from the lines as the engine works them out (finance/commission/work.ts)
       return commRuleOf(rule.code) ? commHits(rule.code, rec.comm, rec.apps, rec.students, undefined, rule.param?.n).map((h) => ({ ...h, region: 'Global' })) : [];
     case 'T102':

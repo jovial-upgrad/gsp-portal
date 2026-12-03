@@ -618,7 +618,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
           ['cset-st-dates', 'Dates and claims', 'How periods are counted, and what to use when a date is missing.', [
             ['Financial year starts', new Date(Date.UTC(2000, S.fyStart - 1, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })],
             ['Census fallback', `${S.fallbackWeeks} weeks after the study period starts (an estimated date)`],
-            ['Not enrolled after', `${S.lapseDays ?? 60} days after the course start: an estimate's lines become Not payable`],
+            ['Not enrolled after', `${S.lapseDays ?? 60} days after the course start (none entered: the end of the intake’s month): an estimate's lines become Not payable`],
+            ['To review takes', `Ready to invoice lines, plus Expected lines due within ${S.reviewDueDays ?? 30} days`],
             ['RPs can claim for', `${S.rpClaimMonths} months after the study period ends`],
             ['Chase a recovery after', `${S.recoveryChaseDays ?? 90} days with nothing to set it against`],
           ]],

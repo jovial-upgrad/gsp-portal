@@ -218,6 +218,17 @@ function estimateOf(a: Application): Pick<Enrolment, 'fees' | 'estimate' | 'assu
 }
 type StudentLite = Pick<Student, 'id' | 'first' | 'last' | 'oneName'> & Partial<Pick<Student, 'primaryApp' | 'nationality'>>;
 const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+/**
+ * Jovial, 3 Dec: the day "Not enrolled after" counts from: the course start Admissions entered, else the last day of the
+ * intake's month. None when neither is known.
+ */
+export function lapseFrom(a: Pick<Application, 'fees' | 'intake'>): { day: string; entered: boolean } | null {
+  if (a.fees?.start) return { day: a.fees.start, entered: true };
+  const d = new Date(`1 ${a.intake}`);
+  if (Number.isNaN(d.getTime())) return null;
+  const end = new Date(Date.UTC(d.getFullYear(), d.getMonth() + 1, 0));
+  return { day: end.toISOString().slice(0, 10), entered: false };
+}
 /** Jovial, 2 Dec (E28): an application that has ended, closed or deferred, stops earning. */
 const endedApp = (a: Application) => a.status === 'closed' || (a.status as string) === 'deferred';
 export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enrolment[] {
@@ -254,11 +265,15 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
       const day = new Date(a.end.at).toISOString().slice(0, 10);
       e.withdrawn = day;
       e.ended = `${a.end.kind === 'Deferred' || (a.status as string) === 'deferred' ? 'Application deferred' : 'Application closed'} ${dayText(day)}${a.end.reason ? `: ${a.end.reason}` : ''}`;
-    } else if (e.estimate && e.fees?.start && addDays(e.fees.start, lapse) < today) {
-      // Q9: not enrolled N days (Settings) after the course start: the forecast stops
-      const day = addDays(e.fees.start, lapse);
-      e.withdrawn = day;
-      e.ended = `Not enrolled ${lapse} days after the course start (${dayText(e.fees.start)})`;
+    } else if (e.estimate) {
+      // Q9: not enrolled N days (Settings) after the course start: the forecast stops. Jovial, 3 Dec: counted from the
+      // course start Admissions entered; with none, from the end of the intake's month (not its 1st, the start the
+      // estimate assumes), so an application isn't cut off before its course could have started
+      const from = lapseFrom(a);
+      if (from && addDays(from.day, lapse) < today) {
+        e.withdrawn = addDays(from.day, lapse);
+        e.ended = from.entered ? `Not enrolled ${lapse} days after the course start (${dayText(from.day)})` : `Not enrolled ${lapse} days after the end of the ${a.intake} intake’s month (${dayText(from.day)}; no course start entered)`;
+      }
     }
     const rec = recs.get(a.id);
     if (rec) {

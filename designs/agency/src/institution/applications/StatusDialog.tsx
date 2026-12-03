@@ -39,7 +39,7 @@ const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB`
  * received, the letter (PDF, JPG or PNG, up to 20 MB), which goes into Documents; Visa lodgement pending, who
  * lodges the visa (the RP unless GSP is picked); Visa granted, the visa grant, when GSP lodged it.
  */
-export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
+export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
   const d = destOf(a);
   const c = courseOf(a);
   const [stage, setStage] = useState<number>(stageOf(a));
@@ -79,7 +79,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer }: 
   const stages: MenuOption[] = STAGES.map((st, i) => ({ value: String(i), label: `${i + 1}. ${st}`, note: i === stageOf(a) ? 'Now' : i < stageOf(a) && !back ? 'Only Global Ops can move back' : undefined, disabled: i < stageOf(a) && !back }));
   const statuses: MenuOption[] = [
     ...STATUS_ORDER.filter((x) => STATUS[x].stage === stage).map((x) => ({ value: x, label: STATUS[x].text(d), note: x === a.status ? 'Now' : undefined })),
-    ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? 'Picks the new intake' : undefined })),
+    ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : undefined, disabled: kind === DEFER_KIND && !!onDefer && !!deferBlocked })),
   ];
   const picked = k && !k.startsWith('end:') && k in STATUS ? (k as StatusKey) : undefined;
   const need = picked ? STATUS_NEEDS[picked] : undefined;

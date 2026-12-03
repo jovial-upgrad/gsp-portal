@@ -34,8 +34,8 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const res = useLines(apps, students);
   const as = useEarnAs();
   const rp = (as && ctxRps().find((r) => r.id === as)) || ctxRps().find((r) => r.name === agency) || ctxRps().find((r) => r.name === HOME_RP) || ctxRps()[0];
-  // S15: the signed-in agency is the prototype's own RP (its records are Horizon Overseas'), so the page names it as
-  // it's signed in; Finance previewing another RP's Earnings sees that RP's name
+  // S15: the page names the agency as it's signed in (Jovial, 3 Dec: the test account is the prototype's own RP, so one
+  // name everywhere); Finance previewing another RP's Earnings sees that RP's name
   const rpShown = as ? rp.name : agency || rp.name;
   const viaMp = paidThroughMp(s, ctxOf(), rp.id);
   const mine = useMemo(() => res.txs.filter((t) => t.side === 'rp' && t.rp === rp.id && t.rpSees !== false).sort((a, b) => b.due.localeCompare(a.due)), [res, rp.id]);
