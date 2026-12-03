@@ -8,7 +8,7 @@ import { commState, ctxUnis, ipName } from '../finance/commission/store';
 import { cfgState } from '../admin/data/cfg';
 import { sampleReporting, type Reporting } from './data';
 import { noFilters, sampleInsightSettings, settingsChanges, type Filters, type InsightSettings } from './metrics';
-import { sampleTargetLog, sampleTargets, targetCurrencies, type DashLog, type TargetVersion } from './targets';
+import { ratesFrom, sampleTargetLog, sampleTargets, type DashLog, type TargetVersion } from './targets';
 
 /** `log`: one log for Targets and Dashboard settings (3 Dec), newest first; each page shows its own lines. */
 type State = { settings: InsightSettings; targets: TargetVersion[]; log: DashLog[]; pick: string | null; filters: Record<string, Filters> };
@@ -22,7 +22,7 @@ export const targetIps = () => [...new Set(ctxUnis().map((u) => ipName(u.ip)).fi
 let state: State | null = null;
 const subs = new Set<() => void>();
 const seed = (): State => {
-  const targets = sampleTargets(reportingBase(), commState().settings.gsp.name, targetIps(), targetCurrencies(cfgState().fx));
+  const targets = sampleTargets(reportingBase(), commState().settings.gsp.name, targetIps(), ratesFrom(cfgState().fx));
   return { settings: sampleInsightSettings(), targets, log: sampleTargetLog(targets), pick: null, filters: {} };
 };
 const now = (): State => (state ??= seed());
@@ -49,8 +49,8 @@ export const useTargets = (): [TargetVersion[], DashLog[], (fn: (v: { versions: 
   const st = useState_();
   return [st.targets, st.log, (fn) => put((s) => {
     const r = fn({ versions: s.targets, log: s.log });
-    // a picked version that's gone: back to the latest active
-    return { ...s, targets: r.versions, log: r.log, pick: s.pick && r.versions.some((v) => v.id === s.pick) ? s.pick : null };
+    // a picked version that's gone (or a draft): back to the latest active
+    return { ...s, targets: r.versions, log: r.log, pick: s.pick && r.versions.some((v) => v.id === s.pick && v.status === 'Published') ? s.pick : null };
   })];
 };
 /** The version every dashboard compares with (3 Dec): null follows the latest active. */

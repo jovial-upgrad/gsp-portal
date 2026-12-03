@@ -5,16 +5,17 @@ import type { CourseRec } from '../institution/data/catalogue';
 import type { InstitutionPartner } from '../institution/data/records';
 import { todayIso } from '../institution/data/records';
 import { useCfg } from '../admin/data/cfg';
-import { commState, useComm, useLines } from '../finance/commission/store';
+import { commState, useLines } from '../finance/commission/store';
 import type { Role } from '../proto/roles';
 import { ViewOnlyNote, ViewOnlyProvider } from '../proto/viewOnly';
 import { SelectInput } from '../components/forms';
 import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effective } from './access';
 import { groupOf } from '../finance/commission/model';
 import { ctxUnis, ipName } from '../finance/commission/store';
-import { keysOf, namesFor, paceOf, periodOf, pickedVersion, revenueLines, scopeOf, targetCurrencies, type TargetCtx } from './targets';
+import { keysOf, namesFor, periodOf, pickedVersion, ratesFrom, revenueLines, scopeOf, treeOf, type TargetCtx } from './targets';
+import { invoicedOrPaid } from './money';
 import { reportingBase, targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
-import { asOfAt, asOfSet } from './metrics';
+import { asOfAt, asOfSet, stageRates, uniOf } from './metrics';
 import { VersionPicker } from './TargetMeter';
 import { Overview } from './Overview';
 import { Admissions } from './Admissions';
@@ -88,21 +89,24 @@ export function Dashboards({
   const company = commState().settings.gsp.name;
   const ipList = useMemo(() => targetIps(), []);
   const tnames = useMemo(() => namesFor(live, company, ipList), [live, company, ipList]);
-  const currencies = useMemo(() => targetCurrencies(cfg.fx), [cfg.fx]);
-  const comm = useComm();
+  const rates = useMemo(() => ratesFrom(cfg.fx), [cfg.fx]);
   const cres = useLines(apps, students);
   // as of a past day, the targets compared with are the ones active then
   const today = f.asOf || todayIso();
   // 3 Dec: the version picked for every dashboard, the period (the intake filter, else this financial year) and its pace
   const version = pickedVersion(targets, pick, today);
   const keys = useMemo(() => keysOf(rep, company, ctxUnis(), ipName), [rep, company]);
-  const rev = useMemo(() => revenueLines(cres.txs, comm.invoices, (t) => groupOf(t.side, t.status) !== 'none'), [cres.txs, comm.invoices]);
+  // v3: revenue by intake, booked (invoiced or paid) or still expected
+  const rev = useMemo(() => revenueLines(cres.txs, (t) => groupOf(t.side, t.status) !== 'none', invoicedOrPaid), [cres.txs]);
+  // the forecast's rates: each stage's conversion to enrolment, as the Country report's
+  const conv = useMemo(() => stageRates(rep.apps, ins, now), [rep.apps, ins, now]);
+  const tree = useMemo(() => treeOf(live, company, ctxUnis().map((u) => ({ name: uniOf(u.id), country: u.country, ip: ipName(u.ip) }))), [live, company]);
   // Jovial, 3 Dec: a BDM sees their own targets and their region's (Admin's queues); whoever can edit Targets sees all
   const scope = useMemo(() => (canEdit(eff, 'targets') ? null : scopeOf(me, cfg.users, cfg.queues, cfg.regions, rep.rps)), [eff, me, cfg.users, cfg.queues, cfg.regions, rep.rps]);
   const tg: TargetCtx = useMemo(() => {
     const p = periodOf(f.intake, now, ins.fyStartMonth);
-    return { v: version, months: p.months, period: p.label, pace: paceOf(p.months, now), now, keys, s: ins, rev, currencies, scope };
-  }, [version, f.intake, now, ins, keys, rev, currencies, scope]);
+    return { v: version, months: p.months, period: p.label, keys, s: ins, rev, conv, rates, scope };
+  }, [version, f.intake, now, ins, keys, rev, conv, rates, scope]);
   const picker = <VersionPicker versions={targets} pick={pick} setPick={setPick} today={today} />;
   const targetsToday = todayIso();
 
@@ -123,7 +127,7 @@ export function Dashboards({
     ) : key === 'settings' ? (
       <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings')} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
     ) : (
-      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} version={pickedVersion(targets, pick, targetsToday)} picker={<VersionPicker versions={targets} pick={pick} setPick={setPick} today={targetsToday} />} currencies={currencies} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
+      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} tree={tree} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
     );
   return (
     // the dashboards decide what can be changed themselves, whatever the page around them is

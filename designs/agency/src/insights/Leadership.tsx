@@ -11,7 +11,7 @@ import { ctxUnis, ipName } from '../finance/commission/store';
 import { STATUS } from '../data/applications';
 import type { Reporting, RepApp } from './data';
 import { applyFilters, expected, fyMonths, fyOf, groupBy, isLive, milestoneOf, monthText, msOf, pct, rate, reachedAt, series, stageRates, type Filters, type InsightSettings } from './metrics';
-import { entityOf, figure, inScope, revenueFigure, QUARTERS, REVENUE_LEVELS, TARGET_LEVELS, TARGET_METRICS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
+import { COUNT_METRICS, entityOf, figure, inScope, metricName, revenueFigure, QUARTERS, REVENUE, REVENUE_LEVELS, TARGET_LEVELS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
 import { TargetMeter, TargetMoney } from './TargetMeter';
 import { Card, CsvButton, Drill, FilterBar, Num, Seg, Split, Table, Tabs, useDrill, type Col } from './parts';
 
@@ -71,7 +71,7 @@ export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, re
       {tab !== 'ip' && <div className="ins-tgbar">{picker}</div>}
       <Tabs label="Leadership dashboards" value={tab} items={[['pack', 'Leadership pack'], ['targets', 'Targets by level'], ['country', 'Country report'], ['ip', 'IP team']]} onPick={setTab} />
       {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} />}
-      {tab === 'targets' && <ByLevel apps={apps} base={base} s={s} tg={tg} names={names} n={n} />}
+      {tab === 'targets' && <ByLevel apps={apps} base={base} tg={tg} names={names} n={n} />}
       {tab === 'country' && <Country d={d} apps={apps} base={base} s={s} now={now} tg={tg} versions={versions} res={res} n={n} aud={aud} />}
       {tab === 'ip' && <IpTeam apps={apps} s={s} ips={ips} n={n} />}
       <Drill open={!!drill} title={drill?.title ?? ''} apps={drill?.apps ?? []} d={d} s={s} now={now} onClose={close} />
@@ -83,11 +83,11 @@ const students = (l: RepApp[]) => new Set(l.map((a) => a.student)).size;
 /** The applications whose course starts in a period. */
 const inP = (l: RepApp[], p: Period) => l.filter((a) => p.months.includes(a.intake));
 
-/** A figure in a table cell, for a period of the table (its own pace). */
+/** A figure in a table cell, for a period of the table: actual / target · %, the forecast under it (v3). */
 const cellOf = (tg: TargetCtx, x: Figure, n: N, title: string) => ({
-  text: `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}`,
+  text: `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}${x.forecast !== null && x.forecast - x.actual.length >= 0.5 ? ` (forecast ${Math.round(x.forecast)})` : ''}`,
   apps: x.actual,
-  node: <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, title)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />,
+  node: <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, title)} target={x.target} forecast={x.forecast} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />,
 });
 function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; res: Result; n: N; aud: Aud }) {
   const thisFy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
@@ -110,7 +110,7 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: 
       const l = all.filter((a) => a.dest === k);
       return { text: l.length ? `${l.length} · ${pct(rate(l.length, all.length), 0)}` : '—', main: String(l.length), sub: l.length ? pct(rate(l.length, all.length), 0) : '', apps: l };
     }, n),
-    matrix('Destination targets', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} (Destination level) · actual / target · share reached`, 'Destination', dests, Q, (k, p) => cellOf(tg, figure(tg, base, 'Destination', k, 'enrolled', p.months), n, `${k}, ${p.label}: enrolled`), n),
+    matrix('Destination targets', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} (Destination level) · actual / target · share reached, the forecast under it`, 'Destination', dests, Q, (k, p) => cellOf(tg, figure(tg, base, 'Destination', k, 'enrolled', p.months), n, `${k}, ${p.label}: enrolled`), n),
     rpCos(res, regions, P, s, aud),
     matrix('App to enrolment conversion by sales region', 'Unique students: enrolled ÷ applied', 'Sales region', regions, P, (r, p) => {
       const l = inP(by('region', r), p);
@@ -121,7 +121,7 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: 
       const l = inP(apps.filter((a) => a.bdm === b), p);
       return { text: `${students(l)} · ${students(enrolled(l))}`, main: String(students(l)), sub: l.length ? `${students(enrolled(l))} enrolled` : '', apps: l };
     }, n),
-    matrix('BDM target vs actual', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} · actual / target · share reached`, 'Application BDM', [...new Set(apps.map((a) => a.bdm))].sort(), Q, (b, p) => cellOf(tg, figure(tg, base, 'BDM', b, 'enrolled', p.months), n, `${b}, ${p.label}: enrolled`), n),
+    matrix('BDM target vs actual', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} · actual / target · share reached, the forecast under it`, 'Application BDM', [...new Set(apps.map((a) => a.bdm))].sort(), Q, (b, p) => cellOf(tg, figure(tg, base, 'BDM', b, 'enrolled', p.months), n, `${b}, ${p.label}: enrolled`), n),
     matrix('Visa pass rate by sales region', 'Granted ÷ (granted + refused)', 'Sales region', regions, P, (r, p) => {
       const l = inP(by('region', r), p);
       const g = l.filter((a) => reachedAt(a, visa.status) !== undefined);
@@ -254,7 +254,7 @@ function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Repo
         <span className="ins-note">Sales region</span>
         <Seg label="Sales region" value={region} items={regions.map((r) => [r, r] as [string, string])} onPick={setRegion} />
       </div>
-      <Card title="App generation by intake" sub={`Targets: ${tg.v?.name ?? 'none'} (Sales region level) · actual / target · share reached`} flush>
+      <Card title="App generation by intake" sub={`Targets: ${tg.v?.name ?? 'none'} (Sales region level) · unique students by intake · actual / target · share reached; enrolments' forecast under them`} flush>
         <Table rows={gen} cols={gcols} rowKey={(r) => r.k} />
       </Card>
       <Card title={`App generation, the last ${s.reportWeeks} weeks`} sub="By application BDM, by the week received" flush>
@@ -282,30 +282,40 @@ function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Repo
   );
 }
 
-/* Targets by level (Jovial, 3 Dec): every level's targets with pace, for the period (the intake filter, else this FY) */
-function ByLevel({ apps, base, s, tg, names, n }: { apps: RepApp[]; base: RepApp[]; s: InsightSettings; tg: TargetCtx; names: Record<TargetLevel, string[]>; n: N }) {
+/*
+ * Targets by level (Jovial, 3 Dec; v3): every level's applications, enrolments (with the forecast) and revenue (AUD at
+ * the version's plan rates, booked, with what's expected), for the period (the intake filter, else this FY).
+ */
+function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[]; tg: TargetCtx; names: Record<TargetLevel, string[]>; n: N }) {
   const [level, setLevel] = useState<TargetLevel>(TARGET_LEVELS[0]);
-  const label = (k: string) => (k === 'received' ? 'Applications' : msOf(s, k).label);
   // the names with a target in the version first, then those with students in the period (no target), most first
   const withT = names[level].filter((x) => tg.v?.rows.some((r) => r.level === level && r.name === x));
   const keyOf = (a: RepApp) => entityOf(tg.keys, level, a);
   const busy = [...groupBy(apps.filter((a) => tg.months.includes(a.intake)), keyOf).entries()].sort((a, b) => b[1].length - a[1].length).map(([k]) => k).filter((k) => k && names[level].includes(k) && !withT.includes(k));
   const rows = [...withT, ...busy].map((k) => ({ k }));
   type R = { k: string };
+  const money = REVENUE_LEVELS.includes(level);
   const cols: Col<R>[] = [
     { h: level, v: (r) => r.k },
-    ...TARGET_METRICS.map((m): Col<R> => ({
-      h: label(m.key),
+    ...COUNT_METRICS.map((m): Col<R> => ({
+      h: m.col,
       n: true,
-      v: (r) => { const x = figure(tg, base, level, r.k, m.key); return <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${r.k}: ${label(m.key).toLowerCase()}, unique students, ${tg.period}`)} target={x.target} pace={x.pace} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />; },
-      csv: (r) => { const x = figure(tg, base, level, r.k, m.key); return `${x.actual.length}${x.target !== null && !x.hidden ? ` / ${x.target}` : ''}`; },
+      v: (r) => { const x = figure(tg, base, level, r.k, m.key); return <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${r.k}: ${m.col.toLowerCase()}, unique students, ${tg.period}`)} target={x.target} forecast={x.forecast} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />; },
+      csv: (r) => cellOf(tg, figure(tg, base, level, r.k, m.key), n, '').text,
     })),
-    ...(REVENUE_LEVELS.includes(level) ? [{ h: 'Revenue', n: true, v: (r: R) => <TargetMoney compact figs={revenueFigure(tg, level, r.k)} pace={tg.pace} version={tg.v?.name} hidden={!inScope(tg.scope, level, r.k)} />, csv: (r: R) => revenueFigure(tg, level, r.k).map((x) => `${x.currency} ${Math.round(x.actual)}${x.target !== null ? ` / ${x.target}` : ''}`).join('; ') }] : []),
+    ...(money
+      ? [{
+          h: metricName(REVENUE),
+          n: true,
+          v: (r: R) => <TargetMoney compact fig={revenueFigure(tg, level, r.k)} version={tg.v?.name} hidden={!inScope(tg.scope, level, r.k)} />,
+          csv: (r: R) => { const x = revenueFigure(tg, level, r.k); return x ? `${Math.round(x.actual)}${x.target !== null ? ` / ${x.target}` : ''}${x.expected >= 1 ? ` (+${Math.round(x.expected)} expected)` : ''}` : ''; },
+        }]
+      : []),
   ];
   return (
     <Card
       title={`${level} targets, ${tg.period}`}
-      sub={`${withT.length} of ${names[level].length} with a target in ${tg.v?.name ?? 'no version'} · unique students, by intake (a deferral counts once); revenue by invoice month, per currency · actual / target · share reached`}
+      sub={`${withT.length} of ${names[level].length} with a target in ${tg.v?.name ?? 'no version'} · unique students by intake (a deferral counts once), the enrolment forecast under them${money ? `; revenue by intake in AUD at ${tg.v?.name ?? 'this week'}’s plan rates, invoiced or paid, with what’s expected` : ''} · actual / target · share reached`}
       flush
       action={<span className="ins-acts"><Seg label="Level" value={level} items={TARGET_LEVELS.map((l) => [l, l] as [TargetLevel, string])} onPick={setLevel} /><CsvButton name={`targets-${level.toLowerCase().replace(/\W+/g, '-')}`} rows={rows} cols={cols} /></span>}
     >

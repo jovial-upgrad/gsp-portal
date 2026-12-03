@@ -109,17 +109,17 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(!/Revenue/.test(csv[0]) && /Applications/.test(csv[0]) && csv.length > 13 && csv.slice(1).every((l) => /^"?BDM"?,/.test(l)), `BDM template: no revenue, names pre-filled, 12 months each (${csv.length - 1} rows)`);
   const [dl2] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download the quarterly template for Sales region' }).click()]);
   const csv2 = fs.readFileSync(await dl2.path(), 'utf8').trim().split(/\r?\n/);
-  ok(/Revenue \(AUD\)/.test(csv2[0]) && csv2.slice(1).some((l) => /India/.test(l)), 'Sales region quarterly template: revenue per currency, regions pre-filled');
+  ok(/Revenue \(AUD\)$/.test(csv2[0]) && csv2.slice(1).some((l) => /India/.test(l)), 'Sales region quarterly template: one revenue column in AUD, regions pre-filled');
   await shot(p, 'targets-1440');
   // the Projection tick on the version
-  await p.selectOption('#tg-ver', 'tv-bd-proj'); await wait(800);
+  await p.selectOption('#tg-open', 'tv-bd-proj'); await wait(800);
   ok(await p.isChecked('#tg-proj'), 'Bangladesh projection is ticked Projection');
-  ok(/Bangladesh projection · Revision, projection/.test(await p.$eval('#tg-ver', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the picker marks the projection');
-  await p.selectOption('#tg-ver', 'tv-aop'); await wait(800);
+  ok(/Bangladesh projection · Revision, projection/.test(await p.$eval('#tg-open', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the version list marks the projection');
+  await p.selectOption('#tg-open', 'tv-aop'); await wait(800);
   await p.locator('label[for="tg-proj"]').click(); await wait(800);
   t = await main(p);
   ok(/ticked Projection on AOP FY27: no → yes/.test(t), 'ticking Projection is logged');
-  ok(/Latest active: Revised 30 Oct/.test(await p.$eval('#tg-ver', (s) => s.options[0].textContent)), 'the default is still the latest plan version');
+  ok(/Revised 30 Oct · Revision, from 30 Oct 2026 \(Leadership compares with it\)/.test(await p.$eval('#tg-open', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the default is still the latest plan version');
   await p.locator('label[for="tg-proj"]').click(); await wait(800);
   // upload with month and quarter rows
   await p.getByRole('button', { name: 'Upload targets' }).click(); await wait(600);
@@ -132,7 +132,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.getByRole('dialog').getByRole('button', { name: /^Save/ }).click(); await wait(1000);
   await p.getByRole('button', { name: 'Every version' }).click(); await wait(600);
   t = await main(p);
-  ok(/uploaded 2 targets as Test FY28 \(Revision, projection/.test(t) && /2 month lines ignored/.test(t), 'the upload is logged, a projection, with the lines ignored: ' + (t.match(/uploaded[^\n]*/) || [''])[0]);
+  ok(/uploaded 2 targets as the draft Test FY28 \(Revision, projection/.test(t) && /2 month lines ignored/.test(t), 'the upload is logged, a projection, with the lines ignored: ' + (t.match(/uploaded[^\n]*/) || [''])[0]);
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'targets-full-1440.png'), fullPage: true });
 
   /* ---------- 3. Settings: ranges, the log ---------- */

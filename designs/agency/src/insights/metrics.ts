@@ -494,7 +494,9 @@ export function between(apps: RepApp[], from: StatusKey, to: StatusKey) {
  */
 export function stageRates(apps: RepApp[], s: InsightSettings, now: number) {
   const since = now - s.forecastMonths * 30.4 * 86_400_000;
-  const done = apps.filter((a) => a.created >= since && (isEnrolled(a) || isClosed(a)));
+  // 3 Dec (targets v3): applications that finished (enrolled or closed) in the window, not those made in it: an
+  // enrolment takes months, so a window of new applications held almost none and every rate read 0
+  const done = apps.filter((a) => (isEnrolled(a) || isClosed(a)) && lastChange(a) >= since);
   const enr = msOf(s, 'enrolled').status;
   const out = new Map<string, number>();
   s.milestones.forEach((m) => {
