@@ -7,7 +7,7 @@ import type { Student } from '../../../data/students';
 export type Update = (fn: (s: Student) => Student) => void;
 
 /** A field read from a document stays tinted, with this note, until someone edits it. */
-export const readNote = (from: string) => `From the ${from}. Check it.`;
+export const readNote = (from: string) => `From ${from}`;
 
 /**
  * A text field for the record. Its error shows once the field has been left (not while typing),

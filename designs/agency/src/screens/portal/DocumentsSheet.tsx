@@ -3,8 +3,11 @@ import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import type { Contact } from '../../data/partners';
+import { RP_DOC_STATE, fromSlot, rpDocLabel } from '../../data/rpDocs';
 import type { SignupState } from '../signup/model';
 import { DocSlotRow, Thumb, previews, slug, useDocUploads } from '../signup/Documents';
+import { DocHistory } from '../../components/DocHistory';
+import { openDoc } from '../../components/DocView';
 import { FILE_RULES, fmtSize, inSentence, returnedDocs, stillToReplace, type DocSlot } from '../signup/docs';
 import { expectedBy, phaseOf, resend, sentDocs, whenLabel } from './model';
 
@@ -12,18 +15,12 @@ type SetState = (fn: (s: SignupState) => SignupState) => void;
 const noop: SetState = () => undefined;
 export const extOf = (name: string) => (name.split('.').pop() ?? '').toUpperCase();
 
-/** Each document's status in words, in the colour of who has it. */
+/** Each document's state in words (Demo 1: Under review, Verified, Rejected, from src/data/rpDocs.ts), in the colour of who has it. */
 export function Status({ slot, optional }: { slot: DocSlot; optional?: boolean }) {
-  switch (slot.status) {
-    case 'checking':
-      return <span className="pill pill--gsp">Verifying</span>;
-    case 'accepted':
-      return <span className="pill pill--ok">Verified</span>;
-    case 'sent-back':
-      return <span className="pill pill--bad">Not verified</span>;
-    default:
-      return <span className="pill pill--neutral">{optional ? 'Not sent' : 'Missing'}</span>;
-  }
+  const st = fromSlot(slot.status);
+  if (!st || st === 'missing') return <span className="pill pill--neutral">{optional ? 'Not sent' : rpDocLabel('missing')}</span>;
+  const tone = RP_DOC_STATE[st].tone;
+  return <span className={`pill pill--${tone === 'grey' ? 'neutral' : tone}`}>{rpDocLabel(st)}</span>;
 }
 
 /**
@@ -127,12 +124,12 @@ export function DocumentsSheet({
         {phase === 'sent-back' ? (
           <>
             <span className="who who--you">Needs your attention</span>
-            <p className="dstatus__title">{one ? 'GSP couldn’t verify 1 document' : `GSP couldn’t verify ${back.length} documents`}</p>
+            <p className="dstatus__title">{one ? 'GSP rejected 1 document' : `GSP rejected ${back.length} documents`}</p>
           </>
         ) : phase === 'verifying' ? (
           <>
             <span className="who who--gsp">With GSP</span>
-            <p className="dstatus__title">GSP is verifying your documents</p>
+            <p className="dstatus__title">Your documents are under review</p>
             <p className="dstatus__text">
               {(join.rounds ?? 1) > 1 ? 'Sent again' : 'Sent'} {whenLabel(join.sentAt)}. Usually within 1 working day, so expect it by{' '}
               <span className="num">{expectedBy(join.sentAt)}</span>.
@@ -179,7 +176,10 @@ export function DocumentsSheet({
               <li key={need.name} className={`sdoc ${file ? '' : 'is-empty'}`}>
                 <Thumb key={preview ?? 'none'} src={preview} />
                 <div className="sdoc__text">
-                  <p className="sdoc__name">{need.name}</p>
+                  {/* Demo 1: the state next to the document's name */}
+                  <p className="sdoc__name">
+                    {need.name} <Status slot={slot} optional={need.optional} />
+                  </p>
                   {file ? (
                     <>
                       <p className="sdoc__file">{file.name}</p>
@@ -190,8 +190,8 @@ export function DocumentsSheet({
                   ) : (
                     <p className="sdoc__meta">{need.optional ? `Optional. ${need.hint}.` : need.hint}</p>
                   )}
+                  <DocHistory id={`sh-${slug(need.name)}`} versions={slot.history} onOpen={(v) => openDoc({ name: need.name, file: v.file })} />
                 </div>
-                <Status slot={slot} optional={need.optional} />
               </li>
             );
           })}

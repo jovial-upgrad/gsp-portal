@@ -10,7 +10,7 @@ import { fullName, type Member, type Student } from '../../data/students';
 import { rpReadiness } from './record/checks';
 import { AddStudentSheet } from './AddStudentSheet';
 import { StudentRecord, type RecordTab } from './StudentRecord';
-import { Avatar, CopyButton, Ring } from './parts';
+import { Avatar, CopyButton } from './parts';
 import type { AddState } from './form';
 import { NewApplication, type NewSeed } from '../applications/NewApplication';
 import type { Application } from '../../data/applications';
@@ -164,7 +164,7 @@ export function Students({
     const head = ['Student ID', 'Name', 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Profile', 'Applications'];
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const lines = rows.map((s) =>
-      [s.id, fullName(s), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), `${ready.get(s.id)!.pct}%`, s.apps.length].map(cell).join(','),
+      [s.id, fullName(s), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), ready.get(s.id)!.complete ? 'Complete' : `${ready.get(s.id)!.toAdd} to add`, s.apps.length].map(cell).join(','),
     );
     try {
       const url = URL.createObjectURL(new Blob([[head.map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' }));
@@ -396,10 +396,10 @@ export function Students({
                       </td>
                       <td role="cell" className="srow__profile" data-label="Profile">
                         <span className="sprof" title={r.complete ? 'Complete' : `To add: ${r.sections.flatMap((x) => x.missing).join(', ')}`}>
-                          <Ring pct={r.pct} />
+                          {/* Demo 1: plain words, no percentage circle */}
+                          <Icon name={r.complete ? 'checkCircle' : 'info'} size={18} className={`sprof__ic ${r.complete ? 'is-ok' : ''}`} />
                           <span className="sprof__t">
-                            <span className="sprof__main">{r.complete ? 'Complete' : `${r.pct}%`}</span>
-                            {!r.complete && <span className="sprof__sub">{r.toAdd} to add</span>}
+                            <span className="sprof__main">{r.complete ? 'Complete' : `${r.toAdd} to add`}</span>
                           </span>
                         </span>
                       </td>

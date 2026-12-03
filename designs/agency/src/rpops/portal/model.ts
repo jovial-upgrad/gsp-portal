@@ -36,7 +36,8 @@ export const NAV: NavItem[] = [
 export const VIEW: Section[] = ['inbox', 'students', 'applications'];
 
 /** On phones the tab bar has room for five (as GSP · Institution's): Home, Inbox, Applications and RP Ops' own two. */
-export const TABS: Section[] = ['home', 'inbox', 'applications', 'rps', 'mps'];
+/** The phone tab bar: four pages, then More with the rest of the menu (Demo 1, as GSP · Finance has). */
+export const TABS: Section[] = ['home', 'inbox', 'applications', 'rps'];
 
 /** Where the portal opens. */
 export const FIRST: Section = 'home';

@@ -6,7 +6,8 @@ import { PhoneInput } from '../../components/PhoneInput';
 import { PasswordInput } from '../../components/PasswordInput';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { countryByName, emailInUse } from '../../data/partners';
+import { countryByName } from '../../data/partners';
+import { emailInUse } from '../../data/directory';
 import { checkPassword } from '../signin/model';
 import { PASSWORD_RULE, REGISTER_ORDER, isEmail, validateRegister, type SignupForm as Form, type SignupState } from './model';
 
@@ -104,6 +105,7 @@ export function SignupForm({ s, set, onSubmit, onSignIn }: Props) {
           {/* 14 Nov (Nesil): the mobile number is asked here, in the first form; the portal shows it filled in */}
           <Field id="su-phone" required label="Mobile number" error={show('phone')}>
             <PhoneInput
+              country={f.country}
               id="su-phone"
               dial={f.dial}
               number={f.phone}
@@ -147,7 +149,7 @@ export function SignupForm({ s, set, onSubmit, onSignIn }: Props) {
         <fieldset className="fs">
           <legend className="fs__legend">Signing in</legend>
           <div className="ev">
-            <Field id="su-email" required label="Business email" hint="This is the email you’ll use to sign in to the portal." error={show('email')}>
+            <Field id="su-email" required label="Business email" hint="This email gets admin rights and will see commissions." error={show('email')}>
               <TextInput
                 id="su-email"
                 type="email"

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { TabMore } from '../../shell/TabMore';
 import { AppShell } from '../../shell/AppShell';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { GlassRim } from '../../components/GlassRim';
@@ -277,6 +278,7 @@ export function Portal({
             </li>
           );
         })}
+        <TabMore items={NAV.filter((n) => !TABS.includes(n.key))} active={section} onGo={go} />
       </ul>
     </nav>
   );

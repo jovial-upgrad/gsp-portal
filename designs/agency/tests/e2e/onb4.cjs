@@ -33,7 +33,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   /* ---------- Setup: the GSP Recruitment contact ---------- */
   { const { p, ctx } = await open('portal-setup');
     const side = p.locator('.home__side');
-    ok('contact: asks for the state and city', (await side.innerText()).includes('Add your state and city') && (await side.innerText()).includes('They decide your GSP Recruitment contact, who helps you get started.'));
+    ok('contact: asks for the state and city', (await side.innerText()).includes('Finish your onboarding so we can assign you a BDM') && (await side.innerText()).includes('Your state and city decide who it is'));
     await side.getByRole('button', { name: 'Add them' }).click(); await wait(p, 400);
     ok('…“Add them” takes you to the state', await p.evaluate(() => ['su-state', 'su-state-field'].includes(document.activeElement?.id)));
     ok('no referral code', (await p.locator('#su-ref').count()) === 0 && !(await p.locator('#setup-step').innerText()).includes('Referral'));
@@ -61,7 +61,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
     await p.setInputFiles('#doc-pan-card', PDF('PAN.pdf')); await wait(p, 1600);
     ok('…uploading moves it to Uploaded; 2 of 2', (await p.locator('.ldoc--done').count()) === 2 && (await p.locator('.dl__count').innerText()).startsWith('2 of 2') && (await p.locator('.ldoc--todo').count()) === 1);
     await p.getByRole('button', { name: 'Send to GSP for verification' }).click(); await wait(p, 1800);
-    ok('…sent: verification, with no “Opens after verification” tiles', (await p.locator('.vcard__title').first().innerText()).includes('verification in progress') && (await p.locator('#after-title').count()) === 0 && (await p.locator('.ltile').count()) === 0);
+    ok('…sent: verification, with no “Opens after verification” tiles', (await p.locator('.vcard__title').first().innerText()).includes('under review') && (await p.locator('#after-title').count()) === 0 && (await p.locator('.ltile').count()) === 0);
     const steps = (await p.locator('.vtrack__title').allInnerTexts()).map((x) => x.split('\n')[0]);
     ok('…the track has the agreement before All Access', steps.join('|').includes('Verification|Agreement|All Access'), steps.join('|'));
     await ctx.close(); }

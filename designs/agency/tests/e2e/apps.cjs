@@ -260,7 +260,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   // 18 Nov (Jovial): what an application asks for comes from Admin's document rules at New, not from the course
   ok('documents for a master’s: the document rules’ list, required first; what’s on Fatima’s profile is ready', (await docNames()).join('|') === 'Passport:Required:Ready|10th marksheet:Required:Not added|12th marksheet:Required:Not added|UG marksheet:Required:Not added', (await docNames()).join('|'));
   ok('…nothing the course needs only later', !/Financial|references|Gap explanation/.test(await txt('.mdocs')) && (await txt('section[aria-labelledby="na-docs"] .nahint')).includes('Anything needed later, GSP asks for in the chat'));
-  ok('…counted against what’s required', (await txt('.nadocs2__count')) === '1 of 4 required ready', await txt('.nadocs2__count'));
+  ok('…counted against what’s required', (await txt('.nadocs2__count')) === 'Passport added · 3 to add: 10th marksheet, 12th marksheet, UG marksheet', await txt('.nadocs2__count'));
   const card = (name) => p.locator('.mdoc', { has: p.locator('.mdoc__name', { hasText: name }) });
   await card('10th marksheet').locator('input[type=file]').setInputFiles(file('blurry_10th.jpg')); await p.waitForTimeout(150);
   await card('12th marksheet').locator('input[type=file]').setInputFiles(file('10th_marks.pdf')); await p.waitForTimeout(150);
@@ -269,10 +269,10 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('not clear: Re-upload', JSON.stringify(await st('10th marksheet')) === JSON.stringify(['Re-upload', 'The attached document is not clear.', 'Re-upload']), JSON.stringify(await st('10th marksheet')));
   ok('not the document asked for: Re-upload', JSON.stringify(await st('12th marksheet')) === JSON.stringify(['Re-upload', 'The document uploaded is not the 12th marksheet.', 'Re-upload']), JSON.stringify(await st('12th marksheet')));
   ok('another student’s name: Re-upload', JSON.stringify(await st('UG marksheet')) === JSON.stringify(['Re-upload', 'The student name in the document is mismatched.', 'Re-upload']), JSON.stringify(await st('UG marksheet')));
-  ok('none of them counts as ready', (await txt('.nadocs2__count')) === '1 of 4 required ready', await txt('.nadocs2__count'));
+  ok('none of them counts as ready', (await txt('.nadocs2__count')) === 'Passport added · 3 to add: 10th marksheet, 12th marksheet, UG marksheet', await txt('.nadocs2__count'));
   await card('10th marksheet').locator('input[type=file]').setInputFiles(file('fatima_10th_marksheet.pdf')); await p.waitForTimeout(3400);
   ok('the right one: Uploaded, Replace', JSON.stringify(await st('10th marksheet')) === JSON.stringify(['Uploaded', 'Uploaded successfully.', 'Replace']), JSON.stringify(await st('10th marksheet')));
-  ok('…and it counts', (await txt('.nadocs2__count')) === '2 of 4 required ready', await txt('.nadocs2__count'));
+  ok('…and it counts', (await txt('.nadocs2__count')) === 'Passport, 10th marksheet added · 2 to add: 12th marksheet, UG marksheet', await txt('.nadocs2__count'));
   await p.click('.naend button:has-text("Start application")'); await p.waitForTimeout(800);
   ok('started: waiting for the two to re-upload', (await txt('.nadone__text')) === 'Waiting for documents.');
   await p.click('.nadone button:has-text("Open application"), .asf button:has-text("Open application")'); await p.waitForTimeout(900);

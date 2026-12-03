@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { Switch } from '../../components/forms';
+import { Field, SelectInput, Switch } from '../../components/forms';
+import { Sheet } from '../../components/Sheet';
+import { commissionUsers } from '../../data/team';
 import { PreviewSheet, downloadDoc, type DocRef } from '../../components/DocView';
-import { Thumb, previews } from '../signup/Documents';
-import { fmtSize } from '../signup/docs';
+import { Thumb, previews, slug, useDocUploads } from '../signup/Documents';
+import { DocHistory } from '../../components/DocHistory';
+import { listOf, rpDocLabel } from '../../data/rpDocs';
+import { FILE_RULES, fmtSize, inSentence, stillToReplace } from '../signup/docs';
 import { Status, extOf } from './DocumentsSheet';
 import type { Account } from '../signin/model';
-import type { SignupState } from '../signup/model';
+import { commissionEmailOf, type SignupState } from '../signup/model';
 import { returnedDocs } from '../signup/docs';
-import { AGREEMENT, LOCKED_COPY, NAV, agreementOf, expectedBy, phaseOf, sampleVerified, sentDocs, whenLabel, type Access, type Section } from './model';
+import { AGREEMENT, LOCKED_COPY, NAV, agreementOf, expectedBy, phaseOf, resend, sampleVerified, sentDocs, whenLabel, type Access, type Section } from './model';
 import { dayText } from './Agreement';
 import { TeamSection } from './Team';
 
@@ -147,16 +151,19 @@ export function ProfileSection({
   acc,
   join,
   access,
-  onDocs,
   onSignOut,
+  set,
   team,
   start,
 }: {
   acc: Account;
   join: SignupState | null;
   access: Access;
-  onDocs: () => void;
+  /** Business documents in a pop-up (kept for callers; Profile now takes new files in each card). */
+  onDocs?: () => void;
   onSignOut: () => void;
+  /** Updates the registration: a new file for a rejected document, sent to GSP again (Demo 1, from Profile). */
+  set?: (fn: (s: SignupState) => SignupState) => void;
   /** Open on a tab (4 Nov: Home's "View documents" opens Documents). */
   start?: { tab: ProfileTab; key: number };
   /** Branches and team, to add to and change (RP Admin's own portal). */
@@ -175,8 +182,25 @@ export function ProfileSection({
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const agr = dj.agreement;
   const [off, setOff] = useState<string[]>(readOff);
+  // who gets commission statements: one of the team whose role may see commissions (the admin who registered, to start)
+  const cUsers = commissionUsers(team?.team ?? []);
+  const [cemail, setCemail] = useState(() => (f ? commissionEmailOf(f) : ''));
+  const cUser = cUsers.find((m) => (m.email ?? '').toLowerCase() === cemail.toLowerCase()) ?? cUsers[0];
+  const [pickC, setPickC] = useState(false);
   // the document being previewed; it stays set while the pop-up closes, so it closes gently
-  const [viewing, setViewing] = useState<DocRef | null>(null);
+  const [viewing, setViewing] = useState<(DocRef & { note?: ReactNode }) | null>(null);
+  // Demo 1: a rejected document takes its new file in its own card, then the new files go to GSP again
+  const { onFile, clear } = useDocUploads(set ?? (() => undefined));
+  const left = phaseOf(dj) === 'sent-back' ? stillToReplace(rows.map((d) => d.need), dj.docs) : [];
+  const [sending, setSending] = useState(false);
+  const sendAgain = () => {
+    if (left.length) return;
+    setSending(true);
+    window.setTimeout(() => {
+      set?.(resend);
+      setSending(false);
+    }, 900);
+  };
   const [previewing, setPreviewing] = useState(false);
   const tabs: [ProfileTab, string][] = [
     ['business', 'Business details'],
@@ -239,12 +263,20 @@ export function ProfileSection({
                       <dt>Owner</dt>
                       <dd>{f.ownerSame ? `${f.first} ${f.last}` : f.ownerName}</dd>
                     </div>
-                    <div>
-                      <dt>Commission statements</dt>
-                      <dd>{f.cemail}</dd>
-                    </div>
                   </>
                 )}
+                {/* Demo 1: a user in the portal whose role may see commissions, picked, never typed */}
+                <div>
+                  <dt>Commission statements</dt>
+                  <dd className="pcstat">
+                    <span>{cUser ? `${cUser.name} · ${cUser.email}` : '—'}</span>
+                    {team && cUsers.length > 0 && (
+                      <button type="button" className="btn btn--link" onClick={() => setPickC(true)}>
+                        Change<span className="vh"> who gets commission statements</span>
+                      </button>
+                    )}
+                  </dd>
+                </div>
               </dl>
             </section>
             <section className="card pcard" aria-labelledby="me-title">
@@ -284,56 +316,103 @@ export function ProfileSection({
                   {access === 'all' && dj.verifiedAt ? ` · verified ${whenLabel(dj.verifiedAt)}` : ''}
                 </p>
               </div>
-              {access === 'all' ? (
-                <span className="pill pill--ok">Verified</span>
-              ) : back > 0 ? (
-                <span className="pill pill--bad">{back} not verified</span>
-              ) : (
-                <span className="pill pill--gsp">Verifying</span>
-              )}
             </div>
+            {back > 0 && (
+              <p className="pdocs__next" role="status">
+                <Icon name="alert" size={16} />
+                <span>{left.length ? `Upload a new ${listOf(left.map((d) => inSentence(d.name)))} in ${left.length === 1 ? 'its card' : 'each card'} below, then send the new ${back === 1 ? 'file' : 'files'} to GSP again.` : `New ${back === 1 ? 'file' : 'files'} ready. Send ${back === 1 ? 'it' : 'them'} to GSP again.`}</span>
+              </p>
+            )}
             {rows.length > 0 && (
               <ul className="sdocs pdocs" aria-label="Business documents">
                 {rows.map(({ need, slot }) => {
                   const file = slot.file;
                   const preview = previews.get(need.name);
+                  const id = slug(need.name);
+                  const rejected = slot.status === 'sent-back';
+                  const replaced = !!slot.reason && (slot.status === 'uploaded' || slot.status === 'uploading');
                   return (
-                    <li key={need.name} className={`sdoc ${file ? '' : 'is-empty'}`}>
+                    <li key={need.name} className={`sdoc ${file ? '' : 'is-empty'} ${rejected ? 'is-rejected' : ''}`}>
                       <Thumb key={preview ?? 'none'} src={preview} />
                       <div className="sdoc__text">
-                        <p className="sdoc__name">{need.name}</p>
+                        {/* Demo 1: the state sits next to the document's name */}
+                        <p className="sdoc__name">
+                          {need.name} {replaced ? <span className="pill pill--ok">New file ready</span> : <Status slot={slot} optional={need.optional} />}
+                        </p>
                         {file ? (
                           <>
                             <p className="sdoc__file">{file.name}</p>
                             <p className="sdoc__meta">
                               {extOf(file.name)} · {fmtSize(file.size)}
+                              {slot.by ? ` · uploaded by ${slot.by}${slot.at ? `, ${whenLabel(slot.at)}` : ''}` : ''}
+                              {slot.status === 'uploading' ? ' · Uploading…' : ''}
                             </p>
                           </>
                         ) : (
                           <p className="sdoc__meta">{need.optional ? `Optional. ${need.hint}.` : need.hint}</p>
                         )}
-                        {slot.reason && <p className="sdoc__meta pdocs__why">GSP: {slot.reason}</p>}
+                        {rejected && slot.reason && (
+                          <p className="pdocs__why">
+                            <strong>Why it was rejected</strong> {slot.reason}
+                          </p>
+                        )}
                         {file && (
                           <p className="pdocs__acts">
-                            <button type="button" className="btn btn--link" onClick={() => (setViewing({ name: need.name, file: file.name }), setPreviewing(true))}>
-                              <Icon name="eye" size={16} /> Preview<span className="vh"> {need.name}</span>
+                            <button type="button" className="btn btn--link" onClick={() => (setViewing({ name: need.name, file: file.name, note: rejected ? <span className="pill pill--bad">{rpDocLabel('rejected')}</span> : undefined }), setPreviewing(true))}>
+                              <Icon name="eye" size={16} /> {rejected ? 'Open rejected file' : 'Preview'}
+                              <span className="vh"> {need.name}</span>
                             </button>
                             <button type="button" className="btn btn--link" onClick={() => downloadDoc({ name: need.name, file: file.name })}>
                               <Icon name="download" size={16} /> Download<span className="vh"> {need.name}</span>
                             </button>
                           </p>
                         )}
+                        {/* Demo 1: each rejected document has its own upload, inside its card */}
+                        {(rejected || replaced) && join && set && (
+                          <span className="pdocs__up">
+                            <label htmlFor={`pdoc-${id}`} className={`btn btn--${rejected ? 'primary' : 'secondary'} btn--sm ${sending ? 'is-disabled' : ''}`}>
+                              <Icon name="upload" size={16} />
+                              <span className="btn__label">{rejected ? 'Upload new document' : 'Replace'}</span>
+                              <span className="vh"> for {need.name}</span>
+                            </label>
+                            <input
+                              id={`pdoc-${id}`}
+                              type="file"
+                              className="vh"
+                              accept={FILE_RULES.accept}
+                              disabled={sending}
+                              onChange={(e) => {
+                                const chosen = e.target.files?.[0];
+                                if (chosen) onFile(need, chosen);
+                                e.target.value = '';
+                              }}
+                            />
+                            {replaced && slot.status === 'uploaded' && (
+                              <button type="button" className="btn btn--link" onClick={() => clear(need)}>
+                                Remove new file
+                              </button>
+                            )}
+                          </span>
+                        )}
+                        {slot.status === 'error' && slot.error && (
+                          <p className="field__msg field__msg--error" role="alert">
+                            <Icon name="alert" size={16} />
+                            <span>{slot.error}</span>
+                          </p>
+                        )}
+                        <DocHistory id={`pdoc-h-${id}`} versions={slot.history} onOpen={(v) => (setViewing({ name: `${need.name} (earlier version)`, file: v.file, note: <span className="pill pill--neutral">{rpDocLabel(v.state)}</span> }), setPreviewing(true))} />
                       </div>
-                      <Status slot={slot} optional={need.optional} />
                     </li>
                   );
                 })}
               </ul>
             )}
-            {back > 0 && join && (
-              <Button size="sm" onClick={onDocs}>
-                {back === 1 ? 'Replace document' : 'Replace documents'}
-              </Button>
+            {back > 0 && join && set && (
+              <div className="pdocs__send">
+                <Button loading={sending} disabled={left.length > 0 || rows.some((r) => r.slot.status === 'uploading')} onClick={sendAgain} iconRight={<Icon name="arrowRight" size={18} />}>
+                  {sending ? 'Sending to GSP…' : 'Send to GSP again'}
+                </Button>
+              </div>
             )}
           </section>
         )}
@@ -383,7 +462,20 @@ export function ProfileSection({
         )}
 
         {tab === 'team' && team && <TeamSection {...team} />}
-        {viewing && <PreviewSheet d={viewing} open={previewing} onClose={() => setPreviewing(false)} />}
+        {viewing && <PreviewSheet d={viewing} open={previewing} onClose={() => setPreviewing(false)} note={viewing.note} />}
+        <CommissionPick
+          open={pickC}
+          users={cUsers}
+          value={cUser?.email ?? ''}
+          onClose={() => setPickC(false)}
+          onSave={(email) => {
+            setCemail(email);
+            set?.((p) => ({ ...p, form: { ...p.form, cemail: email } }));
+            const m = cUsers.find((x) => x.email === email);
+            if (m && email !== cUser?.email) team?.addLog?.(`Commission statements now go to ${m.name}`);
+            setPickC(false);
+          }}
+        />
 
         {tab === 'email' && (
           <section className="card pcard" aria-labelledby="pemail-title">
@@ -403,5 +495,44 @@ export function ProfileSection({
         )}
       </div>
     </div>
+  );
+}
+
+/** Pick who gets commission statements: the team's users whose role may see commissions (Demo 1). */
+function CommissionPick({ open, users, value, onClose, onSave }: { open: boolean; users: { id: string; name: string; email?: string; role: string }[]; value: string; onClose: () => void; onSave: (email: string) => void }) {
+  const [v, setV] = useState(value);
+  const [seen, setSeen] = useState(open);
+  if (open !== seen) {
+    setSeen(open);
+    if (open) setV(value);
+  }
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      center
+      className="tsheet"
+      title="Commission statements go to"
+      footer={
+        <div className="asf asf--end">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={() => onSave(v)}>Save</Button>
+          </div>
+        </div>
+      }
+    >
+      <Field id="pc-user" label="User" hint="Only users whose role can see commissions are listed. Add someone on Branches and team first.">
+        <SelectInput id="pc-user" value={v} aria-describedby="pc-user-hint" onChange={(e) => setV(e.target.value)}>
+          {users.map((m) => (
+            <option key={m.id} value={m.email}>
+              {m.name} · {m.email} ({m.role})
+            </option>
+          ))}
+        </SelectInput>
+      </Field>
+    </Sheet>
   );
 }

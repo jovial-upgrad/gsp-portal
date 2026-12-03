@@ -10,7 +10,9 @@ import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { countryByName, type Contact } from '../../data/partners';
 import { CITIES, type Member, type Student, type TeamRole } from '../../data/students';
-import { TEAM_ROLES, branchBdm, isEmail, lastAdmin, type Branch } from '../../data/team';
+import { ADMIN_ROLE, TEAM_ROLES, adminLogLine, adminsOf, branchBdm, isEmail, lastAdmin, setAdmins, type Branch } from '../../data/team';
+import { EMAIL_TAKEN, emailInUse } from '../../data/directory';
+import { AdminsDialog } from '../../components/AdminsDialog';
 
 type Props = {
   agency: string;
@@ -22,6 +24,9 @@ type Props = {
   setBranches: (fn: (l: Branch[]) => Branch[]) => void;
   students: Student[];
   setStudents: (fn: (l: Student[]) => Student[]) => void;
+  /** Changes to the team, newest first (Demo 1: admin changes are logged). */
+  log?: { at: number; what: string }[];
+  addLog?: (what: string) => void;
 };
 
 const location = (b: Pick<Branch, 'city' | 'state' | 'country'>) => [b.city, b.state, b.country].filter(Boolean).join(', ');
@@ -35,7 +40,9 @@ const location = (b: Pick<Branch, 'city' | 'state' | 'country'>) => [b.city, b.s
  * member, Edit (role and branch included, so a member moves branch here), Remove (not yourself, not the last RP
  * Admin; their students move to you). The team is the one Students picks counsellors from.
  */
-export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches, students, setStudents }: Props) {
+export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches, students, setStudents, log = [], addLog }: Props) {
+  const [adminsOpen, setAdminsOpen] = useState(false);
+  const admins = adminsOf(team);
   const [branchDlg, setBranchDlg] = useState<{ edit?: Branch } | null>(null);
   const [memberDlg, setMemberDlg] = useState<{ edit?: Member } | null>(null);
   const [removing, setRemoving] = useState<{ m: Member } | { b: Branch } | null>(null);
@@ -51,6 +58,7 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
       const m = removing.m;
       const n = studentsOf(m);
       setTeam((l) => l.filter((x) => x.id !== m.id));
+      addLog?.(`${m.name} removed from the team`);
       if (n) setStudents((l) => l.map((s) => (s.counsellor === m.id ? { ...s, counsellor: 'me' } : s)));
       tell(`${m.name} removed from the team`, n ? `Their ${n === 1 ? 'student is' : `${n} students are`} now yours.` : undefined);
     } else {
@@ -128,10 +136,18 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
               Team <span className="tcount num">{team.length}</span>
             </h2>
           </div>
-          <Button variant="secondary" size="sm" iconLeft={<Icon name="plus" size={16} />} onClick={() => setMemberDlg({})}>
-            Invite team member
-          </Button>
+          <span className="tacts">
+            <Button variant="secondary" size="sm" iconLeft={<Icon name="user" size={16} />} onClick={() => setAdminsOpen(true)}>
+              Change admins
+            </Button>
+            <Button variant="secondary" size="sm" iconLeft={<Icon name="plus" size={16} />} onClick={() => setMemberDlg({})}>
+              Invite team member
+            </Button>
+          </span>
         </div>
+        <p className="tadmins">
+          <span className="tadmins__k">{admins.length === 1 ? ADMIN_ROLE : `${ADMIN_ROLE}s`}</span> {admins.map((m) => (m.id === 'me' ? `${m.name} (you)` : m.name)).join(', ')}
+        </p>
         <div className="ttable__wrap">
           <table className="ttable">
             <thead>
@@ -199,6 +215,7 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
         onSave={(m) => {
           const isNew = !team.some((x) => x.id === m.id);
           setTeam((l) => (isNew ? [...l, m] : l.map((x) => (x.id === m.id ? m : x))));
+          addLog?.(isNew ? `${m.name} invited (${m.role})` : `${m.name}’s details edited`);
           setMemberDlg(null);
           tell(isNew ? `Invitation sent to ${m.name}` : `${m.name} updated`, isNew ? `To ${m.email}, with a link that works for 7 days.` : `${m.role} · ${branchName(m.branch)}`);
         }}
@@ -225,6 +242,36 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
             </p>
           ))}
       </ConfirmDialog>
+      {log.length > 0 && (
+        <section className="card pcard tcard" aria-labelledby="tlog-title">
+          <h2 id="tlog-title" className="pcard__title">
+            Logs
+          </h2>
+          <ol className="tlog">
+            {log.map((e, i) => (
+              <li key={i} className="tlog__item">
+                <span className="tlog__at num">{new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                <span>{e.what}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      <AdminsDialog
+        open={adminsOpen}
+        team={team}
+        meId="me"
+        onClose={() => setAdminsOpen(false)}
+        onSave={(ids, stepDown) => {
+          const r = setAdmins(team, ids, stepDown);
+          if (!r) return;
+          setTeam(() => r.team);
+          addLog?.(adminLogLine(r.added, r.removed, stepDown));
+          setAdminsOpen(false);
+          const meOut = r.removed.some((m) => m.id === 'me');
+          tell('Admins changed', meOut ? `You’re ${stepDown} now. You keep this page until you sign out.` : `${ADMIN_ROLE}s: ${adminsOf(r.team).map((m) => m.name).join(', ')}.`);
+        }}
+      />
       <Toast t={toast} onClose={() => setToast(null)} />
     </>
   );
@@ -330,10 +377,12 @@ function MemberDialog({ open, edit, team, branches, onClose, onSave }: { open: b
   }, [open, edit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const email = (m.email ?? '').trim().toLowerCase();
   const taken = team.some((x) => x.id !== m.id && (x.email ?? '').toLowerCase() === email);
+  // Demo 1: an email that's anyone's account (any RP's user, any GSP user) can't be added again
+  const elsewhere = !taken && emailInUse(email, { except: edit?.email });
   const onlyAdmin = !!edit && lastAdmin(team, edit);
   const err = {
     name: m.name.trim().length < 2 ? 'Enter their full name.' : null,
-    email: !isEmail(email) ? 'Enter a work email, like name@agency.com.' : taken ? 'Someone on the team already has this email.' : null,
+    email: !isEmail(email) ? 'Enter a work email, like name@agency.com.' : taken ? 'Someone on the team already has this email.' : elsewhere ? EMAIL_TAKEN : null,
     phone: (m.phone ?? '').replace(/\D/g, '').length < 7 ? 'Enter their phone number.' : null,
     branch: m.branch ? null : 'Pick their branch.',
   };

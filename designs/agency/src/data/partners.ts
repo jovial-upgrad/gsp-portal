@@ -105,7 +105,21 @@ export function partnerManagerFor(country: string, city: string, referral: strin
   };
 }
 
-/** Emails that already have a GSP account (sample data from the PM prototype). */
-export const EXISTING_EMAILS = ['ananya@horizonoverseas.in', 'lan@saigonbridge.vn', 'rahul@horizonoverseas.in'];
+/** Emails that already have an account: src/data/directory.ts (Demo 1: any RP user or GSP user, from the stores). */
 
-export const emailInUse = (email: string) => EXISTING_EMAILS.includes(email.trim().toLowerCase());
+/** A country's flag, from its ISO code (Demo 1: phone fields show it beside the dial code; emoji, no image files). */
+export const flagOf = (iso: string) => (/^[A-Z]{2}$/i.test(iso) ? String.fromCodePoint(...[...iso.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '');
+
+/**
+ * The country a dial code stands for when several share it (+1, +7, +44 …): the one named, if it has that code,
+ * else the market GSP recruits from most, else the one with the most states or provinces in the list (Canada and the
+ * United States share +1: the United States).
+ */
+export function countryForDial(dial: string, prefer?: string): Country | undefined {
+  const all = COUNTRIES.filter((c) => c.dial === dial);
+  if (!all.length) return undefined;
+  const named = prefer ? all.find((c) => c.name === prefer || c.iso === prefer) : undefined;
+  if (named) return named;
+  const top = TOP_MARKETS.map((n) => all.find((c) => c.name === n)).find(Boolean);
+  return top ?? [...all].sort((a, b) => b.states.length - a.states.length)[0];
+}

@@ -660,7 +660,8 @@ Jovial with Ramish Jafery, Nippun Sharma, Saurabh Chaudhary and P Manikandan. Fu
 ## Sign in, Become a partner (11 Nov)
 
 - [ ] Mobile number with country code, mandatory, on the first form.
-- [ ] Commission email: "Same as business email" tick box.
+- [x] Commission email: "Same as business email" tick box. (3 Dec 2026, branch demo1)
+  - Reconciled with Demo 1 (30 Nov): the commission statements email is now a **picker of the RP's users who may see commissions**, never typed (R316). It starts on the admin who registered, whose email is the business email, so "same as business email" is the default without a tick box.
 - [ ] Rename "Owner's contact details" (team or director contact).
 - [ ] How-to video link beside the form.
 - [ ] India documents: add cancelled cheque, optional; reminders for missing optional documents.
@@ -695,3 +696,63 @@ Jovial with Ramish Jafery, Nippun Sharma, Saurabh Chaudhary and P Manikandan. Fu
 - [ ] GSP list: missing documents count and names, RP name and code, counsellor, BDM; Excel download.
 - [ ] Automatic emails for stuck applications go to the RP and the BDM.
 - Open question: an Indian RP sees only the India rate when a university pays different rates by nationality? (commissions call)
+
+# Demo 1: the engineering build, 30 Nov 2026
+
+Deepesh (CPTO) reviewed engineering's build; Jovial asked for the prototype to be the reference (3 Dec). Built on branch `demo1`; REGRESSION R310–R333.
+
+## Everywhere (Demo 1)
+
+- [x] **Toasts appear top-centre** of the page area (were bottom-left). (3 Dec 2026, branch demo1, R322)
+- [x] **Every phone field shows the country's flag** with the dial code, in the field and the list. (3 Dec 2026, branch demo1, R312)
+- [x] **Document preview**: a larger window with zoom in and out, and rotate, in every role. (3 Dec 2026, branch demo1, R320)
+- [x] Older answer (Jovial: aligned): **More on every GSP role's phone tab bar** (four tabs, then More), as GSP · Finance has. (3 Dec 2026, branch demo1, R332)
+
+## Sign in, Become a partner (Demo 1)
+
+- [x] Help text under the sign-up email: "This email gets admin rights and will see commissions." (3 Dec 2026, branch demo1, R311)
+- [x] **Unique email**: an email that's any RP user's or any GSP user's can't sign up or be added again, said inline; no check on the company domain. (3 Dec 2026, branch demo1, R313)
+- [x] No phone OTP: nothing built. (R314)
+- [x] Copy: "Add your state and city" is "Finish your onboarding so we can assign you a BDM". (3 Dec 2026, branch demo1, R315)
+- [x] **Commission statements** go to a portal user whose role may see commissions, picked from a list (the admin who registered to start). (3 Dec 2026, branch demo1, R316)
+
+## Portal Home while registering (Demo 1)
+
+- [x] **Home says what the RP must do next** (or that GSP has it, and by when), above everything else. (3 Dec 2026, branch demo1, R318)
+- [x] **One notification** when GSP sends documents back, naming each type. (3 Dec 2026, branch demo1, R318)
+
+## Profile (RP Admin) (Demo 1)
+
+- [x] **Admins can change**: Branches and team › Change admins adds admins from the team, removes one or hands the role over; at least one, always; logged on the tab. (3 Dec 2026, branch demo1, R310)
+- [x] Documents: **"Under review"** next to the name (was "Verifying" at the far right); a sent-back one reads **"Rejected"** with the reason, has its own **Upload new document** in its card, and its file can be opened; then Send to GSP again. (3 Dec 2026, branch demo1, R317, R324)
+- [x] **Document history**: a replaced document keeps its older files, view only (who uploaded, when, the state and reason). (3 Dec 2026, branch demo1, R326)
+- [x] Business details: Commission statements shows the user, with **Change** (users who may see commissions). (3 Dec 2026, branch demo1, R316)
+  - Chosen in the build, for Jovial to confirm: someone who hands the admin role away keeps the page until they sign out (the prototype has no second sign-in).
+
+## RP Ops (Demo 1)
+
+- [x] **GSP changes an RP's admins** from the record (Team › Change admins), whoever signed up; logged. GSP · Recruitment's BDMs can too (their RP records' team is editable). (3 Dec 2026, branch demo1, R310)
+- [x] **GSP can't upload or edit an RP's documents**, only send them back (checked every GSP role; GSP · Admissions' copy of the RP portal is now read only). (3 Dec 2026, branch demo1, R319)
+- [x] Documents: states **Under review, Verified, Rejected** next to the name; the partner status Verifying reads Under review. (3 Dec 2026, branch demo1, R317)
+- [x] **Send back** explains what it does and asks "What's wrong, and what should the RP fix?" (required). (3 Dec 2026, branch demo1, R321)
+- [x] **Undo verify = Send back**, only until the agreement is signed. (3 Dec 2026, branch demo1, R325)
+- [x] **Logs name the document type**, never the file (and carry it for counting). (3 Dec 2026, branch demo1, R323)
+- [x] **Document history**, view only, with a prototype button for the RP's new file. (3 Dec 2026, branch demo1, R326)
+- [x] Edit details: Commission statements is a picker of the RP's users who may see commissions. (3 Dec 2026, branch demo1, R316)
+
+## GSP · Institution (Demo 1)
+
+- [x] Documents of a partner read Under review, Verified, Rejected next to the name; the larger preview. (3 Dec 2026, branch demo1, R317, R320)
+- [x] Older answer (Jovial: aligned): **Change status › Deferred opens the Defer sheet** used by GSP · Admissions. (3 Dec 2026, branch demo1, R333)
+
+## Add a student, Student record (Demo 1)
+
+- [x] **Passport prefill**: given names to the first name, surname to the last name (two given names tested). (3 Dec 2026, branch demo1, R327)
+- [x] **Prefilled fields** look like any field, with a small "From passport" hint. (3 Dec 2026, branch demo1, R328)
+- [x] **Re-uploading a document** doesn't change details: "Document replaced. Details weren't changed; check them." (3 Dec 2026, branch demo1, R329)
+- [x] Plain words instead of "Profile 50% ready" and the ring, on the record and the list. (3 Dec 2026, branch demo1, R330)
+- [ ] Not now: bulk upload of all documents at student creation (R331).
+
+## Add an application (Demo 1)
+
+- [x] Documents read "Passport, Transcript added · 1 to add: English test" (was "2 of 3 required ready"); a profile file reads "Passport: file.pdf · Replace" (was "Use another file"). (3 Dec 2026, branch demo1, R330)

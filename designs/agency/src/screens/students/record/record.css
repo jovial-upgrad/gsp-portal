@@ -88,6 +88,10 @@
 :root[data-theme='dark'] .rprog { background: color-mix(in srgb, var(--bg) 55%, transparent); border-top-color: color-mix(in srgb, var(--line) 70%, transparent); }
 .rprog__t { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .rprog__title { font-weight: var(--fw-semi); color: var(--text); }
+.rprog__ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--you-bg); color: var(--you); }
+.rprog__ic.is-ok { background: var(--ok-bg); color: var(--ok); }
+/* Demo 1: plain words, not a percentage */
+.rprog__title { font-weight: var(--fw-medium); }
 .rsaved { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-caption); color: var(--text-3); transition: color var(--dur-2) var(--ease-out); }
 .rsaved.is-on { color: var(--ok); font-weight: var(--fw-medium); }
 

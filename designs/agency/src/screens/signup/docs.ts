@@ -1,5 +1,6 @@
 /** Business documents after sign-up: what each slot holds, the file rules, and when the set is complete. */
 import { businessDocsFor, type DocNeed } from '../../data/partners';
+import type { DocVersion } from '../../data/rpDocs';
 
 export type DocFile = { name: string; size: number; type: string };
 
@@ -12,7 +13,17 @@ export type SlotStatus =
   | 'accepted' // GSP checked it
   | 'sent-back'; // GSP needs a new file
 
-export type DocSlot = { status: SlotStatus; file?: DocFile; error?: string | null; reason?: string };
+export type DocSlot = {
+  status: SlotStatus;
+  file?: DocFile;
+  error?: string | null;
+  reason?: string;
+  /** Who uploaded the file in the slot now, and when (Demo 1: the document's history names them). */
+  by?: string;
+  at?: number;
+  /** Older files of this document, newest first, each with the state it had (Demo 1: view only). */
+  history?: DocVersion[];
+};
 
 /** Said before anyone uploads anything, and again on each drop zone. */
 export const FILE_RULES = { maxMB: 20, exts: ['pdf', 'jpg', 'jpeg', 'png'], accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png' };

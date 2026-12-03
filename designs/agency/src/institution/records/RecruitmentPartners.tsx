@@ -1,21 +1,20 @@
 import { useState } from 'react';
 import { EditOnly } from '../../proto/viewOnly';
-import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { Paper } from '../../components/DocView';
 import { CopyButton } from '../students/parts';
-import { RP_STATUSES, dateText, type RecruitmentPartner, type RpDoc, type RpStatus } from '../data/records';
+import { RP_STATUSES, dateText, rpStatusLabel, type RecruitmentPartner, type RpDoc, type RpStatus } from '../data/records';
+import { RP_DOC_STATE, fromRecord } from '../../data/rpDocs';
+import { PreviewSheet } from '../../components/DocView';
 import { Facts, Filter, NoMatch, PageHead, Pager, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, passes, usePaged, useRecord, type Tone } from './parts';
 import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { HOME_RP } from '../rps';
 
 const TONE: Record<RpStatus, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
-const RpPill = ({ s }: { s: RpStatus }) => <Pill tone={TONE[s]}>{s}</Pill>;
-const DOC_TONE: Record<RpDoc['state'], Tone> = { 'With BAP': 'gsp', Verified: 'ok', 'Sent back': 'you', Missing: 'grey' };
+const RpPill = ({ s }: { s: RpStatus }) => <Pill tone={TONE[s]}>{rpStatusLabel(s)}</Pill>;
 const TILES: { key: RpStatus; label: string; tone: Tone }[] = [
-  { key: 'Verifying', label: 'Waiting for BAP', tone: 'gsp' },
+  { key: 'Verifying', label: rpStatusLabel('Verifying'), tone: 'gsp' },
   { key: 'Not activated', label: 'Not activated', tone: 'you' },
   { key: 'Documents sent back', label: 'Sent back', tone: 'you' },
   { key: 'Activated', label: 'Not signed yet', tone: 'uni' },
@@ -86,7 +85,7 @@ export function RecruitmentPartners(props: PageProps) {
               <span className="vh">Search recruitment partners</span>
               <input id="irp-q" type="search" placeholder="Name, city, code or contact" value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
-            <Filter id="irp-status" label="Status" all="All statuses" value={status} options={RP_STATUSES} onChange={setStatus} />
+            <Filter id="irp-status" label="Status" all="All statuses" value={status} options={RP_STATUSES} labels={rpStatusLabel} onChange={setStatus} />
             <Filter id="irp-country" label="Country" all="All countries" value={country} options={[...new Set(rps.map((r) => r.country))]} onChange={setCountry} />
             <Filter id="irp-bdm" label="BDM" all="All BDMs" value={bdm} options={[...new Set(rps.map((r) => r.bdm))].sort()} onChange={setBdm} />
           </div>
@@ -207,13 +206,15 @@ function RpPage({ r, tab: start, onBack, say }: { r: RecruitmentPartner; tab?: s
               {r.docs.map((d) => (
                 <li key={d.name} className="ilist__item">
                   <Icon name="file" size={18} />
-                  <span className="ilist__t">{d.name}</span>
+                  {/* Demo 1: the state sits next to the document's name, in the words both sides use */}
+                  <span className="ilist__t">
+                    {d.name} <Pill tone={RP_DOC_STATE[fromRecord(d.state)].tone}>{RP_DOC_STATE[fromRecord(d.state)].label}</Pill>
+                  </span>
                   {d.state !== 'Missing' && (
                     <button type="button" className="btn btn--link" onClick={() => setDoc(d)}>
                       Preview<span className="vh"> {d.name}</span>
                     </button>
                   )}
-                  <Pill tone={DOC_TONE[d.state]}>{d.state}</Pill>
                 </li>
               ))}
             </ul>
@@ -232,9 +233,7 @@ function RpPage({ r, tab: start, onBack, say }: { r: RecruitmentPartner; tab?: s
           </Section>
         )}
       </TabPanel>
-      <Sheet open={!!doc} onClose={() => setDoc(null)} center className="iform" title={doc?.name ?? ''} sub={doc?.file}>
-        {doc && <Paper d={{ name: doc.name, file: doc.file }} />}
-      </Sheet>
+      {doc && <PreviewSheet d={{ name: doc.name, file: doc.file }} open={!!doc} onClose={() => setDoc(null)} />}
     </div>
   );
 }

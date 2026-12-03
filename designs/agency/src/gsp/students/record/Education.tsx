@@ -154,7 +154,7 @@ function LevelCard({
           onFile={readFile}
         />
       ) : (
-        doc && s.read.some((k) => k.startsWith(`edu.${l}.`)) && <ReadNote text={`Filled in from the ${from}, which is in Documents. What was read is highlighted: check it.`} />
+        doc && s.read.some((k) => k.startsWith(`edu.${l}.`)) && <ReadNote text={`Filled in from the ${from}, which is in Documents. Each field read from it says so: check them.`} />
       )}
 
       <div className="grid2">

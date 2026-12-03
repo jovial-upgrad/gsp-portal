@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Sheet } from './Sheet';
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -146,13 +146,29 @@ export function openDoc(d: DocRef, s?: Student) {
   return !!w;
 }
 
-/** The document, opened: its first page, with Download. */
-export function PreviewSheet({ d, s, open, onClose }: { d: DocRef; s?: Student; open: boolean; onClose: () => void }) {
+/** Zoom steps for the preview (Demo 1). */
+export const ZOOM = { min: 0.5, max: 3, step: 0.25 };
+
+/**
+ * The document, opened (Demo 1, 30 Nov: a larger window, with zoom in and out and rotate): its first page in a
+ * viewer that scrolls when zoomed, a toolbar above it, and Download. One preview for every role.
+ */
+export function PreviewSheet({ d, s, open, onClose, note }: { d: DocRef; s?: Student; open: boolean; onClose: () => void; /** A line above the page, like a rejected file's state. */ note?: ReactNode }) {
+  const [zoom, setZoom] = useState(1);
+  const [turn, setTurn] = useState(0);
+  const [seen, setSeen] = useState(open);
+  if (open !== seen) {
+    setSeen(open);
+    if (open) (setZoom(1), setTurn(0));
+  }
+  const by = (dz: number) => setZoom((z) => Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round((z + dz) * 100) / 100)));
   return (
     <Sheet
       open={open}
       onClose={onClose}
       center
+      keepCentre
+      expandable
       className="dprev"
       title={d.name}
       sub={<span className="dprev__file">{d.file}</span>}
@@ -169,7 +185,32 @@ export function PreviewSheet({ d, s, open, onClose }: { d: DocRef; s?: Student; 
         </div>
       }
     >
-      <Paper d={d} s={s} />
+      {note && <div className="dprev__note">{note}</div>}
+      <div className="dprev__tools" role="toolbar" aria-label="View">
+        <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" disabled={zoom <= ZOOM.min} onClick={() => by(-ZOOM.step)}>
+          <Icon name="zoomOut" size={18} />
+        </button>
+        <span className="dprev__zoom num" aria-live="polite">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" disabled={zoom >= ZOOM.max} onClick={() => by(ZOOM.step)}>
+          <Icon name="zoomIn" size={18} />
+        </button>
+        <span className="dprev__sep" aria-hidden="true" />
+        <button type="button" className="icon-btn" aria-label="Rotate" title="Rotate" onClick={() => setTurn((t) => (t + 90) % 360)}>
+          <Icon name="rotate" size={18} />
+        </button>
+        {(zoom !== 1 || turn !== 0) && (
+          <button type="button" className="btn btn--link dprev__reset" onClick={() => (setZoom(1), setTurn(0))}>
+            Reset
+          </button>
+        )}
+      </div>
+      <div className="dprev__view" data-zoom={zoom} data-turn={turn}>
+        <div className="dprev__page" style={{ width: `${zoom * 100}%`, transform: `rotate(${turn}deg)` }}>
+          <Paper d={d} s={s} />
+        </div>
+      </div>
     </Sheet>
   );
 }

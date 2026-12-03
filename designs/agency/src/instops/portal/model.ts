@@ -26,7 +26,8 @@ export const NAV: NavItem[] = [
 ];
 
 /** On phones the tab bar has room for five. */
-export const TABS: Section[] = ['home', 'inbox', 'universities', 'catalogue', 'announcements'];
+/** The phone tab bar: four pages, then More with the rest of the menu (Demo 1, as GSP · Finance has). */
+export const TABS: Section[] = ['home', 'inbox', 'universities', 'catalogue'];
 
 /** The pages to look at; the rest can be used. */
 export const VIEW: Section[] = ['ips'];

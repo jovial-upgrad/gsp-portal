@@ -56,7 +56,7 @@ export function Personal({ s, list, update }: { s: Student; list: Student[]; upd
         />
       ) : (
         s.docs.passport &&
-        s.read.some((k) => ['gender', 'dob', 'passportExpiry', 'first', 'last', 'passport'].includes(k)) && <ReadNote text="Filled in from the passport, which is in Documents. What was read is highlighted: check it." />
+        s.read.some((k) => ['gender', 'dob', 'passportExpiry', 'first', 'last', 'passport'].includes(k)) && <ReadNote text="Filled in from the passport, which is in Documents. Each field read from it says so: check them." />
       )}
 
       <fieldset className="rgroup">

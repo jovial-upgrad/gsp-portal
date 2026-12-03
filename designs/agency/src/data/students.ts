@@ -380,9 +380,15 @@ export function readPassport(fileName: string) {
     .filter((w) => w.length > 1);
   const cap = (w: string) => w[0].toUpperCase() + w.slice(1).toLowerCase();
   const named = words.length >= 2;
+  // Demo 1: a passport has given names and a surname. Every given name goes to the first (given) name, the surname
+  // alone to the last name: "Priya Lakshmi Raman" is given names Priya Lakshmi, surname Raman.
+  const given = named ? words.slice(0, -1).map(cap).join(' ') : 'Arjun';
+  const surname = named ? cap(words[words.length - 1]) : 'Nair';
   return {
-    first: named ? cap(words[0]) : 'Arjun',
-    last: named ? words.slice(1).map(cap).join(' ') : 'Nair',
+    given,
+    surname,
+    first: given,
+    last: surname,
     dob: '19/05/2002',
     gender: 'Male' as Gender,
     nationality: 'India',
@@ -652,4 +658,23 @@ export function sampleStudents(me: string): Student[] {
       docs: { passport: doc('Passport', `${first.toLowerCase()}_passport.pdf`) },
     })),
   ];
+}
+
+/**
+ * Replacing a document that's already on a profile (Demo 1, 30 Nov): the new file takes its place, and the details
+ * already filled in are never changed by it. Said with `REPLACED_NOTE`.
+ */
+export const replaceDoc = (p: Student, key: string, file: string): Student => (p.docs[key] ? { ...p, docs: { ...p.docs, [key]: { ...p.docs[key]!, file, status: 'uploaded' } } } : p);
+export const REPLACED_NOTE = 'Document replaced. Details weren’t changed; check them.';
+
+/**
+ * The profile's readiness in plain words (Demo 1: no "50% ready" circle): what's done, and what's still to add, by
+ * name. "Personal details, Education done · 2 to add: date of birth, city".
+ */
+export function readyWords(r: { sections: { label: string; optional?: boolean; missing: string[] }[]; toAdd: number; complete: boolean }) {
+  const done = r.sections.filter((x) => !x.optional && !x.missing.length).map((x) => x.label);
+  const missing = r.sections.flatMap((x) => x.missing);
+  const shown = missing.slice(0, 3).join(', ') + (missing.length > 3 ? ` and ${missing.length - 3} more` : '');
+  if (r.complete) return 'Profile complete: ready to apply';
+  return [done.length ? `${done.join(', ')} done` : '', `${missing.length} to add: ${shown}`].filter(Boolean).join(' · ');
 }

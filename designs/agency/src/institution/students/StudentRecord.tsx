@@ -7,9 +7,10 @@ import { CounsellorPicker } from '../../components/CounsellorPicker';
 import { Toast } from '../../components/Toast';
 import { MoreMenu } from '../../components/MoreMenu';
 import { LEVELS, LEVEL_NAME, TESTS, TEST_ORDER, eduDocKey, eduDocName, fullName, levelsFor, readiness, type Member, type Student } from '../../data/students';
+import { readyWords } from '../../data/students';
 import { COURSES, FLAG, UNIVERSITIES, money } from '../../data/courses';
 import { UniMark, campusLabel } from '../courses/parts';
-import { Avatar, CopyButton, OWNER, Ring, addedLabel } from './parts';
+import { Avatar, CopyButton, OWNER, addedLabel } from './parts';
 import { Personal } from './record/Personal';
 import { Education } from './record/Education';
 import { Work } from './record/Work';
@@ -362,9 +363,11 @@ export function StudentRecord({
         </div>
 
         <div className="rprog">
-          <Ring pct={r.pct} size={40} />
+          <span className={`rprog__ic ${r.complete ? 'is-ok' : ''}`} aria-hidden="true">
+            <Icon name={r.complete ? 'checkCircle' : 'info'} size={20} />
+          </span>
           <div className="rprog__t">
-            <p className="rprog__title">{r.complete ? 'Profile complete: ready to apply' : `Profile ${r.pct}% ready`}</p>
+            <p className="rprog__title">{readyWords(r)}</p>
           </div>
           {saved && (
             <p className="rsaved is-on" aria-live="off">

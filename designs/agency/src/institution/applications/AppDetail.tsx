@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { DeferBanner, DeferredFoot } from '../../gsp/applications/Defer';
+import { DeferBanner, DeferSheet, DeferredFoot } from '../../gsp/applications/Defer';
+import { canDefer, deferApplication, deferBlock } from '../../data/applications';
 import { HOME_RP } from '../rps';
 import { sampleRps } from '../../institution/data/records';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
@@ -111,6 +112,8 @@ export function AppDetail({
   onOpenStudent,
   say,
   onOpenApp,
+  nextAppId,
+  onDefer,
 }: {
   a: Application;
   s: Student;
@@ -132,6 +135,9 @@ export function AppDetail({
   say: (m: string) => void;
   /** Opens another application (the other end of a deferral). */
   onOpenApp?: (id: string) => void;
+  /** Demo 1 (Jovial, 3 Dec): picking Deferred in Change status opens the same Defer sheet as GSP · Admissions'. */
+  nextAppId?: string;
+  onDefer?: (old: Application, copy: Application) => void;
 }) {
   const ownerWords = useOwnerWords();
   const viewOnly = useViewOnly();
@@ -169,6 +175,17 @@ export function AppDetail({
   const earn = earnFor(a);
   const [withdraw, setWithdraw] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [deferring, setDeferring] = useState(false);
+  const deferOk = !!onDefer && !!nextAppId && canDefer(a);
+  // no later intake on the course: Deferred can't be picked yet, and says why
+  const deferNo = deferOk ? deferBlock(a) : null;
+  const defer = ({ intake, reason }: { intake: string; reason: string }) => {
+    if (!onDefer || !nextAppId) return;
+    const [old, copy] = deferApplication(a, { id: nextAppId, intake, reason, by: gsp.name, at: Date.now() });
+    setDeferring(false);
+    onDefer(old, copy);
+    say(`${a.id} deferred. ${copy.id} started for the ${intake} intake.`);
+  };
   const [ask, setAsk] = useState<AskSeed | undefined>();
   const [docs, setDocs] = useState<DocTab>('all');
   const [rev, setRev] = useState<{ key: string; reject: boolean; list: string[] } | null>(null);
@@ -708,7 +725,22 @@ export function AppDetail({
         </aside>
       </div>
 
-      <StatusDialog open={changing} a={a} onCancel={() => setChanging(false)} onConfirm={changeStatus} />
+      <StatusDialog
+        open={changing}
+        a={a}
+        onCancel={() => setChanging(false)}
+        onConfirm={changeStatus}
+        deferBlocked={deferNo}
+        onDefer={
+          deferOk
+            ? () => {
+                setChanging(false);
+                setDeferring(true);
+              }
+            : undefined
+        }
+      />
+      {nextAppId && <DeferSheet open={deferring} a={a} s={s} agency={agency} nextId={nextAppId} onCancel={() => setDeferring(false)} onConfirm={defer} />}
       <CondDialog v={cond ? condViews(a).find((v) => v.id === cond) ?? null : null} s={s} onClose={() => setCond(null)} />
       <ReviewDialog
         r={revR}

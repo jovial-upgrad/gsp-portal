@@ -114,7 +114,7 @@ const wait = (p, ms = 450) => p.waitForTimeout(ms);
     await p.locator('.phone__btn').click(); await wait(p, 300);
     const lb = p.locator('[role=listbox]');
     ok('…the dial code opens the white list, as wide as the phone field', (await lb.count()) === 1 && (await lb.boundingBox()).width >= (await p.locator('.phone').boundingBox()).width - 2);
-    await p.getByRole('option', { name: /^Nepal \+977/ }).click(); await wait(p, 200);
+    await p.getByRole('option', { name: /Nepal \+977/ }).click(); await wait(p, 200);
     ok('…picking Nepal shows +977', (await p.locator('.phone__code').innerText()).trim() === '+977');
     await close(p);
     ok('RP Ops: no page errors', p._errs.length === 0, p._errs[0]);

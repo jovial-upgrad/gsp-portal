@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { TabMore } from '../../shell/TabMore';
 import { AppShell } from '../../shell/AppShell';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { GlassRim } from '../../components/GlassRim';
@@ -114,7 +115,6 @@ function Padlock({ size = 15, delay = 0 }: { size?: number; delay?: number }) {
 export function Portal({
   acc,
   join,
-  set,
   scrollTop,
   onSignOut,
   start,
@@ -122,7 +122,7 @@ export function Portal({
   acc: Account;
   /** The registration this partner came from; none for a partner who signed in to an established account. */
   join: SignupState | null;
-  /** Updates the registration: replacing sent-back documents and sending them again. */
+  /** Not used here (Demo 1): GSP can't upload or change an RP's documents. Kept so every portal takes the same props. */
   set?: (fn: (s: SignupState) => SignupState) => void;
   scrollTop: () => void;
   onSignOut: () => void;
@@ -335,7 +335,9 @@ export function Portal({
 
   // five fit on a phone: Earnings is still to be designed, so it stays in the sidebar only
   // phones have room for five: the new pages to look at stay in the menu on wide screens
-  const tabs = NAV.filter((n) => (['home', 'inbox', 'courses', 'applications', 'students'] as Section[]).includes(n.key));
+  // Demo 1: four tabs, then More with the rest of the menu (as GSP · Finance has)
+  const TABS: Section[] = ['home', 'inbox', 'courses', 'applications'];
+  const tabs = NAV.filter((n) => TABS.includes(n.key));
   const tabbar = (
     <nav className="tabbar glass" aria-label="Main">
       <GlassRim />
@@ -365,6 +367,7 @@ export function Portal({
             </li>
           );
         })}
+        <TabMore items={NAV.filter((n) => !TABS.includes(n.key))} active={section} onGo={go} />
       </ul>
     </nav>
   );
@@ -372,7 +375,7 @@ export function Portal({
   const instPage: PageProps = { db, set: setDb, focus: ifocus?.section === section ? ifocus : null, navKey, open: openInst, say, scrollTop, me: GSP_USER.name };
   const content =
     section === 'home' || section === 'earnings' ? (
-      <Home acc={{ ...acc, first: GSP_USER.first }} join={join} access={access} manager={manager} onDocs={openDocs} go={go} set={set} scrollTop={scrollTop} startKey={start?.key} />
+      <Home acc={{ ...acc, first: GSP_USER.first }} join={join} access={access} manager={manager} onDocs={openDocs} go={go} scrollTop={scrollTop} startKey={start?.key} />
     ) : isLocked(section) && join ? (
       <LockedSection section={section} join={join} onDocs={openDocs} go={go} />
     ) : section === 'dashboards' ? (
@@ -495,7 +498,8 @@ export function Portal({
       </AppShell>
       {inbox.toast}
       <Toast msg={msg} />
-      {join && <DocumentsSheet open={docsOpen} onClose={() => setDocsOpen(false)} join={join} set={set} manager={manager} />}
+      {/* Demo 1: GSP can't upload or change an RP's documents, only look (and send back, on RP Ops' record) */}
+      {join && <DocumentsSheet open={docsOpen} onClose={() => setDocsOpen(false)} join={join} manager={manager} />}
     </>
   );
 }

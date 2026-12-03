@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
+import { rpDocLabel } from '../../data/rpDocs';
 import type { Contact } from '../../data/partners';
 import type { SignupState } from '../../screens/signup/model';
 import { DocSlotRow, Thumb, previews, slug, useDocUploads } from '../../screens/signup/Documents';
@@ -16,11 +17,11 @@ const extOf = (name: string) => (name.split('.').pop() ?? '').toUpperCase();
 function Status({ slot, optional }: { slot: DocSlot; optional?: boolean }) {
   switch (slot.status) {
     case 'checking':
-      return <span className="pill pill--gsp">Verifying</span>;
+      return <span className="pill pill--gsp">{rpDocLabel('review')}</span>;
     case 'accepted':
       return <span className="pill pill--ok">Verified</span>;
     case 'sent-back':
-      return <span className="pill pill--bad">Not verified</span>;
+      return <span className="pill pill--bad">{rpDocLabel('rejected')}</span>;
     default:
       return <span className="pill pill--neutral">{optional ? 'Not sent' : 'Missing'}</span>;
   }
@@ -99,7 +100,7 @@ export function DocumentsSheet({
   );
 
   const footer =
-    phase === 'sent-back' ? (
+    phase === 'sent-back' && set ? (
       <div className="sheet-send">
         <p className={`docs__count ${tried && (left.length || uploading) ? 'is-error' : left.length === 0 && !uploading ? 'is-ok' : ''}`} role="status">
           {left.length === 0 && !uploading && <Icon name="checkCircle" size={16} />}
@@ -124,7 +125,7 @@ export function DocumentsSheet({
   return (
     <Sheet open={open} onClose={onClose} title="Business documents" sub={`${f.biz} · ${f.country}`} footer={footer}>
       <div className={`dstatus ${phase === 'sent-back' ? 'is-you' : phase === 'verifying' ? 'is-gsp' : 'is-ok'}`} aria-live="polite">
-        {phase === 'sent-back' ? (
+        {phase === 'sent-back' && set ? (
           <>
             <span className="who who--you">Needs you</span>
             <p className="dstatus__title">{one ? 'GSP couldn’t verify 1 document' : `GSP couldn’t verify ${back.length} documents`}</p>

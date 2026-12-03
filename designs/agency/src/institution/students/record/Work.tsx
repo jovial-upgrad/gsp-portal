@@ -57,7 +57,7 @@ export function Work({ s, update }: { s: Student; update: Update }) {
           onFile={readFile}
         />
       ) : (
-        s.docs.cv && s.read.some((k) => k.startsWith('work.')) && <ReadNote text="Jobs read from the resume, which is in Documents as the CV, are highlighted: check them." />
+        s.docs.cv && s.read.some((k) => k.startsWith('work.')) && <ReadNote text="Jobs read from the resume, which is in Documents as the CV, say so: check them." />
       )}
       {s.work.length > 0 && total > 0 && (
         <p className="rtotal">

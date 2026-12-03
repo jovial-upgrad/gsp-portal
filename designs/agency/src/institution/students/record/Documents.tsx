@@ -3,7 +3,7 @@ import { EditOnly } from '../../../proto/viewOnly';
 import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/Icon';
 import { DocButtons } from '../../../components/DocView';
-import { EXTRA_DOCS, eduDocKey, eduDocName, levelsFor, testDocKey, testDocName, type Doc, type Student } from '../../../data/students';
+import { EXTRA_DOCS, REPLACED_NOTE, replaceDoc, eduDocKey, eduDocName, levelsFor, testDocKey, testDocName, type Doc, type Student } from '../../../data/students';
 import { fillFromEducation, fillFromPassport, fillFromResume, fillFromTest, saveEducation, savePassport, saveResume, saveTest } from './read';
 import { PLACE_NAME, classify, fileInto, isOther, nameOf, placesOf } from './sort';
 import type { Update } from './fields';
@@ -140,7 +140,7 @@ export function Documents({ s, update }: { s: Student; update: Update }) {
           </h3>
           <ul className="card dlist">
             {g.slots.map((x) => (
-              <DocRow key={x.key} id={`rd-${x.key}`} slot={x} s={s} doc={s.docs[x.key]!} onFile={(file) => update((p) => gspDoc(x.place(p, file), x.key))} />
+              <DocRow key={x.key} id={`rd-${x.key}`} slot={x} s={s} doc={s.docs[x.key]!} onFile={(file) => (update((p) => gspDoc(replaceDoc(p, x.key, file), x.key)), setNote({ ok: true, text: REPLACED_NOTE }))} />
             ))}
             {g.id === 'more' &&
               others.map(([key, d]) => (
