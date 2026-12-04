@@ -180,7 +180,7 @@ try {
   // R103 (Q107): Finance creates a notice, RP Ops (BAP) issues it; until then it applies to nobody
   {
     const waiting = s0.notices.find((n) => !n.issued);
-    ok('R103 a seeded notice waits for RP Ops to issue it', !!waiting && engine.noticeStatus(waiting, TODAY) === 'Waiting for RP Ops to issue');
+    ok('R423 a seeded notice with no RPs isn’t issued yet', !!waiting && !waiting.rps.length && engine.noticeStatus(waiting, TODAY) === 'No RPs picked yet');
     ok('R103 a notice not issued makes no line', !r0.txs.some((t) => t.notice === waiting.id));
     const issued = s0.notices.find((n) => n.issued && n.benefit === 'Bonus per enrolment' && n.rps.length);
     const sN = { ...s0, notices: s0.notices.map((n) => (n.id === issued.id ? { ...n, issued: null } : n)) };

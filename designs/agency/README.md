@@ -899,7 +899,7 @@ One way to compare with targets on every dashboard. `src/insights/targets.ts` ho
 ### RP record tabs, RP Ops notices, Key details tabs (Jovial, 4 Dec; R420–R422)
 
 - **RP record**: Overview, **Branches**, **Team**, Onboarding, Documents, (Commission), Threads, Logs. Branches and Team moved out of Overview into their own tabs (`TeamSections part`), with their counts.
-- **RP Ops' menu** has no Notices page: **Commission setup** now has Recruitment partners, Agreements and **Notices**. There RP Ops adds and edits a notice, picks the RPs who get it (RPs), and issues it; the Status cell says who issued it and when. `#notices` opens that tab.
+- **RP Ops' menu** has no Notices page: **Commission setup** now has Recruitment partners, Agreements and **Notices**. There RP Ops (or Finance) adds and edits a notice and picks the RPs who get it; **saving the RPs issues it** (R423, no Issue step), and the Status cell says who issued it and when. A notice saved with nobody reads "No RPs picked yet" and RP Ops gets T98, "Pick the RPs for the notice …". `#notices` opens that tab.
 - **Key details' tabs** (Course details, Additional details, Contract details) share the card's width equally and wrap to two lines in a narrow card.
 
 ### Targets v3 (Jovial, 3 Dec 23:29: "rethink targets"; R410–R416)

@@ -396,6 +396,8 @@ export function saveRecord(r: Pick<RpRecord, 'rp' | 'agreement' | 'from' | 'to' 
 }
 
 export const newNoticeId = () => id('nt');
+/** Whether a notice names anyone to get it: RPs, Master Partners or sales regions. */
+export const hasRecipients = (n: Pick<Notice, 'rps' | 'mps' | 'regions'>) => !!(n.rps.length || n.mps?.length || n.regions?.length);
 /** RP Ops (BAP) issues a notice Finance created (R103): from now it applies and the RPs it's for see it. */
 export function issueNotice(nid: string, by: string) {
   setComm((s) => {
@@ -411,9 +413,12 @@ export function saveNotice(nt: Omit<Notice, 'created' | 'updated'>, by: string) 
     const on = todayIso();
     const off = was ? was.rps.filter((r) => !nt.rps.includes(r)) : [];
     const removed = [...(was?.removed ?? nt.removed ?? []).filter((r) => !nt.rps.includes(r.rp) && !off.includes(r.rp)), ...off.map((rp) => ({ rp, on }))];
-    // a new notice waits for RP Ops (BAP) to issue it (R103); an edit keeps whether it's issued
-    const next: Notice = was ? { ...was, ...nt, removed, issued: was.issued, updated: stamp(by) } : { ...nt, removed: [], issued: null, created: stamp(by), updated: stamp(by) };
-    return withLog({ ...s, notices: was ? s.notices.map((x) => (x.id === nt.id ? next : x)) : [...s.notices, next] }, log('notices', by, `${by} saved notice ${nt.name}: ${benefitText(nt, uniName)}, ${nt.rps.length} ${nt.rps.length === 1 ? 'RP' : 'RPs'}`));
+    // Jovial, 4 Dec: saving the RPs issues it at once (R423): a notice with anyone to get it is issued when it's saved;
+    // one saved with nobody yet waits for its RPs. An issued one stays issued.
+    const issued = was?.issued ?? (hasRecipients(nt) ? stamp(by) : null);
+    const next: Notice = was ? { ...was, ...nt, removed, issued, updated: stamp(by) } : { ...nt, removed: [], issued, created: stamp(by), updated: stamp(by) };
+    const first = !was?.issued && issued;
+    return withLog({ ...s, notices: was ? s.notices.map((x) => (x.id === nt.id ? next : x)) : [...s.notices, next] }, log('notices', by, `${by} saved notice ${nt.name}: ${benefitText(nt, uniName)}, ${nt.rps.length} ${nt.rps.length === 1 ? 'RP' : 'RPs'}${first ? '; issued to them' : ''}`));
   });
 }
 export function addNoticeRps(ntId: string, add: string[], by: string) {
@@ -421,7 +426,9 @@ export function addNoticeRps(ntId: string, add: string[], by: string) {
     const nt = s.notices.find((x) => x.id === ntId)!;
     const fresh = add.filter((r) => !nt.rps.includes(r));
     if (!fresh.length) return s;
-    return withLog({ ...s, notices: s.notices.map((x) => (x.id === ntId ? { ...x, rps: [...x.rps, ...fresh], updated: stamp(by) } : x)) }, log('notices', by, `${by} added ${fresh.map(rpName).join(', ')} to ${nt.name}`));
+    // R423: saving the RPs issues the notice at once (if it wasn't already)
+    const first = !nt.issued;
+    return withLog({ ...s, notices: s.notices.map((x) => (x.id === ntId ? { ...x, rps: [...x.rps, ...fresh], issued: x.issued ?? stamp(by), updated: stamp(by) } : x)) }, log('notices', by, `${by} added ${fresh.map(rpName).join(', ')} to ${nt.name}${first ? '; issued to them' : ''}`));
   });
 }
 export function removeNoticeRp(ntId: string, rp: string, by: string) {
@@ -533,7 +540,7 @@ export function commWork(s: CommState = state, today = todayIso()) {
   const res = compute(settleAll(s, ctx), ctx);
   const enrolledOn = new Map(res.apps.map((a) => [a.app, a.enrolled]));
   const exceptions = res.exceptions.map((x) => ({ ...x, since: enrolledOn.get(x.app) ?? today, uni: res.byApp.get(x.app)?.uniName ?? '' }));
-  // notices Finance created that RP Ops hasn't issued yet (R103; shown on RP Ops › Notices, no task)
+  // notices saved with nobody to get them yet (R423: picking the RPs issues them)
   const issue = s.notices.filter((n) => !n.issued).map((n) => ({ id: n.id, name: n.name, since: new Date(n.created.at).toISOString().slice(0, 10) }));
   return { exceptions, issue };
 }

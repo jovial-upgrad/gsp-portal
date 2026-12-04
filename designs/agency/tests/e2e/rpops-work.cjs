@@ -22,7 +22,7 @@ const wait = (p, ms = 300) => p.waitForTimeout(ms);
   await p.locator('.rw-views .ichip', { hasText: 'My team' }).click(); await wait(p);
   ok('My team: 5 tasks, Queues, SLA status and Assigned to filters', (await p.locator('.rw-tab tbody tr').count()) === 5 && (await p.locator('.rw-filter').count()) === 3);
   const first = (await p.locator('.rw-tab tbody tr').first().innerText()).replace(/\s+/g, ' ');
-  ok('…most breached first: Issue the notice New Zealand bonus 2027 (T98), Global', first.includes('Issue the notice New Zealand bonus 2027') && first.includes('T98') && first.includes('Global') && first.includes('Breached'), first.slice(0, 160));
+  ok('…most breached first: Pick the RPs for the notice New Zealand bonus 2027 (T98), Global', first.includes('Pick the RPs for the notice New Zealand bonus 2027') && first.includes('T98') && first.includes('Global') && first.includes('Breached'), first.slice(0, 160));
   // 3 Dec (R226): one queue filter, All my queues and the queues Rohan is in
   await p.locator('#rw-queue').click(); await wait(p);
   ok('…the queue filter offers All my queues and RP Ops', (await p.locator('[role=listbox] [role=option] .cbx__name').allInnerTexts()).map((x) => x.trim()).join('|') === 'All my queues|RP Ops');
