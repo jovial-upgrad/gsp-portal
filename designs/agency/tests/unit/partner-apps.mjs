@@ -16,6 +16,7 @@ try {
   const engine = await vite.ssrLoadModule('/src/finance/commission/engine.ts');
   const seed = await vite.ssrLoadModule('/src/finance/commission/seed.ts');
   const store = await vite.ssrLoadModule('/src/finance/commission/store.ts');
+  const bulk = await vite.ssrLoadModule('/src/data/seedBulk.ts');
   const partner = await vite.ssrLoadModule('/src/data/partnerApps.ts');
   const appsMod = await vite.ssrLoadModule('/src/data/applications.ts');
   const studentsMod = await vite.ssrLoadModule('/src/data/students.ts');
@@ -55,7 +56,10 @@ try {
   const a2 = after.txs.map(key).sort();
   const gone = a1.filter((x) => !a2.includes(x));
   const added = a2.filter((x) => !a1.includes(x));
-  ok('B8 the commission lines are the same lines, none added, none changed', !gone.length && !added.length, `gone ${gone.slice(0, 3).join('; ')} added ${added.slice(0, 3).join('; ')}`);
+  ok('B8 the commission lines are the same lines, none changed (their IDs too)', !gone.length, `gone ${gone.slice(0, 3).join('; ')}`);
+  // R430 (4 Dec): the seeded partners' applications add their own lines, worked out by the engine; nothing else is added
+  const bulkIds = new Set(bulk.bulkApplications().map((a) => a.id));
+  ok('R430 the lines added are the seeded partners’ applications’ own', added.length > 0 && added.every((x) => bulkIds.has(x.split('|')[1])), added.filter((x) => !bulkIds.has(x.split('|')[1])).slice(0, 3).join('; '));
   // made once: one application (one student) per set of lines, never a commission record and an application both
   const appsWithLines = new Set(after.txs.map((t) => t.app));
   const byStudent = new Map();

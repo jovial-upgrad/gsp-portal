@@ -8,6 +8,8 @@ import type { Thread } from '../../data/threads';
  * time. These stay in RP Ops' portal. 4 Nov (later): no first call.
  */
 import { partnerManagerFor } from '../../data/partners';
+import { bulkRps } from '../../data/seedRps';
+import { sampleQueues, sampleRegions, sampleUsers } from '../../admin/data/config';
 import type { TeamRole } from '../../data/students';
 import { commissionUsers } from '../../data/team';
 import { sampleRps, todayIso, type RecruitmentPartner, type RpDoc } from '../../institution/data/records';
@@ -94,8 +96,9 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
 };
 
 /** The sales region a country falls in (GSP · Admin's Sales Regions, sample). */
-const REGIONS: Record<string, string> = { India: 'India', Bangladesh: 'Bangladesh', Nepal: 'Nepal', 'Sri Lanka': 'Sri Lanka', Vietnam: 'Vietnam', Philippines: 'Philippines', Pakistan: 'Pakistan', Nigeria: 'Africa' };
-export const regionOf = (country: string) => REGIONS[country] ?? 'Rest of world';
+/** 4 Dec (R430): from GSP · Admin's sales regions (the countries each covers), not a list of our own. */
+let regionList: { name: string; countries: string[] }[] | null = null;
+export const regionOf = (country: string) => (regionList ??= sampleRegions(sampleQueues(sampleUsers()))).find((r) => r.countries.includes(country))?.name ?? 'Rest of world';
 /** The BDM for a place, from BDM assignment (the same rule as a new agency's): the city's, else the state's or the country's. */
 export const bdmFor = (country: string, city = '', state = '') => (country ? partnerManagerFor(country, city, '', state)?.name ?? '' : '');
 /** GSP's BDMs, to change one to. */
@@ -107,6 +110,7 @@ const signedFile = (code: string, v: number) => ({ name: `${code}-agreement-v${v
 /** The Institution Team's sample partners, with RP Ops' side added. */
 export function sampleOps(): OpsRp[] {
   const now = Date.now();
+  const bulkState = new Map(bulkRps().map((b) => [b.id, b.state]));
   const extra: Record<string, Partial<OpsRp>> = {
     'rp-brightpath': { state: 'Karnataka', owner: 'Asha Menon' },
     'rp-eduvista': { state: 'Telangana' },
@@ -144,7 +148,8 @@ export function sampleOps(): OpsRp[] {
           : r.id === 'rp-kathmandu'
             ? [{ id: 'k3', version: 'v3 · Nov 2026', file: agreementFile(3, 'Nov 2026'), status: 'sent', sent: { at: now - 2 * DAY, by: 'Garima Bhardwaj' } }]
             : [];
-    const more = extra[r.id] ?? {};
+    // the seeded partners' state comes with their record (seedRps)
+    const more = extra[r.id] ?? (bulkState.has(r.id) ? { state: bulkState.get(r.id) } : {});
     const state = more.state ?? '';
     // the head office comes from the business details once the partner is verified; a few have more branches
     const head: Branch = { id: `${r.id}-head`, name: r.city, country: r.country, state, city: r.city, contact: r.bdm, head: true };

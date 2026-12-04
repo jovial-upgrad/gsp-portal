@@ -12,6 +12,7 @@ import type { Thread } from '../../data/threads';
  * each part of a record says who last changed it, and when.
  */
 import { UNIVERSITIES, type Destination } from '../../data/courses';
+import { bulkRps } from '../../data/seedRps';
 
 const DAY = 86_400_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -468,6 +469,8 @@ export const sampleRps = (): RecruitmentPartner[] => [
   rp('rp-pune', 1009, 'Global Reach Education', 'Pune', 'India', 'Dormant', '2025-08-04', { name: 'Sameer Joshi', email: 'sameer@globalreachedu.in', phone: '+91 98220 44190' }, 'Another agency', 'Sneha Kulkarni', 'Megha Malhotra', docs('Verified'), [{ at: inDays(-60), what: 'Dormant: no applications for six months' }, { at: '2025-08-20', what: 'Agreement signed' }, { at: '2025-08-04', what: 'Signed up' }]),
   rp('rp-lagos', 1024, 'Lagos Edu Partners', 'Lagos', 'Nigeria', 'Suspended', '2025-05-06', { name: 'Chidi Okafor', email: 'chidi@lagosedupartners.ng', phone: '+234 803 555 0199' }, 'Event or fair', 'Faisal Ahmed', 'Ifeoma Nwosu', docs('Verified'), [{ at: inDays(-40), what: 'Suspended while GSP looks into two applications' }, { at: '2025-05-20', what: 'Agreement signed' }, { at: '2025-05-06', what: 'Signed up' }]),
   rp('rp-chittagong', 1046, 'Chittagong Edu Point', 'Chittagong', 'Bangladesh', 'Rejected', inDays(-45), { name: 'Tanvir Hasan', email: 'tanvir@ctgedupoint.com', phone: '+880 1819 220 433' }, 'Social media', 'Rafiq Ahmed', 'Sania Akter', docs('Sent back'), [{ at: inDays(-38), what: 'Rejected: the registration couldn’t be confirmed' }, { at: inDays(-45), what: 'Signed up' }]),
+  // 4 Dec (R430): the seeded partners, whose students and applications every page and the dashboards read
+  ...bulkRps().map(({ region: _r, state: _s, ...x }) => ({ ...x, docs: x.docs.map((d) => ({ ...d })), activity: [...x.activity] })),
 ];
 
 export type { Destination };
