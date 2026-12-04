@@ -4,12 +4,9 @@ import { Sheet } from '../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../components/forms';
 import { ChangeLog, DASH_PER_PAGE } from './parts';
 import { Icon } from '../components/Icon';
-import { Filter, PageHead, Pager, Pill, downloadCsv, useAsk, usePaged, type Tone } from '../institution/records/parts';
+import { Filter, PageHead, Pager, Pill, downloadCsv, useAsk, usePaged } from '../institution/records/parts';
 import { todayIso } from '../institution/data/records';
 import {
-  allocation,
-  ALLOC_GAPS,
-  allocWords,
   BASE_CURRENCY,
   byFrom,
   canDelete,
@@ -42,8 +39,6 @@ import {
   uploadLog,
   VERSION_KINDS,
   versionRows,
-  type Alloc,
-  type AllocState,
   type Rates,
   type ReadRow,
   type Scope,
@@ -51,18 +46,16 @@ import {
   type TargetLog,
   type TargetRow,
   type TargetVersion,
-  type Tree,
   type VersionKind,
 } from './targets';
 
 type Store = { versions: TargetVersion[]; log: TargetLog[] };
 type Pop = { kind: 'edit'; row?: TargetRow } | { kind: 'upload' } | { kind: 'rates' } | { kind: 'publish' } | { kind: 'revise' };
-const ALLOC_TONE: Record<AllocState, Tone> = { adds: 'ok', short: 'you', over: 'bad', none: 'grey', rest: 'grey' };
 /**
  * Admin › Targets (Jovial, 18 Nov; 3 Dec; v3, 3 Dec night): the business's targets as versions. A version is a
  * **draft** until it's published: uploaded or made from another (Start a revision), changed on screen, its plan rates
- * set; then **published** from a day, after which it never changes. **Allocation** shows, under every target, what the
- * level below adds up to. Every change is in the log, old → new. The version shown first is the one the dashboards
+ * set; then **published** from a day, after which it never changes. Each level's targets stand on their own (Jovial,
+ * 4 Dec): they don't have to add up to the level above. Every change is in the log, old → new. The version shown first is the one the dashboards
  * compare with.
  */
 export function Targets({
@@ -71,7 +64,6 @@ export function Targets({
   log,
   setTargets,
   shown,
-  tree,
   rates,
   scope,
   me,
@@ -89,8 +81,6 @@ export function Targets({
   setTargets: (fn: (s: Store) => Store) => void;
   /** The version the dashboards compare with (opened first). */
   shown?: string;
-  /** Who is under whom, for Allocation. */
-  tree: Tree;
   /** This week's rates (Admin › Currency exchange): a new draft's plan rates. */
   rates: Rates;
   /** A BDM sees only their own targets and their region's. */
@@ -107,7 +97,6 @@ export function Targets({
   const [periods, setPeriods] = useState<string[]>([]);
   const [allLog, setAllLog] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
-  const [gapsOnly, setGapsOnly] = useState(true);
   const { ask, dialog } = useAsk();
   // the version open here: the one picked, else the dashboards' (drafts are offered here only)
   const seen = scope ? published(versions) : byFrom(versions);
@@ -128,10 +117,6 @@ export function Targets({
   const rows = (v?.rows ?? []).filter((r) => (!levels.length || levels.includes(r.level)) && (!periods.length || periods.includes(r.period)));
   // 3 Dec: 10 a page, as every dashboard table (Download has them all)
   const pg = usePaged(rows, [rows.length, version?.id, levels.join(), periods.join()], DASH_PER_PAGE);
-  const alloc = useMemo(() => (scope ? [] : allocation(version, tree)), [version, tree, scope]);
-  const gaps = alloc.filter((x) => ALLOC_GAPS.includes(x.state));
-  const allocShown = gapsOnly ? gaps : alloc;
-  const apg = usePaged(allocShown, [version?.id, gapsOnly, allocShown.length], DASH_PER_PAGE);
   const shownLog = (scope ? log.filter((l) => !l.level || (v?.rows.some((r) => r.level === l.level && r.name === l.name) ?? false) || l.what !== 'edit') : log).filter((l) => l.area === 'targets' && (allLog || l.versionId === version?.id));
   const remove = (x: TargetVersion) => {
     setTargets((s) => ({ versions: s.versions.filter((y) => y.id !== x.id), log: [deleteLog(x, me, Date.now()), ...s.log] }));
@@ -153,7 +138,6 @@ export function Targets({
   const cell = (r: TargetRow, k: string) => (r.values[k] !== undefined ? `${isRevenue(k) ? `${BASE_CURRENCY} ` : ''}${r.values[k].toLocaleString('en-GB')}` : <span className="tgm__none">No target</span>);
   const rateText = (x: TargetVersion) => Object.entries(x.rates).map(([c, r]) => `${c} ${r}`).join(' · ');
   const madeFrom = version?.base ? versions.find((x) => x.id === version.base)?.name ?? 'an earlier version' : null;
-  const sumWord = (k: string, n: number) => (isRevenue(k) ? `${BASE_CURRENCY} ${Math.round(n).toLocaleString('en-GB')}` : n.toLocaleString('en-GB'));
   return (
     <div className="ins">
       <PageHead title="Targets" lead="What the business aims for: applications, enrolments and revenue, for the company and down to sales regions, BDMs and RPs, and destinations, universities and IPs. A draft changes freely; a published version never does. Leadership compares with a published one.">
@@ -171,7 +155,7 @@ export function Targets({
             <strong>Three targets</strong>, each counted by <strong>intake</strong> (course start), as the country reports and the P&amp;L: <strong>Applications</strong> and <strong>Enrolments</strong> (unique students, a deferral once), and <strong>Revenue</strong>, one figure in {BASE_CURRENCY} at the version’s own <strong>plan rates</strong>, so a moving exchange rate never reads as performance. Per quarter or month of the financial year.
           </li>
           <li>
-            <strong>Download a template</strong> below (one per level and period type, every name the portal knows already in it), fill only what the business sets, and <strong>Upload targets</strong> into a <strong>draft</strong>. Or <strong>Start a revision</strong> of a published version. Change values and plan rates on screen while it’s a draft; <strong>Allocation</strong> shows whether each level adds up to the one above.
+            <strong>Download a template</strong> below (one per level and period type, every name the portal knows already in it), fill only what the business sets, and <strong>Upload targets</strong> into a <strong>draft</strong>. Or <strong>Start a revision</strong> of a published version. Change values and plan rates on screen while it’s a draft. Each level’s targets stand on their own: they don’t have to add up to the level above.
           </li>
           <li>
             <strong>Publish</strong> it from a day: from then on it never changes (a change is a new revision). Only <strong>Leadership</strong> compares with targets: the latest active version unless another is picked there, with the <strong>forecast</strong> for enrolments and what’s expected for revenue.
@@ -363,60 +347,6 @@ export function Targets({
             </div>
             {!rows.length && <p className="ins-empty">{scope ? 'No targets of yours or your region’s in this version.' : 'No targets in this version for these filters.'}</p>}
           </section>
-          {!scope && (
-            <section className="ins-card ins-card--flush" aria-labelledby="tg-alloc-t">
-              <div className="ins-card__head">
-                <div>
-                  <h2 id="tg-alloc-t" className="ins-card__t">
-                    Allocation
-                  </h2>
-                  <p className="ins-card__sub">
-                    Under each target in {version.name}, what the level below adds up to over the same months: {gaps.length} don’t add up, {alloc.filter((x) => x.state === 'adds').length} do, {alloc.filter((x) => x.state === 'none').length} aren’t broken down further. RPs under a BDM can add up to less: only key RPs get targets. A gap can be headroom the business keeps: it’s shown, never blocked.
-                  </p>
-                </div>
-                <Checkbox id="tg-gaps" checked={gapsOnly} onChange={setGapsOnly}>
-                  Only the ones that don’t add up
-                </Checkbox>
-              </div>
-              <div className="ins-scroll">
-                <table className="itab ins-tab tg-alloc">
-                  <thead>
-                    <tr>
-                      <th scope="col">Target</th>
-                      <th scope="col">Period</th>
-                      <th scope="col">Measure</th>
-                      <th scope="col" className="n">Set</th>
-                      <th scope="col">Under it</th>
-                      <th scope="col" className="n">Adds up to</th>
-                      <th scope="col">Gap</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {apg.rows.map((x) => (
-                      <tr key={`${x.level}|${x.name}|${x.period}|${x.key}|${x.below}`}>
-                        <td>
-                          {x.name}
-                          <span className="tg-alloc__lv">{x.level}</span>
-                        </td>
-                        <td>{x.period}</td>
-                        <td>{metricName(x.key)}</td>
-                        <td className="n">{sumWord(x.key, x.set)}</td>
-                        <td>{`${x.below}: ${x.withTarget} of ${x.total} with a target`}</td>
-                        <td className="n">{x.withTarget ? sumWord(x.key, x.sum) : '—'}</td>
-                        <td>
-                          <Pill tone={ALLOC_TONE[x.state]}>{allocWords(x)}</Pill>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="ins-pager">
-                <Pager pg={apg} what="targets" />
-              </div>
-              {!allocShown.length && <p className="ins-empty">{alloc.length ? 'Nothing that doesn’t add up: every level set adds up to the one above.' : 'No target in this version has a level under it.'}</p>}
-            </section>
-          )}
         </>
       ) : (
         <p className="muted">No targets yet. Upload the business’s targets to start.</p>
@@ -446,7 +376,7 @@ export function Targets({
         onSave={(p) => version && run((s) => saveRow(s, { ...p, versionId: version.id, by: me, at: Date.now() }), `Saved in the draft ${version.name}.`) && close()}
       />
       <RatesSheet open={pop?.kind === 'rates' && canEdit} version={version} current={rates} onClose={close} onSave={(r) => version && run((s) => setRates(s, version.id, r, me, Date.now()), `Plan rates saved in ${version.name}.`) && close()} />
-      <PublishSheet open={pop?.kind === 'publish' && canEdit} version={version} versions={versions} alloc={alloc} today={today} onClose={close} onSave={(from) => version && run((s) => publish(s, version.id, from, me, Date.now(), today), `${version.name} is published, in use from ${dayText(from)}.`) && close()} />
+      <PublishSheet open={pop?.kind === 'publish' && canEdit} version={version} versions={versions} today={today} onClose={close} onSave={(from) => version && run((s) => publish(s, version.id, from, me, Date.now(), today), `${version.name} is published, in use from ${dayText(from)}.`) && close()} />
       <ReviseSheet
         open={pop?.kind === 'revise' && !readOnly}
         version={version}
@@ -475,7 +405,7 @@ export function Targets({
           setTargets((s) => ({ versions: [...s.versions.filter((x) => x.id !== id), nv], log: [uploadLog(nv, me, Date.now(), !!was, p.ignored, p.retired), ...s.log] }));
           setOpenId(id);
           close();
-          say(`${p.rows.length} targets saved in the draft ${nv.name}. Check Allocation, then publish it.`);
+          say(`${p.rows.length} targets saved in the draft ${nv.name}. Check it, then publish it.`);
         }}
       />
     </div>
@@ -633,8 +563,8 @@ function RatesSheet({ open, version, current, onClose, onSave }: { open: boolean
   );
 }
 
-/** Publish a draft from a day, with what's left: allocation gaps and rows, said before it's fixed. */
-function PublishSheet({ open, version, versions, alloc, today, onClose, onSave }: { open: boolean; version?: TargetVersion; versions: TargetVersion[]; alloc: Alloc[]; today: string; onClose: () => void; onSave: (from: string) => void }) {
+/** Publish a draft from a day: what it holds and what it replaces, said before it's fixed. */
+function PublishSheet({ open, version, versions, today, onClose, onSave }: { open: boolean; version?: TargetVersion; versions: TargetVersion[]; today: string; onClose: () => void; onSave: (from: string) => void }) {
   const [from, setFrom] = useState(today);
   const [tried, setTried] = useState(false);
   useEffect(() => {
@@ -642,7 +572,6 @@ function PublishSheet({ open, version, versions, alloc, today, onClose, onSave }
     setTried(false);
   }, [open, today]);
   const err = !/^\d{4}-\d{2}-\d{2}$/.test(from) ? 'Pick the day it’s in use from.' : from < today ? 'Today or later: the past stays as it was.' : null;
-  const gaps = alloc.filter((x) => ALLOC_GAPS.includes(x.state)).length;
   const latest = latestActive(versions, today);
   const save = () => {
     setTried(true);
@@ -673,7 +602,6 @@ function PublishSheet({ open, version, versions, alloc, today, onClose, onSave }
         </Field>
         <ul className="iform__wide tg-pubsum">
           <li>{`${version?.rows.length ?? 0} targets; plan rates ${Object.entries(version?.rates ?? {}).map(([c, r]) => `${c} ${r}`).join(', ') || 'none'}.`}</li>
-          <li>{gaps ? `${gaps} ${gaps === 1 ? 'target doesn’t' : 'targets don’t'} add up to the level below (Allocation). Publish anyway if that’s headroom.` : 'Every level adds up to the one above.'}</li>
           <li>{version?.projection ? 'A projection: Leadership compares with it only when it’s picked.' : latest ? `Leadership compares with it from that day, in place of ${latest.name}.` : 'Leadership compares with it from that day.'}</li>
         </ul>
       </div>
