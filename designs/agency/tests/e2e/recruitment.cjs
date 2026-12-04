@@ -65,7 +65,11 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   ok((await p.locator('.iviewonly--page').count()) === 0, 'Recruitment partners list: E (no view-only line)');
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
   ok(await has(/^Edit the details$/), 'Recruitment partner record: E (Edit the details)');
-  ok((await has(/^Add branch$/)) && (await has(/^Add team member$/)), 'Recruitment partner › Branches and Team: E');
+  await tab('Branches').click(); await wait(300);
+  const addB = await has(/^Add branch$/);
+  await tab('Team').click(); await wait(300);
+  ok(addB && (await has(/^Add team member$/)), 'Recruitment partner › Branches and Team tabs: E');
+  await tab('Overview').click(); await wait(300);
   await tab('Onboarding').click(); await wait(300);
   ok((await panelEdits()).length === 0, 'Recruitment partner › Documents and Agreement: V ' + (await panelEdits()).join(', '));
   await tab('Commission').click(); await wait(300);

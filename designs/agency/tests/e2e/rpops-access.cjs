@@ -25,7 +25,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
 
   const panelEdits = async () => (await p.locator('main [role=tabpanel] button:visible, main [role=tabpanel] label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')))).filter((l) => EDIT.test(l));
   const menu = (await p.locator('.shell__side nav button').allInnerTexts()).map((x) => x.trim());
-  ok(menu.join('|') === 'Home|Inbox|My work|Students|Applications|Course search|Recruitment partners|Master Partners|Institution partners|Notices|Commission setup', 'menu (Notices: 11 Nov, R103; Students first, Commission setup: 18 Nov): ' + menu.join(', '));
+  ok(menu.join('|') === 'Home|Inbox|My work|Students|Applications|Course search|Recruitment partners|Master Partners|Institution partners|Commission setup', 'menu (Notices: 11 Nov, R103; Students first, Commission setup: 18 Nov): ' + menu.join(', '));
 
   await nav('My work').click(); await wait(700);
   ok(await has(/Mark as completed|Assign/), 'My work: E');
@@ -58,7 +58,12 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
 
   await nav('Recruitment partners').click(); await wait(700);
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
-  ok(await has(/^Edit the details$/) && (await has(/^Add branch$/)) && (await has(/^Add team member$/)), 'Recruitment partner record, Branches, Team: E');
+  const editD = await has(/^Edit the details$/);
+  await tab('Branches').click(); await wait(300);
+  const addB = await has(/^Add branch$/);
+  await tab('Team').click(); await wait(300);
+  ok(editD && addB && (await has(/^Add team member$/)), 'Recruitment partner record, Branches, Team tabs: E');
+  await tab('Overview').click(); await wait(300);
   ok(!(await tabNames()).includes('Commission'), 'Recruitment partner: no Commission tab (R113; the RP’s commission set-up is under Commission setup, 18 Nov)');
   await tab('Onboarding').click(); await wait(300);
   ok(await has(/^(Verify|Send agreement|Send new agreement|Send back)/), 'Recruitment partner › Documents and Agreement: E');

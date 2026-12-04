@@ -809,6 +809,9 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Documents: **Verify asks first**; the agreement's **Accept asks first**. (3 Dec 2026, branch port-every, R344)
 - [x] **Threads** on a recruitment partner and a Master Partner: a tab before Logs, popping out to the right and back; Add thread as a bottom sheet; categories per page; a line in Logs; read only in View Only; the title in Pacifico. (3 Dec 2026, branch port-every, R345)
   - Chosen in the build, for Jovial to confirm: the categories are Nesil's lists, kept in `src/data/threads.ts` (a seeded setting, not in a component; no Admin screen); @mentions name GSP · Admin's users and notify nobody yet.
+- [x] Jovial, 4 Dec: **Branches and Team as tabs** on the RP record (R420). (4 Dec 2026, branch rp-tabs)
+- [x] Jovial, 4 Dec: **no separate Notices page for RP Ops**: it sets notices up in Commission setup › Notices and picks the RPs who get each (R421; changes R103: RP Ops can now create notices too). (4 Dec 2026, branch rp-tabs)
+- [x] Jovial, 4 Dec: **Key details' tabs broke in a narrow card**: they now share the width and wrap (R422). (4 Dec 2026, branch rp-tabs)
 
 ## GSP · Institution (3 Dec)
 

@@ -27,10 +27,10 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const roles = await p.$$eval('.proto__role .proto__role-name', (e) => e.map((x) => x.textContent));
     ok('Role: GSP · RP Ops among the roles, ticked', roles.includes('GSP · RP Ops') && (await p.getAttribute('.proto__role:has-text("GSP · RP Ops")', 'aria-checked')) === 'true', roles.join('|'));
     await p.click('.proto__rolebtn'); await wait(p, 300);
-    // the portal: Home first (every GSP role has one), My work under Inbox, Institution partners, Notices and Commission setup
+    // the portal: Home first (every GSP role has one), My work under Inbox, Institution partners and Commission setup
     ok('opens on Home, greeting Rohan', (await h1(p)).includes('Rohan'), await h1(p));
     const labels = await p.locator('.pnav__label').allInnerTexts();
-    ok('menu: Home, Inbox, My work, Students, Applications, Course search, Recruitment partners, Master Partners, Institution partners, Notices, Commission setup', labels.join('|') === 'Home|Inbox|My work|Students|Applications|Course search|Recruitment partners|Master Partners|Institution partners|Notices|Commission setup', labels.join('|'));
+    ok('menu: Home, Inbox, My work, Students, Applications, Course search, Recruitment partners, Master Partners, Institution partners, Commission setup', labels.join('|') === 'Home|Inbox|My work|Students|Applications|Course search|Recruitment partners|Master Partners|Institution partners|Commission setup', labels.join('|'));
     ok('brand: RP Ops; signed in as Rohan Desai, GSP · RP Ops', (await p.locator('.shell__side').innerText()).includes('RP') && (await p.locator('.shell__side').innerText()).includes('Rohan Desai') && (await p.locator('.shell__side').innerText()).includes('GSP · RP Ops'));
     await nav(p, 'Applications');
     ok('…Applications: the list, with applications', (await p.locator('.arow').count()) > 0);
@@ -62,14 +62,21 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const labels = await p.locator('#orp-details ~ * dt, .irsec:has(#orp-details) dt').allInnerTexts();
     ok('…12 fields in order', labels.join('|') === 'Code|Name|Contact person|Email|Phone|Country|State or province|City|Owner|Commission statements|How they found GSP|Onboarded on', labels.join('|'));
     ok('…GSP contacts and mapping: BDM, Admissions contact, Sales region, Master Partner; no First call', ['GSP contacts and mapping', 'BDM', 'Admissions contact', 'Sales region', 'Link a Master Partner'].every((x) => t.includes(x)) && !t.includes('Log the first call'));
-    ok('…Branches and Team: two sections, with their empty line', t.includes('Branches') && t.includes('No branches yet.') && t.includes('Team') && (await p.getByRole('button', { name: 'Add team member' }).count()) === 1);
+    // Jovial, 4 Dec: Branches and Team are tabs of their own, after Overview
+    const rtabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();
+    ok('…Branches and Team: tabs of their own, after Overview, not on it', /^Overview/.test(rtabs[0]) && /^Branches/.test(rtabs[1]) && /^Team/.test(rtabs[2]) && !t.includes('No branches yet.') && !(await p.getByRole('button', { name: 'Add team member' }).count()), rtabs.join('|'));
+    await p.getByRole('tab', { name: /^Team/ }).click(); await wait(p, 400);
+    ok('…Team tab: Add team member', (await p.getByRole('button', { name: 'Add team member' }).count()) === 1);
+    await p.getByRole('tab', { name: /^Overview/ }).click(); await wait(p, 400);
     // Change the BDM
     await p.getByRole('button', { name: /Change the BDM/ }).click(); await wait(p, 500);
     const bdms = await p.$$eval('#ops-pick option', (o) => o.map((x) => x.textContent).filter(Boolean));
     const other = bdms.find((x) => x !== 'Aditya Rao' && !/^Choose/.test(x));
     await p.selectOption('#ops-pick', { label: other }); await sheet().getByRole('button', { name: 'Save' }).click(); await wait(p, 500);
     ok('Change: the BDM is ' + other, (await p.locator('.irsec:has(#orp-gsp)').innerText()).includes(other));
-    // Add branch
+    // Add branch (on the Branches tab)
+    await p.getByRole('tab', { name: /^Branches/ }).click(); await wait(p, 400);
+    ok('…Branches tab: its empty line', (await p.locator('main').innerText()).includes('No branches yet.'));
     await p.getByRole('button', { name: /^Add branch$/ }).first().click(); await wait(p, 500);
     const st = await sheet().innerText();
     // no subtext (4 Nov); the branch's BDM is set by the system from its location, read only

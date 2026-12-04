@@ -1098,8 +1098,9 @@ button.nachip:hover { border-color: var(--line-strong); }
 .acard--keys { display: grid; gap: var(--sp-12); align-content: start; }
 .acard--keys > * { min-width: 0; }
 .akeys__tabs { display: flex; width: 100%; min-width: 0; padding: 3px; }
-.akeys__tabs .sseg__btn { flex: 1 1 auto; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-8); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: nowrap; }
-@container app (max-width: 420px) { .akeys__tabs .sseg__btn { white-space: normal; padding: var(--sp-4) var(--sp-6); } }
+/* Jovial, 4 Dec (broken in a narrow card): equal tabs that share the row, a label wrapping to two lines when the card is
+   narrow, never running into the next tab or past the card */
+.akeys__tabs .sseg__btn { flex: 1 1 0; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: normal; text-align: center; overflow-wrap: break-word; }
 /* a person's name and its pencil stay on one line where they fit */
 .akeys__panel dd > span:has(> .icon-btn) { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: var(--sp-4); }
 .akeys__panel { max-height: 400px; overflow-y: auto; overscroll-behavior: contain; padding-right: var(--sp-4); }
