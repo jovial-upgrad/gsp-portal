@@ -835,3 +835,5 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
   - Chosen in the build, for Jovial to confirm: AUD is the base currency; a BDM's RPs adding up to less isn't a gap ("for the other RPs"); Publish warns about gaps but never blocks; the forecast uses the Country report's stage rates, now over applications that finished in the window.
 - [x] Jovial, 4 Dec: Currency Exchange (R425) and scholarship expiry (R424). (4 Dec 2026, branch fx-scholar)
 - [x] Jovial, 4 Dec: **dashboard data should come from real data**: the sample partners, students and applications are seeded into the portal's own stores, the ones every page reads (R430). (4 Dec 2026, branch portal-seed)
+- [x] Jovial, 4 Dec: **dashboard data comes from real data**: the dashboards read the portal's own applications, students, RPs and Admin's people (R431), not a made-up set; a dashboard's application opens on its own page. (4 Dec 2026, branch dash-adapter)
+

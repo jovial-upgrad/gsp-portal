@@ -311,7 +311,7 @@ export function Portal({
     section === 'home' ? (
       <OpsHome first={GSP_USER.first} rps={rps} open={openRecord} />
     ) : section === 'dashboards' ? (
-      <Dashboards role={'rp-ops'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
+      <Dashboards role={'rp-ops'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'work' ? (
       <MyWork />
     ) : section === 'inbox' ? (

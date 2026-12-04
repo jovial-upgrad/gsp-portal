@@ -72,7 +72,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   for (const t of await tabNames()) {
     if (t === 'Commission') continue;
     await tab(t).click(); await wait(350);
-    const e = await edits();
+    // R444 (4 Dec): Finance writes threads even on a record it views
+    const e = (await edits()).filter((l) => !(t.startsWith('Threads') && /^(Add thread|Reply)/.test(l)));
     ok(e.length === 0, `Recruitment partner › ${t}: view only${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
   }
   // round 3 (README › Commission tabs): the RP's Commission tab reads its record; Finance changes it in Setup
@@ -90,7 +91,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await p.locator('main tbody tr, main .irow__open').first().click(); await wait(800);
   for (const t of await tabNames()) {
     await tab(t).click(); await wait(350);
-    const e = await edits();
+    const e = (await edits()).filter((l) => !(t.startsWith('Threads') && /^(Add thread|Reply)/.test(l)));
     // Jovial, 2 Dec: one source for an MP's terms, Finance's Setup › Master partner terms; the tab reads them
     if (t === 'Commission') ok(e.length === 0 && (await p.locator('main').innerText()).includes('Share of what GSP earns'), 'Master Partner › Commission: its terms, read only (changed in Setup)');
     else ok(e.length === 0, `Master Partner › ${t}: view only${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
@@ -107,7 +108,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
     for (const t of names) {
       await tab(t).click(); await wait(300);
       // README › Commission tabs: Finance's way from a Commission tab to change the terms is Edit in Setup
-      const e = (await edits()).filter((l) => !(t === 'Commission' && /^Edit in Setup$/.test(l)));
+      const e = (await edits()).filter((l) => !(t === 'Commission' && /^Edit in Setup$/.test(l)) && !(t.startsWith('Threads') && /^(Add thread|Reply)/.test(l)));
       ok(e.length === 0, `${page} › ${t}: view only${t === 'Commission' ? ' (Edit in Setup aside)' : ''}${e.length ? ' (found ' + e.join(', ') + ')' : ''}`);
     }
     if (page === 'Universities') {

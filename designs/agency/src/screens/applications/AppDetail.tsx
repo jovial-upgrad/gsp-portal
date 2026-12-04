@@ -50,7 +50,7 @@ import { Assist } from './Assist';
 import { DeferBanner, DeferredFoot } from '../../gsp/applications/Defer';
 import { KeyDetails, KeyRow, OfferRows, branchOf, keyDay } from './KeyDetails';
 import { dayText } from '../../finance/commission/model';
-import type { KeyTab } from '../../data/applications';
+import { movedTo, type KeyTab } from '../../data/applications';
 
 export type AppTab = 'chat' | 'documents' | 'activity';
 /** The tabs shown: the RP's Commission tab (9 Nov) is kept here, as other roles' review states share AppTab. */
@@ -262,6 +262,7 @@ export function AppDetail({
         ...y,
         status: next,
         since: now,
+        moves: movedTo(x, next, now),
         files: [...x.files, ...sent.map((n) => ({ name: n.title, file: n.file!, from: 'you' as const, at: now, status: 'checking' as const }))],
         history: [
           ...y.history,
@@ -300,7 +301,7 @@ export function AppDetail({
 
   const close = (kind: EndKind, reason: string) => {
     const now = Date.now();
-    update((x) => ({ ...x, status: 'closed', since: now, needs: [], end: { kind, reason, stage: stageOf(x), at: now }, history: [...x.history, { at: now, who: 'you', text: `${kind}: ${reason}`, by: me }] }));
+    update((x) => ({ ...x, status: 'closed', since: now, moves: movedTo(x, 'closed', now), needs: [], end: { kind, reason, stage: stageOf(x), at: now }, history: [...x.history, { at: now, who: 'you', text: `${kind}: ${reason}`, by: me }] }));
     say(`${a.id} withdrawn.`);
   };
 

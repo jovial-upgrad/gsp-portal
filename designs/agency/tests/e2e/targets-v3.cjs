@@ -103,7 +103,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.locator('.pnav__label', { hasText: /^Dashboards$/ }).first().click(); await wait(1500);
     await p.selectOption('#dash-pick', 'targets'); await wait(1500);
     const names = await p.$$eval('main .ins-card:has(#tg-ver-t) tbody tr td:first-child', (td) => td.map((x) => x.textContent.trim()));
-    ok(names.length > 0 && names.every((n) => n === 'Aditya Rao' || n === 'India' || /\(RP-\d+\)$/.test(n)), 'Targets: only Aditya’s, India’s and his RPs’: ' + [...new Set(names)].join(', '));
+    ok(names.length > 0 && names.every((n) => n === 'Aditya Rao' || n === 'India' || /\([\w-]+\)$/.test(n)), 'Targets: only Aditya’s, India’s and his RPs’: ' + [...new Set(names)].join(', '));
     ok(!(await p.locator('.tg-alloc').count()) && !(await p.getByRole('button', { name: /^Change |Start a revision|Publish/ }).count()), 'no Allocation, no changes (view only)');
     ok(!(await opts(p, '#tg-open')).some((x) => /Draft/.test(x)), 'no drafts');
     await ctx.close();

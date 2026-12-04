@@ -1,6 +1,6 @@
 // Jovial, 18 Nov: Admin › Targets downloads a filled template (every level, Company first, the FY's quarters) and
 // explains where targets show; Overview tiles show the Company target; every Admissions user can change an
-// application's BDM in Key details; RP Ops has Commission setup with RP records and Agreements only; no page errors.
+// application's BDM in Key details; RP Ops has Commission setup with RP records, Agreements and Notices (R421); no page errors.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;

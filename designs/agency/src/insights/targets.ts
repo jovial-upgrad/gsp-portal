@@ -628,8 +628,8 @@ export function markProjection(state: St, id: string, on: boolean, by: string, a
 /**
  * The plan for FY27 as the business might have shared it, by quarter of course start: the company, the five biggest
  * sales regions (the rest have none yet), the BDMs with the most students, a few RPs, destinations, universities and
- * IPs. Revenue in AUD. RPs are written by their ID, as the file allows. The levels don't all add up (as a real plan's
- * don't), so Allocation has gaps to show.
+ * IPs. Revenue in AUD. RPs are the portal's own ({rp1}…, the ones with the most applications, filled at seed time; R431).
+ * The levels don't all add up (as a real plan's don't), so Allocation has gaps to show.
  */
 const AOP = `Level,Name,Period,Applications,Enrolments,Revenue (AUD)
 Company,{company},AMJ 26,110,8,25000
@@ -665,14 +665,14 @@ BDM,Sania,2027-01,40,3,
 BDM,Sania,2027-02,60,4,
 BDM,Sania,2027-03,40,2,
 BDM,Aditya Rao,JFM 27,45,3,
-RP,RP-13886,OND 26,14,1,
-RP,RP-14367,OND 26,11,1,
-RP,RP-12036,OND 26,12,1,
-RP,RP-11370,OND 26,10,1,
-RP,RP-12480,OND 26,10,1,
-RP,RP-12480,JFM 27,14,1,
-RP,RP-12295,OND 26,9,1,
-RP,RP-15699,OND 26,14,1,
+RP,{rp1},OND 26,14,1,
+RP,{rp2},OND 26,11,1,
+RP,{rp3},OND 26,12,1,
+RP,{rp4},OND 26,10,1,
+RP,{rp5},OND 26,10,1,
+RP,{rp5},JFM 27,14,1,
+RP,{rp6},OND 26,9,1,
+RP,{rp7},OND 26,14,1,
 Destination,Australia,AMJ 26,,4,
 Destination,Australia,JAS 26,,8,
 Destination,Australia,OND 26,,14,
@@ -718,7 +718,11 @@ const JFM_DRAFT = REVISED.replace(/Company,\{company\},JFM 27,700,45,/, 'Company
  */
 export function sampleTargets(d: Reporting, company: string, ips: string[], rates: Rates): TargetVersion[] {
   const names = namesFor(d, company, ips);
-  const rowsOf = (csv: string) => readTargets(csv.split('{company}').join(company), names).rows.flatMap((r) => (r.row ? [r.row] : []));
+  // 4 Dec (R431): the RP rows name the portal's own RPs, the ones with the most applications first ({rp1}…), so the
+  // sample never names an RP the portal doesn't have
+  const ranked = [...d.rps].sort((a, b) => d.apps.filter((x) => x.rp === b.id).length - d.apps.filter((x) => x.rp === a.id).length || a.name.localeCompare(b.name));
+  const fill = (csv: string) => csv.split('{company}').join(company).replace(/\{rp(\d+)\}/g, (_, n: string) => ranked[+n - 1]?.id ?? 'none');
+  const rowsOf = (csv: string) => readTargets(fill(csv), names).rows.flatMap((r) => (r.row ? [r.row] : []));
   const ver = (id: string, name: string, kind: VersionKind, from: string, at: string, csv: string, base?: string, projection?: boolean): TargetVersion => ({
     id,
     name,

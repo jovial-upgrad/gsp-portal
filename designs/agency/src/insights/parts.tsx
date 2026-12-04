@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Sheet } from '../components/Sheet';
 import { Filter, Pager, downloadCsv, usePaged } from '../institution/records/parts';
@@ -345,11 +345,13 @@ export function useDrill() {
 
 /**
  * An application's ID on a dashboard (Jovial, 18 Nov, 1c): it opens the application's record as the dashboards hold
- * it, read only: who, where, its RP and counsellor, its application BDM, and every status change with its date. In the
- * product it opens the application page itself.
+ * it, read only: who, where, its RP and counsellor, its application BDM, and every status change with its date. 4 Dec
+ * (R431): the dashboards' applications are the portal's, so "Open the application" opens it on the role's own page.
  */
+export const OpenAppContext = createContext<((id: string) => void) | null>(null);
 export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number }) {
   const [open, setOpen] = useState(false);
+  const openApp = useContext(OpenAppContext);
   const st = d.students.find((x) => x.id === a.student);
   const rp = d.rps.find((x) => x.id === a.rp);
   const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -372,7 +374,22 @@ export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number })
         {a.id}
       </button>
       {open && (
-        <Sheet open onClose={() => setOpen(false)} center title={a.id} sub={`${st?.name ?? ''} · read only, from the dashboards' records`}>
+        <Sheet
+          open
+          onClose={() => setOpen(false)}
+          center
+          title={a.id}
+          sub={`${st?.name ?? ''} · the portal's application, as the dashboards read it`}
+          footer={
+            openApp ? (
+              <div className="asf">
+                <div className="asf__acts">
+                  <Button onClick={() => (setOpen(false), openApp(a.id))}>Open the application</Button>
+                </div>
+              </div>
+            ) : undefined
+          }
+        >
           <dl className="ins-facts">
             {facts.map(([k, v]) => (
               <div key={k}>

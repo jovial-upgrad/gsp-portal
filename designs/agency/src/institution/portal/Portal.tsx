@@ -283,7 +283,7 @@ export function Portal({
     section === 'home' ? (
       <TeamHome first={GSP_USER.first} db={db} open={openRecord} me={GSP_USER.name} overview={viewOnly ? undefined : { apps, go }} />
     ) : section === 'dashboards' ? (
-      <Dashboards role={viewOnly ? 'gsp-view' : 'institution-partner'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
+      <Dashboards role={viewOnly ? 'gsp-view' : 'institution-partner'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'work' ? (
       <MyWork />
     ) : section === 'inbox' ? (
