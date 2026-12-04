@@ -11,7 +11,7 @@
  * checking a document before GSP sees it, checking eligibility, forecasting dates and drafting messages.
  * They answer only from the application's own data, and they never change it.
  */
-import { COURSES, blockOf, blockPlace, blockWhen, blockedFor, daysTo, earnOf, earnText, intakeState, money, pricedFor, type Course, type Destination } from './courses';
+import { COURSES, blockReason, daysTo, earnOf, earnText, intakeState, money, pricedFor, type Course, type Destination } from './courses';
 import { eduDocKey, fullName, pctOf, type DocStatus, type Level as EduLevel, type Owner, type Student, type StudentApp } from './students';
 import { shortDate } from './dates';
 import { STAGES } from './stages';
@@ -821,11 +821,9 @@ export function checkFit(s: Student, c: Course, intake: string): { verdict: Verd
   const so = (ok: boolean) => `so ${s.first} ${ok ? 'is eligible' : 'isn’t eligible'}`;
   // where the student lives: the country says it (a state only where a university turns that state down)
   // 3 Dec (from Nesil's 23 Nov): a block can be a city, and only for some levels, areas or dates
-  const fine = blockOf(c.uni, s.country, s.state, { city: s.city, level: c.level, area: c.area });
-  if (fine)
-    reasons.push({ ok: 'no', title: 'Where they live', text: `${uni} doesn’t take students from ${blockPlace(fine)}${blockWhen(fine) ? ` (${blockWhen(fine)})` : ''} through GSP.` });
-  else if (blockedFor(c.uni, s.country, s.state))
-    reasons.push({ ok: 'no', title: 'Where they live', text: `${uni} doesn’t take students from ${s.state ? `${s.state}, ` : ''}${s.country} through GSP.` });
+  // 4 Dec (R462): the same sentence Course search gives (a city block names the city, its levels and dates)
+  const why = blockReason(c, s.country, s.state, s.city);
+  if (why) reasons.push({ ok: 'no', title: 'Where they live', text: `${why} ${s.first} isn’t eligible.` });
   else reasons.push({ ok: 'yes', title: 'Where they live', text: `${uni} takes students from ${s.country}.` });
   // academics: what the university asks for against what the student has, or the profile to complete first
   const top = s.edu[s.highest];

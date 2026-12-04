@@ -85,7 +85,8 @@ export type University = {
 };
 
 export const UNIVERSITIES: University[] = [
-  { id: 'flinders', name: 'Flinders University', country: 'Australia', campuses: [{ name: 'Bedford Park', city: 'Adelaide' }], qs: 415, rate: 15, offerDays: 6, checked: '30 Sep', priorityFor: ['India'] },
+  // 4 Dec (R462): Flinders' blocks live on its record, so every role's Course search and eligibility check reads them
+  { id: 'flinders', name: 'Flinders University', country: 'Australia', campuses: [{ name: 'Bedford Park', city: 'Adelaide' }], qs: 415, rate: 15, offerDays: 6, checked: '30 Sep', priorityFor: ['India'], blocked: [{ country: 'India', states: ['Punjab'] }], blocks: [{ country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Bachelor’s degree'] }] },
   { id: 'adelaide', name: 'Adelaide University', aka: ['University of Adelaide', 'University of South Australia', 'UniSA'], country: 'Australia', campuses: [{ name: 'City East', city: 'Adelaide' }, { name: 'North Terrace', city: 'Adelaide' }], qs: 82, group: 'Group of Eight', rate: 12, offerDays: 12, checked: '21 Oct' },
   { id: 'deakin', name: 'Deakin University', country: 'Australia', campuses: [{ name: 'Burwood', city: 'Melbourne' }, { name: 'Waurn Ponds', city: 'Geelong' }], qs: 197, rate: 15, offerDays: 8, checked: '14 Oct' },
   { id: 'newcastle', name: 'University of Newcastle', country: 'Australia', campuses: [{ name: 'Callaghan', city: 'Newcastle' }, { name: 'Sydney', city: 'Sydney' }], qs: 179, rate: 15, offerDays: 9, checked: '30 Sep' },
@@ -630,6 +631,19 @@ export function blockOf(u: University, country: string, state: string, o: BlockA
 /** Does the university take students from this country and state (and city, for this course, today) through GSP? */
 export function blockedFor(u: University, country: string, state: string, o: BlockAsk = {}) {
   return (u.blocked ?? []).some((b) => b.country === country && (!b.states || b.states.includes(state))) || !!blockOf(u, country, state, o);
+}
+/**
+ * Why a university won't take this student for this course (Jovial, 4 Dec, R462), in one sentence: the city block with
+ * its levels, areas and dates when one applies ("Flinders University doesn’t take Bachelor’s degree students from
+ * Ahmedabad, Gujarat, India through GSP."), else the state or country. Empty when nothing blocks it.
+ */
+export function blockReason(c: Pick<Course, 'uni' | 'level' | 'area'>, country: string, state: string, city?: string): string {
+  const b = blockOf(c.uni, country, state, { city, level: c.level, area: c.area });
+  if (b) {
+    const what = [b.levels?.length ? b.levels.join(' or ') : '', b.areas?.length ? b.areas.join(' or ') : ''].filter(Boolean).join(' in ');
+    return `${c.uni.name} doesn’t take ${what ? `${what} ` : ''}students from ${blockPlace(b)} through GSP${b.from || b.to ? ` (${blockWhen({ country: b.country, state: b.state, from: b.from, to: b.to })})` : ''}.`;
+  }
+  return blockedFor(c.uni, country, state) ? `${c.uni.name} doesn’t take students from ${[state, country].filter(Boolean).join(', ')} through GSP.` : '';
 }
 /** The same, for a course: its program level and study area are part of the check. */
 export const courseBlockedFor = (c: Course, country: string, state: string, city?: string) => blockedFor(c.uni, country, state, { city, level: c.level, area: c.area });

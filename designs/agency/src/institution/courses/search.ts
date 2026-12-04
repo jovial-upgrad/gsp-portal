@@ -11,6 +11,7 @@ import {
   DESTINATIONS,
   LEVELS,
   UNIVERSITIES,
+  blockReason,
   blockedFor,
   pricedFor,
   daysTo,
@@ -352,6 +353,8 @@ export type Results = {
   /** Courses that match but that the student can't be offered, and which universities that's from. */
   hidden: number;
   hiddenBy: string[];
+  /** 4 Dec (R462): why they're hidden, one sentence each (the city, level and dates of a block when that's why). */
+  hiddenWhy: string[];
   /** The university the search words name, and the old name they used. */
   uni: University | null;
   alias?: string;
@@ -424,7 +427,7 @@ export function results(s: CourseSearch): Results {
     earn: (a, b) => (earnOf(b) ?? -1) - (earnOf(a) ?? -1),
   };
   list = [...list].sort(by[s.studentView && s.sort === 'earn' ? 'match' : s.sort]);
-  return { list, hidden: blocked.length, hiddenBy: [...new Set(blocked.map((c) => c.uni.name))], uni: named?.uni ?? null, alias: named?.alias, before };
+  return { list, hidden: blocked.length, hiddenBy: [...new Set(blocked.map((c) => c.uni.name))], hiddenWhy: [...new Set(blocked.map((c) => blockReason(c, n.country, n.state, s.city)).filter(Boolean))], uni: named?.uni ?? null, alias: named?.alias, before };
 }
 
 /** How many courses the fields chosen so far would give, while some are still empty. */

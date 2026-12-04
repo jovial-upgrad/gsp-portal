@@ -49,8 +49,8 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   await p.locator('.course__open').first().click(); await p.waitForTimeout(600);
   ok('details opens on Eligibility and documents, with 3 tabs', await p.getByRole('dialog').isVisible() && (await p.$$('[role=tab]')).length === 3 && (await p.getAttribute('[role=tab][aria-selected=true]', 'id')) === 'cs-tab-entry' && !(await p.$('#cs-tab-overview')));
   const web = await p.getAttribute('.sheet__sub .cs-web', 'href');
-  // RP Admin keeps the course's own page (View in Institution is for GSP's roles)
-  ok('course page link on the university’s site, new tab; no View in Institution for an RP', /^https:\/\/[a-z.]+\.(ac\.uk|edu\.au|ca|ie|edu|ac\.nz|nz)\/\S+$/.test(web) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank' && (await p.locator('.sheet__sub', { hasText: 'View in Institution' }).count()) === 0, web);
+  // Jovial, 4 Dec (R460): one button in every role, View in Institution: the course's page on the university's site
+  ok('View in Institution: the course page on the university’s site, new tab, the only link', /^https:\/\/[a-z.]+\.(ac\.uk|edu\.au|ca|ie|edu|ac\.nz|nz)\/\S+$/.test(web) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank' && (await p.locator('.sheet__sub .cs-web').count()) === 1 && /View in Institution/.test(await p.locator('.sheet__sub .cs-web').innerText()) && !/Course page/.test(await p.locator('.sheet__sub').innerText()), web);
   ok('apply waits for verification', await p.locator('.csheet__acts button', { hasText: 'Apply' }).isDisabled() && (await txt('.csheet__lock')).includes('verifies'));
   // Eligibility: one country (no All countries), the academic table and the English cards from the course record
   { const opts = await (async () => { await p.locator('#cm-cpick').click(); await p.waitForTimeout(250); const o = await p.$$eval('.smenu__list [role=option]', (e) => e.map((x) => x.textContent.trim())); await p.keyboard.press('Escape'); await p.waitForTimeout(200); return o; })();
@@ -113,7 +113,8 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   ok('results with a state too', (await p.$$('.course')).length > 0);
   // territory
   await p.fill('#fc-q', 'business'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-country', 'India'); await p.selectOption('#fc-state', 'Punjab'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(500);
-  ok('Punjab: hidden courses explained', (await txt('.fnote')).includes('don’t take students from Punjab, India'), await txt('.fnote'));
+  // R462 (4 Dec): a sentence a university, naming where (and the level and city of a city block)
+  ok('Punjab: hidden courses explained, a reason each', /CQUniversity doesn’t take students from Punjab, India through GSP\./.test(await txt('.fnote')) && /Victoria University doesn’t take students from Punjab, India through GSP\./.test(await txt('.fnote')), await txt('.fnote'));
   // a budget in lakhs
   await p.selectOption('#fc-country', 'India'); await p.selectOption('#fc-state', 'Karnataka');
   await p.fill('#fc-q', 'MBA in UK under 25 lakhs'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(500);

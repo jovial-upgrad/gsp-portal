@@ -62,3 +62,4 @@ Two more things to know:
 - **Dropdowns:** every select is the product's dropdown, with a hidden native `<select>` underneath, so `page.selectOption('#id', value)` still works. Focus lands on the visible button, `#id-field`.
 - **Load:** run suites one or two at a time. Pages can take 30–60 s to open on a busy machine, so wait for content (a selector, the menu item becoming the current page) rather than a fixed pause.
 - **Dates:** `courses.cjs` and `apps.cjs` move the page's `Date` to 20 Nov 2026, because the sample catalogue's intake deadlines are fixed dates.
+| `course-answers.cjs` | R460–R462 (4 Dec): one View in Institution button in four roles (the university's course page, new tab); the first-year fee required in Fees; Harshita Bose (Ahmedabad) in Find courses: Flinders' bachelor's hidden with the reason, shown again without a student. |

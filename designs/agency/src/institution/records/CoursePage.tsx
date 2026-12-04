@@ -675,7 +675,8 @@ function Fees({ c, save }: { c: CourseRec; save: Save }) {
   const twice = rows.flatMap((r) => r.countries).filter((x, i, l) => l.indexOf(x) !== i);
   const err = {
     full: !(num(v.full) > 0) ? 'Enter the full course fee.' : null,
-    firstYear: null as string | null,
+    // Jovial, 4 Dec (R461): required, like the full course fee
+    firstYear: !(num(v.firstYear) > 0) ? 'Enter the first-year fee.' : null,
     rows: rows.some((r) => !r.countries.length || !(r.full > 0) || !(r.firstYear > 0)) ? 'Each row needs its countries, a full course fee and a first-year fee.' : twice.length ? `${twice[0]} is in two rows.` : null,
   };
   const cancel = () => (setV(first()), setRows(c.regionFees ?? []), setTried(false), ed.close());
@@ -713,7 +714,7 @@ function Fees({ c, save }: { c: CourseRec; save: Save }) {
               </SelectInput>
             </Field>
             {amount('icf-full', 'Full course fee: all countries', 'full', true, 'The default, unless a country has its own fee below.')}
-            {amount('icf-first', 'First-year fee: all countries', 'firstYear', false, 'A year’s tuition when it’s empty.')}
+            {amount('icf-first', 'First-year fee: all countries', 'firstYear', true, 'What a student pays in the first year, unless a country has its own fee below.')}
             {amount('icf-app', 'Application fee: all countries', 'appFee', false)}
           </div>
           <div className="iblock icfees">

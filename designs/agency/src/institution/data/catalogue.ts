@@ -233,7 +233,8 @@ export function sampleUniRecs(): UniRec[] {
   const get = (id: string) => list.find((u) => u.id === id)!;
   // what the samples show: the Flinders set-up from the PM prototype, and who last changed some of it
   const f = get('flinders');
-  f.territory = { mode: 'only', countries: ['India', 'Nepal', 'Sri Lanka', 'Bangladesh', 'Vietnam'], priority: ['India'], blocked: [{ country: 'India', state: 'Punjab' }, { country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Bachelor’s degree'] }], hiddenFrom: ['rp-delhi'] };
+  // its blocks come from the university's record (territoryOf), as every role's Course search reads them (4 Dec)
+  f.territory = { ...f.territory, mode: 'only', countries: ['India', 'Nepal', 'Sri Lanka', 'Bangladesh', 'Vietnam'], hiddenFrom: ['rp-delhi'] };
   f.forms = [{ id: nid('fm'), name: 'Flinders postgraduate international application form', file: 'Flinders_PG_international_application_form.pdf', for: 'Postgraduate' }];
   f.stamps = { territory: { by: 'Raj Shamani', at: `${inDays(-5)}T15:42` }, profile: { by: 'Kavya Menon', at: `${inDays(-20)}T11:05` }, forms: { by: 'Kavya Menon', at: `${inDays(-20)}T11:12` } };
   f.log = [
