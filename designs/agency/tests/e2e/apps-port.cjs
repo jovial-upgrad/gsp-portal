@@ -55,7 +55,9 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       const errsShown = await sh.locator('.field__msg--error').allInnerTexts();
       ok(errsShown.includes('Choose who they go to.') && errsShown.includes('Say why.'), `${W} who and why are required`);
       const opts = await p.locator('#greas-to option').allInnerTexts();
-      ok(opts.some((o) => /\(leader\)/.test(o)) && opts.some((o) => /Freddy Forrest \(you\)/.test(o)) && !opts.some((o) => /Kamrun/.test(o)), `${W} only people in the queue are offered`);
+      // R472 (4 Dec): anyone who works applications, grouped by queue, the ticked applications' queue first
+      const groups = await p.$$eval('#greas-to optgroup', (g) => g.map((x) => x.label));
+      ok(opts.some((o) => /\(leader\)/.test(o)) && opts.some((o) => /Freddy Forrest \(you\)/.test(o)) && groups.length > 1 && /\(their queue\)$/.test(groups[0]), `${W} everyone who works applications is offered, by queue, theirs first (${groups.join(' | ')})`);
       await p.selectOption('#greas-to', 'Alfiya Khan'); await p.fill('#greas-why', 'Workload');
       await sh.getByRole('button', { name: 'Continue' }).click(); await wait(400);
       ok(/Reassign \d applications? to Alfiya Khan\?/.test(await sh.innerText()) && (await sh.locator('.greas__item').count()) === 2, `${W} the confirm step lists each application`);

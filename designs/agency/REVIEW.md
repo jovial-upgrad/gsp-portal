@@ -839,3 +839,4 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Jovial, 4 Dec: **dashboard data comes from real data**: the dashboards read the portal's own applications, students, RPs and Admin's people (R431), not a made-up set; a dashboard's application opens on its own page. (4 Dec 2026, branch dash-adapter)
 - [x] Jovial, 4 Dec 15:44: **targets at each level stand on their own** (company and sales region are set separately; BDMs' needn't add up to their RPs'): Allocation removed (R426). (4 Dec 2026, branch targets-free)
 - [ ] Later (after round 1 UAT): **Raise a request** on records (R427, PLAN › Later).
+- [x] Jovial, 4 Dec 15:44: **University (Institution) ID** GSP fills, the RP reads (R470); **chat dot for every role that sees the chat** (R471); **bulk reassign to anyone who works applications** (R472). (4 Dec 2026, branch app-answers)

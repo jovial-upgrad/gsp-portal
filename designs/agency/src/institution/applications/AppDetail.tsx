@@ -603,6 +603,12 @@ export function AppDetail({
                   {pending.length}
                 </span>
               )}
+              {/* Jovial, 4 Dec: the chat's new messages from the RP, in every role that opens the application (R471) */}
+              {k === 'chat' && gspUnread(a) > 0 && (
+                <span className="atabs__badge num" title={`${gspUnread(a)} new ${gspUnread(a) === 1 ? 'message' : 'messages'} from the RP`}>
+                  {gspUnread(a)}
+                </span>
+              )}
               {k === 'mail' && unreadMail > 0 && (
                 <span className="atabs__badge num" title={`${unreadMail} unread`}>
                   {unreadMail}

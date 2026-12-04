@@ -216,7 +216,7 @@ export function sampleRecords(me: { name: string; email: string } = { name: '', 
 }
 
 /** A record a rule's condition holds for: when it started holding, its region, and the words its task fills in. */
-type Hit = { key: string; since: number; region: string; ref: string; about: string; owner?: string; vars: Record<string, string>; keep?: string; officer?: string; link?: TaskLink };
+type Hit = { key: string; since: number; region: string; ref: string; about: string; owner?: string; vars: Record<string, string>; keep?: string; officer?: string; link?: TaskLink; queue?: string };
 const at = (iso: string) => new Date(`${iso}T09:30`).getTime();
 const activityAt = (rp: RecruitmentPartner, what: RegExp) => {
   const a = rp.activity.find((x) => what.test(x.what));
@@ -240,7 +240,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
       .filter((a) => a.status === status)
       .map((a): Hit => {
         const uni = courseOf(a).uni.name;
-        return { key: a.id, since: a.since, region: regionOf(rpOf(a)?.country ?? ''), ref: a.id, about: uni, vars: { student: student(a), university: uni }, officer: a.officer };
+        return { key: a.id, since: a.since, region: regionOf(rpOf(a)?.country ?? ''), ref: a.id, about: uni, vars: { student: student(a), university: uni }, officer: a.officer, queue: a.queue };
       });
   const rp = (r: RecruitmentPartner, since: number): Hit => ({ key: r.id, since, region: regionOf(r.country), ref: r.code, about: r.name, owner: r.bdm, vars: { RP: r.name } });
   const ipOf = (u: UniRec) => rec.ips.find((p) => p.id === u.ip);
@@ -471,7 +471,8 @@ export function runRules(rules: TaskRule[], rec: WorkRecords, queues: Queue[], r
       const held = workingHours(start, now, cal);
       const wait = after && after.unit !== 'calendar' ? spanHours(after) : 0;
       if (held < wait) continue;
-      const q0 = queueFor(rule.to, hit.region, queues, regions);
+      // R472 (4 Dec): an application moved to another Admissions queue by a reassign keeps its tasks there
+      const q0 = (rule.to === REGION_ADMISSIONS && hit.queue ? queues.find((x) => x.id === hit.queue) : undefined) ?? queueFor(rule.to, hit.region, queues, regions);
       if (!q0) continue;
       // 18 Nov: a queue no one can take work in hands it to its backup queue (Global Ops' by default)
       const staffed = (x: Queue) => peopleOf(x, queues).some(active);
@@ -569,6 +570,8 @@ export function allocationOf(a: Application, apps: Application[], tasks: WorkTas
   const live = (q: Queue) => peopleOf(q, b.queues).filter((id) => !!userOf(id) && userOf(id)!.status !== 'Deactivated');
   const mine = tasks.filter((t) => t.ref === a.id && !t.done);
   let q: Queue | undefined = mine.length ? b.queues.find((x) => x.id === mine[0].queue) : undefined;
+  // R472: moved to another queue by a reassign
+  if (!q && a.queue) q = b.queues.find((x) => x.id === a.queue);
   if (!q) {
     const rp = b.rec.rps.find((r) => r.name === (a.rp ?? HOME_RP));
     const region = b.regions.find((r) => r.countries.includes(rp?.country ?? ''))?.name ?? (rp?.country ? 'Rest of world' : 'Global');
@@ -580,6 +583,18 @@ export function allocationOf(a: Application, apps: Application[], tasks: WorkTas
   const team = [...new Set([leader, ...live(q).map((id) => userOf(id)!.name)])].filter(Boolean);
   const to = mine[0]?.assignee || (a.officer && team.includes(a.officer) ? a.officer : q.sharing === 'leader' || q.sharing === 'pool' ? leader : '');
   return { queue: q.name, leader, team, to, open: mine.length };
+}
+
+/**
+ * Everyone who works applications (Jovial, 4 Dec, R472): the Admissions queue each sales region routes to, and the
+ * fallback, each with its active people, from Admin's regions and queues. Bulk reassign offers all of them, so an
+ * application routing put in the wrong queue can be moved.
+ */
+export function applicationQueues(): { id: string; name: string; people: string[] }[] {
+  const b = base();
+  const userOf = (id: string) => b.users.find((u) => u.id === id);
+  const qs = [...new Set([...b.regions.map((r) => r.name), 'Global'].map((r) => queueFor(REGION_ADMISSIONS, r, b.queues, b.regions)).filter((q): q is Queue => !!q))];
+  return qs.map((q) => ({ id: q.id, name: q.name, people: [...new Set([userOf(q.lead), ...peopleOf(q, b.queues).map(userOf)].filter((u) => !!u && u.status !== 'Deactivated').map((u) => u!.name))] })).filter((q) => q.people.length);
 }
 
 /**

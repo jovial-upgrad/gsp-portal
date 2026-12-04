@@ -119,10 +119,11 @@ export function AppList({
   const anyMine = apps.some(mayTick);
   const tick = (id: string, on: boolean) => setTicked((l) => (on ? [...new Set([...l, id])] : l.filter((x) => x !== id)));
   const stopTicking = () => (setTicking(false), setTicked([]));
-  const reassign = (to: string, why: string) => {
+  const reassign = (to: string, why: string, queue: { id: string; name: string }) => {
     const now = Date.now();
-    const moved = ticked.filter((id) => allocs.get(id) && allocs.get(id)!.to !== to);
-    setApps((l) => l.map((x) => (moved.includes(x.id) ? { ...x, officer: to, history: [...x.history, { at: now, who: 'gsp', by: me, text: reassignLine(allocs.get(x.id)!, to, why) }] } : x)));
+    const moved = ticked.filter((id) => allocs.get(id) && (allocs.get(id)!.to !== to || allocs.get(id)!.queue !== queue.name));
+    // R472: someone in another queue takes the application into their queue (its tasks follow)
+    setApps((l) => l.map((x) => (moved.includes(x.id) ? { ...x, officer: to, ...(allocs.get(x.id)!.queue !== queue.name ? { queue: queue.id } : {}), history: [...x.history, { at: now, who: 'gsp', by: me, text: reassignLine(allocs.get(x.id)!, to, why, queue.name) }] } : x)));
     setReassigning(false);
     stopTicking();
     say(`${moved.length} ${moved.length === 1 ? 'application is' : 'applications are'} now with ${to}.`);

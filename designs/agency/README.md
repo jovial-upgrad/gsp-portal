@@ -901,6 +901,11 @@ One way to compare with targets on every dashboard. `src/insights/targets.ts` ho
 - **Edit details** on each row of a record's Documents tab (universities, RPs, Master Partners), for whoever edits those documents: change the Category (and Sub Category on RP/MP). The file, uploader and date stay; the Logs say "Document moved from Agreement / Draft Agreement to Due Diligence / Memberships by …", never the file's name.
 - **An RP's threads are shared** by every GSP role (`data/rpThreads.ts`): a thread RP Ops adds shows on GSP · Institution's (or any role's) view of the RP, and one added there is back on RP Ops'. Each leaves its line in the record's Logs.
 - **The Threads title is in Figtree**; Pacifico is gone.
+### Applications answers (Jovial, 4 Dec 15:44; R470–R472)
+
+- **Institution ID**: GSP fills it by hand (Key details › Additional details, or Submission); the RP reads it. Application start date read only; Contract details for every GSP role (unchanged, now under test).
+- **Chat dot everywhere the chat is seen**: GSP · Institution's Applications list (every GSP role but GSP · Admissions, which has its own) gets the chat column and red dot; both GSP application pages count the RP's new messages on the Chat tab. GSP · Finance, which doesn't see the chat, has no dot.
+- **Bulk reassign to anyone**: the Reassign to list holds everyone in every Admissions queue (`applicationQueues`), grouped by queue, theirs first. Someone in another queue takes the applications into it (`Application.queue`, read by the task rules and Allocated to); the Logs line reads "Reassigned from A to B (Queue 1 → Queue 2): why".
 
 ### Scholarship expiry, Currency Exchange (Jovial, 4 Dec; R424–R425)
 
