@@ -8,6 +8,8 @@ export const amountText = (s: Scholarship) =>
       ? `${s.high}% of tuition`
       : `${s.low}% to ${s.high}% of tuition`
     : `${s.currency} ${s.low === s.high ? num(s.high) : `${num(s.low)} to ${num(s.high)}`}`;
+/** "31 Dec 2027". */
+export const expiryText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const all = (list: string[], what: string) => (list.length ? list.join(', ') : `All ${what}`);
 
 /**
@@ -34,6 +36,12 @@ export function ScholarshipCards({ list }: { list: Scholarship[] }) {
               <dt>Study areas</dt>
               <dd>{all(s.areas, 'areas')}</dd>
             </div>
+            {s.expires && (
+              <div>
+                <dt>Expires</dt>
+                <dd>{expiryText(s.expires)}</dd>
+              </div>
+            )}
           </dl>
           {s.description && <p className="cs-schol__desc">{s.description}</p>}
         </li>

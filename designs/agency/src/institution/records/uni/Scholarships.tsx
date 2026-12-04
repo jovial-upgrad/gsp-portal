@@ -7,7 +7,10 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { AREAS, CURRENCY, LEVELS, type Area, type Level } from '../../../data/courses';
 import { COUNTRIES } from '../../../data/partners';
 import { AMOUNT_TYPES, type AmountType, type Scholarship, type UniRec } from '../../data/catalogue';
-import { AddButton, ErrorText, Section } from '../parts';
+import { AddButton, ErrorText, Pill, Section } from '../parts';
+import { expiryText } from '../../../screens/courses/Scholarships';
+import { scholarshipLive } from '../../../data/courses';
+import { todayIso } from '../../data/records';
 import { MultiPick } from '../MultiPick';
 import type { Stamp } from '../../data/records';
 import type { UniUpd } from '../UniversityPage';
@@ -50,6 +53,18 @@ export function Scholarships({ u, upd, say, updated }: { u: UniRec; upd: UniUpd;
                 <div>
                   <dt>Study areas</dt>
                   <dd>{all(s.areas, 'areas')}</dd>
+                </div>
+                <div>
+                  <dt>Expires</dt>
+                  <dd>
+                    {s.expires ? expiryText(s.expires) : 'Not set'}
+                    {s.expires && !scholarshipLive(s, todayIso()) && (
+                      <>
+                        {' '}
+                        <Pill tone="grey">Expired: partners don’t see it</Pill>
+                      </>
+                    )}
+                  </dd>
                 </div>
               </dl>
               {s.description && <p className="isch__cond">{s.description}</p>}
@@ -119,6 +134,7 @@ function ScholarshipForm({ s, currency, onCancel, onSave }: { s: Scholarship | '
   const hi = Number(high);
   const err = {
     name: !v.name.trim() ? 'Enter its name.' : null,
+    expires: !v.expires ? 'Pick the date it expires.' : s === 'new' && v.expires < todayIso() ? 'Pick today or a later date.' : null,
     amount: !low || !high ? 'Enter both numbers: the same in both for a fixed amount.' : hi < lo ? 'The second number can’t be less than the first.' : pct && hi > 100 ? 'A percentage goes up to 100.' : !(hi > 0) ? 'Enter how much it’s worth.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -173,6 +189,9 @@ function ScholarshipForm({ s, currency, onCancel, onSave }: { s: Scholarship | '
             <span className="irange__unit">{pct ? '% of tuition' : currency}</span>
           </div>
         </Field>
+        <Field id="isch-expires" label="Expiry date" required error={show('expires')} hint="The last day it can be offered. After it, partners don’t see it.">
+          <input id="isch-expires" className="control" type="date" value={v.expires ?? ''} onChange={(e) => set({ expires: e.target.value })} aria-invalid={!!show('expires')} />
+        </Field>
         <Field id="isch-from" label="Students from" optional className="iform__wide">
           <MultiPick id="isch-from" label="Students from" value={v.from} options={COUNTRY_NAMES} onChange={(from) => set({ from })} empty="All countries" all="All countries" search />
         </Field>
@@ -188,7 +207,7 @@ function ScholarshipForm({ s, currency, onCancel, onSave }: { s: Scholarship | '
           </div>
         </Field>
       </div>
-      {tried && Object.values(err).some(Boolean) && <ErrorText>Fill in the name and how much it’s worth.</ErrorText>}
+      {tried && Object.values(err).some(Boolean) && <ErrorText>Fill in the name, how much it’s worth and when it expires.</ErrorText>}
     </Sheet>
   );
 }

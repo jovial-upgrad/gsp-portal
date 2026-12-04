@@ -161,15 +161,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await go('Course Configuration', 'Currency Exchange');
   ok((await h1()) === 'Currency Exchange' && (await oneLine()), 'Currency Exchange title, one-line lead');
   ok((await p.locator('.fx__tab thead').innerText()).includes('1 unit in AUD') && (await p.locator('.fx__tab thead').innerText()).includes('1 unit in INR'), 'AUD and INR columns');
-  await p.getByRole('button', { name: 'Fetch with AI' }).click(); await wait(1900);
-  ok((await p.locator('.fx__ask').innerText()).includes('Nothing changes until you use them and save'), 'GSP Assist proposes, nothing changes yet');
-  await p.getByRole('button', { name: 'Use These Rates' }).click(); await wait(300);
-  ok((await p.locator('.fx__tab input').count()) === 6, 'the rates go into Edit');
+  // Jovial, 4 Dec: no weeks, no Used for, no Fetch with AI; a Last updated on each line
+  const fxText = await p.locator('main').innerText();
+  ok(!/Week of|Fetch with AI|Used for|Since last week/.test(fxText) && !(await p.locator('#fx-week').count()), 'no weeks, Used for or Fetch with AI');
+  ok((await p.locator('.fx__tab thead').innerText()).includes('Last updated') && (await p.locator('.fx__tab tbody tr').first().locator('td').last().innerText()).trim().length > 0, 'each line has Last updated');
+  await p.getByRole('button', { name: 'Edit' }).click(); await wait(300);
+  ok((await p.locator('.fx__tab input').count()) === 6, 'Edit opens every rate');
+  await p.fill('#fx-GBP', '2.01');
   await p.getByRole('button', { name: 'Save Changes' }).click(); await wait(300);
-  ok((await p.locator('.fx__tab input').count()) === 0, 'saved');
-  await p.locator('#fx-week').click(); await wait(250);
-  await p.locator('.smenu__list [role=option]').nth(2).click(); await wait(300);
-  ok(await p.getByRole('button', { name: 'Edit' }).isDisabled() && (await p.getByRole('button', { name: 'Fetch with AI' }).count()) === 0, 'a past week can’t change');
+  ok((await p.locator('.fx__tab input').count()) === 0 && /2\.01/.test(await p.locator('.fx__tab tbody tr', { hasText: 'GBP' }).innerText()) && /Admin|Ishaan|Jovial|Nesil/.test(await p.locator('.fx__tab tbody tr', { hasText: 'GBP' }).innerText()), 'saved: GBP updated, its line says who updated it');
 
   // Living Costs and Fees
   await go('Course Configuration', 'Living Costs and Fees');

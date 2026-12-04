@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { openInInstitution } from '../../proto/openInstitution';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
-import { FLAG, FLAG_COLOURS, blockedFor, coursePage, feeNote, firstYearOf, pricedFor, totalTuition, earnOf, intakeState, money, scholarshipFits, scholarshipsOf, type Course, type Scholarship, type University } from '../../data/courses';
+import { FLAG, FLAG_COLOURS, blockedFor, coursePage, feeNote, firstYearOf, pricedFor, totalTuition, earnOf, intakeState, money, scholarshipFits, scholarshipLive, scholarshipsOf, type Course, type Scholarship, type University } from '../../data/courses';
 import { RP_COUNTRY } from '../../data/entry';
 import { EntryTab } from '../../screens/courses/EntryTab';
 import { catalogue, type CourseSearch } from './search';
@@ -445,7 +445,8 @@ function Overview({ c, s, onPick }: { c: Course; s: CourseSearch; onPick: (c: Co
 /** 4 Nov: the scholarships the team keeps on the university's page that fit the course; GSP's samples for a university without its record. */
 function scholarshipsFor(c: Course): Scholarship[] {
   const kept = (c.uni as University & { scholarships?: Scholarship[] }).scholarships;
-  return kept ? kept.filter((s) => scholarshipFits(s, c)) : scholarshipsOf(c);
+  // Jovial, 4 Dec: an expired scholarship isn't offered
+  return (kept ? kept.filter((s) => scholarshipFits(s, c)) : scholarshipsOf(c)).filter((s) => scholarshipLive(s));
 }
 
 function Costs({ c }: { c: Course }) {

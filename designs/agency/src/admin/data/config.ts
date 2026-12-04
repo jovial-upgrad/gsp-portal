@@ -7,7 +7,7 @@
  */
 import { ROLES as PROTO_ROLES } from '../../proto/roles';
 import { SALES_REGIONS } from '../../institution/data/announcements';
-import { AREAS, CURRENCY, LEVELS as PROGRAM_LEVELS, type Destination } from '../../data/courses';
+import { AREAS, LEVELS as PROGRAM_LEVELS } from '../../data/courses';
 import { INR_PER } from '../../screens/courses/search';
 import { REGIONS_OF } from '../../institution/records/CountryPicker';
 import type { Sharing } from './work';
@@ -411,7 +411,7 @@ export const sampleCloseReasons = (): CloseReasons[] => [
 /** The reason GSP picks when nothing on the list fits; it asks for words. */
 export const OTHER_REASON = 'Other';
 /* ---------- currency exchange (Nesil, 3 Nov): a week's rates, each currency in AUD, Finance's base ---------- */
-export type FxRow = { code: string; name: string; aud: number; usedFor: string; updated: number; by: string };
+export type FxRow = { code: string; name: string; aud: number; updated: number; by: string };
 /** A week's rates: each currency in AUD, and one AUD in rupees (the rupee column follows from it). */
 export type FxWeek = { week: string; inrPerAud: number; rows: FxRow[] };
 const CUR_NAME: Record<string, string> = { AUD: 'Australian dollar', GBP: 'Pound sterling', CAD: 'Canadian dollar', NZD: 'New Zealand dollar', EUR: 'Euro', USD: 'US dollar' };
@@ -424,7 +424,6 @@ export const weekOf = (t: number) => {
 };
 /** The last eight weeks, this one first; older weeks drift a little from course search's rates. */
 export const sampleFx = (): FxWeek[] => {
-  const dests = (code: string) => (Object.entries(CURRENCY) as [Destination, string][]).filter(([, c]) => c === code).map(([d]) => `Course search: ${d}`).join(', ');
   const codes = Object.keys(INR_PER);
   return Array.from({ length: 8 }, (_, w) => {
     const week = weekOf(Date.now() - w * 7 * DAY);
@@ -437,7 +436,6 @@ export const sampleFx = (): FxWeek[] => {
         code,
         name: CUR_NAME[code] ?? code,
         aud: code === 'AUD' ? 1 : Math.round((INR_PER[code] / INR_PER.AUD) * wiggle(i) * 10_000) / 10_000,
-        usedFor: dests(code),
         updated: Math.min(new Date(`${week}T12:06:00`).getTime() + (i % 3) * DAY, Date.now() - (i + 1) * 3_600_000),
         by: 'Lav Likhi',
       })),
