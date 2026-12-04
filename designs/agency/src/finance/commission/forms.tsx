@@ -18,7 +18,7 @@ import { SALES_REGIONS } from '../../institution/data/announcements';
 import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
 import { RuleCard, RuleList, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
-import { rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, ipName, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
+import { rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
   RP_VIEW_PERIODS,
@@ -532,13 +532,6 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   };
   const uniLabel = (id: string) => unis.find((u) => u.id === id)?.name ?? id;
   // the partners the universities belong to; a partner counts as picked when all its universities are in
-  const ipOpts = [...new Set(unis.map((u) => u.ip).filter((x): x is string => !!x))].map((id) => ({ id, name: ipName(id), unis: unis.filter((u) => u.ip === id).map((u) => u.id) })).sort((a, b) => a.name.localeCompare(b.name));
-  const ipsAll = ipOpts.filter((x) => x.unis.every((u) => v.unis.includes(u))).map((x) => x.name);
-  const pickIps = (names: string[]) => {
-    const added = ipOpts.filter((x) => names.includes(x.name) && !ipsAll.includes(x.name)).flatMap((x) => x.unis);
-    const gone = ipOpts.filter((x) => !names.includes(x.name) && ipsAll.includes(x.name)).flatMap((x) => x.unis);
-    set({ unis: [...new Set([...v.unis.filter((u) => !gone.includes(u)), ...added])] });
-  };
   return (
     <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, on top of or instead of their agreement." onClose={onClose} onSave={save} dirty={dirty}>
       <FormSec title="The notice" />
@@ -575,10 +568,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <Field id="cnt-levels" label="Program levels" optional>
         <MultiPick id="cnt-levels" label="Program levels" value={v.levels} options={[...COMM_LEVELS]} onChange={(x) => set({ levels: x as Level[] })} empty="Every program level" />
       </Field>
-      {/* Jovial, 2 Dec: one notice across many partners: picking a partner adds every one of its universities */}
-      <Field id="cnt-ips" label="Institution partners" optional hint="Adds every university of the partners you pick to Universities; take one off to remove them.">
-        <MultiPick id="cnt-ips" label="Institution partners" value={ipsAll} options={ipOpts.map((x) => x.name)} onChange={pickIps} empty="None picked" search />
-      </Field>
+      {/* Jovial, 4 Dec: notices aren't for institution partners: no partner picker (universities are picked one by one) */}
       <Field id="cnt-unis" label="Universities" optional>
         <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={unis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search />
       </Field>

@@ -13,7 +13,7 @@ const FORMS = [
   // 2 Dec (A11): University and IP terms are one editor with a section map; optional sections fold until used
   ['University terms', 'Add University terms', ['University', 'What GSP earns', 'Exceptions', 'When GSP is paid', 'Volume tiers', 'Promotions', 'Additional commission', 'GSP’s bonus schemes', 'Notes']],
   ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'IP bonus schemes', 'Notes']],
-  ['Settings', 'Edit settings', ['Counting and dates', 'RPs', 'Invoices and regions', 'Invoice numbers', 'Reminders']],
+  ['Settings', 'Edit settings', ['Counting and dates', 'RPs', 'Invoices and regions', 'Invoice numbers', 'Reminders to Finance', 'A university’s chat message']],
 ];
 async function open(b, width) {
   const ctx = await b.newContext({ viewport: { width, height: 900 } });
