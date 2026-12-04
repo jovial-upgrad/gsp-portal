@@ -153,4 +153,9 @@ export function partnerApplications(): Application[] {
 
 /** What GSP's roles start with: the sample agency's applications and students, and the other partners'. */
 export const gspApplications = () => [...sampleApplications(), ...partnerApplications(), ...bulkApplications()];
+/**
+ * 4 Dec (Jovial: "still 19"): a review state's records (one agency's, as the agency portal's states give them) laid over
+ * every agency's, so a GSP role in a review state still sees the whole portal (R430), with that state's changes on top.
+ */
+export const withAll = <T extends { id: string }>(all: T[], over?: T[]) => (over?.length ? [...over, ...all.filter((x) => !over.some((o) => o.id === x.id))] : all);
 export const gspStudents = (me: string) => [...sampleStudents(me), ...partnerStudents(me), ...bulkStudents(me)];

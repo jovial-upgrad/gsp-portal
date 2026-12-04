@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
-import { gspApplications, gspStudents } from '../../data/partnerApps';
+import { gspApplications, gspStudents, withAll } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TabMore } from '../../shell/TabMore';
 import { AppShell } from '../../shell/AppShell';
@@ -46,7 +46,7 @@ import { fullName, teamFor, type Student } from '../../data/students';
 import type { AddState } from '../students/form';
 import type { RecordTab } from '../students/StudentRecord';
 import { Applications, type AppsStart } from '../applications/Applications';
-import { sampleApplications, studentApps, type Application } from '../../data/applications';
+import { studentApps, type Application } from '../../data/applications';
 import { useLinkedData } from '../../proto/link';
 import type { Desk } from '../applications/desk';
 import { GSP_USER } from '../user';
@@ -135,9 +135,9 @@ export function Portal({
   // the course search lives here, so leaving Find courses and coming back keeps it
   const [search, setSearch] = useState<CourseSearch>(() => start?.search ?? newSearch(join?.form.country || 'India', join?.form.state || ''));
   // students live here too: a new agency starts with none, an established one with its own
-  const [students, setStudents] = useState<Student[]>(() => start?.students ?? (join ? [] : gspStudents(acc.name)));
+  const [students, setStudents] = useState<Student[]>(() => start?.students ? withAll(gspStudents(acc.name), start.students) : join ? [] : gspStudents(acc.name));
   // and applications, for those students; the student list shows each one's applications from here
-  const [apps, setApps] = useState<Application[]>(() => start?.apps ?? (start?.students ? (start.students.length ? sampleApplications() : []) : join ? [] : gspApplications()));
+  const [apps, setApps] = useState<Application[]>(() => start?.apps || start?.students ? withAll(gspApplications(), start.apps) : join ? [] : gspApplications());
   usePublishApps(apps, students);
   // connected to the other role for testing (Role, beside Prototype): see proto/link.ts
   // the bell and the megaphone: this portal's notifications (real ones from the other role while connected), and
@@ -187,8 +187,8 @@ export function Portal({
     setJump(undefined);
     setSection(start.section);
     if (start.search) setSearch(start.search);
-    if (start.students) setStudents(start.students);
-    if (start.apps || start.students) setApps(start.apps ?? (start.students?.length ? sampleApplications() : []));
+    if (start.students) setStudents(withAll(gspStudents(acc.name), start.students));
+    if (start.apps || start.students) setApps(withAll(gspApplications(), start.apps));
     setDesks({});
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const jumpTo = (p: Omit<PortalStart, 'key'>) => {
