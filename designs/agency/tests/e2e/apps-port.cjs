@@ -26,7 +26,8 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       await nav(p, 'Applications');
       const dot = p.locator('tbody tr', { hasText: 'GSP-23944' }).locator('.achatdot');
       ok(await dot.count() === 1 && /1 new message in the chat/.test(await dot.getAttribute('aria-label')), `${W} GSP · Admissions: a row with the RP's new message has the chat dot`);
-      ok(await p.locator('tbody .achatdot').count() >= 2, `${W} …on each such row (${await p.locator('tbody .achatdot').count()})`);
+      // 4 Dec: the list is 20 a page now; the other row with a dot may be on a later page
+      ok(await p.locator('tbody .achatdot').count() >= 1, `${W} …on each such row on this page (${await p.locator('tbody .achatdot').count()})`);
       ok(/Additional/.test(await p.locator('tbody .arank').allInnerTexts().then((x) => x.join())) && !/Secondary/.test(await p.locator('main').innerText()), `${W} ranks read Primary or Additional, never Secondary`);
       await p.locator('tbody tr', { hasText: 'GSP-23944' }).first().click(); await wait(1500);
       ok((await tabs(p)).join() === 'Course details,Additional details,Contract details', `${W} Key details has three tabs: ${(await tabs(p)).join(', ')}`);

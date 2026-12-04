@@ -17,6 +17,7 @@ import { ExportSheet } from '../../components/ExportSheet';
 import { ChatDot } from '../../components/ChatDot';
 import { BulkReassign, allocationsOf, canReassign, reassignLine } from './BulkReassign';
 import { GSP_USER } from '../user';
+import { Pager, usePaged } from '../../institution/records/parts';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -116,6 +117,8 @@ export function AppList({
   const [reassigning, setReassigning] = useState(false);
   const mayTick = (a: Application) => canReassign(allocs.get(a.id), me);
   const tickable = rows.filter(mayTick);
+  // 4 Dec: with the seeded records (R430) the list runs to hundreds: 20 a page, as GSP · Institution's
+  const pg = usePaged(rows, [st.q, st.owner, st.progress, st.dest, st.who, st.intake, st.stage, st.from, st.to]);
   const anyMine = apps.some(mayTick);
   const tick = (id: string, on: boolean) => setTicked((l) => (on ? [...new Set([...l, id])] : l.filter((x) => x !== id)));
   const stopTicking = () => (setTicking(false), setTicked([]));
@@ -343,7 +346,7 @@ export function AppList({
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {rows.map((a, i) => {
+                {pg.rows.map((a, i) => {
                   const s = stu(a);
                   const c = courseOf(a);
                   const o = ownerOf(a);
@@ -420,6 +423,7 @@ export function AppList({
                 })}
               </tbody>
             </table>
+            <Pager pg={pg} what="applications" />
           </div>
         )}
       </section>
