@@ -303,7 +303,7 @@ export function Portal({
     section === 'home' ? (
       <TeamHome first={GSP_USER.first} db={db} open={openInst} me={GSP_USER.name} />
     ) : section === 'dashboards' ? (
-      <Dashboards role={'gsp-globalops'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} />
+      <Dashboards role={'gsp-globalops'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'work' ? (
       <MyWork />
     ) : section === 'inbox' ? (

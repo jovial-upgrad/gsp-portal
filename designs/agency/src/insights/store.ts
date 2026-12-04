@@ -6,7 +6,10 @@
 import { useSyncExternalStore } from 'react';
 import { commState, ctxUnis, ipName } from '../finance/commission/store';
 import { cfgState } from '../admin/data/cfg';
-import { sampleReporting, type Reporting } from './data';
+import type { Reporting } from './data';
+import { fromPortal } from './fromPortal';
+import { gspApplications, gspStudents } from '../data/partnerApps';
+import { ctxRps } from '../finance/commission/store';
 import { noFilters, sampleInsightSettings, settingsChanges, type Filters, type InsightSettings } from './metrics';
 import { ratesFrom, sampleTargetLog, sampleTargets, type DashLog, type TargetVersion } from './targets';
 
@@ -14,8 +17,16 @@ import { ratesFrom, sampleTargetLog, sampleTargets, type DashLog, type TargetVer
 type State = { settings: InsightSettings; targets: TargetVersion[]; log: DashLog[]; pick: string | null; filters: Record<string, Filters> };
 
 let base: Reporting | null = null;
-/** The reporting set the daily job fills (seeded once). */
-export const reportingBase = () => (base ??= sampleReporting());
+/**
+ * The portal's seeded records as the dashboards read them (R431, 4 Dec): the GSP pages' applications and students, RP
+ * Ops' RPs and Admin's people. Only for seeding the target versions (their names resolve against these); the dashboards
+ * themselves read the role's live records.
+ */
+export const reportingBase = () => {
+  if (base) return base;
+  const c = cfgState();
+  return (base = fromPortal({ apps: gspApplications(), students: gspStudents(''), rps: ctxRps(), users: c.users, queues: c.queues, regions: c.regions }));
+};
 /** The IPs targets can be set for: the universities' institution partners. */
 export const targetIps = () => [...new Set(ctxUnis().map((u) => ipName(u.ip)).filter(Boolean))];
 

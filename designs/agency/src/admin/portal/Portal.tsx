@@ -417,7 +417,7 @@ export function Portal({
     ) : section === 'announcements' ? (
       <Announcements {...page} />
     ) : NAV.find((n) => n.key === section)?.dash ? (
-      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash} />
+      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'commlines' ? (
       <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'commsetup' ? (

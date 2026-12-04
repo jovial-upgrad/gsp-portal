@@ -200,6 +200,23 @@ export const REUPLOAD_AT: (StatusKey | undefined)[] = STAGES.map((_, i) => STATU
 export const stageEntry = (stage: number) => STATUS_ORDER.find((k) => STATUS[k].stage === stage)!;
 
 /**
+ * An application's dated status changes (R431, 4 Dec): the ones it recorded (`moves`), else what its record says for
+ * certain: its first status when it was made, the status it was at when it closed (the stage's first status) and the
+ * close, or its current status since it started.
+ */
+export function movesOf(a: { moves?: { s: StatusKey; at: number }[]; created: number; status: StatusKey; since: number; end?: { stage: number; at: number; from?: StatusKey } }): { s: StatusKey; at: number }[] {
+  if (a.moves?.length) return a.moves;
+  const first = { s: STATUS_ORDER[0], at: a.created };
+  if (a.status === 'closed' && a.end) {
+    const last = a.end.from ?? stageEntry(a.end.stage);
+    return [first, ...(last !== first.s ? [{ s: last, at: a.end.at }] : []), { s: 'closed' as StatusKey, at: a.end.at }];
+  }
+  return a.status === first.s ? [first] : [first, { s: a.status, at: a.since }];
+}
+/** The moves after a status change: what it had, and the new status from `at` (every status setter adds this). */
+export const movedTo = (a: Parameters<typeof movesOf>[0], s: StatusKey, at: number) => [...movesOf(a), { s, at }];
+
+/**
  * Statuses dropped from the journey (2 Dec) and the status each now reads as: an older record, a setting or a saved
  * filter naming one lands on the nearest status of the new list.
  * - University assessment or interview: the named post-deposit interview, before the unconditional offer (as it was).
@@ -490,6 +507,11 @@ export type Application = {
   /** Q10 (Jovial, 2 Dec): the application this one continues after a deferral, and the one a deferred application continues as. */
   deferredFrom?: string;
   deferredTo?: string;
+  /**
+   * Its dated status changes, oldest first (Jovial, 4 Dec, R431): every status setter adds one, so the dashboards read
+   * when it reached each status. An older record without them reads what its record says for certain (`movesOf`).
+   */
+  moves?: { s: StatusKey; at: number }[];
 };
 
 export const courseOf = (a: Pick<Application, 'courseId'>) => COURSES.find((c) => c.id === a.courseId)!;
@@ -597,6 +619,7 @@ export function deferApplication(a: Application, p: { id: string; intake: string
     ...a,
     status: 'closed',
     since: p.at,
+    moves: movedTo(a, 'closed', p.at),
     needs: [],
     deferredTo: p.id,
     end: { kind: DEFER_KIND, reason: p.reason, stage: stageOf(a), at: p.at, intake: p.intake },
@@ -609,6 +632,7 @@ export function deferApplication(a: Application, p: { id: string; intake: string
     status: DEFER_RESTART,
     created: p.at,
     since: p.at,
+    moves: [{ s: DEFER_RESTART, at: p.at }],
     needs: [],
     conds: undefined,
     offer: undefined,
@@ -1031,6 +1055,7 @@ export function newApplication(p: {
     status,
     created: now,
     since: now,
+    moves: movesOf({ created: now, status, since: now }),
     asks,
     needs,
     files,
@@ -1321,7 +1346,7 @@ export function sampleApplications(): Application[] {
       uniRef: 'DKN-2580031',
       needs: [],
       files: [f('10th marksheet', 'fatima_10th_marksheet.pdf', 'you', ago(58), 'verified'), f('12th marksheet', 'fatima_12th_marksheet.pdf', 'you', ago(58), 'verified'), f('UG marksheet', 'fatima_btech_marksheets.pdf', 'you', ago(58), 'verified'), f('Statement of purpose', 'fatima_sop_deakin.pdf', 'you', ago(58)), f('CV', 'fatima_sheikh_cv.pdf', 'you', ago(58))],
-      end: { kind: 'Student withdrawn', reason: 'Fatima chose RMIT', stage: 2, at: ago(20) },
+      end: { kind: 'Student withdrawn', reason: 'Chose another university', stage: 2, at: ago(20) },
       history: [
         { at: ago(58), who: 'you', text: 'Application started for Fatima Sheikh', by: 'Divya Shetty' },
         { at: ago(55), who: 'gsp', text: 'Submitted to Deakin University. Reference DKN-2580031', by: 'Meera Pillai' },

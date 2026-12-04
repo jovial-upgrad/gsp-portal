@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DeferBanner, DeferSheet, DeferredFoot } from '../../gsp/applications/Defer';
-import { canDefer, deferApplication, deferBlock } from '../../data/applications';
+import { canDefer, deferApplication, deferBlock, movedTo } from '../../data/applications';
 import { HOME_RP } from '../rps';
 import { sampleRps } from '../../institution/data/records';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
@@ -285,7 +285,7 @@ export function AppDetail({
           ...(letter ? [line(`${letter.name} added to Documents: ${letter.file}`)] : []),
         ],
       };
-      return { ...arriveAt(y, k, now, gsp.name), status: k, since: now, end: undefined };
+      return { ...arriveAt(y, k, now, gsp.name), status: k, since: now, end: undefined, moves: movedTo(x, k, now) };
     });
     const mail = statusMail({ ...a, status: k }, s, k, now - 15 * 60_000);
     if (mail) setDesk((x) => (x.mails.some((m) => m.id === mail.id) ? x : { ...x, mails: [mail, ...x.mails] }));
@@ -346,7 +346,7 @@ export function AppDetail({
     const need: Need = { id, title: r.name, why: reason, source: `Sent back by GSP, ${shortDate(new Date(now))}`, request: { by: gsp.name, at: now }, ...(back ? { step: back } : {}) };
     update((x) => ({
       ...x,
-      ...(back && back !== x.status ? { status: back, since: now } : {}),
+      ...(back && back !== x.status ? { status: back, since: now, moves: movedTo(x, back, now) } : {}),
       unread: (x.unread ?? 0) + 1,
       needs: [...x.needs, need],
       chat: [...x.chat, { id: `m${now}`, at: now, from: 'gsp', name: gsp.name, text: `I’ve sent back the ${r.name.toLowerCase()}: ${/[.!?]$/.test(reason) ? reason : `${reason}.`} Could you upload it again?`, request: need.id, requestName: need.title }],
@@ -388,7 +388,7 @@ export function AppDetail({
   const close = (kind: EndKind, reason: string, stage = stageOf(a), from?: StatusKey) => {
     const now = Date.now();
     const failed = from ? [{ at: now, who: 'gsp' as const, text: `Changed the status from “${statusText(a)}” to “${STATUS[from].text}”`, by: gsp.name }] : [];
-    update((x) => ({ ...x, status: 'closed', since: now, needs: [], end: { kind, reason, stage, at: now, ...(from ? { from } : {}) }, history: [...x.history, ...failed, { at: now, who: 'gsp', text: `Closed, ${kind.toLowerCase()}${reason ? `: ${reason}` : ''}`, by: gsp.name }] }));
+    update((x) => ({ ...x, status: 'closed', since: now, moves: movedTo(x, 'closed', now), needs: [], end: { kind, reason, stage, at: now, ...(from ? { from } : {}) }, history: [...x.history, ...failed, { at: now, who: 'gsp', text: `Closed, ${kind.toLowerCase()}${reason ? `: ${reason}` : ''}`, by: gsp.name }] }));
     say(`${a.id} closed: ${kind.toLowerCase()}.`);
   };
 

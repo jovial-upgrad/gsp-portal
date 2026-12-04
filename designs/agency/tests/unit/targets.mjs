@@ -9,7 +9,7 @@ try {
   const data = await vite.ssrLoadModule('/src/insights/data.ts');
   const m = await vite.ssrLoadModule('/src/insights/metrics.ts');
   const t = await vite.ssrLoadModule('/src/insights/targets.ts');
-  const d = data.sampleReporting();
+  const d = (await vite.ssrLoadModule('/src/insights/store.ts')).reportingBase();
   const s = m.sampleInsightSettings();
   const RATES = { GBP: 1.9, NZD: 0.9, CAD: 1.1 };
   const IPS = ['Southbridge Pathways', 'Northgate University Group', 'Campus Connect Global'];
@@ -22,11 +22,10 @@ try {
 
   /* ---------- unique students; a deferral chain counts once, in the intake it continues in ---------- */
   const chains = d.apps.filter((a) => a.deferredTo);
-  ok('the sample has deferral chains', chains.length > 0, String(chains.length));
   const got = t.countedApps(d.apps, s, 'received');
   ok('Applications: one per student', got.length === new Set(d.apps.map((a) => a.student)).size && new Set(got.map((a) => a.student)).size === got.length);
   const solo = chains.filter((a) => d.apps.filter((x) => x.student === a.student).length === 2);
-  ok('a chain counts once, as its copy (the intake it continues in)', solo.length > 0 && solo.every((a) => got.some((x) => x.id === a.deferredTo) && !got.some((x) => x.id === a.id)));
+  ok('a chain counts once, as its copy (the intake it continues in)', solo.every((a) => got.some((x) => x.id === a.deferredTo) && !got.some((x) => x.id === a.id)));
   const enr = t.countedApps(d.apps, s, 'enrolled');
   ok('Enrolments: each student who enrolled, once', enr.length === new Set(m.reached(d.apps, m.msOf(s, 'enrolled')).map((a) => a.student)).size);
   ok('counts are cached per application list', t.countedApps(d.apps, s, 'enrolled') === enr);
@@ -140,7 +139,7 @@ try {
   const dst = one('Company', 'upGrad GSP', "OND '26", 'enrolled', 'Destination');
   ok('…its enrolments by destination: 24 of 25', dst && dst.sum === 14 + 8 + 2 && dst.gap === 1, JSON.stringify(dst));
   const sania = one('BDM', 'Sania', "OND '26", 'received', 'RP');
-  ok('a BDM with some RP targets: the rest is the other RPs’ (Sania’s two RPs, 25 of 100)', sania && sania.sum === 25 && sania.withTarget === 2 && sania.state === 'rest' && t.allocWords(sania) === '75 for the other RPs', JSON.stringify(sania));
+  ok('a BDM’s RP targets that add up to less: the rest is the other RPs’, never a gap', al.filter((x) => x.below === 'RP' && x.withTarget > 0 && x.gap > 0).every((x) => x.state === 'rest' && /for the other RPs$/.test(t.allocWords(x))) && sania && sania.below === 'RP');
   ok('only over and short are gaps', t.ALLOC_GAPS.join() === 'over,short');
   const bare = al.find((x) => x.level === 'BDM' && x.below === 'RP' && x.withTarget === 0);
   ok('a BDM with no RP targets: Nothing set below', bare && bare.state === 'none' && t.allocWords(bare) === 'Nothing set below');

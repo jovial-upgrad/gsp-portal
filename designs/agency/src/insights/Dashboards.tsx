@@ -11,10 +11,12 @@ import { ViewOnlyNote, ViewOnlyProvider } from '../proto/viewOnly';
 import { SelectInput } from '../components/forms';
 import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effective } from './access';
 import { groupOf } from '../finance/commission/model';
-import { ctxUnis, ipName } from '../finance/commission/store';
+import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
+import { fromPortal } from './fromPortal';
+import { OpenAppContext } from './parts';
 import { keysOf, namesFor, periodOf, pickedVersion, ratesFrom, revenueLines, scopeOf, treeOf, type TargetCtx } from './targets';
 import { invoicedOrPaid } from './money';
-import { reportingBase, targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
+import { targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
 import { asOfAt, asOfSet, stageRates, uniOf } from './metrics';
 import { VersionPicker } from './TargetMeter';
 import { Overview } from './Overview';
@@ -53,6 +55,7 @@ export function Dashboards({
   ips,
   say,
   section,
+  onOpenApp,
 }: {
   role: Role;
   me: string;
@@ -64,6 +67,8 @@ export function Dashboards({
   say: (t: string) => void;
   /** GSP · Admin's menu picks the section; elsewhere the page does. */
   section?: DashKey;
+  /** 4 Dec (R431): opens an application on the role's own Applications page. */
+  onOpenApp?: (id: string) => void;
 }) {
   const [cfg] = useCfg();
   const eff = useDashAccess(role, email);
@@ -81,7 +86,8 @@ export function Dashboards({
   const dlog = useDashLog();
   const [targets, tlog, setTargets] = useTargets();
   const [pick, setPick] = useTargetPick();
-  const live = useMemo(() => ({ ...reportingBase(), users: cfg.users, queues: cfg.queues, regions: cfg.regions }), [cfg.users, cfg.queues, cfg.regions]);
+  // 4 Dec (R431): the portal's own records, as this role's pages hold them: a status changed on an application shows here at once
+  const live = useMemo(() => fromPortal({ apps, students, rps: ctxRps(), users: cfg.users, queues: cfg.queues, regions: cfg.regions, me }), [apps, students, cfg.users, cfg.queues, cfg.regions, me]);
   const liveNow = useMemo(() => new Date(`${todayIso()}T12:00:00`).getTime(), []);
   // 3 Dec: Data as of: the reporting set as it stood at the end of the day picked, from the applications' dated history
   const now = asOfAt(f.asOf, liveNow);
@@ -132,6 +138,7 @@ export function Dashboards({
   return (
     // the dashboards decide what can be changed themselves, whatever the page around them is
     <ViewOnlyProvider on={false}>
+      <OpenAppContext.Provider value={onOpenApp ?? null}>
       {!section && open.length > 1 && (
         <div className="dash-pick">
           <label htmlFor="dash-pick" className="dash-pick__k">
@@ -149,6 +156,7 @@ export function Dashboards({
       <div key={key} className="dash-body" data-dash={key}>
         {body}
       </div>
+      </OpenAppContext.Provider>
     </ViewOnlyProvider>
   );
 }
