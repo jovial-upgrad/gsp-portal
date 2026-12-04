@@ -53,12 +53,25 @@ export const hasSubs = (cats: DocCategory[]) => cats.some((c) => c.subs.length >
 export type RecordDoc = { id: string; file: FileMeta; category: string; sub?: string; by: string; at: string; migrated?: boolean };
 
 /** What happened to a document, in a log line. */
-export type RecordDocAction = 'added' | 'replaced' | 'deleted';
-export const RECORD_DOC_ACTION_TEXT: Record<RecordDocAction, string> = { added: 'uploaded', replaced: 'replaced', deleted: 'deleted' };
+export type RecordDocAction = 'added' | 'replaced' | 'deleted' | 'moved';
+export const RECORD_DOC_ACTION_TEXT: Record<RecordDocAction, string> = { added: 'uploaded', replaced: 'replaced', deleted: 'deleted', moved: 'moved' };
 /** The document's kind as a log names it: "Due Diligence: Company Profile", or "Guidelines document". */
 export const docKind = (d: Pick<RecordDoc, 'category' | 'sub'>) => (d.sub ? `${d.category}: ${d.sub}` : `${d.category} document`);
 /** A log line for a document: its kind and what happened, never its file (R323's rule). `by` is added where the log carries no name of its own. */
 export const recordDocLogLine = (d: Pick<RecordDoc, 'category' | 'sub'>, action: RecordDocAction, by?: string) => `${docKind(d)} ${RECORD_DOC_ACTION_TEXT[action]}${by ? ` by ${by}` : ''}`;
+
+/** Where a document is filed: "Agreement / Draft Agreement", or the category alone. */
+export const docPlace = (d: Pick<RecordDoc, 'category' | 'sub'>) => (d.sub ? `${d.category} / ${d.sub}` : d.category);
+/**
+ * Edit details (Jovial, 4 Dec): a document filed under the wrong category moves without a new upload. The log names
+ * where it was and where it went, never the file (as the tab's other lines).
+ */
+export const recordDocMoveLine = (from: Pick<RecordDoc, 'category' | 'sub'>, to: Pick<RecordDoc, 'category' | 'sub'>, by?: string) => `Document moved from ${docPlace(from)} to ${docPlace(to)}${by ? ` by ${by}` : ''}`;
+/** The document filed somewhere else: its category, and its sub-category where the new category has them. */
+export const movedDoc = (d: RecordDoc, to: { category: string; sub?: string }): RecordDoc => {
+  const { sub: _old, ...rest } = d;
+  return { ...rest, category: to.category, ...(to.sub ? { sub: to.sub } : {}) };
+};
 
 /** Newest first. */
 export const newestFirst = <T extends Pick<RecordDoc, 'at'>>(l: T[]) => [...l].sort((a, b) => b.at.localeCompare(a.at));

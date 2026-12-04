@@ -2,7 +2,7 @@ import { useRecordThreads } from '../../components/Threads';
 import { sampleThreads } from '../../data/threads';
 import { useMemo, useState } from 'react';
 import { RecordDocs } from '../../components/RecordDocs';
-import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, newRecordDoc, recordDocLogLine } from '../../data/recordDocs';
+import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine } from '../../data/recordDocs';
 import { EditOnly, useHides, useShows } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
@@ -509,6 +509,10 @@ function MpPage({
             onReplace={(d, file) => {
               change('documents', recordDocLogLine(d, 'replaced'), (x) => ({ ...x, docs: x.docs.map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }));
               say(`${d.file.name} replaced.`);
+            }}
+            onMove={(d, to) => {
+              change('documents', recordDocMoveLine(d, to), (x) => ({ ...x, docs: x.docs.map((y) => (y.id === d.id ? movedDoc(y, to) : y)) }));
+              say(`${d.file.name} moved to ${docPlace(to)}.`);
             }}
             onDelete={(d) => {
               change('documents', recordDocLogLine(d, 'deleted'), (x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) }));

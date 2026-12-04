@@ -816,6 +816,7 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Jovial, 4 Dec (11:46): RP tab names stay Onboarding and Documents; **GSP · Admin edits record documents** (R440); **migrated documents name their old-platform uploader** (R441); no history of replaced record files and no Edit details. (4 Dec 2026, branch docs-threads)
 - [x] Jovial, 4 Dec (11:46): **the RP opens every onboarding document it submitted, rejected ones too, until its agreement is signed** (R442). (4 Dec 2026, branch docs-threads)
 - [x] Jovial, 4 Dec (11:46): **thread @mentions notify the person**; **every GSP role but View Only writes threads** (R443, R444). (4 Dec 2026, branch docs-threads)
+- [x] Jovial, 4 Dec (15:44): **Edit details** on record documents (R450); **threads on GSP · Institution's view of an RP** are RP Ops' threads, one list (R451); **Threads title in Figtree** (R452). (4 Dec 2026, branch rec-answers)
 
 ## GSP · Institution (3 Dec)
 

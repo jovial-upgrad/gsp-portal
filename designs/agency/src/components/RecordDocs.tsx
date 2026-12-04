@@ -10,7 +10,7 @@ import { dateText } from '../institution/data/records';
 import { FileDrop, Foot } from '../rpops/records/parts';
 import { fmtSize } from '../screens/signup/docs';
 import type { FileMeta } from '../rpops/records/data';
-import { docKind, hasSubs, isMigrated, newestFirst, OLD_PLATFORM, subsOf, type DocCategory, type RecordDoc } from '../data/recordDocs';
+import { docKind, docPlace, hasSubs, isMigrated, newestFirst, OLD_PLATFORM, subsOf, type DocCategory, type RecordDoc } from '../data/recordDocs';
 import './recorddocs.css';
 
 const ACCEPT = '.pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
@@ -22,7 +22,8 @@ const OK_FILE = (f: File) => /\.(pdf|docx?|jpe?g|png)$/i.test(f.name);
  * when the list has them, Added By, Added On), newest first, filtered by category, 20 a page. Each file opens in the
  * shared preview (zoom, rotate, Download) and downloads from its row; where the role may change them (`canEdit`, and
  * never in a view-only page), Upload, Replace and Delete (asked first). The categories come from `cats`
- * (src/data/recordDocs.ts); what changes goes back through `onAdd`, `onReplace` and `onDelete`, which log it.
+ * (src/data/recordDocs.ts); what changes goes back through `onAdd`, `onReplace`, `onMove` and `onDelete`, which log it.
+ * Jovial, 4 Dec: **Edit details** moves a document to another category (and sub-category) without a new upload.
  */
 export function RecordDocs({
   id,
@@ -33,6 +34,7 @@ export function RecordDocs({
   canEdit,
   onAdd,
   onReplace,
+  onMove,
   onDelete,
 }: {
   id: string;
@@ -43,10 +45,12 @@ export function RecordDocs({
   canEdit: boolean;
   onAdd: (v: { file: FileMeta; category: string; sub?: string }) => void;
   onReplace: (d: RecordDoc, file: FileMeta) => void;
+  /** Edit details: the document filed under another category (and sub-category). */
+  onMove: (d: RecordDoc, to: { category: string; sub?: string }) => void;
   onDelete: (d: RecordDoc) => void;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
-  const [pop, setPop] = useState<{ kind: 'upload' } | { kind: 'replace'; d: RecordDoc } | { kind: 'preview'; d: RecordDoc } | null>(null);
+  const [pop, setPop] = useState<{ kind: 'upload' } | { kind: 'replace'; d: RecordDoc } | { kind: 'details'; d: RecordDoc } | { kind: 'preview'; d: RecordDoc } | null>(null);
   const { ask, dialog } = useAsk();
   const subs = hasSubs(cats);
   const rows = useMemo(() => newestFirst(docs).filter((d) => passes(picked, d.category)), [docs, picked]);
@@ -123,6 +127,9 @@ export function RecordDocs({
                       </button>
                       {edit && (
                         <EditOnly>
+                          <button type="button" className="icon-btn" aria-label={`Edit details of ${d.file.name}`} title="Edit details" onClick={() => setPop({ kind: 'details', d })}>
+                            <Icon name="edit" size={18} />
+                          </button>
                           <button type="button" className="icon-btn" aria-label={`Replace ${d.file.name}`} title="Replace" onClick={() => setPop({ kind: 'replace', d })}>
                             <Icon name="refresh" size={18} />
                           </button>
@@ -157,6 +164,17 @@ export function RecordDocs({
         onSave={(v) => {
           if (pop?.kind === 'replace') onReplace(pop.d, v.file);
           else onAdd(v);
+          close();
+        }}
+      />
+      <DetailsSheet
+        open={pop?.kind === 'details'}
+        d={pop?.kind === 'details' ? pop.d : undefined}
+        cats={cats}
+        id={id}
+        onClose={close}
+        onSave={(to) => {
+          if (pop?.kind === 'details') onMove(pop.d, to);
           close();
         }}
       />
@@ -250,6 +268,79 @@ function UploadSheet({ open, replacing, cats, id, onClose, onSave }: { open: boo
             )}
           </>
         )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Edit details (Jovial, 4 Dec): the document's Category, and Sub Category where the category has them. */
+function DetailsSheet({ open, d, cats, id, onClose, onSave }: { open: boolean; d?: RecordDoc; cats: DocCategory[]; id: string; onClose: () => void; onSave: (to: { category: string; sub?: string }) => void }) {
+  const [category, setCategory] = useState('');
+  const [sub, setSub] = useState('');
+  const [tried, setTried] = useState(false);
+  const [seen, setSeen] = useState<string | undefined>(undefined);
+  const key = open ? d?.id : undefined;
+  if (key !== seen) {
+    setSeen(key);
+    if (key && d) (setCategory(d.category), setSub(d.sub ?? ''), setTried(false));
+  }
+  const subs = subsOf(cats, category);
+  const same = !!d && d.category === category && (d.sub ?? '') === (subs.length ? sub : '');
+  const err = { category: !category ? 'Pick the category.' : null, sub: subs.length && !sub ? 'Pick the sub-category.' : null, same: same ? 'It’s already filed there.' : null };
+  const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      center
+      className="iform"
+      title={d ? `Edit details of ${d.file.name}` : 'Edit details'}
+      sub={d ? `Filed under ${docPlace(d)}` : undefined}
+      footer={
+        <Foot onClose={onClose}>
+          <Button
+            onClick={() => {
+              setTried(true);
+              if (Object.values(err).some(Boolean)) return;
+              onSave({ category, ...(subs.length ? { sub } : {}) });
+            }}
+          >
+            Save
+          </Button>
+        </Foot>
+      }
+    >
+      <div className="ops-form">
+        <Field id={`${id}-ed-category`} label="Category" required error={show('category')}>
+          <SelectInput
+            id={`${id}-ed-category`}
+            value={category}
+            placeholder="Pick a category"
+            invalid={!!show('category')}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setSub('');
+            }}
+          >
+            {cats.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        {subs.length > 0 && (
+          <Field id={`${id}-ed-sub`} label="Sub Category" required error={show('sub')}>
+            <SelectInput id={`${id}-ed-sub`} value={sub} placeholder="Pick a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
+              {subs.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        )}
+        {show('same') && <p className="field__msg field__msg--error" role="alert">{err.same}</p>}
       </div>
     </Sheet>
   );

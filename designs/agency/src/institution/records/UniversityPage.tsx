@@ -3,7 +3,7 @@ import { sampleThreads } from '../../data/threads';
 import { useEffect, useRef, useState } from 'react';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { RecordDocs } from '../../components/RecordDocs';
-import { DOCS_NOTE, UNI_DOC_CATEGORIES, newRecordDoc, recordDocLogLine } from '../../data/recordDocs';
+import { DOCS_NOTE, UNI_DOC_CATEGORIES, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine } from '../../data/recordDocs';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -364,6 +364,10 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
             onReplace={(d, file) => {
               part('documents')((x) => ({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }), recordDocLogLine(d, 'replaced'));
               say(`${d.file.name} replaced.`);
+            }}
+            onMove={(d, to) => {
+              part('documents')((x) => ({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? movedDoc(y, to) : y)) }), recordDocMoveLine(d, to));
+              say(`${d.file.name} moved to ${docPlace(to)}.`);
             }}
             onDelete={(d) => {
               part('documents')((x) => ({ ...x, files: (x.files ?? []).filter((y) => y.id !== d.id) }), recordDocLogLine(d, 'deleted'));
