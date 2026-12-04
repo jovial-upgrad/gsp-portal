@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
-import { gspApplications, gspStudents } from '../../data/partnerApps';
+import { gspApplications, gspStudents, withAll } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TabMore } from '../../shell/TabMore';
 import { AppShell } from '../../shell/AppShell';
@@ -23,7 +23,7 @@ import { fullName, teamFor, type Student } from '../../data/students';
 import type { AddState } from '../../institution/students/form';
 import type { RecordTab } from '../../institution/students/StudentRecord';
 import { Applications, type AppsStart } from '../../institution/applications/Applications';
-import { sampleApplications, studentApps, type Application } from '../../data/applications';
+import { studentApps, type Application } from '../../data/applications';
 import { useLinkedData } from '../../proto/link';
 import { useInbox } from '../../screens/portal/Inbox';
 import type { NoteTarget } from '../../data/inbox';
@@ -112,8 +112,8 @@ export function Portal({
   const [section, setSection] = useState<Section>(sectionOf(start?.section));
   const country = join?.form.country || 'India';
   const [search, setSearch] = useState<CourseSearch>(() => start?.search ?? newSearch(country, join?.form.state || ''));
-  const [students, setStudents] = useState<Student[]>(() => start?.students ?? gspStudents(acc.name));
-  const [apps, setApps] = useState<Application[]>(() => start?.apps ?? (start?.students ? (start.students.length ? sampleApplications() : []) : gspApplications()));
+  const [students, setStudents] = useState<Student[]>(() => withAll(gspStudents(acc.name), start?.students));
+  const [apps, setApps] = useState<Application[]>(() => withAll(gspApplications(), start?.apps));
   usePublishApps(apps, students);
   const [desks, setDesks] = useState<Record<string, Desk>>({});
   const studentsView = useMemo(() => students.map((s) => ({ ...s, apps: studentApps(apps, s.id) })), [students, apps]);
@@ -171,8 +171,8 @@ export function Portal({
     setMoved(false);
     setSection(sectionOf(start.section));
     if (start.search) setSearch(start.search);
-    if (start.students) setStudents(start.students);
-    if (start.apps || start.students) setApps(start.apps ?? (start.students?.length ? sampleApplications() : []));
+    if (start.students) setStudents(withAll(gspStudents(acc.name), start.students));
+    if (start.apps || start.students) setApps(withAll(gspApplications(), start.apps));
     setDesks({});
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const jumpTo = (p: Omit<PortalStart, 'key'>) => {
