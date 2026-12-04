@@ -342,7 +342,7 @@ export function FindCourses({
                   <strong className="num">
                     {r.hidden} {r.hidden === 1 ? 'course' : 'courses'} hidden:
                   </strong>{' '}
-                  {list(r.hiddenBy)} {r.hiddenBy.length === 1 ? 'doesn’t' : 'don’t'} take students from {[s.need.state, s.need.country].filter(Boolean).join(', ')} through GSP.
+                  {r.hiddenWhy.join(' ')}
                 </span>
               </p>
             )}

@@ -29,6 +29,8 @@ export const missingOf = (c: CourseRec) =>
     [!!c.url.trim(), 'course page'],
     [c.intakes.length > 0 && c.intakes.every((i) => i.deadline), 'an intake with its application deadline'],
     [c.fullFee > 0, 'full course fee'],
+    // Jovial, 4 Dec (R461): the first-year fee is required: commission estimates and Course search use it
+    [c.firstYearFee > 0, 'first-year fee'],
     [!!c.entry.edu && !!c.entry.scale && c.entry.min > 0, 'minimum education'],
     [c.englishRules.length > 0, 'an English rule'],
   ]

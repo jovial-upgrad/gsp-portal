@@ -21,7 +21,6 @@ import { sampleMps, type MasterPartner } from '../../rpops/records/masters';
 import type { OpsFocus, OpsTarget } from '../../rpops/records/parts';
 import '../../rpops/records/rpops.css';
 import { AccessProvider, type Feature } from '../../proto/viewOnly';
-import { takeOpenCourse } from '../../proto/openInstitution';
 import { MyWork } from '../work/MyWork';
 import { FindCourses } from '../courses/FindCourses';
 import { newSearch, runSearch, setCatalogue, type CourseSearch } from '../courses/search';
@@ -227,11 +226,6 @@ export function Portal({
     setFocus({ ...t, key: Date.now() });
     scrollTop();
   };
-  // 3 Dec (from Nesil's 20 Nov): another role's "View in Institution" opens that course's record here
-  useEffect(() => {
-    const id = takeOpenCourse();
-    if (id && db.courses.some((c) => c.id === id)) openRecord({ section: 'catalogue', id });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const initials = GSP_USER.name.split(' ').map((p) => p[0]).slice(0, 2).join('');
   const org = `${GSP_USER.org} · ${GSP_USER.role}`;
 

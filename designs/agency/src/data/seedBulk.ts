@@ -180,6 +180,9 @@ function build(): Made {
         passport: `P${String(n * 7).padStart(7, '0')}`,
         rp: rp.name,
         added: created0 - 3 * DAY,
+        // 4 Dec (R462): a seeded student lives where their partner sits (so a university's city blocks apply to them)
+        state: rp.state,
+        city: rp.city,
       }),
     );
     const officers = officersOf(rp);

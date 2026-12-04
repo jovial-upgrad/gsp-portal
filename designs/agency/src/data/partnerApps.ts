@@ -36,12 +36,14 @@ type Extra = {
   status: StatusKey;
   uniRef?: string;
   end?: { kind: EndKind; reason: string };
+  /** Where the student lives, when the record has it: [state, city] (4 Dec, R462). */
+  home?: [string, string];
 };
 
 /** The applications in flight or ended, by partner: one at each place, from submitted to visa granted, and one that didn't go ahead. */
 const EXTRA: Extra[] = [
   // Capital Career Abroad, Delhi
-  { id: 'GSP-24070', rp: 'Capital Career Abroad', student: ['S-25101', 'Harshita', 'Bose', 'V5520731'], nationality: 'India', course: 'deakin-5', intake: 'Feb 2027', made: '2026-11-10', since: '2026-11-18', status: 'lodged', uniRef: 'DKN-2612203' },
+  { id: 'GSP-24070', rp: 'Capital Career Abroad', student: ['S-25101', 'Harshita', 'Bose', 'V5520731'], nationality: 'India', home: ['Gujarat', 'Ahmedabad'], course: 'deakin-5', intake: 'Feb 2027', made: '2026-11-10', since: '2026-11-18', status: 'lodged', uniRef: 'DKN-2612203' },
   { id: 'GSP-24041', rp: 'Capital Career Abroad', student: ['S-25102', 'Manav', 'Arora', 'V5520864'], nationality: 'India', course: 'greenwich-3', intake: 'Jan 2027', made: '2026-08-24', since: '2026-11-20', status: 'acceptrec', uniRef: 'GRE-001402215' },
   { id: 'GSP-24012', rp: 'Capital Career Abroad', student: ['S-25103', 'Ishita', 'Kapoor', 'V5521097'], nationality: 'India', course: 'rmit-2', intake: 'Feb 2027', made: '2026-07-30', since: '2026-11-25', status: 'startdate', uniRef: 'RMT-2658841' },
   { id: 'GSP-23980', rp: 'Capital Career Abroad', student: ['S-25104', 'Yash', 'Thakur', 'V5521230'], nationality: 'India', course: 'coventry-1', intake: 'Jan 2027', made: '2026-09-15', since: '2026-10-22', status: 'closed', uniRef: 'COV-1205518', end: { kind: 'University rejected', reason: 'Academic requirements not met' } },
@@ -78,7 +80,7 @@ export function partnerStudents(me: string): Student[] {
   const extra = EXTRA.map((x) => {
     const [id, first, last, passport] = x.student;
     const n = Number(x.id.replace(/\D/g, ''));
-    return partnerStudent(me, { id, first, last, nationality: x.nationality, dial: DIAL[x.nationality] ?? '+91', email: emailOf(first, last, n), phone: phoneOf(n), passport, rp: x.rp, added: at(x.made) - 3 * DAY });
+    return partnerStudent(me, { id, first, last, nationality: x.nationality, dial: DIAL[x.nationality] ?? '+91', email: emailOf(first, last, n), phone: phoneOf(n), passport, rp: x.rp, added: at(x.made) - 3 * DAY, ...(x.home ? { state: x.home[0], city: x.home[1] } : {}) });
   });
   return [...fromEnrolments, ...extra];
 }

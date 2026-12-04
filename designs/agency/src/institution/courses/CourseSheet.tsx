@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { useHides } from '../../proto/viewOnly';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Sheet } from '../../components/Sheet';
-import { openInInstitution } from '../../proto/openInstitution';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { FLAG, FLAG_COLOURS, blockedFor, coursePage, feeNote, firstYearOf, pricedFor, totalTuition, earnOf, intakeState, money, scholarshipFits, scholarshipLive, scholarshipsOf, type Course, type Scholarship, type University } from '../../data/courses';
@@ -155,19 +154,14 @@ export function CourseSheet({
             <span>
               {c.uni.name} · {campusLabel(c.campus)}
             </span>
+            {/* Jovial, 4 Dec (R460): one button in every role, "View in Institution": the course's page on the university's own website */}
             {coursePage(c) && (
               <a className="cs-web" href={coursePage(c)} target="_blank" rel="noreferrer" title={coursePage(c)}>
-                Course page
+                View in Institution
                 <Icon name="external" size={14} />
                 <span className="vh"> on {c.uni.website ?? 'the university’s website'} (opens in a new tab)</span>
               </a>
             )}
-            {/* 3 Dec (from Nesil's 20 Nov): the course's record in GSP · Institution, in a window of its own */}
-            <button type="button" className="cs-web" onClick={() => openInInstitution(c.id)}>
-              View in Institution
-              <Icon name="external" size={14} />
-              <span className="vh"> (opens GSP · Institution in a new window)</span>
-            </button>
           </span>
         )
       }

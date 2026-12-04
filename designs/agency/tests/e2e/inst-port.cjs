@@ -124,7 +124,7 @@ const role = (r) => () => { try { if (!sessionStorage.getItem('init')) { localSt
   await nav(p, 'Course search');
   await p.fill('#fc-q', 'mba australia'); await p.press('#fc-q', 'Enter'); await wait(1200);
   await p.locator('.course__open').first().click(); await wait(700);
-  ok((await p.locator('.sheet__sub .cs-web', { hasText: 'View in Institution' }).count()) === 1, 'course dialog (GSP): View in Institution');
+  ok((await p.locator('.sheet__sub .cs-web').count()) === 1 && (await p.locator('.sheet__sub .cs-web', { hasText: 'View in Institution' }).count()) === 1 && /^https?:\/\//.test(await p.getAttribute('.sheet__sub .cs-web', 'href')) && (await p.getAttribute('.sheet__sub .cs-web', 'target')) === '_blank', 'course dialog (GSP): one button, View in Institution, the university’s course page in a new tab (R460)');
   await shot(p, 'course-dialog-gsp-1440');
   ok(errs.length === 0, 'GSP · Institution: no page errors', errs.join(' | '));
   await ctx.close();

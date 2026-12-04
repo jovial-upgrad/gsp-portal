@@ -470,10 +470,13 @@ const doc = (name: string, file: string, status: DocStatus = 'verified'): Doc =>
  */
 export const partnerStudent = (
   me: string,
-  p: { id: string; first: string; last: string; nationality: string; dial: string; email: string; phone: string; passport: string; rp: string; added: number },
+  p: { id: string; first: string; last: string; nationality: string; dial: string; email: string; phone: string; passport: string; rp: string; added: number; state?: string; city?: string },
 ): Student => ({
   ...blank(me),
   ...p,
+  // where they live (4 Dec, R462: a university's city blocks read it): the given state and city, else none yet
+  state: p.state ?? '',
+  city: p.city ?? '',
   country: p.nationality,
   eduCountry: p.nationality,
   highest: 'ug' as const,
