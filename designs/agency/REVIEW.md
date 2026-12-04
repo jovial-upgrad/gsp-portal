@@ -812,6 +812,7 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Jovial, 4 Dec: **Branches and Team as tabs** on the RP record (R420). (4 Dec 2026, branch rp-tabs)
 - [x] Jovial, 4 Dec: **no separate Notices page for RP Ops**: it sets notices up in Commission setup › Notices and picks the RPs who get each (R421; changes R103: RP Ops can now create notices too). (4 Dec 2026, branch rp-tabs)
 - [x] Jovial, 4 Dec: **Key details' tabs broke in a narrow card**: they now share the width and wrap (R422). (4 Dec 2026, branch rp-tabs)
+- [x] Jovial, 4 Dec: **both Finance and RP Ops create notices; saving the RPs issues it right away** (no Issue step; R423). (4 Dec 2026, branch dash-data)
 
 ## GSP · Institution (3 Dec)
 

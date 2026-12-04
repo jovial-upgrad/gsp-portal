@@ -19,7 +19,7 @@ import { noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithout
 import { ctxOf, mpName } from './store';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
-import { issueNotice, acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
+import { acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
 import { benefitText, bonusText, dayText, pct, ratesText, shareText, bandsText, type AgreementTerms, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import { Facts } from '../../institution/records/parts';
 import type { Application } from '../../data/applications';
@@ -360,21 +360,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                           items={[
                             { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setNtForm({ id: n.id }) },
                             { id: 'rps', label: 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
-                            // Jovial, 18 Nov: RP Ops issues notices; Finance can issue one too
-                            ...(!n.issued
-                              ? [
-                                  {
-                                    id: 'issue',
-                                    label: 'Issue',
-                                    icon: 'send' as const,
-                                    onPick: () =>
-                                      ask(`Issue ${n.name}?`, 'Issue', <p>The RPs it's for see it on their portal and are told.</p>, () => {
-                                        issueNotice(n.id, me);
-                                        say(`${n.name} issued.`);
-                                      }),
-                                  },
-                                ]
-                              : []),
+                            // R423 (Jovial, 4 Dec): no Issue: saving the RPs issues the notice
                             ...(st !== 'Ended'
                               ? [
                                   {
@@ -811,10 +797,11 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
                 const fresh = adding.filter((r) => !notice.rps.includes(r));
                 addNoticeRps(notice.id, fresh, me);
                 setAdding([]);
-                say(`${fresh.length} ${fresh.length === 1 ? 'RP' : 'RPs'} added to ${notice.name}.`);
+                // R423: the first RPs issue it
+                say(`${fresh.length} ${fresh.length === 1 ? 'RP' : 'RPs'} added to ${notice.name}${notice.issued ? '' : ': it’s issued to them now'}.`);
               }}
             >
-              Add RPs
+              {notice?.issued ? 'Add RPs' : 'Add RPs and issue'}
             </Button>
           </div>
         </div>

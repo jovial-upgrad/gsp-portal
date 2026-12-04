@@ -161,7 +161,8 @@ const seededNotices = (): Notice[] => [
     share: null,
     bands: [],
     retro: false,
-    rps: ['rp-horizon'],
+    // Lav created it; RP Ops hasn't picked its RPs yet, so it isn't issued (R423)
+    rps: [],
     removed: [],
     issued: null,
     created: by(LAV, '2026-11-10'),

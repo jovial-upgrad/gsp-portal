@@ -72,7 +72,8 @@ try {
   const missing = rp.filter((t) => t.notice && !forRp(state.notices.find((n) => n.id === t.notice), t.rp));
   ok('no RP outside a notice gets its bonus', missing.length === 0);
   // Jovial, 13 Nov: a notice lists its RPs (no sales regions)
-  ok('every notice lists its RPs', state.notices.every((n) => n.rps.length > 0 && !(n.regions ?? []).length));
+  // R423 (4 Dec): a notice is issued exactly when it names someone to get it; one with nobody waits for its RPs
+  ok('every issued notice lists its RPs; one with none isn’t issued', state.notices.every((n) => !(n.regions ?? []).length && (n.rps.length > 0) === !!n.issued) && state.notices.some((n) => !n.rps.length && !n.issued));
   ok('the South Asia notice reaches its listed RPs', noticed.some((t) => t.notice === 'nt-south-asia-bonus'));
 
   // amounts stay in the university's currency (an RP's own bonuses, from a notice or its agreement, in theirs)

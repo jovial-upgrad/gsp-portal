@@ -1,5 +1,5 @@
-// R103 (Jovial, 11 Nov, Q107): Finance (Lav) creates a notice; RP Ops (Garima, BAP) issues it from its Notices page.
-// The seeded New Zealand bonus 2027 waits to be issued; RP Ops issues it.
+// R103 / R421 / R423 (Jovial, 4 Dec): Finance or RP Ops creates a notice; picking its RPs issues it at once.
+// The seeded New Zealand bonus 2027 has no RPs yet; RP Ops picks one in Commission setup › Notices and it's issued.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,7 +21,7 @@ async function as(b, role) {
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
-    ok((await row.innerText()).includes('Waiting for RP Ops to issue'), 'Finance › Setup › Notices: the new notice waits for RP Ops');
+    ok((await row.innerText()).includes('No RPs picked yet'), 'Finance › Setup › Notices: a notice with no RPs isn’t issued yet');
     ok(!errs.length, `Finance: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -97,16 +97,17 @@ async function as(b, role) {
     await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(800);
     ok(await p.getByRole('button', { name: /Add notice/i }).count() > 0, 'RP Ops › Commission setup › Notices: RP Ops can add a notice');
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
-    ok(await row.count() === 1 && (await row.innerText()).includes('Waiting for RP Ops to issue'), 'RP Ops › Commission setup › Notices: the notice, waiting');
+    ok(await row.count() === 1 && (await row.innerText()).includes('No RPs picked yet'), 'RP Ops › Commission setup › Notices: the notice has no RPs yet');
     await row.getByRole('button', { name: /^More for/ }).click(); await wait(300);
+    ok(!(await p.getByRole('menuitem', { name: 'Issue' }).count()), 'R423: no Issue step');
     await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);
-    ok(await p.locator('#cnt-add').count() === 1, 'RP Ops picks the RPs who get it');
-    await p.keyboard.press('Escape'); await wait(400);
-    await row.getByRole('button', { name: /^More for/ }).click(); await wait(300);
-    await p.getByRole('menuitem', { name: 'Issue' }).click(); await wait(400);
-    await p.getByRole('button', { name: 'Issue', exact: true }).last().click(); await wait(700);
+    await p.locator('#cnt-add').click(); await wait(300);
+    await p.locator('.imp__opt', { hasText: 'Horizon Overseas' }).first().click(); await wait(200);
+    await p.locator('.imp__acts').getByRole('button', { name: 'Done' }).click(); await wait(300);
+    await p.getByRole('dialog').getByRole('button', { name: 'Add RPs and issue' }).click(); await wait(700);
+    await p.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click(); await wait(400);
     const after = await row.innerText();
-    ok(/Upcoming|Active/.test(after) && after.includes('Issued by'), 'RP Ops › Commission setup › Notices: issued, with who and when');
+    ok(/Upcoming|Active/.test(after) && after.includes('Issued by'), 'R423: picking the RPs issued it, with who and when: ' + after.replace(/\s+/g, ' ').slice(0, 160));
     ok(!errs.length, `RP Ops: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }

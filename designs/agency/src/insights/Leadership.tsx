@@ -189,8 +189,10 @@ function activeRps(d: Reporting, apps: RepApp[], s: InsightSettings, fy: number)
 function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; versions: TargetVersion[]; res: Result; n: N; aud: Aud }) {
   const projections = versions.filter((v) => v.projection);
   const regions = [...new Set(d.apps.map((a) => a.region))].sort();
-  const [region, setRegion] = useState(regions.includes('Bangladesh') ? 'Bangladesh' : regions[0]);
   const [proj, setProj] = useState(projections[0]?.id ?? '');
+  // 4 Dec (no names in code): opens on the sales region the first projection is for, else the first region
+  const projRegion = projections[0]?.rows.find((r) => r.level === 'Sales region' && regions.includes(r.name))?.name;
+  const [region, setRegion] = useState(projRegion ?? regions[0]);
   const l = apps.filter((a) => a.region === region);
   const fy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
   const P = periodsOf(fy, s);

@@ -301,7 +301,7 @@ export function agreementOn(state: CommState, rp: string, day: string): Agreemen
 }
 /** Which band a count falls in. */
 export const bandFor = (bands: Band[], n: number) => bands.find((b) => n >= b.from && (b.to === null || n <= b.to)) ?? bands[bands.length - 1];
-export const noticeStatus = (n: Pick<Notice, 'starts' | 'ends' | 'issued'>, today: string) => (!n.issued ? 'Waiting for RP Ops to issue' : today < n.starts ? 'Upcoming' : today > n.ends ? 'Ended' : 'Active');
+export const noticeStatus = (n: Pick<Notice, 'starts' | 'ends' | 'issued'>, today: string) => (!n.issued ? 'No RPs picked yet' : today < n.starts ? 'Upcoming' : today > n.ends ? 'Ended' : 'Active');
 /** Is the RP in one of the notice's sales regions (a region, or a group of them from Settings)? */
 export const noticeRegionHas = (n: Pick<Notice, 'regions'>, rp: Pick<CtxRp, 'region'>, groups: Record<string, string[]> = {}) => (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region));
 /**
