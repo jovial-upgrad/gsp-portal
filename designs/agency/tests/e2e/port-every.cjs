@@ -137,7 +137,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const panel = p.locator('.thr').first();
     ok('…the seeded notes, newest first, with a reply', (await panel.locator('.thr__item').count()) === 2 && (await panel.locator('.thr__reply').count()) === 1);
     ok('…a mention picked out', (await panel.locator('.thr__at').count()) >= 1);
-    ok('…the title in Pacifico', /Pacifico/.test(await p.locator('#thr-title').evaluate((e) => getComputedStyle(e).fontFamily)));
+    ok('…the title in Figtree, the portal’s font (R452)', /Figtree/.test(await p.locator('#thr-title').evaluate((e) => getComputedStyle(e).fontFamily)) && !/Pacifico/.test(await p.locator('#thr-title').evaluate((e) => getComputedStyle(e).fontFamily)));
     await panel.getByRole('button', { name: 'Add thread' }).click(); await wait(p, 500);
     ok('Add thread opens a bottom sheet in the panel', (await p.locator('.thr__sheet').count()) === 1);
     await p.locator('.thr__sheet').getByRole('button', { name: 'Add thread' }).click(); await wait(p, 200);

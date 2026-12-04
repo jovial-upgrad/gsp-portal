@@ -64,10 +64,7 @@
 .thr__hint { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .thr__err { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--t-caption); color: var(--bad); }
 
-/* 23 Nov (Nesil): only the panel's title, Threads, in Pacifico (a script face, one weight); everything else in the
-   portal's font */
-.thr #thr-title { font-family: 'Pacifico', var(--font-sans); font-weight: 400; letter-spacing: 0.01em; }
-.thr #thr-title .thr__n { font-family: var(--font-sans); }
+/* Jovial, 4 Dec: the panel's title is in the portal's font (Figtree), like every other title; no second face */
 
 /* its header's tools: the topic filter and the pop-out (or back-to-the-tab) icon */
 .achat__head > .thr__headacts { flex: none; display: flex; align-items: center; gap: var(--sp-6); }

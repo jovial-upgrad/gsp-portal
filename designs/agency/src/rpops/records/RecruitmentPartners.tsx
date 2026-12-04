@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { RecordDocs } from '../../components/RecordDocs';
-import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docKind, newRecordDoc, recordDocLogLine, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
+import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docKind, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { RpCommissionTab } from '../../finance/commission/tabs';
 import { Sheet } from '../../components/Sheet';
@@ -19,7 +19,7 @@ import { CITIES } from '../../data/students';
 import { CopyButton } from '../../institution/students/parts';
 import { RP_STATUSES, dateText, rpStatusLabel, todayIso, type RpStatus } from '../../institution/data/records';
 import { useRecordThreads } from '../../components/Threads';
-import { sampleThreads } from '../../data/threads';
+import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
 import { BDMS, agreementSigned, commissionUser, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
@@ -285,7 +285,9 @@ function RpPage({
   const { active, next, moving } = agreementsOf(r);
   const master = mps.find((m) => m.id === r.mp);
   const ready = allVerified(r);
-  const logs = [...r.activity.map((e) => ({ when: dateText(e.at), what: e.what, t: Date.parse(e.at) })), ...r.log.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at }))].sort((a, b) => b.t - a.t);
+  // the RP's threads and the lines they leave, from the one store every GSP role shares (4 Dec)
+  const [rpThreadList, threadLines] = useRpThreads(r.id);
+  const logs = [...r.activity.map((e) => ({ when: dateText(e.at), what: e.what, t: Date.parse(e.at) })), ...r.log.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at })), ...threadLines.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at }))].sort((a, b) => b.t - a.t);
 
   // documents: verify, or send back with a note; the partner's status follows. Demo 1: a verified document can still
   // be sent back (undo verify) until the agreement is signed; the log names the document's type, never its file.
@@ -348,14 +350,15 @@ function RpPage({
   // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, the team's notes, a tab before Logs that pops out beside the record
   const th = useRecordThreads<Tab>({
     kind: 'rp',
-    threads: r.threads ?? sampleThreads(r.id),
+    // Jovial, 4 Dec: one store of an RP's threads, shared with GSP · Institution's own RP page (data/rpThreads.ts)
+    threads: rpThreadList,
     me,
     what: r.name,
     tab,
     setTab,
     home: 'overview',
     save: (next, line, added) => {
-      update((x) => log({ ...x, threads: next }, line));
+      saveRpThreads(r.id, next, line);
       say(added ? 'Thread added. Everyone at GSP sees it here.' : 'Reply added.');
     },
   });
@@ -665,6 +668,10 @@ function RpPage({
             onReplace={(d, file) => {
               update((x) => fileLog({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }, d, 'replaced'));
               say(`${d.file.name} replaced.`);
+            }}
+            onMove={(d, to) => {
+              update((x) => ({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? movedDoc(y, to) : y)), log: [...x.log, { at: now(), what: recordDocMoveLine(d, to, me), doc: docKind(movedDoc(d, to)), action: 'moved' as const }] }));
+              say(`${d.file.name} moved to ${docPlace(to)}.`);
             }}
             onDelete={(d) => {
               update((x) => fileLog({ ...x, files: (x.files ?? []).filter((y) => y.id !== d.id) }, d, 'deleted'));
