@@ -813,6 +813,9 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Jovial, 4 Dec: **no separate Notices page for RP Ops**: it sets notices up in Commission setup › Notices and picks the RPs who get each (R421; changes R103: RP Ops can now create notices too). (4 Dec 2026, branch rp-tabs)
 - [x] Jovial, 4 Dec: **Key details' tabs broke in a narrow card**: they now share the width and wrap (R422). (4 Dec 2026, branch rp-tabs)
 - [x] Jovial, 4 Dec: **both Finance and RP Ops create notices; saving the RPs issues it right away** (no Issue step; R423). (4 Dec 2026, branch dash-data)
+- [x] Jovial, 4 Dec (11:46): RP tab names stay Onboarding and Documents; **GSP · Admin edits record documents** (R440); **migrated documents name their old-platform uploader** (R441); no history of replaced record files and no Edit details. (4 Dec 2026, branch docs-threads)
+- [x] Jovial, 4 Dec (11:46): **the RP opens every onboarding document it submitted, rejected ones too, until its agreement is signed** (R442). (4 Dec 2026, branch docs-threads)
+- [x] Jovial, 4 Dec (11:46): **thread @mentions notify the person**; **every GSP role but View Only writes threads** (R443, R444). (4 Dec 2026, branch docs-threads)
 
 ## GSP · Institution (3 Dec)
 

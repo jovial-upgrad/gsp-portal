@@ -342,3 +342,7 @@
   .signup--short .signup__form { gap: var(--sp-10); }
   .signup--short .signup__next { display: none; }
 }
+
+/* Jovial, 4 Dec: the file GSP rejected, to open beside its reason (until the agreement is signed) */
+.dslot__was { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin: 0; font-size: var(--t-caption); }
+.dslot__was .btn--link { display: inline-flex; align-items: center; gap: var(--sp-4); min-width: 0; overflow-wrap: anywhere; text-align: left; }

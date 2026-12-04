@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
 import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TabMore } from '../../shell/TabMore';
@@ -130,8 +131,12 @@ export function Portal({
 
   // the bell and the megaphone, as in every role
   const ownAnns = useMemo(() => ({ list: db.anns, names: Object.fromEntries(db.unis.map((u) => [u.id, u.name])) }), [db.anns, db.unis]);
+  // Jovial, 4 Dec: @mentions in record threads, on this person's bell
+  const threadMentions = useThreadMentions();
+  const myMentions = useMemo(() => mentionNotes(threadMentions, GSP_USER.name), [threadMentions]);
   const inbox = useInbox({
     role: 'gsp',
+    extra: myMentions,
     access: 'all',
     agency: acc.agency,
     country,

@@ -5,7 +5,7 @@
 .recdocs__name { display: inline-flex; align-items: flex-start; gap: var(--sp-6, 6px); text-align: left; font-weight: var(--fw-medium); word-break: break-word; }
 .recdocs__name svg { flex: none; margin-top: 2px; }
 .recdocs__on { white-space: nowrap; }
-.recdocs__mig { color: var(--text-3); font-style: italic; }
+.recdocs__mig { display: inline-block; margin-left: var(--sp-6); padding: 0 var(--sp-6); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-3); font-size: var(--t-caption); line-height: 18px; white-space: nowrap; }
 .recdocs__acts { display: inline-flex; align-items: center; gap: var(--sp-4, 4px); white-space: nowrap; }
 .recdocs__del { color: var(--bad); }
 .recdocs__keep { margin: 0; color: var(--text-2); }

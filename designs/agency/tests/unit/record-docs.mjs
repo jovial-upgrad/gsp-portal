@@ -56,7 +56,11 @@ try {
   const hits = files.flatMap((f) => { const src = readFileSync(join(root, f), 'utf8'); return names.filter((n) => src.includes(`'${n}'`) || src.includes(`"${n}"`) || src.includes(`>${n}<`)).map((n) => `${f}: ${n}`); });
   ok('no component writes a category or sub-category by hand', hits.length === 0, hits.join('; '));
   const comp = readFileSync(join(root, 'src/components/RecordDocs.tsx'), 'utf8');
-  ok('…nor “Migrated” (it comes from MIGRATED_BY)', !/['"]Migrated['"]/.test(comp));
+  ok('…nor “Old platform” (it comes from OLD_PLATFORM)', !/['"]Old platform['"]/.test(comp));
+  // Jovial, 4 Dec: a migrated document names who uploaded it on the old platform
+  const mig = [...rps.flatMap((r) => r.files ?? []), ...mps.flatMap((m) => m.docs)].filter(D.isMigrated);
+  ok('migrated documents name their old-platform uploader, never “Migrated”', mig.length > 0 && mig.every((x) => D.OLD_PLATFORM_UPLOADERS.includes(x.by)) && ![...rps.flatMap((r) => r.files ?? [])].some((x) => x.by === 'Migrated'));
+  ok('…and documents filed since aren’t marked migrated', rps.flatMap((r) => r.files ?? []).filter((x) => !D.isMigrated(x)).every((x) => !D.OLD_PLATFORM_UPLOADERS.includes(x.by)));
 } catch (e) {
   fail++;
   console.log('FAIL', e);

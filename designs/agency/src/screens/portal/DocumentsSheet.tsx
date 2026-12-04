@@ -44,6 +44,8 @@ export function DocumentsSheet({
 }) {
   const f = join.form;
   const phase = phaseOf(join);
+  // Jovial, 4 Dec: until the agreement is signed the RP sees every file it submitted, rejected ones too, opened up
+  const unsigned = join.agreement?.status !== 'accepted';
   const rows = sentDocs(join);
   // replacing: the documents GSP couldn't verify come first (and stay first once they have a new file), then the verified ones
   const rank = (slot: DocSlot) => (slot.reason ? 0 : slot.status === 'accepted' ? 1 : 2);
@@ -163,6 +165,8 @@ export function DocumentsSheet({
                 locked={sending}
                 onFile={(file) => onFile(need, file)}
                 onClear={() => clear(need)}
+                onOpen={(v) => openDoc({ name: v.label, file: v.file })}
+                historyOpen={unsigned}
               />
             ))}
           </ul>
@@ -186,11 +190,18 @@ export function DocumentsSheet({
                       <p className="sdoc__meta">
                         {extOf(file.name)} · {fmtSize(file.size)}
                       </p>
+                      {unsigned && (
+                        <p className="pdocs__acts">
+                          <button type="button" className="btn btn--link" onClick={() => openDoc({ name: need.name, file: file.name })}>
+                            <Icon name="eye" size={16} /> Preview<span className="vh"> {need.name}</span>
+                          </button>
+                        </p>
+                      )}
                     </>
                   ) : (
                     <p className="sdoc__meta">{need.optional ? `Optional. ${need.hint}.` : need.hint}</p>
                   )}
-                  <DocHistory id={`sh-${slug(need.name)}`} versions={slot.history} onOpen={(v) => openDoc({ name: need.name, file: v.file })} />
+                  <DocHistory id={`sh-${slug(need.name)}`} versions={slot.history} defaultOpen={unsigned} onOpen={(v) => openDoc({ name: need.name, file: v.file })} />
                 </div>
               </li>
             );

@@ -58,7 +58,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('Documents: File Name, Category, Sub Category, Added By, Added On', (await heads(p)).join('|') === 'File Name|Category|Sub Category|Added By|Added On', (await heads(p)).join('|'));
     ok('…the line under the title says what it holds', (await p.locator('.irsec:has(#orp-files) .irsec__note').innerText()).includes('from the old platform'));
     const all = await p.locator('main').innerText();
-    ok('…migrated documents read Added By “Migrated”, on their original date', (await p.locator('.recdocs__mig').count()) > 0 && /20(22|23|24)/.test(all));
+    ok('…migrated documents name who uploaded them on the old platform, marked “Old platform”, on their original date', (await p.locator('.recdocs__mig').count()) > 0 && (await p.locator('.recdocs__mig').first().innerText()).trim() === 'Old platform' && /20(22|23|24)/.test(all));
     ok('…none of the onboarding files are copied in', !(await p.locator('.recdocs').innerText()).includes('Business_registration_certificate.pdf'));
     ok('…20 a page, with the pager', (await rows(p).count()) === 20 && (await p.locator('.ipager__n').innerText()).includes('of 23'), await p.locator('.ipager__n').innerText().catch(() => ''));
     const dates = await p.locator('.recdocs__on').allInnerTexts();
@@ -172,10 +172,8 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ['gsp-finance', 'Universities', 'Flinders'],
     ['gsp-view', 'Universities', 'Flinders'],
     ['gsp-globalops', 'Universities', 'Flinders'],
-    ['gsp-admin', 'Universities', 'Flinders'],
     ['gsp-finance', 'Recruitment partners', 'Horizon'],
     ['gsp-recruitment', 'Recruitment partners', 'Horizon'],
-    ['gsp-admin', 'Recruitment partners', 'Horizon'],
     ['institution-partner', 'Recruitment partners', 'Horizon'],
     ['gsp-recruitment', 'Master Partners', 'Himalaya'],
     ['gsp-finance', 'Master Partners', 'Himalaya'],
@@ -187,6 +185,15 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await tab(p, 'Documents').click(); await wait(p, 500);
     const e = await editsIn(p);
     ok(`${role} › ${page} › Documents: to look at (preview, download; no upload, replace or delete)`, (await rows(p).count()) > 0 && e.length === 0 && (await rows(p).first().getByRole('button', { name: /^Download/ }).count()) === 1, e.join(', '));
+    await ctx.close();
+  }
+  // Jovial, 4 Dec: GSP · Admin adds, replaces and deletes them too
+  for (const [page, rec] of [['Universities', 'Flinders'], ['Recruitment partners', 'Horizon'], ['Master Partners', 'Himalaya']]) {
+    const { p, ctx } = await open('gsp-admin');
+    await nav(p, page); await openRow(p, rec);
+    await tab(p, 'Documents').click(); await wait(p, 500);
+    const e = await editsIn(p);
+    ok(`gsp-admin › ${page} › Documents: upload, replace and delete`, e.length > 0, e.join(', '));
     await ctx.close();
   }
   // Global Ops has no partner documents (6 Nov access): no Documents on an RP
@@ -201,12 +208,12 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     const txt = await p.locator('body').innerText();
     for (const t of ['Documents', 'Business details']) { await p.getByRole('tab', { name: new RegExp(`^${t}`) }).first().click().catch(() => {}); await wait(p, 300); }
     const all = txt + (await p.locator('body').innerText());
-    ok('RP Admin: no migrated or RP Ops-filed documents anywhere', !/Migrated|_director_passport_|AAERI_membership|Sub Category/.test(all));
+    ok('RP Admin: no migrated or RP Ops-filed documents anywhere', !/Old platform|_director_passport_|AAERI_membership|Sub Category/.test(all));
     await ctx.close(); }
   { const { p, ctx } = await open('master-partner');
     const seen = [];
     for (const n of ['Home', 'Recruitment partners', 'Profile']) { await nav(p, n).catch(() => {}); seen.push(await p.locator('body').innerText()); }
-    ok('Master Partner portal: none of its record’s documents', !/HPN-director-passport|HPN-business-registration|Sub Category|Migrated/.test(seen.join('\n')));
+    ok('Master Partner portal: none of its record’s documents', !/HPN-director-passport|HPN-business-registration|Sub Category|Old platform/.test(seen.join('\n')));
     await ctx.close(); }
 
   ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));

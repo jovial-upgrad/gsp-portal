@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
 import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { useLineLink } from '../../finance/commission/lineLink';
 import { Lines } from '../../finance/commission/Lines';
@@ -157,8 +158,12 @@ export function Portal({
   // the bell and the megaphone (30 Oct): GSP's notifications, real ones from the RP while connected, and the live
   // announcements this team publishes (they stay in this role, by Nesil's 29 Oct rule)
   const ownAnns = useMemo(() => ({ list: db.anns, names: Object.fromEntries(db.unis.map((u) => [u.id, u.name])) }), [db.anns, db.unis]);
+  // Jovial, 4 Dec: @mentions in record threads, on this person's bell
+  const threadMentions = useThreadMentions();
+  const myMentions = useMemo(() => mentionNotes(threadMentions, GSP_USER.name), [threadMentions]);
   const inbox = useInbox({
     role: 'gsp',
+    extra: myMentions,
     access: 'all',
     agency: acc.agency,
     country,
@@ -460,8 +465,9 @@ export function Portal({
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.22, ease }}
         >
-          {/* 6 Nov (Nesil): GSP · Admin marks a student's primary application */}
-          <AccessProvider show={['app.primary', 'app.commission', 'mp.users.add']}>
+          {/* 6 Nov (Nesil): GSP · Admin marks a student's primary application. Jovial, 4 Dec: Admin also adds, replaces and
+              deletes the documents on universities, RPs and Master Partners (their Documents tabs) */}
+          <AccessProvider show={['app.primary', 'app.commission', 'mp.users.add', 'uni.documents.edit', 'partner.documents.edit']}>
             {content}
             {lineHost}
           </AccessProvider>

@@ -59,7 +59,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   const rt = await tabNames();
   ok(rt.includes('Documents') && !rt.includes('Commission'), 'Recruitment partner: Documents (with agreements), no Commission (' + rt.join(', ') + ')');
   ok((await text()).includes('Branches') && !(await text()).includes('Commission statements'), 'Recruitment partner: Branches and Team shown, no commission');
-  for (const t of rt) { await tab(t).click(); await wait(300); const e = await edits(); ok(e.length === 0, `Recruitment partner › ${t}: V${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
+  // Jovial, 4 Dec: Threads are written by every GSP role, even on a record it only looks at
+  for (const t of rt) { await tab(t).click(); await wait(300); const e = (await edits()).filter((x) => t !== 'Threads' || !/^(Add thread|Reply)/.test(x)); ok(e.length === 0, `Recruitment partner › ${t}: V${t === 'Threads' ? ' (threads written)' : ''}${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
 
   await nav('Master Partners').click(); await wait(700);
   ok((await edits()).length === 0, 'Master Partners list: V');
@@ -86,7 +87,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Courses').click(); await wait(700);
   ok((await edits()).length === 0, 'Courses list: V');
   await p.locator('main .irow__open').first().click(); await wait(800);
-  for (const t of await tabNames()) { await tab(t).click(); await wait(300); const e = await edits(); ok(e.length === 0, `Course › ${t}: V${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
+  for (const t of await tabNames()) { await tab(t).click(); await wait(300); const e = (await edits()).filter((x) => t !== 'Threads' || !/^(Add thread|Reply)/.test(x)); ok(e.length === 0, `Course › ${t}: V${t === 'Threads' ? ' (threads written)' : ''}${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
 
   await nav('Announcements').click(); await wait(700);
   ok((await edits()).length === 0, 'Announcements list: V ' + (await edits()).join(', '));

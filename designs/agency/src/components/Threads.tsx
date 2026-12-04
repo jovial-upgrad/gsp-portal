@@ -3,8 +3,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { SelectInput } from './forms';
-import { EditOnly } from '../proto/viewOnly';
-import { mentionPeople, replyLogLine, threadCategories, threadLogLine, type Thread, type ThreadKind, type ThreadReply } from '../data/threads';
+import { useHides } from '../proto/viewOnly';
+import { addMentions } from '../data/threadMentions';
+import { mentionPeople, mentionsIn, replyLogLine, threadCategories, threadLogLine, type Thread, type ThreadKind, type ThreadReply } from '../data/threads';
 import './threads.css';
 
 const DAY = 86_400_000;
@@ -59,10 +60,16 @@ export function useRecordThreads<T extends string>({
         setPopped(place === 'tab');
         setTab((place === 'tab' ? home : 'threads') as T);
       }}
-      onAdd={(t) => save([t, ...threads], threadLogLine(me, t), true)}
+      onAdd={(t) => {
+        save([t, ...threads], threadLogLine(me, t), true);
+        // Jovial, 4 Dec: each person mentioned gets it on their bell
+        addMentions({ people: mentionsIn(t.body, people), by: me, at: t.at, record: what, category: t.category, body: t.body, reply: false });
+      }}
       onReply={(id, r) => {
         const t = threads.find((x) => x.id === id);
-        if (t) save(threads.map((x) => (x.id === id ? { ...x, replies: [...x.replies, r] } : x)), replyLogLine(me, t), false);
+        if (!t) return;
+        save(threads.map((x) => (x.id === id ? { ...x, replies: [...x.replies, r] } : x)), replyLogLine(me, t), false);
+        addMentions({ people: mentionsIn(r.body, people), by: me, at: r.at, record: what, category: t.category, body: r.body, reply: true });
       }}
     />
     </motion.div>
@@ -198,6 +205,8 @@ function MentionBox({ id, value, onChange, placeholder, rows = 3, label, people 
  */
 export function Threads({ threads, me, what, onAdd, onReply, place = 'tab', onPop, categories, people }: { categories: readonly string[]; people: string[]; threads: Thread[]; me: string; what: string; onAdd: (t: Thread) => void; onReply: (threadId: string, r: ThreadReply) => void; /** In its tab, or popped out beside the record (23 Nov). */ place?: 'tab' | 'side'; onPop?: () => void }) {
   const reduce = useReducedMotion();
+  // who writes threads: every GSP role but View Only (its portal hides 'threads.write')
+  const canWrite = !useHides('threads.write');
   const [category, setCategory] = useState('');
   const [body, setBody] = useState('');
   const [tried, setTried] = useState(false);
@@ -312,11 +321,11 @@ export function Threads({ threads, me, what, onAdd, onReply, place = 'tab', onPo
                     </div>
                   </div>
                 ) : (
-                  <EditOnly>
-                  <button type="button" className="btn btn--link thr__replybtn" onClick={() => (setReplying(t.id), setReply(''))}>
-                    <Icon name="reply" size={14} /> Reply{t.replies.length ? ` · ${t.replies.length} ${t.replies.length === 1 ? 'reply' : 'replies'}` : ''}
-                  </button>
-                  </EditOnly>
+                  canWrite && (
+                    <button type="button" className="btn btn--link thr__replybtn" onClick={() => (setReplying(t.id), setReply(''))}>
+                      <Icon name="reply" size={14} /> Reply{t.replies.length ? ` · ${t.replies.length} ${t.replies.length === 1 ? 'reply' : 'replies'}` : ''}
+                    </button>
+                  )
                 )}
               </div>
             </motion.li>
@@ -326,12 +335,12 @@ export function Threads({ threads, me, what, onAdd, onReply, place = 'tab', onPo
 
       <div className="thr__foot">
         <p className="thr__hint">Everyone at GSP who opens {what} sees these.</p>
-        {/* GSP · View Only reads the threads and adds none */}
-        <EditOnly>
+        {/* Jovial, 4 Dec: every GSP role writes threads, even on a record it only looks at; GSP · View Only reads them */}
+        {canWrite && (
           <Button iconLeft={<Icon name="plus" size={16} />} onClick={() => setAdding(true)} aria-expanded={adding} aria-controls="thr-sheet">
             Add thread
           </Button>
-        </EditOnly>
+        )}
       </div>
 
       <AnimatePresence>
