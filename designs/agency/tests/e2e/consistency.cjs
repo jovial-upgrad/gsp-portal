@@ -105,6 +105,7 @@ const wait = (p, ms = 450) => p.waitForTimeout(ms);
   { const { p, ctx } = await open('rp-ops');
     await nav(p, 'Recruitment partners'); await page(p, 'RP Ops Recruitment partners');
     await p.locator('.irow__open', { hasText: 'EduVista' }).click(); await wait(p, 700);
+    await p.getByRole('tab', { name: /^Branches/ }).click(); await wait(p, 400);
     await pop(p, 'Add branch', 'RP Ops · Add branch');
     await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 400);
     await p.getByRole('button', { name: /^Send back/ }).first().click(); await wait(p, 600); await audit(p, 'RP Ops · Reject and send back'); await close(p);

@@ -350,6 +350,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                       <td data-k="RPs">{whoText(n, rpName, mpName, rpCanUse)}</td>
                       <td className="cstack__half" data-k="Status">
                         <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
+                        {/* Jovial, 4 Dec: RP Ops works notices here now (its Notices page is gone), so who issued it shows here */}
+                        {n.issued && <span className="iw-sub">Issued by {n.issued.by} on {dayText(new Date(n.issued.at).toISOString())}</span>}
                       </td>
                       <td className="iw-acts">
                         <MoreMenu

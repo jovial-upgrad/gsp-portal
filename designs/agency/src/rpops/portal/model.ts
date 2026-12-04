@@ -27,7 +27,7 @@ export const NAV: NavItem[] = [
   // 6 Nov (Nesil's access sheet): GSP · Institution's Institution partners, to use (Documents and Commission too)
   { key: 'ips', label: 'Institution partners', short: 'Partners', icon: 'briefcase' },
   // 11 Nov (Jovial, Q107): Finance creates a notice; RP Ops (BAP) issues it to the RPs
-  { key: 'notices', label: 'Notices', short: 'Notices', icon: 'send' },
+  // Jovial, 4 Dec: no Notices page of its own; RP Ops sets notices up in Commission setup › Notices and picks the RPs
   // Jovial, 18 Nov: RP Ops sets up RP records and agreements (a part of what Finance edits in Commissions › Setup)
   { key: 'commsetup', label: 'Commission setup', short: 'Setup', icon: 'sliders' },
 ];

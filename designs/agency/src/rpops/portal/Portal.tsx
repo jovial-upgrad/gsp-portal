@@ -9,7 +9,6 @@ import { AccountMenu } from '../../components/AccountMenu';
 import { Icon } from '../../components/Icon';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
-import { Notices } from '../../finance/commission/Notices';
 import { Setup } from '../../finance/commission/Setup';
 import { FIRST, NAV as MENU, DASH_AFTER, TABS, VIEW, type NavItem, type Section } from './model';
 import { Dashboards } from '../../insights/Dashboards';
@@ -368,10 +367,10 @@ export function Portal({
       />
     ) : section === 'ips' ? (
       <InstitutionPartners {...instPage} appsByUni={appsByUni} />
-    ) : section === 'notices' ? (
-      <Notices me={GSP_USER.name} />
-    ) : section === 'commsetup' ? (
-      <Setup page="commsetup" me={GSP_USER.name} say={say} only={['rps', 'agreements']} />
+    ) : section === 'commsetup' || section === 'notices' ? (
+      // Jovial, 4 Dec: notices are set up here (RP Ops picks the RPs who get each), not on a page of their own; an old
+      // link to Notices opens this tab
+      <Setup page="commsetup" me={GSP_USER.name} say={say} only={['rps', 'agreements', 'notices']} start={section === 'notices' ? { tab: 'notices', key: 0 } : undefined} />
     ) : section === 'mps' ? (
       <MasterPartners mps={mps} setMps={setMps} rps={rps} link={link} {...records} />
     ) : (

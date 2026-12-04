@@ -224,7 +224,7 @@ export function RecruitmentPartners({
   );
 }
 
-type Tab = 'overview' | 'documents' | 'files' | 'commission' | 'threads' | 'logs';
+type Tab = 'overview' | 'branches' | 'team' | 'documents' | 'files' | 'commission' | 'threads' | 'logs';
 type Pop =
   | { kind: 'details' }
   | { kind: 'recruitment' }
@@ -263,11 +263,13 @@ function RpPage({
   open: (t: OpsTarget) => void;
   update: (fn: (r: OpsRp) => OpsRp) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'files' || start === 'logs' || start === 'threads' ? start : 'overview');
+  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'files' || start === 'logs' || start === 'threads' || start === 'branches' || start === 'team' ? start : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   const showCommission = useShows('rp.commission');
   // GSP · Global Ops (6 Nov): no Documents (and agreements), no commission details
   const noDocs = useHides('rp.documents');
+  const noBranches = useHides('rp.branches');
+  const noTeam = useHides('rp.team');
   const noCommissionEmail = useHides('rp.commission-email');
   // GSP · Recruitment (6 Nov): documents and agreements, and commission, to look at in an editable record
   const docsView = useHides('rp.documents.view');
@@ -371,6 +373,9 @@ function RpPage({
         setTab={setTab}
         tabs={[
           { key: 'overview', label: 'Overview' },
+          // Jovial, 4 Dec: Branches and Team, each a tab of its own (they were sections at the end of Overview)
+          ...(noBranches ? [] : [{ key: 'branches' as Tab, label: 'Branches', n: r.branches.length }]),
+          ...(noTeam ? [] : [{ key: 'team' as Tab, label: 'Team', n: r.team.length }]),
           // Jovial, 3 Dec: the new platform's onboarding documents and agreements read "Onboarding" (key unchanged), and
           // "Documents" holds the partner's documents from the old platform and those RP Ops files since
           ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Onboarding', n: r.docs.length, badge: r.docs.filter((d) => d.state === 'With BAP').length || undefined }]),
@@ -454,9 +459,9 @@ function RpPage({
                 ] as [string, React.ReactNode][])),
               ])}
             </Section>
-            <TeamSections r={r} update={update} log={(x, what) => log(x, `${what} by ${me}`)} say={say} />
           </>
         )}
+        {(tab === 'branches' || tab === 'team') && <TeamSections part={tab} r={r} update={update} log={(x, what) => log(x, `${what} by ${me}`)} say={say} />}
 
         {tab === 'documents' && !noDocs && (
           <ViewOnlyProvider on={viewOnly || docsView}>

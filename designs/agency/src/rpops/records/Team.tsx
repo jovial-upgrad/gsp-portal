@@ -28,7 +28,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * business details) can't be removed, and a removed branch's people move to it. A team member: name, email, phone,
  * role and branch; a new one is invited by email; the last RP Admin can't be removed. Removing asks first.
  */
-export function TeamSections({ r, update, log, say }: { r: OpsRp; update: (fn: (r: OpsRp) => OpsRp) => void; log: (x: OpsRp, what: string) => OpsRp; say: (m: string) => void }) {
+/** Jovial, 4 Dec: Branches and Team are tabs of their own on the RP record; `part` says which this one shows. */
+export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: (fn: (r: OpsRp) => OpsRp) => void; log: (x: OpsRp, what: string) => OpsRp; say: (m: string) => void; part?: 'branches' | 'team' }) {
   const [branchDlg, setBranchDlg] = useState<{ edit?: Branch } | null>(null);
   const [memberDlg, setMemberDlg] = useState<{ edit?: OpsMember } | null>(null);
   const [removing, setRemoving] = useState<{ m: OpsMember } | { b: Branch } | null>(null);
@@ -59,7 +60,7 @@ export function TeamSections({ r, update, log, say }: { r: OpsRp; update: (fn: (
 
   return (
     <>
-      {!noBranches && (
+      {!noBranches && part !== 'team' && (
         <Section
           title="Branches"
           id="orp-branches"
@@ -122,7 +123,7 @@ export function TeamSections({ r, update, log, say }: { r: OpsRp; update: (fn: (
         </Section>
       )}
 
-      {!noTeam && (
+      {!noTeam && part !== 'branches' && (
         <Section
           title="Team"
           id="orp-team"
