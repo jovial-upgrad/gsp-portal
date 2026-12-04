@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { EditOnly } from '../../proto/viewOnly';
+import { EditOnly, useHides } from '../../proto/viewOnly';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -7,7 +7,8 @@ import { SelectInput, TextInput } from '../../components/forms';
 import { FLAG } from '../../data/courses';
 import { fullName, type Member, type Student } from '../../data/students';
 import { shortDate } from '../../data/dates';
-import { STAGES, courseOf, destOf, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application, PROGRESS as STEPS, STATUS, progressOf } from '../../data/applications';
+import { STAGES, courseOf, destOf, gspUnread, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application, PROGRESS as STEPS, STATUS, progressOf } from '../../data/applications';
+import { ChatDot } from '../../components/ChatDot';
 import { RankTag } from '../../components/RankTag';
 import { pendingFromGsp, useOwnerWords } from './owners';
 import { StageMeter } from './parts';
@@ -69,6 +70,8 @@ export function AppList({
   const reduce = useReducedMotion();
   // QA r3b (N9): a view-only role sees who has it in neutral words
   const { word: OWNER_WORD, viewOnly } = useOwnerWords();
+  // a role that doesn't see the application chat (GSP · Finance) has no chat dot either
+  const noChat = useHides('app.chat');
   const ownerWord = (o: AppOwner) => OWNER_WORD[o];
     const stu = (a: Application) => students.find((s) => s.id === a.studentId);
   const counsellorOf = (a: Application) => team.find((m) => m.id === stu(a)?.counsellor);
@@ -309,12 +312,23 @@ export function AppList({
           </div>
         ) : (
           <div className="stab-wrap">
-            <table className={shownCols.length ? "atab atab--wide" : "atab"} role="table" aria-label="Applications">
+            {/* Jovial, 4 Dec (R471): the chat dot in every GSP role's list, not only GSP · Admissions' */}
+            <table className={shownCols.length ? 'atab atab--wide' : noChat ? 'atab' : 'atab atab--chat'} role="table" aria-label="Applications">
               <thead role="rowgroup">
                 <tr role="row">
-                  {['Application', 'Student', 'Course', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Status', ...shownCols.map((c) => c.label)].map((h) => (
+                  {['Application', 'Student', 'Course', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Status'].map((h) => (
                     <th key={h} role="columnheader" scope="col">
                       {h}
+                    </th>
+                  ))}
+                  {!noChat && (
+                    <th role="columnheader" scope="col">
+                      <span className="vh">New chat messages</span>
+                    </th>
+                  )}
+                  {shownCols.map((c) => (
+                    <th key={c.label} role="columnheader" scope="col">
+                      {c.label}
                     </th>
                   ))}
                 </tr>
@@ -380,6 +394,11 @@ export function AppList({
                           <span className="astat__text">{statusText(a)}</span>
                         </span>
                       </td>
+                      {!noChat && (
+                        <td role="cell" className="arow__chat">
+                          <ChatDot n={gspUnread(a)} />
+                        </td>
+                      )}
                       {shownCols.map((x) => (
                         <td key={x.key} role="cell" className="arow__extra">
                           {x.get(a, cx) || <span className="muted">—</span>}

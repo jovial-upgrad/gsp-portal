@@ -62,3 +62,4 @@ Two more things to know:
 - **Dropdowns:** every select is the product's dropdown, with a hidden native `<select>` underneath, so `page.selectOption('#id', value)` still works. Focus lands on the visible button, `#id-field`.
 - **Load:** run suites one or two at a time. Pages can take 30–60 s to open on a busy machine, so wait for content (a selector, the menu item becoming the current page) rather than a fixed pause.
 - **Dates:** `courses.cjs` and `apps.cjs` move the page's `Date` to 20 Nov 2026, because the sample catalogue's intake deadlines are fixed dates.
+| `app-answers.cjs` | Jovial, 4 Dec (R470–R472): the chat column and dot in every GSP role's Applications list and the chat tab's count (none for GSP · Finance); Contract details in every GSP role; RP roles' chat column and a read-only Institution ID; GSP fills the Institution ID; bulk reassign to someone in another queue, its Allocated to and Logs. |

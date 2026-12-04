@@ -836,4 +836,4 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Jovial, 4 Dec: Currency Exchange (R425) and scholarship expiry (R424). (4 Dec 2026, branch fx-scholar)
 - [x] Jovial, 4 Dec: **dashboard data should come from real data**: the sample partners, students and applications are seeded into the portal's own stores, the ones every page reads (R430). (4 Dec 2026, branch portal-seed)
 - [x] Jovial, 4 Dec: **dashboard data comes from real data**: the dashboards read the portal's own applications, students, RPs and Admin's people (R431), not a made-up set; a dashboard's application opens on its own page. (4 Dec 2026, branch dash-adapter)
-
+- [x] Jovial, 4 Dec 15:44: **University (Institution) ID** GSP fills, the RP reads (R470); **chat dot for every role that sees the chat** (R471); **bulk reassign to anyone who works applications** (R472). (4 Dec 2026, branch app-answers)

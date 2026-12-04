@@ -68,11 +68,11 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await p.locator('main .irow__open').first().click(); await wait(800);
   const ut = await tabNames();
   ok(['Scholarships', 'Territory', 'Submission and contacts'].every((t) => ut.includes(t)), 'University record: Scholarships, Territory, Submission and contacts shown');
-  for (const t of ut) { await tab(t).click(); await wait(300); const e = await edits(); ok(e.length === 0, `University › ${t}: V${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
+  for (const t of ut) { await tab(t).click(); await wait(300); /* R444: every GSP role writes threads */ const e = (await edits()).filter((l) => !(t.startsWith('Threads') && /^(Add thread|Reply)/.test(l))); ok(e.length === 0, `University › ${t}: V${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
   await nav('Courses').click(); await wait(700);
   ok((await edits()).length === 0, 'Courses list: V');
   await p.locator('main .irow__open').first().click(); await wait(800);
-  for (const t of await tabNames()) { await tab(t).click(); await wait(300); const e = await edits(); ok(e.length === 0, `Course › ${t}: V${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
+  for (const t of await tabNames()) { await tab(t).click(); await wait(300); /* R444: every GSP role writes threads */ const e = (await edits()).filter((l) => !(t.startsWith('Threads') && /^(Add thread|Reply)/.test(l))); ok(e.length === 0, `Course › ${t}: V${e.length ? ' (found ' + e.join(', ') + ')' : ''}`); }
   await p.locator('.topend__me, .shell__sidefoot .acct').first().click().catch(() => {}); await wait(300);
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await b.close();

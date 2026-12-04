@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { courseOf, type Application } from '../../data/applications';
 import { fullName, type Student } from '../../data/students';
-import { allocationOf, tasksFor, type Allocation } from '../../admin/data/mywork';
+import { allocationOf, applicationQueues, tasksFor, type Allocation } from '../../admin/data/mywork';
 
 /** Who can tick an application for bulk reassign: anyone in its queue (R201), like Key details' Allocated to. */
 export function allocationsOf(apps: Application[]) {
@@ -13,12 +13,16 @@ export function allocationsOf(apps: Application[]) {
 }
 export const canReassign = (al: Allocation | null | undefined, me: string) => !!al && al.team.includes(me);
 
-/** The reassign line an application's Logs gets (the same words as Key details' Allocated to). */
-export const reassignLine = (al: Allocation, to: string, why: string) => `Reassigned from ${al.to || 'no one'} to ${to} (${al.queue}): ${why}`;
+/** The reassign line an application's Logs gets (the same words as Key details' Allocated to); a move to another queue names both. */
+export const reassignLine = (al: Allocation, to: string, why: string, queue = al.queue) => `Reassigned from ${al.to || 'no one'} to ${to} (${queue === al.queue ? al.queue : `${al.queue} → ${queue}`}): ${why}`;
+/** A choice in the picker: the queue and the person, as one value. */
+const pickOf = (queue: string, person: string) => `${queue}|${person}`;
 
 /**
- * Reassign several applications at once (Jovial, 3 Dec, from Nesil's 23 Nov work), GSP · Admissions' list, under
- * R201's rules: only people in every ticked application's queue are offered (the leader and you marked), with why;
+ * Reassign several applications at once (Jovial, 3 Dec, from Nesil's 23 Nov work), GSP · Admissions' list. 4 Dec
+ * (Jovial, R472): anyone who works applications can be picked, grouped by their Admissions queue (the ticked
+ * applications' own queue first), so an application routing put in the wrong place can be moved; one moved to
+ * someone in another queue moves to that queue, and its tasks follow. With why;
  * then a confirm step listing each application, who has it now and who takes over. Each one's Allocated to changes,
  * its Logs gets the line, and its open tasks (and the ones the rules make later) go to the new person.
  */
@@ -35,19 +39,22 @@ export function BulkReassign({
   students: Student[];
   me: string;
   onCancel: () => void;
-  onConfirm: (to: string, why: string) => void;
+  onConfirm: (to: string, why: string, queue: { id: string; name: string }) => void;
 }) {
   const [step, setStep] = useState<'pick' | 'confirm'>('pick');
-  const [to, setTo] = useState('');
+  const [pick, setPick] = useState('');
   const [why, setWhy] = useState('');
   const [tried, setTried] = useState(false);
   const als = picked.map((a) => allocs.get(a.id)).filter((x): x is Allocation => !!x);
-  // only people in every ticked application's queue (R201)
-  const people = als.reduce<string[] | null>((acc, al) => (acc === null ? [...al.team] : acc.filter((p) => al.team.includes(p))), null) ?? [];
   const queues = [...new Set(als.map((al) => al.queue))];
   const leaders = new Set(als.map((al) => al.leader));
-  const moving = picked.filter((a) => allocs.get(a.id)?.to !== to);
-  const err = { to: !to ? 'Choose who they go to.' : !moving.length ? 'They’re already with them.' : null, why: why.trim() ? null : 'Say why.' };
+  // R472: everyone who works applications, by queue; the ticked applications' queues first
+  const groups = [...applicationQueues()].sort((a, b) => Number(!queues.includes(a.name)) - Number(!queues.includes(b.name)));
+  const people = groups.flatMap((g) => g.people);
+  const [qid, to] = pick ? (pick.split('|') as [string, string]) : ['', ''];
+  const target = groups.find((g) => g.id === qid);
+  const moving = picked.filter((a) => allocs.get(a.id)?.to !== to || allocs.get(a.id)?.queue !== target?.name);
+  const err = { to: !pick ? 'Choose who they go to.' : !moving.length ? 'They’re already with them.' : null, why: why.trim() ? null : 'Say why.' };
   const label = (p: string) => p + (leaders.has(p) ? ' (leader)' : '') + (p === me ? ' (you)' : '');
   const n = picked.length;
   const stu = (a: Application) => students.find((s) => s.id === a.studentId);
@@ -87,7 +94,7 @@ export function BulkReassign({
                 <Button variant="secondary" onClick={() => setStep('pick')}>
                   Back
                 </Button>
-                <Button onClick={() => onConfirm(to, why.trim())}>Confirm reassign</Button>
+                <Button onClick={() => target && onConfirm(to, why.trim(), { id: target.id, name: target.name })}>Confirm reassign</Button>
               </>
             )}
           </div>
@@ -97,12 +104,16 @@ export function BulkReassign({
       {step === 'pick' ? (
         people.length ? (
           <div className="iform__grid">
-            <Field id="greas-to" label={queues.length === 1 ? `Reassign to (${queues[0]})` : 'Reassign to (in every ticked queue)'} required error={tried ? err.to : null}>
-              <SelectInput id="greas-to" value={to} placeholder="Choose a person in the queue" invalid={tried && !!err.to} onChange={(e) => setTo(e.target.value)}>
-                {people.map((p) => (
-                  <option key={p} value={p}>
-                    {label(p)}
-                  </option>
+            <Field id="greas-to" label="Reassign to" required error={tried ? err.to : null} hint="Anyone who works applications. Someone in another queue takes the applications into their queue.">
+              <SelectInput id="greas-to" value={pick} placeholder="Choose a person" invalid={tried && !!err.to} onChange={(e) => setPick(e.target.value)}>
+                {groups.map((g) => (
+                  <optgroup key={g.id} label={queues.includes(g.name) ? `${g.name} (their queue)` : g.name}>
+                    {g.people.map((p) => (
+                      <option key={pickOf(g.id, p)} value={pickOf(g.id, p)}>
+                        {label(p)}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </SelectInput>
             </Field>
@@ -113,7 +124,7 @@ export function BulkReassign({
           </div>
         ) : (
           <p className="greas__none" role="alert">
-            No one is in every ticked application’s queue ({queues.join(', ')}). Tick applications from one queue.
+            No one works applications in any Admissions queue yet.
           </p>
         )
       ) : (
@@ -121,14 +132,15 @@ export function BulkReassign({
           {picked.map((a) => {
             const al = allocs.get(a.id)!;
             const s = stu(a);
-            const same = al.to === to;
+            const same = al.to === to && al.queue === target?.name;
+            const other = !!target && al.queue !== target.name;
             return (
               <li key={a.id} className={`greas__item ${same ? 'is-same' : ''}`}>
                 <span className="greas__id num">{a.id}</span>
                 <span className="greas__what">
                   {s ? fullName(s) : ''} · {courseOf(a).name}
                 </span>
-                <span className="greas__move">{same ? `Already with ${to}` : `${al.to || 'Not assigned yet'} → ${to}`}</span>
+                <span className="greas__move">{same ? `Already with ${to}` : `${al.to || 'Not assigned yet'} → ${to}${other ? ` (${al.queue} → ${target!.name})` : ''}`}</span>
               </li>
             );
           })}

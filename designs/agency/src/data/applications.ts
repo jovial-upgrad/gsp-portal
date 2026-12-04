@@ -500,6 +500,11 @@ export type Application = {
    * sharing picks (admin/data/mywork.ts).
    */
   officer?: string;
+  /**
+   * The Admissions queue it was moved to by a reassign to someone outside its own queue (Jovial, 4 Dec, R472: when
+   * routing put it in the wrong place). Its application tasks go there from then on; empty follows the RP's region.
+   */
+  queue?: string;
   /** The university's acceptance ID for the student (Jovial, 3 Dec, from Nesil's Key details): GSP enters it; the RP sees it. */
   acceptanceId?: string;
   /** When GSP last opened the chat (Jovial, 3 Dec): the list's chat dot counts the RP's messages after it (`gspUnread`). */
