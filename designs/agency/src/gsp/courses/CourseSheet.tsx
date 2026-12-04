@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { openInInstitution } from '../../proto/openInstitution';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
-import { COURSES, FLAG, FLAG_COLOURS, blockedFor, coursePage, feeNote, firstYearOf, pricedFor, totalTuition, earnOf, intakeState, money, scholarshipsOf, type Course } from '../../data/courses';
+import { COURSES, FLAG, FLAG_COLOURS, blockedFor, coursePage, feeNote, firstYearOf, pricedFor, totalTuition, earnOf, intakeState, money, scholarshipLive, scholarshipsOf, type Course } from '../../data/courses';
 import { RP_COUNTRY } from '../../data/entry';
 import { EntryTab } from '../../screens/courses/EntryTab';
 import type { CourseSearch } from './search';
@@ -437,7 +437,7 @@ function Overview({ c, s, onPick }: { c: Course; s: CourseSearch; onPick: (c: Co
 /* ---------- costs ---------- */
 
 function Costs({ c }: { c: Course }) {
-  const schols = scholarshipsOf(c);
+  const schols = scholarshipsOf(c).filter((s) => scholarshipLive(s));
   const others = c.otherFees.reduce((n, [, v]) => n + v, 0);
   // 3 Dec: the first-year fee the record keeps (the student's region's, where it has one)
   const fy = firstYearOf(c);

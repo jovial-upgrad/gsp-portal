@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { SelectMenu } from '../../components/SelectMenu';
 import { Sheet } from '../../components/Sheet';
 import { Field, TextInput } from '../../components/forms';
 import { FLAG, type Destination } from '../../data/courses';
 import { COUNTRIES, countryByName } from '../../data/partners';
-import { AssistMark, Thinking } from '../../screens/applications/parts';
 import { PageHead } from '../../institution/records/parts';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { weekOf, type CityCost, type FxRow, type FxWeek, type Living } from '../data/config';
@@ -15,18 +12,9 @@ import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, Panel, useAsk, when } from './parts';
 
 const num = (v: string) => Number(v.replace(/[^\d.]/g, ''));
-const ease = [0.2, 0.8, 0.2, 1] as const;
-const weekText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const rupees = (v: number) => `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const aud = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 4 });
 const FLAG_OF: Record<string, string> = { AUD: '🇦🇺', GBP: '🇬🇧', CAD: '🇨🇦', NZD: '🇳🇿', EUR: '🇪🇺', USD: '🇺🇸' };
-/** GSP Assist's read of this week's reference rates: a small move on each (in the product, from a rates feed). */
-const fetched = (w: FxWeek): FxWeek => ({
-  ...w,
-  inrPerAud: Math.round(w.inrPerAud * 1.0042 * 100) / 100,
-  rows: w.rows.map((r, i) => (r.code === 'AUD' ? r : { ...r, aud: Math.round(r.aud * (1 + (i % 2 ? 0.0031 : -0.0024)) * 10_000) / 10_000 })),
-});
-
 /**
  * Currency Exchange (Nesil, 3 Nov, after the reference screens): one unit of each currency in Australian dollars,
  * Finance's base, and in rupees from the AUD row. Finance prices each commission line at the rate of the week it's
@@ -34,21 +22,13 @@ const fetched = (w: FxWeek): FxWeek => ({
  * saved. Course search works out its budgets in lakhs from the rupee column.
  */
 export function Currency({ cfg, change, say, me }: ConfigProps) {
-  const reduce = useReducedMotion();
+  // Jovial, 4 Dec: no weeks on the page, no "Used for", no Fetch with AI: the current rates, each with when it was
+  // last updated and by whom. Each save is still kept (dated) underneath, so a line already paid keeps its rate.
   const thisWeek = weekOf(Date.now());
-  const [week, setWeek] = useState(cfg.fx[0]?.week ?? thisWeek);
   const [draft, setDraft] = useState<FxWeek | null>(null);
-  const [ai, setAi] = useState<'idle' | 'busy' | 'ready'>('idle');
-  const t = useRef<number>();
-  useEffect(() => () => window.clearTimeout(t.current), []);
-  const i = cfg.fx.findIndex((w) => w.week === week);
-  const saved = cfg.fx[i] ?? cfg.fx[0];
-  const prev = cfg.fx[i + 1];
+  const saved = cfg.fx[0];
   const w = draft ?? saved;
-  const isNow = saved.week === thisWeek;
-  const proposal = ai === 'ready' ? fetched(saved) : null;
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
-  const pick = (v: string) => (draft ? say('Save or cancel this week’s changes first.') : (setWeek(v), setAi('idle')));
   const setRow = (code: string, v: number) => setDraft((d) => ({ ...d!, rows: d!.rows.map((r) => (r.code === code ? { ...r, aud: v } : r)) }));
   const save = () => {
     const d = draft!;
@@ -57,42 +37,24 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
     const now = Date.now();
     const next: FxWeek = {
       ...d,
+      week: thisWeek,
       rows: d.rows.map((r) => {
         const was = saved.rows.find((x) => x.code === r.code)!;
         const changed = r.aud !== was.aud || (r.code === 'AUD' && d.inrPerAud !== saved.inrPerAud);
         return changed ? { ...r, updated: now, by: me } : r;
       }),
     };
-    change('Currency exchange', `Week of ${weekText(d.week)}: ${moved.join('; ')}`, (c) => ({ ...c, fx: c.fx.map((x) => (x.week === d.week ? next : x)) }));
-    say(`This week’s rates saved: ${moved.length} ${moved.length === 1 ? 'change' : 'changes'}.`);
+    // the rates in force replace this week's entry, or start one (the earlier ones stay for lines already paid)
+    change('Currency exchange', moved.join('; '), (c) => ({ ...c, fx: c.fx[0]?.week === thisWeek ? [next, ...c.fx.slice(1)] : [next, ...c.fx] }));
+    say(`Rates saved: ${moved.length} ${moved.length === 1 ? 'change' : 'changes'}.`);
     setDraft(null);
   };
-  const last = [...saved.rows].sort((a, b) => b.updated - a.updated)[0];
   return (
     <>
       <PageHead title="Currency Exchange" lead="Each currency in Australian dollars, Finance’s base, with the rupee rate course search uses." />
       <div className="fx__bar">
-        <div className="fx__week">
-          <label htmlFor="fx-week" className="mbx__k">
-            Week
-          </label>
-          <SelectMenu id="fx-week" label="Week" value={week} options={cfg.fx.map((x) => ({ value: x.week, label: `Week of ${weekText(x.week)}${x.week === thisWeek ? ' (this week)' : ''}` }))} onChange={pick} />
-        </div>
         <div className="fx__acts">
-          {isNow && !draft && ai === 'idle' && (
-            <button
-              type="button"
-              className="gmail__sum-btn fx__ai"
-              onClick={() => {
-                setAi('busy');
-                t.current = window.setTimeout(() => setAi('ready'), reduce ? 200 : 1500);
-              }}
-            >
-              <AssistMark size={16} />
-              Fetch with AI
-            </button>
-          )}
-          <EditActions editing={!!draft} dirty={dirty} disabled={!isNow} onEdit={() => (setDraft(saved), setAi('idle'))} onCancel={() => setDraft(null)} onSave={save} />
+          <EditActions editing={!!draft} dirty={dirty} onEdit={() => setDraft(saved)} onCancel={() => setDraft(null)} onSave={save} />
         </div>
       </div>
 
@@ -107,72 +69,9 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
             AUD<span className="fx__by">Australian dollar, Finance’s base</span>
           </dd>
         </div>
-        <div>
-          <dt>Last changed</dt>
-          <dd>
-            {when(last.updated)}
-            <span className="fx__by">{last.by}</span>
-          </dd>
-        </div>
       </dl>
 
-      <AnimatePresence initial={false}>
-        {ai !== 'idle' && (
-          <motion.section
-            key="ai"
-            className="gmail__sum fx__ask"
-            aria-live="polite"
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease }}
-          >
-            <p className="gmail__sum-k">
-              <AssistMark size={16} motion={ai === 'busy' ? 'busy' : 'idle'} /> GSP Assist · This week’s rates
-            </p>
-            {ai === 'busy' || !proposal ? (
-              <Thinking text="Reading this week’s reference rates…" />
-            ) : (
-              <>
-                <p className="fx__ask-t">These are this week’s reference rates. Nothing changes until you use them and save.</p>
-                <ul className="fx__ask-list">
-                  <li>
-                    <span>AUD in rupees</span>
-                    <span className="num">
-                      {rupees(saved.inrPerAud)} → <b>{rupees(proposal.inrPerAud)}</b>
-                    </span>
-                  </li>
-                  {proposal.rows
-                    .filter((r) => r.code !== 'AUD')
-                    .map((r) => (
-                      <li key={r.code}>
-                        <span>{r.code} in AUD</span>
-                        <span className="num">
-                          {aud(saved.rows.find((x) => x.code === r.code)!.aud)} → <b>{aud(r.aud)}</b>
-                        </span>
-                      </li>
-                    ))}
-                </ul>
-                <div className="fx__ask-acts">
-                  <Button variant="secondary" onClick={() => setAi('idle')}>
-                    Discard
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setDraft(proposal);
-                      setAi('idle');
-                    }}
-                  >
-                    Use These Rates
-                  </Button>
-                </div>
-              </>
-            )}
-          </motion.section>
-        )}
-      </AnimatePresence>
-
-      <Panel flush note={!isNow ? 'A past week keeps the rates it was paid at, so it can’t be changed.' : undefined} title={!isNow ? `Week of ${weekText(saved.week)}` : undefined}>
+      <Panel flush>
         <div className="stab-wrap">
           <table className="itab cfg__tab fx__tab">
             <thead>
@@ -184,19 +83,12 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
                 <th scope="col" className="is-num">
                   1 unit in INR
                 </th>
-                <th scope="col" className="is-num">
-                  Since last week
-                </th>
-                <th scope="col">Used for</th>
-                <th scope="col">Last changed</th>
+                <th scope="col">Last updated</th>
               </tr>
             </thead>
             <tbody>
               {w.rows.map((r: FxRow) => {
-                const p = prev?.rows.find((x) => x.code === r.code);
                 const inr = r.aud * w.inrPerAud;
-                const pInr = p ? p.aud * prev!.inrPerAud : 0;
-                const move = p ? ((inr - pInr) / pInr) * 100 : 0;
                 const changed = !!draft && (r.aud !== saved.rows.find((x) => x.code === r.code)?.aud || (r.code === 'AUD' && w.inrPerAud !== saved.inrPerAud));
                 return (
                   <tr key={r.code} className={changed ? 'is-changed' : ''}>
@@ -228,10 +120,6 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
                         rupees(Math.round(inr * 100) / 100)
                       )}
                     </td>
-                    <td className="is-num num">
-                      {p ? <span className={`fx__move ${Math.abs(move) < 0.005 ? 'is-flat' : move > 0 ? 'is-up' : 'is-down'}`}>{Math.abs(move) < 0.005 ? 'No change' : `${move > 0 ? '▲' : '▼'} ${Math.abs(move).toFixed(2)}%`}</span> : <span className="cfg__muted">–</span>}
-                    </td>
-                    <td className="cfg__muted">{r.usedFor || 'Commission (base)'}</td>
                     <td>
                       <span className="cfg__nowrap num">{when(r.updated)}</span>
                       <span className="cfg__sub">{r.by}</span>

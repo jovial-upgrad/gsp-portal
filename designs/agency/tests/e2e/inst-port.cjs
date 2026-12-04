@@ -103,7 +103,14 @@ const role = (r) => () => { try { if (!sessionStorage.getItem('init')) { localSt
   await p.locator('#isch-type, [id^=isch-type]').first().selectOption('Absolute amount').catch(() => {});
   await wait(200);
   ok((await p.locator('#isch-cur').count()) === 0 && (await p.locator('.irange__unit').innerText()).trim() === 'AUD', 'Scholarship: an amount in AUD (Flinders’ currency), no currency field', await p.locator('.irange__unit').innerText());
-  await p.keyboard.press('Escape'); await wait(300);
+  // Jovial, 4 Dec: an expiry date is required, and shows on the card
+  await p.fill('#isch-name', 'Test expiry scholarship'); await p.fill('#isch-low', '1000'); await p.fill('#isch-high', '2000');
+  await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(300);
+  ok(/Pick the date it expires/.test(await p.getByRole('dialog').innerText()), 'Scholarship: the expiry date is required');
+  await p.fill('#isch-expires', '2027-06-30');
+  await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(500);
+  const card = p.locator('.isch', { hasText: 'Test expiry scholarship' });
+  ok((await card.count()) === 1 && /Expires\s*30 Jun 2027/.test(await card.innerText()), 'Scholarship: saved, the card says when it expires');
 
   // a course's fees by region, as GSP · Institution reads them (Courses are view only here since 6 Nov)
   await tab(p, 'Courses').click(); await wait(400);

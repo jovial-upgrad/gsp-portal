@@ -654,7 +654,12 @@ export type AmountType = 'Percentage' | 'Absolute amount';
  * same way): how much, then who it's for (students from these countries, at these program levels, in these study
  * areas; an empty list is all), and a description.
  */
-export type Scholarship = { id: string; name: string; amountType: AmountType; low: number; high: number; currency: string; from: string[]; levels: Level[]; areas: Area[]; description: string };
+/** `expires` (Jovial, 4 Dec): the last day it can be offered (YYYY-MM-DD); past it, partners don't see it. */
+export type Scholarship = { id: string; name: string; amountType: AmountType; low: number; high: number; currency: string; from: string[]; levels: Level[]; areas: Area[]; description: string; expires?: string };
+/** Whether a scholarship can still be offered on a day (no expiry: yes). */
+export const scholarshipLive = (s: Pick<Scholarship, 'expires'>, today = new Date().toISOString().slice(0, 10)) => !s.expires || s.expires >= today;
+/** The sample scholarships' expiry: the end of next year (seeded records, until GSP's feed gives each its own). */
+const SAMPLE_EXPIRY = `${new Date().getFullYear() + 1}-12-31`;
 
 /** It's for this course's program level and study area. */
 export const scholarshipFits = (s: Scholarship, c: Course) => (!s.levels.length || s.levels.includes(c.level)) && (!s.areas.length || s.areas.includes(c.area));
@@ -686,10 +691,11 @@ export function scholarshipsOf(c: Course): Scholarship[] {
       levels: LEVELS.filter((l) => same.some((x) => x.level === l)),
       areas: [],
       description: c.scholarshipAuto ? '' : 'Students apply for it once they hold an offer.',
+      expires: SAMPLE_EXPIRY,
     });
   }
   const fixed = (n: number) => Math.round((n * (SCALE[c.currency] ?? 1)) / 500) * 500;
-  const base = { currency: c.currency, from: [] as string[], levels: [] as Level[], areas: [] as Area[] };
+  const base = { currency: c.currency, from: [] as string[], levels: [] as Level[], areas: [] as Area[], expires: SAMPLE_EXPIRY };
   const awards: Scholarship[] = [
     { ...base, id: `${c.uni.id}:early`, name: 'Early acceptance bursary', amountType: 'Percentage', low: 5, high: 5, description: 'For students who pay the deposit within 30 days of the offer.' },
     { ...base, id: `${c.uni.id}:achiever`, name: 'High achiever award', amountType: 'Percentage', low: 10, high: 25, levels: ['Bachelor’s degree', 'Master’s degree'], description: 'For students with 80% or more in their last qualification. The higher the mark, the larger the award.' },

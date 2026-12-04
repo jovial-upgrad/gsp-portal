@@ -42,6 +42,8 @@ export type Scholarship = {
   areas: Area[];
   /** 3 Nov: what was Conditions. */
   description: string;
+  /** Jovial, 4 Dec: the last day it can be offered (YYYY-MM-DD); past it, partners don't see it. */
+  expires?: string;
 };
 
 /** Who can apply, who comes first, and who never sees it. */
@@ -135,6 +137,8 @@ function scholarshipsOf(u: University): Scholarship[] {
       levels: [...new Set(list.map((c) => c.level))],
       areas: [],
       description: list[0].scholarshipAuto ? '' : 'Students apply for it once they hold an offer.',
+      // sample records: the end of next year, until the team sets each one's own
+      expires: `${new Date().getFullYear() + 1}-12-31`,
     };
   });
 }
