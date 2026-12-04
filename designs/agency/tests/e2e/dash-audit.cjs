@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(path.resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const SHOTS = process.env.SHOTS || '';
+const adv = async (pg) => { if (!(await pg.locator('#df-countby').isVisible().catch(() => false))) { await pg.getByRole('button', { name: /Advanced filters/ }).first().click(); await new Promise((r) => setTimeout(r, 300)); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
@@ -24,7 +25,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const dash = async (p, label) => { await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300); await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + label + '\\s*$') }).first().click(); await wait(1500); };
   const main = (p) => p.locator('main').innerText();
   const stat = async (p, title) => {
-    const l = await p.$$eval('.ins-stat', (xs) => xs.map((x) => [x.querySelector('.ins-stat__k')?.textContent.trim(), x.querySelector('.ins-stat__n')?.textContent.trim()]));
+    const l = await p.$$eval('.ins-stat, .ins-flow__step', (xs) => xs.map((x) => [x.querySelector('.ins-stat__k, .ins-flow__label')?.textContent.trim(), x.querySelector('.ins-stat__n, .ins-flow__n')?.textContent.trim()]));
     const hit = l.find(([k]) => k === title);
     return hit ? +hit[1].replace(/[^\d]/g, '') : null;
   };
@@ -34,9 +35,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   /* ---------- 1. Overview: Deferred, Count by, Data as of ---------- */
   await dash(p, 'Overview');
   let t = await main(p);
-  ok(/Data as of \d+ \w+ \d{4}, \d\d:\d\d \(live\)/.test(t) && /counted by the date received/.test(t), 'the bar says the data is live and how it counts');
+  ok(/Data as of \d+ \w+ \d{4}, \d\d:\d\d \(live\)/.test(t) && /counted by the date received/i.test(t), 'the bar says the data is live and how it counts');
   const apps0 = await stat(p, 'Applications');
-  const def0 = await stat(p, 'Deferred');
+  const def0 = +((await p.locator('.ins-flow__defn').first().textContent().catch(() => '')) || '').replace(/[^\d]/g, '') ;
   // R431: the portal's own records, so a count can be 0; the tiles are there and agree
   ok(apps0 > 0 && def0 >= 0, `Overview has a Deferred tile (${def0}) beside Applications (${apps0})`);
   // 3 Dec (later): targets only on Leadership; tables 10 a page
@@ -44,29 +45,29 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok((await p.locator('.ins-card', { hasText: 'Universities' }).locator('tbody tr').count()) === 10 && /Showing 1–10 of \d+ universities/.test(t), 'Universities: 10 a page with the pager');
   await shot(p, 'overview-1440');
   // Count by the date of the status change, over October
-  await p.selectOption('#df-countby', 'reached'); await wait(600);
+  await adv(p); await p.selectOption('#df-countby', 'reached'); await wait(600);
   ok(/Status changed/.test(await p.locator('.ins-filters__dates').innerText()), 'the range is named for what it counts by');
-  await p.fill('#df-from', '2026-10-01'); await p.fill('#df-to', '2026-10-31'); await wait(1200);
+  await adv(p); await p.fill('#df-from', '2026-10-01'); await p.fill('#df-to', '2026-10-31'); await wait(1200);
   const appsR = await stat(p, 'Applications');
   const offR = await stat(p, 'Offer received');
-  await p.selectOption('#df-countby', 'created'); await wait(600);
+  await adv(p); await p.selectOption('#df-countby', 'created'); await wait(600);
   ok((await p.inputValue('#df-from')) === '', 'changing Count by clears the range');
-  await p.fill('#df-from', '2026-10-01'); await p.fill('#df-to', '2026-10-31'); await wait(1200);
+  await adv(p); await p.fill('#df-from', '2026-10-01'); await p.fill('#df-to', '2026-10-31'); await wait(1200);
   const appsC = await stat(p, 'Applications');
   const offC = await stat(p, 'Offer received');
   ok(appsR === appsC && appsC > 0, `received in October is the same either way (${appsR} = ${appsC})`);
   ok(offR !== offC, `offers: made in October (${offR}) differ from offers on applications received in October (${offC})`);
   t = await main(p);
-  ok(/counted by the date received, 1 Oct 2026 to 31 Oct 2026/.test(t), 'the line says the range');
+  ok(/counted by the date received, 1 Oct 2026 to 31 Oct 2026/i.test(t), 'the line says the range');
   // intake
-  await p.selectOption('#df-countby', 'intake'); await wait(600);
+  await adv(p); await p.selectOption('#df-countby', 'intake'); await wait(600);
   ok((await p.getAttribute('#df-from', 'type')) === 'month', 'Count by intake takes months');
-  await p.fill('#df-from', '2027-02'); await p.fill('#df-to', '2027-02'); await wait(1200);
-  ok(/counted by intake \(course start\), Feb 2027 to Feb 2027/.test(await main(p)) && (await stat(p, 'Applications')) > 0, 'Count by intake: Feb 2027 applications');
+  await adv(p); await p.fill('#df-from', '2027-02'); await p.fill('#df-to', '2027-02'); await wait(1200);
+  ok(/counted by intake \(course start\), Feb 2027 to Feb 2027/i.test(await main(p)) && (await stat(p, 'Applications')) > 0, 'Count by intake: Feb 2027 applications');
   await p.getByRole('button', { name: 'Clear filters' }).click(); await wait(1000);
   ok((await stat(p, 'Applications')) === apps0 && (await p.inputValue('#df-countby')) === 'created', 'Clear filters goes back to the date received');
   // data as of
-  await p.fill('#df-asof', '2026-09-30'); await wait(1500);
+  await adv(p); await p.fill('#df-asof', '2026-09-30'); await wait(1500);
   const appsPast = await stat(p, 'Applications');
   t = await main(p);
   ok(appsPast > 0 && appsPast < apps0, `as of 30 Sep, fewer applications (${appsPast} < ${apps0})`);
@@ -81,7 +82,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(!(await p.locator('#tg-ver').count()) && !/vs target/.test(t), 'Admissions compares with no target');
   ok(/University performance tracker/.test(t) && (await p.locator('th', { hasText: /^Deferred$/ }).count()) > 0, 'the University tracker has a Deferred column');
   await shot(p, 'admissions-1440');
-  await p.locator('.ins-tabs__t', { hasText: 'Pipeline' }).first().click(); await wait(1000);
+  await p.locator('.ins-tabs [role=tab]', { hasText: 'Pipeline' }).first().click(); await wait(1000);
   ok((await stat(p, 'Deferred')) === def0, `Pipeline's Deferred tile matches Overview's (${def0})`);
   const chase = p.locator('.ins-card', { hasText: 'who to chase' });
   const chaseRows = await chase.locator('tbody tr').count();
@@ -149,11 +150,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(/changed App generation: weeks shown: 12 → 6/.test(t) && /changed Document bands \(fewest documents in each\): 0, 1, 4, 7, 10 → 0, 2, 5/.test(t), 'every setting changed is logged, old → new');
   await shot(p, 'settings-1440');
   await dash(p, 'Finance');
-  const ftabs = await p.$$eval('.ins-tabs__t', (x) => x.map((y) => y.textContent.trim()));
+  const ftabs = await p.$$eval('.ins-tabs [role=tab]', (x) => x.map((y) => y.textContent.trim()));
   ok(ftabs.join('|') === 'IP analysis|RP analysis', 'Finance: only IP analysis and RP analysis: ' + ftabs.join(', '));
   await shot(p, 'finance-1440');
   await dash(p, 'Admissions');
-  await p.locator('.ins-tabs__t', { hasText: 'Pre-submission' }).first().click(); await wait(1000);
+  await p.locator('.ins-tabs [role=tab]', { hasText: 'Pre-submission' }).first().click(); await wait(1000);
   t = await main(p);
   ok(/2–4 documents/.test(t) && /5\+ documents/.test(t), 'the document bands follow the setting');
   await dash(p, 'Leadership');
@@ -167,7 +168,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await go('dash');
   const over = await q.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(over <= 1, `phone: Overview has no sideways scroll (${over}px)`);
-  ok(await q.locator('#df-countby').isVisible() && await q.locator('#df-asof').isVisible(), 'phone: Count by and Data as of are there');
+  await adv(q); ok(await q.locator('#df-countby').isVisible() && await q.locator('#df-asof').isVisible(), 'phone: Count by and Data as of are there');
   await shot(q, 'overview-390');
   for (const [hash, name] of [['dadm', 'admissions-390'], ['targets', 'targets-390'], ['dset', 'settings-390'], ['dlead', 'leadership-390'], ['dfin', 'finance-390']]) {
     await go(hash);

@@ -76,7 +76,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await dash(p, 'Leadership');
     ok(/Latest active: Q4 check/.test(await p.$eval('#tg-ver', (s) => s.options[s.selectedIndex].textContent)), 'Leadership now compares with it');
     // Leadership: forecast and one revenue figure
-    await p.locator('.ins-tabs__t', { hasText: 'Targets by level' }).click(); await wait(1500);
+    await p.locator('.ins-tabs [role=tab]', { hasText: 'Targets by level' }).click(); await wait(1500);
     const lt = await main(p);
     ok(/Forecast \d+/.test(lt), 'enrolments show the forecast');
     ok(/AUD [\d,]+ \/ AUD [\d,]+/.test(lt) && !/GBP|NZD/.test(await p.locator('main .ins-card table').innerText()), 'revenue: one figure in AUD');

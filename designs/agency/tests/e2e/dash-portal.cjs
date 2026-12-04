@@ -16,7 +16,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.goto(URL + '#home'); await p.waitForSelector('.shell__side', { state: 'attached' }); await wait(1500);
   const dash = async (label) => { await p.locator('.pnav__group', { hasText: 'Dashboards' }).first().click(); await wait(300); await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + label + '\\s*$') }).first().click(); await wait(1500); };
   const stat = async (title) => {
-    const l = await p.$$eval('.ins-stat', (xs) => xs.map((x) => [x.querySelector('.ins-stat__k')?.textContent.trim(), x.querySelector('.ins-stat__n')?.textContent.trim()]));
+    const l = await p.$$eval('.ins-stat, .ins-flow__step', (xs) => xs.map((x) => [x.querySelector('.ins-stat__k, .ins-flow__label')?.textContent.trim(), x.querySelector('.ins-stat__n, .ins-flow__n')?.textContent.trim()]));
     const hit = l.find(([k]) => k === title);
     return hit ? +hit[1].replace(/[^\d]/g, '') : null;
   };
@@ -28,7 +28,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const n = await stat('Applications');
   ok(n > 0, `Overview counts the portal’s applications (${n})`);
   // open the applications behind the number
-  await p.locator('button.ins-stat', { hasText: /^Applications/ }).first().click(); await wait(800);
+  await p.locator('button.ins-stat, button.ins-flow__step', { hasText: /^Applications/ }).first().click(); await wait(800);
   const ids = await p.$$eval('.ins-drill .irow__sub button', (bs) => bs.map((b) => b.textContent.trim()));
   ok(ids.length > 0 && ids.every((x) => /^GSP-\d+$/.test(x)), 'the applications behind a number are GSP applications: ' + ids.slice(0, 4).join(', '));
   ok(!listIds.length || ids.some((x) => listIds.includes(x)), 'they are the ones on the Applications page');

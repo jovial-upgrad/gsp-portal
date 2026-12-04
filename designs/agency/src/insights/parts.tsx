@@ -1,7 +1,8 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Sheet } from '../components/Sheet';
-import { Filter, Pager, downloadCsv, usePaged } from '../institution/records/parts';
+import { Filter, Pager, RecordTabs, downloadCsv, usePaged } from '../institution/records/parts';
+import { Icon } from '../components/Icon';
 import { STAGES, STATUS } from '../data/applications';
 import type { Reporting, RepApp } from './data';
 import { COUNT_BY, countByOf, courseOf, daysSince, intakeText, lastChange, options, stageNow, uniOf, type CountBy, type Filters, type Grain, type InsightSettings, noFilters, filtersOn } from './metrics';
@@ -10,67 +11,101 @@ import { todayIso } from '../institution/data/records';
 
 /* ---------- the filter bar, the same on every dashboard ---------- */
 /**
- * The filter bar every dashboard shares (one per role, kept in the dashboards' store, so every section has the same):
- * the filters, the From–To range with **Count by** (which date puts an application in it) and **Data as of** (a past
- * day: every number as it stood at that day's end, read back from the applications' dated history). The line under it
- * says how the page counts and when its data is from.
+ * The filter bar every dashboard shares (one per role, kept in the dashboards' store, so every section has the same).
+ * 4 Dec (Nesil's design language, R480): one card. The four main filters on one line with **Advanced filters** (a
+ * count of those set) and **Clear filters** (always there, greyed out until something is set); opened, Advanced holds
+ * the people filters, **Count by** with its From–To range and **Data as of**. The card's foot: All, Live or Closed, and
+ * how the page counts and when its data is from, with a pencil that opens Advanced.
  */
 export function FilterBar({ d, f, set }: { d: Reporting; f: Filters; set: (f: Filters) => void }) {
   const o = useMemo(() => options(d), [d]);
   const cb = countByOf(f.countBy);
   const today = todayIso();
   const put = <K extends keyof Filters>(k: K) => (v: Filters[K]) => set({ ...f, [k]: v });
+  const adv = [f.region, f.rm, f.bdm, f.rp].filter((x) => x.length).length + (f.from || f.to ? 1 : 0) + (f.countBy !== noFilters().countBy ? 1 : 0) + (f.asOf ? 1 : 0);
+  const [openAdv, setOpenAdv] = useState(adv > 0);
+  const any = filtersOn({ ...f, state: 'all' }) > 0;
   return (
-    <div className="ins-filters" role="group" aria-label="Filters">
-      <Filter id="df-intake" label="Intake" all="All intakes" value={f.intake} options={o.intake} labels={intakeText} onChange={put('intake')} />
-      <Filter id="df-dest" label="Destination" all="All destinations" value={f.dest} options={o.dest} onChange={put('dest')} />
-      <Filter id="df-country" label="Source country" all="All source countries" value={f.country} options={o.country} onChange={put('country')} />
-      <Filter id="df-region" label="Sales region" all="All sales regions" value={f.region} options={o.region} onChange={put('region')} />
-      <Filter id="df-uni" label="University" all="All universities" value={f.uni} options={o.uni} onChange={put('uni')} />
-      <Filter id="df-rm" label="Regional manager" all="All regional managers" value={f.rm} options={o.rm} onChange={put('rm')} />
-      <Filter id="df-bdm" label="Application BDM" all="All application BDMs" value={f.bdm} options={o.bdm} onChange={put('bdm')} />
-      <Filter id="df-rp" label="RP" all="All RPs" value={f.rp} options={o.rp} onChange={put('rp')} />
-      <span className="ins-filters__dates">
-        <label htmlFor="df-from">{cb.range}</label>
-        <input id="df-from" type={f.countBy === 'intake' ? 'month' : 'date'} value={f.countBy === 'intake' ? f.from.slice(0, 7) : f.from} onChange={(e) => set({ ...f, from: e.target.value })} />
-        <span aria-hidden="true">–</span>
-        <label htmlFor="df-to" className="vh">
-          {cb.range} to
-        </label>
-        <input id="df-to" type={f.countBy === 'intake' ? 'month' : 'date'} value={f.countBy === 'intake' ? f.to.slice(0, 7) : f.to} onChange={(e) => set({ ...f, to: e.target.value })} />
-      </span>
-      <Seg label="Applications" value={f.state} items={[['all', 'All'], ['live', 'Live'], ['closed', STATUS.closed.text]]} onPick={(v) => set({ ...f, state: v })} />
-      <span className="ins-filters__when" role="group" aria-label="Count by and data as of">
-        <span className="ins-filters__field">
-          <label htmlFor="df-countby">Count by</label>
-          <SelectInput id="df-countby" value={f.countBy} onChange={(e) => set({ ...f, countBy: e.target.value as CountBy, from: '', to: '' })}>
-            {COUNT_BY.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </SelectInput>
-        </span>
-        <span className="ins-filters__field">
-          <label htmlFor="df-asof">Data as of</label>
-          <input id="df-asof" type="date" max={today} value={f.asOf} onChange={(e) => set({ ...f, asOf: e.target.value && e.target.value < today ? e.target.value : '' })} />
-        </span>
-      </span>
-      {filtersOn(f) > 0 && (
-        <Button variant="secondary" size="sm" className="ins-filters__clear" onClick={() => set(noFilters())}>
+    <section className="ins-filters" role="group" aria-label="Filters">
+      <div className="ins-filters__row">
+        <Filter id="df-intake" label="Intake" all="All intakes" value={f.intake} options={o.intake} labels={intakeText} onChange={put('intake')} />
+        <Filter id="df-dest" label="Destination" all="All destinations" value={f.dest} options={o.dest} onChange={put('dest')} />
+        <Filter id="df-uni" label="University" all="All universities" value={f.uni} options={o.uni} onChange={put('uni')} />
+        <Filter id="df-country" label="Source country" all="All source countries" value={f.country} options={o.country} onChange={put('country')} />
+        <button type="button" className={`aadv__toggle ins-filters__adv ${adv ? 'is-set' : ''}`} aria-expanded={openAdv} aria-controls="df-advanced" onClick={() => setOpenAdv((x) => !x)}>
+          <Icon name="sliders" size={18} />
+          Advanced filters
+          {adv > 0 && <span className="aadv__n num">{adv}</span>}
+          <Icon name="chevronDown" size={16} className="aadv__chev" />
+        </button>
+        <button type="button" className="btn btn--link ins-filters__clear" disabled={!any} onClick={() => set({ ...noFilters(), state: f.state })}>
+          <Icon name="close" size={16} />
           Clear filters
-        </Button>
+        </button>
+      </div>
+      {openAdv && (
+        <div id="df-advanced" className="ins-filters__row ins-filters__row--adv" role="group" aria-label="Advanced filters">
+          <Filter id="df-region" label="Sales region" all="All sales regions" value={f.region} options={o.region} onChange={put('region')} />
+          <Filter id="df-rm" label="Regional manager" all="All regional managers" value={f.rm} options={o.rm} onChange={put('rm')} />
+          <Filter id="df-bdm" label="Application BDM" all="All application BDMs" value={f.bdm} options={o.bdm} onChange={put('bdm')} />
+          <Filter id="df-rp" label="RP" all="All RPs" value={f.rp} options={o.rp} onChange={put('rp')} />
+          <span className="ins-filters__when" role="group" aria-label="Count by, its dates and data as of">
+            <span className="ins-filters__field">
+              <label htmlFor="df-countby">Count by</label>
+              <SelectInput id="df-countby" value={f.countBy} onChange={(e) => set({ ...f, countBy: e.target.value as CountBy, from: '', to: '' })}>
+                {COUNT_BY.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </span>
+            <span className="ins-filters__dates">
+              <label htmlFor="df-from">{cb.range}</label>
+              <input id="df-from" type={f.countBy === 'intake' ? 'month' : 'date'} value={f.countBy === 'intake' ? f.from.slice(0, 7) : f.from} onChange={(e) => set({ ...f, from: e.target.value })} />
+              <span aria-hidden="true">to</span>
+              <label htmlFor="df-to" className="vh">
+                {cb.range} to
+              </label>
+              <input id="df-to" type={f.countBy === 'intake' ? 'month' : 'date'} value={f.countBy === 'intake' ? f.to.slice(0, 7) : f.to} onChange={(e) => set({ ...f, to: e.target.value })} />
+            </span>
+            <span className="ins-filters__field">
+              <label htmlFor="df-asof">Data as of</label>
+              <input id="df-asof" type="date" max={today} value={f.asOf} onChange={(e) => set({ ...f, asOf: e.target.value && e.target.value < today ? e.target.value : '' })} />
+            </span>
+          </span>
+        </div>
       )}
-      <p className="ins-filters__asof" role="status">
-        <strong>Data as of {f.asOf ? `${dayWords(f.asOf)}, end of day` : `${dayWords(today)}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (live)`}</strong>
-        {` · counted ${cb.words}${f.from || f.to ? `, ${rangeWords(f)}` : ''}`}
-        {f.asOf && (
-          <button type="button" className="tg-edit" onClick={() => set({ ...f, asOf: '' })}>
-            Back to live
+      <div className="ins-filters__row ins-filters__foot">
+        <span className="ins-filters__k">Applications</span>
+        <Seg label="Applications" value={f.state} items={[['all', 'All'], ['live', 'Live'], ['closed', STATUS.closed.text]]} onPick={(v) => set({ ...f, state: v })} />
+        <p className="ins-filters__asof" role="status">
+          <span>
+            {`Counted ${cb.words}${f.from || f.to ? `, ${rangeWords(f)}` : ''} · Data as of `}
+            <strong>{f.asOf ? `${dayWords(f.asOf)}, end of day` : `${dayWords(today)}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (live)`}</strong>
+          </span>
+          {f.asOf && (
+            <button type="button" className="tg-edit" onClick={() => set({ ...f, asOf: '' })}>
+              Back to live
+            </button>
+          )}
+          <button
+            type="button"
+            className="ins-filters__pen"
+            aria-label="Change Count by and Data as of"
+            title="Change Count by and Data as of"
+            aria-controls="df-advanced"
+            aria-expanded={openAdv}
+            onClick={() => {
+              setOpenAdv(true);
+              setTimeout(() => document.getElementById('df-countby')?.focus(), 50);
+            }}
+          >
+            <Icon name="edit" size={16} />
           </button>
-        )}
-      </p>
-    </div>
+        </p>
+      </div>
+    </section>
   );
 }
 const dayWords = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -87,7 +122,8 @@ export function Seg<K extends string>({ label, value, items, onPick }: { label: 
     <span className="ins-seg" role="group" aria-label={label}>
       {items.map(([k, t]) => (
         <button key={k} type="button" aria-pressed={value === k} onClick={() => onPick(k)}>
-          {t}
+          {value === k && <span className="ins-seg__lens" />}
+          <span className="ins-seg__t">{t}</span>
         </button>
       ))}
     </span>
@@ -315,22 +351,26 @@ export const CsvButton = <R,>({ name, rows, cols }: { name: string; rows: R[]; c
     Download CSV
   </Button>
 );
-/** A page's own tabs. */
+/**
+ * A page's own tabs. 4 Dec (Nesil's design language, R480): the portal's pill tabs (a soft track, the picked one a white
+ * pill that slides), scrolling sideways in their row when they don't fit, never cut off.
+ */
 export function Tabs<K extends string>({ value, items, onPick, label }: { value: K; items: [K, string][]; onPick: (k: K) => void; label: string }) {
+  const id = `ins-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   return (
-    <div className="ins-tabs" role="tablist" aria-label={label}>
-      {items.map(([k, t]) => (
-        <button key={k} type="button" role="tab" aria-selected={value === k} className="ins-tabs__t" onClick={() => onPick(k)}>
-          {t}
-        </button>
-      ))}
+    <div className="ins-tabs">
+      <RecordTabs id={id} label={label} tabs={items.map(([key, l]) => ({ key, label: l }))} tab={value} setTab={onPick} />
     </div>
   );
 }
-/** A stat tile that opens its applications. */
-export function Stat({ title, apps, count, sub, open }: { title: string; apps: RepApp[]; count?: number | string; sub?: string; open: (t: string, a: RepApp[]) => void }) {
+/**
+ * A stat tile that opens its applications. 4 Dec (Nesil's design language, R480): the label in sentence case, the
+ * number, one line; a 4px bar on the left in one quiet accent (calmer colours: the bar says nothing on its own), or in
+ * the waiting colour for a tile that counts what's late (`tone="late"`).
+ */
+export function Stat({ title, apps, count, sub, open, tone }: { title: string; apps: RepApp[]; count?: number | string; sub?: string; open: (t: string, a: RepApp[]) => void; tone?: 'late' }) {
   return (
-    <button type="button" className="ins-stat" onClick={() => apps.length && open(title, apps)} aria-label={`${title}: ${count ?? apps.length}, open the list`}>
+    <button type="button" className={`ins-stat${tone ? ` ins-stat--${tone}` : ''}`} onClick={() => apps.length && open(title, apps)} aria-label={`${title}: ${count ?? apps.length}, open the list`}>
       <span className="ins-stat__k">{title}</span>
       <span className="ins-stat__n">{typeof count === 'string' ? count : (count ?? apps.length).toLocaleString('en-GB')}</span>
       {sub && <span className="ins-stat__sub">{sub}</span>}
