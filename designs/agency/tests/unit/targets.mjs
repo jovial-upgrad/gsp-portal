@@ -127,37 +127,8 @@ try {
   ok('ticking Projection marks the version and logs old → new', pm.versions.find((v) => v.id === 'tv-aop').projection === true && pm.log[0].old === 'no' && pm.log[0].new === 'yes');
   ok('ticking what is already ticked changes nothing', t.markProjection(st0, 'tv-bd-proj', true, 'x', 15) === st0);
 
-  /* ---------- allocation: does each level add up to the one above? ---------- */
-  const unis = [{ name: 'University of Wollongong', country: 'Australia', ip: 'Southbridge Pathways' }, { name: 'Flinders University', country: 'Australia', ip: 'Northgate University Group' }, { name: 'University of Greenwich', country: 'UK', ip: 'Southbridge Pathways' }];
-  const tree = t.treeOf(d, 'upGrad GSP', unis);
-  ok('the tree: the company has sales regions and destinations under it', tree('Company', 'upGrad GSP').map((c) => c.level).join() === 'Sales region,Destination');
-  ok('a sales region has its Recruitment queue’s people; a BDM their RPs; a destination and an IP their universities', tree('Sales region', 'India')[0].names.includes('Aditya Rao') && tree('BDM', 'Aditya Rao')[0].names.every((x) => d.rps.some((rp2) => t.rpLabel(rp2) === x && rp2.bdm === 'Aditya Rao')) && tree('Destination', 'Australia')[0].names.length === 2 && tree('IP', 'Southbridge Pathways')[0].names.join() === 'University of Wollongong,University of Greenwich');
-  const al = t.allocation(t.latestActive(vs, today), tree);
-  const one = (lv, n, per, k, below) => al.find((x) => x.level === lv && x.name === n && x.period === per && x.key === k && x.below === below);
-  const ond = one('Company', 'upGrad GSP', "OND '26", 'received', 'Sales region');
-  ok('Company OND applications: the five regions add up to 405 of 520, 115 not set below', ond && ond.set === 520 && ond.sum === 170 + 100 + 60 + 45 + 30 && ond.gap === 115 && ond.state === 'short' && ond.withTarget === 5 && t.allocWords(ond) === '115 not set below', JSON.stringify(ond));
-  const dst = one('Company', 'upGrad GSP', "OND '26", 'enrolled', 'Destination');
-  ok('…its enrolments by destination: 24 of 25', dst && dst.sum === 14 + 8 + 2 && dst.gap === 1, JSON.stringify(dst));
-  const sania = one('BDM', 'Sania', "OND '26", 'received', 'RP');
-  ok('a BDM’s RP targets that add up to less: the rest is the other RPs’, never a gap', al.filter((x) => x.below === 'RP' && x.withTarget > 0 && x.gap > 0).every((x) => x.state === 'rest' && /for the other RPs$/.test(t.allocWords(x))) && sania && sania.below === 'RP');
-  ok('only over and short are gaps', t.ALLOC_GAPS.join() === 'over,short');
-  const bare = al.find((x) => x.level === 'BDM' && x.below === 'RP' && x.withTarget === 0);
-  ok('a BDM with no RP targets: Nothing set below', bare && bare.state === 'none' && t.allocWords(bare) === 'Nothing set below');
-  ok('revenue is checked only where the level below can have it', !al.some((x) => x.key === 'revenue' && !t.REVENUE_LEVELS.includes(x.below)));
-  const firstAdds = al.findIndex((x) => x.state === 'adds');
-  ok('mismatches first, then the ones that add up', firstAdds === -1 || al.slice(firstAdds).every((x) => x.state === 'adds'));
-  const q = ['2026-10', '2026-11', '2026-12'];
-  const mine = { id: 'a', name: 'A', kind: 'AOP', status: 'Draft', from: '', by: 'x', at: today, rates: {}, rows: [
-    { level: 'Sales region', name: 'India', period: "OND '26", months: q, values: { enrolled: 4 } },
-    { level: 'BDM', name: 'Aditya Rao', period: "OND '26", months: q, values: { enrolled: 3 } },
-  ] };
-  const india = t.allocation(mine, tree).find((x) => x.name === 'India');
-  ok('a region whose BDMs add up to less: short by 1', india.sum === 3 && india.gap === 1 && india.state === 'short');
-  const other = tree('Sales region', 'India')[0].names.find((x) => x !== 'Aditya Rao');
-  const over = t.allocation({ ...mine, rows: [...mine.rows, { level: 'BDM', name: other, period: "OND '26", months: q, values: { enrolled: 2 } }] }, tree).find((x) => x.name === 'India');
-  ok('…and one that adds up to more: Over by 1', over.state === 'over' && t.allocWords(over) === 'Over by 1');
-  const even = t.allocation({ ...mine, rows: [...mine.rows, { level: 'BDM', name: other, period: "OND '26", months: q, values: { enrolled: 1 } }] }, tree).find((x) => x.name === 'India');
-  ok('…and one that adds up: Adds up', even.state === 'adds' && t.allocWords(even) === 'Adds up');
+  /* ---------- 4 Dec: each level's targets stand on their own (no Allocation) ---------- */
+  ok('no Allocation any more', t.allocation === undefined && t.treeOf === undefined);
 
   /* ---------- 3 Dec: month and quarter rows for the same name and target: the quarter row is used ---------- */
   const mq = t.readTargets('Level,Name,Period,Applications,Enrolments\nBDM,Sania,JFM 27,100,10\nBDM,Sania,2027-01,40,3\nBDM,Sania,2027-02,,4\nBDM,Harsh,2027-01,5,1\nBDM,Sania,OND 26,,2\nBDM,Sania,2026-10,30,', names);

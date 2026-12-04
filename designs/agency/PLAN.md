@@ -415,3 +415,7 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 - `references/prototype/gsp-partner-portal.html`: walked as all 5 agency logins and the sign-up login, through every onboarding state; code read for `ST`, `NEXT`, `NEEDS`, `SU_DOCS`, `DOCRULES`, `BDM_RULE`, `ADM_SPOC`, team and branch rules, eligibility (`elig`), the apply flow, document sorting (`uploadReview`) and turnaround lines (`tatLine`)
 - `references/audits/*_BOA_*`, `*_COU_*`, `*_HOA_*` and `references/competitors/ApplyBoard_*`: exact wording and counts
 - Skills: `gsp-design` (product context, screen-to-reference map, reference analysis, AI patterns; G-02, G-11, G-13, G-16, G-29, G-35, G-47 viewed), `animation-library-by-nesil`, `upgrad-design-system`
+
+### Later: after round 1 (UAT with commissions and dashboards)
+
+- **Raise a request** (Jovial, 4 Dec 15:44, R427): agreed in principle, parked until after UAT. A **Raise a request** button on RP, Master Partner, institution partner, university and application records; a small pop-up to pick the request type (the types for that kind of record, from Admin › Task Rules › Requests people can raise, grouped by the queue they go to), a note and an optional file; the request becomes a task in that queue with its SLA; a line in the record's Logs; the person who raised it is notified when it's done.

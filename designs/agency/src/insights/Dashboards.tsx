@@ -14,10 +14,10 @@ import { groupOf } from '../finance/commission/model';
 import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
 import { fromPortal } from './fromPortal';
 import { OpenAppContext } from './parts';
-import { keysOf, namesFor, periodOf, pickedVersion, ratesFrom, revenueLines, scopeOf, treeOf, type TargetCtx } from './targets';
+import { keysOf, namesFor, periodOf, pickedVersion, ratesFrom, revenueLines, scopeOf, type TargetCtx } from './targets';
 import { invoicedOrPaid } from './money';
 import { targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
-import { asOfAt, asOfSet, stageRates, uniOf } from './metrics';
+import { asOfAt, asOfSet, stageRates } from './metrics';
 import { VersionPicker } from './TargetMeter';
 import { Overview } from './Overview';
 import { Admissions } from './Admissions';
@@ -106,7 +106,6 @@ export function Dashboards({
   const rev = useMemo(() => revenueLines(cres.txs, (t) => groupOf(t.side, t.status) !== 'none', invoicedOrPaid), [cres.txs]);
   // the forecast's rates: each stage's conversion to enrolment, as the Country report's
   const conv = useMemo(() => stageRates(rep.apps, ins, now), [rep.apps, ins, now]);
-  const tree = useMemo(() => treeOf(live, company, ctxUnis().map((u) => ({ name: uniOf(u.id), country: u.country, ip: ipName(u.ip) }))), [live, company]);
   // Jovial, 3 Dec: a BDM sees their own targets and their region's (Admin's queues); whoever can edit Targets sees all
   const scope = useMemo(() => (canEdit(eff, 'targets') ? null : scopeOf(me, cfg.users, cfg.queues, cfg.regions, rep.rps)), [eff, me, cfg.users, cfg.queues, cfg.regions, rep.rps]);
   const tg: TargetCtx = useMemo(() => {
@@ -133,7 +132,7 @@ export function Dashboards({
     ) : key === 'settings' ? (
       <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings')} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
     ) : (
-      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} tree={tree} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
+      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
     );
   return (
     // the dashboards decide what can be changed themselves, whatever the page around them is

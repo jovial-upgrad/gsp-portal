@@ -218,6 +218,4 @@
 /* Targets v3 (3 Dec night): a version's status beside its name; the published note; Allocation; Publish's summary */
 .tg-vt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
 .tg-lock { padding: 0 var(--sp-20) var(--sp-12); }
-.tg-alloc__lv { display: block; font-size: var(--t-caption); color: var(--text-3); }
-.tg-alloc td:last-child, .tg-alloc td:nth-child(2) { white-space: nowrap; }
 .tg-pubsum { margin: 0; padding-left: var(--sp-20); display: grid; gap: var(--sp-6); color: var(--text-2); }

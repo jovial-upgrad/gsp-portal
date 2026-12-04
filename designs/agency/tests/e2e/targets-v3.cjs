@@ -1,6 +1,6 @@
 // Targets v3 (Jovial, 3 Dec night: the PM / Finance / Leadership rethink): Admin › Dashboards › Targets: three targets;
 // a published version doesn't change (no Change buttons, Start a revision instead); a draft changes in place, its plan
-// rates too, logged old → new; Allocation (does each level add up); Publish from a day, then it's what Leadership compares
+// rates too, logged old → new; no Allocation (4 Dec: levels needn't add up); Publish from a day, then it's what Leadership compares
 // with; drafts never reach the picker; an upload goes into a draft and names the columns that are no longer targets;
 // Leadership's forecast and one AUD revenue; a BDM sees their own and their region's; phones.
 const { chromium } = require('playwright');
@@ -43,8 +43,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/Revised 30 Oct/.test(await p.$eval('#tg-open', (s) => s.options[s.selectedIndex].textContent)) && /Published/.test(await p.locator('#tg-ver-t').innerText()), 'opens on the version Leadership compares with, Published');
     ok(!(await p.getByRole('button', { name: /^Change / }).count()) && /doesn’t change\. To change a target, start a revision/.test(t), 'a published version has no Change: it says to start a revision');
     ok((await opts(p, '#tg-open')).some((x) => /JFM re-forecast · Draft/.test(x)), 'the draft is offered here');
-    ok(/Allocation/.test(t) && (await p.locator('.tg-alloc tbody tr').count()) > 0, 'Allocation lists what doesn’t add up');
-    ok(/Over by|not set below/.test(await p.locator('.tg-alloc').innerText()), 'Allocation names the gaps: ' + (await p.locator('.tg-alloc tbody tr').first().innerText()).replace(/\s+/g, ' '));
+    ok(!/Allocation/.test(t) && !(await p.locator('.tg-alloc').count()) && /don’t have to add up/.test(t), '4 Dec: no Allocation; each level’s targets stand on their own');
     // Start a revision
     await p.getByRole('button', { name: 'Start a revision' }).click(); await wait(500);
     await dlg(p).getByRole('button', { name: 'Start the draft' }).click(); await wait(300);
@@ -70,7 +69,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.selectOption('#tg-open', { label: 'Q4 check · Draft' }); await wait(800);
     await p.getByRole('button', { name: 'Publish' }).first().click(); await wait(500);
     const pub = await dlg(p).innerText();
-    ok(/don’t add up to the level below/.test(pub) && /in place of Revised 30 Oct/.test(pub), 'Publish says what doesn’t add up and what it replaces');
+    ok(!/add up/.test(pub) && /in place of Revised 30 Oct/.test(pub), 'Publish says what it replaces, nothing about adding up');
     await dlg(p).getByRole('button', { name: 'Publish' }).click(); await wait(1000);
     t = await main(p);
     ok(/Published/.test(await p.locator('#tg-ver-t').innerText()) && /published Q4 check/.test(t) && !(await p.getByRole('button', { name: /^Change / }).count()), 'published: fixed, logged');

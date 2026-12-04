@@ -836,4 +836,5 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] Jovial, 4 Dec: Currency Exchange (R425) and scholarship expiry (R424). (4 Dec 2026, branch fx-scholar)
 - [x] Jovial, 4 Dec: **dashboard data should come from real data**: the sample partners, students and applications are seeded into the portal's own stores, the ones every page reads (R430). (4 Dec 2026, branch portal-seed)
 - [x] Jovial, 4 Dec: **dashboard data comes from real data**: the dashboards read the portal's own applications, students, RPs and Admin's people (R431), not a made-up set; a dashboard's application opens on its own page. (4 Dec 2026, branch dash-adapter)
-
+- [x] Jovial, 4 Dec 15:44: **targets at each level stand on their own** (company and sales region are set separately; BDMs' needn't add up to their RPs'): Allocation removed (R426). (4 Dec 2026, branch targets-free)
+- [ ] Later (after round 1 UAT): **Raise a request** on records (R427, PLAN › Later).
