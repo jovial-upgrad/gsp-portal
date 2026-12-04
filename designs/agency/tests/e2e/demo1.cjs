@@ -135,6 +135,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     ok('after the agreement is signed, Send back isn’t offered on verified documents', (await p.locator('.ops-doc').getByRole('button', { name: /^Send back/ }).count()) === 0);
     // admins, from the RP record
+    // R420 (4 Dec): the Team is a tab of its own on the RP record
     await p.getByRole('tab', { name: /^Team/ }).click(); await wait(p, 500);
     await p.getByRole('button', { name: 'Change admins' }).click(); await wait(p, 500);
     await sheet(p).locator('label', { hasText: 'Vikram Desai' }).click(); await sheet(p).locator('label', { hasText: 'Ananya Rao' }).click(); await wait(p, 200);

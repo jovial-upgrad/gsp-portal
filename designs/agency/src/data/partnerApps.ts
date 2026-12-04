@@ -3,6 +3,7 @@ import { partnerStudent, sampleStudents, type Student } from './students';
 import { sampleApplications } from './applications';
 import { sampleEnrolments } from '../finance/commission/seed';
 import { sampleRps } from '../institution/data/records';
+import { bulkApplications, bulkStudents } from './seedBulk';
 
 /**
  * Other recruitment partners' applications (B8, 2 Dec): the sample agency's are in `sampleApplications`; these are the
@@ -149,5 +150,5 @@ export function partnerApplications(): Application[] {
 }
 
 /** What GSP's roles start with: the sample agency's applications and students, and the other partners'. */
-export const gspApplications = () => [...sampleApplications(), ...partnerApplications()];
-export const gspStudents = (me: string) => [...sampleStudents(me), ...partnerStudents(me)];
+export const gspApplications = () => [...sampleApplications(), ...partnerApplications(), ...bulkApplications()];
+export const gspStudents = (me: string) => [...sampleStudents(me), ...partnerStudents(me), ...bulkStudents(me)];

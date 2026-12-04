@@ -89,7 +89,8 @@ const open = async (b, role) => {
     const { p, errs } = await open(b, 'rp-ops');
     await p.locator('.shell__side nav button', { hasText: /^Commission setup$/ }).first().click(); await wait(1000);
     const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
-    ok(tabs.length === 2 && /RP/.test(tabs[0]) && /Agreement/.test(tabs[1]), 'RP Ops Commission setup: RP records and Agreements only: ' + tabs.join(', '));
+    // R421 (4 Dec): and Notices, where RP Ops sets notices up (its own Notices page is gone)
+    ok(tabs.length === 3 && /RP/.test(tabs[0]) && /Agreement/.test(tabs[1]) && /Notices/.test(tabs[2]), 'RP Ops Commission setup: RP records, Agreements and Notices: ' + tabs.join(', '));
     ok(errs.length === 0, 'RP Ops: no page errors ' + errs.join(' | '));
   }
 

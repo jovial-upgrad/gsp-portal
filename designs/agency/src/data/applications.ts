@@ -490,6 +490,12 @@ export type Application = {
   /** Q10 (Jovial, 2 Dec): the application this one continues after a deferral, and the one a deferred application continues as. */
   deferredFrom?: string;
   deferredTo?: string;
+  /**
+   * Its dated status changes, oldest first (4 Dec, R430): the record the dashboards count from (a status and when it
+   * moved to it; `closed` is the close, with `end`). The seeded applications carry them; one made in the prototype
+   * starts without and its history's dates stand in.
+   */
+  moves?: { s: StatusKey; at: number }[];
 };
 
 export const courseOf = (a: Pick<Application, 'courseId'>) => COURSES.find((c) => c.id === a.courseId)!;
