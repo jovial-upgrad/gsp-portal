@@ -900,6 +900,11 @@ One way to compare with targets on every dashboard. `src/insights/targets.ts` ho
 
 - **Scholarships** (GSP · Institution › Universities › Scholarships): Add/Edit a scholarship has a required **Expiry date** (today or later for a new one). Each card shows "Expires …"; past it, GSP sees "Expired: partners don’t see it" and the scholarship drops out of every course dialog (`scholarshipLive`).
 - **Currency Exchange** (Admin › Course Configuration): the rates in force only, with **Last updated** (when, who) on each line. No week picker, no Used for, no Since last week, no Fetch with AI. Earlier rates stay underneath, dated, for lines already paid.
+### Record documents, the RP's submitted documents, thread mentions (Jovial, 4 Dec 11:46; R440–R444)
+
+- **Record Documents tabs**: GSP · Admin adds, replaces and deletes on universities, RPs and Master Partners (`uni.documents.edit`, `partner.documents.edit` in Admin's access). A migrated document's Added By is who uploaded it on the old platform, with an "Old platform" marker, on its original date (`RecordDoc.migrated`; the seeded ones are credited from `OLD_PLATFORM_UPLOADERS`).
+- **The RP's onboarding documents** (Profile › Business documents, and the documents pop-up from Home): until the agreement is signed, the file GSP rejected opens beside its reason (also while a new one is chosen), the earlier versions are listed open with their state and reason, and each current file in the pop-up has Preview. After signing, the history folds as before.
+- **Threads**: an @mention notifies the person mentioned on their bell in their own GSP role ("Rohan Desai mentioned you in a thread on Dhaka Global Education", the category and the words); `data/threadMentions.ts` holds the mentions, every GSP portal's bell reads them. Every GSP role except View Only adds threads and replies, even on a record it only looks at (`threads.write`, hidden only in View Only).
 
 ### RP record tabs, RP Ops notices, Key details tabs (Jovial, 4 Dec; R420–R422)
 

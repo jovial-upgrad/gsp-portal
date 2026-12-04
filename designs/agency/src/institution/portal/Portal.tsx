@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
 import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TabMore } from '../../shell/TabMore';
@@ -135,8 +136,12 @@ export function Portal({
   // the bell and the megaphone (30 Oct): GSP's notifications, real ones from the RP while connected, and the live
   // announcements this team publishes (they stay in this role, by Nesil's 29 Oct rule)
   const ownAnns = useMemo(() => ({ list: db.anns, names: Object.fromEntries(db.unis.map((u) => [u.id, u.name])) }), [db.anns, db.unis]);
+  // Jovial, 4 Dec: @mentions in record threads, on this person's bell
+  const threadMentions = useThreadMentions();
+  const myMentions = useMemo(() => mentionNotes(threadMentions, GSP_USER.name), [threadMentions]);
   const inbox = useInbox({
     role: 'gsp',
+    extra: myMentions,
     access: 'all',
     agency: acc.agency,
     country,
@@ -383,7 +388,7 @@ export function Portal({
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.22, ease }}
         >
-          <AccessProvider hide={viewOnly ? [] : HIDE} show={viewOnly ? [] : SHOW}>
+          <AccessProvider hide={viewOnly ? ['threads.write'] : HIDE} show={viewOnly ? [] : SHOW}>
             <ViewOnlyProvider on={viewOnly ? section !== 'courses' && section !== 'dashboards' : VIEW.includes(section)}>
               {viewOnly && section !== 'courses' && section !== 'profile' && section !== 'dashboards' && (
                 <ViewOnlyNote page>View only: you can look at everything here. Course search is the one page you can use.</ViewOnlyNote>

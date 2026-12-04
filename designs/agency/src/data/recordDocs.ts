@@ -6,10 +6,10 @@
  * - **RPs and MPs**: the tab holds the partner's documents **migrated from the old platform** (whose way of handling
  *   documents doesn't match the new one's, so they can't move like for like) under the old platform's Category / Sub
  *   Category scheme, and any GSP files the same way since. It is apart from the new platform's onboarding documents
- *   and agreements, which stay where they are, untouched. RP Ops adds, replaces and deletes; other GSP roles look, as
- *   their record access allows. Never in the RP's or the MP's own portal.
+ *   and agreements, which stay where they are, untouched. RP Ops and GSP · Admin add, replace and delete (Admin: Jovial,
+ *   4 Dec); other GSP roles look, as their record access allows. Never in the RP's or the MP's own portal.
  * - **Universities**: documents that belong to the university record itself, under seven categories. GSP · Institution
- *   and Institution Ops add, replace and delete; every other GSP role that opens the university looks and downloads.
+ *   and Institution Ops (and GSP · Admin, 4 Dec) add, replace and delete; every other GSP role that opens the university looks and downloads.
  *   The institution partner's agreements stay on the IP's Documents (R210), not mirrored here.
  * - A log line names the category and sub-category, never the file (as Demo 1's document lines do, R323).
  */
@@ -45,8 +45,12 @@ export const subsOf = (cats: DocCategory[], category: string) => cats.find((c) =
 /** Whether a list has sub-categories at all (the Sub Category column shows only then). */
 export const hasSubs = (cats: DocCategory[]) => cats.some((c) => c.subs.length > 0);
 
-/** A document on a record: its file, where it's filed, who added it and when ("2026-12-03T10:40"). */
-export type RecordDoc = { id: string; file: FileMeta; category: string; sub?: string; by: string; at: string };
+/**
+ * A document on a record: its file, where it's filed, who added it and when ("2026-12-03T10:40"). `migrated`: it came
+ * over from the old platform; `by` and `at` are then who uploaded it there and when (the old portal records both,
+ * Jovial, 4 Dec).
+ */
+export type RecordDoc = { id: string; file: FileMeta; category: string; sub?: string; by: string; at: string; migrated?: boolean };
 
 /** What happened to a document, in a log line. */
 export type RecordDocAction = 'added' | 'replaced' | 'deleted';
@@ -69,9 +73,17 @@ let seq = 0;
 /** A new document on a record, added now. */
 export const newRecordDoc = (v: { file: FileMeta; category: string; sub?: string }, by: string): RecordDoc => ({ id: `rd-${Date.now().toString(36)}-${(++seq).toString(36)}`, file: v.file, category: v.category, ...(v.sub ? { sub: v.sub } : {}), by, at: isoNow() });
 
-/** Who "added" a document that came over from the old platform: Added By reads this, Added On its original date. */
-export const MIGRATED_BY = 'Migrated';
-export const isMigrated = (d: Pick<RecordDoc, 'by'>) => d.by === MIGRATED_BY;
+/** Whether a document came over from the old platform (Added By and Added On are then the old platform's). */
+export const isMigrated = (d: Pick<RecordDoc, 'migrated'>) => !!d.migrated;
+/** The marker beside a migrated document's uploader (Jovial, 4 Dec: in place of the italic "Migrated"). */
+export const OLD_PLATFORM = 'Old platform';
+/**
+ * The people who uploaded partners' documents on the old platform (sample records, as the old portal's export names
+ * them). A seeded migrated document is credited to one of them.
+ */
+export const OLD_PLATFORM_UPLOADERS = ['Sneha Kapoor', 'Vivek Iyer', 'Farah Siddiqui', 'Mohit Arora'];
+/** In a seed list, a document that came from the old platform (its uploader is filled from OLD_PLATFORM_UPLOADERS). */
+const M = '\u0000old';
 
 /** The line under each Documents tab's title: what the tab holds. */
 export const DOCS_NOTE = {
@@ -92,7 +104,16 @@ const ago = (days: number, h = 11, m = 5) => {
 const kb = (n: number) => n * 1024;
 /** One seeded document: [category, sub-category or '', file, size in KB, who, days ago]. */
 type Seed = [string, string, string, number, string, number];
-const seed = (prefix: string, list: Seed[]): RecordDoc[] => list.map(([category, sub, file, size, by, days], i) => ({ id: `${prefix}-${i + 1}`, file: { name: file, size: kb(size) }, category, ...(sub ? { sub } : {}), by, at: ago(days, 9 + (i % 7), (i * 13) % 60) }));
+const seed = (prefix: string, list: Seed[]): RecordDoc[] =>
+  list.map(([category, sub, file, size, by, days], i) => ({
+    id: `${prefix}-${i + 1}`,
+    file: { name: file, size: kb(size) },
+    category,
+    ...(sub ? { sub } : {}),
+    // a migrated one is credited to whoever uploaded it on the old platform
+    ...(by === M ? { by: OLD_PLATFORM_UPLOADERS[(prefix.length + i) % OLD_PLATFORM_UPLOADERS.length], migrated: true } : { by }),
+    at: ago(days, 9 + (i % 7), (i * 13) % 60),
+  }));
 
 /** A short file stem from a university's name: "Flinders" from "Flinders University". */
 const stem = (name: string) => name.replace(/^University of /, '').replace(/ (University|College)$/, '').replace(/[^A-Za-z]+/g, '_');
@@ -126,13 +147,12 @@ export function sampleUniDocs(u: { id: string; name: string; status?: string }, 
 }
 
 /**
- * The RPs' sample documents: those that came over from the old platform (Added By "Migrated", on the date they were
- * first added there), then a few RP Ops has filed since. Only partners that were on the old platform have migrated
+ * The RPs' sample documents: those that came over from the old platform (Added By who uploaded them there, on the
+ * date they were first added there), then a few RP Ops has filed since. Only partners that were on the old platform have migrated
  * ones; partners that signed up on the new platform have none.
  */
 export function sampleRpRecordDocs(r: { id: string; code: string }): RecordDoc[] {
   const c = r.code;
-  const M = MIGRATED_BY;
   const list: Record<string, Seed[]> = {
     'rp-horizon': [
       ['Agreement', 'Executed Agreement', `${c}_GSP_agreement_2022_signed.pdf`, 1320, M, 1480],
@@ -199,7 +219,7 @@ export function sampleMpDocs(id: string): RecordDoc[] {
   const ops = 'Garima Bhardwaj';
   const list: Record<string, RecordDoc[]> = {
     'mp-1001': [
-      { id: 'mpd-0', file: { name: 'HPN-director-passport-Ramesh-KC.pdf', size: 905_000 }, category: 'Director ID', sub: 'Passport', by: MIGRATED_BY, at: '2024-06-14T10:20' },
+      { id: 'mpd-0', file: { name: 'HPN-director-passport-Ramesh-KC.pdf', size: 905_000 }, category: 'Director ID', sub: 'Passport', by: OLD_PLATFORM_UPLOADERS[2], migrated: true, at: '2024-06-14T10:20' },
       { id: 'mpd-1', file: { name: 'HPN-business-registration.pdf', size: 612_000 }, category: 'Due Diligence', sub: 'Business Registration', by: ops, at: '2026-01-08T11:42' },
       { id: 'mpd-2', file: { name: 'HPN-master-partner-agreement-signed.pdf', size: 1_240_000 }, category: 'Agreement', sub: 'Executed Agreement', by: ops, at: '2026-01-08T11:45' },
     ],

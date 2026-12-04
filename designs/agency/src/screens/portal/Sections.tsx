@@ -400,7 +400,7 @@ export function ProfileSection({
                             <span>{slot.error}</span>
                           </p>
                         )}
-                        <DocHistory id={`pdoc-h-${id}`} versions={slot.history} onOpen={(v) => (setViewing({ name: `${need.name} (earlier version)`, file: v.file, note: <span className="pill pill--neutral">{rpDocLabel(v.state)}</span> }), setPreviewing(true))} />
+                        <DocHistory id={`pdoc-h-${id}`} versions={slot.history} defaultOpen={agr?.status !== 'accepted'} onOpen={(v) => (setViewing({ name: `${need.name} (earlier version)`, file: v.file, note: <span className="pill pill--neutral">{rpDocLabel(v.state)}</span> }), setPreviewing(true))} />
                       </div>
                     </li>
                   );

@@ -83,9 +83,11 @@ export type Feature =
   // GSP · Global Ops (Jovial, 18 Nov): the only role that can move an application back to an earlier stage
   | 'app.stage-back'
   // Jovial, 3 Dec (record Documents tabs): who adds, replaces and deletes a university's documents (GSP · Institution,
-  // Institution Ops) and an RP's or Master Partner's (RP Ops); every other role that opens the record looks
+  // Institution Ops) and an RP's or Master Partner's (RP Ops); GSP · Admin both (Jovial, 4 Dec); every other role looks
   | 'uni.documents.edit'
-  | 'partner.documents.edit';
+  | 'partner.documents.edit'
+  // Jovial, 4 Dec: every GSP role adds threads and replies, even on a record it only looks at; GSP · View Only doesn't
+  | 'threads.write';
 type Access = { hide: ReadonlySet<Feature>; show: ReadonlySet<Feature> };
 const AccessCtx = createContext<Access>({ hide: new Set(), show: new Set() });
 export const AccessProvider = ({ hide = [], show = [], children }: { hide?: Feature[]; show?: Feature[]; children: ReactNode }) => (

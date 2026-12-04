@@ -10,7 +10,7 @@ import { dateText } from '../institution/data/records';
 import { FileDrop, Foot } from '../rpops/records/parts';
 import { fmtSize } from '../screens/signup/docs';
 import type { FileMeta } from '../rpops/records/data';
-import { docKind, hasSubs, isMigrated, newestFirst, subsOf, type DocCategory, type RecordDoc } from '../data/recordDocs';
+import { docKind, hasSubs, isMigrated, newestFirst, OLD_PLATFORM, subsOf, type DocCategory, type RecordDoc } from '../data/recordDocs';
 import './recorddocs.css';
 
 const ACCEPT = '.pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
@@ -111,7 +111,7 @@ export function RecordDocs({
                   </td>
                   <td className="recdocs__nw" data-label="Category">{d.category}</td>
                   {subs && <td data-label="Sub Category">{d.sub ?? <span className="muted" aria-label="None" />}</td>}
-                  <td className="recdocs__nw" data-label="Added By">{isMigrated(d) ? <span className="recdocs__mig">{d.by}</span> : d.by}</td>
+                  <td className="recdocs__nw" data-label="Added By">{d.by}{isMigrated(d) && <span className="recdocs__mig">{OLD_PLATFORM}</span>}</td>
                   <td className="num recdocs__on" data-label="Added On">{dateText(d.at)}</td>
                   <td className="recdocs__actcell">
                     <span className="irowacts recdocs__acts">

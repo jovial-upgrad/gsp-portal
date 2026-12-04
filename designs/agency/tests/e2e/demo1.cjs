@@ -74,7 +74,8 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await input.setInputFiles(PDF('PAN-card-new.pdf')); await wait(p, 1800);
     const done = p.locator('.sdoc', { hasText: 'PAN card' }).first();
     ok('…a new file: “New file ready”, and Send to GSP again turns on', (await done.innerText()).includes('New file ready') && (await p.locator('.pdocs__send').getByRole('button', { name: /Send to GSP again/ }).isEnabled()));
-    await done.getByRole('button', { name: /History/ }).click(); await wait(p, 300);
+    // Jovial, 4 Dec: before the agreement is signed the history is open from the start
+    ok('…history open before the agreement is signed', (await done.getByRole('button', { name: /History/ }).getAttribute('aria-expanded')) === 'true');
     const hist = await done.locator('.dhist__list').innerText();
     ok('document history: the earlier file, Rejected, who uploaded it, GSP’s reason (view only)', hist.includes('PAN-card.jpg') && hist.includes('Rejected') && hist.includes('Uploaded by') && hist.includes('blurred') && (await done.locator('.dhist__list input, .dhist__list [type=file]').count()) === 0, hist.replace(/\s+/g, ' ').slice(0, 200));
     await p.locator('.pdocs__send').getByRole('button', { name: /Send to GSP again/ }).click(); await wait(p, 1500);
@@ -134,7 +135,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     ok('after the agreement is signed, Send back isn’t offered on verified documents', (await p.locator('.ops-doc').getByRole('button', { name: /^Send back/ }).count()) === 0);
     // admins, from the RP record
-    await p.getByRole('tab', { name: 'Overview' }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Team/ }).click(); await wait(p, 500);
     await p.getByRole('button', { name: 'Change admins' }).click(); await wait(p, 500);
     await sheet(p).locator('label', { hasText: 'Vikram Desai' }).click(); await sheet(p).locator('label', { hasText: 'Ananya Rao' }).click(); await wait(p, 200);
     await sheet(p).getByRole('button', { name: 'Save' }).click(); await wait(p, 600);

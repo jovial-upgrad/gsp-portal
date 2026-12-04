@@ -8,10 +8,11 @@ const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric'
 /**
  * A document's older versions (Deepesh, Demo 1, 30 Nov): when a document is replaced, the files before it stay here,
  * view only, for the RP and for GSP: who uploaded each and when, the state it had (Rejected, with GSP's reason), and
- * a way to open it. Folded by default under the document.
+ * a way to open it. Folded under the document, except before the RP's agreement is signed (Jovial, 4 Dec: the RP sees
+ * every file it submitted, and which GSP rejected and why, until then).
  */
-export function DocHistory({ id, versions, onOpen }: { id: string; versions?: DocVersion[]; onOpen: (v: DocVersion) => void }) {
-  const [open, setOpen] = useState(false);
+export function DocHistory({ id, versions, onOpen, defaultOpen = false }: { id: string; versions?: DocVersion[]; onOpen: (v: DocVersion) => void; /** Jovial, 4 Dec: open from the start until the agreement is signed, so the RP sees what it sent and what GSP rejected. */ defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   if (!versions?.length) return null;
   return (
     <div className="dhist">

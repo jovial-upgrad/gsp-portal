@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import type { DocNeed } from '../../data/partners';
 import { FILE_RULES, RULES_SHORT, checkFile, fmtSize, type DocSlot } from './docs';
-import { rpDocLabel } from '../../data/rpDocs';
+import { rpDocLabel, type DocVersion } from '../../data/rpDocs';
+import { DocHistory } from '../../components/DocHistory';
 import type { SignupState } from './model';
 
 type SetState = (fn: (s: SignupState) => SignupState) => void;
@@ -128,6 +129,8 @@ export function DocSlotRow({
   locked,
   onFile,
   onClear,
+  onOpen,
+  historyOpen,
 }: {
   doc: DocNeed;
   slot: DocSlot;
@@ -136,6 +139,13 @@ export function DocSlotRow({
   locked: boolean;
   onFile: (file: File) => void;
   onClear: () => void;
+  /**
+   * Jovial, 4 Dec: the RP can open what it submitted until its agreement is signed: the file GSP rejected (beside its
+   * reason) and the earlier versions. Without it (the first sign-up) nothing has been submitted yet.
+   */
+  onOpen?: (v: { file: string; label: string; state?: DocVersion['state'] }) => void;
+  /** The history list open from the start (before the agreement is signed). */
+  historyOpen?: boolean;
 }) {
   const id = slug(doc.name);
   const input = useRef<HTMLInputElement>(null);
@@ -177,6 +187,16 @@ export function DocSlotRow({
             <strong>Why it was rejected</strong>
             {slot.reason}
           </span>
+        </p>
+      )}
+      {/* the file GSP rejected, still there to open until a new one replaces it */}
+      {onOpen && status === 'sent-back' && file && (
+        <p className="dslot__was">
+          <span className="pill pill--bad">{rpDocLabel('rejected')}</span>
+          <button type="button" className="btn btn--link" onClick={() => onOpen({ file: file.name, label: doc.name, state: 'rejected' })}>
+            <Icon name="eye" size={14} /> {file.name}
+            <span className="vh"> (the file GSP rejected)</span>
+          </button>
         </p>
       )}
 
@@ -273,6 +293,7 @@ export function DocSlotRow({
           <span>{error}</span>
         </p>
       )}
+      {onOpen && <DocHistory id={`dslot-h-${id}`} versions={slot.history} defaultOpen={historyOpen} onOpen={(v) => onOpen({ file: v.file, label: `${doc.name} (earlier version)`, state: v.state })} />}
     </li>
   );
 }
