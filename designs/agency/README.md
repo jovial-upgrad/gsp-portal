@@ -959,3 +959,5 @@ Argued out from three seats. **Leadership:** I review applications, enrolments a
 - **Additional**, not Secondary, for a student's other applications (`RANKS`).
 - **List layout**: course and university at most 170 px with …, status 170–180 px on two lines.
 - Tests: `tests/unit/apps-port.mjs`, `tests/e2e/apps-port.cjs`.
+
+**7 Dec (Suman, R498–R501):** the invoice to a university has each line's Transaction date; Finance is reminded (N29) while lines are Ready to invoice, on the days in Setup › Settings ("Remind Finance to invoice a university"); University terms shows the partner's agreement dates read-only; a dashboard number's list has **Open in Applications** (just those applications, with a chip to clear them), and an application's ID is a link with its own address (`#home/applications/<ID>`).

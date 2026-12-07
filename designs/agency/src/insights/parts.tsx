@@ -236,8 +236,9 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
       ['Application', 'Student', 'University', 'Course', 'Destination', 'Intake', 'Application BDM', 'RP', 'RP counsellor', 'Stage', 'Status', 'Days since last change'],
       ...rows.map((a) => [a.id, student.get(a.student)?.name ?? '', uniOf(a.uni), courseOf(a.course), a.dest, intakeText(a.intake), a.bdm, rp.get(a.rp)?.name ?? '', a.counsellor, STAGES[stageNow(a)], statusOf(a), daysSince(lastChange(a), now)]),
     ]);
+  const openApps = useContext(OpenAppsContext);
   return (
-    <Sheet open={open} onClose={onClose} center wide title={title} sub={`${apps.length.toLocaleString('en-GB')} ${apps.length === 1 ? 'application' : 'applications'}`} className="ins-drill" footer={<div className="asf"><div className="asf__acts"><Button variant="secondary" onClick={csv}>Download CSV</Button><Button onClick={onClose}>Done</Button></div></div>}>
+    <Sheet open={open} onClose={onClose} center wide title={title} sub={`${apps.length.toLocaleString('en-GB')} ${apps.length === 1 ? 'application' : 'applications'}`} className="ins-drill" footer={<div className="asf"><div className="asf__acts"><Button variant="secondary" onClick={csv}>Download CSV</Button>{openApps && apps.length > 0 && <Button variant="secondary" onClick={() => (onClose(), openApps(apps.map((a) => a.id), title))}>Open in Applications</Button>}<Button onClick={onClose}>Done</Button></div></div>}>
       <p className="ins-drill__meta">Oldest status change first; 10 a page, the CSV has them all.</p>
       <div className="ins-scroll">
         <table className="itab">
@@ -389,6 +390,8 @@ export function useDrill() {
  * (R431): the dashboards' applications are the portal's, so "Open the application" opens it on the role's own page.
  */
 export const OpenAppContext = createContext<((id: string) => void) | null>(null);
+/** Suman, 7 Dec: opens the role's Applications page with just these applications (a dashboard number's list). */
+export const OpenAppsContext = createContext<((ids: string[], title: string) => void) | null>(null);
 export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number }) {
   const [open, setOpen] = useState(false);
   const openApp = useContext(OpenAppContext);

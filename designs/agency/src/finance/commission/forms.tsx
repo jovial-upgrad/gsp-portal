@@ -671,7 +671,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const [v, setV] = useState<Settings>(s.settings);
   const [gstRows, setGstRows] = useState<{ dest: string; pct: number | null }[]>([]);
   const [grpRows, setGrpRows] = useState<{ name: string; countries: string[] }[]>([]);
-  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', uniPayment: '', rpPayment: '', chatWords: '', chatQueue: '' });
+  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', uniPayment: '', rpPayment: '', raise: '', chatWords: '', chatQueue: '' });
   const [tried, setTried] = useState(false);
   const dirty = useDirty(open, { v, gstRows, grpRows, t });
   useEffect(() => {
@@ -685,6 +685,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       invPrefix: x.invPrefix ?? '',
       billPrefix: x.billPrefix ?? '',
       uniPayment: daysText(x.reminders.uniPayment),
+      raise: daysText(x.reminders.raise ?? []),
       rpPayment: daysText(x.reminders.rpPayment),
       chatWords: (x.chatAlert?.words ?? []).join(', '),
       chatQueue: x.chatAlert?.queue ?? '',
@@ -703,7 +704,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
     gst: gstRows.some((g) => !g.dest || pctBad(g.pct, true)) ? 'Choose the destination and a % from 0 to 100.' : new Set(gstRows.map((g) => g.dest)).size < gstRows.length ? 'Each destination once.' : null,
     groups: grpRows.some((g) => !g.name.trim() || !g.countries.length) ? 'Name each group and choose its countries.' : new Set(grpRows.map((g) => g.name.trim().toLowerCase())).size < grpRows.length ? 'Each group name once.' : null,
     rpGst: t.rpGst.trim() !== '' && !(Number(t.rpGst) >= 0 && Number(t.rpGst) <= 100) ? 'A % from 0 to 100.' : null,
-    days: ![t.uniPayment, t.rpPayment].every(days) ? 'Days, like 0, 7, 14.' : null,
+    days: ![t.uniPayment, t.rpPayment, t.raise].every(days) ? 'Days, like 0, 7, 14.' : null,
     chatQueue: wordsOf(t.chatWords).length && !t.chatQueue ? 'Choose the queue to notify.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -718,7 +719,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         rpGst: t.rpGst.trim() === '' ? undefined : Number(t.rpGst),
         invPrefix: t.invPrefix.trim() || undefined,
         billPrefix: t.billPrefix.trim() || undefined,
-        reminders: { uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment) },
+        reminders: { uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment), raise: daysOf(t.raise) },
         chatAlert: { words: wordsOf(t.chatWords), queue: t.chatQueue },
       },
       me,
@@ -802,6 +803,10 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         <TextInput id="cst-billpre" value={t.billPrefix} onChange={up('billPrefix')} />
       </Field>
       <FormSec title="Reminders to Finance" note="Days, separated by commas. Bell and email; no escalation. The RP gets no reminders about its invoice." />
+      {/* Suman, 7 Dec: reminders while a line is Ready to invoice, until it's invoiced (the task, T86, stays open too) */}
+      <Field id="cst-r1" label="Remind Finance to invoice a university (days)" required error={show('days')} hint="From the day a line is Ready to invoice, until it’s invoiced.">
+        <TextInput id="cst-r1" value={t.raise} invalid={!!show('days')} onChange={up('raise')} />
+      </Field>
       <Field id="cst-r2" label="Remind Finance of a university payment (days)" required error={show('days')} hint="From the line’s due date.">
         <TextInput id="cst-r2" value={t.uniPayment} invalid={!!show('days')} onChange={up('uniPayment')} />
       </Field>

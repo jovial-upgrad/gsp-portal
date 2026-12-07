@@ -370,9 +370,9 @@ export function AppList({
                               </Checkbox>
                             </span>
                           )}
-                          <button type="button" className="arow__open num" onClick={(e) => (e.stopPropagation(), onOpen(a.id))} aria-label={`${a.id}: ${s ? fullName(s) : ''}, ${c.name}`}>
+                          <a href={`#home/applications/${a.id}`} className="arow__open num" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { e.stopPropagation(); return; } e.preventDefault(); e.stopPropagation(); onOpen(a.id); }} aria-label={`${a.id}: ${s ? fullName(s) : ''}, ${c.name}`}>
                             {a.id}
-                          </button>
+                          </a>
                         </span>
                         <span className="arow__sub">
                           {`Started ${shortDate(new Date(a.created))}`}

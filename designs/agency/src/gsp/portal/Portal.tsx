@@ -384,7 +384,7 @@ export function Portal({
     ) : isLocked(section) && join ? (
       <LockedSection section={section} join={join} onDocs={openDocs} go={go} />
     ) : section === 'dashboards' ? (
-      <Dashboards role={'gsp-team'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
+      <Dashboards role={'gsp-team'} me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} />
     ) : section === 'work' ? (
       <MyWork apps={apps} onReassignApp={(id, who) => setApps((xs) => xs.map((x) => (x.id === id ? { ...x, officer: who } : x)))} />
     ) : section === 'inbox' ? (
