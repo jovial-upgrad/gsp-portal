@@ -1797,7 +1797,7 @@ export const rpsWithoutRecord = <R extends { id: string }>(state: CommState, acc
 /** Universities without terms: each makes a T81 task, and the "without terms" tile counts them. */
 export const unisWithoutTerms = <U extends { id: string }>(state: CommState, unis: U[]) => unis.filter((u) => !state.terms.some((t) => t.uni === u.id));
 
-export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27'; title: string; text: string; at: number };
+export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27' | 'N29'; title: string; text: string; at: number };
 /** Whether an RP is shown a line, by its view (Jovial, 11 Nov): its kind (a promotion is course commission; an adjustment
  * is what it adjusts) and its study period. */
 export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
@@ -1845,7 +1845,7 @@ const at9 = (d: string) => Date.parse(`${d}T09:00:00`);
  */
 export function commNotes(state: CommState, res: Result, rpName: (id: string) => string, today = new Date().toISOString().slice(0, 10), unis: Pick<CtxUni, 'id' | 'name' | 'agreement'>[] = []): CommNote[] {
   const total = (ids: string[]) => totalsText(sumBy(ids.map((i) => res.byId.get(i)).filter((x): x is Tx => !!x)));
-  const R = state.settings.reminders ?? { uniPayment: [], rpPayment: [] };
+  const R: { uniPayment: number[]; rpPayment: number[]; raise?: number[] } = state.settings.reminders ?? { uniPayment: [], rpPayment: [] };
   // the RP hears only of lines it's shown (Jovial, 11 Nov): asking for a hidden line's invoice sends it nothing
   const seen = (ids: string[]) => ids.filter((i) => res.byId.get(i)?.rpSees !== false);
   const uniReminders = res.txs
@@ -1865,6 +1865,25 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
         .filter((d) => d <= today)
         .map((d, i): CommNote => ({ id: `n23-${t.id}-${i}`, to: 'finance', rp: t.rp, code: 'N23', title: `Pay ${t.rpName}: ${t.id} is past due`, text: `${money(t.amount, t.currency)}, approved and due ${dayText(t.due)}. Pay it on Commission lines.`, at: at9(d) })),
     );
+  // N29 (Suman, 7 Dec): while a university's lines are Ready to invoice and not invoiced, Finance is reminded on the days
+  // Settings name (from the day each line could be invoiced), one reminder per university and day, with T86's task open
+  const raiseDays = R.raise ?? [];
+  const raiseByUniDay = new Map<string, Tx[]>();
+  res.txs
+    .filter((t) => t.side === 'uni' && t.status === 'Ready to invoice')
+    .forEach((t) =>
+      raiseDays
+        .map((d) => addDays(t.invoiceFrom || t.trigger, d))
+        .filter((d) => d && d <= today)
+        .forEach((d) => {
+          const k = `${t.uni}|${d}`;
+          raiseByUniDay.set(k, [...(raiseByUniDay.get(k) ?? []), t]);
+        }),
+    );
+  const raiseReminders = [...raiseByUniDay.entries()].map(([k, l]): CommNote => {
+    const d = k.split('|')[1];
+    return { id: `n29-${k}`, to: 'finance', rp: '', code: 'N29', title: `Invoice ${l[0].uniName}: ${l.length} ${l.length === 1 ? 'line is' : 'lines are'} ready`, text: `${totalsText(sumBy(l))} Ready to invoice and not invoiced yet. Raise the invoice on Commission lines.`, at: at9(d) };
+  });
   // N24: Finance (and the partner's relationship manager, by email) is told when a university's terms are edited (the terms' Logs)
   const termsChanged = state.logs.filter((l) => l.area === 'terms').map((l): CommNote => ({ id: `n24-${l.id}`, to: 'finance', rp: '', code: 'N24', title: 'University commission terms edited', text: l.text, at: l.at }));
   // N25: monthly, on the 1st, Finance hears which notices and university contracts end before the end of next month
@@ -1900,6 +1919,7 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
     ...(state.debitNotes ?? []).map((d): CommNote => ({ id: `n27-${d.id}`, to: 'rp', rp: d.rp, code: 'N27', title: `GSP asks you to pay back ${totalsText(sumBy(d.txs.map((i) => res.byId.get(i)).filter((x): x is Tx => !!x).map((x) => ({ ...x, amount: -x.amount - (x.recovered ?? 0) }))))}`, text: `Debit note ${d.number}, ${dayText(d.date)}: commission universities took back on your students, with no payment from GSP to set it against. Download it on the Commission page; pay it as the note says.`, at: d.at })),
     ...uniReminders,
     ...rpPayReminders,
+    ...raiseReminders,
     ...termsChanged,
     ...monthly,
   ].sort((a, b) => b.at - a.at);

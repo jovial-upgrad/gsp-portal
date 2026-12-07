@@ -350,9 +350,9 @@ export function AppList({
                       transition={{ duration: 0.24, ease, delay: Math.min(i, 10) * 0.025 }}
                     >
                       <td role="cell" className="arow__id">
-                        <button type="button" className="arow__open num" onClick={(e) => (e.stopPropagation(), onOpen(a.id))} aria-label={`${a.id}: ${s ? fullName(s) : ''}, ${c.name}`}>
+                        <a href={`#home/applications/${a.id}`} className="arow__open num" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { e.stopPropagation(); return; } e.preventDefault(); e.stopPropagation(); onOpen(a.id); }} aria-label={`${a.id}: ${s ? fullName(s) : ''}, ${c.name}`}>
                           {a.id}
-                        </button>
+                        </a>
                         <span className="arow__sub">
                           {`Started ${shortDate(new Date(a.created))}`}
                         </span>

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { pageInHash, tabInHash, useTabLink } from '../../proto/pageLink';
+import { Icon } from '../../components/Icon';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { HOME_RP } from '../rps';
 import { nextId, primaryOf, type Application } from '../../data/applications';
 import type { Member, Student } from '../../data/students';
@@ -10,7 +12,8 @@ import { deskFor, type Desk } from './desk';
 import '../../screens/applications/applications.css';
 import '../gsp.css';
 
-export type AppsStart = { key: string; open?: string; tab?: AppTab; add?: NewSeed | true };
+/** `only` (Suman, 7 Dec): just these applications, from a dashboard's number, with a chip to clear them. */
+export type AppsStart = { key: string; open?: string; tab?: AppTab; add?: NewSeed | true; only?: { ids: string[]; title: string } };
 
 /**
  * Applications: the list of every application with who has it and what's next, one application's page,
@@ -59,11 +62,13 @@ export function Applications({
   const [add, setAddState] = useState<{ key: number; open: boolean; seed?: NewSeed }>(() => (start?.add ? { key: 1, open: true, seed: start.add === true ? undefined : start.add } : { key: 0, open: false }));
   const setAdd = (v: { key: number; seed?: NewSeed } | null) => setAddState((p) => (v ? { ...v, open: true } : { ...p, open: false }));
   const [msg, setMsg] = useState('');
+  const [only, setOnly] = useState<{ ids: string[]; title: string } | null>(start?.only ?? null);
 
   useEffect(() => {
     if (!start) return;
     setOpenId(start.open ?? null);
     setTab(start.tab ?? 'chat');
+    setOnly(start.only ?? null);
     setAdd(start.add ? { key: Date.now(), seed: start.add === true ? undefined : start.add } : null);
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // the sidebar's link back to the list closes what's open; opening this page on a record (from elsewhere) doesn't
@@ -74,6 +79,18 @@ export function Applications({
     setOpenId(null);
   }, [navKey]);
 
+  // Suman, 7 Dec: an application has its own address (#home/applications/<ID>), so a row's link opens in a new tab
+  const ids = useMemo(() => apps.map((a) => a.id), [apps]);
+  // the portal's applications can arrive after the page opens: open the one the address names once it's there
+  const fromBar = useRef<string | undefined>(start?.open ? undefined : tabInHash('applications', [pageInHash(['applications'])?.sub ?? '']));
+  useEffect(() => {
+    if (fromBar.current && ids.includes(fromBar.current)) {
+      setOpenId(fromBar.current);
+      fromBar.current = undefined;
+    }
+  }, [ids]);
+  useTabLink('applications', openId ?? '', ids, (id) => setOpenId(id));
+  const listed = only ? apps.filter((a) => only.ids.includes(a.id)) : apps;
   const open = apps.find((a) => a.id === openId) ?? null;
   const openStudent = open ? students.find((s) => s.id === open.studentId)! : null;
   const desk = open && openStudent ? (desks[open.id] ?? deskFor(open, openStudent)) : null;
@@ -116,7 +133,19 @@ export function Applications({
           onOpenApp={(id) => openApp(id)}
         />
       ) : (
-        <AppList apps={apps} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} setApps={setApps} />
+        <>
+          {only && (
+            <div className="apps-only" role="status">
+              <span className="chip">
+                {`From the dashboard: ${only.title} · ${only.ids.length.toLocaleString('en-GB')} ${only.ids.length === 1 ? 'application' : 'applications'}`}
+                <button type="button" className="chip__x" aria-label="Clear: show every application" onClick={() => setOnly(null)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            </div>
+          )}
+          <AppList apps={listed} students={students} team={team} st={list} set={setList} onOpen={openApp} onAdd={() => setAdd({ key: Date.now() })} onFindCourses={onFindCourses} say={setMsg} setApps={setApps} />
+        </>
       )}
 
       <p className="vh" role="status" aria-live="polite">

@@ -704,3 +704,8 @@
   .clines__tab .clines__period { display: inline; }
   .clines__tab .clines__period::before { content: '· ' / ''; }
 }
+/* Suman, 7 Dec: the agreement's dates in University terms, read-only, from the partner's documents */
+.ced__agr { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-24); margin: var(--sp-8) 0 0; }
+.ced__agr div { display: grid; gap: 2px; }
+.ced__agr dt { font-size: var(--t-caption); color: var(--text-3); }
+.ced__agr dd { margin: 0; font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }

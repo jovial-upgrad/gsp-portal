@@ -14,7 +14,7 @@ import { SearchPick } from '../../institution/records/SearchPick';
 import { ErrorText, useAsk } from '../../institution/records/parts';
 import { CURRENCY } from '../../data/courses';
 import { sampleFx } from '../../admin/data/config';
-import { todayIso } from '../../institution/data/records';
+import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso } from '../../institution/data/records';
 import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
 import { AddlEditor, BandBonusEditor, COMM_LEVELS, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
 import { ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
@@ -110,6 +110,35 @@ function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPe
 }
 
 /** The contract (A1): no upload here; it's kept with the institution partner, in its Documents. */
+/**
+ * The agreement's dates, read-only (Suman, 7 Dec): from the institution partner's New agreement and Renewal documents,
+ * the same dates the engine holds enrolments against. Changed only on the partner's Documents.
+ */
+function AgreementDates({ ip }: { ip?: string }) {
+  const p = ip ? samplePartners().find((x) => x.id === ip) : undefined;
+  const a = p ? agreementOf(p) : null;
+  if (!p || !a) return <p className="ced__docs">No agreement dates on file yet: the partner’s Documents have no New agreement or Renewal with dates.</p>;
+  const dated = p.docs.filter((d) => DATED.includes(d.type) && d.start);
+  const first = dated.map((d) => d.start).sort()[0];
+  const renewed = dated.filter((d) => d.type === 'Renewal').map((d) => d.start).sort().slice(-1)[0];
+  const rows: [string, string][] = [
+    ['Agreement from', dateText(first)],
+    ['Ends', a.perpetual ? PERPETUAL : dateText(a.end)],
+    ['Last renewed', renewed ? dateText(renewed) : 'Not renewed yet'],
+    ['Today', agreementState(p)],
+  ];
+  return (
+    <dl className="ced__agr" aria-label="Agreement dates, from the institution partner’s documents">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function ContractNote({ ip, file, uni }: { ip?: string; file?: TermsBody['contract']; uni: string }) {
   const nav = useCommNav();
   return (
@@ -120,6 +149,7 @@ function ContractNote({ ip, file, uni }: { ip?: string; file?: TermsBody['contra
       <div className="ced__doct">
         <p className="ced__docn">The contract</p>
         <p className="ced__docs">{ip ? `Kept with ${ipName(ip)}, in its Documents, with each version’s dates.` : 'Kept with the university’s institution partner, in its Documents.'}</p>
+        <AgreementDates ip={ip} />
       </div>
       <span className="ced__docacts">
         {file && <ContractButton file={file} label={`${uni}: contract uploaded earlier`} />}

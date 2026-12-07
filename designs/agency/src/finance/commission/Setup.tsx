@@ -619,6 +619,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
             ['Largest file', `${S.maxFileMb} MB`],
           ]],
           ['cset-st-reminders', 'Reminders and notifications', 'When Finance is reminded (days after a payment falls due), and who hears of a university’s message about commission. The RP gets no reminders about its invoice.', [
+            ['Remind Finance to invoice a university', days(S.reminders.raise ?? [])],
             ['Remind Finance of a university payment', days(S.reminders.uniPayment)],
             ['Remind Finance to pay an RP', days(S.reminders.rpPayment)],
             ['A university’s chat message', S.chatAlert?.words.length ? `Notifies ${QUEUE_REFS.find((q) => q.id === S.chatAlert!.queue)?.name ?? 'no queue'} when it names ${S.chatAlert.words.map((w) => `“${w}”`).join(', ')}` : 'Notifies no one'],

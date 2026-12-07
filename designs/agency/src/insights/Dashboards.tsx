@@ -13,7 +13,7 @@ import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effecti
 import { groupOf } from '../finance/commission/model';
 import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
 import { fromPortal } from './fromPortal';
-import { OpenAppContext } from './parts';
+import { OpenAppContext, OpenAppsContext } from './parts';
 import { keysOf, namesFor, periodOf, pickedVersion, ratesFrom, revenueLines, scopeOf, type TargetCtx } from './targets';
 import { invoicedOrPaid } from './money';
 import { targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
@@ -56,6 +56,7 @@ export function Dashboards({
   say,
   section,
   onOpenApp,
+  onOpenApps,
 }: {
   role: Role;
   me: string;
@@ -69,6 +70,8 @@ export function Dashboards({
   section?: DashKey;
   /** 4 Dec (R431): opens an application on the role's own Applications page. */
   onOpenApp?: (id: string) => void;
+  /** Suman, 7 Dec: a number's applications, on the role's Applications page. */
+  onOpenApps?: (ids: string[], title: string) => void;
 }) {
   const [cfg] = useCfg();
   const eff = useDashAccess(role, email);
@@ -138,6 +141,7 @@ export function Dashboards({
     // the dashboards decide what can be changed themselves, whatever the page around them is
     <ViewOnlyProvider on={false}>
       <OpenAppContext.Provider value={onOpenApp ?? null}>
+      <OpenAppsContext.Provider value={onOpenApps ?? null}>
       {!section && open.length > 1 && (
         <div className="dash-pick">
           <label htmlFor="dash-pick" className="dash-pick__k">
@@ -155,6 +159,7 @@ export function Dashboards({
       <div key={key} className="dash-body" data-dash={key}>
         {body}
       </div>
+      </OpenAppsContext.Provider>
       </OpenAppContext.Provider>
     </ViewOnlyProvider>
   );

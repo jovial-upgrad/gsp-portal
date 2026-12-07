@@ -101,7 +101,8 @@ export type Settings = {
    * date while it isn't paid, and after an approved RP line's Pay within. No escalation. Jovial, 3 Dec (R280): the RP
    * gets no reminders about its invoice (`rpInvoice` and N21 are gone).
    */
-  reminders: { uniPayment: number[]; rpPayment: number[] };
+  /** raise (Suman, 7 Dec): days after a University → GSP line is Ready to invoice; Finance is reminded while it isn't invoiced. */
+  reminders: { uniPayment: number[]; rpPayment: number[]; raise?: number[] };
   /**
    * Jovial, 3 Dec ("mentions should just be a notification perhaps"; T104 is off): a university's message in an
    * application's chat that names any of these words notifies the people in this queue (its id, from the queue
