@@ -99,8 +99,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   t = await main(p);
   ok((await p.locator('#tg-ver').count()) === 1 && !/Download the pack/.test(t), 'Leadership has the version picker and no Download the pack');
   ok(!(await p.locator('.tgm__bar').count()) && (await p.locator('.tgm').count()) > 0 && /\d+ \/ \d+ · \d+%/.test(t), 'Leadership targets are plain numbers: actual / target · %');
-  const ths = await p.$$eval('.ins-card th', (x) => x.map((y) => y.textContent.trim()));
-  ok(ths.includes('Apr 26') && ths.includes('AMJ 26') && !ths.some((h) => /^[A-Z]{3}-\d\d$/.test(h)), 'month headers in sentence case (Apr 26, AMJ 26)');
+  const thq = await p.$$eval('.ins-card th', (x) => x.map((y) => y.textContent.trim()));
+  await p.getByRole('button', { name: 'Monthly', exact: true }).first().click(); await wait(800);
+  const ths = [...thq, ...(await p.$$eval('.ins-card th', (x) => x.map((y) => y.textContent.trim())))];
+  ok(!thq.includes('Apr 26') && ths.includes('Apr 26') && ths.includes('AMJ 26') && !ths.some((h) => /^[A-Z]{3}-\d\d$/.test(h)), 'month headers in sentence case (Apr 26, AMJ 26); Quarterly and Monthly apart');
   ok((await p.locator('.ins-split__s').count()) > 0, 'a share sits beneath its count, muted');
   await dash(p, 'Overview');
   ok((await stat(p, 'Applications')) === apps0, 'Overview is live again');
