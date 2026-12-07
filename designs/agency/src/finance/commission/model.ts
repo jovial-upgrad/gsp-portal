@@ -733,7 +733,7 @@ export type Download = { id: string; at: number; who: string; email: string; rol
  * which later work-outs are compared with: any difference becomes an Adjustment line. `final`: it's Paid, and its
  * amount and due date are as paid, overrides and all.
  */
-export type Frozen = { key: string; app: string; side: Side; type: TxType; what: string; rpWhat: string; base: number; amount: number; currency: string; due: string; trigger: string; period?: number; matches?: string; notice?: string; adjusts?: string; final?: boolean; at: number; trace?: Step[]; gst?: number; /** Jovial, 2 Dec: kept for the master partner (its payee stays the MP). */ mp?: string };
+export type Frozen = { key: string; app: string; side: Side; type: TxType; what: string; rpWhat: string; /** Suman, 7 Dec: the fee it was worked out on. */ fee?: number; base: number; amount: number; currency: string; due: string; trigger: string; period?: number; matches?: string; notice?: string; adjusts?: string; final?: boolean; at: number; trace?: Step[]; gst?: number; /** Jovial, 2 Dec: kept for the master partner (its payee stays the MP). */ mp?: string };
 /** One step of how a line is worked out: a heading and plain words with the numbers (the sandbox's trace). GSP's views only. */
 export type Step = { h: string; t: string };
 

@@ -510,6 +510,23 @@ const named = (app: string, side: 'uni' | 'rp', slot: string) => {
 };
 const u = (app: string, slot: string) => named(app, 'uni', slot);
 const r = (app: string, slot: string) => named(app, 'rp', `m:${slot}`);
+/**
+ * Suman, 7 Dec (R496): the lines Finance acted on in the records added on 7 Dec, with the IDs GSP had already given
+ * them (an ID is given once and never changes). Every other line keeps its ID too: new IDs skip these (engine settle).
+ */
+const GIVEN: Record<string, number> = {
+  'GSP-23664|uni|p1': 492182, 'GSP-23664|rp|m:p1': 492178, 'GSP-23664|uni|p2': 492183,
+  'GSP-23660|uni|p1': 492154, 'GSP-23660|rp|m:p1': 492148,
+  'GSP-23661|uni|p1': 492161, 'GSP-23661|rp|m:p1': 492157,
+  'GSP-23402|rp|m:p1': 492035, 'GSP-23402|rp|m:ad:ad-flinders-mkt': 492034,
+};
+const given = (app: string, side: 'uni' | 'rp', slot: string) => {
+  const k = lineKey(app, side, side === 'rp' ? `m:${slot}` : slot);
+  if (!(k in GIVEN)) throw new Error(`seed: no ID given for ${k}`);
+  return idText(GIVEN[k]);
+};
+const u7 = (app: string, slot: string) => given(app, 'uni', slot);
+const r7 = (app: string, slot: string) => given(app, 'rp', slot);
 
 export const sampleInvoices = (): UniInvoice[] => [
   { number: 'GSP-COVE-2025-001', uni: 'coventry', date: '2025-10-24', txs: [u('GSP-23305', 'p1'), u('GSP-23305', 'ad:ad-coventry-fee')], by: LAV, at: at('2025-10-24') },
@@ -523,6 +540,12 @@ export const sampleInvoices = (): UniInvoice[] => [
   { number: 'GSP-FLIN-2026-001', uni: 'flinders', date: '2026-08-24', txs: [u('GSP-23402', 'p1'), u('GSP-23402', 'ad:ad-flinders-mkt')], by: RHYTHM, at: at('2026-08-24') },
   { number: 'GSP-WAIK-2026-001', uni: 'waikato', date: '2026-08-27', txs: [u('GSP-23466', 'p1')], by: JOANA, at: at('2026-08-27') },
   { number: 'GSP-DEAK-2026-002', uni: 'deakin', date: '2026-09-21', txs: [u('GSP-23318', 'p2')], by: RHYTHM, at: at('2026-09-21') },
+  // Suman, 7 Dec (R496): more of the RP Admin's own agency's (Horizon Overseas) lines run
+  // through Finance, so the RP's view has a line at every stage and GSP → RP lines are paid this year
+  { number: 'GSP-FEDU-2026-001', uni: 'feduni', date: '2026-05-29', txs: [u7('GSP-23664', 'p1')], by: JOANA, at: at('2026-05-29') },
+  { number: 'GSP-FEDU-2026-002', uni: 'feduni', date: '2026-11-25', txs: [u7('GSP-23664', 'p2')], by: JOANA, at: at('2026-11-25') },
+  { number: 'GSP-CQU-2026-001', uni: 'cqu', date: '2026-08-12', txs: [u7('GSP-23660', 'p1')], by: JOANA, at: at('2026-08-12') },
+  { number: 'GSP-WAIK-2026-002', uni: 'waikato', date: '2026-10-02', txs: [u7('GSP-23661', 'p1')], by: JOANA, at: at('2026-10-02') },
 ];
 
 /** A payment received; its amount null: the lines' total, as the remittance said. */
@@ -537,6 +560,10 @@ export const sampleReceipts = (): Receipt[] => [
   rec('rc-7', 'uow', [u('GSP-23120', 'p1')], '2026-04-24', JOANA),
   rec('rc-8', 'coventry', [u('GSP-23305', 'p2')], '2026-05-28', RHYTHM),
   rec('rc-9', 'flinders', [u('GSP-23402', 'p1'), u('GSP-23402', 'ad:ad-flinders-mkt')], '2026-09-30', RHYTHM),
+  rec('rc-10', 'feduni', [u7('GSP-23664', 'p1')], '2026-06-26', JOANA),
+  rec('rc-13', 'cqu', [u7('GSP-23660', 'p1')], '2026-09-09', JOANA),
+  rec('rc-14', 'waikato', [u7('GSP-23661', 'p1')], '2026-11-12', JOANA),
+  rec('rc-11', 'feduni', [u7('GSP-23664', 'p2')], '2026-12-03', JOANA),
 ];
 
 export const sampleRequests = (): InvoiceRequest[] => [
@@ -545,18 +572,31 @@ export const sampleRequests = (): InvoiceRequest[] => [
   { id: 'rq-3', rp: 'rp-delhi', txs: [r('GSP-22950', 'p2'), r('GSP-23577', 'p1')], date: '2026-10-30', by: RHYTHM, at: at('2026-10-30') },
   { id: 'rq-4', rp: 'rp-horizon', txs: [r('GSP-23305', 'p2'), r('GSP-23318', 'p1')], date: '2026-11-02', by: RHYTHM, at: at('2026-11-02') },
   { id: 'rq-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-04', by: JOANA, at: at('2026-05-04') },
+  { id: 'rq-6', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-01', by: JOANA, at: at('2026-07-01') },
+  { id: 'rq-7', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-14', by: JOANA, at: at('2026-09-14') },
+  { id: 'rq-9', rp: 'rp-horizon', txs: [r7('GSP-23402', 'p1'), r7('GSP-23402', 'ad:ad-flinders-mkt')], date: '2026-11-03', by: RHYTHM, at: at('2026-11-03') },
+  { id: 'rq-10', rp: 'rp-horizon', txs: [r7('GSP-23661', 'p1')], date: '2026-11-24', by: JOANA, at: at('2026-11-24') },
 ];
 
 export const sampleRpInvoices = (): RpInvoice[] => [
   { id: 'ri-1', rp: 'rp-horizon', file: file('INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Accepted', decided: by(LAV, '2025-11-25') },
   { id: 'ri-2', rp: 'rp-delhi', file: file('CCA-Invoice-Nov-2025.pdf', 188), txs: [r('GSP-22950', 'p1')], by: 'Manish Gupta', at: at('2025-11-07'), state: 'Accepted', decided: by(LAV, '2025-11-10') },
   { id: 'ri-3', rp: 'rp-delhi', file: file('CCA-Invoice-Oct-2026.pdf', 201), txs: [r('GSP-22950', 'p2'), r('GSP-23577', 'p1')], by: 'Manish Gupta', at: at('2026-11-06', '17:45'), state: 'To check' },
+  { id: 'ri-5', rp: 'rp-horizon', file: file('HO-INV-2026-044.pdf', 181), txs: [r7('GSP-23664', 'p1')], by: 'Ananya Rao', at: at('2026-07-03'), state: 'Accepted', decided: by(JOANA, '2026-07-06') },
+  { id: 'ri-6', rp: 'rp-horizon', file: file('HO-INV-2026-058.pdf', 174), txs: [r7('GSP-23660', 'p1')], by: 'Ananya Rao', at: at('2026-09-16'), state: 'Accepted', decided: by(JOANA, '2026-09-18') },
+  { id: 'ri-8', rp: 'rp-horizon', file: file('HO-INV-2026-071.pdf', 179), txs: [r7('GSP-23402', 'p1'), r7('GSP-23402', 'ad:ad-flinders-mkt')], by: 'Ananya Rao', at: at('2026-11-06'), state: 'Accepted', decided: by(RHYTHM, '2026-11-10') },
+  { id: 'ri-9', rp: 'rp-horizon', file: file('HO-INV-2026-079.pdf', 168), txs: [r7('GSP-23661', 'p1')], by: 'Ananya Rao', at: at('2026-11-27', '11:20'), state: 'To check' },
+  // Suman, 7 Dec (R496): Saigon Bridge sent its invoice again in AUD after ri-4 came back; GSP accepted and paid it
+  { id: 'ri-10', rp: 'rp-saigon', file: file('SBE-invoice-May-2026-AUD.pdf', 204), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-08'), state: 'Accepted', decided: by(JOANA, '2026-05-11') },
   { id: 'ri-4', rp: 'rp-saigon', file: file('SBE-invoice-May-2026.jpg', 960), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-05'), state: 'Sent back', reason: 'The total doesn’t match the line: it’s in USD. Invoice in AUD, as the line is.', decided: by(JOANA, '2026-05-06') },
 ];
 
 export const sampleRpPayments = (): RpPayment[] => [
   { id: 'rpp-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], date: '2025-12-12', by: LAV, at: at('2025-12-12') },
   { id: 'rpp-2', rp: 'rp-delhi', txs: [r('GSP-22950', 'p1')], date: '2025-12-03', by: LAV, at: at('2025-12-03') },
+  { id: 'rpp-3', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-15', by: JOANA, at: at('2026-07-15') },
+  { id: 'rpp-4', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-30', by: JOANA, at: at('2026-09-30') },
+  { id: 'rpp-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-26', by: JOANA, at: at('2026-05-26') },
 ];
 
 export const sampleOverrides = (): Override[] => [
@@ -629,7 +669,7 @@ export const sampleComm = (): CommState => {
   confirms: sampleConfirms(),
   seen: {},
   history: [],
-  ids: Object.fromEntries(NAMED.map((k, i) => [k, idText(ID_START + i + 1)])),
+  ids: { ...Object.fromEntries(NAMED.map((k, i) => [k, idText(ID_START + i + 1)])), ...Object.fromEntries(Object.entries(GIVEN).map(([k, n]) => [k, idText(n)])) },
   idSeq: ID_START + NAMED.length,
   // what the acted-on lines were then is kept the first time the engine works them out (engine.ts, settle)
   frozen: {},

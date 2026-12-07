@@ -277,6 +277,14 @@ export function RpDue({ t, paidOn }: { t: Pick<Tx, 'due' | 'uniName' | 'status' 
   );
 }
 
+/**
+ * Suman, 7 Dec (R495): what an RP sees of how its line is worked out: the tuition fee the line was worked out on and
+ * the RP's own line as a share of that fee, never GSP's rate with the university or what the university pays GSP. A line
+ * with no fee behind it (a bonus, a fixed amount) says so.
+ */
+export const rpFeeText = (t: Pick<Tx, 'fee' | 'amount' | 'currency'>) =>
+  t.fee && t.fee > 0 ? `On a tuition fee of ${money(t.fee, t.currency)}: ${pct(Math.round((Math.abs(t.amount) / t.fee) * 10000) / 100)} of it` : 'A fixed amount, not worked out on the fee';
+
 export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean; /** The RP's view: the day GSP paid each line. */ paidOn?: Map<string, string> }) {
   const { history } = useComm();
   const changes = (id: string) => (history ?? []).filter((h) => h.tx === id);
@@ -325,6 +333,7 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn }: {
                 {rpView ? t.rpWhat : t.what}
                 {/* S15: which year of the course a study period falls in, so the RP can see its first year */}
                 {rpView && t.period != null && <span className="iw-sub">Year {t.year ?? 1} of the course</span>}
+                {rpView && <span className="iw-sub ctab__fee">{rpFeeText(t)}</span>}
                 {t.override && !rpView && <span className="iw-sub">Overridden by {t.override.by}: {t.override.reason}</span>}
                 {t.heldWhy && !rpView && <span className="iw-sub">Held: {t.heldWhy}</span>}
                 {!rpView && t.side === 'rp' && t.rpSees === false && <span className="iw-sub">Not shown to the RP</span>}
