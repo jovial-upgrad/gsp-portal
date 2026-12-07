@@ -418,4 +418,5 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 
 ### Later: after round 1 (UAT with commissions and dashboards)
 
+- **Paid RP lines in the seeded commission records** (Jovial, 7 Dec 15:14: agreed, not now): add Finance's payments to the seed so some GSP → RP lines are paid; until then Finance › IP and RP analysis (paid lines only, R481) shows RP COS 0 and every margin 100%.
 - **Raise a request** (Jovial, 4 Dec 15:44, R427): agreed in principle, parked until after UAT. A **Raise a request** button on RP, Master Partner, institution partner, university and application records; a small pop-up to pick the request type (the types for that kind of record, from Admin › Task Rules › Requests people can raise, grouped by the queue they go to), a note and an optional file; the request becomes a task in that queue with its SLA; a line in the record's Logs; the person who raised it is notified when it's done.
