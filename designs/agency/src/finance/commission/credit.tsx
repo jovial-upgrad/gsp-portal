@@ -67,6 +67,8 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
   const [fee, setFee] = useState<Record<string, number | null>>({});
   const [reason, setReason] = useState('');
   const [xero, setXero] = useState('');
+  // R491 (Suman, 7 Dec): a credit note's own number, with Settings' CN prefix
+  const [cnNo, setCnNo] = useState('');
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
@@ -74,6 +76,7 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
     setFee({});
     setReason(why ?? '');
     setXero('');
+    setCnNo('');
     setNote('');
     setTried(false);
   }, [txs]);
@@ -111,20 +114,22 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
     lines: txs.some(lineErr) ? 'Check each line.' : !ups.length && !downs.length ? 'No amount has changed.' : null,
     reason: reason.trim() ? null : 'Say why (for example, the university’s statement of 12 Nov).',
     xero: !ups.length ? null : !xero.trim() ? 'Enter the new invoice’s number.' : taken.includes(withPrefix(xero, commState().settings.invPrefix)) ? 'That number is already used.' : null,
+    cn: !creditNote ? null : !cnNo.trim() ? 'Enter the credit note’s number.' : taken.includes(withPrefix(cnNo, commState().settings.cnPrefix)) ? 'That number is already used.' : null,
   };
+  const cnFull = creditNote && cnNo.trim() ? withPrefix(cnNo, commState().settings.cnPrefix) : '';
   const was = roundMoney(txs.reduce((n, t) => n + nowOf(t), 0), cur);
   const now = roundMoney(txs.reduce((n, t) => n + (amt[t.id] ?? 0), 0), cur);
   const upSum = roundMoney(ups.reduce((n, t) => n + diffOf(t), 0), cur);
   const downSum = roundMoney(downs.reduce((n, t) => n + diffOf(t), 0), cur);
   const go = () => {
     setTried(true);
-    if (err.lines || err.reason || err.xero) return;
-    const cn = [...new Set(downs.map((t) => `CN-${t.invoice}`))];
+    if (err.lines || err.reason || err.xero || err.cn) return;
+    const cn = cnFull ? [cnFull] : [...new Set(downs.map((t) => `CN-${t.invoice}`))];
     ask(
       creditNote ? `Raise a credit note: ${money(was, cur)} → ${money(now, cur)}?` : `Post the difference: ${money(was, cur)} → ${money(now, cur)}?`,
       creditNote ? 'Raise credit note' : 'Change amount',
       <p>
-        {creditNote ? `Credit note ${cn.join(', ')} takes ${money(-downSum, cur)} off ${txs.length === 1 ? txs[0].id : `${txs.length} lines`}${now <= 0.005 ? ', so nothing is owed on it any more' : ''}.` : 'Only the difference is posted; the invoiced lines don’t change.'}
+        {creditNote ? `Credit note ${cn.join(', ')}, dated today, takes ${money(-downSum, cur)} off ${txs.length === 1 ? txs[0].id : `${txs.length} lines`}${now <= 0.005 ? ': credited in full, the line is settled (Paid) and leaves receivables' : ''}.` : 'Only the difference is posted; the invoiced lines don’t change.'}
         {!creditNote && ups.length ? ` ${money(upSum, cur)} more goes on invoice ${withPrefix(xero, commState().settings.invPrefix)}.` : ''}
         {!creditNote && downs.length ? ` ${money(-downSum, cur)} less goes on credit note ${cn.join(', ')}.` : ''} {creditNote ? 'It’s its own line' : 'Each difference is its own line'}, its reference the original’s plus /ADJ, and goes to Xero in the next Export for Xero. The RP lines follow.
       </p>,
@@ -136,12 +141,13 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
           ups.length ? withPrefix(xero, commState().settings.invPrefix) : undefined,
           extra,
           creditNote ? 'Credit note' : 'Change amount',
+          cnFull || undefined,
         );
         const who = txs.length === 1 ? txs[0].id : `${txs.length} lines`;
         // QA round 3 (P3): the toast says what happened in words, not counts
         onDone(
           creditNote
-            ? `Credit note ${out.credits.join(', ')} raised: ${money(-downSum, cur)} off ${who}${now <= 0.005 ? ', now Credited' : ''}.`
+            ? `Credit note ${out.credits.join(', ')} raised: ${money(-downSum, cur)} off ${who}${now <= 0.005 ? ', now settled (Paid)' : ''}.`
             : `${who}: ${[out.invoice ? `${money(upSum, cur)} more invoiced on ${out.invoice}` : '', out.credits.length ? `${money(-downSum, cur)} less on credit note ${out.credits.join(', ')}` : ''].filter(Boolean).join('; ')}.`,
         );
       },
@@ -183,6 +189,11 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
             </Field>
           </div>
         ))}
+        {creditNote && (
+          <Field id="ccn-no" label="Credit note number" required error={tried ? err.cn : null} hint={`Finance’s number for this credit note, its own sequence.${commState().settings.cnPrefix ? ` It’s saved as ${cnFull || `${commState().settings.cnPrefix}…`}.` : ''} It goes to Xero in the next Export for Xero.`}>
+            <TextInput id="ccn-no" value={cnNo} invalid={tried && !!err.cn} onChange={(e) => setCnNo(e.target.value)} />
+          </Field>
+        )}
         {ups.length > 0 && (
           <Field id="ccn-xero" label="New invoice number" required error={tried ? err.xero : null} hint="For the differences that are more. It goes to Xero in the next Export for Xero.">
             <TextInput id="ccn-xero" value={xero} invalid={tried && !!err.xero} onChange={(e) => setXero(e.target.value)} />

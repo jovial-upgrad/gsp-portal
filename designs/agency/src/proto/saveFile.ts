@@ -28,15 +28,103 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
   if (name === null || !href.startsWith('blob:') || !host()?.use) return click.call(this);
   void (async () => {
     const d = await downloads();
-    if (!d) return click.call(this);
+    const blob = made.get(href) ?? (await fetch(href).then((r) => r.blob()).catch(() => null));
+    if (!d) {
+      // Suman, 7 Dec (R490): no downloads in this view: show the file to copy instead of failing quietly
+      if (blob) return showToCopy(name || 'download', blob);
+      return click.call(this);
+    }
     try {
-      const blob = made.get(href) ?? (await (await fetch(href)).blob());
+      if (!blob) throw new Error('no file');
       await d.save({ filename: name || 'download', data: blob });
-    } catch {
-      // the viewer declined, or saves aren't possible in this view: nothing else to do
+    } catch (e) {
+      // the viewer declined: nothing to do. Any other failure: show the file to copy
+      if (blob && !/declin|cancel|denied|abort/i.test(String((e as Error)?.message ?? e))) showToCopy(name || 'download', blob);
     }
   })();
 };
+
+/**
+ * Suman, 7 Dec (R490): when the page can't save a file (no `downloads` here, or the save failed), the file is shown in a
+ * small window to copy: its name, one line saying why, the text read only, Copy to clipboard and Close. Esc closes it;
+ * focus goes to Copy and comes back where it was. Text files only (CSV, HTML); anything else says it can't be shown.
+ */
+function showToCopy(name: string, blob: Blob) {
+  const back = document.activeElement as HTMLElement | null;
+  const wrap = document.createElement('div');
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-labelledby', 'gsp-copy-t');
+  wrap.className = 'gsp-copy';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgb(0 0 0 / 0.4);padding:16px';
+  const box = document.createElement('div');
+  box.style.cssText = 'width:min(720px,100%);max-height:90vh;display:grid;gap:12px;padding:20px;border-radius:16px;background:var(--surface,#fff);color:var(--text,#111);box-shadow:0 12px 40px rgb(0 0 0 / 0.25);font:inherit';
+  const h = document.createElement('h2');
+  h.id = 'gsp-copy-t';
+  h.textContent = name;
+  h.style.cssText = 'margin:0;font-size:18px;font-weight:600';
+  const why = document.createElement('p');
+  why.style.cssText = 'margin:0;font-size:14px;color:var(--text-2,#555)';
+  why.textContent = 'The browser couldn’t save the file here, so it’s shown to copy. Paste it into a spreadsheet or a text file.';
+  const area = document.createElement('textarea');
+  area.readOnly = true;
+  area.setAttribute('aria-label', `${name}: its contents`);
+  area.style.cssText = 'width:100%;min-height:280px;max-height:55vh;resize:vertical;font:12px/1.4 ui-monospace,monospace;padding:8px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--surface-2,#f7f7f7);color:inherit';
+  const acts = document.createElement('div');
+  acts.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;align-items:center';
+  const said = document.createElement('span');
+  said.setAttribute('role', 'status');
+  said.style.cssText = 'margin-right:auto;font-size:13px;color:var(--text-3,#777)';
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'btn btn--primary';
+  copy.textContent = 'Copy to clipboard';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'btn btn--secondary';
+  close.textContent = 'Close';
+  acts.append(said, close, copy);
+  box.append(h, why, area, acts);
+  wrap.append(box);
+  const done = () => {
+    wrap.remove();
+    document.removeEventListener('keydown', key, true);
+    back?.focus?.();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      done();
+    } else if (e.key === 'Tab') {
+      // keep focus in the window
+      const f = [area, close, copy];
+      const i = f.indexOf(document.activeElement as never);
+      e.preventDefault();
+      f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+    }
+  };
+  close.onclick = done;
+  wrap.onclick = (e) => e.target === wrap && done();
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(area.value);
+      said.textContent = 'Copied.';
+    } catch {
+      area.focus();
+      area.select();
+      said.textContent = 'Selected: press Ctrl+C (Cmd+C) to copy.';
+    }
+  };
+  document.addEventListener('keydown', key, true);
+  document.body.append(wrap);
+  const text = /^text\/|csv|html|json|xml/i.test(blob.type) || /\.(csv|html?|txt|json)$/i.test(name);
+  if (!text) {
+    area.value = '';
+    why.textContent = 'The browser couldn’t save this file here, and it can’t be shown as text. Open the portal in your browser to download it.';
+    copy.hidden = true;
+  } else void blob.text().then((t) => (area.value = t));
+  copy.focus();
+}
 
 // the pages free a file's link as soon as they've clicked it; give the capability time to read it first
 const revoke = URL.revokeObjectURL.bind(URL);

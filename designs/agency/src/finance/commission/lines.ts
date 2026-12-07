@@ -115,6 +115,8 @@ export const viewText = (v: LineView, names: (id: string) => string) =>
  * RP's invoice for it came in. Empty: not invoiced yet.
  */
 export function txDateOf(t: Tx, s: Pick<CommState, 'invoices' | 'rpInvoices'>): string {
+  // Suman, 7 Dec (R492): a transaction date Finance set by override wins
+  if (t.txDateSet) return t.txDateSet;
   if (t.side === 'uni') return (t.invoice && s.invoices.find((i) => i.number === t.invoice)?.date) || '';
   const r = t.rpInvoice ? s.rpInvoices.find((i) => i.id === t.rpInvoice) : s.rpInvoices.find((i) => i.txs.includes(t.id));
   return r ? new Date(r.at).toISOString().slice(0, 10) : '';
@@ -134,8 +136,8 @@ export const workingOf = (t: Tx) => (t.trace ?? []).map((st) => `${st.h}: ${st.t
 /** commission-lines.csv: one row per transaction, with the table's columns (Finance, 1 Dec) and its references. */
 export function csvRows(txs: Tx[], s?: Pick<CommState, 'invoices' | 'rpInvoices'>): (string | number)[][] {
   return [
-    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP', 'Working'],
-    ...txs.map((t) => [t.id, t.calc ?? '', typeOf(t), SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', workingOf(t)]),
+    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP', 'Course fee (set by Finance)', 'AUD from Xero', 'Working'],
+    ...txs.map((t) => [t.id, t.calc ?? '', typeOf(t), SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', t.feeSet ?? '', t.audXero?.aud ?? '', workingOf(t)]),
   ];
 }
 
@@ -145,3 +147,22 @@ export const owedGross = (t: Tx) => (t.gst ? t.owedGross ?? roundMoney(owedNet(t
 /** What came in for a line, before GST: all of what's owed when it's paid in full, else its share at the line's GST rate. */
 export const netOf = (t: Tx, gross: number) => (!t.gst ? gross : Math.abs(gross - owedGross(t)) < 0.005 ? owedNet(t) : roundMoney((gross * t.amount) / (t.amount + t.gst), t.currency));
 
+
+/**
+ * R493 (Suman, 7 Dec; Jovial: "until the calendar month ends"): a line already invoiced, requested or paid can still be
+ * edited in place, its status too, while it was invoiced, paid or approved in the current calendar month. The month is
+ * today's; after it ends the usual rules hold (Change amount, Credit note). Returns that month ("2026-12") or ''.
+ */
+export function monthOpen(t: Tx, s: Pick<CommState, 'invoices' | 'receipts' | 'rpInvoices' | 'rpPayments'>, today: string): string {
+  const month = today.slice(0, 7);
+  const kept = !!t.invoice || !!t.bill || !!t.requested || !!t.received || isSettled(t);
+  if (!kept) return '';
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const dates = [
+    ...s.invoices.filter((i) => i.number === t.invoice || i.txs.includes(t.id)).map((i) => i.date),
+    ...s.receipts.filter((r) => r.txs.includes(t.id)).map((r) => r.date),
+    ...s.rpInvoices.filter((i) => i.txs.includes(t.id) || i.id === t.rpInvoice).map((i) => day(i.at)),
+    ...s.rpPayments.filter((p) => p.txs.includes(t.id)).map((p) => p.date),
+  ];
+  return dates.some((d) => d && d.startsWith(month)) ? month : '';
+}

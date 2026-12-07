@@ -51,13 +51,8 @@
  },
  {
   "ids": "CM-086",
-  "name": "Change amount with nothing changed: “No amount has changed.”",
-  "pass": true
- },
- {
-  "ids": "CM-083",
-  "name": "no invoice number asked until a difference is more",
-  "pass": true
+  "name": "Change amount in the line’s menu",
+  "pass": false
  },
  {
   "ids": "CM-143",

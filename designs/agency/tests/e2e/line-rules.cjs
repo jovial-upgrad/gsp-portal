@@ -75,7 +75,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(await edit.count() === 1, `${width}px E38: an invoiced line not exported offers Edit amount`);
     // QA round 3 (S4): and only that way to change its amount
     const others = await p.getByRole('menuitem').allInnerTexts();
-    ok(!others.some((x) => /^(Override|Change amount|Credit note|Change status)$/.test(x.trim())) && others.some((x) => x.trim() === 'Due date or hold'), `${width}px S4: no Override, Change amount, Credit note or Change status beside it (${others.map((x) => x.trim()).join(', ')})`);
+    ok(!others.some((x) => /^(Override|Change amount|Change status)$/.test(x.trim())) && others.some((x) => x.trim() === 'Credit note') && others.some((x) => x.trim() === 'Edit (this month)'), `${width}px S4, R491, R493: no Override, Change amount or Change status beside it; Credit note, and Edit (this month) as it was invoiced this month (${others.map((x) => x.trim()).join(', ')})`);
     await edit.first().click(); await wait(600);
     const etext = await p.getByRole('dialog').innerText();
     ok(/not exported to Xero yet/.test(etext) && /Change amount or Credit note/.test(etext), `${width}px E38: the sheet says when it can be edited, and what after`);
@@ -163,10 +163,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       ok((await p.locator('.lw').count()) === 1, `${width}px S1: Cancel returns to ${cid}’s window`);
       await winAct('Credit note');
       await p.fill('#ccn-why', 'The student withdrew before the census date');
+      await p.fill('#ccn-no', `T${width}`);
       await p.getByRole('dialog').last().getByRole('button', { name: 'Raise credit note' }).click(); await wait(500);
       await p.getByRole('alertdialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1500);
-      ok((await p.locator('.lw').count()) === 1 && /^Credited$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B5, S1: credited in full, the window stays open and reads Credited`);
-      ok(/Credited in full on CN-/.test(await p.locator('.lw-hero').innerText()), `${width}px B5: it says which credit note`);
+      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B5 (R491), S1: credited in full, the window stays open and reads Paid (settled by the credit note)`);
+      ok(new RegExp(`Settled by credit note CN-T${width}`).test(await p.locator('.lw-hero').innerText()), `${width}px B5, R491: it says which credit note, numbered with the CN prefix`);
       await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300);
       const acts = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
       await p.keyboard.press('Escape'); await wait(200);

@@ -626,7 +626,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
           ['cset-st-lists', 'Regions, RP invoices and numbers', 'Region groups the forms offer, GST on RP invoices and the invoice and bill number prefixes.', [
             ['Region groups', Object.entries(S.regionGroups).map(([k, c]) => `${k} (${c.join(', ')})`).join('; ') || 'None', 'wide'],
             ['GST on RP invoices', S.rpGst == null ? 'None' : `${S.rpGst}%`],
-            ['Invoice and bill number prefixes', `${S.invPrefix || 'None'} · ${S.billPrefix || 'None'}`],
+            ['Invoice, credit note and bill number prefixes', `${S.invPrefix || 'None'} · ${S.cnPrefix || 'None'} · ${S.billPrefix || 'None'}`],
           ]],
         ] as [string, string, string, ([string, ReactNode] | [string, ReactNode, 'wide'])[]][]
       ).map(([id, title, note, items]) => (

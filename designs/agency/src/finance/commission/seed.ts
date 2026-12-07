@@ -53,6 +53,7 @@ export const sampleSettings = (): Settings => ({
   sendBackReasons: ['Student details', 'Bank details', 'ABN', 'Letterhead', 'Other'],
   rpGst: 10,
   invPrefix: 'INV-',
+  cnPrefix: 'CN-',
   billPrefix: 'BIL-',
   // Jovial, 10 Nov (Q47): days after a line's due date (university) and after Pay within (RP payments); no escalation.
   // Jovial, 3 Dec (R280): no reminders to the RP about its invoice

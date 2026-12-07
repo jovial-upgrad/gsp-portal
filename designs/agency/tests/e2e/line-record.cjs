@@ -68,16 +68,16 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(await p.locator('#ccn-xero').count() === 0 && (await p.inputValue(`#ccn-${idO}`)) === '0', 'credit note: whole line, no new invoice number');
     await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(300);
     ok(/Say why|required|Enter/i.test(await p.getByRole('dialog').innerText()), 'Why is required');
-    await p.fill('#ccn-why', 'Student withdrew, no commission due'); await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(400);
+    await p.fill('#ccn-why', 'Student withdrew, no commission due'); await p.fill('#ccn-no', '4401'); await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(400);
     await p.getByRole('alertdialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1000);
     await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(400); await search(p, app);
-    // the credit-note line is on CN-{invoice} (its Invoice cell); the line it credits in full now reads Credited
+    // the credit-note line is on its own CN number (its Invoice cell); the line it credits in full now reads Paid, settled by it (R491)
     const invCol = (await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Invoice/.test(h.trim()));
     const cnRows = p.locator('main tbody tr').filter({ has: p.locator(`td:nth-child(${invCol + 1})`, { hasText: /^CN-/ }) });
     const cnRow = cnRows.first();
     ok(await cnRows.count() === 1, 'the credit note line is there');
-    const orig = await p.locator('main tbody tr').filter({ hasText: idO }).first().innerText();
-    ok(/Credited/.test(orig) && !/\bInvoiced\b|Overdue/.test(orig.replace(/Credited in full.*/, '')), `QA r3 B5: ${idO}, credited in full, reads Credited (${orig.replace(/\s+/g, ' ').slice(0, 90)})`);
+    const orig = (await p.locator('main tbody tr').filter({ hasText: idO }).allInnerTexts()).find((x) => x.replace(/^\s*Tick\s+/, '').startsWith(idO)) ?? '';
+    ok(/\bPaid\b/.test(orig) && /Settled by credit note CN-4401/.test(orig) && !/\bInvoiced\b|Overdue/.test(orig.replace(/Settled by credit note.*/, '')), `QA r3 B5, R491: ${idO}, credited in full, reads Paid, settled by CN-4401 (${orig.replace(/\s+/g, ' ').slice(0, 90)})`);
     ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim() === '—', 'a credit note line has no due date');
     // Finance, 1 Dec: Record payment shows each line's invoice number
     // Change status: from the ⋯ menu, Why required, kept

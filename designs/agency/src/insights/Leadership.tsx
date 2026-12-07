@@ -1,4 +1,5 @@
 import type { FxWeek } from '../admin/data/config';
+import { lineAud } from './money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { SelectInput } from '../components/forms';
 import { PageHead, downloadCsv } from '../institution/records/parts';
@@ -159,13 +160,13 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud, f }: { d: Reporting; app
 /** RP COS % by sales region and course start: what RPs earn ÷ what GSP earns, from the commission lines that count. */
 function rpCos(txs: Tx[], regions: string[], P: Period[], s: InsightSettings, aud: Aud): Section {
   // Jovial, 7 Dec: paid lines only (as Finance › IP and RP analysis), for the applications the filter bar keeps
-  const lines = txs.filter((t) => groupOf(t.side, t.status) === 'paid');
+  const lines = txs.filter((t) => groupOf(t.side, t.status) === 'paid' && !t.creditSettled);
   const month = (t: Tx) => intakeMonth(t.intake);
   const cell = (r: string, p: Period) => {
     const l = lines.filter((t) => t.region === r && p.months.includes(month(t)));
     // Lav, 19 Nov: standard and additional commission only, on both sides (bonuses out)
-    const uni = l.filter((t) => t.side === 'uni' && s.cosTypes.includes(t.type)).reduce((a, t) => a + aud(t.amount, t.currency), 0);
-    const rp = l.filter((t) => t.side === 'rp' && s.cosTypes.includes(t.type)).reduce((a, t) => a + aud(t.amount, t.currency), 0);
+    const uni = l.filter((t) => t.side === 'uni' && s.cosTypes.includes(t.type)).reduce((a, t) => a + lineAud(t, aud), 0);
+    const rp = l.filter((t) => t.side === 'rp' && s.cosTypes.includes(t.type)).reduce((a, t) => a + lineAud(t, aud), 0);
     return uni ? pct(rp / uni, 0) : '—';
   };
   const head = ['Sales region', ...P.map((p) => p.label)];
@@ -274,7 +275,7 @@ function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Repo
     { k: 'Gross profit', f: (t) => t.side === 'uni' || t.side === 'rp', sign: (t) => (t.side === 'rp' ? -1 : 1) },
   ];
   const Q = P.filter((p) => p.months.length === 3);
-  const plCols: Col<L>[] = [{ h: 'Line (AUD)', v: (r) => r.k }, ...Q.map((q): Col<L> => ({ h: q.label, n: true, v: (r) => Math.round(lines.filter((t) => r.f(t) && q.months.includes(intakeMonth(t.intake))).reduce((a, t) => a + (r.sign ? r.sign(t) : 1) * aud(t.amount, t.currency), 0)).toLocaleString('en-GB') }))];
+  const plCols: Col<L>[] = [{ h: 'Line (AUD)', v: (r) => r.k }, ...Q.map((q): Col<L> => ({ h: q.label, n: true, v: (r) => Math.round(lines.filter((t) => r.f(t) && q.months.includes(intakeMonth(t.intake))).reduce((a, t) => a + (r.sign ? r.sign(t) : 1) * lineAud(t, aud), 0)).toLocaleString('en-GB') }))];
   return (
     <>
       <div className="ins-acts">

@@ -195,6 +195,10 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
     ['Due', t.reverses || inv?.credit || t.status === CREDITED ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
     [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : t.invoiceFrom ? <>Not invoiced<span className="lw-quiet">{`Can be invoiced from ${dayText(t.invoiceFrom)}`}</span></> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
     ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
+    // Suman, 7 Dec (R492, R494): what Finance set by hand: the transaction date, the fee, the AUD from Xero
+    ...(t.txDateSet ? [['Transaction date', <>{dayText(t.txDateSet)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
+    ...(t.feeSet != null ? [['Course fee', <>{money(t.feeSet, t.currency)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
+    ...(t.audXero ? [['AUD', <>{money(t.audXero.aud, 'AUD')}<span className="lw-quiet">{`AUD from Xero, entered by ${t.audXero.by} on ${dayText(new Date(t.audXero.at).toISOString().slice(0, 10))}`}</span></>] as [string, ReactNode]] : []),
     // Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it, with the working
     ...(t.shortPaid ? [['Paid less', shortWords(t).replace(/^Paid less: /, '')] as [string, ReactNode]] : []),
     ...(t.reduced ? [['Reduced', <>{reducedWords(t).replace(/^Reduced /, '')}<span className="lw-quiet">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></>] as [string, ReactNode]] : []),
@@ -237,6 +241,8 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
       ) : (
         <p className="lw-path-off">{t.nopayWhy ?? t.statusWhy ?? (t.status === CREDITED ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`)}</p>
       )}
+      {/* R491: a line settled by its credit note says so under its path */}
+      {here >= 0 && t.nopayWhy && <p className="cmuted lw-settled">{t.nopayWhy}</p>}
       <dl className="lw-facts">
         {facts.map(([k, v]) => (
           <div key={k} className="lw-fact">
@@ -424,6 +430,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
         </p>
         <dl className="lw-dl">
           {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
+          {t.feeSet != null && <Row k="Course fee">{money(t.feeSet, t.currency)}<span className="lw-quiet"> · set by Finance</span></Row>}
           {sum?.fee != null && <Row k="Fee a year">{money(sum.fee, sum.currency)}{sum.scholarship ? <span className="lw-quiet"> · scholarship {money(sum.scholarship, sum.currency)}</span> : null}</Row>}
           {sum?.trigger && <Row k="Earned">{sum.trigger}</Row>}
           {sum?.payUnit && <Row k="Paid per">{sum.payUnit}{sum.periods ? <span className="lw-quiet"> · {sum.periods} study periods</span> : null}</Row>}
