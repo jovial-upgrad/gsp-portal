@@ -121,6 +121,14 @@ export type Tx = {
   trace?: Step[];
   /** GST on GSP's invoice to the university (C6), for a University → GSP line. */
   gst?: number;
+  /** R491 (Suman, 7 Dec): settled by a credit note in full: Paid (out of receivables), but its RP lines stay Not payable. */
+  creditSettled?: boolean;
+  /** Suman, 7 Dec (R492): the transaction date Finance set by override (else it's the invoice's or the RP invoice's). */
+  txDateSet?: string;
+  /** Suman, 7 Dec (R492): the course fee Finance set by override, the one the line was worked out on. */
+  feeSet?: number;
+  /** Suman, 7 Dec (R494): the AUD amount Finance entered from Xero: locked, used instead of converting. */
+  audXero?: { aud: number; by: string; at: number };
   /** Why it's held: an exception, or a suspended RP. */
   heldWhy?: string;
   /** Why a Not payable line isn't (16 Nov): from the withdrawal date and the trigger it came before. */
@@ -807,6 +815,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const o = over.get(id);
       // QA round 3: an amount Finance set with Change amount, Credit note, Edit amount or Correct amount stands once the
       // line is paid too (else paying what's left of a credited line would put the credit back as a new line)
+      // R493 (Suman, 7 Dec): edited in the month it was invoiced or paid: changed in place below, no difference line
+      if (o?.month && o.amount != null) return lines;
       const held = o?.amount != null && (!fr.final || !!o.via);
       const target = held ? round2(o!.amount!, fr.currency) : d ? round2(d.amount, d.currency ?? cur) : 0;
       const diff = round2(target - sum, d?.currency ?? fr.currency);
@@ -1086,8 +1096,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
       const o = over.get(t.id);
       // an override changes a line not yet kept; a kept line's amount stays, and the difference is an Adjustment (D16)
-      if (o && !fr?.final) Object.assign(t, { override: o, amount: !fr && o.amount != null ? o.amount : t.amount, due: o.due ?? t.due });
+      // R493 (Suman, 7 Dec): an edit in the month a kept line was invoiced or paid changes it in place, amount included
+      if (o && (!fr?.final || o.month)) Object.assign(t, { override: o, amount: (!fr || o.month) && o.amount != null ? o.amount : t.amount, due: o.due ?? t.due });
       if (gstPct && t.amount) t.gst = round2((t.amount * gstPct) / 100, t.currency);
+      if (o && o.gst != null && (!fr?.final || o.month)) t.gst = o.gst;
       const got = fullyPaid.has(t.id) ? t.amount : received.get(t.id) ?? 0;
       const off = writtenOff.get(t.id);
       t.received = round2(got, t.currency);
@@ -1144,11 +1156,14 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (!cns.length || settled || statusSet.has(t.id)) return;
       const cnNos = [...new Set(cns.map((x) => x.invoice!))].join(', ');
       if (net <= 0.005 && !(t.received ?? 0)) {
-        t.status = 'Credited';
-        t.nopayWhy = `Credited in full on ${cnNos}: nothing is owed on it.`;
+        // R491 (Suman, 7 Dec): a line credited in full is settled by its credit note: Paid, so it leaves receivables (the
+        // minus line nets it to nothing in every total); it was Credited before
+        t.status = 'Paid';
+        t.creditSettled = true;
+        t.nopayWhy = `Settled by credit note ${cnNos}: credited in full, nothing is owed on it.`;
         t.owed = 0;
         t.owedGross = 0;
-        cns.forEach((x) => Object.assign(x, { status: 'Credited', nopayWhy: `Credits ${t.id} in full.`, owed: 0, owedGross: 0 }));
+        cns.forEach((x) => Object.assign(x, { status: 'Paid', creditSettled: true, nopayWhy: `Settles ${t.id} in full.`, owed: 0, owedGross: 0 }));
       } else if ((t.received ?? 0) >= net - 0.005) {
         t.status = 'Paid';
         t.owed = 0;
@@ -1491,11 +1506,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       t.requested = requestedOn.get(t.id);
       t.rpKind = rpKindShown(rpView, t, rpTxs);
       const o = over.get(t.id);
-      if (o && !fr?.final) Object.assign(t, { override: o, amount: !fr && o.amount != null ? o.amount : t.amount, due: o.due ?? t.due });
+      if (o && (!fr?.final || o.month)) Object.assign(t, { override: o, amount: (!fr || o.month) && o.amount != null ? o.amount : t.amount, due: o.due ?? t.due });
       if (rpHeld) t.heldWhy = rpHeld;
       // a withdrawn student earns the RP no bonus (D28); a milestone counts students GSP was paid for, so it stands
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
-      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Credited' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       byHand(t);
       if (e.estimate && !paidRp.has(t.id) && !isHand(t)) {
         // a forecast (17 Nov): the student isn't enrolled yet; E28: not payable once the application ended
@@ -1575,6 +1590,18 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       rpUsed,
     });
   }
+  // R492, R494 (Suman, 7 Dec): what Finance set by hand on any line: the transaction date, the fee, the AUD from Xero
+  const lastOver = new Map<string, Override>();
+  [...state.overrides].sort((a, b) => a.at - b.at).forEach((o) => lastOver.set(o.tx, o));
+  const audBy = new Map<string, { aud: number; by: string; at: number }>();
+  [...(state.audFromXero ?? [])].sort((a, b) => a.at - b.at).forEach((x) => audBy.set(x.tx, { aud: x.aud, by: x.by, at: x.at }));
+  out.forEach((t) => {
+    const o = lastOver.get(t.id);
+    if (o?.txDate) t.txDateSet = o.txDate;
+    if (o?.fee != null) t.feeSet = o.fee;
+    const a = audBy.get(t.id);
+    if (a) t.audXero = a;
+  });
   const byId = new Map(out.map((t) => [t.id, t]));
   const byApp = new Map(apps.map((a) => [a.app, a]));
   stampCalc(out, byId, byApp, state);

@@ -671,7 +671,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const [v, setV] = useState<Settings>(s.settings);
   const [gstRows, setGstRows] = useState<{ dest: string; pct: number | null }[]>([]);
   const [grpRows, setGrpRows] = useState<{ name: string; countries: string[] }[]>([]);
-  const [t, setT] = useState({ rpGst: '', invPrefix: '', billPrefix: '', uniPayment: '', rpPayment: '', raise: '', chatWords: '', chatQueue: '' });
+  const [t, setT] = useState({ rpGst: '', invPrefix: '', cnPrefix: '', billPrefix: '', uniPayment: '', rpPayment: '', raise: '', chatWords: '', chatQueue: '' });
   const [tried, setTried] = useState(false);
   const dirty = useDirty(open, { v, gstRows, grpRows, t });
   useEffect(() => {
@@ -683,6 +683,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
     setT({
       rpGst: x.rpGst == null ? '' : String(x.rpGst),
       invPrefix: x.invPrefix ?? '',
+      cnPrefix: x.cnPrefix ?? '',
       billPrefix: x.billPrefix ?? '',
       uniPayment: daysText(x.reminders.uniPayment),
       raise: daysText(x.reminders.raise ?? []),
@@ -718,6 +719,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         regionGroups: Object.fromEntries(grpRows.map((g) => [g.name.trim(), g.countries])),
         rpGst: t.rpGst.trim() === '' ? undefined : Number(t.rpGst),
         invPrefix: t.invPrefix.trim() || undefined,
+        cnPrefix: t.cnPrefix.trim() || undefined,
         billPrefix: t.billPrefix.trim() || undefined,
         reminders: { uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment), raise: daysOf(t.raise) },
         chatAlert: { words: wordsOf(t.chatWords), queue: t.chatQueue },
@@ -798,6 +800,9 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </Field>
       <Field id="cst-invpre" label="Invoice number prefix" optional hint="Shown before the invoice number Finance types (Suman, 18 Nov).">
         <TextInput id="cst-invpre" value={t.invPrefix} onChange={up('invPrefix')} />
+      </Field>
+      <Field id="cst-cnpre" label="Credit note number prefix" optional hint="Shown before the credit note number Finance types: its own sequence, like invoices' (Suman, 7 Dec).">
+        <TextInput id="cst-cnpre" value={t.cnPrefix} onChange={up('cnPrefix')} />
       </Field>
       <Field id="cst-billpre" label="Bill number prefix (RP lines)" optional hint="An RP line's bill number: this, then the number of the university invoice it follows. Finance only.">
         <TextInput id="cst-billpre" value={t.billPrefix} onChange={up('billPrefix')} />

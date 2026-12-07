@@ -86,6 +86,7 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     // CM-086: Change amount with nothing changed
     if (await menu(p.locator('main tbody tr').filter({ hasText: id1 }).first(), 'Change amount')) {
       await p.fill('#ccn-why', 'test');
+      if (await p.locator('#ccn-no').count()) await p.fill('#ccn-no', String(Date.now() % 100000));
       await dialog().getByRole('button', { name: 'Post the difference' }).click(); await wait(300);
       ok('CM-086', /No amount has changed/.test(await dialog().innerText()), 'Change amount with nothing changed: “No amount has changed.”');
       ok('CM-083', !(await p.locator('#ccn-xero').count()), 'no invoice number asked until a difference is more');

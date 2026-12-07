@@ -13,15 +13,15 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, totalsText, type Tx } from './engine';
-import { blankView, csvRows, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
+import { blankView, csvRows, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
-import { setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
-import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, YES_NO, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
+import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
+import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, YES_NO, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
 import { Unlocks } from './Unlocks';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
@@ -69,6 +69,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [paidOut, setPaidOut] = useState<Tx[] | null>(null);
   const [paidOff, setPaidOff] = useState<Record<string, number>>({});
   const [over, setOver] = useState<Tx | null>(null);
+  // R493 (Suman, 7 Dec): the month a kept line can still be edited in place ('' : not this month)
+  const [overMonth, setOverMonth] = useState('');
+  // R494 (Suman, 7 Dec): the AUD from Xero, on any line
+  const [audOf, setAudOf] = useState<Tx | null>(null);
   const [writing0, setWriting] = useState<Tx | null>(null);
   // R202: lines paid less for good, written off one after another
   const [woQueue, setWoQueue] = useState<Tx[]>([]);
@@ -294,19 +298,24 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(uni && !isCreditLine(t) && ((ACTION_FROM.record as readonly string[]).includes(t.status) || canPayEarly(t)) ? [{ id: 'pay1', label: canPayEarly(t) ? 'Record payment (paid early)' : 'Record payment', icon: 'check' as const, onPick: () => setPaying([t]) }] : []),
       ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: () => setFollowing(t) }] : []),
       // the amount: one way for each state
-      ...(live && !kept && !hand ? [{ id: 'override', label: 'Override', icon: 'edit' as const, onPick: () => setOver(t) }] : []),
+      ...(live && !kept && !hand ? [{ id: 'override', label: 'Override', icon: 'edit' as const, onPick: () => (setOverMonth(''), setOver(t)) }] : []),
       // 19 Nov: a line Finance entered by hand, corrected until a payment is recorded on it
       ...(hand && !kept && !t.received && live ? [{ id: 'correct', label: 'Correct amount', icon: 'edit' as const, onPick: () => setCorrecting(t) }] : []),
       // E38 (Jovial, 2 Dec): an invoiced line not yet exported to Xero is edited in place
       ...(uni && canEditInPlace(t) ? [{ id: 'edit-inv', label: 'Edit amount', icon: 'edit' as const, onPick: () => setEditing(t) }] : []),
       // R202: once exported, only the difference is posted
       ...(exported && canCredit([t], payerOf) ? [{ id: 'credit1', label: 'Change amount', icon: 'refresh' as const, onPick: () => setCrediting([t]) }] : []),
-      ...(exported && canCredit([t], payerOf) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: () => setCreditFor({ txs: [t], amounts: { [t.id]: 0 }, why: '' }) }] : []),
+      // R491 (Suman, 7 Dec): a credit note on any invoiced line, exported to Xero or not (the university reverses it)
+      ...(canCredit([t], payerOf) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: () => setCreditFor({ txs: [t], amounts: { [t.id]: 0 }, why: '' }) }] : []),
       ...(t.status === PART_PAID ? [{ id: 'writeoff', label: 'Write off the rest', icon: 'minus' as const, onPick: () => setWriting(t) }] : []),
       // R106: a university takes back commission it paid on this line
       ...(uni && t.type !== 'Clawback' && (groupOf(t.side, t.status) === 'paid' || t.status === PART_PAID) ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: () => setClawing(t) }] : []),
+      // R493 (Suman, 7 Dec; Jovial: until the calendar month ends): invoiced, requested or paid this month: edited in place, status too
+      ...(monthOpen(t, s, today) && !t.reverses && !t.adjusts ? [{ id: 'edit-month', label: 'Edit (this month)', icon: 'edit' as const, onPick: () => (setOverMonth(monthOpen(t, s, today)), setOver(t)) }] : []),
       // a kept line: its due date and hold only
-      ...(live && (kept || hand) ? [{ id: 'override', label: 'Due date or hold', icon: 'clock' as const, onPick: () => setOver(t) }] : []),
+      ...(live && (kept || hand) && !monthOpen(t, s, today) ? [{ id: 'override', label: 'Due date or hold', icon: 'clock' as const, onPick: () => (setOverMonth(''), setOver(t)) }] : []),
+      // R494 (Suman, 7 Dec): the AUD amount as Xero has it, locked once entered
+      { id: 'aud-xero', label: t.audXero ? 'Change AUD from Xero' : 'AUD from Xero', icon: 'wallet' as const, onPick: () => setAudOf(t) },
       // Q132 (Jovial, 13 Nov): the invoice a line is on, to look at again
       ...(uni && t.invoice ? [{ id: 'view-inv', label: isCreditLine(t) ? 'View credit note' : 'View invoice', icon: 'eye' as const, onPick: () => viewInvoice(t.invoice!) }] : []),
       // A11 (Jovial, 2 Dec): put the application on another version of the university's terms
@@ -937,11 +946,21 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       />
       <OverrideSheet
         t={over}
+        month={overMonth}
         onClose={() => setOver(null)}
         onSave={(o, was, now) => {
-          overrideLine(over!.id, o, was, now, who.name);
-          say(`${over!.id} overridden.`);
+          overrideLine(over!.id, { ...o, ...(overMonth ? { month: overMonth } : {}) }, was, now, who.name);
+          say(overMonth ? `${over!.id} edited in place (this month).` : `${over!.id} overridden.`);
           setOver(null);
+        }}
+      />
+      <AudSheet
+        t={audOf}
+        onClose={() => setAudOf(null)}
+        onSave={(aud) => {
+          enterAudFromXero(audOf!.id, aud, who.name, audOf!.audXero?.aud);
+          say(`${audOf!.id}: AUD from Xero saved, ${money(aud, 'AUD')}. It’s locked and won’t be converted again.`);
+          setAudOf(null);
         }}
       />
       <SendBack
@@ -1381,37 +1400,91 @@ function StatusSheet({ t, options, onClose, onSave }: { t: Tx | null; options: r
   );
 }
 
-/** Override one line: amount, due date, hold, and why (required). */
-function OverrideSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => void; onSave: (o: { amount: number | null; due: string | null; hold: boolean; reason: string }, was: string, now: string) => void }) {
+/**
+ * Override one line: amount, due date, hold, and why (required). Suman, 7 Dec (R492): also the GST amount (the total
+ * follows; typing a total sets the GST), the transaction date and the course fee the line used. R493: `month`, a line
+ * invoiced, requested or paid this calendar month is edited in place: its amount and its status too.
+ */
+function OverrideSheet({ t, month = '', onClose, onSave }: { t: Tx | null; month?: string; onClose: () => void; onSave: (o: { amount: number | null; due: string | null; hold: boolean; reason: string; gst?: number | null; txDate?: string | null; fee?: number | null; status?: TxStatus | null }, was: string, now: string) => void }) {
   const [amount, setAmount] = useState<number | null>(null);
+  const [gst, setGst] = useState<number | null>(null);
   const [due, setDue] = useState('');
   const [hold, setHold] = useState(false);
+  const [txDate, setTxDate] = useState('');
+  const [fee, setFee] = useState<number | null>(null);
+  const [status, setStatus] = useState('');
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
+  const s = useComm();
   useEffect(() => {
     if (!t) return;
     setAmount(t.amount);
+    setGst(t.gst ?? 0);
     setDue(t.due);
     setHold(!!t.override?.hold);
+    setTxDate(txDateOf(t, s));
+    setFee(t.feeSet ?? null);
+    setStatus('');
     setReason('');
     setTried(false);
   }, [t]);
   if (!t) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
-  // Finance, 1 Dec: an invoiced (or requested) line never changes (R202): its amount isn't overridden here, Change amount posts the difference
+  // Finance, 1 Dec: an invoiced (or requested) line never changes (R202): its amount isn't overridden here, Change amount
+  // posts the difference. R493: unless it was invoiced or paid this month, when it's edited in place.
   const hand = isHandEntered(t);
-  const locked = !!t.invoice || !!t.bill || !!t.requested || hand;
-  const err = { amount: !locked && !(amount !== null && amount >= 0) ? 'Enter the amount.' : null, due: !due ? 'Choose the date.' : null, reason: !reason.trim() ? 'Say why.' : null };
-  const desc = (a: number, d: string, h: boolean) => `${money(a, t.currency)}, due ${dayText(d)}${h ? ', held' : ''}`;
+  const locked = !month && (!!t.invoice || !!t.bill || !!t.requested || hand);
+  const uni = t.side === 'uni';
+  const total = amount != null && gst != null ? roundMoney(amount + gst, t.currency) : null;
+  const statuses = (uni ? UNI_STATUSES : RP_STATUSES).filter((x) => x !== t.status) as readonly string[];
+  const err = {
+    amount: !locked && !(amount !== null && amount >= 0) ? 'Enter the amount.' : null,
+    gst: uni && !locked && !(gst !== null && gst >= 0) ? 'Enter the GST (0 for none).' : null,
+    due: !due ? 'Choose the date.' : null,
+    fee: fee !== null && fee < 0 ? 'Enter the fee, or leave it empty.' : null,
+    reason: !reason.trim() ? 'Say why.' : null,
+  };
+  const desc = (a: number, g: number, d: string, h: boolean, td: string, f: number | null, st: string) =>
+    `${money(a, t.currency)}${uni && g ? ` + GST ${money(g, t.currency)}` : ''}, due ${dayText(d)}${h ? ', held' : ''}${td ? `, dated ${dayText(td)}` : ''}${f != null ? `, fee ${money(f, t.currency)}` : ''}${st ? `, ${st}` : ''}`;
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    onSave({ amount: locked || amount === t.base.amount ? null : amount, due: due === t.base.due ? null : due, hold, reason: reason.trim() }, desc(t.amount, t.due, !!t.override?.hold), desc(locked ? t.amount : amount!, due, hold));
+    const td0 = txDateOf(t, s);
+    onSave(
+      {
+        amount: locked || amount === t.base.amount ? null : amount,
+        due: due === t.base.due ? null : due,
+        hold,
+        reason: reason.trim(),
+        gst: !uni || locked || gst === (t.gst ?? 0) ? null : gst,
+        txDate: txDate && txDate !== td0 ? txDate : null,
+        fee: fee != null && fee !== t.feeSet ? fee : null,
+        ...(month && status ? { status: status as TxStatus } : {}),
+      },
+      desc(t.amount, t.gst ?? 0, t.due, !!t.override?.hold, td0, t.feeSet ?? null, month ? t.status : ''),
+      desc(locked ? t.amount : amount!, locked ? t.gst ?? 0 : gst ?? 0, due, hold, txDate || td0, fee, month ? status || t.status : ''),
+    );
   };
   return (
-    <Sheet open onClose={onClose} center className="iform" title={locked ? `Due date or hold: ${t.id}` : `Override ${t.id}`} sub={`${SIDES[t.side]} · ${t.what}`} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
+    <Sheet open onClose={onClose} center className="iform" title={month ? `Edit ${t.id} (this month)` : locked ? `Due date or hold: ${t.id}` : `Override ${t.id}`} sub={month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, Change amount or Credit note.` : `${SIDES[t.side]} · ${t.what}`} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
       <div className="iform__grid">
         <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}`}>
           <TextInput id="cov-amount" inputMode="decimal" value={numText(locked ? t.amount : amount)} disabled={locked} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
+        </Field>
+        {uni && (
+          <>
+            <Field id="cov-gst" label={`GST amount (${t.currency})`} required={!locked} error={tried ? err.gst : null} hint={locked ? 'Kept with the invoice.' : 'The total follows. 0 for none.'}>
+              <TextInput id="cov-gst" inputMode="decimal" value={numText(locked ? t.gst ?? 0 : gst)} disabled={locked} invalid={tried && !!err.gst} onChange={(e) => setGst(numOf(e.target.value))} />
+            </Field>
+            <Field id="cov-total" label={`Total incl. GST (${t.currency})`} hint="Typing a total sets the GST to the total less the amount.">
+              <TextInput id="cov-total" inputMode="decimal" value={numText(locked ? roundMoney(t.amount + (t.gst ?? 0), t.currency) : total)} disabled={locked} onChange={(e) => { const n = numOf(e.target.value); if (n != null && amount != null) setGst(roundMoney(n - amount, t.currency)); }} />
+            </Field>
+          </>
+        )}
+        <Field id="cov-txdate" label="Transaction date" hint={txDateOf(t, s) ? `Now ${dayText(txDateOf(t, s))}` : 'Not invoiced yet: empty until it is, unless you set it.'}>
+          <TextInput id="cov-txdate" type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} />
+        </Field>
+        <Field id="cov-fee" label={`Course fee (${t.currency})`} error={tried ? err.fee : null} hint="The fee the line was worked out on, as the university has it. Empty: as worked out.">
+          <TextInput id="cov-fee" inputMode="decimal" value={numText(fee)} invalid={tried && !!err.fee} onChange={(e) => setFee(numOf(e.target.value))} />
         </Field>
         <Field id="cov-due" label="Due date" required error={tried ? err.due : null} hint={`Worked out: ${dayText(t.base.due)}`}>
           <TextInput id="cov-due" type="date" value={due} invalid={tried && !!err.due} onChange={(e) => setDue(e.target.value)} />
@@ -1425,8 +1498,43 @@ function OverrideSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => vo
             ))}
           </SelectInput>
         </Field>
+        {month && (
+          <Field id="cov-status" label="Status" hint={`Now ${t.status}. Empty: it stays.`}>
+            <SelectInput id="cov-status" value={status} placeholder={`Keep ${t.status}`} allowEmpty onChange={(e) => setStatus(e.target.value)}>
+              {statuses.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        )}
         <Field id="cov-reason" label="Reason" required error={tried ? err.reason : null} className="iform__wide">
           <TextInput id="cov-reason" value={reason} invalid={tried && !!err.reason} placeholder="Like: the university paid a lower rate for this intake" onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * Suman, 7 Dec (R494): the AUD amount of a line as Xero has it (Finance converts in Xero at its rate and ties out to
+ * Xero at month end). Once entered it's locked: the dashboards use it and never convert the line again.
+ */
+function AudSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => void; onSave: (aud: number) => void }) {
+  const [aud, setAud] = useState<number | null>(null);
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setAud(t?.audXero?.aud ?? null);
+    setTried(false);
+  }, [t]);
+  if (!t) return null;
+  const err = aud === null || Number.isNaN(aud) ? 'Enter the AUD amount from Xero.' : null;
+  return (
+    <Sheet open onClose={onClose} center className="iform" title={`AUD from Xero: ${t.id}`} sub={`${SIDES[t.side]} · ${money(t.amount, t.currency)}${t.audXero ? ` · now AUD ${t.audXero.aud} (entered by ${t.audXero.by})` : ''}`} footer={<Foot onClose={onClose} label="Save" onGo={() => (setTried(true), !err && onSave(aud!))} />}>
+      <div className="iform__grid">
+        <Field id="caud" label="AUD amount (from Xero)" required error={tried ? err : null} className="iform__wide" hint="The line’s amount in AUD as Xero converted it. Once saved it’s locked: Finance and Leadership dashboards use it and the line is never converted again. Logged.">
+          <TextInput id="caud" inputMode="decimal" value={numText(aud)} invalid={tried && !!err} onChange={(e) => setAud(numOf(e.target.value))} />
         </Field>
       </div>
     </Sheet>

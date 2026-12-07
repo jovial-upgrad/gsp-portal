@@ -586,7 +586,7 @@ export function recordPayment(uni: string, txs: string[], amount: number, cur: s
  * that are more go on one new invoice, its number typed by Finance; those that are less on a credit note per original
  * invoice, CN-{invoice}. Nothing is credited and invoiced again. `extra`: the portal's enrolments, so the new lines get IDs.
  */
-export function changeAmounts(items: { tx: string; invoice: string; uni: string; amount: number }[], reason: string, by: string, number: string | undefined, extra: Enrolment[] = [], via: 'Change amount' | 'Credit note' = 'Change amount') {
+export function changeAmounts(items: { tx: string; invoice: string; uni: string; amount: number }[], reason: string, by: string, number: string | undefined, extra: Enrolment[] = [], via: 'Change amount' | 'Credit note' = 'Change amount', /** R491 (Suman, 7 Dec): the credit note's own number, typed by Finance with Settings' CN prefix. */ cnNumber?: string) {
   const day = todayIso();
   const out = { invoice: '', credits: [] as string[], up: [] as string[], down: [] as string[] };
   setComm((s0) => {
@@ -609,9 +609,10 @@ export function changeAmounts(items: { tx: string; invoice: string; uni: string;
       invoices = [...invoices, { number, uni, date: day, txs: ups, by, at }];
       out.invoice = number;
     }
+    let k = 0;
     downs.forEach((txs, inv) => {
       const n = invoices.filter((i) => i.credit && i.number.startsWith(`CN-${inv}`)).length + (s.credits ?? []).filter((c) => c.invoice === inv).length;
-      const cn = `CN-${inv}${n ? `-${n + 1}` : ''}`;
+      const cn = cnNumber ? `${cnNumber}${k++ ? `-${k}` : ''}` : `CN-${inv}${n ? `-${n + 1}` : ''}`;
       invoices = [...invoices, { number: cn, uni, date: day, txs, by, at, credit: true }];
       out.credits.push(cn);
     });
@@ -869,13 +870,17 @@ export function setLineStatus(tx: string, status: TxStatus, was: string, reason:
   });
   return true;
 }
-export function overrideLine(tx: string, o: { amount: number | null; due: string | null; hold: boolean; reason: string }, old: string, now: string, by: string) {
+export function overrideLine(tx: string, o: { amount: number | null; due: string | null; hold: boolean; reason: string; gst?: number | null; txDate?: string | null; fee?: number | null; month?: string; status?: TxStatus | null }, old: string, now: string, by: string) {
   setComm((s) => withLog({ ...s, overrides: [...s.overrides, { id: id('ov'), tx, ...o, by, at: Date.now() }] }, lineLog(by, `${by} overrode ${tx}: ${old} → ${now}. ${o.reason}`, [tx])));
 }
 /**
  * 17 Nov (Jovial, the Finance demo): Finance marks a line Not payable by hand, with a reason from Settings (or its own
  * words for Other), logged; and can lift it again.
  */
+/** Suman, 7 Dec (R494): the AUD amount Finance enters from Xero on a line; locked (never converted again), logged. */
+export function enterAudFromXero(tx: string, aud: number, by: string, was?: number) {
+  setComm((s) => withLog({ ...s, audFromXero: [...(s.audFromXero ?? []), { id: id('aud'), tx, aud, by, at: Date.now() }] }, lineLog(by, `${by} entered the AUD from Xero on ${tx}: ${was != null ? `${money(was, 'AUD')} → ` : ''}${money(aud, 'AUD')}`, [tx])));
+}
 export function markNotPayable(txs: string[], reason: string, by: string) {
   setComm((s) => withLog({ ...s, notPayable: [...(s.notPayable ?? []), ...txs.map((tx) => ({ id: id('np'), tx, reason, by, at: Date.now() }))] }, lineLog(by, `${by} marked ${txs.join(', ')} Not payable: ${reason}`, txs)));
 }

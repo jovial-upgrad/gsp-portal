@@ -243,8 +243,8 @@ try {
       const r = run().res;
       const o = r.byId.get(g3.id);
       const cn = r.txs.filter((x) => x.adjusts === g3.id);
-      ok('B5 a line credited to nothing is Credited, not Invoiced', o?.status === 'Credited' && o.owed === 0 && o.owedGross === 0 && /Credited in full on CN-/.test(o.nopayWhy ?? ''), `${o?.status} ${o?.owed} ${o?.nopayWhy}`);
-      ok('B5 its credit-note line is Credited with it', cn.length === 1 && cn[0].status === 'Credited' && cn[0].invoice === out.credits[0], cn.map((x) => `${x.status} ${x.invoice}`).join());
+      ok('B5 (R491) a line credited to nothing is settled, Paid, not Invoiced', o?.status === 'Paid' && o.creditSettled && o.owed === 0 && o.owedGross === 0 && /Settled by credit note CN-/.test(o.nopayWhy ?? ''), `${o?.status} ${o?.owed} ${o?.nopayWhy}`);
+      ok('B5 (R491) its credit-note line is settled with it', cn.length === 1 && cn[0].status === 'Paid' && cn[0].creditSettled && cn[0].invoice === out.credits[0], cn.map((x) => `${x.status} ${x.invoice}`).join());
       const inv = r.txs.filter((x) => x.side === 'uni' && M.ACTION_FROM.record.filter((st) => !M.CHASE.includes(st)).includes(x.status));
       ok('B5 neither is in Invoiced, not paid yet any more', !inv.some((x) => x.id === g3.id || x.adjusts === g3.id));
       const rpOf = r.txs.filter((x) => x.side === 'rp' && (x.matches === g3.id || cn.some((c) => c.id === x.matches)));

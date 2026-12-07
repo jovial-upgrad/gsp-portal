@@ -96,6 +96,8 @@ export type Settings = {
   /** Suman, 18 Nov: the prefix of GSP's invoice numbers to universities (from Xero) and of the matching bill number on the RP's lines. */
   invPrefix?: string;
   billPrefix?: string;
+  /** Suman, 7 Dec (R491): the prefix of GSP's credit note numbers (CN-), a sequence of its own beside invoices'. */
+  cnPrefix?: string;
   /**
    * Reminders, email and bell (Jovial, 10 Nov, Q47), in days, Finance's own only: from a University → GSP line's due
    * date while it isn't paid, and after an approved RP line's Pay within. No escalation. Jovial, 3 Dec (R280): the RP
@@ -712,7 +714,15 @@ export type DebitNote = { id: string; number: string; rp: string; txs: string[];
 /** A line Finance marked Not payable by hand (17 Nov, the Finance demo): the university said so, say. Lifted by `lifted`. */
 export type NotPayable = { id: string; tx: string; reason: string; by: string; at: number; lifted?: { by: string; at: number } };
 /** `status`: Finance set the line's status by hand (1 Dec, Change status), honoured by the engine over the worked-out one. */
-export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number; status?: TxStatus | null; /** QA round 3: set by Change amount or Credit note, whose difference is its own line (shown there, not as a change by hand). */ via?: 'Change amount' | 'Credit note' | 'Edit amount' | 'Correct amount' };
+/**
+ * An override (Suman, 7 Dec, R492): besides the amount, due date and hold, Finance can set the GST amount, the
+ * transaction date and the course fee the line used. `month` (R493, Jovial: until the calendar month ends): an edit of a
+ * line already invoiced or paid, allowed while its invoice, payment or approval is in the current calendar month; it
+ * changes the kept line in place (amount and status too).
+ */
+export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number; gst?: number | null; txDate?: string | null; fee?: number | null; month?: string; status?: TxStatus | null; /** QA round 3: set by Change amount or Credit note, whose difference is its own line (shown there, not as a change by hand). */ via?: 'Change amount' | 'Credit note' | 'Edit amount' | 'Correct amount' };
+/** Suman, 7 Dec (R494): a line's AUD amount as Xero has it, entered by Finance. */
+export type AudEntry = { id: string; tx: string; aud: number; by: string; at: number; reason?: string };
 /** Finance confirmed the student is still studying, so a study period after the first can be invoiced (Jovial, 10 Nov, D19). */
 export type Confirm = { app: string; period: number; by: string; at: number };
 /** A tier period Finance closed (Q68): the tier (university or group name) and its window, recounted at the period end. */
@@ -773,6 +783,8 @@ export type CommState = {
   /** Suman, 18 Nov: an RP line moved to follow another university line (its bill number and when it's payable), with why. */
   follows?: { tx: string; uni: string; reason: string; by: string; at: number }[];
   overrides: Override[];
+  /** Suman, 7 Dec (R494): the AUD amount Finance enters from Xero on a line: locked, never converted again. The latest wins. */
+  audFromXero?: AudEntry[];
   /** 17 Nov: lines Finance marked Not payable by hand, with its reason. */
   notPayable?: NotPayable[];
   confirms: Confirm[];

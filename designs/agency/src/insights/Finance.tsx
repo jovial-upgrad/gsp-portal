@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { lineAud } from './money';
 import { PageHead } from '../institution/records/parts';
 import { groupOf } from '../finance/commission/model';
 import type { Result, Tx } from '../finance/commission/engine';
@@ -49,7 +50,7 @@ function Margins({ res, aud, s, now, view }: { res: Result; aud: Aud; s: Insight
   const from = since.toISOString().slice(0, 10);
   const inWindow = (t: Tx) => t.trigger >= from;
   // Jovial, 7 Dec: paid lines only (money GSP received, money GSP paid out), no Invoiced or All expected
-  const counts = (t: Tx) => groupOf(t.side, t.status) === 'paid';
+  const counts = (t: Tx) => groupOf(t.side, t.status) === 'paid' && !t.creditSettled; // R491: settled by a credit note: counts toward nothing
   const lines = res.txs.filter((t) => inWindow(t) && counts(t));
   const key = (t: Tx) => ({ ip: ipOf(t.uni), uni: t.uniName, rp: t.rpName, level: t.level })[by];
   const groups = new Map<string, Tx[]>();
@@ -57,19 +58,19 @@ function Margins({ res, aud, s, now, view }: { res: Result; aud: Aud; s: Insight
   const isBonus = (t: Tx) => !s.directTypes.includes(t.type);
   const lifeBy = new Map<string, { paid: number; students: number }>();
   {
-    const paidUni = res.txs.filter((t) => t.side === 'uni' && groupOf(t.side, t.status) === 'paid');
+    const paidUni = res.txs.filter((t) => t.side === 'uni' && groupOf(t.side, t.status) === 'paid' && !t.creditSettled);
     const g = new Map<string, Tx[]>();
     paidUni.forEach((t) => g.set(key(t), [...(g.get(key(t)) ?? []), t]));
-    g.forEach((l, k) => lifeBy.set(k, { paid: l.reduce((a, t) => a + aud(t.amount, t.currency), 0), students: new Set(l.map((t) => t.student)).size }));
+    g.forEach((l, k) => lifeBy.set(k, { paid: l.reduce((a, t) => a + lineAud(t, aud), 0), students: new Set(l.map((t) => t.student)).size }));
   }
   const rows = [...groups.entries()].map(([k, l]) => {
     const uni = l.filter((t) => t.side === 'uni');
     const rp = l.filter((t) => t.side === 'rp');
-    const direct = uni.filter((t) => !isBonus(t)).reduce((a, t) => a + aud(t.amount, t.currency), 0);
-    const bonus = uni.filter(isBonus).reduce((a, t) => a + aud(t.amount, t.currency), 0);
-    const cos = rp.reduce((a, t) => a + aud(t.amount, t.currency), 0);
-    const cosRp = rp.filter(cosType).reduce((a, t) => a + aud(t.amount, t.currency), 0);
-    const cosUni = uni.filter(cosType).reduce((a, t) => a + aud(t.amount, t.currency), 0);
+    const direct = uni.filter((t) => !isBonus(t)).reduce((a, t) => a + lineAud(t, aud), 0);
+    const bonus = uni.filter(isBonus).reduce((a, t) => a + lineAud(t, aud), 0);
+    const cos = rp.reduce((a, t) => a + lineAud(t, aud), 0);
+    const cosRp = rp.filter(cosType).reduce((a, t) => a + lineAud(t, aud), 0);
+    const cosUni = uni.filter(cosType).reduce((a, t) => a + lineAud(t, aud), 0);
     // Jovial, 7 Dec: distinct students, not applications
     const students = new Set(l.map((t) => t.student)).size;
     const gross = direct + bonus;
