@@ -25,6 +25,7 @@ import { fmtSize } from '../../screens/signup/docs';
 import { BDMS, agreementSigned, commissionUser, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
+import { canReject, canSuspend, reactivateRp, rejectRp, standingLog, suspendRp } from '../../data/rpStanding';
 import { TeamSections } from './Team';
 import { FileDrop, Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
 import { AppCounts, AppListSheet, groupOf, useAppList } from '../../components/AppCounts';
@@ -235,7 +236,11 @@ type Pop =
   | { kind: 'delete-draft'; a: OpsAgreement }
   | { kind: 'send'; draft?: OpsAgreement }
   | { kind: 'agr-back'; a: OpsAgreement }
-  | { kind: 'preview'; name: string; file: string };
+  | { kind: 'preview'; name: string; file: string }
+  // Jovial, 8 Dec: RP Ops and GSP · Admin suspend, reactivate or (while onboarding) reject an RP
+  | { kind: 'suspend' }
+  | { kind: 'reactivate' }
+  | { kind: 'reject' };
 
 /** A recruitment partner, as RP Ops works it. */
 function RpPage({
@@ -266,6 +271,8 @@ function RpPage({
   const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'files' || start === 'logs' || start === 'threads' || start === 'branches' || start === 'team' ? start : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   const showCommission = useShows('rp.commission');
+  // Jovial, 8 Dec: RP Ops and GSP · Admin change an RP's standing; a BDM asks RP Ops in a thread
+  const changeStatus = useShows('rp.status.change');
   // GSP · Global Ops (6 Nov): no Documents (and agreements), no commission details
   const noDocs = useHides('rp.documents');
   const noBranches = useHides('rp.branches');
@@ -366,7 +373,46 @@ function RpPage({
 
   return (
     <div className="ipage irecord ops-page">
-      <RecordHead back={backLabel} onBack={onBack} title={r.name} sub={`${r.city}, ${r.country} · ${r.code}`} status={<RpPill s={r.status} />} />
+      <RecordHead
+        back={backLabel}
+        onBack={onBack}
+        title={r.name}
+        sub={`${r.city}, ${r.country} · ${r.code}`}
+        status={
+          <>
+            <RpPill s={r.status} />
+            {changeStatus && !viewOnly && (canSuspend(r.status) || r.status === 'Suspended' || canReject(r.status)) && (
+              <span className="ops-standing">
+                {canSuspend(r.status) && (
+                  <Button variant="secondary" className="ops-danger-line" onClick={() => setPop({ kind: 'suspend' })}>
+                    Suspend<span className="vh"> {r.name}</span>
+                  </Button>
+                )}
+                {r.status === 'Suspended' && (
+                  <Button variant="secondary" onClick={() => setPop({ kind: 'reactivate' })}>
+                    Reactivate<span className="vh"> {r.name}</span>
+                  </Button>
+                )}
+                {canReject(r.status) && (
+                  <Button variant="secondary" className="ops-danger-line" onClick={() => setPop({ kind: 'reject' })}>
+                    Reject the agency
+                  </Button>
+                )}
+              </span>
+            )}
+          </>
+        }
+      />
+      {r.status === 'Suspended' && r.held && (
+        <p className="ops-standing__note" role="note">
+          Suspended by {r.held.by} on {stampOf(r.held.at)}: {r.held.reason}. New applications are paused; live applications carry on; commission is held.
+        </p>
+      )}
+      {r.status === 'Rejected' && r.rejected && (
+        <p className="ops-standing__note" role="note">
+          Rejected by {r.rejected.by} on {stampOf(r.rejected.at)}: {r.rejected.reason}. This is final: the agency signs up again to try again.
+        </p>
+      )}
       {th.wrap(
       <>
       <RecordTabs
@@ -820,6 +866,52 @@ function RpPage({
             update((x) => log(x, `Signed copy of ${a.version} sent back by ${me}: ${reason}`));
             say('Sent back to the RP.');
           }
+          close();
+        }}
+      />
+      <ReasonSheet
+        open={pop?.kind === 'suspend'}
+        title={`Suspend ${r.name}`}
+        explain={`New applications are paused and its commission is held; its live applications carry on. ${r.contact.name} and ${r.recruitment} hear of it by bell and email. Reactivate returns it to ${rpStatusLabel(r.status)}.`}
+        label="Why it’s suspended"
+        required="Write why it’s suspended: the RP and its BDM see this."
+        cta="Suspend"
+        onClose={close}
+        onSave={(reason) => {
+          const at = now();
+          update((x) => ({ ...suspendRp(x, me, reason, at), log: [...x.log, { at, what: standingLog('suspended', { rp: x.name, by: me, reason, contact: x.contact.name, bdm: x.recruitment }), standing: 'suspended', reason }] }));
+          say(`${r.name} is suspended. ${r.contact.name} and ${r.recruitment} are told.`);
+          close();
+        }}
+      />
+      <Confirm
+        open={pop?.kind === 'reactivate'}
+        title={`Reactivate ${r.name}?`}
+        confirm="Reactivate"
+        danger={false}
+        onCancel={close}
+        onConfirm={() => {
+          const at = now();
+          const was = rpStatusLabel(r.held?.was ?? 'Agreement signed');
+          update((x) => ({ ...reactivateRp(x), log: [...x.log, { at, what: standingLog('reactivated', { rp: x.name, by: me, contact: x.contact.name, bdm: x.recruitment, was }), standing: 'reactivated' }] }));
+          say(`${r.name} is back to ${was}. New applications are open again.`);
+          close();
+        }}
+      >
+        It goes back to {rpStatusLabel(r.held?.was ?? 'Agreement signed')}: new applications open again and held commission is released. {r.contact.name} and {r.recruitment} are told.
+      </Confirm>
+      <ReasonSheet
+        open={pop?.kind === 'reject'}
+        title={`Reject ${r.name}`}
+        explain={`This is final: there’s no undo, and the agency would have to sign up again. ${r.contact.name} gets an email saying GSP couldn’t activate the agency and that ${r.recruitment} will call to explain.`}
+        label="Why it’s rejected"
+        required="Write why the agency is rejected."
+        cta="Reject the agency"
+        onClose={close}
+        onSave={(reason) => {
+          const at = now();
+          update((x) => ({ ...rejectRp(x, me, reason, at), log: [...x.log, { at, what: standingLog('rejected', { rp: x.name, by: me, reason, contact: x.contact.name, bdm: x.recruitment }), standing: 'rejected', reason }] }));
+          say(`${r.name} is rejected. ${r.contact.name} and ${r.recruitment} are told.`);
           close();
         }}
       />

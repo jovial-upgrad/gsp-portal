@@ -697,3 +697,11 @@
 .nstep__text { margin-top: 2px; color: var(--text-2); font-size: var(--t-label); }
 @container app (max-width: 600px) { .nstep { grid-template-columns: 1fr; } .nstep .btn { justify-self: start; } }
 .rdoc__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+
+/* Jovial, 8 Dec: the agency's standing. Suspended: a banner on every page. Rejected: the only thing the portal shows. */
+.pstanding { display: flex; gap: var(--sp-12); align-items: flex-start; margin: 0 0 var(--sp-16); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-left: 4px solid var(--gsp-dot); border-radius: 12px; background: var(--surface); }
+.pstanding--final { border-left-color: var(--bad-dot); margin-top: var(--sp-24); }
+.pstanding__ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.pstanding__title { margin: 0; font-weight: 600; color: var(--text); }
+.pstanding__text { margin: 2px 0 0; color: var(--text-2); font-size: var(--t-label); line-height: var(--lh-label); }
+.naw__paused { margin: 0; color: var(--text-2); }

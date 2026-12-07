@@ -26,6 +26,7 @@ import {
 } from '../../data/applications';
 import { campusLabel, UniMark } from '../courses/parts';
 import { AddStudentSheet } from '../students/AddStudentSheet';
+import { usePaused } from '../portal/Standing';
 import { readMs } from '../students/ReadBox';
 import type { RecordTab } from '../students/StudentRecord';
 import { AssistLabel, AssistMark, StageTrack, Thinking } from './parts';
@@ -80,6 +81,7 @@ export function NewApplication({
   onCreate: (a: Application) => void;
   onOpenApp: (id: string) => void;
 }) {
+  const paused = usePaused();
   const reduce = useReducedMotion();
   const [studentId, setStudentId] = useState(seed?.studentId ?? '');
   const [courseId, setCourseId] = useState(seed?.courseId ?? '');
@@ -253,6 +255,16 @@ export function NewApplication({
       </div>
     </div>
   );
+
+  // Jovial, 8 Dec: a suspended agency can't start an application, whichever way it got here
+  if (paused && !made)
+    return (
+      <Sheet open={open} onClose={onClose} center className="naw naw--paused" title="New applications are paused" footer={<Button onClick={onClose}>Close</Button>}>
+        <p className="naw__paused" role="status">
+          {paused}
+        </p>
+      </Sheet>
+    );
 
   return (
     <Sheet

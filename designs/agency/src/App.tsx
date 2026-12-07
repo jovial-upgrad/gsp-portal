@@ -130,8 +130,10 @@ export default function App() {
     k in APP_PRESETS
       ? { key: `${k}-${Date.now()}`, section: 'applications', ...APP_PRESETS[k].make(portalAccount(s).name) }
       : { key: `${k}-${Date.now()}`, section: 'students', ...STUDENT_PRESETS[k].make(portalAccount(s).name) };
+  // 8 Dec: a suspended agency is an established one, with its students and live applications (they carry on)
+  const suspendedStart = (k: string): PortalStart => ({ key: `${k}-${Date.now()}`, section: 'home' as Section, students: sampleStudents(''), apps: sampleApplications() });
   const [start, setStart] = useState<PortalStart | undefined>(() =>
-    first && first in COURSE_PRESETS ? courseStart(first, signup) :first && (first in STUDENT_PRESETS || first in APP_PRESETS) ? studentStart(first, signup) : undefined,
+    first === 'portal-suspended' ? suspendedStart(first) : first && first in COURSE_PRESETS ? courseStart(first, signup) :first && (first in STUDENT_PRESETS || first in APP_PRESETS) ? studentStart(first, signup) : undefined,
   );
   // light unless the person picked dark (an older 'system' choice falls back to light)
   const [theme, setTheme] = useState<Theme>(() => (readPref<string>('gsp-theme', 'light') === 'dark' ? 'dark' : 'light'));
@@ -201,7 +203,7 @@ export default function App() {
         setStart(studentStart(k, PORTAL_PRESETS['portal-verified'].make(signupRef.current)));
       } else if (r === 'portal') {
         setSignup((prev) => PORTAL_PRESETS[k].make(prev));
-        setStart({ key: `${k}-${Date.now()}`, section: 'home' });
+        setStart(k === 'portal-suspended' ? suspendedStart(k) : { key: `${k}-${Date.now()}`, section: 'home' });
       }
       if (r === 'home') setAccount(SAMPLE_ACCOUNT);
       setRoute(r);
@@ -334,7 +336,7 @@ export default function App() {
       {
         title: 'Portal',
         items: [
-          ...['portal-setup', 'portal-setup-docs', 'portal-verifying', 'portal-sent-back', 'portal-sent-back-2', 'portal-agreement', 'portal-agreement-sent', 'portal-agreement-back', 'portal-verified'].map((k) => ({ key: k, label: PORTAL_PRESETS[k].label })),
+          ...['portal-setup', 'portal-setup-docs', 'portal-verifying', 'portal-sent-back', 'portal-sent-back-2', 'portal-agreement', 'portal-agreement-sent', 'portal-agreement-back', 'portal-verified', 'portal-suspended', 'portal-rejected'].map((k) => ({ key: k, label: PORTAL_PRESETS[k].label })),
           { key: 'home', label: 'Established partner signed in' },
         ],
       },

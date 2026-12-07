@@ -39,6 +39,7 @@ import { OpsHome } from '../../rpops/records/Home';
 import { RecruitmentPartners } from '../../rpops/records/RecruitmentPartners';
 import { MasterPartners } from '../../rpops/records/MasterPartners';
 import { sampleOps, type OpsRp } from '../../rpops/records/data';
+import { standingNotes } from '../../data/rpStanding';
 import { sampleMps, type MasterPartner } from '../../rpops/records/masters';
 import type { OpsFocus, OpsTarget } from '../../rpops/records/parts';
 import { nowIso, todayIso } from '../../institution/data/records';
@@ -134,9 +135,12 @@ export function Portal({
   // Jovial, 4 Dec: @mentions in record threads, on this person's bell
   const threadMentions = useThreadMentions();
   const myMentions = useMemo(() => mentionNotes(threadMentions, GSP_USER.name), [threadMentions]);
+  // Jovial, 8 Dec: this BDM's RPs suspended, reactivated, rejected or gone dormant, from the standing rules
+  const myStanding = useMemo(() => standingNotes(rps, { bdm: GSP_USER.name }), [rps]);
+  const myExtra = useMemo(() => [...myStanding, ...myMentions], [myStanding, myMentions]);
   const inbox = useInbox({
     role: 'gsp',
-    extra: myMentions,
+    extra: myExtra,
     access: 'all',
     agency: acc.agency,
     country,

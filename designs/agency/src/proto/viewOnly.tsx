@@ -87,7 +87,9 @@ export type Feature =
   | 'uni.documents.edit'
   | 'partner.documents.edit'
   // Jovial, 4 Dec: every GSP role adds threads and replies, even on a record it only looks at; GSP · View Only doesn't
-  | 'threads.write';
+  | 'threads.write'
+  // Jovial, 8 Dec: RP Ops and GSP · Admin suspend, reactivate and reject an RP
+  | 'rp.status.change';
 type Access = { hide: ReadonlySet<Feature>; show: ReadonlySet<Feature> };
 const AccessCtx = createContext<Access>({ hide: new Set(), show: new Set() });
 export const AccessProvider = ({ hide = [], show = [], children }: { hide?: Feature[]; show?: Feature[]; children: ReactNode }) => (

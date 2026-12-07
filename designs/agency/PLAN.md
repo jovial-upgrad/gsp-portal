@@ -379,6 +379,13 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 - **Solid surfaces** whenever someone turns on "Reduce transparency" or "Increase contrast", or the browser lacks backdrop blur.
 - **Blur once when nothing moves behind the glass;** live blur only for small or moving pieces.
 
+### RP status changes (Jovial, 8 Dec; R503–R505)
+
+- **Decision (Jovial, 8 Dec): who suspends.** RP Ops (BAP) and GSP · Admin, from the RP's record, with a reason; a BDM can't (asks RP Ops in a thread). Reactivate returns the RP to the status it had before. Logged; the RP's users and its BDM hear by bell and email.
+- **Decision (Jovial, 8 Dec): during a suspension** no new applications; live (ongoing) applications carry on. Commission held (D23).
+- **Decision (Jovial, 8 Dec): Dormant is automatic**: agreement signed and no application in the months GSP · Admin sets (6 by default); back to active with its next application; its BDM gets a task to call it (T108).
+- **Decision (Jovial, 8 Dec): Reject is final**: allowed while onboarding is open (Not activated, Verifying, Documents sent back); a new sign-up is needed to try again.
+
 ### Still open
 
 - Tier thresholds (item 4 below).

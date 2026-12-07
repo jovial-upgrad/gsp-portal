@@ -1,3 +1,5 @@
+import { PausedProvider, RejectedPanel, StandingBanner, pausedText } from './Standing';
+import { standingNoteFor } from '../../data/rpStanding';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Earnings } from '../../finance/commission/Earnings';
 import { setEstimateRp } from '../../finance/commission/estimate';
@@ -152,6 +154,15 @@ export function Portal({
   // Find courses and the course page show what this RP would earn (R104); GSP's roles show GSP's own
   const meRp = ctxRps().find((r) => r.name === acc.agency) ?? ctxRps().find((r) => r.name === HOME_RP);
   setEstimateRp(meRp?.id ?? null);
+  // 4 Nov: the state and city decide the GSP Recruitment contact (no referral code)
+  const manager = join ? partnerManagerFor(join.form.country, join.form.city, '', join.form.state) : partnerManagerFor('India', 'Bengaluru', '', 'Karnataka');
+  // Jovial, 8 Dec: GSP suspended the agency (new applications paused) or rejected it (final)
+  const standing = join?.standing;
+  const pausedFor = standing?.status === 'Suspended' ? pausedText(manager?.name ?? '') : null;
+  const standingExtra = useMemo<Note[]>(() => {
+    const n = standing ? standingNoteFor(acc.agency, standing, manager?.name ?? '') : null;
+    return n ? [n] : [];
+  }, [standing, acc.agency, manager?.name]);
   const commExtra = useMemo<Note[]>(() => {
     const me = ctxRps().find((r) => r.name === acc.agency) ?? ctxRps().find((r) => r.name === HOME_RP);
     return commNotes(comm, commLines, commRpName, undefined, ctxUnis())
@@ -168,7 +179,8 @@ export function Portal({
     students,
     anns,
     // 9 and 10 Nov (Jovial): N16, N18, N19 (sent back) and N20 (approved), to the RP Admin; seats see no commission
-    extra: seat ? [] : commExtra,
+    // 8 Dec: the agency's standing (suspended, rejected), to every user of the agency
+    extra: [...standingExtra, ...(seat ? [] : commExtra)],
     onOpen: (t) => openNote(t),
     onCourses: (uni) => {
       // the university's courses, for any student
@@ -217,11 +229,11 @@ export function Portal({
   // 4 Nov: once the business is verified, Earnings still waits for GSP to accept the signed agreement
   const agreement = agreementOf(join);
   const isLocked = (k: Section) =>
-    access === 'setup' ? k !== 'home' : access === 'verifying' ? !!NAV.find((n) => n.key === k)?.locked : k === 'earnings' && earningsLocked(join);
+    standing?.status === 'Rejected'
+      ? k !== 'home'
+      : access === 'setup' ? k !== 'home' : access === 'verifying' ? !!NAV.find((n) => n.key === k)?.locked : k === 'earnings' && earningsLocked(join);
   const lockNote = (k: Section) => (access === 'setup' ? ', opens once you’ve finished registering' : access === 'verifying' ? ', opens after verification' : k === 'earnings' ? ', opens once GSP accepts your agreement' : '');
   const toDo = join && access === 'setup' ? (join.detailsDone ? 0 : 1) + missingRequired(docsFor(join.form.country), join.docs).length : 0;
-  // 4 Nov: the state and city decide the GSP Recruitment contact (no referral code)
-  const manager = join ? partnerManagerFor(join.form.country, join.form.city, '', join.form.state) : partnerManagerFor('India', 'Bengaluru', '', 'Karnataka');
   const [profileStart, setProfileStart] = useState<{ tab: 'documents'; key: number } | undefined>();
   const [agrPreview, setAgrPreview] = useState(false);
 
@@ -417,7 +429,9 @@ export function Portal({
   );
 
   const content =
-    section === 'home' ? (
+    standing?.status === 'Rejected' ? (
+      <RejectedPanel bdm={manager?.name ?? ''} />
+    ) : section === 'home' ? (
       <Home
         acc={acc}
         join={join}
@@ -539,7 +553,12 @@ export function Portal({
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={{ duration: 0.22, ease }}
           >
-            <AccessProvider hide={seat ? SEAT_HIDE : []}>{content}</AccessProvider>
+            <AccessProvider hide={seat ? SEAT_HIDE : []}>
+              <PausedProvider text={pausedFor}>
+                {standing?.status === 'Suspended' && <StandingBanner st={standing} bdm={manager?.name ?? ''} />}
+                {content}
+              </PausedProvider>
+            </AccessProvider>
           </motion.div>
         </AnimatePresence>
         <p className="vh" role="status" id="portal-announce">

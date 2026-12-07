@@ -4,6 +4,8 @@ import type { Account } from '../signin/model';
 import { SAMPLE, accountCreated, type SignupState } from '../signup/model';
 import { SAMPLE_FILES, docsFor, inSentence, missingRequired, returnedDocs, stillToReplace } from '../signup/docs';
 import { listOf } from '../../data/rpDocs';
+import { seededStanding } from '../../data/rpStanding';
+import { sampleRps } from '../../institution/data/records';
 
 export type Section = 'home' | 'applications' | 'students' | 'courses' | 'earnings' | 'profile';
 
@@ -251,7 +253,25 @@ export const PORTAL_PRESETS: Record<string, { label: string; make: (prev: Signup
       return acceptAgreement(withGsp(s));
     },
   },
+  // Jovial, 8 Dec: GSP suspended the agency (new applications paused, live ones carry on), or rejected it (final)
+  'portal-suspended': {
+    label: 'Suspended by GSP',
+    make: (prev) => {
+      const s = verifyAll(wasSent(prev) ? prev : sampleSent());
+      return { ...acceptAgreement(withGsp(s)), standing: seededStanding('Suspended', sampleRps()) };
+    },
+  },
+  'portal-rejected': {
+    label: 'Rejected by GSP',
+    make: (prev) => ({ ...(wasSent(prev) ? prev : sampleSent()), standing: seededStanding('Rejected', sampleRps()) }),
+  },
 };
+// Every other preset is an agency in good standing.
+for (const [k, p] of Object.entries(PORTAL_PRESETS)) {
+  if (k === 'portal-suspended' || k === 'portal-rejected') continue;
+  const make = p.make;
+  p.make = (prev) => ({ ...make(prev), standing: undefined });
+}
 
 /** Documents for the agency's country, each with what was sent and where it is. */
 export function sentDocs(s: SignupState) {

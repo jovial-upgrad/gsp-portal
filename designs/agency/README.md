@@ -963,3 +963,13 @@ Argued out from three seats. **Leadership:** I review applications, enrolments a
 - Tests: `tests/unit/apps-port.mjs`, `tests/e2e/apps-port.cjs`.
 
 **7 Dec (Suman, R498–R501):** the invoice to a university has each line's Transaction date; Finance is reminded (N29) while lines are Ready to invoice, on the days in Setup › Settings ("Remind Finance to invoice a university"); University terms shows the partner's agreement dates read-only; a dashboard number's list has **Open in Applications** (just those applications, with a chip to clear them), and an application's ID is a link with its own address (`#home/applications/<ID>`).
+
+### RP status changes (Jovial, 8 Dec; R503–R505)
+
+- **Suspend / Reactivate.** GSP · RP Ops (and GSP · Admin) › Recruitment partners › an RP with **Agreement signed** (or Dormant): the header's **Suspend** asks why, then the RP is **Suspended** with a note saying who, when and why; **Reactivate** puts it back where it was. A BDM (GSP · Recruitment) sees the status, no buttons. Feature `rp.status.change`.
+- **Dormant by rule.** GSP · Admin › Recruitment › BDM Assignment › **RP activity**: "An RP goes dormant after (months) with no application" (6). An RP with a signed agreement and no application for that long reads **Dormant** everywhere (`withStanding` in `src/data/rpStanding.ts`); its BDM gets task **T108** and a bell. The sample's quiet RPs (Lotus Study Abroad, Manila Study Link and others) are dormant only because their applications stop.
+- **Reject the agency.** RP Ops › an RP that's Not activated, Verifying or Documents sent back: **Reject the agency** asks why and warns it's final. No undo.
+- **The RP's side.** RP Admin › Prototype › **Suspended by GSP**: a banner on every page ("New applications are paused. Live applications carry on. Talk to [BDM].") and Course search's Apply, Applications' Add an application and a student's new application stop with the same words; live applications open as usual. **Rejected by GSP**: only "We couldn't activate this agency. [BDM] will call you to explain."
+- **Who's told.** `STANDING_RULES` (`src/data/rpStanding.ts`): suspended, reactivated and rejected go to the RP's users and its BDM by bell and email; dormant to the BDM by bell. The record's Logs say who was told.
+
+Tests: `tests/unit/rp-standing.mjs`.

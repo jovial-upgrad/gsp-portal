@@ -467,7 +467,7 @@ export function Portal({
         >
           {/* 6 Nov (Nesil): GSP · Admin marks a student's primary application. Jovial, 4 Dec: Admin also adds, replaces and
               deletes the documents on universities, RPs and Master Partners (their Documents tabs) */}
-          <AccessProvider show={['app.primary', 'app.commission', 'mp.users.add', 'uni.documents.edit', 'partner.documents.edit']}>
+          <AccessProvider show={['app.primary', 'app.commission', 'mp.users.add', 'rp.status.change', 'uni.documents.edit', 'partner.documents.edit']}>
             {content}
             {lineHost}
           </AccessProvider>

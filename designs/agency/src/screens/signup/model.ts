@@ -60,6 +60,8 @@ export type SignupState = {
   rounds?: number;
   /** The partner agreement, once GSP has verified the business (4 Nov). */
   agreement?: Agreement;
+  /** Jovial, 8 Dec: GSP suspended the agency (new applications paused) or rejected it (final). */
+  standing?: { status: 'Suspended' | 'Rejected'; reason: string; at: number };
 };
 
 /**
