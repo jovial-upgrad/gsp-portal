@@ -5,7 +5,7 @@ import { PageHead, downloadCsv } from '../institution/records/parts';
 import { Button } from '../components/Button';
 import type { InstitutionPartner } from '../institution/data/records';
 import type { Result, Tx } from '../finance/commission/engine';
-import { ACTION_FROM } from '../finance/commission/model';
+import { ACTION_FROM, groupOf } from '../finance/commission/model';
 import { INVOICED_OR_PAID, invoicedOrPaid } from './money';
 import { ctxUnis, ipName } from '../finance/commission/store';
 import { STATUS } from '../data/applications';
@@ -70,7 +70,7 @@ export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, re
       <FilterBar d={d} f={f} set={setF} />
       {tab !== 'ip' && <div className="ins-tgbar">{picker}</div>}
       <Tabs label="Leadership dashboards" value={tab} items={[['pack', 'Leadership pack'], ['targets', 'Targets by level'], ['country', 'Country report'], ['ip', 'IP team']]} onPick={setTab} />
-      {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} />}
+      {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} f={f} />}
       {tab === 'targets' && <ByLevel apps={apps} base={base} tg={tg} names={names} n={n} />}
       {tab === 'country' && <Country d={d} apps={apps} base={base} s={s} now={now} tg={tg} versions={versions} res={res} n={n} aud={aud} />}
       {tab === 'ip' && <IpTeam apps={apps} s={s} ips={ips} n={n} />}
@@ -89,18 +89,24 @@ const cellOf = (tg: TargetCtx, x: Figure, n: N, title: string) => ({
   apps: x.actual,
   node: <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, title)} target={x.target} forecast={x.forecast} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />,
 });
-function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; res: Result; n: N; aud: Aud }) {
+function Pack({ d, apps, base, s, now, tg, res, n, aud, f }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; res: Result; n: N; aud: Aud; f: Filters }) {
   const thisFy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
   const [fy, setFy] = useState(thisFy);
-  const P = periodsOf(fy, s);
-  const Q = P.filter((p) => p.months.length > 1);
+  // Jovial, 7 Dec: the pack by month or by quarter (each with the year), one switch for every section
+  const [view, setView] = useState<'quarter' | 'month'>('quarter');
+  const all = periodsOf(fy, s);
+  const P = all.filter((p) => (view === 'month' ? p.months.length === 1 : p.months.length > 1) || p.key === 'fy');
+  const Q = P;
+  // Jovial, 7 Dec: a rate for a period whose courses haven't all started yet is still moving: shown muted, "in progress"
+  const thisMonth = new Date(now).toISOString().slice(0, 7);
+  const open = (p: Period) => p.months[p.months.length - 1] >= thisMonth;
   const regions = [...new Set(apps.map((a) => a.region))].sort();
   const dests = [...new Set(apps.map((a) => a.dest))].sort();
   const enr = msOf(s, 'enrolled'), visa = msOf(s, 'visa');
   const by = (k: 'region' | 'dest', v: string) => apps.filter((a) => a[k] === v);
   const enrolled = (l: RepApp[]) => l.filter((a) => reachedAt(a, enr.status) !== undefined);
   const sections: Section[] = [
-    matrix('Priority IP share by sales region', `Applications to priority IPs, of all · target ${s.priorityTarget}%`, 'Sales region', regions, Q, (r, p) => {
+    matrix('Priority IP share by sales region', `Priority applications, of all: the university lists the student’s current country as a priority country · target ${s.priorityTarget}% (Dashboard settings)`, 'Sales region', regions, Q, (r, p) => {
       const l = inP(by('region', r), p);
       const y = l.filter((a) => a.priority);
       return { text: l.length ? `${pct(rate(y.length, l.length), 0)} (${y.length}/${l.length})` : '—', main: pct(rate(y.length, l.length), 0), sub: l.length ? `${y.length} of ${l.length}` : '', apps: y };
@@ -111,11 +117,12 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: 
       return { text: l.length ? `${l.length} · ${pct(rate(l.length, all.length), 0)}` : '—', main: String(l.length), sub: l.length ? pct(rate(l.length, all.length), 0) : '', apps: l };
     }, n),
     matrix('Destination targets', `Enrolments (unique students) against ${tg.v?.name ?? 'no version'} (Destination level) · actual / target · share reached, the forecast under it`, 'Destination', dests, Q, (k, p) => cellOf(tg, figure(tg, base, 'Destination', k, 'enrolled', p.months), n, `${k}, ${p.label}: enrolled`), n),
-    rpCos(res, regions, P, s, aud),
+    rpCos(linesFor(res.txs, d, apps, f), regions, P, s, aud),
     matrix('App to enrolment conversion by sales region', 'Unique students: enrolled ÷ applied', 'Sales region', regions, P, (r, p) => {
       const l = inP(by('region', r), p);
       const e = enrolled(l);
-      return { text: l.length ? pct(rate(students(e), students(l))) : '—', apps: e };
+      const v = l.length ? pct(rate(students(e), students(l))) : '—';
+      return { text: open(p) && l.length ? `${v} (in progress)` : v, apps: e, ...(open(p) && l.length ? { node: <Split main={<span className="ins-dim">{n(e, `${r}, ${p.label}: enrolled`, v)}</span>} sub="in progress" /> } : {}) };
     }, n),
     matrix('BDM performance', 'Unique student applications · enrolments', 'Application BDM', [...new Set(apps.map((a) => a.bdm))].sort(), Q, (b, p) => {
       const l = inP(apps.filter((a) => a.bdm === b), p);
@@ -126,18 +133,20 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: 
       const l = inP(by('region', r), p);
       const g = l.filter((a) => reachedAt(a, visa.status) !== undefined);
       const x = l.filter((a) => a.end?.kind === s.visaRefused);
-      return { text: g.length + x.length ? pct(rate(g.length, g.length + x.length), 0) : '—', apps: g };
+      const v = g.length + x.length ? pct(rate(g.length, g.length + x.length), 0) : '—';
+      return { text: open(p) && v !== '—' ? `${v} (in progress)` : v, apps: g, ...(open(p) && v !== '—' ? { node: <Split main={<span className="ins-dim">{n(g, `${r}, ${p.label}: visa granted`, v)}</span>} sub="in progress" /> } : {}) };
     }, n),
     matrix('Applications per student', 'Applications ÷ unique students', 'Sales region', regions, P, (r, p) => {
       const l = inP(by('region', r), p);
       return { text: l.length ? (l.length / students(l)).toFixed(2) : '—', apps: l };
     }, n),
-    activeRps(d, apps, s, fy),
+    activeRps(d, apps, s, now, f),
   ];
   return (
     <>
       <div className="ins-acts">
         <Seg label="Financial year" value={String(fy)} items={[thisFy - 1, thisFy, thisFy + 1].map((y) => [String(y), `FY${String(y).slice(2)}`] as [string, string])} onPick={(v) => setFy(+v)} />
+        <Seg label="Periods" value={view} items={[['quarter', 'Quarterly'], ['month', 'Monthly']]} onPick={setView} />
       </div>
       {sections.map((x) => (
         <Card key={x.title} title={x.title} sub={x.sub} flush action={<Button variant="secondary" size="sm" onClick={() => downloadCsv(`${x.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-fy${String(fy).slice(2)}.csv`, [x.head, ...x.rows])}>Download CSV</Button>}>
@@ -148,9 +157,9 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud }: { d: Reporting; apps: 
   );
 }
 /** RP COS % by sales region and course start: what RPs earn ÷ what GSP earns, from the commission lines that count. */
-function rpCos(res: Result, regions: string[], P: Period[], s: InsightSettings, aud: Aud): Section {
-  // 3 Dec (Jovial): Leadership money counts only invoiced or paid lines
-  const lines = res.txs.filter(invoicedOrPaid);
+function rpCos(txs: Tx[], regions: string[], P: Period[], s: InsightSettings, aud: Aud): Section {
+  // Jovial, 7 Dec: paid lines only (as Finance › IP and RP analysis), for the applications the filter bar keeps
+  const lines = txs.filter((t) => groupOf(t.side, t.status) === 'paid');
   const month = (t: Tx) => intakeMonth(t.intake);
   const cell = (r: string, p: Period) => {
     const l = lines.filter((t) => t.region === r && p.months.includes(month(t)));
@@ -163,26 +172,42 @@ function rpCos(res: Result, regions: string[], P: Period[], s: InsightSettings, 
   const rows = regions.map((r) => [r, ...P.map((p) => cell(r, p))]);
   type R = { r: string };
   const cols: Col<R>[] = [{ h: 'Sales region', v: (x) => x.r }, ...P.map((p): Col<R> => ({ h: p.label, n: true, v: (x) => cell(x.r, p) }))];
-  return { title: 'RP COS % by sales region', sub: `RP ÷ GSP commission on the enrolments starting in the period: ${s.cosTypes.join(' and ').toLowerCase()} only (bonuses out); ${INVOICED_OR_PAID}`, head, rows, node: <Table rows={regions.map((r) => ({ r }))} cols={cols} rowKey={(x) => x.r} /> };
+  return { title: 'RP COS % by sales region', sub: `RP ÷ GSP commission on the enrolments starting in the period: ${s.cosTypes.join(' and ').toLowerCase()} only (bonuses out); paid lines only, for the applications the filters keep`, head, rows, node: <Table rows={regions.map((r) => ({ r }))} cols={cols} rowKey={(x) => x.r} /> };
 }
-/** Active RPs: registered RPs that sent at least one application in the financial year, and those that gave an enrolment. */
-function activeRps(d: Reporting, apps: RepApp[], s: InsightSettings, fy: number): Section {
-  const ms = fyMonths(fy, s.fyStartMonth);
-  const start = new Date(`${ms[0]}-01T00:00:00`).getTime();
-  const end = new Date(`${ms[11]}-28T23:59:00`).getTime() + 4 * 86_400_000;
-  const regions = [...new Set(d.rps.map((r) => r.region))].sort();
+/**
+ * Active RPs (Jovial, 7 Dec): a registered RP (its record's status in Dashboard settings) is active when it sent at
+ * least one application in the last N months (a Dashboard setting, 12); "with enrolments": one of those applications'
+ * students enrolled in the same months. The RPs follow the filter bar (sales region, source country, RP), the
+ * applications every filter.
+ */
+function activeRps(d: Reporting, apps: RepApp[], s: InsightSettings, now: number, f: Filters): Section {
+  const since = new Date(now);
+  since.setMonth(since.getMonth() - s.activeRpMonths);
+  const start = since.getTime();
   const enr = msOf(s, 'enrolled');
+  const rps = d.rps.filter((r) => (!f.region.length || f.region.includes(r.region)) && (!f.country.length || f.country.includes(r.country)) && (!f.rp.length || f.rp.includes(r.id) || f.rp.includes(r.name)));
+  const regions = [...new Set(rps.map((r) => r.region))].sort();
   const rows = regions.map((g) => {
-    // Jovial, 18 Nov: registered = RPs working with GSP: not suspended, terminated or deactivated (the RP record's status)
-    const all = d.rps.filter((r) => r.region === g && s.registeredStatuses.includes(r.status));
-    const act = all.filter((r) => apps.some((a) => a.rp === r.id && a.created >= start && a.created <= end));
-    const gave = act.filter((r) => apps.some((a) => a.rp === r.id && reachedAt(a, enr.status) !== undefined));
+    const all = rps.filter((r) => r.region === g && s.registeredStatuses.includes(r.status));
+    const act = all.filter((r) => apps.some((a) => a.rp === r.id && a.created >= start && a.created <= now));
+    const gave = act.filter((r) => apps.some((a) => a.rp === r.id && (reachedAt(a, enr.status) ?? 0) >= start));
     return [g, all.length, act.length, pct(rate(act.length, all.length), 0), gave.length, pct(rate(gave.length, all.length), 0)];
   });
   const head = ['Sales region', 'Registered RPs', 'Active RPs', 'Active %', 'Active with enrolments', 'With enrolments %'];
   type R = (string | number)[];
   const cols: Col<R>[] = head.map((h, i) => ({ h, n: i > 0, v: (r) => r[i] }));
-  return { title: 'Active RPs', sub: `Registered: RPs whose record is ${s.registeredStatuses.join(' or ')} (Dashboard settings) · Active: at least one application this financial year`, head, rows, node: <Table rows={rows} cols={cols} rowKey={(r) => String(r[0])} /> };
+  return { title: 'Active RPs', sub: `Registered: RPs whose record is ${s.registeredStatuses.join(' or ')} · Active: at least one application in the last ${s.activeRpMonths} months · With enrolments: a student enrolled in those months (Dashboard settings)`, head, rows, node: <Table rows={rows} cols={cols} rowKey={(r) => String(r[0])} /> };
+}
+
+/**
+ * The commission lines for the applications the filter bar keeps (Jovial, 7 Dec: nothing ignores the filter bar). A
+ * line for a portal application counts when that application is kept; a line the portal has no application for (the
+ * commission store's own enrolments) counts when its sales region, university and RP pass the filters.
+ */
+function linesFor(txs: Tx[], d: Reporting, apps: RepApp[], f: Filters): Tx[] {
+  const known = new Set(d.apps.map((a) => a.id));
+  const kept = new Set(apps.map((a) => a.id));
+  return txs.filter((t) => (known.has(t.app) ? kept.has(t.app) : (!f.region.length || f.region.includes(t.region)) && (!f.uni.length || f.uni.includes(t.uniName)) && (!f.rp.length || f.rp.includes(t.rpName))));
 }
 
 /* A country's report (Lav's Bangladesh FY27): app generation against targets, forecast, payables, P&L lines */

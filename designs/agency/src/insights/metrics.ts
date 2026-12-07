@@ -92,6 +92,8 @@ export type InsightSettings = {
   genMonths: number;
   /** Leadership › Country report: the weeks of app generation shown. */
   reportWeeks: number;
+  /** Jovial, 7 Dec: an active RP sent at least one application in the last N months (Leadership › Active RPs). */
+  activeRpMonths: number;
 };
 export const sampleInsightSettings = (): InsightSettings => ({
   idleDays: 5,
@@ -134,6 +136,7 @@ export const sampleInsightSettings = (): InsightSettings => ({
   genWeeks: 12,
   genMonths: 12,
   reportWeeks: 12,
+  activeRpMonths: 12,
   directTypes: ['Course commission', 'IP commission'],
 });
 
@@ -154,6 +157,7 @@ export const SETTING_LABELS: Partial<Record<keyof InsightSettings, string>> = {
   genWeeks: 'App generation: weeks shown',
   genMonths: 'App generation: months shown',
   reportWeeks: 'Country report: weeks of app generation',
+  activeRpMonths: 'Active RPs: an application in the last (months)',
   fyStartMonth: 'Financial year starts in',
   nextFyTemplateFrom: 'Next year’s targets template from',
   priorityTarget: 'Priority IP share target (%)',

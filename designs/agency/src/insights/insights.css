@@ -374,3 +374,5 @@
 @media (max-width: 900px) { .ins-flow__foot { grid-template-columns: 1fr; } .ins-flow__def { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; } .ins-flow__foot .ins-flow__idle { border-radius: 0; } }
 .ins-flow__foot > * { min-width: 0; }
 @media (max-width: 600px) { .ins-flow__idle { flex-wrap: wrap; } .ins-flow__pct { white-space: normal; } .ins-flow__def { flex-wrap: wrap; } }
+/* a rate still moving (Jovial, 7 Dec): its courses haven't all started, so it's shown muted with "in progress" */
+.ins-dim, .ins-dim .ins-num { color: var(--text-3); font-weight: var(--fw-regular); }

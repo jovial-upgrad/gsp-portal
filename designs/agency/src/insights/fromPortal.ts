@@ -59,8 +59,8 @@ export function fromPortal(p: { apps: Application[]; students: Student[]; rps: O
         region: regionFor(p.regions, rp.country),
         // the application BDM, by the portal's own rule (kept on it, onshore, the counsellor's branch, the RP's)
         bdm: appBdmOf(a, { counsellor, country: s?.country }),
-        // the university gives the student's country priority (Institution › its Priority countries)
-        priority: !!c.uni.priorityFor?.includes(rp.country),
+        // Jovial, 7 Dec: a priority application = the university lists the student's current country (where they live now) as a priority country
+        priority: !!s?.country && !!c.uni.priorityFor?.includes(s.country),
         officer: allocationOf(a, p.apps, tasks)?.to || a.officer || '',
         counsellor,
         course: c.id,

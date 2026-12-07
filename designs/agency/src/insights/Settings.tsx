@@ -186,7 +186,7 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
   );
 }
 /** The settings that are one whole number (3 Dec: the ranges and windows the pages fixed until then). */
-const WHOLE = ['rpActivityMonths', 'chartDays', 'chartWeeks', 'genDays', 'genWeeks', 'genMonths', 'reportWeeks'] as const;
+const WHOLE = ['rpActivityMonths', 'chartDays', 'chartWeeks', 'genDays', 'genWeeks', 'genMonths', 'reportWeeks', 'activeRpMonths'] as const;
 const HINT: Record<(typeof WHOLE)[number], string> = {
   rpActivityMonths: 'Sales › RP tracker: This month, M-1 … M-n; older is M-n++.',
   chartDays: 'Applications and Deposits, grouped by day.',
@@ -195,6 +195,7 @@ const HINT: Record<(typeof WHOLE)[number], string> = {
   genWeeks: 'Sales › App generation, by week.',
   genMonths: 'Sales › App generation, by month.',
   reportWeeks: 'Leadership › Country report.',
+  activeRpMonths: 'Leadership › Active RPs: a registered RP is active when it sent an application in these months.',
 };
 function draft(s: InsightSettings) {
   return {
