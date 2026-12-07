@@ -159,10 +159,13 @@ export const SETTING_LABELS: Partial<Record<keyof InsightSettings, string>> = {
   priorityTarget: 'Priority IP share target (%)',
   incentive: 'Incentive per admission',
   analysisMonths: 'IP / RP analysis window (months)',
-  marginPerStudent: 'Good margin per student (AUD)',
+  marginPerStudent: 'Good gross profit per student (AUD)',
   bigRpEnrolments: 'A big RP gives at least (enrolments a year)',
   registeredStatuses: 'Registered RPs: record statuses',
   forecastMonths: 'Forecast learns from the last (months)',
+  directTypes: 'Direct commission: line types',
+  cosTypes: 'RP COS %: line types counted',
+  cosOptional: 'RP COS %: the type the page can leave out',
 };
 const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString('en-GB', { month: 'long' });
 /** A setting's value as words, for the log. */

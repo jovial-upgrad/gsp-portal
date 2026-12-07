@@ -4,6 +4,7 @@ import { Field, SelectInput, TextInput } from '../components/forms';
 import { PageHead } from '../institution/records/parts';
 import { MultiPick } from '../components/MultiPick';
 import { RP_STATUSES } from '../institution/data/records';
+import { TX_TYPES } from '../finance/commission/model';
 import { SETTING_LABELS as L, type InsightSettings } from './metrics';
 import type { DashLog } from './targets';
 import { Card, ChangeLog } from './parts';
@@ -30,6 +31,8 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
     amt: !(+v.amount >= 0) ? 'A number.' : null,
     prio: !(+v.priorityTarget >= 0 && +v.priorityTarget <= 100) ? '0 to 100.' : null,
     months: !(+v.analysisMonths >= 1) || !(+v.forecastMonths >= 1) ? 'At least 1 month.' : null,
+    direct: !v.direct.length ? 'Pick at least one line type.' : null,
+    cos: !v.cos.length ? 'Pick at least one line type.' : null,
     bands: !okNums(v.docBands) || nums(v.docBands)[0] !== 0 ? 'Start at 0, then each band’s fewest documents, like 0, 1, 4, 7, 10.' : null,
     ...Object.fromEntries(WHOLE.map((k) => [k, !(Number.isInteger(+v[k]) && +v[k] >= 1) ? 'A whole number, at least 1.' : null])),
   } as Record<string, string | null>;
@@ -52,6 +55,9 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
       bigRpEnrolments: +v.bigRpEnrolments,
       forecastMonths: +v.forecastMonths,
       registeredStatuses: v.registered,
+      directTypes: v.direct,
+      cosTypes: v.cos,
+      cosOptional: v.cos.includes(v.cosOpt) ? v.cosOpt : '',
       docBands: nums(v.docBands),
       ...Object.fromEntries(WHOLE.map((k) => [k, +v[k]])),
     });
@@ -153,6 +159,23 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
           <Field id="ds-fc" label={L.forecastMonths} required error={show('months')}>
             <TextInput id="ds-fc" inputMode="numeric" value={v.forecastMonths} onChange={(e) => put('forecastMonths')(e.target.value)} />
           </Field>
+          {/* Jovial, 7 Dec: Finance › IP and RP analysis's line types are settings you can see and change */}
+          <Field id="ds-direct" label={L.directTypes} className="iform__wide" required error={show('direct')} hint="Finance › IP and RP analysis: the University → GSP lines counted as Direct commission; every other University → GSP line is Bonus / additional.">
+            <MultiPick id="ds-direct" label="Direct commission line types" value={v.direct} options={[...TX_TYPES]} onChange={put('direct')} empty="None" />
+          </Field>
+          <Field id="ds-cos" label={L.cosTypes} className="iform__wide" required error={show('cos')} hint="RP COS % = the RP's lines of these types over the university's lines of these types (bonuses out).">
+            <MultiPick id="ds-cos" label="RP COS % line types" value={v.cos} options={[...TX_TYPES]} onChange={put('cos')} empty="None" />
+          </Field>
+          <Field id="ds-cosopt" label={L.cosOptional} hint="The page's With / Without switch leaves this type out of RP COS %. None: no switch.">
+            <SelectInput id="ds-cosopt" value={v.cos.includes(v.cosOpt) ? v.cosOpt : ''} onChange={(e) => put('cosOpt')(e.target.value)}>
+              <option value="">None</option>
+              {v.cos.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
         </div>
       </Card>
       </fieldset>
@@ -190,6 +213,9 @@ function draft(s: InsightSettings) {
     bigRpEnrolments: String(s.bigRpEnrolments),
     forecastMonths: String(s.forecastMonths),
     registered: [...s.registeredStatuses],
+    direct: [...s.directTypes],
+    cos: [...s.cosTypes],
+    cosOpt: s.cosOptional,
     docBands: s.docBands.join(', '),
     ...(Object.fromEntries(WHOLE.map((k) => [k, String(s[k])])) as Record<(typeof WHOLE)[number], string>),
   };
