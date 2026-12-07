@@ -168,7 +168,7 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
           </Field>
           <Field id="ds-cosopt" label={L.cosOptional} hint="The page's With / Without switch leaves this type out of RP COS %. None: no switch.">
             <SelectInput id="ds-cosopt" value={v.cos.includes(v.cosOpt) ? v.cosOpt : ''} onChange={(e) => put('cosOpt')(e.target.value)}>
-              <option value="">None</option>
+              <option value="">{NO_SWITCH}</option>
               {v.cos.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -186,6 +186,8 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
   );
 }
 /** The settings that are one whole number (3 Dec: the ranges and windows the pages fixed until then). */
+/** RP COS %: the leave-out pick's empty choice (no With / Without switch on the page). Wording, not data. */
+const NO_SWITCH = 'None';
 const WHOLE = ['rpActivityMonths', 'chartDays', 'chartWeeks', 'genDays', 'genWeeks', 'genMonths', 'reportWeeks', 'activeRpMonths'] as const;
 const HINT: Record<(typeof WHOLE)[number], string> = {
   rpActivityMonths: 'Sales › RP tracker: This month, M-1 … M-n; older is M-n++.',
