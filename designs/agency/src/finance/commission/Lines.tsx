@@ -13,7 +13,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, totalsText, type Tx } from './engine';
-import { blankView, csvRows, filterLines, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
+import { blankView, csvRows, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -36,6 +36,9 @@ import '../../institution/work/work.css';
 
 type Who = { name: string; email: string; role: string; region: string };
 
+/** Suman, 7 Dec (R497): the BDM who looks after an RP, from RP Ops' records. */
+const bdmOfRp = (rp: string) => (ctxRps().find((r) => r.id === rp) as { recruitment?: string } | undefined)?.recruitment ?? '';
+
 /**
  * Commission lines (Jovial, 9 Nov: the PRD's Commissions tab): every transaction as its own line, with its commission
  * item and application. A switch between **Universities** (University → GSP) and **RPs** (GSP → RP); status tabs
@@ -51,6 +54,7 @@ type Who = { name: string; email: string; role: string; region: string };
  * **Students to confirm** (D19; no button to close a tier period, Jovial 16 Nov); (no lump sums: Jovial, 13 Nov, a university's one-off payment is a Record payment on its lines or goes in Xero);
  * and GSP's invoice recorded here with the number Finance types; the next Export for Xero takes it to Xero (R202).
  */
+
 export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, start, windowOnly }: { apps: Application[]; students: Student[]; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; setApps?: (fn: (l: Application[]) => Application[]) => void; onlyApp?: string; /** 1 Dec: opened from a My work task, on its lines. */ start?: LinesStart; /** QA r3b (N2): only the line's window and its actions' sheets, over the page it was opened from (My work's task panel). */ windowOnly?: boolean }) {
   const s = useComm();
   const res0 = useLines(apps, students);
@@ -143,14 +147,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const reviewDays = s.settings.reviewDueDays ?? 30;
   const today = todayIso();
   const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t, today, reviewDays) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
-  const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf, reviewOf), [res, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf, reviewOf).length;
+  const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf, reviewOf, bdmOfRp), [res, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
   useEffect(() => setTicked([]), [JSON.stringify(v)]); // eslint-disable-line react-hooks/exhaustive-deps
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
   const canTick = (t: Tx) => groupOf(t.side, t.status) !== 'none';
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
-  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
+  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.intakes?.length ?? 0) + (v.bdms?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
   const onlyOne = (k: 'uni' | 'rp') => new Set(sel.map((t) => t[k])).size === 1;
   // GSP invoices the IP in all cases (Jovial, 17 Nov): one invoice per IP and currency can cover several of its universities
@@ -172,6 +176,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
 
   const whoOptions = side === 'uni' ? [...new Set(res.txs.filter((t) => t.side === 'uni').map((t) => t.uni))] : [...new Set(res.txs.filter((t) => t.side === 'rp').map((t) => t.rp))];
   const regions = [...new Set(ctxRps().map((r) => r.region))].sort();
+  // Suman, 7 Dec (R497): the other party, the intake and the RP's BDM, from the lines there are (every RP with a line is listed)
+  const sideTxs = res.txs.filter((t) => t.side === side);
+  const otherOptions = [...new Set(sideTxs.map(otherOf))].filter(Boolean);
+  const intakeOptions = [...new Set(sideTxs.map((t) => t.intake))].filter(Boolean).sort((a, b) => Date.parse(`1 ${a}`) - Date.parse(`1 ${b}`));
+  const bdmOptions = [...new Set(sideTxs.map((t) => bdmOfRp(studentRp(t))))].filter(Boolean).sort();
 
   const exportCsv = () => {
     downloadCsv('commission-lines.csv', csvRows(shown, s));
@@ -403,7 +412,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <input id="clines-q" type="search" placeholder="Student, GSP ID, transaction ID or invoice number" value={v.q} onChange={(e) => set({ q: e.target.value })} />
             </label>
             <Filter id="clines-who" label={side === 'uni' ? 'University' : 'RP'} all={side === 'uni' ? 'All universities' : 'All RPs'} value={v.who} options={whoOptions} labels={side === 'uni' ? uniName : rpName} onChange={(who) => set({ who })} search />
+            <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
+            <Filter id="clines-intake" label="Intake" all="All intakes" value={v.intakes ?? []} options={intakeOptions} onChange={(x) => set({ intakes: x })} />
             <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
+            {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
             <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
             <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
