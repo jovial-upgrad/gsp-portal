@@ -70,13 +70,14 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const partnerRegions = (regions: Region[]) => regions.filter((r) => r.countries.length && r.recruitment && r.queue);
 
 /** A seeded partner: the record, and where it sits (its sales region, state). */
-export type BulkRp = RecruitmentPartner & { region: string; state: string };
+/** `quietFrom`: a seeded fact, the day the agency stopped sending applications (the dormant rule reads its applications, not this). */
+export type BulkRp = RecruitmentPartner & { region: string; state: string; quietFrom?: string };
 
 let made: BulkRp[] | null = null;
 /**
  * The seeded partners: spread over Admin's sales regions in their order (the first get the most: a share of 1, 1/2,
  * 1/3 …). Each gets its BDM from its region's Recruitment queue and its Admissions contact from the region's Admissions
- * queue lead (Admin's records). Most have a signed agreement; one in ten has gone dormant.
+ * queue lead (Admin's records). Most have a signed agreement; one in ten stopped sending applications (the dormant rule, Jovial 8 Dec).
  */
 export function bulkRps(): BulkRp[] {
   if (made) return made;
@@ -112,8 +113,9 @@ export function bulkRps(): BulkRp[] {
       const phone = `${dial} ${String(9_000_000_000 + Math.floor(r() * 899_999_999)).replace(/(\d{5})(\d{5})/, '$1 $2')}`;
       // signed up between 30 and 9 months ago: every one has worked with GSP for a while
       const since = iso(today - (270 + r() * 630) * DAY);
-      const dormant = out.length % 10 === 7;
-      const status: RpStatus = dormant ? 'Dormant' : 'Agreement signed';
+      // one in ten stopped sending applications about 200 days ago (Jovial, 8 Dec: the dormant rule makes them Dormant)
+      const quiet = out.length % 10 === 7;
+      const status: RpStatus = 'Agreement signed';
       const signed = iso(new Date(`${since}T12:00`).getTime() + (5 + Math.floor(r() * 20)) * DAY);
       const docs: RpDoc[] = ['Business registration certificate', 'Company profile', 'Owner’s ID', 'Business reference'].map((d) => ({ name: d, state: 'Verified', file: `${d.replace(/[^A-Za-z]+/g, '_')}.pdf` }));
       out.push({
@@ -126,13 +128,14 @@ export function bulkRps(): BulkRp[] {
         region: reg.name,
         status,
         since,
+        ...(quiet ? { quietFrom: iso(today - 200 * DAY) } : {}),
         contact: { name: person, email: `${person.split(' ')[0].toLowerCase()}@${domain}`, phone },
         foundUs: pick(FOUND_US),
         bdm: bdms.length ? bdms[out.length % bdms.length] : nameOf(rec?.lead ?? ''),
         admissions: nameOf(adm?.lead ?? ''),
         masterPartner: 'None',
         docs,
-        activity: [...(dormant ? [{ at: iso(today - 30 * DAY), what: 'Dormant: no applications for six months' }] : []), { at: signed, what: 'Agreement signed' }, { at: since, what: 'Signed up' }],
+        activity: [{ at: signed, what: 'Agreement signed' }, { at: since, what: 'Signed up' }],
       });
     }
   });

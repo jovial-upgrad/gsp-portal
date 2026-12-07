@@ -710,3 +710,6 @@ export const sampleLog = (): LogEntry[] => [
   dl('l23', at(9, 13, 16), KAMRUN, 'Students', 'Students list', 210, 'CSV', 'Bangladesh'),
   { id: 'l24', at: at(10, 12, 0), ...JOVIAL, area: 'Sales regions', text: 'Edited Vietnam: BDM contact Tina', kind: 'change' },
 ];
+
+/** Jovial, 8 Dec: an RP with a signed agreement goes dormant after this many months with no application (GSP · Admin › Recruitment). */
+export const sampleRpDormantMonths = () => 6;

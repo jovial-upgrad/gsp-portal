@@ -625,3 +625,7 @@
 .cfg__tplname { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cfg__tpl .dview__btn { width: 28px; height: 28px; }
 .cfg__tplbtn { font-size: var(--t-caption); }
+
+/* a single setting on a page (RP activity, Jovial 8 Dec): the field and its Save on one line */
+.cfg__inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-12); }
+.cfg__inline .field { flex: 0 1 360px; min-width: 0; }

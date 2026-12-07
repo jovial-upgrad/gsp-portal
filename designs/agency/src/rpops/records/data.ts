@@ -13,6 +13,7 @@ import { sampleQueues, sampleRegions, sampleUsers } from '../../admin/data/confi
 import type { TeamRole } from '../../data/students';
 import { commissionUsers } from '../../data/team';
 import { sampleRps, todayIso, type RecruitmentPartner, type RpDoc } from '../../institution/data/records';
+import { withStanding, type Held, type Rejection, type StandingEvent } from '../../data/rpStanding';
 import type { DocAction, DocVersion } from '../../data/rpDocs';
 import { sampleRpRecordDocs, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
 
@@ -35,7 +36,7 @@ export const stampOf = (t: number) => {
  */
 export type OpsDoc = RpDoc & { by?: string; at?: number; reason?: string; upBy?: string; upAt?: number; history?: DocVersion[] };
 /** A log entry; one about a document names its type (`doc`) and what happened (`action`), never the file (Demo 1). */
-export type OpsLog = { at: number; what: string; doc?: string; action?: DocAction | RecordDocAction };
+export type OpsLog = { at: number; what: string; doc?: string; action?: DocAction | RecordDocAction; /** A standing change (Jovial, 8 Dec): the notifications' rules read it. */ standing?: StandingEvent; reason?: string };
 export type FileMeta = { name: string; size: number };
 export type AgreementStatus = 'draft' | 'sent' | 'signed' | 'sent-back' | 'accepted' | 'replaced';
 export type OpsAgreement = {
@@ -89,6 +90,10 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
    * by category and sub-category; apart from the onboarding documents and agreements above.
    */
   files?: RecordDoc[];
+  /** Suspended (Jovial, 8 Dec): by whom, when, why, and the status Reactivate returns it to. */
+  held?: Held;
+  /** Rejected (final). */
+  rejected?: Rejection;
   /** What RP Ops did, newest last, with the time. */
   log: OpsLog[];
   /** GSP's threads on the partner (R345): notes for the team; until one is added, the seeded ones (data/threads.ts). */
@@ -123,7 +128,8 @@ export function sampleOps(): OpsRp[] {
     // under a Master Partner (see masters.ts)
     'rp-pokhara': { state: 'Gandaki Zone', mp: 'mp-1001', mpSince: '2026-01-10' },
   };
-  return sampleRps().map((r) => {
+  // Jovial, 8 Dec: the dormant rule applied (from the applications and Admin's setting), not a seeded status
+  return withStanding(sampleRps()).map((r) => {
     const live = r.status === 'Activated' || r.status === 'Agreement signed' || r.status === 'Dormant' || r.status === 'Suspended';
     const decided = Date.parse(`${r.since}T11:20:00`) + 2 * DAY;
     // decisions on the documents: earlier ones by a colleague; EduVista's first one this morning
@@ -143,7 +149,7 @@ export function sampleOps(): OpsRp[] {
             { id: 'h2', version: 'v2 · Aug 2024', file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: '2024-08-10', sent: { at: Date.parse('2024-08-08T10:05:00'), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2), on: '2024-08-09', by: 'Ananya Rao', at: Date.parse('2024-08-09T16:40:00') }, decision: { by: 'Garima Bhardwaj', at: Date.parse('2024-08-10T09:15:00') } },
             { id: 'h3', version: 'v3 · Nov 2026', file: agreementFile(3, 'Nov 2026'), notes: 'Commission tiers updated for 2027.', status: 'accepted', effective: '2026-12-01', sent: { at: now - 6 * 3_600_000, by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 3), on: todayIso(), by: 'Ananya Rao', at: now - 5 * 3_600_000 }, decision: { by: 'Garima Bhardwaj', at: now - 4 * 3_600_000 } },
           ]
-        : r.status === 'Agreement signed'
+        : r.status === 'Agreement signed' || r.status === 'Dormant' || r.status === 'Suspended'
           ? [{ id: `${r.id}-a2`, version: 'v2 · Aug 2024', file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: r.since, sent: { at: Date.parse(`${r.since}T10:00:00`), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2), on: r.since, by: r.contact.name, at: Date.parse(`${r.since}T15:00:00`) }, decision: { by: 'Garima Bhardwaj', at: Date.parse(`${r.since}T17:30:00`) } }]
           : r.id === 'rp-kathmandu'
             ? [{ id: 'k3', version: 'v3 · Nov 2026', file: agreementFile(3, 'Nov 2026'), status: 'sent', sent: { at: now - 2 * DAY, by: 'Garima Bhardwaj' } }]

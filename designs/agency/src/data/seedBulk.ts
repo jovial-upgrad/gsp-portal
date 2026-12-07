@@ -158,8 +158,8 @@ function build(): Made {
   const nextId = () => `GSP-${25_000 + ++aid}`;
   while (apps.length < BULK_APPS) {
     const rp = pickRp();
-    // a dormant partner sent nothing in the last six months
-    const until = rp.status === 'Dormant' ? today - 200 * DAY : today;
+    // an agency that went quiet sent nothing after that day (the dormant rule then makes it Dormant)
+    const until = rp.quietFrom ? new Date(`${rp.quietFrom}T12:00`).getTime() : today;
     const from = Math.max(start, new Date(`${rp.since}T12:00`).getTime() + 10 * DAY);
     if (from >= until) continue;
     const created0 = from + Math.pow(r(), 0.6) * (until - from);

@@ -25,6 +25,7 @@ import {
   sampleRules,
   currentRequestDocs,
   sampleCloseReasons,
+  sampleRpDormantMonths,
   REGION_BDM,
   type BdmRow,
   type CloseReasons,
@@ -52,6 +53,7 @@ import { TAGS } from '../../institution/data/catalogue';
 import { REJECT_REASONS } from '../../institution/applications/review';
 import { GSP_USER } from '../user';
 import { setCourseTagSource } from '../../data/courseTags';
+import { setDormantMonthsSource } from '../../data/rpStanding';
 import { sampleDashAccess, type DashAccess } from '../../insights/access';
 
 /** Everything GSP Admin configures, kept in one shared store; each change is logged. */
@@ -93,6 +95,8 @@ export type Cfg = {
   /** Ali, 2 Dec: which destinations refund the deposit after a visa refusal (Deposit refund pending is offered there only). */
   /** Who sees which dashboard, by role and by person (Jovial, 3 Dec). */
   dashAccess: DashAccess;
+  /** Jovial, 8 Dec: an RP with a signed agreement goes dormant after this many months with no application. */
+  rpDormantMonths: number;
   log: LogEntry[];
 };
 export const sampleCfg = (): Cfg => {
@@ -129,6 +133,7 @@ export const sampleCfg = (): Cfg => {
     rpDocs: sampleRpDocs(),
     closeReasons: sampleCloseReasons(),
     dashAccess: sampleDashAccess(users),
+    rpDormantMonths: sampleRpDormantMonths(),
     log: sampleLog(),
   };
 };
@@ -150,6 +155,8 @@ const subscribe = (f: () => void) => {
   subs.add(f);
   return () => void subs.delete(f);
 };
+// the dormant rule reads Admin's setting (never seeding the store from inside it: the store's own seed reads RPs)
+setDormantMonthsSource(() => cfg?.rpDormantMonths);
 // Course search reads Admin's Course tags in use through data/courseTags.ts
 setCourseTagSource(() => cfgState().tags.filter((t) => t.on).map((t) => t.name));
 /** The configuration, for any role's page: it redraws when Admin saves a change. */

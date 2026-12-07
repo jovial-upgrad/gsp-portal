@@ -1,3 +1,4 @@
+import { withStanding } from '../../data/rpStanding';
 /**
  * Everything the Institution Team keeps, in one place (29 Oct, 2nd round): the portal holds it, and each page reads
  * it and changes it through `set`. Changes stay in this portal: RP Admin and GSP Team never see them.
@@ -15,7 +16,7 @@ export type Db = {
 };
 export type SetDb = (fn: (d: Db) => Db) => void;
 
-export const sampleDb = (): Db => ({ ips: samplePartners(), unis: sampleUniRecs(), courses: sampleCourseRecs(), anns: sampleAnnouncements(), rps: sampleRps() });
+export const sampleDb = (): Db => ({ ips: samplePartners(), unis: sampleUniRecs(), courses: sampleCourseRecs(), anns: sampleAnnouncements(), rps: withStanding(sampleRps()) });
 
 /** Changes one record in a list, by id. */
 export const patch = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x));

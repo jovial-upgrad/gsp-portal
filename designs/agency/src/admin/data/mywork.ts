@@ -1,3 +1,4 @@
+import { dormantSince } from '../../data/rpStanding';
 /**
  * My work (Jovial, 9 Nov: the PRD's "Queues and My work"): the open tasks, each made by a task rule from the seeded
  * records as they stand now, and the records waiting on someone outside GSP. Nothing here is written by hand: a rule's
@@ -269,6 +270,12 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           const last = Math.max(activityAt(r, /agreement signed/i), ...rec.apps.filter((a) => (a.rp ?? HOME_RP) === r.name).map((a) => a.created));
           return rp(r, last);
         });
+    case 'T108':
+      // Jovial, 8 Dec: the dormant rule's RPs, from the day the rule made them dormant; their BDM calls them
+      return rec.ops.flatMap((r) => {
+        const since = dormantSince(r);
+        return since ? [{ ...rp(r, since), owner: r.recruitment }] : [];
+      });
     case 'T38':
       return rec.ips
         .filter((p) => !isClosed(p.status))

@@ -96,7 +96,15 @@ export function Bdm({ cfg, change, say }: ConfigProps) {
         </div>
         <Pager pg={pg} what="rows" />
       </Panel>
+      <Dormancy
+        months={cfg.rpDormantMonths}
+        onSave={(n) => {
+          change('RP activity', `An RP goes dormant after ${n} ${n === 1 ? 'month' : 'months'} with no application (was ${cfg.rpDormantMonths})`, (c) => ({ ...c, rpDormantMonths: n }));
+          say('Saved. RPs are checked against it from now on.');
+        }}
+      />
       <History log={cfg.log} area="BDM assignment" />
+      <History log={cfg.log} area="RP activity" />
       <BdmDialog
         open={!!edit}
         row={edit === 'new' ? null : edit}
@@ -258,5 +266,38 @@ function BdmDialog({ open, row, rows, bdms, onClose, onSave }: { open: boolean; 
         )}
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Jovial, 8 Dec: when an RP goes dormant. An RP with a signed agreement and no application created in this many
+ * months is Dormant (the rule in data/rpStanding.ts), and back to Agreement signed when it creates one; its BDM gets a
+ * task to call it (T108). A whole number of months, 1 or more.
+ */
+function Dormancy({ months, onSave }: { months: number; onSave: (n: number) => void }) {
+  const [v, setV] = useState(String(months));
+  const [tried, setTried] = useState(false);
+  useEffect(() => setV(String(months)), [months]);
+  const n = Number(v);
+  const err = !/^\d+$/.test(v.trim()) || n < 1 ? 'Enter a whole number of months, 1 or more.' : null;
+  const changed = v.trim() !== String(months);
+  return (
+    <Panel title="RP activity" note="When a recruitment partner with a signed agreement counts as dormant. Its BDM gets a task to call it; it’s active again with its next application.">
+      <form
+        className="cfg__inline"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTried(true);
+          if (!err && changed) onSave(n);
+        }}
+      >
+        <Field id="cfg-dormant" label="An RP goes dormant after (months) with no application" required error={tried ? err : null}>
+          <TextInput id="cfg-dormant" inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} />
+        </Field>
+        <Button type="submit" variant="secondary" disabled={!changed}>
+          Save
+        </Button>
+      </form>
+    </Panel>
   );
 }
