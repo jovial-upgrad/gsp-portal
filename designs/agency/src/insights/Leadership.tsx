@@ -12,7 +12,7 @@ import { ctxUnis, ipName } from '../finance/commission/store';
 import { STATUS } from '../data/applications';
 import type { Reporting, RepApp } from './data';
 import { applyFilters, expected, fyMonths, fyOf, groupBy, isLive, milestoneOf, monthText, msOf, pct, rate, reachedAt, series, stageRates, type Filters, type InsightSettings } from './metrics';
-import { COUNT_METRICS, entityOf, figure, inScope, metricName, revenueFigure, QUARTERS, REVENUE, REVENUE_LEVELS, TARGET_LEVELS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
+import { COUNT_METRICS, TARGET_METRICS, entityOf, figure, inScope, metricName, revenueFigure, QUARTERS, REVENUE, REVENUE_LEVELS, TARGET_LEVELS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
 import { TargetMeter, TargetMoney } from './TargetMeter';
 import { Card, CsvButton, Drill, FilterBar, Num, Seg, Split, Table, Tabs, useDrill, type Col } from './parts';
 
@@ -323,7 +323,7 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
   const rows = [...withT, ...busy].map((k) => ({ k }));
   type R = { k: string };
   const money = REVENUE_LEVELS.includes(level);
-  const cols: Col<R>[] = [
+  const yearCols: Col<R>[] = [
     { h: level, v: (r) => r.k },
     ...COUNT_METRICS.map((m): Col<R> => ({
       h: m.col,
@@ -340,6 +340,44 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
         }]
       : []),
   ];
+  // Jovial, 8 Dec: split by quarter or month too: one measure at a time, a column per period and the year's total
+  const [grain, setGrain] = useState<'year' | 'quarter' | 'month'>('year');
+  const [metric, setMetric] = useState<string>(COUNT_METRICS[1]?.key ?? COUNT_METRICS[0].key);
+  const metrics = [...COUNT_METRICS, ...(money ? TARGET_METRICS.filter((m) => m.key === REVENUE) : [])];
+  const mk = metrics.some((m) => m.key === metric) ? metric : metrics[0].key;
+  const mon = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short' });
+  const yy = (m: string) => m.slice(2, 4);
+  const spans: { label: string; months: string[] }[] =
+    grain === 'quarter'
+      ? Array.from({ length: Math.ceil(tg.months.length / 3) }, (_, i) => tg.months.slice(i * 3, i * 3 + 3)).map((ms) => ({ label: `${mon(ms[0])}–${mon(ms[ms.length - 1])} ${yy(ms[ms.length - 1])}`, months: ms }))
+      : grain === 'month'
+        ? tg.months.map((m) => ({ label: `${mon(m)} ${yy(m)}`, months: [m] }))
+        : [];
+  const cellFor = (r: R, months: string[], label: string) =>
+    mk === REVENUE ? (
+      <TargetMoney compact fig={revenueFigure(tg, level, r.k, months)} version={tg.v?.name} hidden={!inScope(tg.scope, level, r.k)} />
+    ) : (
+      (() => {
+        const x = figure(tg, base, level, r.k, mk, months);
+        return <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, `${r.k}: ${metricName(mk).toLowerCase()}, ${label}`)} target={x.target} forecast={x.forecast} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />;
+      })()
+    );
+  const csvFor = (r: R, months: string[]) => {
+    if (mk === REVENUE) {
+      const x = revenueFigure(tg, level, r.k, months);
+      return x ? `${Math.round(x.actual)}${x.target !== null ? ` / ${x.target}` : ''}` : '';
+    }
+    const x = figure(tg, base, level, r.k, mk, months);
+    return `${x.actual.length}${x.target !== null ? ` / ${x.target}` : ''}`;
+  };
+  const cols: Col<R>[] =
+    grain === 'year'
+      ? yearCols
+      : [
+          { h: level, v: (r) => r.k },
+          ...spans.map((sp): Col<R> => ({ h: sp.label, n: true, v: (r) => cellFor(r, sp.months, sp.label), csv: (r) => csvFor(r, sp.months) })),
+          { h: tg.period, n: true, v: (r) => cellFor(r, tg.months, tg.period), csv: (r) => csvFor(r, tg.months) },
+        ];
   return (
     <Card
       title={`${level} targets, ${tg.period}`}
@@ -347,6 +385,10 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
       flush
       action={<span className="ins-acts"><Seg label="Level" value={level} items={TARGET_LEVELS.map((l) => [l, l] as [TargetLevel, string])} onPick={setLevel} /><CsvButton name={`targets-${level.toLowerCase().replace(/\W+/g, '-')}`} rows={rows} cols={cols} /></span>}
     >
+      <div className="ins-acts ins-bylevel__view">
+        <Seg label="Periods" value={grain} items={[['year', 'Year'], ['quarter', 'Quarterly'], ['month', 'Monthly']]} onPick={setGrain} />
+        {grain !== 'year' && <Seg label="Measure" value={mk} items={metrics.map((m) => [m.key, m.col] as [string, string])} onPick={setMetric} />}
+      </div>
       <Table rows={rows} cols={cols} rowKey={(r) => r.k} empty="No targets or students at this level in the period." />
     </Card>
   );
