@@ -20,11 +20,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   for (const width of [1440, 390]) {
     const { ctx, p, errs, nav } = await open('gsp-finance', width);
     await nav(width < 700 ? 'Lines' : 'Commission lines');
-    await p.waitForSelector('main [role=tab]:not(.akeys__tabs *)', { timeout: 60000 }).catch(() => {});
+    await p.waitForSelector('main .clines__switch', { timeout: 60000 }).catch(() => {});
     const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
-    // 2 Dec (F44): To do moved to My work
-    ok(tabs.join('|') === 'All lines|Tiers to unlock', `${width}px: Commission lines pages ${tabs.join('|')}`);
-    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(300);
+    // Jovial, 8 Dec: no All lines / Tiers to unlock tabs (Tiers to unlock is phase 2): the lines show at once
+    ok(!tabs.includes('All lines') && !tabs.includes('Tiers to unlock'), `${width}px: Commission lines has no page tabs (${tabs.join('|') || 'none'})`);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(300);
     await p.locator('.clines__switch button', { hasText: /^RPs/ }).click(); await wait(300);
     const row = p.locator('main tbody tr', { hasText: 'Ready to request' }).first();
     const id = (await row.locator('td').nth(1).innerText()).split('\n')[0];
@@ -35,13 +35,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.fill('#clines-q', id); await wait(300);
     ok((await p.locator('main tbody tr').first().innerText()).includes('Invoice requested'), `${width}px: the line is Invoice requested`);
     await p.fill('#clines-q', ''); await wait(200);
-    // Tiers to unlock: a card per tier or scheme, its bands, splits, and a university filter that narrows it
-    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Tiers to unlock/ }).first().click(); await wait(500);
-    const cards = await p.locator('section.cunlock').count();
-    ok(cards > 0 && (await p.locator('.cunlock__splits').first().innerText()).includes('Sales region'), `${width}px: Tiers to unlock: ${cards} cards with splits by level, region, country and course`);
-    const unis = await p.locator('#cunl-uni option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
-    if (unis.length) { await p.selectOption('#cunl-uni', unis[0]); await wait(300); }
-    ok(unis.length > 0 && (await p.locator('section.cunlock').count()) <= cards, `${width}px: the university filter narrows the cards`);
+    // Jovial, 8 Dec: Tiers to unlock is phase 2: not on the page
+    ok(!(await p.locator('section.cunlock').count()), `${width}px: no Tiers to unlock cards`);
     ok(!(await p.locator('main').innerText()).includes('RPs and their next band'), `${width}px: no RPs and their next band (16 Nov)`);
     ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${width}px: nothing off the page`);
     // the RP's side: what it sees

@@ -69,7 +69,7 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       ok(quick.join('|') === 'Not ready yet|Ready to invoice|Invoiced|Paid|All', `quick filters ${quick.join(', ')}`);
       await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^All/ }).click(); await wait(300);
       // QA round 3 (S3): Review is one choice: all, To review or Verified
-      const pickReview = async (label) => { await p.locator('#clines-review-field').click(); await wait(300); const o = p.locator('[role=option]', { hasText: new RegExp(`^${label}$`) }); const opts = (await p.locator('[role=option]').allInnerTexts()).map((x) => x.trim()); await o.first().click(); await wait(700); return opts; };
+      const pickReview = async (label) => { await p.locator('#clines-more[aria-expanded=false]').click({ timeout: 1500 }).catch(() => {}); await wait(200); await p.locator('#clines-review-field').click(); await wait(300); const o = p.locator('[role=option]', { hasText: new RegExp(`^${label}$`) }); const opts = (await p.locator('[role=option]').allInnerTexts()).map((x) => x.trim()); await o.first().click(); await wait(700); return opts; };
       const allN = Number((await p.locator('#clines-count .num').innerText()).replace(/,/g, ''));
       const opts = await pickReview('To review');
       ok(opts.join('|') === 'Review: all|To review|Verified', `Review offers one choice of ${opts.join(', ')}`);

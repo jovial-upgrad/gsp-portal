@@ -48,7 +48,7 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     ok('CM-065', /Invoiced|Overdue/.test(await r1b.innerText()), `${id1} is Invoiced`);
     // the same number again
     await search('');
-    await p.locator('main .clines__switch button, main button', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
+    await p.locator('main .clines__switch button, main button', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(400);
     await p.locator('#clines-status').selectOption({ label: 'Ready to invoice' }).catch(() => {}); await wait(500);
     const r2 = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Ready to invoice$/ }) }).first();
     if (await r2.count()) {

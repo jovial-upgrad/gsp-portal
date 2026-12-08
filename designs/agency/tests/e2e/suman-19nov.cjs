@@ -11,7 +11,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await w(p, 1500);
   await p.locator('.shell__side nav button, .pnav__item', { hasText: /^\s*Commission lines\s*$/ }).first().click(); await w(p, 1200);
-  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await w(p, 800);
+  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await w(p, 800);
   await p.locator('main button', { hasText: /^\s*RPs\s*\d/ }).first().click(); await w(p, 800);
   const search = p.locator('main input[type=search]').first(); await search.fill('GSP-23305'); await w(p, 800);
   await p.locator('main table tbody tr').first().locator('button[aria-label^="More"]').first().click(); await w(p, 400);

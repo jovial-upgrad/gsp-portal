@@ -593,8 +593,8 @@
 .ntrps__note { margin: var(--sp-8) 0 0; font-size: var(--t-caption); color: var(--text-3); line-height: 1.45; }
 /* QA round 3 (S2): Commission lines fits 1440 with Status in view: one thing a column, two short lines at most a cell */
 .clines__tab td { padding-top: var(--sp-10, 10px); padding-bottom: var(--sp-10, 10px); vertical-align: top; }
-.clines__tab th, .clines__tab td { padding-left: var(--sp-8, 8px); padding-right: var(--sp-8, 8px); }
-.clines__tab th:first-child, .clines__tab td:first-child { padding-left: var(--sp-16, 16px); }
+.clines__tab th, .clines__tab td { padding-left: var(--sp-10, 10px); padding-right: var(--sp-10, 10px); }
+.clines__tab th:first-child, .clines__tab td:first-child { padding-left: var(--sp-12, 12px); }
 .clines__tab th:last-child, .clines__tab td:last-child { padding-right: var(--sp-12, 12px); }
 .clines__tab .cl-1, .clines__tab .cl-2 { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clines__tab .cl-1.cl-flex { display: flex; align-items: center; gap: 6px; }
@@ -617,23 +617,27 @@
 @media (min-width: 1100px) {
   .clines__tab { table-layout: fixed; width: 100%; }
   .clines .itab.clines__tab th.iw-tick { width: 40px; }
-  .clines .itab.clines__tab th.iw-acts { width: 56px; }
-  .clines__tab th.c-due { width: 100px; }
-  .clines__tab th.c-amt, .clines__tab th.c-tot { width: 106px; }
+  .clines .itab.clines__tab th.iw-acts { width: 48px; }
+  .clines__tab th.c-due { width: 104px; }
+  .clines .clines__tab td.td-due, .clines .clines__tab td.td-txd { padding-left: 6px; padding-right: 6px; }
+  .clines__tab th.c-due, .clines__tab th.c-txd { padding-left: 6px; padding-right: 6px; }
+  /* Suman, 8 Dec: the transaction date has its own column */
+  .clines__tab th.c-txd { width: 100px; }
+  .clines__tab th.c-amt, .clines__tab th.c-tot { width: 114px; }
   /* University lines: the longest status is "Ready to invoice"; RP lines have no Total column and longer statuses */
-  .clines__tab--uni th.c-line { width: 13.4%; }
-  .clines__tab--uni th.c-stu { width: 11%; }
-  .clines__tab--uni th.c-uni { width: 12.4%; }
-  .clines__tab--uni th.c-inv { width: 12.4%; }
-  .clines__tab--uni th.c-st { width: 142px; }
+  .clines__tab--uni th.c-line { width: 16%; }
+  .clines__tab--uni th.c-stu { width: 10.4%; }
+  .clines__tab--uni th.c-uni { width: 11%; }
+  .clines__tab--uni th.c-inv { width: 8.6%; }
+  .clines__tab--uni th.c-st { width: 136px; }
   .clines__tab--rp th.c-line { width: 16%; }
-  .clines__tab--rp th.c-stu { width: 13%; }
-  .clines__tab--rp th.c-uni { width: 15%; }
-  .clines__tab--rp th.c-inv { width: 13.4%; }
+  .clines__tab--rp th.c-stu { width: 12%; }
+  .clines__tab--rp th.c-uni { width: 13.6%; }
+  .clines__tab--rp th.c-inv { width: 10%; }
   .clines__tab--rp th.c-st { width: 170px; }
   .clines__tab .cl-1, .clines__tab .cl-2, .clines__tab .clines__st .cl-2 { max-width: 100%; }
   .clines__tab td { overflow: hidden; }
-  .clines__tab td.num, .clines__tab td.ctab__num { padding-left: 6px; padding-right: 6px; }
+  .clines__tab td.num, .clines__tab td.ctab__num, .clines__tab th.ctab__num { padding-left: 8px; padding-right: 12px; }
   .clines__tab .clines__st { min-width: 0; }
 }
 .clines__tab .clines__promo { display: inline-block; margin-top: 4px; max-width: 100%; height: auto; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; padding-top: 2px; padding-bottom: 2px; border-radius: 10px; }
@@ -709,3 +713,15 @@
 .ced__agr div { display: grid; gap: 2px; }
 .ced__agr dt { font-size: var(--t-caption); color: var(--text-3); }
 .ced__agr dd { margin: 0; font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
+
+/* Jovial, 8 Dec: the tick sits in the middle of its column, header and rows, in every commission line table; and no
+   value runs up against a column's edge */
+.clines .itab th.iw-tick, .clines .itab td.iw-tick { text-align: center; vertical-align: middle; padding-left: 12px; padding-right: 12px; }
+.clines .itab .iw-tick .check { display: inline-flex; justify-content: center; align-items: center; margin: 0 auto; }
+.clines .itab .iw-tick .check__label { gap: 0; justify-content: center; }
+.clines .itab:not(.clines__tab) th, .clines .itab:not(.clines__tab) td { padding-left: 14px; padding-right: 14px; }
+.clines .itab:not(.clines__tab) td { vertical-align: top; }
+.clines .itab:not(.clines__tab) td.iw-tick { vertical-align: middle; }
+/* the filters: the main ones, then More filters */
+.clines .stools__row--adv { padding-top: var(--sp-12); border-top: 1px dashed var(--line); }
+.clines .clines__more { display: inline-flex; align-items: center; gap: 8px; }

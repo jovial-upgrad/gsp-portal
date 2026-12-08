@@ -5,7 +5,7 @@ import { MoreMenu } from '../../components/MoreMenu';
 import { Sheet } from '../../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
-import { Filter, PageHead, Pager, RecordTabs, downloadCsv, useAsk, usePaged } from '../../institution/records/parts';
+import { Filter, PageHead, Pager, downloadCsv, useAsk, usePaged } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
@@ -22,7 +22,6 @@ import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLin
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff } from './store';
 import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, YES_NO, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
-import { Unlocks } from './Unlocks';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
@@ -125,8 +124,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [back, setBack] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
   // Jovial, 12 Nov: two tabs, To do (the tiles and worklists) and All lines (the table)
-  const [page0, setPage] = useState<'lines' | 'unlocks'>('lines');
-  const page = onlyApp ? 'lines' : page0;
+  const [, setPage] = useState<'lines'>('lines');
+  const page = 'lines' as const;
   // 1 Dec: a My work task opens its lines (All lines, filtered)
   useEffect(() => {
     if (!start) return;
@@ -160,6 +159,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
   const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.intakes?.length ?? 0) + (v.bdms?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
+  // Jovial, 8 Dec: the filters under More filters, how many are set, and whether they show (open when any is set)
+  const advN = v.regions.length + v.types.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.bdms?.length ?? 0) + (v.from || v.to ? 1 : 0);
+  const [advOpen0, setAdvOpen0] = useState<boolean | null>(null);
+  const advOpen = advOpen0 ?? advN > 0;
+  const setAdvOpen = (f: (x: boolean) => boolean) => setAdvOpen0(f(advOpen));
   const onlyOne = (k: 'uni' | 'rp') => new Set(sel.map((t) => t[k])).size === 1;
   // GSP invoices the IP in all cases (Jovial, 17 Nov): one invoice per IP and currency can cover several of its universities
   const payerOf = (uni: string) => ctxUnis().find((u) => u.id === uni)?.ip || uni;
@@ -374,23 +378,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       </PageHead>
       )}
 
-      {!onlyApp && !windowOnly && (
-      <RecordTabs
-        id="clines-page"
-        label="Commission lines"
-        tab={page}
-        setTab={(k) => setPage(k)}
-        tabs={[
-          { key: 'lines', label: 'All lines', n: res.txs.length },
-          // Jovial, 13 Nov: what the next enrolments unlock, per university, with its splits
-          { key: 'unlocks', label: 'Tiers to unlock', n: res.unlocks.filter((u) => u.bands.some((b) => b.more > 0)).length },
-        ]}
-      />
-      )}
-
-      {/* Jovial with the commissions team, 2 Dec: To do moved to My work (its overview, worklists and tasks) */}
-      {page === 'unlocks' && !windowOnly && <Unlocks res={res} />}
-
+      {/* Jovial, 8 Dec: no All lines / Tiers to unlock tabs (Tiers to unlock is phase 2): the lines show at once */}
       {page === 'lines' && !windowOnly && (
         <>
       <div className="clines__switch" role="group" aria-label="Lines">
@@ -414,6 +402,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       <section className="card stable" aria-labelledby="clines-count">
         <div className="stools">
           {!onlyApp && (
+          <>
+          {/* Jovial, 8 Dec: fewer filters at once: the four used most, then More filters for the rest (the dashboards' way) */}
           <div className="stools__row">
             <label className="ssearch">
               <Icon name="search" size={18} />
@@ -421,12 +411,26 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <input id="clines-q" type="search" placeholder="Student, GSP ID, transaction ID or invoice number" value={v.q} onChange={(e) => set({ q: e.target.value })} />
             </label>
             <Filter id="clines-who" label={side === 'uni' ? 'University' : 'RP'} all={side === 'uni' ? 'All universities' : 'All RPs'} value={v.who} options={whoOptions} labels={side === 'uni' ? uniName : rpName} onChange={(who) => set({ who })} search />
-            <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
+            <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             <Filter id="clines-intake" label="Intake" all="All intakes" value={v.intakes ?? []} options={intakeOptions} onChange={(x) => set({ intakes: x })} />
+            <button type="button" id="clines-more" className={`aadv__toggle clines__more ${advN ? 'is-set' : ''}`} aria-expanded={advOpen} aria-controls="clines-adv" onClick={() => setAdvOpen((x) => !x)}>
+              <Icon name="sliders" size={18} />
+              More filters
+              {advN > 0 && <span className="aadv__n num">{advN}</span>}
+              <Icon name="chevronDown" size={16} className="aadv__chev" />
+            </button>
+            {filtered && (
+              <button type="button" className="btn btn--link" onClick={clear}>
+                Clear filters
+              </button>
+            )}
+          </div>
+          {advOpen && (
+          <div className="stools__row stools__row--adv" id="clines-adv" role="group" aria-label="More filters">
+            <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
             <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
             {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
             <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
-            <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
             {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
             <div className="ifilter ifilter--one">
@@ -445,12 +449,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <span className="cmuted">to</span>
               <TextInput id="clines-to" type="date" aria-label="Due to" value={v.to} onChange={(e) => set({ to: e.target.value })} />
             </div>
-            {filtered && (
-              <button type="button" className="btn btn--link" onClick={clear}>
-                Clear filters
-              </button>
-            )}
           </div>
+          )}
+          </>
           )}
           <p className="stools__count" id="clines-count" role="status">
             <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
@@ -532,6 +533,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   <th scope="col" className="c-stu">Student</th>
                   <th scope="col" className="c-uni">{side === 'uni' ? 'University and course' : 'RP and course'}</th>
                   <th scope="col" className="c-inv">{side === 'uni' ? 'Invoice' : 'RP invoice'}</th>
+                  {/* Suman, 8 Dec: the transaction date in the list, not only in the line's record */}
+                  <th scope="col" className="c-txd">Transaction date</th>
                   <th scope="col" className="c-due">Due</th>
                   <th scope="col" className="ctab__num c-amt">
                     Amount
@@ -604,7 +607,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       </td>
                       <td className="td-inv" data-k={side === 'uni' ? 'Invoice' : 'RP invoice'}>
                         <span className="cl-1 cl-sm cl-wrap" title={(side === 'uni' ? t.invoice : t.bill) ?? undefined}>{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}</span>
-                        {(txDate || sent) && <span className="cl-2" title={sent ? `Sent to ${sent.to}` : undefined}>{txDate ? dayText(txDate) : ''}</span>}
+                        {sent && <span className="cl-2" title={`Sent to ${sent.to}`}>Sent to {sent.to}</span>}
+                      </td>
+                      <td className="num iw-nowrap td-txd" data-k="Transaction date">
+                        {txDate ? dayText(txDate) : <span className="cmuted">—</span>}
                       </td>
                       <td className="num iw-nowrap td-due" data-k="Due">
                         {isCreditLine(t) || (side === 'uni' && !t.invoice) || !t.due ? (
