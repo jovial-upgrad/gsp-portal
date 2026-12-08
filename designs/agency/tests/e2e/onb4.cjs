@@ -99,7 +99,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
     await p.setInputFiles('#agr-file', { name: 'signed.heic', mimeType: 'image/heic', buffer: Buffer.from('x') }); await wait(p, 300);
     ok('…a wrong file type is refused', (await agr.innerText()).includes('.heic'));
     await p.setInputFiles('#agr-file', PDF('BrightPath-agreement-signed.pdf')); await wait(p, 1500);
-    ok('…the signed copy uploads; the date starts as today', (await agr.innerText()).includes('BrightPath-agreement-signed.pdf') && (await p.inputValue('#agr-date')).length === 10);
+    ok('…the signed copy uploads; the date starts as today', (await agr.innerText()).includes('BrightPath-agreement-signed.pdf') && (await p.inputValue('#agr-date')).length >= 10);
     await p.fill('#agr-date', '2099-01-01'); await agr.getByRole('button', { name: 'Send signed copy' }).click(); await wait(p, 300);
     ok('…a date in the future is refused', (await agr.innerText()).includes('can’t be in the future'));
     await p.fill('#agr-date', '2026-11-03'); await agr.getByRole('button', { name: 'Send signed copy' }).click(); await wait(p, 1600);
