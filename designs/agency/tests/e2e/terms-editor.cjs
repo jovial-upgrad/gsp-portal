@@ -95,6 +95,9 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await p.addStyleTag({ content: '.proto{display:none!important}' });
     const iso = (n) => p.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
     const today = await iso(0), tomorrow = await iso(1);
+// the portal's date field shows "9 Dec 2026" (UI review X3, 8 Dec); its value in and out stays ISO
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
     const pick = async (id, text) => { await p.click(`#${id}-field`); await wait(250); await p.locator('[role=option]', { hasText: text }).first().click(); await wait(250); };
     const dlg = () => p.locator('[role=dialog], [role=alertdialog]').last();
     const confirm = async (name) => { await dlg().getByRole('button', { name, exact: true }).click(); await wait(900); };
@@ -104,7 +107,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     // B2: the default day is today and it's valid
     await rowMenu(p, uni, /^Edit/);
-    ok((await p.inputValue('#cut-from')) === today, `B2: a new version defaults to today (${today})`);
+    ok((await p.inputValue('#cut-from')) === shown(today), `B2: a new version defaults to today (${today})`);
     const invBefore = await p.locator('#cut-invoice-field').innerText();
     await pick('cut-invoice', 'Census date'); await p.fill('#cut-invoice-weeks', '2'); await wait(300);
     await save();
@@ -114,7 +117,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await confirm('Save');
     // saving again today replaces that version, and says so before saving
     await rowMenu(p, uni, /^Edit/);
-    ok((await p.inputValue('#cut-from')) === today && /Saving replaces version/.test(await p.locator('.ced__ver').innerText()), 'B2: editing again the same day replaces the version, and the lead says so');
+    ok((await p.inputValue('#cut-from')) === shown(today) && /Saving replaces version/.test(await p.locator('.ced__ver').innerText()), 'B2: editing again the same day replaces the version, and the lead says so');
     ok(/Replaces version/.test(await p.locator('#cut-from-hint').innerText().catch(() => '')), 'B2: the day’s hint says it replaces it');
     await esc(p, 500);
     // B1: Restore the version before: every field comes back, and saving it today withdraws the mistake
@@ -123,7 +126,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok(/In force today/.test(await p.locator('.cver__item').first().innerText()), 'B3: the version from today is In force today');
     await p.locator('.cver__item').nth(1).getByRole('button', { name: 'Restore' }).click(); await wait(900);
     ok((await p.locator('#cut-invoice-field').innerText()) === invBefore, `B1: Restore brings back Invoice on (${invBefore.trim()})`);
-    ok((await p.inputValue('#cut-from')) === today && !(await p.locator('#cut-from-error').count()), 'B2: Restore defaults to today, with no error');
+    ok((await p.inputValue('#cut-from')) === shown(today) && !(await p.locator('#cut-from-error').count()), 'B2: Restore defaults to today, with no error');
     await save();
     const wd = await dlg().innerText();
     ok(/Withdraw version/.test(wd) && /runs on/.test(wd), 'B1/B2: restoring the version before, the same day, withdraws the mistake');
@@ -163,7 +166,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const mpName = (await mpRow.locator('td').first().innerText()).split('\n')[0].trim();
     const pctBefore = (await mpRow.locator('td').nth(2).innerText()).split('\n')[0].trim();
     await rowMenu(p, mpName, /^Edit$/);
-    ok((await p.inputValue('#cmp-from')) === today, 'B2: MP terms default to today');
+    ok((await p.inputValue('#cmp-from')) === shown(today), 'B2: MP terms default to today');
     ok(/Applies to intakes from/.test(await p.locator('.sheet').last().innerText()), 'S10: MP terms use the same words as the others');
     await p.fill('#cmp-from', tomorrow); await p.fill('#cmp-share', '13'); await wait(300);
     await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700);

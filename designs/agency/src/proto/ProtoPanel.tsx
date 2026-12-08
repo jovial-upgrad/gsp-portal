@@ -75,6 +75,8 @@ export function ProtoPanel({
 }) {
   // one of the two opens at a time: the prototype controls, or the role menu
   const [shown, setShown] = useState<'proto' | 'role' | null>(null);
+  // UI review X12 (8 Dec): the two buttons fold into one small icon, so they don't cover a page's foot
+  const [mini, setMini] = useState(false);
   const open = shown === 'proto';
   const setOpen = (v: boolean) => setShown(v ? 'proto' : null);
   const roleNow = ROLES.find((r) => r.key === role)!;
@@ -163,7 +165,15 @@ export function ProtoPanel({
           </button>
         </div>
       )}
+      {mini ? (
+        <button type="button" className="proto__mini" aria-label="Show the prototype buttons" title="Prototype" onClick={() => setMini(false)}>
+          <Icon name="sliders" size={18} />
+        </button>
+      ) : (
       <div className="proto__fabs">
+        <button type="button" className="proto__fold" aria-label="Fold the prototype buttons into one icon" title="Fold away" onClick={() => (setMini(true), setShown(null))}>
+          <Icon name="collapse" size={16} />
+        </button>
         {/* in a pane of Side by side the role is the pane's */}
         {!pane && (
         <div className="proto__rolewrap">
@@ -253,6 +263,7 @@ export function ProtoPanel({
           Prototype
         </button>
       </div>
+      )}
     </div>
   );
 }

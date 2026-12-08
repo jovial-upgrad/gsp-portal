@@ -601,14 +601,15 @@ let d = 0;
 const dr = (doc: string, stage: DocRule['stage'], when: When, setting: DocRule['setting'], by: DocRule['by']): DocRule => ({ id: `d${++d}`, doc, stage, levels: [], areas: [], uni: [], now: [], ...when, setting, by, on: true });
 const PG_UP = ['Postgraduate', 'Doctorate'];
 /** Jovial, 18 Nov: Application configuration starts with these nine; they decide what a new application asks for. */
+// UI review S9 (8 Dec): full names, the abbreviation in brackets
 export const sampleDocRules = (): DocRule[] => [
   dr('Passport', 'Application initiated', {}, 'Mandatory', 'RP'),
   dr('Class 10 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
   dr('Class 12 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
-  dr('UG degree and transcripts', 'Application initiated', { levels: PG_UP }, 'Mandatory', 'RP'),
-  dr('PG degree and transcripts', 'Application initiated', { levels: ['Doctorate'] }, 'Mandatory', 'RP'),
-  dr('SOP', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
-  dr('LORs', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
+  dr('Undergraduate degree and transcripts', 'Application initiated', { levels: PG_UP }, 'Mandatory', 'RP'),
+  dr('Postgraduate degree and transcripts', 'Application initiated', { levels: ['Doctorate'] }, 'Mandatory', 'RP'),
+  dr('Statement of purpose (SOP)', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
+  dr('Letters of recommendation (LORs)', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
   dr('IP transfer proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
   dr('RPL proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
   // 3 Dec (Jovial, R346, after Nesil's 23 Nov): a document GSP asks for when the university needs it, with the form to fill in.

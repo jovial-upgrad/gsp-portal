@@ -118,10 +118,11 @@ export const DAY_HOURS = 9;
 /** A span in working hours (calendar days count as working days, for the sample's clock). */
 export const spanHours = (x: Span) => (!x ? 0 : x.unit === 'hours' ? x.n : x.n * DAY_HOURS);
 /** "4 wh", "2 wd", "30 days": short, for the table. */
-export const spanShort = (x: Span) => (!x ? '—' : x.unit === 'hours' ? `${x.n} wh` : x.unit === 'days' ? `${x.n} wd` : `${x.n} ${x.n === 1 ? 'day' : 'days'}`);
+/** UI review S6/X11 (8 Dec): plain words in tables too ("10 working days"), never "wd" or "wh". */
+export const spanShort = (x: Span) => (!x ? '—' : spanText(x));
 /** "4 working hours", "30 days". */
 export const spanText = (x: Span) => (!x ? '' : `${x.n} ${x.unit === 'calendar' ? (x.n === 1 ? 'day' : 'days') : `working ${x.unit === 'hours' ? (x.n === 1 ? 'hour' : 'hours') : x.n === 1 ? 'day' : 'days'}`}`);
-/** Several reminders, one unit: "3 wd and 7 wd". */
+/** Several reminders: "3 working days and 7 working days". */
 export const spansShort = (xs: Span[]) => (xs.length ? xs.map(spanShort).join(' and ') : '—');
 export const spansText = (xs: Span[]) => xs.map(spanText).join(' and ');
 

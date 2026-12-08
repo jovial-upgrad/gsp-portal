@@ -286,3 +286,6 @@
 .gmail .lmail { margin: var(--sp-16) var(--sp-20) var(--sp-8); }
 .gmail__part { margin: var(--sp-8) var(--sp-20) 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
 .gmail__none { margin: var(--sp-8) var(--sp-20) var(--sp-20); padding: var(--sp-12) var(--sp-14, 14px); border-radius: 12px; background: var(--surface-2); font-size: var(--t-caption); color: var(--text-2); line-height: 1.45; }
+
+/* UI review A4 (8 Dec): Change status is an icon button beside the status */
+.ahead__status .gstat__change { width: 28px; height: 28px; padding: 0; justify-content: center; }

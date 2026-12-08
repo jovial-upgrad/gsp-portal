@@ -11,7 +11,7 @@ import { sampleBranches } from '../../data/team';
  * details** (the fee and dates the IP contract and commission are worked out from) only where the page passes it,
  * which only GSP's application pages do. Every panel stays mounted (the others hidden), so what a panel starts on its
  * own (study period 1's census date from the intake) and the fee gate's link find their rows whichever tab is showing.
- * The list scrolls inside the card past 400 px. The tabs sit in the side card, beside the page's tabs, not inside them.
+ * The card grows with its list (UI review A6, 8 Dec: no inner scroll that cut rows). The tabs sit in the side card, beside the page's tabs, not inside them.
  */
 export function KeyDetails({ panels, tab, onTab }: { panels: Partial<Record<KeyTab, ReactNode>>; tab: KeyTab; onTab: (t: KeyTab) => void }) {
   const tabs = KEY_TABS.filter((t) => panels[t.key] !== undefined && panels[t.key] !== null);
@@ -43,12 +43,13 @@ export function KeyDetails({ panels, tab, onTab }: { panels: Partial<Record<KeyT
             aria-selected={shown === t.key}
             aria-pressed={shown === t.key}
             aria-controls={`akeys-panel-${t.key}`}
+            aria-label={t.label}
             tabIndex={shown === t.key ? 0 : -1}
             className="sseg__btn"
             onClick={() => onTab(t.key)}
           >
             {shown === t.key && <span className="sseg__lens" />}
-            <span className="sseg__label">{t.label}</span>
+            <span className="sseg__label">{t.tab}</span>
           </button>
         ))}
       </div>

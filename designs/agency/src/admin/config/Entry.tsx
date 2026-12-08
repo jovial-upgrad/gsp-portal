@@ -10,6 +10,7 @@ import { PageHead } from '../../institution/records/parts';
 import { ENGLISH_TESTS, GRADE_METHODS, type Band, type EnglishRow, type GradeMethod, type GradeSystem } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, Panel, useAsk } from './parts';
+import { MoreMenu } from '../../components/MoreMenu';
 
 const short = (list: string[], n = 3) => (list.length <= n + 1 ? list.join(', ') : `${list.slice(0, n).join(', ')} and ${list.length - n} more`);
 const valuesText = (g: GradeSystem) => (g.method === 'Multiplier' ? `× ${g.factor}` : g.method === 'Bands' ? (g.bands ?? []).map((b) => `${b.grade} = ${b.pct}%`).join(', ') : '–');
@@ -69,13 +70,9 @@ export function GradeConversion({ cfg, change, say }: ConfigProps) {
                   <td>
                     <span className={`cfg__state ${g.on ? 'is-on' : ''}`}>{g.on ? 'Active' : 'Deactivated'}</span>
                   </td>
-                  <td className="cfg__linkacts">
-                    <button type="button" className="cfg__linkbtn" aria-label={`Edit ${g.name}`} onClick={() => setEdit(g)}>
-                      Edit
-                    </button>
-                    <button type="button" className={`cfg__linkbtn ${g.on ? 'is-danger' : ''}`} aria-label={`${g.on ? 'Deactivate' : 'Reactivate'} ${g.name}`} onClick={() => setAsking(g)}>
-                      {g.on ? 'Deactivate' : 'Reactivate'}
-                    </button>
+                  <td className="cfg__acts">
+                    {/* UI review S4/X9 (8 Dec): the row's actions in the three-dots menu, as in every admin table */}
+                    <MoreMenu id={`gs-${g.name}`} label={`More for ${g.name}`} items={[{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setEdit(g) }, { id: 'state', label: g.on ? 'Deactivate' : 'Reactivate', icon: g.on ? 'close' : 'refresh', danger: g.on, onPick: () => setAsking(g) }]} />
                   </td>
                 </tr>
               ))}

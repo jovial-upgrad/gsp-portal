@@ -191,6 +191,8 @@ export function AppList({
         <div className="stools">
           {/* the primary filters: how far each application has got */}
           <div className="amiles" role="group" aria-label="How far it has got">
+            {/* UI review A2 (8 Dec): these are groups of stages, so say so */}
+            <span className="amiles__k" aria-hidden="true">Progress</span>
             {PROGRESS.map(([k, label, hint, test]) => (
               <button key={k} type="button" className="amile" title={hint} aria-pressed={st.progress === k} onClick={() => set((p) => ({ ...p, progress: p.progress === k ? '' : k }))}>
                 {label} <span className="num">{apps.filter(test).length}</span>

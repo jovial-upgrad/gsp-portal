@@ -47,7 +47,7 @@ const tabs = async (p) => (await p.locator('.akeys__tabs [role=tab]').allInnerTe
     const row = p.locator('main tbody tr', { has: p.locator('.achatdot') }).first();
     const n = Number(((await row.locator('.achatdot').getAttribute('aria-label')) || '').match(/^(\d+)/)?.[1] ?? 0);
     await row.click(); await wait(1500);
-    ok((await tabs(p)).join() === 'Course details,Additional details,Contract details', `${role}: Contract details for every GSP role (${(await tabs(p)).join(', ')})`);
+    ok((await tabs(p)).join() === 'Course,Additional,Contract', `${role}: Contract details for every GSP role (${(await tabs(p)).join(', ')})`);
     const chatTab = p.locator('.atabs__tab', { hasText: /^\s*Chat/ }).first();
     const sel = (await chatTab.getAttribute('aria-selected')) === 'true';
     const badge = (await chatTab.locator('.atabs__badge').count()) ? (await chatTab.locator('.atabs__badge').innerText()).trim() : '';

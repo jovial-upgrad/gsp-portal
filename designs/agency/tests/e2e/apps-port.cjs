@@ -30,7 +30,7 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       ok(await p.locator('tbody .achatdot').count() >= 1, `${W} …on each such row on this page (${await p.locator('tbody .achatdot').count()})`);
       ok(/Additional/.test(await p.locator('tbody .arank').allInnerTexts().then((x) => x.join())) && !/Secondary/.test(await p.locator('main').innerText()), `${W} ranks read Primary or Additional, never Secondary`);
       await p.locator('tbody tr', { hasText: 'GSP-23944' }).first().click(); await wait(1500);
-      ok((await tabs(p)).join() === 'Course details,Additional details,Contract details', `${W} Key details has three tabs: ${(await tabs(p)).join(', ')}`);
+      ok((await tabs(p)).join() === 'Course,Additional,Contract', `${W} Key details has three tabs: ${(await tabs(p)).join(', ')}`);
       ok(/\d{4}/.test(await keyVal(p, 'Application start date')) && (await keyVal(p, 'Program level')).length > 0, `${W} Course details: Application start date, Program level…`);
       await p.getByRole('tab', { name: 'Contract details' }).click(); await wait(300);
       ok(/Tuition fee a year/.test(await p.locator('.akeys__panel:not([hidden])').innerText()), `${W} Contract details holds the tuition fee`);
@@ -88,7 +88,7 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       if (await rows.count()) {
         await rows.first().click(); await wait(1500);
         const t = await tabs(p);
-        ok(t.join() === 'Course details,Additional details', `${W} ${role}: Key details has two tabs, no Contract details (${t.join(', ')})`);
+        ok(t.join() === 'Course,Additional', `${W} ${role}: Key details has two tabs, no Contract details (${t.join(', ')})`);
         ok(!/Tuition fee a year|Scholarship a year/.test(await p.locator('.acard--keys').innerText()), `${W} ${role}: none of Contract details' rows`);
         ok(await p.locator('.acard--keys .gedit__pen').count() === 0, `${W} ${role}: nothing to edit`);
       } else ok(true, `${W} ${role}: no applications to open`);
@@ -100,7 +100,7 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       const { ctx, p, errs } = await open(b, 'gsp-finance', width);
       await nav(p, 'Applications');
       await p.locator('main tbody tr').first().click(); await wait(1500);
-      ok((await tabs(p)).includes('Contract details'), `${W} GSP · Finance: Contract details shows`);
+      ok((await tabs(p)).includes('Contract'), `${W} GSP · Finance: Contract details shows`);
       ok(errs.length === 0, `${W} GSP · Finance: no page errors ${errs.join(' | ')}`);
       await ctx.close();
     }

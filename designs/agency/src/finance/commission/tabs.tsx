@@ -20,6 +20,9 @@ import { mpVersions } from './MpTerms';
 import { agreementOn } from './engine';
 import type { AgreementTerms } from './model';
 import { todayIso } from '../../institution/data/records';
+import { estimateFor } from './estimate';
+import { courseOf } from '../../data/applications';
+import { HOME_RP } from '../../institution/rps';
 
 /** Where a notice applies: its destinations, universities and program levels, or every course. */
 export const appliesText = (n: Notice) => {
@@ -374,6 +377,7 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
     return (
       <Section title="Commission" id="capp-none">
         <p className="iempty">Commission is worked out from {forecastName()}, once the tuition fee is in, as an estimate until {fullName(s)} enrols.</p>
+        <EarlyEstimate a={a} rpOnly={rpOnly} />
         {/* E32 (Jovial, 2 Dec): Finance can add a line by hand at any stage, even when the application doesn't earn */}
         {!rpOnly && (
           <EditOnly>
@@ -439,6 +443,26 @@ function sumsOf(txs: Item['txs'], side: 'uni' | 'rp') {
   });
   return by;
 }
+/**
+ * UI review A9 (8 Dec): before an application has lines, the tab says what to expect, from the same estimate Find
+ * courses uses (R523: the RP's base % × GSP's rate for the level × the first-year fee), and which terms it comes
+ * from. Nothing when the university has no terms or the RP isn't shown course commission.
+ */
+function EarlyEstimate({ a, rpOnly }: { a: Application; rpOnly?: boolean }) {
+  const st = useComm();
+  const c = courseOf(a);
+  const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
+  const today = todayIso();
+  const gsp = rpOnly ? null : estimateFor(st, c, null, today);
+  const mine = rp ? estimateFor(st, c, rp.id, today) : null;
+  if (!gsp && !mine) return <p className="cmuted">No estimate yet: {c.uni.name} has no commission terms in force.</p>;
+  const rows: [string, React.ReactNode][] = [];
+  if (gsp) rows.push([`What GSP expects from ${c.uni.name}`, `≈ ${money(gsp.amount, gsp.currency)} on the first-year fee`]);
+  if (mine) rows.push([rpOnly ? 'What you can expect' : `What ${rp!.name} can expect`, `≈ ${money(mine.amount, mine.currency)}`]);
+  rows.push(['Worked out from', `${c.uni.name}’s terms in force today; firm once ${forecastName()} is reached and the fee is entered`]);
+  return <Facts items={rows} />;
+}
+
 export function CommissionSummary({ uni, rp, rpOnly }: { uni?: Item; rp: Item; rpOnly?: boolean }) {
   const u = !rpOnly && uni ? sumsOf(uni.txs, 'uni') : new Map<string, { due: Sums; got: Sums }>();
   const r = sumsOf(rpOnly ? rp.txs.filter((t) => t.rpSees !== false) : rp.txs, 'rp');

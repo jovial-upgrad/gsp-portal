@@ -201,3 +201,8 @@
 body:has(.layer .mmenu) .proto {
   z-index: 50;
 }
+/* UI review X12 (8 Dec): fold the two buttons into one small icon */
+.proto__fold, .proto__mini { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); box-shadow: var(--shadow-pop); cursor: pointer; opacity: .75; }
+.proto__mini { width: 36px; height: 36px; opacity: .85; }
+.proto__fold:hover, .proto__mini:hover { opacity: 1; }
+.proto__fold:focus-visible, .proto__mini:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

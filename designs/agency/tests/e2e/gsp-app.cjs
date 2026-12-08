@@ -310,8 +310,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     ok(await p.getByRole('heading', { name: 'Change status' }).isVisible(), 'status dialog');
     ok((await p.locator('#gstat-reason').count()) === 0, 'no remarks (28 Oct, 3rd round)');
     ok((await p.locator('#gstat-status .smenu__value').innerText()) === 'Conditional offer received – conditions pending', 'Status: starts as the current one');
-    await p.locator('.gstat').getByRole('button', { name: 'Change status' }).click();
-    ok(await p.getByText('That’s the status it’s at now. Pick another.').isVisible(), 'unchanged: pick another');
+    ok(await p.locator('.gstat').getByRole('button', { name: 'Change status' }).isDisabled(), 'unchanged: Change status waits for another status (UI review A12)');
     ok((await p.locator('#gstat-stage .smenu__value').innerText()) === '4. Offer received' && (await p.locator('#gstat-stage .smenu__note').innerText()) === 'Now', 'Stage: starts on the current one');
     const stages = await menuOpts(p, 'gstat-stage');
     ok(stages.join('|') === '1. Application initiated|2. Quality check|3. Submitted to university|4. Offer received|5. Verification|6. Deposit|7. Confirmation letter|8. Visa|9. Enrolment', 'Stage: the 9 stages (2 Dec): ' + stages.join('|'));

@@ -443,7 +443,7 @@ export function AppDetail({
           </div>
           <div className="ahead__side">
             <div className="ahead__status">
-              <span className="ahead__k">Status</span>
+              <span className="vh">Status: </span>
               <span className="ahead__st">{statusText(a)}</span>
               <span className="gstat__line">
                 <span className={`who who--${o === 'done' ? 'ok' : o}`}>{ownerWords.tag[o]}</span>
@@ -452,7 +452,7 @@ export function AppDetail({
                 <EditOnly>
                 <button type="button" className="gstat__change" aria-label="Change status" onClick={() => setChanging(true)}>
                   <Icon name="edit" size={14} />
-                  Change
+                  <span className="vh">Change</span>
                 </button>
                 </EditOnly>
                 )}
@@ -512,7 +512,8 @@ export function AppDetail({
           </motion.section>
         )}
         {a.status === 'enrolled' && !noCelebrate && <Celebrate key="enrolled" title={`${s.first} is enrolled`} text={`${fullName(s)} is enrolled at ${c.uni.name} for the ${c.name}, ${a.intake} intake.`} />}
-        {pending.length > 0 && isOpen(a) && !hidden.documents && (
+        {/* UI review A8 (8 Dec): only for whoever reviews documents, not a view-only page (Finance) */}
+        {pending.length > 0 && isOpen(a) && !hidden.documents && !ownerWords.viewOnly && (
           <motion.section
             key="review"
             className="aneed aneed--gsp"
@@ -878,7 +879,7 @@ const DOC_TABS: [DocTab, string][] = [
   ['all', 'All'],
   ['review', 'To review'],
   ['rp', 'With RP'],
-  ['approved', 'Approved'],
+  ['approved', 'Verified'],
   ['conditions', 'Conditions'],
 ];
 const needTag = (n?: Review['need']) => n && <span className="nadoc__tag">{n === 'required' ? 'Required' : n === 'optional' ? 'Optional' : 'Later'}</span>;
@@ -906,7 +907,7 @@ function DocRow({ r, s, onPreview }: { r: Review; s: Student; onPreview: (r: Rev
         <button type="button" className="scopy" aria-label={`Preview the ${r.name.toLowerCase()}`} title="Preview" onClick={() => onPreview(r)}>
           <Icon name="eye" size={16} />
         </button>
-        <span className={`dpill dpill--${ok ? 'verified' : 'uploaded'}`}>{ok ? 'Approved' : 'Not sent yet'}</span>
+        <span className={`dpill dpill--${ok ? 'verified' : 'uploaded'}`}>{ok ? 'Verified' : 'Not sent yet'}</span>
       </span>
     </li>
   );
@@ -1027,7 +1028,7 @@ function DocsTab({
                 : tab === 'rp'
                   ? 'Nothing with the RP. To ask for something, use Request document or Request conditions in the chat.'
                   : tab === 'approved'
-                    ? 'Nothing approved yet.'
+                    ? 'Nothing verified yet.'
                     : tab === 'conditions'
                       ? 'No conditions. When an offer has conditions, send them to the RP with Request conditions in the chat.'
                       : 'No documents yet.'}

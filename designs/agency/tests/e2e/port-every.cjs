@@ -96,7 +96,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.getByRole('dialog').last().getByRole('button', { name: 'Done' }).click(); await wait(p, 300);
     await p.getByRole('button', { name: 'Save Changes' }).first().click(); await wait(p, 700);
     const t = await p.locator('main').innerText();
-    ok('Document Configuration: a Template column; SOP’s template saved; Consent form’s seeded; others “Not available”', t.includes('Template') && t.includes('SOP_guide.docx') && t.includes('Consent_form_template.pdf') && t.includes('Not available') && t.includes('Medical_form.pdf'));
+    ok('Document Configuration: a Template column; SOP’s template saved; Consent form’s seeded; others blank (UI review S9)', t.includes('Template') && t.includes('SOP_guide.docx') && t.includes('Consent_form_template.pdf') && !t.includes('Not available') && t.includes('Medical_form.pdf'));
     ok('…with Preview and Download in the row', (await p.locator('main tr', { hasText: 'Consent form' }).locator('.dview__btn').count()) >= 2);
     await ctx.close();
   }

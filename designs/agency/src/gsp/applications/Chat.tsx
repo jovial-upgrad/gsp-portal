@@ -203,7 +203,7 @@ export function Chat({
       <ol className="achat__list" ref={list} aria-live="polite" aria-relevant="additions">
         {msgs.length === 0 && (
           <li className="achat__empty">
-            <p>No messages yet. Write to the RP, or request a document.</p>
+            <p>No messages yet. Write to the RP below, or use Request document or Request conditions.</p>
           </li>
         )}
         <AnimatePresence initial={false}>

@@ -30,7 +30,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : '
     ['gsp-globalops', 'My work', 'My team'],
     ['gsp-instops', 'My work', 'My team'],
     ['gsp-recruitment', 'My work', 'My team'],
-    ['gsp-admin', 'My Work', 'All work'],
+    ['gsp-admin', 'My work', 'All work'],
   ];
   for (const width of [1440, 390]) {
     for (const [role, page, view] of ROLES) {

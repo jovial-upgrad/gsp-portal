@@ -710,10 +710,11 @@ export const rankLabel = (r: Rank) => RANKS[r].label;
  * roles only: the RP's application page never has it.
  */
 export type KeyTab = 'course' | 'more' | 'contract';
-export const KEY_TABS: { key: KeyTab; label: string; gsp?: boolean }[] = [
-  { key: 'course', label: 'Course details' },
-  { key: 'more', label: 'Additional details' },
-  { key: 'contract', label: 'Contract details', gsp: true },
+/** `tab`: the one-word name on Key details' tab row (UI review A6, 8 Dec); `label` stays the name in sentences and links. */
+export const KEY_TABS: { key: KeyTab; label: string; tab: string; gsp?: boolean }[] = [
+  { key: 'course', label: 'Course details', tab: 'Course' },
+  { key: 'more', label: 'Additional details', tab: 'Additional' },
+  { key: 'contract', label: 'Contract details', tab: 'Contract', gsp: true },
 ];
 export const keyTabLabel = (k: KeyTab) => KEY_TABS.find((t) => t.key === k)!.label;
 
@@ -777,8 +778,8 @@ const RULE_DOC: [RegExp, (need: AppDoc['need']) => AppDoc][] = [
   [/^Passport/i, (need) => ({ key: 'passport', name: 'Passport', what: 'The photo page and the address page', need })],
   [/class 10|10th/i, (need) => markDoc('g10', need)],
   [/class 12|12th/i, (need) => markDoc('g12', need)],
-  [/^UG /i, (need) => markDoc('ug', need)],
-  [/^PG /i, (need) => markDoc('pg', need)],
+  [/^UG |^Undergraduate degree/i, (need) => markDoc('ug', need)],
+  [/^PG |^Postgraduate degree/i, (need) => markDoc('pg', need)],
   [/^SOP|^Statement of purpose/i, (need) => ({ key: 'sop', name: 'Statement of purpose', what: 'Why this course and this university, written for this application', need })],
   [/^LOR|^Letters of recommendation/i, (need) => ({ key: 'lor', name: 'Letters of recommendation', what: 'From teachers or employers, signed and dated', need })],
 ];

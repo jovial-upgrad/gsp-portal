@@ -89,7 +89,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
     ) : null;
   return (
     <>
-      <PageHead title="My Work" lead="Tasks waiting on you and your team, soonest due first." />
+      <PageHead title="My work" lead="Tasks waiting on you and your team, soonest due first." />
       <div className="mw-tiles" role="group" aria-label="Your work">
         {tiles.map(([n, k, sub, cls]) => (
           <div key={k} className={`card mw-tile ${cls}`}>
