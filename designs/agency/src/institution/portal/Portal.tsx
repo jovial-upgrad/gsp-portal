@@ -382,7 +382,7 @@ export function Portal({
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.22, ease }}
         >
-          <AccessProvider hide={viewOnly ? ['threads.write'] : HIDE} show={viewOnly ? [] : SHOW}>
+          <AccessProvider hide={viewOnly ? ['threads.write', 'app.assign'] : HIDE} show={viewOnly ? [] : SHOW}>
             <ViewOnlyProvider on={viewOnly ? section !== 'courses' && section !== 'dashboards' : VIEW.includes(section)}>
               {viewOnly && section !== 'courses' && section !== 'profile' && section !== 'dashboards' && (
                 <ViewOnlyNote page>View only: you can look at everything here. Course search is the one page you can use.</ViewOnlyNote>

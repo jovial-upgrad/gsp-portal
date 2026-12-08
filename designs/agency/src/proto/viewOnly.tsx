@@ -26,6 +26,9 @@ export const ViewOnlyNote = ({ children, page }: { children: ReactNode; page?: b
  * Commission tabs). Every other role is outside the provider: nothing hidden, nothing added.
  */
 export type Feature =
+  // 8 Dec (Jovial, R524/R525): reassigning an application and changing its BDM work on view-only pages too; only the
+  // View Only role hides them
+  | 'app.assign'
   // GSP · Admin marks a student's primary application (6 Nov)
   | 'app.primary'
   | 'app.chat'

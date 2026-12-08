@@ -52,14 +52,15 @@ try {
   ok('who has it reads in the RP’s words', sample.every((a) => who.get(a, {}) === A.OWNER_WORD[A.ownerOf(a)]));
   ok('the sample has RP messages GSP hasn’t read (worked out, not stored)', sample.filter((a) => A.gspUnread(a) > 0).length >= 2 && sample.every((a) => a.gspSeen === undefined));
 
-  // bulk reassign: R201's rules
+  // bulk reassign: 8 Dec (Jovial, R524) anyone can tick any application that has an allocation
   const list = sample;
   const allocs = B.allocationsOf(list);
   const mine = list.filter((a) => B.canReassign(allocs.get(a.id), 'Freddy Forrest'));
-  ok('some applications can be ticked, and only ones whose queue you are in', mine.length > 0 && mine.every((a) => allocs.get(a.id).team.includes('Freddy Forrest')));
+  ok('every allocated application can be ticked, by anyone', mine.length > 0 && mine.length === list.filter((a) => allocs.get(a.id)).length && list.filter((a) => B.canReassign(allocs.get(a.id), 'Nobody Here')).length === mine.length);
   const al = allocs.get(mine[0]?.id);
   ok('the log line names who, the queue and why', !!al && B.reassignLine(al, 'Alfiya Khan', 'On leave') === `Reassigned from ${al.to || 'no one'} to Alfiya Khan (${al.queue}): On leave`);
-  ok('no one outside a queue can reassign', !B.canReassign(al, 'Nobody Here') && !B.canReassign(null, 'Freddy Forrest'));
+  ok('why is optional in the log line', !!al && B.reassignLine(al, 'Alfiya Khan', '  ') === `Reassigned from ${al.to || 'no one'} to Alfiya Khan (${al.queue})`);
+  ok('an application with no allocation cannot be reassigned', !B.canReassign(null, 'Freddy Forrest'));
   ok('allocationOf is the one rule behind both Key details and bulk reassign', /allocationOf\(/.test(src('gsp/applications/BulkReassign.tsx')) && typeof W.allocationOf === 'function');
 } catch (e) {
   fail++;

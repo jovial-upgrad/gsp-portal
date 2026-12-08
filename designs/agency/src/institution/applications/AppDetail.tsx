@@ -62,7 +62,8 @@ import { NameDialog, nameFromFile } from './NameDialog';
 import { useOwnerWords } from './owners';
 import { GSP_USER } from '../user';
 import { useAppList } from '../../components/AppCounts';
-import { allocationOf } from '../../admin/data/mywork';
+import { allocationOf, applicationQueues } from '../../admin/data/mywork';
+import { reassignLine } from '../../gsp/applications/BulkReassign';
 
 export type AppTab = 'commission' | 'chat' | 'mail' | 'documents' | 'submission' | 'activity';
 const TABS: [AppTab, string, IconName][] = [
@@ -144,6 +145,8 @@ export function AppDetail({
 }) {
   const ownerWords = useOwnerWords();
   const viewOnly = useViewOnly();
+  // R524/R525: anyone who sees the application reassigns it and changes its BDM; only the View Only role can't
+  const assignOff = useHides('app.assign');
   // GSP · Global Ops (6 Nov): no commission on the application
   const noBaseCommission = useHides('app.base-commission');
   // GSP · Finance (Deepesh, 10 Nov): the status shows once, and Key details keeps what commission needs
@@ -725,8 +728,8 @@ export function AppDetail({
               people: (
                 <>
                   {/* Jovial, 18 Nov: the application BDM, kept when it's made; any Admissions user can change it (logged) */}
-                  <AppAllocatedRow a={a} me={GSP_USER.name} readOnly={viewOnly} update={update} log={log} say={say} />
-                  <AppBdmRow a={a} who={{ counsellor: counsellor?.name, country: s.country }} canEdit={!viewOnly} update={update} log={log} say={say} />
+                  <AppAllocatedRow a={a} me={GSP_USER.name} readOnly={assignOff} update={update} log={log} say={say} />
+                  <AppBdmRow a={a} who={{ counsellor: counsellor?.name, country: s.country }} canEdit={!assignOff} update={update} log={log} say={say} />
                 </>
               ),
               baseCommission: noBaseCommission ? undefined : earn.text,
@@ -1240,21 +1243,25 @@ function WithdrawDialog({ open, a, s, agency, onCancel, onConfirm }: { open: boo
 
 /**
  * Key details' Allocated to (Jovial, 19 Nov: a major miss): the person at GSP the application's tasks go to, and their
- * queue. The queue's leader and members can hand it to someone else in the queue, with why; every open task of the
- * application moves, and so do the ones the rules make for it later (Application.officer). Everyone else only sees it.
+ * queue. 8 Dec (Jovial, R524): anyone can reassign it to anyone in any Admissions queue (grouped by queue, its own
+ * first); someone in another queue takes it into that queue. Why is optional. Every open task of the application
+ * moves, and so do the ones the rules make for it later (Application.officer).
  */
 export function AppAllocatedRow({ a, me, update, log, say, readOnly = false }: { a: Application; me: string; update: (fn: (x: Application) => Application) => void; log: (text: string) => void; say: (m: string) => void; readOnly?: boolean }) {
   const all = useAppList();
   const apps = useMemo(() => (all.some((x) => x.id === a.id) ? all.map((x) => (x.id === a.id ? a : x)) : [...all, a]), [all, a]);
   const al = useMemo(() => allocationOf(a, apps), [a, apps]);
   const [open, setOpen] = useState(false);
-  const [to, setTo] = useState('');
+  const [pick, setPick] = useState('');
   const [why, setWhy] = useState('');
   const [tried, setTried] = useState(false);
   if (!al) return null;
-  const canEdit = !readOnly && al.team.includes(me);
-  const err = { to: !to ? 'Choose who it goes to.' : to === al.to ? 'It’s already with them.' : null, why: why.trim() ? null : 'Say why.' };
-  const label = (p: string) => p + (p === al.leader ? ' (leader)' : '') + (p === me ? ' (you)' : '');
+  const canEdit = !readOnly;
+  const groups = [...applicationQueues()].sort((x, y) => Number(x.name !== al.queue) - Number(y.name !== al.queue));
+  const [qid, to] = pick ? (pick.split('|') as [string, string]) : ['', ''];
+  const target = groups.find((g) => g.id === qid);
+  const err = { to: !pick ? 'Choose who it goes to.' : to === al.to && target?.name === al.queue ? 'It’s already with them.' : null };
+  const label = (p: string, q: string) => p + (q === al.queue && p === al.leader ? ' (leader)' : '') + (p === me ? ' (you)' : '');
   return (
     <>
       <Row
@@ -1264,7 +1271,7 @@ export function AppAllocatedRow({ a, me, update, log, say, readOnly = false }: {
             {al.to || 'Not assigned yet'}
             <span className="cdl__soft"> · {al.queue}</span>
             {canEdit && (
-              <button type="button" className="icon-btn" aria-label="Reassign the application" onClick={() => (setTo(''), setWhy(''), setTried(false), setOpen(true))}>
+              <button type="button" className="icon-btn" aria-label="Reassign the application" onClick={() => (setPick(''), setWhy(''), setTried(false), setOpen(true))}>
                 <Icon name="edit" size={14} />
               </button>
             )}
@@ -1288,10 +1295,11 @@ export function AppAllocatedRow({ a, me, update, log, say, readOnly = false }: {
                 <Button
                   onClick={() => {
                     setTried(true);
-                    if (err.to || err.why) return;
-                    update((x) => ({ ...x, officer: to }));
-                    log(`Reassigned from ${al.to || 'no one'} to ${to} (${al.queue}): ${why.trim()}`);
-                    say(`${a.id} is now with ${to}.`);
+                    if (err.to || !target) return;
+                    const moves = target.name !== al.queue;
+                    update((x) => ({ ...x, officer: to, ...(moves ? { queue: target.id } : {}) }));
+                    log(reassignLine(al, to, why, target.name));
+                    say(`${a.id} is now with ${to}${moves ? ` in ${target.name}` : ''}.`);
                     setOpen(false);
                   }}
                 >
@@ -1302,17 +1310,21 @@ export function AppAllocatedRow({ a, me, update, log, say, readOnly = false }: {
           }
         >
           <div className="iform__grid">
-            <Field id="aal-to" label={`Reassign to (${al.queue})`} required error={tried ? err.to : null}>
-              <SelectInput id="aal-to" value={to} placeholder="Choose a person in the queue" invalid={tried && !!err.to} onChange={(e) => setTo(e.target.value)}>
-                {al.team.map((p) => (
-                  <option key={p} value={p} disabled={p === al.to}>
-                    {label(p)}
-                  </option>
+            <Field id="aal-to" label="Reassign to" required error={tried ? err.to : null} hint="Anyone who works applications. Someone in another queue takes the application into their queue.">
+              <SelectInput id="aal-to" value={pick} placeholder="Choose a person" invalid={tried && !!err.to} onChange={(e) => setPick(e.target.value)}>
+                {groups.map((g) => (
+                  <optgroup key={g.id} label={g.name === al.queue ? `${g.name} (its queue)` : g.name}>
+                    {g.people.map((p) => (
+                      <option key={`${g.id}|${p}`} value={`${g.id}|${p}`} disabled={p === al.to && g.name === al.queue}>
+                        {label(p, g.name)}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </SelectInput>
             </Field>
-            <Field id="aal-why" label="Why" required className="iform__wide" error={tried ? err.why : null}>
-              <TextInput id="aal-why" value={why} invalid={tried && !!err.why} onChange={(e) => setWhy(e.target.value)} />
+            <Field id="aal-why" label="Why (optional)" className="iform__wide">
+              <TextInput id="aal-why" value={why} onChange={(e) => setWhy(e.target.value)} />
             </Field>
           </div>
         </Sheet>
@@ -1321,7 +1333,8 @@ export function AppAllocatedRow({ a, me, update, log, say, readOnly = false }: {
   );
 }
 
-/** Key details' Application BDM (R152): set when the application is made; an Admissions user can change it, with why. */
+/** Key details' Application BDM (R152): set when the application is made. 8 Dec (Jovial, R525): any GSP user who sees the
+ * application can change it (not the View Only role), with no reason needed; the change is logged. */
 export function AppBdmRow({ a, who, canEdit, update, log, say }: { a: Application; who?: { counsellor?: string; country?: string }; canEdit: boolean; update: (fn: (x: Application) => Application) => void; log: (text: string) => void; say: (m: string) => void }) {
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState('');
@@ -1329,7 +1342,7 @@ export function AppBdmRow({ a, who, canEdit, update, log, say }: { a: Applicatio
   const [tried, setTried] = useState(false);
   const now = appBdmOf(a, who);
   const bdms = [...new Set(sampleUsers().filter((u) => u.role === 'Recruitment').map((u) => u.name))].sort();
-  const err = { to: !to ? 'Choose the BDM.' : to === now ? 'It already counts for this BDM.' : null, why: why.trim() ? null : 'Say why.' };
+  const err = { to: !to ? 'Choose the BDM.' : to === now ? 'It already counts for this BDM.' : null, why: null as string | null };
   return (
     <>
       <Row
@@ -1364,7 +1377,7 @@ export function AppBdmRow({ a, who, canEdit, update, log, say }: { a: Applicatio
                     setTried(true);
                     if (err.to || err.why) return;
                     update((x) => ({ ...x, bdm: to }));
-                    log(`Application BDM changed from ${now || 'none'} to ${to}: ${why.trim()}`);
+                    log(`Application BDM changed from ${now || 'none'} to ${to}${why.trim() ? `: ${why.trim()}` : ''}`);
                     say(`${a.id} now counts for ${to}.`);
                     setOpen(false);
                   }}
@@ -1385,8 +1398,8 @@ export function AppBdmRow({ a, who, canEdit, update, log, say }: { a: Applicatio
                 ))}
               </SelectInput>
             </Field>
-            <Field id="abdm-why" label="Why" required className="iform__wide" error={tried ? err.why : null}>
-              <TextInput id="abdm-why" value={why} invalid={tried && !!err.why} onChange={(e) => setWhy(e.target.value)} />
+            <Field id="abdm-why" label="Why (optional)" className="iform__wide">
+              <TextInput id="abdm-why" value={why} onChange={(e) => setWhy(e.target.value)} />
             </Field>
           </div>
         </Sheet>

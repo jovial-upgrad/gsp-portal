@@ -296,7 +296,6 @@ export function AppList({
           <div className="gticks" role="group" aria-label="Reassign applications">
             <span className="gticks__n" role="status">
               <span className="num">{ticked.length}</span> selected
-              <span className="gticks__soft"> · only applications in your queues can be ticked</span>
             </span>
             <button type="button" className="btn btn--link" disabled={!tickable.length} onClick={() => setTicked(ticked.length === tickable.length ? [] : tickable.map((a) => a.id))}>
               {ticked.length && ticked.length === tickable.length ? 'Untick all' : 'Tick all'}
@@ -364,7 +363,7 @@ export function AppList({
                       <td role="cell" className="arow__id">
                         <span className="arow__idline">
                           {ticking && (
-                            <span onClick={(e) => e.stopPropagation()} title={mayTick(a) ? undefined : `Not in your queues (${allocs.get(a.id)?.queue ?? 'no queue'})`}>
+                            <span onClick={(e) => e.stopPropagation()} title={mayTick(a) ? undefined : 'Not allocated to a queue yet'}>
                               <Checkbox id={`gtick-${a.id}`} checked={ticked.includes(a.id)} disabled={!mayTick(a)} onChange={(v) => tick(a.id, v)}>
                                 <span className="vh">Tick {a.id}</span>
                               </Checkbox>

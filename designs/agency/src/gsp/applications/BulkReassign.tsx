@@ -6,15 +6,16 @@ import { courseOf, type Application } from '../../data/applications';
 import { fullName, type Student } from '../../data/students';
 import { allocationOf, applicationQueues, tasksFor, type Allocation } from '../../admin/data/mywork';
 
-/** Who can tick an application for bulk reassign: anyone in its queue (R201), like Key details' Allocated to. */
+/** Every application's Allocated to (its person and queue), for the list's ticks and the reassign dialog. */
 export function allocationsOf(apps: Application[]) {
   const tasks = tasksFor(apps);
   return new Map(apps.map((a) => [a.id, allocationOf(a, apps, tasks)] as [string, Allocation | null]));
 }
-export const canReassign = (al: Allocation | null | undefined, me: string) => !!al && al.team.includes(me);
+/** Jovial, 8 Dec (R524): anyone can reassign any application that has an allocation; `me` is kept for the callers. */
+export const canReassign = (al: Allocation | null | undefined, _me?: string) => !!al;
 
 /** The reassign line an application's Logs gets (the same words as Key details' Allocated to); a move to another queue names both. */
-export const reassignLine = (al: Allocation, to: string, why: string, queue = al.queue) => `Reassigned from ${al.to || 'no one'} to ${to} (${queue === al.queue ? al.queue : `${al.queue} → ${queue}`}): ${why}`;
+export const reassignLine = (al: Allocation, to: string, why: string, queue = al.queue) => `Reassigned from ${al.to || 'no one'} to ${to} (${queue === al.queue ? al.queue : `${al.queue} → ${queue}`})${why.trim() ? `: ${why.trim()}` : ''}`;
 /** A choice in the picker: the queue and the person, as one value. */
 const pickOf = (queue: string, person: string) => `${queue}|${person}`;
 
@@ -22,7 +23,8 @@ const pickOf = (queue: string, person: string) => `${queue}|${person}`;
  * Reassign several applications at once (Jovial, 3 Dec, from Nesil's 23 Nov work), GSP · Admissions' list. 4 Dec
  * (Jovial, R472): anyone who works applications can be picked, grouped by their Admissions queue (the ticked
  * applications' own queue first), so an application routing put in the wrong place can be moved; one moved to
- * someone in another queue moves to that queue, and its tasks follow. With why;
+ * someone in another queue moves to that queue, and its tasks follow. 8 Dec (Jovial, R524): anyone can tick any
+ * application, and why is optional;
  * then a confirm step listing each application, who has it now and who takes over. Each one's Allocated to changes,
  * its Logs gets the line, and its open tasks (and the ones the rules make later) go to the new person.
  */
@@ -54,7 +56,7 @@ export function BulkReassign({
   const [qid, to] = pick ? (pick.split('|') as [string, string]) : ['', ''];
   const target = groups.find((g) => g.id === qid);
   const moving = picked.filter((a) => allocs.get(a.id)?.to !== to || allocs.get(a.id)?.queue !== target?.name);
-  const err = { to: !pick ? 'Choose who they go to.' : !moving.length ? 'They’re already with them.' : null, why: why.trim() ? null : 'Say why.' };
+  const err = { to: !pick ? 'Choose who they go to.' : !moving.length ? 'They’re already with them.' : null, why: null as string | null };
   const label = (p: string) => p + (leaders.has(p) ? ' (leader)' : '') + (p === me ? ' (you)' : '');
   const n = picked.length;
   const stu = (a: Application) => students.find((s) => s.id === a.studentId);
@@ -68,7 +70,7 @@ export function BulkReassign({
       sub={
         step === 'pick'
           ? `${queues.length === 1 ? `All in ${queues[0]}` : `In ${queues.join(', ')}`}. Their open tasks move to the person you choose, and so do the tasks that come later.`
-          : `Each application’s Allocated to changes and its Logs say why. ${n - moving.length ? `${n - moving.length} already with ${to} ${n - moving.length === 1 ? 'stays' : 'stay'} as ${n - moving.length === 1 ? 'it is' : 'they are'}.` : ''}`
+          : `Each application’s Allocated to changes and its Logs say so. ${n - moving.length ? `${n - moving.length} already with ${to} ${n - moving.length === 1 ? 'stays' : 'stay'} as ${n - moving.length === 1 ? 'it is' : 'they are'}.` : ''}`
       }
       footer={
         <div className="asf">
@@ -117,7 +119,7 @@ export function BulkReassign({
                 ))}
               </SelectInput>
             </Field>
-            <Field id="greas-why" label="Why" required className="iform__wide" error={tried ? err.why : null}>
+            <Field id="greas-why" label="Why (optional)" className="iform__wide" error={tried ? err.why : null}>
               <TextInput id="greas-why" value={why} invalid={tried && !!err.why} onChange={(e) => setWhy(e.target.value)} />
             </Field>
             <p className="greas__ids iform__wide num">{picked.map((a) => a.id).join(', ')}</p>

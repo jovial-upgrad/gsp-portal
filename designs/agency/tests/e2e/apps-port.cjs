@@ -54,7 +54,7 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       const sh = p.getByRole('dialog');
       await sh.getByRole('button', { name: 'Continue' }).click(); await wait(300);
       const errsShown = await sh.locator('.field__msg--error').allInnerTexts();
-      ok(errsShown.includes('Choose who they go to.') && errsShown.includes('Say why.'), `${W} who and why are required`);
+      ok(errsShown.includes('Choose who they go to.') && !errsShown.includes('Say why.'), `${W} who is required, why is optional (R524)`);
       const opts = await p.locator('#greas-to option').allInnerTexts();
       // R472 (4 Dec): anyone who works applications, grouped by queue, the ticked applications' queue first
       const groups = await p.$$eval('#greas-to optgroup', (g) => g.map((x) => x.label));

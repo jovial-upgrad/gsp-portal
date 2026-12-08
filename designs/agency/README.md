@@ -629,6 +629,8 @@ The team's changes stay in its own portal for now, like every role's data: RP Ad
 - A line at the top of the view-only pages: "View only: Global Ops can look at this page, not change it."
 - Code: `src/globalops`; access from `VIEW`, `HIDE` and `SHOW` in `src/globalops/portal/model.ts` (`src/proto/viewOnly.tsx`).
 
+- **Reassigning and the BDM, 8 Dec (Jovial, R524, R525):** anyone who sees an application (not GSP · View Only) reassigns it to anyone in any Admissions queue (Key details or the list's bulk reassign; another queue takes it into that queue) and changes its BDM; why is optional for both; tasks and Logs follow (`AppAllocatedRow`, `AppBdmRow`, `gsp/applications/BulkReassign.tsx`, feature `app.assign`).
+
 ## Design decisions: GSP · Finance
 
 - **A new role** (Nesil, 6 Nov): **GSP · Finance** in the Role switch, **GSP Finance** beside the logo, signed in as **Rhythm Jain, GSP · Finance** (a Commissions Executive in GSP · Admin's users). It replicates GSP · Institution, **without Announcements**, with RP Ops' **Recruitment partners** and **Master Partners** (they hold the agreements, branches, team and commission terms).

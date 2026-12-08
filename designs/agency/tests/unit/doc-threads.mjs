@@ -39,7 +39,7 @@ try {
   // who writes threads
   const th = src('src/components/Threads.tsx');
   ok('Threads: writing follows threads.write, not the record’s edit access', !/EditOnly/.test(th) && /useHides\('threads\.write'\)/.test(th));
-  ok('…only GSP · View Only hides it', /hide=\{viewOnly \? \['threads\.write'\]/.test(src('src/institution/portal/Portal.tsx')) && !portals.filter((r) => r !== 'institution').some((r) => src(`src/${r}/portal/Portal.tsx`).includes("'threads.write'")));
+  ok('…only GSP · View Only hides it', /hide=\{viewOnly \? \['threads\.write'/.test(src('src/institution/portal/Portal.tsx')) && !portals.filter((r) => r !== 'institution').some((r) => src(`src/${r}/portal/Portal.tsx`).includes("'threads.write'")));
   // GSP · Admin edits record documents
   ok('GSP · Admin adds, replaces and deletes record documents', /show=\{\[[^\]]*'uni\.documents\.edit', 'partner\.documents\.edit'\]/.test(src('src/admin/portal/Portal.tsx')));
   // the RP's onboarding documents: open until the agreement is signed
