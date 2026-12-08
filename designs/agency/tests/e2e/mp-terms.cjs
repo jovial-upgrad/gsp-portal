@@ -45,9 +45,9 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
       ok(await p.locator('main tbody tr').count() > 0, 'Notices tab opens');
       // Commission lines: MP lines and the filter
       await click(p, 'Commission lines'); await wait(1200);
-      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(600);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(600);
       await p.locator('.clines__switch button', { hasText: /^RPs/ }).click(); await wait(800);
-      ok(await p.locator('#clines-mp').count() === 1, 'a Master partner filter on the RP side');
+      await p.locator('#clines-more[aria-expanded=false]').click({ timeout: 1500 }).catch(() => {}); await wait(200); ok(await p.locator('#clines-mp').count() === 1, 'a Master partner filter on the RP side');
       await p.locator('#clines-mp').click(); await wait(300);
       await p.locator('.imp__panel .imp__opt:not(.imp__opt--all)').first().click(); await p.locator('.imp__panel .imp__acts button', { hasText: 'Done' }).click().catch(() => {}); await wait(700);
       const txt = await p.locator('main tbody').innerText();

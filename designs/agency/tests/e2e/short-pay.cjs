@@ -17,7 +17,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   p.setDefaultTimeout(90000);
   await p.goto(URL + '#home', { timeout: 240000 }); await p.locator('.shell__side').waitFor({ timeout: 240000 }); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1000);
-  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(800);
+  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(800);
   const idOf = async (r) => (await r.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
   const menu = async (r) => { await r.locator('button[aria-label^="More for"]').evaluate((e) => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(400); };
   const pay = async (row, id, share, bankNo) => {

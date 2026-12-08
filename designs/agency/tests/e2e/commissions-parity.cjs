@@ -62,7 +62,7 @@ const openApp = async (p, nav, id) => {
     ok((await p.locator('main tbody tr').count()) > 0, 'The Ready to invoice stage opens its lines');
     // Jovial, 13 Nov: no lump sums (a one-off payment is a Record payment on its lines, or goes in Xero)
     ok((await p.getByRole('button', { name: 'Record lump sum' }).count()) === 0, 'No Record lump sum');
-    await p.locator('#clines-type').click().catch(() => {});
+    await p.locator('#clines-more[aria-expanded=false]').click({ timeout: 1500 }).catch(() => {}); await wait(200); await p.locator('#clines-type').click().catch(() => {});
     await wait(300);
     ok((await p.getByText('Promotion', { exact: true }).count()) > 0, 'Type filter offers Promotion');
     await p.keyboard.press('Escape');

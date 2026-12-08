@@ -13,7 +13,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.goto(URL + '#home'); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1000);
   // All lines, the Universities side, Paid
-  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(400);
+  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(400);
   await p.locator('main [role=group][aria-label=Status] button', { hasText: /^Paid/ }).first().click(); await wait(600);
   const row = p.locator('main tbody tr').filter({ hasText: 'Course commission' }).first();
   ok(await row.count() > 0, 'a paid University → GSP line to claw back');

@@ -31,7 +31,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     let shown = 0;
     for (const id of width < 700 ? ['IP2', 'RP4', 'C1'] : cases) {
       await pick(id);
-      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
+      await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(400);
       const t = await p.locator('main').innerText();
       const bar = await p.locator('.scen').innerText().catch(() => '');
       if (bar.includes(`Scenario ${id}`) && /\(sample\)/.test(t)) shown++;
@@ -94,7 +94,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     // the clock: a month on, the date and at least one line's status move (IP3: students reach their census dates)
     await pick('IP3');
     await nav(width < 700 ? 'Lines' : 'Commission lines');
-    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click().catch(() => {}); await wait(400);
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(400);
     const d0 = await p.locator('.scen__date').innerText();
     const s0 = await p.locator('main').innerText();
     for (let i = 0; i < 6; i++) { await p.locator('.scen__clock button', { hasText: '+1 month' }).click(); await wait(250); }
