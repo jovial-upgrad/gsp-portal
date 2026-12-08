@@ -186,7 +186,7 @@ export function Targets({
             <h2 id="tg-use-t" className="ins-card__t">
               Targets in use on the dashboards
             </h2>
-            <p className="ins-card__sub">Each level from the published version you choose; left on Latest, it follows the latest active version</p>
+            <p className="ins-card__sub">Each level from the published version you choose; unchanged, it follows the latest active version</p>
           </div>
         </div>
         <div className="tg-use">
@@ -194,8 +194,9 @@ export function Targets({
             <label key={lv} className="tg-use__row">
               <span className="tg-use__k">{lv}</span>
               <SelectInput id={`tg-use-${lv.replace(/\W+/g, '-').toLowerCase()}`} value={byLevel[lv] ?? ''} disabled={readOnly || !setByLevel || !!scope} onChange={(e) => setByLevel?.({ ...byLevel, [lv]: e.target.value })}>
-                <option value="">{`Latest${latestActive(versions, today) ? ` (${latestActive(versions, today)!.name})` : ''}`}</option>
-                {published(versions).map((x) => (
+                {/* Jovial, 8 Dec: names only; the first is the latest active one, which it follows until another is picked */}
+                <option value="">{latestActive(versions, today)?.name ?? 'None'}</option>
+                {published(versions).filter((x) => x.id !== latestActive(versions, today)?.id).map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
                   </option>
