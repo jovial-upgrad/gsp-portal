@@ -11,22 +11,28 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await w(p, 1500);
   await p.locator('.shell__side nav button, .pnav__item', { hasText: /^\s*Commission lines\s*$/ }).first().click(); await w(p, 1200);
-  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await w(p, 800);
+  const allTab = p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }); if (await allTab.count()) { await allTab.first().click(); await w(p, 800); }
   await p.locator('main button', { hasText: /^\s*RPs\s*\d/ }).first().click(); await w(p, 800);
   const search = p.locator('main input[type=search]').first(); await search.fill('GSP-23305'); await w(p, 800);
+  // Jovial, 8 Dec: Add lines is in the line's record, under More
   await p.locator('main table tbody tr').first().locator('button[aria-label^="More"]').first().click(); await w(p, 400);
+  await p.getByRole('menuitem', { name: 'Open', exact: true }).click(); await w(p, 700);
+  await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await w(p, 300);
   await p.getByRole('menuitem', { name: /Add lines/ }).click(); await w(p, 700);
   ok((await p.locator('#cadd-side-0').inputValue()) === 'rp', 'Add lines from an RP line starts on GSP → RP');
   await p.selectOption('#cadd-type-0', 'Clawback'); await p.fill('#cadd-amt-0', '500'); await p.fill('#cadd-why', 'Overpaid on the first payment');
   await p.getByRole('dialog').getByRole('button', { name: /^Add$/ }).click(); await w(p, 500);
   await p.getByRole('alertdialog').getByRole('button').last().click(); await w(p, 900);
+  // the record comes back after the action: close it
+  if (await p.locator('.lw').count()) { await p.keyboard.press('Escape'); await w(p, 500); }
   await search.fill(''); await w(p, 200); await search.fill('GSP-23305'); await w(p, 800);
   const rec = (await p.locator('main table tbody tr').allInnerTexts()).find((r) => /Recovery/.test(r)) ?? '';
   ok(/−GBP 500/.test(rec) && /To recover/.test(rec) && /next invoice request with a GBP line/.test(rec), 'the hand-added clawback is a recovery that says where it’s going');
   const recRow = p.locator('main table tbody tr', { hasText: 'Recovery' }).first();
   await recRow.locator('button[aria-label^="More"]').first().click(); await w(p, 400);
-  ok((await p.getByRole('menuitem', { name: /Correct amount/ }).count()) === 1, 'a hand-entered line can be corrected');
-  await p.getByRole('menuitem', { name: /Correct amount/ }).click(); await w(p, 500);
+  // Jovial, 8 Dec: one Edit in the three dots, which opens Correct amount on a line entered by hand
+  ok((await p.getByRole('menuitem', { name: /^Edit$/ }).count()) === 1, 'a hand-entered line can be corrected');
+  await p.getByRole('menuitem', { name: /^Edit$/ }).click(); await w(p, 500);
   await p.fill('#ccor-amt', '-450'); await p.fill('#ccor-why', 'The university took back 450, not 500');
   await p.getByRole('dialog').getByRole('button', { name: /^Correct$/ }).click(); await w(p, 400);
   await p.getByRole('alertdialog').getByRole('button').last().click(); await w(p, 900);
@@ -36,9 +42,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await search.fill('GSP-23663'); await w(p, 800);
   const ready = p.locator('main table tbody tr', { hasText: 'Ready to invoice' }).first();
   await ready.locator('button[aria-label^="More"]').first().click(); await w(p, 300);
-  const hasPay = await p.getByRole('menuitem', { name: /^Record payment$/ }).count();
+  // 8 Dec: Mark paid replaces Record payment; a Ready to invoice line is only paid early, with its invoice number
+  const pays = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim()).filter((x) => /^Mark paid/.test(x));
   await p.keyboard.press('Escape');
-  ok(hasPay === 0, 'a Ready to invoice line isn’t paid before it’s invoiced');
+  ok(pays.every((x) => x === 'Mark paid (paid early)'), `a Ready to invoice line isn’t paid as if invoiced (${pays.join(', ') || 'none'})`);
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);

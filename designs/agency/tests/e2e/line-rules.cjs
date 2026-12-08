@@ -69,21 +69,17 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const after = await p.locator('main tbody tr').filter({ hasText: eid }).first().innerText();
     ok(/Invoiced|Overdue/.test(after), `${width}px E33: ${eid} is now invoiced (${after.replace(/\s+/g, ' ').slice(0, 80)})`);
 
-    // E38: Edit amount on that invoiced line (nothing exported yet)
+    // E38, R493 (Jovial, 8 Dec): invoiced this month, the three dots' Edit is Edit (this month): changed in place, no
+    // Override, Change amount or Change status beside it, and Credit note there
     await menuOf(p, p.locator('main tbody tr').filter({ hasText: eid }).first());
-    const edit = p.getByRole('menuitem', { name: 'Edit amount', exact: true });
-    ok(await edit.count() === 1, `${width}px E38: an invoiced line not exported offers Edit amount`);
-    // QA round 3 (S4): and only that way to change its amount
-    const others = await p.getByRole('menuitem').allInnerTexts();
-    ok(!others.some((x) => /^(Override|Change amount|Change status)$/.test(x.trim())) && others.some((x) => x.trim() === 'Credit note') && others.some((x) => x.trim() === 'Edit (this month)'), `${width}px S4, R491, R493: no Override, Change amount or Change status beside it; Credit note, and Edit (this month) as it was invoiced this month (${others.map((x) => x.trim()).join(', ')})`);
-    await edit.first().click(); await wait(600);
-    const etext = await p.getByRole('dialog').innerText();
-    ok(/not exported to Xero yet/.test(etext) && /Change amount or Credit note/.test(etext), `${width}px E38: the sheet says when it can be edited, and what after`);
+    const others = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
+    ok(others.includes('Edit (this month)') && others.includes('Credit note') && !others.some((x) => /^(Override|Change amount|Change status|Edit amount)$/.test(x)) && others.length <= 5, `${width}px S4, R491, R493: Edit (this month) and Credit note, five actions at most (${others.join(', ')})`);
+    await p.getByRole('menuitem', { name: 'Edit (this month)', exact: true }).click(); await wait(600);
+    ok(/this month/.test(await p.getByRole('dialog').innerText()), `${width}px R493: the sheet says it's changed in place this month`);
     ok(await sheetFits(p), `${width}px E38: the sheet fits the screen`);
     if (SHOT) await p.screenshot({ path: `${SHOT}-edit-${width}.png` });
-    await p.fill('#ccor-amt', '1000'); await p.fill('#ccor-why', 'The university’s statement says 1,000');
-    await p.getByRole('dialog').getByRole('button', { name: 'Edit amount' }).click(); await wait(500);
-    await p.getByRole('alertdialog').getByRole('button', { name: 'Edit amount' }).click(); await wait(900);
+    await p.fill('#cov-amount', '1000');
+    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(900);
     const rows = await p.locator('main tbody').innerText();
     ok(/1,000/.test(rows) && !/Adjustment to/.test(rows), `${width}px E38: the line is 1,000, with no Adjustment line`);
 
@@ -94,7 +90,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.keyboard.press('Escape'); await wait(600);
     const urow = p.locator('main tbody tr').filter({ hasText: uni }).first();
     if (await urow.count()) {
-      await menuOf(p, urow);
+      // Jovial, 8 Dec: in the line's record, under More
+      await menuOf(p, urow); await p.getByRole('menuitem', { name: 'Open', exact: true }).click(); await wait(700);
+      await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300);
       const ver = p.getByRole('menuitem', { name: 'Use another terms version…' });
       ok(await ver.count() === 1, `${width}px A11: a line of ${uni} offers Use another terms version`);
       if (await ver.count()) {
@@ -110,13 +108,16 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         if (SHOT) await p.screenshot({ path: `${SHOT}-version-${width}.png` });
         await p.getByRole('dialog').getByRole('button', { name: 'Use this version' }).click(); await wait(500);
         await p.getByRole('alertdialog').getByRole('button', { name: 'Use this version' }).click(); await wait(900);
-        ok(!(await p.getByRole('dialog').count()), `${width}px A11: saved and closed`);
+        await wait(400);
+        ok((await p.getByRole('dialog').count()) <= 1 && !/Terms version/.test(await p.locator('body').innerText().catch(() => '')) || (await p.locator('.lw').count()) === 1, `${width}px A11: saved; the record comes back`);
       } else await p.keyboard.press('Escape');
     } else ok(false, `${width}px A11: a line of ${uni} to try`);
 
     // QA round 3 (B4, S1): Record payment from the line's window takes what the university paid, GST included, and the
     // window stays open with the line Paid
-    const winAct = async (item) => { await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300); const m = p.getByRole('menuitem', { name: item, exact: true }); if (!(await m.count())) { await p.keyboard.press('Escape'); return false; } await m.first().click(); await wait(700); return true; };
+    // a footer button, or an item under More (Jovial, 8 Dec)
+    const winAct = async (item) => { const bt = p.locator('.lw-foot__acts > button').filter({ hasText: new RegExp(`^${item}$`) }); if (await bt.count()) { await bt.first().click(); await wait(700); return true; } await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300); const m = p.getByRole('menuitem', { name: item, exact: true }); if (!(await m.count())) { await p.keyboard.press('Escape'); return false; } await m.first().click(); await wait(700); return true; };
+    const winActs = async () => { const bs = (await p.locator('.lw-foot__acts > button').allInnerTexts()).map((x) => x.trim()); await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300); const ms = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim()); await p.keyboard.press('Escape'); await wait(200); return [...bs, ...ms]; };
     const closeAll = async () => { for (let i = 0; i < 3 && (await p.getByRole('dialog').count()); i++) { await p.locator('.sheet__close').last().click(); await wait(500); } };
     await closeAll();
     await p.fill('#clines-q', ''); await wait(300);
@@ -127,21 +128,14 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const gid = await idOf(gRow);
       const total = (await gRow.locator('td').nth(7).innerText()).trim();
       await gRow.getByRole('button', { name: `Open ${gid}` }).evaluate((e) => e.scrollIntoView({ block: 'center' })); await gRow.getByRole('button', { name: `Open ${gid}` }).click(); await wait(800);
-      ok(await winAct('Record payment'), `${width}px B4: ${gid}’s window offers Record payment`);
-      const owed = await p.inputValue(`#cpay-${gid}`);
+      // Jovial, 8 Dec: Mark paid, in full, no bank account or date (Xero has them) and no confirm window
+      ok(await winAct('Mark paid'), `${width}px B4: ${gid}’s record offers Mark paid`);
       const ptext = await p.getByRole('dialog').last().innerText();
-      ok(owed && total.replace(/[^\d.]/g, '') === Number(owed.replace(/,/g, '')).toFixed(2) && /including GST/.test(ptext), `${width}px B4: what’s owed is the total including GST (${owed}, table ${total})`);
-      const opts = await p.locator('#cpay-bank option').allInnerTexts();
-      const bankOpt = opts.find((o) => /AUD\)/.test(o)) || opts.find((o) => /\(\d{6}, /.test(o));
-      if (bankOpt) await p.selectOption('#cpay-bank', { label: bankOpt });
-      if (!(await p.inputValue('#cpay-got'))) await p.fill('#cpay-got', owed);
+      ok(ptext.replace(/,/g, '').includes(total.replace(/[^\d.]/g, '')) && /including GST/.test(ptext) && !(await p.locator('#cpay-bank').count()), `${width}px B4: what’s paid is the total including GST (table ${total}), no bank account`);
       if (SHOT) await p.screenshot({ path: `${SHOT}-payment-gst-${width}.png` });
-      await p.getByRole('dialog').last().getByRole('button', { name: 'Record payment' }).last().click(); await wait(500);
-      // one pop-up at a time (R343): the confirmation hides the payment pop-up under it, so read that one's text directly
-      ok(!/More than the/.test(await p.locator('.sheet').last().textContent()) && (await p.getByRole('alertdialog').count()) === 1, `${width}px B4: the total including GST is accepted`);
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click(); await wait(1200);
-      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B4, S1: the window stays open and shows ${gid} Paid`);
-      ok(/recorded into/.test(await p.locator('body').innerText()), `${width}px S1: a toast confirms it`);
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Mark paid' }).last().click(); await wait(1300);
+      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B4, S1: the record comes back and shows ${gid} Paid`);
+      const tst = await p.locator('body').innerText(); ok(/ is Paid: /.test(tst), `${width}px S1: a toast confirms it (${(tst.match(/T\d+ is Paid[^\n]*/) || ['none'])[0]})`);
       await closeAll();
     } else ok(false, `${width}px B4: an invoiced AUD line with GST to pay`);
 
@@ -162,16 +156,14 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       await p.getByRole('dialog').last().getByRole('button', { name: 'Cancel' }).click(); await wait(600);
       ok((await p.locator('.lw').count()) === 1, `${width}px S1: Cancel returns to ${cid}’s window`);
       await winAct('Credit note');
-      await p.fill('#ccn-why', 'The student withdrew before the census date');
-      await p.fill('#ccn-no', `T${width}`);
-      await p.getByRole('dialog').last().getByRole('button', { name: 'Raise credit note' }).click(); await wait(500);
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1500);
+      // 8 Dec: the whole line by default, Why optional, no confirm window
+      await p.fill('#ccn2-why', 'The student withdrew before the census date');
+      await p.fill('#ccn2-no', `T${width}`);
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Raise credit note' }).click(); await wait(1500);
       ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B5 (R491), S1: credited in full, the window stays open and reads Paid (settled by the credit note)`);
       ok(new RegExp(`Settled by credit note CN-T${width}`).test(await p.locator('.lw-hero').innerText()), `${width}px B5, R491: it says which credit note, numbered with the CN prefix`);
-      await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300);
-      const acts = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
-      await p.keyboard.press('Escape'); await wait(200);
-      ok(!acts.includes('Record payment') && !acts.includes('Credit note'), `${width}px B5: nothing left to pay or credit (${acts.join(', ')})`);
+      const acts = await winActs();
+      ok(!acts.some((x) => /^Mark paid/.test(x)) && !acts.includes('Credit note'), `${width}px B5: nothing left to pay or credit (${acts.join(', ')})`);
       if (SHOT) await p.screenshot({ path: `${SHOT}-credited-${width}.png` });
       const capp = (await p.locator('.lw-hero .lw-applink, .lw-hero .num').first().innerText()).trim();
       await closeAll();

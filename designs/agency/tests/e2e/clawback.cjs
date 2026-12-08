@@ -13,16 +13,20 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.goto(URL + '#home'); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1000);
   // All lines, the Universities side, Paid
-  await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(400);
+  const allTab = p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }); if (await allTab.count()) { await allTab.first().click(); await wait(400); }
   await p.locator('main [role=group][aria-label=Status] button', { hasText: /^Paid/ }).first().click(); await wait(600);
   const row = p.locator('main tbody tr').filter({ hasText: 'Course commission' }).first();
   ok(await row.count() > 0, 'a paid University → GSP line to claw back');
+  // Jovial, 8 Dec: Record clawback is in the line's record, under More
   await row.locator('button[aria-label^="More for"]').click(); await wait(300);
+  await p.getByRole('menuitem', { name: 'Open', exact: true }).click(); await wait(700);
+  await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300);
   await p.getByRole('menuitem', { name: 'Record clawback' }).click(); await wait(500);
   await p.fill('#ccb-amount', '500');
   await p.fill('#ccb-why', 'The student withdrew in semester 1');
   await p.getByRole('button', { name: 'Record clawback', exact: true }).last().click(); await wait(400);
   await p.getByRole('button', { name: 'Record clawback', exact: true }).last().click(); await wait(800);
+  if (await p.locator('.lw').count()) { await p.keyboard.press('Escape'); await wait(500); }
   // 2 Dec (F44): the RP's recovery is a Recover from task (T92) in My work, worked in its panel
   await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1000);
   let task = p.locator('main .iw-open', { hasText: /^Recover from/ });

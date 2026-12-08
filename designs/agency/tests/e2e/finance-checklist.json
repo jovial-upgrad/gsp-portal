@@ -40,19 +40,19 @@
   "pass": true
  },
  {
-  "ids": "CM-076",
-  "name": "a date in the future: “It can’t be in the future.”",
-  "pass": true
- },
- {
   "ids": "CM-071",
-  "name": "bank accounts from Settings (2: Westpac, HSBC; no Airwallex, Finance 1 Dec)",
+  "name": "Mark paid asks no bank account or date",
   "pass": true
  },
  {
   "ids": "CM-086",
-  "name": "Change amount in the line’s menu",
-  "pass": false
+  "name": "a credit note with no amount: “Enter the amount to credit.”",
+  "pass": true
+ },
+ {
+  "ids": "CM-083",
+  "name": "no new invoice number asked",
+  "pass": true
  },
  {
   "ids": "CM-143",

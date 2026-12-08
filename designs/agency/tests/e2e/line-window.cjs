@@ -57,10 +57,11 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       // QA round 3 (P2, S4): one button size in the footer; the application opens from the top, not from Actions
       const sizes = await p.locator('.lw-foot button').evaluateAll((bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().height)))]);
       ok(sizes.length === 1, `the footer’s buttons are one size (${sizes.join(', ')}px)`);
-      await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300);
-      const acts = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
+      // Jovial, 8 Dec: the footer has the line's few actions as buttons, the rest under More
+      await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300);
+      const acts = [...(await p.getByRole('menuitem').allInnerTexts()), ...(await p.locator('.lw-foot__acts > button').allInnerTexts())].map((x) => x.trim());
       await p.keyboard.press('Escape'); await wait(200);
-      ok(!acts.includes('Open application') && !acts.includes('History') && !acts.includes('Open'), `Actions leaves out what the window shows (${acts.join(', ')})`);
+      ok(!acts.includes('Open application') && !acts.includes('History') && !acts.includes('Open'), `the actions leave out what the window shows (${acts.join(', ')})`);
       ok((await p.locator('.lw-hero .lw-applink').count()) === 1, 'the application is a link at the top of the window');
       await p.keyboard.press('Escape'); await wait(500);
       { const h = await p.evaluate(() => location.hash); ok(/^#home(\/commission-lines)?$/.test(h), `closing the window puts back the page’s address (${h})`); }
@@ -106,7 +107,8 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Ready to invoice/ }).click(); await wait(500);
       const rid = (await p.locator('main tbody tr').first().locator('td').nth(1).locator('.iw-strong').innerText()).trim();
       await p.locator('main tbody tr').first().getByRole('button', { name: `Open ${rid}` }).click(); await wait(700);
-      const act = async (item) => { await p.locator('.lw-foot').getByRole('button', { name: /^Actions/ }).click(); await wait(300); await p.getByRole('menuitem', { name: item, exact: true }).first().click(); await wait(700); };
+      // a footer button, or an item under More (Jovial, 8 Dec)
+      const act = async (item) => { const bt = p.locator('.lw-foot__acts > button', { hasText: new RegExp(`^${item.replace(/[()]/g, '\\$&')}$`) }); if (await bt.count()) await bt.first().click(); else { await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300); await p.getByRole('menuitem', { name: item, exact: true }).first().click(); } await wait(700); };
       await act('Change status');
       const stOpts = await p.locator('#cst-status option').allInnerTexts();
       ok(!stOpts.some((x) => /^(Invoiced|Overdue|Part paid|Paid|Credited)$/.test(x.trim())), `S19: Change status offers no status a record must stand behind (${stOpts.join(', ')})`);
@@ -119,11 +121,11 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       await wait(600);
       ok((await p.locator('.lw').count()) === 1 && /Invoiced|Overdue/.test(await p.locator('.lw-hero__status').innerText()) && /S1-0001/.test(await p.locator('.lw-hero').innerText()), 'S1: after Raise invoice the window stays open, Invoiced on its number');
       ok(/recorded on 1 line/.test(await p.locator('body').innerText()), 'S1: a toast confirms the invoice');
-      await act('Edit amount');
-      await p.fill('#ccor-amt', '1234'); await p.fill('#ccor-why', 'Statement of 2 Dec');
-      await p.getByRole('dialog').last().getByRole('button', { name: 'Edit amount' }).click(); await wait(400);
-      await p.getByRole('alertdialog').getByRole('button', { name: 'Edit amount' }).click(); await wait(1000);
-      ok((await p.locator('.lw').count()) === 1 && /1,234/.test(await p.locator('.lw-hero__money').innerText()), 'S1: after Edit amount the window stays open with the new amount');
+      // R493 (Jovial, 8 Dec): invoiced this month, Edit (this month) changes it in place; the reason is optional, no confirm window
+      await act('Edit (this month)');
+      await p.fill('#cov-amount', '1234');
+      await p.getByRole('dialog').last().getByRole('button', { name: 'Save' }).click(); await wait(1200);
+      ok((await p.locator('.lw').count()) === 1 && /1,234/.test(await p.locator('.lw-hero__money').innerText()), 'S1: after Edit (this month) the record is back with the new amount');
       if (SHOT) await p.screenshot({ path: `${SHOT}-after-edit-${width}.png` });
       await p.keyboard.press('Escape'); await wait(500);
       // opening a line from its ID puts it in the address
