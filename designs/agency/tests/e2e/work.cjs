@@ -35,7 +35,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   ok('two tabs: Queues 41, Working Days 2 (no Kinds of Work or Reminders)', tabs.join('|') === 'Queues 41|Working Days 2', tabs.join('|'));
   ok('…one table: Queue, Sales region, Type, Leader, Members, New work goes to', (await p.locator('main table').count()) === 1 && (await p.locator('main thead th').allInnerTexts()).slice(0, 6).join('|') === 'Queue|Sales region|Type|Leader|Members|New work goes to');
   const india = (await qrow('India Admissions').innerText()).replace(/\s+/g, ' ');
-  ok('India Admissions: Ramish leads, three names and +5, To the leader (18 Nov)', india.includes('Ramish') && india.includes('+5') && india.includes('To the leader'), india);
+  ok('India Admissions: Ramish leads, two names and +6 on one line (UI review S7), To the leader (18 Nov)', india.includes('Ramish') && india.includes('+6') && india.includes('To the leader'), india);
   const admin = (await qrow('Admin').innerText()).replace(/\s+/g, ' ');
   ok('Admin: Jovial Lejo, just the leader', admin.includes('Jovial Lejo') && admin.includes('Just the leader'), admin);
   await p.fill('#wk-q', 'kamrun'); await wait(p, 400);
@@ -97,7 +97,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   ok('…deleting one says its regions move to the default', (await p.locator('.confirm').innerText()).includes('Pakistan moves to Monday to Friday'));
   await p.locator('.confirm').getByRole('button', { name: 'Delete Calendar' }).click(); await wait(p, 400);
   ok('…deleted, Pakistan back on Monday to Friday', (await p.locator('.wk-cal').count()) === 2 && (await p.locator('.wk-cal').nth(0).locator('.wk-cal__regs').innerText()).includes('Pakistan'));
-  ok('…Logs at the foot of the tab', /Logs \(\d+\)/.test(await main()));
+  ok('…Logs at the foot of the tab', /Logs\s*\d+/.test(await main()));
   ok('no native dropdowns', (await natives()) === 0);
 
   // Task Rules: the only rules that make tasks, in tabs a group
@@ -122,7 +122,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   ok('…saved: SLA 12 wh', (await p.locator('main table tbody tr', { hasText: 'T69' }).first().innerText()).includes('12 working hours'));
   await p.locator('#wt-on-T37').click(); await wait(p, 400);
   ok('…T37 switched off greys its row', ((await p.locator('main table tbody tr', { hasText: 'T37' }).first().getAttribute('class')) || '').includes('is-off'));
-  ok('…every change in Logs', /Logs \((?!0\))\d+\)/.test(await main()), (await main()).match(/Logs \(\d+\)/)?.[0]);
+  ok('…every change in Logs', /Logs\s*[1-9]\d*/.test(await main()), (await main()).match(/Logs\s*\d+/)?.[0]);
 
   // My Work: every task from a rule, at run time
   await p.locator('.pnav__item', { hasText: 'My work' }).click(); await p.waitForFunction(() => document.querySelector('main h1')?.textContent.trim() === 'My work'); await wait(p, 800);

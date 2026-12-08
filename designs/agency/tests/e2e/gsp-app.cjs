@@ -119,7 +119,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
 
     // Documents (28 Oct, 2nd round): one card in tabs with counts, as in RP Admin
     const dtabs = await p.locator('.adtab').evaluateAll((e) => e.map((x) => x.textContent.replace(/\s+/g, '')));
-    ok(dtabs.length === 5 && /^All\d+$/.test(dtabs[0]) && /^Toreview\d+$/.test(dtabs[1]) && /^WithRP\d+$/.test(dtabs[2]) && /^Approved\d+$/.test(dtabs[3]) && /^Conditions\d+$/.test(dtabs[4]), 'tabs: ' + dtabs.join('|'));
+    ok(dtabs.length === 5 && /^All\d+$/.test(dtabs[0]) && /^Toreview\d+$/.test(dtabs[1]) && /^WithRP\d+$/.test(dtabs[2]) && /^Verified\d+$/.test(dtabs[3]) && /^Conditions\d+$/.test(dtabs[4]), 'tabs: ' + dtabs.join('|'));
     ok((await p.locator('#gdtab-all').getAttribute('aria-selected')) === 'true' && (await p.locator('.gchip').count()) === 0, 'All on first; no filter chips');
     ok(await p.locator('.adocs__k', { hasText: 'By GSP' }).isVisible(), 'All: what GSP added');
     await p.locator('#gdtab-rp').click();
@@ -127,7 +127,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     ok((await p.locator('.nrow', { hasText: 'Passport copy, all pages' }).isVisible()) && (await p.locator('.adocs__k', { hasText: 'By GSP' }).count()) === 0, 'With RP: the request, and not GSP’s documents');
     await p.locator('#gdtab-approved').click();
     await p.waitForTimeout(300);
-    ok((await p.locator('.adoc .dpill').allInnerTexts()).every((x) => x === 'Approved') && (await p.locator('.nrow').count()) === 0, 'Approved: only what GSP approved');
+    ok((await p.locator('.adoc .dpill').allInnerTexts()).every((x) => x === 'Verified') && (await p.locator('.nrow').count()) === 0, 'Verified: only what GSP verified');
     await p.locator('#gdtab-conditions').click();
     await p.waitForTimeout(300);
     ok((await p.locator('.condcard.is-rp').count()) === 1 && (await p.locator('#gdtab-conditions .adtab__n').innerText()) === '1', 'Conditions: the offer’s form, with the RP, counted as one set');
@@ -434,7 +434,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     await p.getByRole('tab', { name: /Documents/ }).click();
     await p.waitForTimeout(400);
     ok((await p.locator('.gchip').count()) === 0, 'RP: no documents filter');
-    ok(JSON.stringify(await p.locator('.adtab').evaluateAll((l) => l.map((x) => x.firstChild.textContent.trim()))) === JSON.stringify(['All', 'Pending', 'In review', 'Approved', 'Conditions']), 'RP: its own Documents, in tabs by state, with Conditions');
+    ok(JSON.stringify(await p.locator('.adtab').evaluateAll((l) => l.map((x) => x.firstChild.textContent.trim()))) === JSON.stringify(['All', 'Pending', 'In review', 'Verified', 'Conditions']), 'RP: its own Documents, in tabs by state, with Conditions');
     ok(errs.length === 0, 'no errors (RP): ' + errs.join('|'));
     await ctx.close();
   }
