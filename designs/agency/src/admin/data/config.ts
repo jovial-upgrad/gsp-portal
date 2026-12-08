@@ -232,6 +232,8 @@ const P: [string, string][] = [
   ['Download log and audit logs', 'N N N N N N N N M V N N N N'],
 ];
 export const OBJECTS = P.map(([o]) => o);
+/** UI review S3 (8 Dec): objects whose pages come in phase 2 (payouts); kept in the store, not shown in Permission Roles. */
+export const LATER_OBJECTS = new Set(['Payout runs and statements']);
 export type Perms = Record<string, Record<string, Level>>;
 export const samplePerms = (): Perms =>
   Object.fromEntries(
