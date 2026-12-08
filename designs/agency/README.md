@@ -860,7 +860,7 @@ GSP · Admin › **Dashboards**. Built from **the portal's own records** (R431, 
 - **Targets** (reworked 3 Dec: see Targets v2 below): Admin uploads the business's targets as a CSV (Level, Name, Period, then Applications, Submitted, Offers, Deposits, CoE/CAS, Enrolments and a Revenue column per currency) into a dated version. Bad lines are left out with the reason. **Download template** (18 Nov) gives every Company, Sales region, BDM, Destination, University and IP, one row per quarter of this FY, to fill in; empty rows are skipped. The Company target shows on Overview's tiles.
 - **Application BDM** (18 Nov): in an application's Key details; every Admissions user can change it (the BDM and why, logged). It starts as the BDM of the RP branch the application comes from, or, for an onshore student, the Australia onshore region's BDM (Ali).
 - **Queues** (18 Nov): each has a Sales region and a Type (Admissions, Recruitment, Other), both required; a sales region's Admission and Recruitment queues are optional.
-- **RP Ops › Commission setup** (18 Nov): RP records and Agreements; RP Ops issues notices, Finance creates them and can issue them too.
+- **RP Ops › Commission setup** (18 Nov): RP records and Agreements; RP Ops issues notices, Finance creates them and can issue them too. (8 Dec, R527: now **RP Ops › Notices**, the Notices tab only.)
 - Regional managers come from queues that sit under another queue (Queues › Part of): India Recruitment holds the five India regional queues.
 
 ### Dashboards, rounds 2–5 (18 Nov)
@@ -978,3 +978,5 @@ Argued out from three seats. **Leadership:** I review applications, enrolments a
 - **Who's told.** `STANDING_RULES` (`src/data/rpStanding.ts`): suspended, reactivated and rejected go to the RP's users and its BDM by bell and email; dormant to the BDM by bell. The record's Logs say who was told.
 
 Tests: `tests/unit/rp-standing.mjs`.
+
+- **Jovial's answers in the roles sheet, 8 Dec (R526–R529):** GSP · Finance only looks at Students; RP Ops' **Commission setup** became **Notices** (the Notices tab only: it maps a notice to its RPs); **Master Partner** is in Admin › Permission Roles; the rest stays as built (three levels, one Finance role, any Finance user edits paid lines, Institution changes no status, Targets editable by GSP · Admin by default, View Only sees commission lines and RP invoices). GSP · Institution and RP Ops see the **Overview** dashboard (R530); a Master Partner has no Commissions email (R531).

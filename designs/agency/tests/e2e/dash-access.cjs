@@ -49,7 +49,7 @@ const SHOTS = process.env.SHOTS;
     ok((await row('GSP · Finance')) === 'View,—No Access,—No Access,View,—No Access,—No Access,—No Access', 'seeded: Finance sees Overview and Finance');
     ok((await row('GSP · Admissions')) === 'View,View,—No Access,—No Access,—No Access,—No Access,—No Access', 'seeded: Admissions sees Overview and Admissions');
     ok((await row('GSP · Recruitment')) === 'View,—No Access,View,—No Access,—No Access,View,—No Access', 'seeded: Recruitment sees Overview, Sales and Targets to look at');
-    ok((await row('GSP · Institution')) === '—No Access,—No Access,—No Access,—No Access,—No Access,—No Access,—No Access', 'seeded: Institution has none');
+    ok((await row('GSP · Institution')).startsWith('View') && (await row('GSP · Institution')).split(',').slice(1).every((x) => /No Access/.test(x)), 'seeded: Institution looks at the Overview only (8 Dec, roles sheet)');
     await shot(p, 'admin-matrix-1440');
     // Edit: Finance gets Targets with Edit and loses nothing; Recruitment loses Sales
     await p.locator('.cfg__panel:has(.dax__matrix)').getByRole('button', { name: 'Edit' }).click(); await wait(300);
@@ -133,9 +133,17 @@ const SHOTS = process.env.SHOTS;
   /* ---------- 4. Roles with none, and View Only ---------- */
   {
     const [p, ctx] = await open('institution-partner');
-    ok(!(await menu(p)).includes('Dashboards'), 'GSP · Institution: no Dashboards');
+    // 8 Dec (roles sheet, Q12): Institution and RP Ops look at the Overview only
+    const ov = async (who) => {
+      const m = await menu(p);
+      ok(m.includes('Dashboards'), `${who}: Dashboards in the menu`);
+      await p.locator('.shell__side .pnav__item', { hasText: 'Dashboards' }).click(); await wait(1200);
+      const sec = await sections(p);
+      ok((sec.length === 0 || sec.join('|') === 'Overview') && /Overview/.test(await p.locator('main').innerText()), `${who}: the Overview only (${sec.join(', ')})`);
+    };
+    await ov('GSP · Institution');
     await role(p, 'GSP · RP Ops');
-    ok(!(await menu(p)).includes('Dashboards'), 'GSP · RP Ops: no Dashboards');
+    await ov('GSP · RP Ops');
     await role(p, 'GSP · View Only');
     await p.locator('.shell__side .pnav__item', { hasText: 'Dashboards' }).click(); await wait(1200);
     ok((await sections(p)).length === 7, 'GSP · View Only sees every section');
@@ -160,9 +168,9 @@ const SHOTS = process.env.SHOTS;
     await dashTab(q);
     ok((await q.$$('.dax__card:has(.dax__list)')).length === 9, 'phone: the matrix as a card per role');
     await q.locator('.cfg__panel:has(.dax__list)').getByRole('button', { name: 'Edit' }).click(); await wait(200);
-    await q.click('[aria-label="GSP · Institution: Overview"] button:text-is("View")');
+    await q.click('[aria-label="GSP · Institution Ops: Overview"] button:text-is("View")');
     await q.getByRole('button', { name: 'Save Changes' }).first().click(); await wait(400);
-    ok(/View/.test(await q.locator('.dax__card:has(.cfg__strong:text-is("GSP · Institution"))').innerText()), 'phone: a role edited and saved');
+    ok(/View/.test(await q.locator('.dax__card:has(.cfg__strong:text-is("GSP · Institution Ops"))').innerText()), 'phone: a role edited and saved');
     const sw2 = await q.evaluate(() => document.documentElement.scrollWidth);
     ok(sw2 <= 392, `phone: no sideways scroll on Permission Roles › Dashboards (${sw2})`);
     await shot(q, 'admin-matrix-390');

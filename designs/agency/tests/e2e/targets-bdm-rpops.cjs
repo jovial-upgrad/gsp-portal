@@ -1,6 +1,6 @@
 // Jovial, 18 Nov: Admin › Targets downloads a filled template (every level, Company first, the FY's quarters) and
 // explains where targets show; Overview tiles show the Company target; every Admissions user can change an
-// application's BDM in Key details; RP Ops has Commission setup with RP records, Agreements and Notices (R421); no page errors.
+// application's BDM in Key details; RP Ops has Notices only (R527); no page errors.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
@@ -84,13 +84,12 @@ const open = async (b, role) => {
     ok(errs.length === 0, 'Admissions: no page errors ' + errs.join(' | '));
   }
 
-  // RP Ops: Commission setup
+  // RP Ops: Notices (R527, 8 Dec: the notice setup only; RP records and Agreements are Finance's)
   {
     const { p, errs } = await open(b, 'rp-ops');
-    await p.locator('.shell__side nav button', { hasText: /^Commission setup$/ }).first().click(); await wait(1000);
+    await p.waitForSelector('.pnav__item', { timeout: 120000 }); await p.locator('.pnav__item', { hasText: /^\s*Notices\s*$/ }).first().click({ timeout: 120000 }); await wait(1000);
     const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
-    // R421 (4 Dec): and Notices, where RP Ops sets notices up (its own Notices page is gone)
-    ok(tabs.length === 3 && /RP/.test(tabs[0]) && /Agreement/.test(tabs[1]) && /Notices/.test(tabs[2]), 'RP Ops Commission setup: RP records, Agreements and Notices: ' + tabs.join(', '));
+    ok(tabs.length === 1 && /Notices/.test(tabs[0]), 'RP Ops Notices: the Notices tab only: ' + tabs.join(', '));
     ok(errs.length === 0, 'RP Ops: no page errors ' + errs.join(' | '));
   }
 

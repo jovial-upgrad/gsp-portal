@@ -40,8 +40,11 @@ export const TABS: Section[] = ['home', 'inbox', 'work', 'lines'];
 /** Dashboards (3 Dec), when the dashboard access gives Finance a section: after Setup, with Commissions' pages. */
 export const DASH_AFTER: Section = 'setup';
 
-/** The pages Finance can use; every other page is to look at (with its commission still changeable). */
-export const EDIT: Section[] = ['home', 'inbox', 'work', 'students', 'courses', 'lines', 'setup', 'profile', 'dashboards'];
+/**
+ * The pages Finance can use; every other page is to look at (with its commission still changeable). Jovial, 8 Dec
+ * (roles sheet): Students is to look at only; Finance never changes a student.
+ */
+export const EDIT: Section[] = ['home', 'inbox', 'work', 'courses', 'lines', 'setup', 'profile', 'dashboards'];
 
 /**
  * What Finance leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). Finance, 2 Dec: every

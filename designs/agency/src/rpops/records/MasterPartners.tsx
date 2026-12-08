@@ -337,7 +337,6 @@ function MpPage({
                     </span>,
                   ],
                   ['Contact phone', <span key="p" className="num">{m.contact.phone}</span>],
-                  ...(noCommission ? [] : ([['Commissions email', m.cemail]] as [string, string | undefined][])),
                   ['BDM', m.recruitment],
                   ['Sales region', list(regionsOf(m))],
                 ]}
@@ -534,7 +533,6 @@ function MpPage({
                         ['From', <span key="f" className="num">{(() => { const v = versionNow(mpVersions(terms.rec), todayIso()); return v?.from ? dateText(v.from) : '—'; })()}</span>],
                       ] as [string, React.ReactNode][])
                     : []),
-                  ['Statements go to', m.cemail],
                   ['RPs under it', <span key="n" className="num">{mine.length}</span>],
                 ]}
               />
@@ -572,7 +570,7 @@ function MpPage({
         edit={m}
         onClose={close}
         onSave={(v) => {
-          const changed = (['name', 'countries', 'states', 'cities', 'contact', 'cemail', 'recruitment'] as const).some((k) => JSON.stringify(v[k]) !== JSON.stringify(m[k]));
+          const changed = (['name', 'countries', 'states', 'cities', 'contact', 'recruitment'] as const).some((k) => JSON.stringify(v[k]) !== JSON.stringify(m[k]));
           if (changed) {
             change('details', 'Edited the details', (x) => ({ ...x, ...v }));
             say('Details saved.');
@@ -660,7 +658,7 @@ function MpPage({
   );
 }
 
-type FormValue = Pick<MasterPartner, 'name' | 'countries' | 'states' | 'cities' | 'contact' | 'cemail' | 'recruitment'>;
+type FormValue = Pick<MasterPartner, 'name' | 'countries' | 'states' | 'cities' | 'contact' | 'recruitment'>;
 
 /** Only what's still in the list: a state of a country no longer picked goes (one typed in stays). */
 const keep = (picked: string[], now: string[], known: string[]) => picked.filter((x) => now.includes(x) || !known.includes(x));
@@ -674,10 +672,10 @@ const ALL_CITIES = Object.values(CITIES).flat();
  * the system.
  */
 function MpForm({ open, edit, onClose, onSave }: { open: boolean; edit?: MasterPartner; onClose: () => void; onSave: (v: FormValue) => void }) {
-  const blank = { name: '', countries: [] as string[], states: [] as string[], cities: [] as string[], cname: '', email: '', dial: '+91', number: '', cemail: '', recruitment: '' };
+  const blank = { name: '', countries: [] as string[], states: [] as string[], cities: [] as string[], cname: '', email: '', dial: '+91', number: '', recruitment: '' };
   const fromEdit = (m: MasterPartner) => {
     const [dial, ...rest] = m.contact.phone.split(' ');
-    return { name: m.name, countries: m.countries, states: m.states, cities: m.cities, cname: m.contact.name, email: m.contact.email, dial, number: rest.join(' '), cemail: m.cemail, recruitment: m.recruitment };
+    return { name: m.name, countries: m.countries, states: m.states, cities: m.cities, cname: m.contact.name, email: m.contact.email, dial, number: rest.join(' '), recruitment: m.recruitment };
   };
   const [v, setV] = useState(blank);
   const [tried, setTried] = useState(false);
@@ -708,7 +706,6 @@ function MpForm({ open, edit, onClose, onSave }: { open: boolean; edit?: MasterP
     cname: !v.cname.trim() ? 'Enter the contact’s name.' : null,
     email: !v.email.trim() ? 'Enter the contact’s email.' : !EMAIL.test(v.email.trim()) ? 'Enter an email like name@example.com.' : null,
     phone: !digits ? 'Enter the contact’s phone number.' : digits.length < 6 ? 'Enter the whole number.' : null,
-    cemail: !v.cemail.trim() ? 'Enter where the statements go.' : !EMAIL.test(v.cemail.trim()) ? 'Enter an email like name@example.com.' : null,
     recruitment: !recruitment ? 'Choose a BDM.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -718,7 +715,7 @@ function MpForm({ open, edit, onClose, onSave }: { open: boolean; edit?: MasterP
       window.setTimeout(() => document.querySelector<HTMLElement>('.ops-mpform [aria-invalid="true"]')?.focus(), 0);
       return;
     }
-    onSave({ name: v.name.trim(), countries: v.countries, states: v.states, cities: v.cities, contact: { name: v.cname.trim(), email: v.email.trim(), phone: `${v.dial} ${v.number.trim()}` }, cemail: v.cemail.trim(), recruitment });
+    onSave({ name: v.name.trim(), countries: v.countries, states: v.states, cities: v.cities, contact: { name: v.cname.trim(), email: v.email.trim(), phone: `${v.dial} ${v.number.trim()}` }, recruitment });
   };
   return (
     <Sheet
@@ -763,9 +760,6 @@ function MpForm({ open, edit, onClose, onSave }: { open: boolean; edit?: MasterP
         </Field>
         <Field id="mp-phone" label="Contact phone" required error={show('phone')}>
           <PhoneInput id="mp-phone" dial={v.dial} number={v.number} invalid={!!show('phone')} onDial={(dial) => set({ dial })} onNumber={(number) => set({ number })} />
-        </Field>
-        <Field id="mp-cemail" label="Commissions email" required error={show('cemail')}>
-          <TextInput id="mp-cemail" type="email" value={v.cemail} invalid={!!show('cemail')} onChange={(e) => set({ cemail: e.target.value })} />
         </Field>
         <Field id="mp-rec" label="BDM" required error={show('recruitment')}>
           <SelectInput id="mp-rec" value={recruitment} placeholder="Choose a BDM" invalid={!!show('recruitment')} onChange={(e) => set({ recruitment: e.target.value })}>
