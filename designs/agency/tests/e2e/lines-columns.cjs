@@ -64,8 +64,28 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const rows = await p.locator('main tbody tr').count();
       ok(rows > 0 && tags.length === rows && new Set(tags).size === 1, `filtered by promotion: ${rows} lines, all tagged ${tags[0]} (${optText})`);
       await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(400);
-      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.getByRole('button', { name: 'Export CSV' }).first().click()]);
+      // Jovial with Suman, 8 Dec: Export CSV picks its columns, every one ticked at first
+      await p.getByRole('button', { name: 'Export CSV' }).first().click(); await wait(500);
+      const sheet = p.getByRole('dialog');
+      const want = ['Line ID', 'Type', 'What it’s for', 'Application', 'Student', 'RP', 'Master partner', 'University', 'Course', 'Destination', 'Sales region', 'BDM', 'Intake', 'Currency', 'Course fee', 'Amount', 'GST', 'Total incl. GST', 'AUD from Xero', 'Transaction date', 'Due', 'Invoice', 'Bill', 'Status', 'Application stage', 'Application status', 'Enrolment status', 'Terms applied', 'Calculation ID'];
+      const sheetText = await sheet.innerText();
+      ok(want.every((w) => sheetText.includes(w)), `the picker lists every field${want.filter((w) => !sheetText.includes(w)).length ? ` (missing ${want.filter((w) => !sheetText.includes(w)).join(', ')})` : ''}`);
+      let [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), sheet.getByRole('button', { name: 'Download CSV' }).click()]);
       ok(!!dl, 'Export CSV downloads a file');
+      if (dl) {
+        const head = require('fs').readFileSync(await dl.path(), 'utf8').split('\n')[0];
+        ok(want.every((w) => head.includes(w)), 'its header has every field');
+      }
+      // untick one: it leaves the file
+      await p.getByRole('button', { name: 'Export CSV' }).first().click(); await wait(500);
+      await p.getByRole('dialog').locator('label.xsheet__opt', { hasText: /^Destination$/ }).first().click(); await wait(200);
+      [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.getByRole('dialog').getByRole('button', { name: 'Download CSV' }).click()]);
+      if (dl) ok(!require('fs').readFileSync(await dl.path(), 'utf8').split('\n')[0].includes('Destination'), 'an unticked field leaves the file');
+      else ok(false, 'the second download');
+      // put it back for the next run
+      await p.getByRole('button', { name: 'Export CSV' }).first().click(); await wait(400); await p.getByRole('dialog').locator('.xsheet__all').getByRole('button', { name: 'Select all' }).click().catch(() => {}); await p.keyboard.press('Escape'); await wait(300);
+      // Suman, 8 Dec: the other side's filter is in the main row
+      ok(await p.locator('.stools__row:not(.stools__row--adv) #clines-other').count() === 1, 'RP (the other side) is a main filter on the Universities view');
       if (dl) {
         const head = fs.readFileSync(await dl.path(), 'utf8').split('\n')[0];
         ok(['Calculation ID', 'Promotion', 'Course', 'Transaction date', 'GST', 'Total incl. GST'].every((c) => head.includes(c)), 'the CSV has the table’s columns: ' + head.slice(0, 160));

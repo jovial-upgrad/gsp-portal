@@ -127,7 +127,9 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     await close();
 
     // CM-146: Export CSV downloads
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.getByRole('button', { name: 'Export CSV' }).click()]);
+    // Jovial, 8 Dec: Export CSV picks its columns first (every one ticked), then Download CSV
+    await p.getByRole('button', { name: 'Export CSV' }).first().click(); await new Promise((r) => setTimeout(r, 500));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.getByRole('dialog').getByRole('button', { name: 'Download CSV' }).click()]);
     ok('CM-146', !!dl && /\.csv$/.test(dl?.suggestedFilename() ?? ''), `Export CSV downloads ${dl?.suggestedFilename() ?? 'nothing'}`);
 
     // CM-097: a clawback more than was paid is refused

@@ -96,7 +96,9 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       const invCells = await p.locator('main tbody tr td:nth-child(5)').allInnerTexts();
       ok(invCells.length > 0 && !invCells.some((x) => /Not invoiced/.test(x)), `N4: every line under Invoiced is on an invoice (${invCells.length})`);
       // the CSV carries each line's working as its own column
-      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.getByRole('button', { name: 'Export CSV' }).first().click()]);
+      // Jovial, 8 Dec: Export CSV picks its columns first (every one ticked), then Download CSV
+      await p.getByRole('button', { name: 'Export CSV' }).first().click(); await new Promise((r) => setTimeout(r, 500));
+      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.getByRole('dialog').getByRole('button', { name: 'Download CSV' }).click()]);
       if (dl) {
         const csv = require('fs').readFileSync(await dl.path(), 'utf8');
         ok(csv.split('\n')[0].includes('Working') && /Terms: /.test(csv), 'the CSV has a Working column with each line’s steps');
