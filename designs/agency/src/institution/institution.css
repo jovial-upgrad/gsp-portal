@@ -695,3 +695,4 @@ input[type='date'].icell { min-width: 150px; }
 .iover__part.is-bad { color: var(--bad); font-weight: var(--fw-medium); }
 .iover__sect { margin-top: var(--sp-8); font-size: var(--t-title); font-weight: var(--fw-semi); }
 @media (prefers-reduced-motion: reduce) { .iover__stat { transition: none; } .iover__stat:hover { transform: none; } }
+a.appcounts__open { text-decoration: none; box-sizing: border-box; }

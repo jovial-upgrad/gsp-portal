@@ -13,7 +13,7 @@ import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, uniCurrency, useComm } from './store';
-import { HIGHER, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
+import { HIGHER, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
@@ -390,14 +390,11 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
           <AppActions app={a.id} res={res} by={FIN_USER.name} />
         </EditOnly>
       )}
+      <CommissionSummary uni={lines.uniItem} rp={lines.rpItem} rpOnly={rpOnly} />
       <AppTerms lines={lines} rpOnly={rpOnly} />
       {!rpOnly && <Standing lines={lines} />}
       {work ? (
         <>
-          <div className="capp-sums">
-            <ItemCard item={lines.uniItem} sumOnly />
-            <ItemCard item={lines.rpItem} rp sumOnly />
-          </div>
           {msg && (
             <p className="cmuted" role="status">
               {msg}
@@ -413,6 +410,112 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
       )}
       {!rpOnly && <RpInvoices ids={lines.rpItem.txs.map((t) => t.id)} invoices={st.rpInvoices} />}
     </div>
+  );
+}
+
+
+/**
+ * Jovial and Suman, 8 Dec: what this application earns, by kind of commission (base, additional, promotion, tier, bonus,
+ * adjustments and credit notes), from the university and to the RP, in one small table at the top of its Commission tab.
+ * Summed from the application's lines: Expected and Received for University → GSP, Payable and Paid for GSP → RP (lines
+ * that count toward nothing are left out). The RP sees only its own side, as Earned and Paid, of the lines it's shown.
+ */
+type Sums = Record<string, number>;
+const addTo = (m: Sums, cur: string, n: number) => (m[cur] = Math.round(((m[cur] ?? 0) + n) * 100) / 100);
+const kindLabel = (k: string) => (k === TX_TYPES[0] ? 'Base commission' : k);
+function sumsOf(txs: Item['txs'], side: 'uni' | 'rp') {
+  const by = new Map<string, { due: Sums; got: Sums }>();
+  txs.forEach((t) => {
+    const g = groupOf(side, t.status);
+    if (g === 'none') return;
+    const k = t.type;
+    const row = by.get(k) ?? { due: {}, got: {} };
+    addTo(row.due, t.currency, t.amount);
+    // what came in or went out so far: a paid line in full, else what's been received on it
+    const got = g === 'paid' ? t.amount : side === 'uni' ? t.received ?? 0 : 0;
+    if (got) addTo(row.got, t.currency, got);
+    by.set(k, row);
+  });
+  return by;
+}
+export function CommissionSummary({ uni, rp, rpOnly }: { uni?: Item; rp: Item; rpOnly?: boolean }) {
+  const u = !rpOnly && uni ? sumsOf(uni.txs, 'uni') : new Map<string, { due: Sums; got: Sums }>();
+  const r = sumsOf(rpOnly ? rp.txs.filter((t) => t.rpSees !== false) : rp.txs, 'rp');
+  const kinds = [...TX_TYPES].filter((k) => u.has(k) || r.has(k));
+  if (!kinds.length) return null;
+  const total = (m: Map<string, { due: Sums; got: Sums }>, f: 'due' | 'got') => {
+    const out: Sums = {};
+    m.forEach((v) => Object.entries(v[f]).forEach(([c, n]) => addTo(out, c, n)));
+    return out;
+  };
+  const cell = (x?: Sums) => <td className="num">{x && Object.keys(x).length ? totalsText(x) : '—'}</td>;
+  return (
+    <section className="card capp-sum" aria-labelledby="capp-sum-t">
+      <h2 className="irsec__title" id="capp-sum-t">
+        {rpOnly ? 'Your commission by kind' : 'Commission by kind'}
+      </h2>
+      <div className="capp-sum__wrap">
+        <table className="capp-sum__t">
+          <thead>
+            {!rpOnly && (
+              <tr className="capp-sum__groups">
+                <td />
+                <th scope="colgroup" colSpan={2}>
+                  University → GSP
+                </th>
+                <th scope="colgroup" colSpan={2}>
+                  GSP → RP
+                </th>
+              </tr>
+            )}
+            <tr>
+              <th scope="col">Kind</th>
+              {!rpOnly && (
+                <>
+                  <th scope="col" className="num">Expected</th>
+                  <th scope="col" className="num">Received</th>
+                </>
+              )}
+              <th scope="col" className="num">{rpOnly ? 'Earned' : 'Payable'}</th>
+              <th scope="col" className="num">Paid</th>
+            </tr>
+          </thead>
+          <tbody>
+            {kinds.map((k) => (
+              <tr key={k}>
+                <th scope="row">{kindLabel(k)}</th>
+                {!rpOnly && (
+                  <>
+                    {cell(u.get(k)?.due)}
+                    {cell(u.get(k)?.got)}
+                  </>
+                )}
+                {cell(r.get(k)?.due)}
+                {cell(r.get(k)?.got)}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              {!rpOnly && (
+                <>
+                  {cell(total(u, 'due'))}
+                  {cell(total(u, 'got'))}
+                </>
+              )}
+              {cell(total(r, 'due'))}
+              {cell(total(r, 'got'))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {[!rpOnly && uni?.note ? `${uni.label}: ${uni.note}` : '', rp.note ? `${rpOnly ? 'Your commission' : rp.label}: ${rp.note}` : ''].filter(Boolean).map((n) => (
+        <p key={n} className="capp-sum__note">
+          {n}
+        </p>
+      ))}
+    </section>
   );
 }
 

@@ -12,6 +12,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Applications$/ }).first().click(); await wait(1000);
+  await p.locator('main input[type=search]').first().fill('Kavya Reddy'); await wait(900);
   await p.locator('main tbody tr', { hasText: 'Kavya Reddy' }).first().click(); await wait(1200);
   await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click(); await wait(800);
   // room between the actions and the Terms card

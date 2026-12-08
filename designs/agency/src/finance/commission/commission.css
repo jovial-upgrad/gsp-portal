@@ -245,8 +245,27 @@
 .cbw--bad td { color: var(--bad); }
 
 /* Suman, 18 Nov: the application's Commission tab stacks its cards with room between them; Finance works its lines here */
-.capp { display: grid; gap: var(--sp-16, 16px); min-width: 0; }
+.capp { display: grid; gap: var(--sp-12, 12px); min-width: 0; }
 .capp > * { margin: 0; }
+/* Jovial, 8 Dec: less white space in the tab: its cards take less padding, and their notes and titles sit closer */
+.capp .irsec { padding: var(--sp-16, 16px) var(--sp-20, 20px); gap: var(--sp-8, 8px); }
+.capp .irsec__note { margin: 0; }
+.capp .iempty { margin: 0; padding: var(--sp-8, 8px) 0; }
+.capp .card.capp-terms { padding: var(--sp-12, 12px) var(--sp-20, 20px); }
+/* Jovial and Suman, 8 Dec: the application's commission by kind, both sides, in one small table */
+.capp-sum { display: grid; gap: var(--sp-8, 8px); padding: var(--sp-16, 16px) var(--sp-20, 20px); min-width: 0; }
+.capp-sum .irsec__title { margin: 0; }
+.capp-sum__wrap { overflow-x: auto; }
+.capp-sum__t { width: 100%; border-collapse: collapse; font-size: var(--t-small, 14px); }
+.capp-sum__t th, .capp-sum__t td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: bottom; white-space: nowrap; }
+.capp-sum__t th:first-child { padding-left: 0; }
+.capp-sum__t .num { text-align: right; font-variant-numeric: tabular-nums; }
+.capp-sum__t thead th { font-size: var(--t-caption, 12px); font-weight: var(--fw-medium, 500); color: var(--text-3); }
+.capp-sum__groups th, .capp-sum__groups td { border-bottom: 0; padding-bottom: 0; text-align: center; color: var(--text-2); font-weight: var(--fw-semi, 600); }
+.capp-sum__groups th + th { border-left: 0; }
+.capp-sum__t tbody th { font-weight: var(--fw-regular, 400); color: var(--text); }
+.capp-sum__t tfoot th, .capp-sum__t tfoot td { font-weight: var(--fw-semi, 600); border-bottom: 0; }
+.capp-sum__note { margin: 0; font-size: var(--t-caption, 12px); color: var(--text-2); }
 .capp-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-16, 16px); }
 .clines--app { display: grid; gap: var(--sp-12, 12px); min-width: 0; }
 /* Not payable: struck through in red; credited lines and credit notes: muted, a record only */
@@ -709,3 +728,13 @@
 .ced__agr div { display: grid; gap: 2px; }
 .ced__agr dt { font-size: var(--t-caption); color: var(--text-3); }
 .ced__agr dd { margin: 0; font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
+
+/* Jovial, 8 Dec: Key details (course, additional and contract details) read without crowding: each row has room above
+   and below, the name and the value keep a clear gap, and "Entered by …" sits on its own line under the value */
+.akeys__panel .cdl__row { padding: var(--sp-10, 10px) 0; gap: var(--sp-16, 16px); line-height: 1.4; }
+.akeys__panel .cdl__row:first-child { padding-top: var(--sp-4, 4px); }
+.akeys__panel .cdl__row dt { flex: 0 1 auto; min-width: 96px; }
+.akeys__panel .cdl__row dd { flex: 1 1 auto; min-width: 0; }
+.akeys__panel .gedit__val { flex-wrap: wrap; column-gap: var(--sp-4, 4px); row-gap: 2px; }
+.akeys__panel .gedit__val > .iw-sub { flex: 1 0 100%; order: 3; text-align: right; font-size: var(--t-caption, 12px); line-height: 1.35; font-weight: var(--fw-regular, 400); color: var(--text-3); white-space: normal; }
+.akeys__panel .gedit__val > .num { white-space: nowrap; }

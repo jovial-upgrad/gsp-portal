@@ -3,6 +3,10 @@ import { STATUS, STATUS_ORDER, courseOf, statusText, type Application, type Stat
 import { sampleAppCountGroups, type AppCountGroup } from '../admin/data/config';
 import { fullName, type Student } from '../data/students';
 import { Sheet } from './Sheet';
+import { Button } from './Button';
+import { Icon } from './Icon';
+import { downloadCsv } from '../institution/records/parts';
+import { HOME_RP } from '../institution/rps';
 
 /**
  * The portal's applications, for the counts on an RP's, an institution partner's and a university's page (Suman and
@@ -56,6 +60,9 @@ export function useAppCounts(match: (a: Application) => boolean) {
  * The applications behind a count (Finance, 2 Dec: a count goes through to its applications), newest first; each opens
  * its application when the page can open one.
  */
+/** An application's own address (R501), to open it from a list or a CSV. */
+export const appHref = (id: string) => `#home/applications/${id}`;
+const appUrl = (id: string) => `${location.href.split('#')[0]}${appHref(id)}`;
 export function AppListSheet({ title, apps, onClose, onOpenApp }: { title: string | null; apps: Application[]; onClose: () => void; onOpenApp?: (id: string) => void }) {
   const list = [...apps].sort((a, b) => b.since - a.since);
   const students = useStudentList();
@@ -63,8 +70,30 @@ export function AppListSheet({ title, apps, onClose, onOpenApp }: { title: strin
     const st = students.find((x) => x.id === id);
     return st ? fullName(st as Student) : '';
   };
+  // Suman and Jovial, 8 Dec: the list by status downloads as a CSV, each application with a link that opens it
+  const csv = () =>
+    downloadCsv(`${(title ?? 'applications').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`, [
+      ['Student', 'Application', 'Link', 'RP', 'Course', 'University', 'Intake', 'Status'],
+      ...list.map((a) => {
+        const c = courseOf(a);
+        return [nameOf(a.studentId), a.id, appUrl(a.id), a.rp ?? HOME_RP, c.name, c.uni.name, a.intake, statusText(a)];
+      }),
+    ]);
   return (
-    <Sheet open={!!title} onClose={onClose} title={`${title ?? ''}: ${list.length} ${list.length === 1 ? 'application' : 'applications'}`}>
+    <Sheet
+      open={!!title}
+      onClose={onClose}
+      title={`${title ?? ''}: ${list.length} ${list.length === 1 ? 'application' : 'applications'}`}
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" iconLeft={<Icon name="download" size={18} />} onClick={csv} disabled={!list.length}>
+              Export CSV
+            </Button>
+          </div>
+        </div>
+      }
+    >
       <ul className="appcounts__list">
         {list.map((a) => {
           const c = courseOf(a);
@@ -94,7 +123,11 @@ export function AppListSheet({ title, apps, onClose, onOpenApp }: { title: strin
                   <span className="vh"> (open the application)</span>
                 </button>
               ) : (
-                body
+                // Suman, 8 Dec: a listed application always opens, by its own address
+                <a className="appcounts__open" href={appHref(a.id)} onClick={() => onClose()}>
+                  {body}
+                  <span className="vh"> (open the application)</span>
+                </a>
               )}
             </li>
           );
