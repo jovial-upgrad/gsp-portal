@@ -77,16 +77,16 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/\bPaid\b/.test(orig) && /Settled by credit note CN-4401/.test(orig) && !/\bInvoiced\b|Overdue/.test(orig.replace(/Settled by credit note.*/, '')), `QA r3 B5, R491: ${idO}, credited in full, reads Paid, settled by CN-4401 (${orig.replace(/\s+/g, ' ').slice(0, 90)})`);
     ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim() === '—', 'a credit note line has no due date');
     // Finance, 1 Dec: Record payment shows each line's invoice number
-    // Change status: from the record's More (Jovial, 8 Dec: the three dots keep only the few common actions), Why required, kept
+    // Change status: part of Edit, inside the record (Jovial, 8 Dec: one window; no Change status of its own)
     await search(p, idR2); await menu(p, idR2, /^Open$/);
-    await p.getByRole('dialog').locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300);
-    await p.getByRole('menuitem', { name: 'Change status' }).click(); await wait(600);
-    await p.getByRole('dialog').getByRole('button', { name: 'Change status' }).click(); await wait(300);
-    ok(/Choose the status/.test(await p.getByRole('dialog').innerText()) && /Say why/.test(await p.getByRole('dialog').innerText()), 'Change status: the status and why are required');
-    await p.selectOption('#cst-status', { label: 'Held' }); await p.fill('#cst-why', 'Waiting for the university’s statement');
-    await p.getByRole('dialog').getByRole('button', { name: 'Change status' }).click(); await wait(900);
-    // the record the action came from opens again (Jovial, 8 Dec)
-    ok(await p.locator('.lw').count() === 1, 'the record comes back after Change status');
+    await p.getByRole('dialog').locator('.lw-foot').getByRole('button', { name: /^Edit/ }).click(); await wait(600);
+    const pane = p.getByRole('dialog').locator('.lw-pane');
+    ok(await p.getByRole('dialog').count() === 1 && await pane.locator('#cov-status').count() === 1, 'Edit opens inside the record, with the status in it');
+    await pane.getByRole('button', { name: 'Save' }).click(); await wait(300);
+    ok(/Say why/.test(await pane.innerText()), 'Edit: why is required (before it’s invoiced)');
+    await p.selectOption('#cov-status', { label: 'Held' }); await p.fill('#cov-reason', 'Waiting for the university’s statement');
+    await pane.getByRole('button', { name: 'Save' }).click(); await wait(900);
+    ok(await p.locator('.lw').count() === 1 && !(await p.locator('.lw-pane').count()), 'the record stays open, the form closed');
     await p.keyboard.press('Escape'); await wait(500);
     const st = await p.locator('main tbody tr').filter({ hasText: idR2 }).first().innerText();
     ok(/Held/.test(st) && /Status set to Held by/.test(st), `${idR2}: status set by hand to Held, and says by whom and why`);
