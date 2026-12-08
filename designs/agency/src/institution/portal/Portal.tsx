@@ -40,7 +40,7 @@ import { ViewOnlyNote, ViewOnlyProvider } from '../../proto/viewOnly';
 /** What GSP · Institution leaves out of the pages it shares (6 Nov access sheet; src/proto/viewOnly.tsx). */
 // Jovial, 3 Dec: the Institution Team adds, replaces and deletes a university's Documents (View Only looks)
 const SHOW: Feature[] = ['uni.documents.edit'];
-const HIDE: Feature[] = ['courses.commission', 'app.documents', 'app.base-commission', 'rp.commission-email', 'mp.documents', 'mp.commission'];
+const HIDE: Feature[] = ['courses.commission', 'app.documents', 'app.base-commission', 'mp.documents', 'mp.commission'];
 import { sampleDb } from '../data/store';
 import { forSearch, searchable } from '../data/catalogue';
 import { TeamHome } from '../records/Home';

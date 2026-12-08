@@ -129,7 +129,7 @@ export function AgreementCard({ join, set, onPreview }: { join: SignupState; set
               </span>
               <span className="agr__doc-text">
                 <span className="agr__doc-name">
-                  {AGREEMENT.title} · {AGREEMENT.version}
+                  {AGREEMENT.title}
                 </span>
                 <span className="agr__doc-meta">
                   Sent {whenLabel(join.verifiedAt)} · PDF · {fmtSize(AGREEMENT.size)}

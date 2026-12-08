@@ -10,7 +10,6 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { MultiPick } from '../../components/MultiPick';
-import { commissionUsers } from '../../data/team';
 import { PreviewSheet } from '../../components/DocView';
 import { DocHistory } from '../../components/DocHistory';
 import { RP_DOC_STATE, SEND_BACK, canSendBack, docLogLine, fromRecord, type DocAction } from '../../data/rpDocs';
@@ -22,7 +21,7 @@ import { useRecordThreads } from '../../components/Threads';
 import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
-import { BDMS, agreementSigned, commissionUser, agreementsOf, nextAgreementVersion, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
+import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { canReject, canSuspend, reactivateRp, rejectRp, standingLog, suspendRp } from '../../data/rpStanding';
@@ -277,7 +276,6 @@ function RpPage({
   const noDocs = useHides('rp.documents');
   const noBranches = useHides('rp.branches');
   const noTeam = useHides('rp.team');
-  const noCommissionEmail = useHides('rp.commission-email');
   // GSP · Recruitment (6 Nov): documents and agreements, and commission, to look at in an editable record
   const docsView = useHides('rp.documents.view');
   const commissionView = useHides('rp.commission.view');
@@ -343,14 +341,14 @@ function RpPage({
         if (y.id === a.id) return { ...y, status: 'accepted', effective, decision: { by: me, at: now() } };
         return y.status === 'accepted' && effective <= todayIso() && (y.effective ?? '') <= effective ? { ...y, status: 'replaced' } : y;
       });
-      return log({ ...x, agreements, status: first ? 'Agreement signed' : x.status }, `Agreement ${a.version} accepted by ${me}${effective > todayIso() ? `, active from ${dayOf(effective)}` : ''}${first ? '; partner approved' : ''}`);
+      return log({ ...x, agreements, status: first ? 'Agreement signed' : x.status }, `${agreementName(a)} accepted by ${me}${effective > todayIso() ? `, active from ${dayOf(effective)}` : ''}${first ? '; partner approved' : ''}`);
     });
     say(effective > todayIso() ? `Accepted: active from ${dayOf(effective)}.` : 'Accepted: the agreement is active.');
   };
   // prototype only: the RP Admin signs it and uploads the signed copy
   const rpUploads = (a: OpsAgreement) => {
-    setAgreement(a.id, (y) => ({ ...y, status: 'signed', signed: { file: { name: `${r.code}-agreement-${y.version.split(' ')[0]}-signed.pdf`, size: 1_420_000 }, on: todayIso(), by: r.contact.name, at: now() } }));
-    update((x) => log(x, `Signed copy of ${a.version} uploaded by ${r.contact.name}`));
+    setAgreement(a.id, (y) => ({ ...y, status: 'signed', signed: { file: { name: `${r.code}-agreement-signed-${todayIso()}.pdf`, size: 1_420_000 }, on: todayIso(), by: r.contact.name, at: now() } }));
+    update((x) => log(x, `Signed copy of the ${agreementName(a).toLowerCase()} uploaded by ${r.contact.name}`));
   };
 
   const facts = (items: [string, ReactNode][]) => <Facts items={items} />;
@@ -466,7 +464,6 @@ function RpPage({
                 ['State or province', r.state || none],
                 ['City', r.city],
                 ['Owner', r.owner || none],
-                ...(noCommissionEmail ? [] : ([['Commission statements', commissionUser(r) ? `${commissionUser(r)!.name} · ${commissionUser(r)!.email}` : none]] as [string, React.ReactNode][])),
                 ['How they found GSP', r.foundUs],
                 ['Onboarded on', <span key="o" className="num">{dateText(r.since)}</span>],
               ])}
@@ -590,8 +587,8 @@ function RpPage({
                 }
               >
                 {facts([
-                  ['Active agreement', active ? `${active.version}, since ${dayOf(active.effective!)}` : 'None accepted yet: commission is held'],
-                  ...(next ? ([['Next', `${next.version}, active from ${dayOf(next.effective!)}`]] as [string, ReactNode][]) : []),
+                  ['Active agreement', active ? `Since ${dayOf(active.effective!)}` : 'None accepted yet: commission is held'],
+                  ...(next ? ([['Next', `Active from ${dayOf(next.effective!)}`]] as [string, ReactNode][]) : []),
                   ['Open now', moving ? openText(moving) : 'Nothing open'],
                 ])}
                 {r.agreements.length === 0 ? (
@@ -601,7 +598,7 @@ function RpPage({
                     <table className="itab ops-tab">
                       <thead>
                         <tr>
-                          <th scope="col">Version</th>
+                          <th scope="col">Agreement</th>
                           <th scope="col">Status</th>
                           <th scope="col">Sent</th>
                           <th scope="col">Signed copy</th>
@@ -613,8 +610,8 @@ function RpPage({
                         {[...r.agreements].reverse().map((a) => (
                           <tr key={a.id}>
                             <td>
-                              <button type="button" className="btn btn--link ops-strong" onClick={() => setPop({ kind: 'preview', name: `Agreement ${a.version}`, file: a.file.name })}>
-                                {a.version}
+                              <button type="button" className="btn btn--link ops-strong" onClick={() => setPop({ kind: 'preview', name: agreementName(a), file: a.file.name })}>
+                                {agreementName(a)}
                               </button>
                               <span className="irow__sub">
                                 {a.file.name} · {fmtSize(a.file.size)}
@@ -628,8 +625,8 @@ function RpPage({
                             <td>
                               {a.signed ? (
                                 <span className="ops-stack">
-                                  <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'preview', name: `Signed agreement ${a.version}`, file: a.signed!.file.name })}>
-                                    Preview<span className="vh"> the signed copy of {a.version}</span>
+                                  <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'preview', name: `Signed copy: ${agreementName(a).toLowerCase()}`, file: a.signed!.file.name })}>
+                                    Preview<span className="vh"> the signed copy of the {agreementName(a).toLowerCase()}</span>
                                   </button>
                                   <span className="muted">
                                     Signed {dayOf(a.signed.on)} · uploaded by {a.signed.by}, {stampOf(a.signed.at)}
@@ -799,13 +796,13 @@ function RpPage({
       />
       <Confirm
         open={pop?.kind === 'delete-draft'}
-        title={pop?.kind === 'delete-draft' ? `Delete the draft ${pop.a.version}?` : ''}
+        title={pop?.kind === 'delete-draft' ? `Delete the draft agreement?` : ''}
         confirm="Delete draft"
         onCancel={close}
         onConfirm={() => {
           if (pop?.kind === 'delete-draft') {
             const a = pop.a;
-            update((x) => log({ ...x, agreements: x.agreements.filter((y) => y.id !== a.id) }, `Draft agreement ${a.version} deleted by ${me}`));
+            update((x) => log({ ...x, agreements: x.agreements.filter((y) => y.id !== a.id) }, `Draft agreement deleted by ${me}`));
             say('Draft deleted.');
           }
           close();
@@ -830,7 +827,7 @@ function RpPage({
       </Confirm>
       <Confirm
         open={pop?.kind === 'agr-accept'}
-        title={pop?.kind === 'agr-accept' ? `Accept the signed copy of ${pop.a.version}?` : ''}
+        title={pop?.kind === 'agr-accept' ? `Accept the signed copy of the ${agreementName(pop.a).toLowerCase()}?` : ''}
         confirm="Accept"
         danger={false}
         onCancel={close}
@@ -856,14 +853,14 @@ function RpPage({
       />
       <ReasonSheet
         open={pop?.kind === 'agr-back'}
-        title={pop?.kind === 'agr-back' ? `Send back the signed copy of ${pop.a.version}` : ''}
+        title={pop?.kind === 'agr-back' ? `Send back the signed copy of the ${agreementName(pop.a).toLowerCase()}` : ''}
         cta="Reject and send back"
         onClose={close}
         onSave={(reason) => {
           if (pop?.kind === 'agr-back') {
             const a = pop.a;
             setAgreement(a.id, (y) => ({ ...y, status: 'sent-back', signed: undefined, decision: { by: me, at: now(), reason } }));
-            update((x) => log(x, `Signed copy of ${a.version} sent back by ${me}: ${reason}`));
+            update((x) => log(x, `Signed copy of the ${agreementName(a).toLowerCase()} sent back by ${me}: ${reason}`));
             say('Sent back to the RP.');
           }
           close();
@@ -918,14 +915,13 @@ function RpPage({
       <SendSheet
         open={pop?.kind === 'send'}
         draft={pop?.kind === 'send' ? pop.draft : undefined}
-        version={pop?.kind === 'send' && pop.draft ? pop.draft.version : nextAgreementVersion(r.agreements, now())}
         onClose={close}
         onSave={(a, send) => {
           update((x) => {
             const id = a.id || `a${Date.now()}`;
             const next: OpsAgreement = { ...a, id, status: send ? 'sent' : 'draft', sent: send ? { at: now(), by: me } : undefined };
             const agreements = x.agreements.some((y) => y.id === id) ? x.agreements.map((y) => (y.id === id ? next : y)) : [...x.agreements, next];
-            return send ? log({ ...x, agreements }, `Agreement ${a.version} sent to ${x.name} by ${me}`) : { ...x, agreements };
+            return send ? log({ ...x, agreements }, `${agreementName(a)} sent to ${x.name} by ${me}`) : { ...x, agreements };
           });
           say(send ? `Sent to ${r.name} to sign.` : 'Draft saved.');
           close();
@@ -936,7 +932,7 @@ function RpPage({
 }
 
 const openText = (a: OpsAgreement) =>
-  a.status === 'draft' ? `${a.version}: a draft, not sent` : a.status === 'sent' ? `${a.version}: with the RP to sign` : a.status === 'signed' ? `${a.version}: signed copy in, to check` : `${a.version}: sent back, waiting for a new signed copy`;
+  a.status === 'draft' ? 'A draft, not sent' : a.status === 'sent' ? `${agreementName(a)}: with the RP to sign` : a.status === 'signed' ? `${agreementName(a)}: signed copy in, to check` : `${agreementName(a)}: sent back, waiting for a new signed copy`;
 
 function AgrPill({ a }: { a: OpsAgreement }) {
   const later = a.status === 'accepted' && (a.effective ?? '') > todayIso();
@@ -1039,10 +1035,10 @@ function ReasonSheet({
 }
 
 /**
- * Send the agreement (as in the reference): the file, when it takes effect and what changed. The version is the
- * system's (Jovial, 3 Dec: generated, never typed): the RP's next number, shown read-only; a draft keeps its own.
+ * Send the agreement (as in the reference): the file, when it takes effect and what changed. No version (Jovial, 8
+ * Dec): an agreement is known by its dates.
  */
-function SendSheet({ open, draft, version, onClose, onSave }: { open: boolean; draft?: OpsAgreement; version: string; onClose: () => void; onSave: (a: OpsAgreement, send: boolean) => void }) {
+function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: OpsAgreement; onClose: () => void; onSave: (a: OpsAgreement, send: boolean) => void }) {
   const blank = { file: null as FileMeta | null, effective: '', notes: '' };
   const [v, setV] = useState(blank);
   const [fileErr, setFileErr] = useState<string | null>(null);
@@ -1057,7 +1053,7 @@ function SendSheet({ open, draft, version, onClose, onSave }: { open: boolean; d
     setTried(true);
     if (send && Object.values(err).some(Boolean)) return;
     if (!send && !v.file) return;
-    onSave({ id: draft?.id ?? '', version, file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, status: 'draft' }, send);
+    onSave({ id: draft?.id ?? '', file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, status: 'draft' }, send);
   };
   return (
     <Sheet
@@ -1100,9 +1096,6 @@ function SendSheet({ open, draft, version, onClose, onSave }: { open: boolean; d
             onFile={(f) => setV((p) => ({ ...p, file: f }))}
           />
         </Field>
-        <Field id="ops-agr-version" label="Version">
-          <TextInput id="ops-agr-version" value={version} readOnly aria-readonly="true" />
-        </Field>
         <Field id="ops-agr-from" label="Effective from" optional>
           <TextInput id="ops-agr-from" type="date" value={v.effective} onChange={(e) => setV({ ...v, effective: e.target.value })} />
         </Field>
@@ -1116,13 +1109,13 @@ function SendSheet({ open, draft, version, onClose, onSave }: { open: boolean; d
   );
 }
 
-type DetailsValue = Pick<OpsRp, 'name' | 'contact' | 'country' | 'state' | 'city' | 'owner' | 'cemail' | 'foundUs'>;
+type DetailsValue = Pick<OpsRp, 'name' | 'contact' | 'country' | 'state' | 'city' | 'owner' | 'foundUs'>;
 
 /** Edit the details (Nesil, 4 Nov, later): what the Details section shows, but the code and onboarding date, which the system sets. */
 function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; onClose: () => void; onSave: (v: DetailsValue) => void }) {
   const fromRp = () => {
     const [dial, ...rest] = r.contact.phone.split(' ');
-    return { name: r.name, cname: r.contact.name, email: r.contact.email, dial, number: rest.join(' '), country: r.country, state: r.state ?? '', city: r.city, owner: r.owner ?? '', cemail: commissionUser(r)?.email ?? '', foundUs: r.foundUs };
+    return { name: r.name, cname: r.contact.name, email: r.contact.email, dial, number: rest.join(' '), country: r.country, state: r.state ?? '', city: r.city, owner: r.owner ?? '', foundUs: r.foundUs };
   };
   const [v, setV] = useState(fromRp);
   const [tried, setTried] = useState(false);
@@ -1143,8 +1136,6 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
     country: !v.country ? 'Choose the country.' : null,
     city: !v.city.trim() ? 'Enter the city.' : null,
   };
-  // Demo 1: commission statements go to one of the RP's users whose role may see commissions
-  const cUsers = commissionUsers(r.team);
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
     setTried(true);
@@ -1159,7 +1150,6 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
       state: v.state || undefined,
       city: v.city.trim(),
       owner: v.owner.trim() || undefined,
-      cemail: v.cemail.trim() || undefined,
       foundUs: v.foundUs,
     });
   };
@@ -1225,15 +1215,6 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
           </datalist>
         )}
         <span className="ops-gap" aria-hidden="true" />
-        <Field id="orp-e-cemail" label="Commission statements" hint="One of the RP’s users who can see commissions.">
-          <SelectInput id="orp-e-cemail" value={v.cemail} aria-describedby="orp-e-cemail-hint" onChange={(e) => set({ cemail: e.target.value })}>
-            {cUsers.map((m) => (
-              <option key={m.id} value={m.email}>
-                {m.name} · {m.email}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
         <Field id="orp-e-found" label="How they found GSP" required>
           <SelectInput id="orp-e-found" value={v.foundUs} onChange={(e) => set({ foundUs: e.target.value })}>
             {[...new Set([v.foundUs, ...FOUND_US])].filter(Boolean).map((x) => (

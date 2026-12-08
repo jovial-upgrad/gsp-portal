@@ -611,11 +611,10 @@ export const firstYearOf = (c: Course) => c.firstYearFee || c.tuition;
 /** "The fee for students from India" when a course is priced for a region, for the card and the dialog. */
 export const feeNote = (c: Course & { feeFor?: string }) => (c.feeFor ? `Fee for students from ${c.feeFor}` : '');
 
-/** What the agency earns: 70% of GSP's commission on first-year tuition after any scholarship. */
 /**
- * What a course earns (Jovial, 11 Nov, R104): the commission module's estimate from the university's terms and the RP's
- * own terms (finance/commission/estimate.ts registers it at start-up). None when the university has no terms yet, or
- * the RP isn't shown course commission.
+ * What a course earns (Jovial, 8 Dec, R523): the RP's base % × GSP's level rate × the first-year fee, from the
+ * commission module (finance/commission/estimate.ts registers it at start-up). None when the university has no terms
+ * or no rate for the level, or the RP isn't shown course commission.
  */
 type Earn = { amount: number };
 let EARN: ((c: Course) => Earn | null) | null = null;

@@ -1,6 +1,6 @@
 import { countryByName } from '../../data/partners';
 import { EMAIL_TAKEN, emailInUse } from '../../data/directory';
-import { ADMIN_ROLE, commissionUsers } from '../../data/team';
+import { ADMIN_ROLE } from '../../data/team';
 import type { DocFile, DocSlot } from './docs';
 
 /**
@@ -23,7 +23,6 @@ export type SignupForm = {
   ownerEmail: string;
   ownerDial: string;
   ownerPhone: string;
-  cemail: string;
   src: string;
   ref: string;
 };
@@ -103,7 +102,6 @@ export const EMPTY_FORM: SignupForm = {
   ownerEmail: '',
   ownerDial: '+91',
   ownerPhone: '',
-  cemail: '',
   src: '',
   ref: '',
 };
@@ -231,8 +229,6 @@ export function validateDetails(s: SignupState): Errors {
     if (!isEmail(f.ownerEmail)) e.ownerEmail = 'Enter the owner’s email.';
     if (digits(f.ownerPhone) < 7) e.ownerPhone = 'Enter the owner’s mobile number.';
   }
-  // Demo 1: commission statements go to a portal user whose role may see commissions (empty: the admin who registered)
-  if (f.cemail.trim() && !commissionUsers(registrantTeam(f)).some((m) => m.email.toLowerCase() === f.cemail.trim().toLowerCase())) e.cemail = 'Pick someone from the list: statements go to a user who can see commissions.';
   return e;
 }
 
@@ -241,20 +237,18 @@ export function validateDetails(s: SignupState): Errors {
  * and will see commissions"). The team grows on Profile once the portal opens.
  */
 export const registrantTeam = (f: Pick<SignupForm, 'first' | 'last' | 'email'>) => [{ id: 'me', name: `${f.first} ${f.last}`.trim(), email: f.email.trim(), role: ADMIN_ROLE }];
-/** Where commission statements go while registering: the picked user, else the admin who registered. */
-export const commissionEmailOf = (f: Pick<SignupForm, 'first' | 'last' | 'email' | 'cemail'>) => f.cemail.trim() || f.email.trim();
 
 /** Field order for the error count and focus. */
 export const REGISTER_ORDER: (keyof SignupForm)[] = ['biz', 'country', 'phone', 'email'];
 export const DETAILS_ORDER: (keyof SignupForm)[] = [
   'first', 'last', 'biz', 'country', 'state', 'city', 'phone',
-  'ownerName', 'ownerEmail', 'ownerPhone', 'cemail',
+  'ownerName', 'ownerEmail', 'ownerPhone',
 ];
 
 export const FIELD_LABEL: Record<string, string> = {
   first: 'First name', last: 'Last name', biz: 'Registered business name', country: 'Country',
   state: 'State or province', city: 'City', email: 'Business email', phone: 'Mobile number',
-  ownerName: 'Owner’s name', ownerEmail: 'Owner’s email', ownerPhone: 'Owner’s mobile', cemail: 'Commissions email',
+  ownerName: 'Owner’s name', ownerEmail: 'Owner’s email', ownerPhone: 'Owner’s mobile',
   src: 'How you found us',
 };
 

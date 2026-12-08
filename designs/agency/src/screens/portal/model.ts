@@ -81,7 +81,7 @@ export function resend(s: SignupState): SignupState {
 /* ---------- The partner agreement (Nesil, 4 Nov) ---------- */
 
 /** The agreement GSP sends once it has verified the business. */
-export const AGREEMENT = { title: 'GSP Partner Agreement', version: 'v2 · Oct 2026', file: 'GSP-Partner-Agreement-v2-Oct-2026.pdf', size: 902_000 };
+export const AGREEMENT = { title: 'GSP Partner Agreement', file: 'GSP-Partner-Agreement-Oct-2026.pdf', size: 902_000 };
 /** Where the agreement is: 'none' before the business is verified, 'accepted' for a partner who signed in without registering here. */
 export type AgreementPhase = 'none' | 'to-sign' | 'with-gsp' | 'sent-back' | 'accepted';
 export function agreementOf(s: SignupState | null): AgreementPhase {

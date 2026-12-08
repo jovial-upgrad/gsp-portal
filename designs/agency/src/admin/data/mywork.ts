@@ -17,7 +17,7 @@ import { sampleDb } from '../../institution/data/store';
 import { agreementOf, checkedAt, isClosed, type InstitutionPartner, type RecruitmentPartner } from '../../institution/data/records';
 import type { CourseRec, UniRec } from '../../institution/data/catalogue';
 import { HOME_RP } from '../../gsp/rps';
-import { agreementsOf, sampleOps, type OpsRp } from '../../rpops/records/data';
+import { agreementName, agreementsOf, sampleOps, type OpsRp } from '../../rpops/records/data';
 import { sampleComm } from '../../finance/commission/seed';
 import { mpOver, rpsWithoutRecord, unisWithoutTerms } from '../../finance/commission/engine';
 import { sampleMps } from '../../rpops/records/masters';
@@ -367,7 +367,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
         const ending = cr.to ? at(cr.to) - (rule.param?.n ?? 0) * 24 * HOUR : null;
         const since = newer ? newer.decision!.at : ending !== null && ending <= now ? ending : null;
         if (since === null) return [];
-        const why = newer ? `new agreement ${newer.version}` : `its record ends ${new Date(`${cr.to}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+        const why = newer ? `new agreement: ${agreementName(newer).toLowerCase()}` : `its record ends ${new Date(`${cr.to}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
         return [{ key: r.id, since: Math.max(since, liveOf(rec)), region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name, why } }];
       });
     }

@@ -5,7 +5,7 @@
  * to sign, documents sent back, and new partners with documents still to upload. Late once it has waited longer than
  * usual for its kind.
  */
-import { agreementsOf, allVerified, type OpsRp } from './data';
+import { agreementName, agreementsOf, allVerified, type OpsRp } from './data';
 
 export type TaskKind = 'verify' | 'send' | 'check' | 'rp' | 'new';
 export type OpsTask = {
@@ -50,10 +50,10 @@ export function tasksOf(rps: OpsRp[]): OpsTask[] {
     if (r.status === 'Not activated' && missing.length) add(r, 'new', 'Not activated', `${plural(missing.length, 'document')} still to upload`, day(r.since), 'overview');
     if (back.length) add(r, 'rp', 'Documents sent back', `${back.map((d) => d.name).join(', ')}: waiting for a new copy`, Math.max(...back.map((d) => d.at ?? day(r.since))));
     if (allVerified(r) && !active && !moving) add(r, 'send', 'Send the agreement', 'Every document is verified', lastDecision || day(r.since));
-    if (moving?.status === 'draft') add(r, 'send', 'Send the agreement', `${moving.version} is saved as a draft`, lastDecision || day(r.since));
-    if (moving?.status === 'signed' && moving.signed) add(r, 'check', 'Check the signed copy', `${moving.version}, uploaded by ${moving.signed.by}`, moving.signed.at);
-    if (moving?.status === 'sent' && moving.sent) add(r, 'rp', 'Agreement with the RP', `${moving.version}: to sign and upload`, moving.sent.at);
-    if (moving?.status === 'sent-back' && moving.decision) add(r, 'rp', 'Signed copy sent back', `${moving.version}: waiting for a new signed copy`, moving.decision.at);
+    if (moving?.status === 'draft') add(r, 'send', 'Send the agreement', 'A draft agreement is saved', lastDecision || day(r.since));
+    if (moving?.status === 'signed' && moving.signed) add(r, 'check', 'Check the signed copy', `${agreementName(moving)}, uploaded by ${moving.signed.by}`, moving.signed.at);
+    if (moving?.status === 'sent' && moving.sent) add(r, 'rp', 'Agreement with the RP', `${agreementName(moving)}: to sign and upload`, moving.sent.at);
+    if (moving?.status === 'sent-back' && moving.decision) add(r, 'rp', 'Signed copy sent back', `${agreementName(moving)}: waiting for a new signed copy`, moving.decision.at);
   }
   return out.sort((a, b) => a.since - b.since);
 }

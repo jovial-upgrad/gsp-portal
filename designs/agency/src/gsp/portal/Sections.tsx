@@ -123,10 +123,6 @@ export function ProfileSection({
                   <dt>Owner</dt>
                   <dd>{f.ownerSame ? `${f.first} ${f.last}` : f.ownerName}</dd>
                 </div>
-                <div>
-                  <dt>Commission statements</dt>
-                  <dd>{f.cemail}</dd>
-                </div>
               </>
             )}
           </dl>

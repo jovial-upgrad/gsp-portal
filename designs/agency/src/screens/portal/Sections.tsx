@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { Field, SelectInput, Switch } from '../../components/forms';
-import { Sheet } from '../../components/Sheet';
-import { commissionUsers } from '../../data/team';
+import { Switch } from '../../components/forms';
 import { PreviewSheet, downloadDoc, type DocRef } from '../../components/DocView';
 import { Thumb, previews, slug, useDocUploads } from '../signup/Documents';
 import { DocHistory } from '../../components/DocHistory';
@@ -11,7 +9,7 @@ import { listOf, rpDocLabel } from '../../data/rpDocs';
 import { FILE_RULES, fmtSize, inSentence, stillToReplace } from '../signup/docs';
 import { Status, extOf } from './DocumentsSheet';
 import type { Account } from '../signin/model';
-import { commissionEmailOf, type SignupState } from '../signup/model';
+import type { SignupState } from '../signup/model';
 import { returnedDocs } from '../signup/docs';
 import { AGREEMENT, LOCKED_COPY, NAV, agreementOf, expectedBy, phaseOf, resend, sampleVerified, sentDocs, whenLabel, type Access, type Section } from './model';
 import { dayText } from './Agreement';
@@ -182,11 +180,6 @@ export function ProfileSection({
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const agr = dj.agreement;
   const [off, setOff] = useState<string[]>(readOff);
-  // who gets commission statements: one of the team whose role may see commissions (the admin who registered, to start)
-  const cUsers = commissionUsers(team?.team ?? []);
-  const [cemail, setCemail] = useState(() => (f ? commissionEmailOf(f) : ''));
-  const cUser = cUsers.find((m) => (m.email ?? '').toLowerCase() === cemail.toLowerCase()) ?? cUsers[0];
-  const [pickC, setPickC] = useState(false);
   // the document being previewed; it stays set while the pop-up closes, so it closes gently
   const [viewing, setViewing] = useState<(DocRef & { note?: ReactNode }) | null>(null);
   // Demo 1: a rejected document takes its new file in its own card, then the new files go to GSP again
@@ -265,18 +258,6 @@ export function ProfileSection({
                     </div>
                   </>
                 )}
-                {/* Demo 1: a user in the portal whose role may see commissions, picked, never typed */}
-                <div>
-                  <dt>Commission statements</dt>
-                  <dd className="pcstat">
-                    <span>{cUser ? `${cUser.name} · ${cUser.email}` : '—'}</span>
-                    {team && cUsers.length > 0 && (
-                      <button type="button" className="btn btn--link" onClick={() => setPickC(true)}>
-                        Change<span className="vh"> who gets commission statements</span>
-                      </button>
-                    )}
-                  </dd>
-                </div>
               </dl>
             </section>
             <section className="card pcard" aria-labelledby="me-title">
@@ -425,7 +406,7 @@ export function ProfileSection({
                   Partner agreement
                 </h2>
                 <p className="pcard__text">
-                  {AGREEMENT.title} · {AGREEMENT.version}. Signed on {dayText(agr.signedOn)}, sent {whenLabel(agr.sentAt)}
+                  {AGREEMENT.title}. Signed on {dayText(agr.signedOn)}, sent {whenLabel(agr.sentAt)}
                   {agr.status === 'accepted' && agr.acceptedAt ? ` · accepted ${whenLabel(agr.acceptedAt)}` : ''}
                 </p>
               </div>
@@ -463,19 +444,6 @@ export function ProfileSection({
 
         {tab === 'team' && team && <TeamSection {...team} />}
         {viewing && <PreviewSheet d={viewing} open={previewing} onClose={() => setPreviewing(false)} note={viewing.note} />}
-        <CommissionPick
-          open={pickC}
-          users={cUsers}
-          value={cUser?.email ?? ''}
-          onClose={() => setPickC(false)}
-          onSave={(email) => {
-            setCemail(email);
-            set?.((p) => ({ ...p, form: { ...p.form, cemail: email } }));
-            const m = cUsers.find((x) => x.email === email);
-            if (m && email !== cUser?.email) team?.addLog?.(`Commission statements now go to ${m.name}`);
-            setPickC(false);
-          }}
-        />
 
         {tab === 'email' && (
           <section className="card pcard" aria-labelledby="pemail-title">
@@ -498,41 +466,3 @@ export function ProfileSection({
   );
 }
 
-/** Pick who gets commission statements: the team's users whose role may see commissions (Demo 1). */
-function CommissionPick({ open, users, value, onClose, onSave }: { open: boolean; users: { id: string; name: string; email?: string; role: string }[]; value: string; onClose: () => void; onSave: (email: string) => void }) {
-  const [v, setV] = useState(value);
-  const [seen, setSeen] = useState(open);
-  if (open !== seen) {
-    setSeen(open);
-    if (open) setV(value);
-  }
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      center
-      className="tsheet"
-      title="Commission statements go to"
-      footer={
-        <div className="asf asf--end">
-          <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={() => onSave(v)}>Save</Button>
-          </div>
-        </div>
-      }
-    >
-      <Field id="pc-user" label="User" hint="Only users whose role can see commissions are listed. Add someone on Branches and team first.">
-        <SelectInput id="pc-user" value={v} aria-describedby="pc-user-hint" onChange={(e) => setV(e.target.value)}>
-          {users.map((m) => (
-            <option key={m.id} value={m.email}>
-              {m.name} · {m.email} ({m.role})
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
-    </Sheet>
-  );
-}

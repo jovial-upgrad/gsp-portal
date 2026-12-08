@@ -142,10 +142,6 @@ function DetailsSummary({ s }: { s: SignupState }) {
         <dt>Owner</dt>
         <dd>{f.ownerSame ? `${owner} (you)` : `${owner} · ${f.ownerEmail}`}</dd>
       </div>
-      <div>
-        <dt>Commission statements</dt>
-        <dd>{f.cemail}</dd>
-      </div>
     </dl>
   );
 }
@@ -362,30 +358,6 @@ function DetailsForm({ s, set, onSaved, again }: { s: SignupState; set: SetState
           </AnimatePresence>
         </fieldset>
 
-        <fieldset className="fs">
-          <legend className="fs__legend">Commission</legend>
-          <Field id="su-cemail" required label="Commissions email" hint="Commission statements and payment receipts go here. Often your accounts team." error={show('cemail')}>
-            <TextInput
-              id="su-cemail"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="accounts@youragency.com"
-              value={f.cemail}
-              invalid={!!show('cemail')}
-              aria-describedby={describedBy('su-cemail', show('cemail'), true)}
-              onChange={(e) => up({ cemail: e.target.value })}
-              onBlur={() => touch('cemail')}
-              trailing={
-                !f.cemail && f.email ? (
-                  <button type="button" className="inline-action" onClick={() => up({ cemail: f.email.trim() })}>
-                    Use my email
-                  </button>
-                ) : undefined
-              }
-            />
-          </Field>
-        </fieldset>
       </div>
 
       <div className="card scard">

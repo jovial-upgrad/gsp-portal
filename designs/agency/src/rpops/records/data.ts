@@ -3,7 +3,7 @@ import type { Thread } from '../../data/threads';
  * RP Ops' recruitment partners (Nesil, 4 Nov): the Institution Team's records of them, plus what RP Ops does with
  * them. It verifies or sends back each onboarding document (with a note), keeps the GSP side (the BDM, the Master
  * Partner), edits the details, keeps the branches and the team (as the RP Admin's Profile does), and sends the
- * partner agreement: RP Ops uploads each version and sends it, the RP Admin signs it and uploads the signed copy, and
+ * partner agreement: RP Ops uploads each agreement and sends it, the RP Admin signs it and uploads the signed copy, and
  * RP Ops accepts it or sends it back. Accepting the first one approves the partner. One agreement is active at a
  * time. These stay in RP Ops' portal. 4 Nov (later): no first call.
  */
@@ -11,7 +11,6 @@ import { partnerManagerFor } from '../../data/partners';
 import { bulkRps } from '../../data/seedRps';
 import { sampleQueues, sampleRegions, sampleUsers } from '../../admin/data/config';
 import type { TeamRole } from '../../data/students';
-import { commissionUsers } from '../../data/team';
 import { sampleRps, todayIso, type RecruitmentPartner, type RpDoc } from '../../institution/data/records';
 import { withStanding, type Held, type Rejection, type StandingEvent } from '../../data/rpStanding';
 import type { DocAction, DocVersion } from '../../data/rpDocs';
@@ -41,8 +40,6 @@ export type FileMeta = { name: string; size: number };
 export type AgreementStatus = 'draft' | 'sent' | 'signed' | 'sent-back' | 'accepted' | 'replaced';
 export type OpsAgreement = {
   id: string;
-  /** What the RP sees, like "v4 · Nov 2026": generated, never typed (Jovial, 3 Dec; `nextAgreementVersion`). */
-  version: string;
   file: FileMeta;
   notes?: string;
   /** YYYY-MM-DD; empty: the day the signed copy is accepted. */
@@ -53,14 +50,14 @@ export type OpsAgreement = {
   signed?: { file: FileMeta; on: string; by: string; at: number };
   decision?: { by: string; at: number; reason?: string };
 };
-/** An agreement version's number: 4 for "v4 · Nov 2026" (0 when it has none). */
-export const versionNo = (v: string) => Number(/^v(\d+)/i.exec(v.trim())?.[1] ?? 0);
+/** A date as the RP and RP Ops read it: "8 Aug 2024". */
+const dayName = (d: string | number) => new Date(typeof d === 'string' ? `${d}T00:00` : d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /**
- * The version a new agreement gets (Jovial, 3 Dec: generated, never typed): the RP's next number after the highest it
- * has (v1, v2 …), with the month it's made, as the RP sees it: "v4 · Dec 2026".
+ * How an agreement is named (Jovial, 8 Dec: no version numbers, agreements are known by their dates): from the day it
+ * takes effect, else the day it was sent; a draft not yet sent is the draft.
  */
-export const nextAgreementVersion = (list: Pick<OpsAgreement, 'version'>[], at: number) =>
-  `v${Math.max(0, ...list.map((a) => versionNo(a.version))) + 1} · ${new Date(at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
+export const agreementName = (a: Pick<OpsAgreement, 'effective' | 'sent'>) =>
+  a.effective ? `Agreement from ${dayName(a.effective)}` : a.sent ? `Agreement sent ${dayName(a.sent.at)}` : 'Draft agreement';
 /** One of the RP's offices, with its BDM (set by the system from BDM assignment). The head office comes from the business details. */
 export type Branch = { id: string; name: string; country: string; state: string; city: string; contact: string; head?: boolean };
 /** Someone on the RP's team, as its Profile lists them: their contact, role and branch; `invited` until they accept. */
@@ -74,7 +71,6 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
   docs: OpsDoc[];
   state?: string;
   owner?: string;
-  cemail?: string;
   /** Its BDM at GSP (from Recruitment assignment), changed by RP Ops when needed. */
   recruitment: string;
   agreements: OpsAgreement[];
@@ -109,8 +105,8 @@ export const bdmFor = (country: string, city = '', state = '') => (country ? par
 /** GSP's BDMs, to change one to. */
 export const BDMS = ['Aditya Rao', 'Sneha Kulkarni', 'Rohit Malhotra', 'Saurabh Chaudhary', 'Ankita Sen', 'Meera Pillai', 'Sujan Shrestha', 'Rafiq Ahmed', 'Dilini Perera', 'Tran Minh', 'Tina Huynh'];
 
-const agreementFile = (v: number, month: string) => ({ name: `GSP-Partner-Agreement-v${v}-${month.replace(' ', '-')}.pdf`, size: 902_000 + v * 41_000 });
-const signedFile = (code: string, v: number) => ({ name: `${code}-agreement-v${v}-signed.pdf`, size: 1_380_000 + v * 52_000 });
+const agreementFile = (n: number, month: string) => ({ name: `GSP-Partner-Agreement-${month.replace(' ', '-')}.pdf`, size: 902_000 + n * 41_000 });
+const signedFile = (code: string, n: number, month: string) => ({ name: `${code}-agreement-${month.replace(' ', '-')}-signed.pdf`, size: 1_380_000 + n * 52_000 });
 
 /** The Institution Team's sample partners, with RP Ops' side added. */
 export function sampleOps(): OpsRp[] {
@@ -146,13 +142,13 @@ export function sampleOps(): OpsRp[] {
     const agreements: OpsAgreement[] =
       r.id === 'rp-horizon'
         ? [
-            { id: 'h2', version: 'v2 · Aug 2024', file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: '2024-08-10', sent: { at: Date.parse('2024-08-08T10:05:00'), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2), on: '2024-08-09', by: 'Ananya Rao', at: Date.parse('2024-08-09T16:40:00') }, decision: { by: 'Garima Bhardwaj', at: Date.parse('2024-08-10T09:15:00') } },
-            { id: 'h3', version: 'v3 · Nov 2026', file: agreementFile(3, 'Nov 2026'), notes: 'Commission tiers updated for 2027.', status: 'accepted', effective: '2026-12-01', sent: { at: now - 6 * 3_600_000, by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 3), on: todayIso(), by: 'Ananya Rao', at: now - 5 * 3_600_000 }, decision: { by: 'Garima Bhardwaj', at: now - 4 * 3_600_000 } },
+            { id: 'h2', file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: '2024-08-10', sent: { at: Date.parse('2024-08-08T10:05:00'), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2, 'Aug 2024'), on: '2024-08-09', by: 'Ananya Rao', at: Date.parse('2024-08-09T16:40:00') }, decision: { by: 'Garima Bhardwaj', at: Date.parse('2024-08-10T09:15:00') } },
+            { id: 'h3', file: agreementFile(3, 'Nov 2026'), notes: 'Commission tiers updated for 2027.', status: 'accepted', effective: '2026-12-01', sent: { at: now - 6 * 3_600_000, by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 3, 'Nov 2026'), on: todayIso(), by: 'Ananya Rao', at: now - 5 * 3_600_000 }, decision: { by: 'Garima Bhardwaj', at: now - 4 * 3_600_000 } },
           ]
         : r.status === 'Agreement signed' || r.status === 'Dormant' || r.status === 'Suspended'
-          ? [{ id: `${r.id}-a2`, version: 'v2 · Aug 2024', file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: r.since, sent: { at: Date.parse(`${r.since}T10:00:00`), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2), on: r.since, by: r.contact.name, at: Date.parse(`${r.since}T15:00:00`) }, decision: { by: 'Garima Bhardwaj', at: Date.parse(`${r.since}T17:30:00`) } }]
+          ? [{ id: `${r.id}-a2`, file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: r.since, sent: { at: Date.parse(`${r.since}T10:00:00`), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2, 'Aug 2024'), on: r.since, by: r.contact.name, at: Date.parse(`${r.since}T15:00:00`) }, decision: { by: 'Garima Bhardwaj', at: Date.parse(`${r.since}T17:30:00`) } }]
           : r.id === 'rp-kathmandu'
-            ? [{ id: 'k3', version: 'v3 · Nov 2026', file: agreementFile(3, 'Nov 2026'), status: 'sent', sent: { at: now - 2 * DAY, by: 'Garima Bhardwaj' } }]
+            ? [{ id: 'k3', file: agreementFile(3, 'Nov 2026'), status: 'sent', sent: { at: now - 2 * DAY, by: 'Garima Bhardwaj' } }]
             : [];
     // the seeded partners' state comes with their record (seedRps)
     const more = extra[r.id] ?? (bulkState.has(r.id) ? { state: bulkState.get(r.id) } : {});
@@ -237,15 +233,6 @@ export function agreementsOf(r: OpsRp) {
 
 /** The partner agreement is signed (one has been accepted): from then on, a verified document can't be sent back (Demo 1). */
 export const agreementSigned = (r: Pick<OpsRp, 'agreements' | 'status'>) => r.status === 'Agreement signed' || r.agreements.some((a) => a.status === 'accepted' || a.status === 'replaced');
-
-/**
- * Who gets the RP's commission statements (Demo 1): one of its users whose role may see commissions, picked, never a
- * typed address; until one is picked, its first admin.
- */
-export const commissionUser = (r: Pick<OpsRp, 'team' | 'cemail'>) => {
-  const ok = commissionUsers(r.team);
-  return ok.find((m) => m.email.toLowerCase() === (r.cemail ?? '').toLowerCase()) ?? ok[0];
-};
 
 /** Every onboarding document the RP sent is verified. */
 export const allVerified = (r: OpsRp) => r.docs.length > 0 && r.docs.every((d) => d.state === 'Verified');
