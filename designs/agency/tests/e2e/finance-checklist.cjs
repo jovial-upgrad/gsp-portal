@@ -18,6 +18,8 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
   const close = async () => { await p.keyboard.press('Escape'); await wait(400); };
   const menu = async (row, item) => { await row.locator('button[aria-label^="More for"]').click(); await wait(300); const mi = p.getByRole('menuitem', { name: item }); const n = await mi.count(); if (n) { await mi.first().click(); await wait(600); } else await p.keyboard.press('Escape'); return n > 0; };
   const search = async (q) => { await p.fill('#clines-q', q); await wait(500); };
+  // Jovial, 8 Dec: the three dots keep the few common actions; the rest are in the line's record (a footer button or More)
+  const recMenu = async (row, item) => { if (!(await menu(row, /^Open$/))) return false; const bt = p.locator('.lw-foot__acts > button').filter({ hasText: item }); if (await bt.count()) { await bt.first().click(); await wait(600); return true; } await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300); const mi = p.getByRole('menuitem', { name: item }); if (await mi.count()) { await mi.first().click(); await wait(600); return true; } await p.keyboard.press('Escape'); await close(); return false; };
   try {
     await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button', { timeout: 120000 }); await wait(1500);
     // CM-019 (2 Dec, F44/F47): My work opens with Where everything is, and setup problems are tasks there
@@ -72,33 +74,27 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
       await close();
     } else ok('CM-068, CM-069', false, 'View invoice in the line’s menu');
 
-    // CM-071, CM-076: Record payment checks
-    if (await menu(p.locator('main tbody tr').filter({ hasText: id1 }).first(), 'Record payment')) {
-      await p.fill('#cpay-date', '2030-01-01');
-      await dialog().getByRole('button', { name: 'Record payment' }).last().click(); await wait(300);
+    // CM-071, CM-076, CM-086 (Jovial and Suman, 8 Dec): Record payment's bank account and date, and Change amount, are gone:
+    // Mark paid asks neither (Xero has them), and a credit note with no amount says so
+    if (await menu(p.locator('main tbody tr').filter({ hasText: id1 }).first(), /^Mark paid/)) {
       const t = await dialog().innerText();
-      ok('CM-076', /can’t be in the future/.test(t), 'a date in the future: “It can’t be in the future.”');
-      const opts = (await p.locator('#cpay-bank option').allInnerTexts()).filter((o) => /\(\d{6}, [A-Z]{3}\)/.test(o));
-      ok('CM-071', opts.length >= 2 && opts.some((o) => /Westpac/.test(o)) && !opts.some((o) => /Airwallex/.test(o)), `bank accounts from Settings (${opts.length}: Westpac, HSBC; no Airwallex, Finance 1 Dec)`);
+      ok('CM-071', !(await p.locator('#cpay-bank').count()) && !(await p.locator('#cpay-date').count()), 'Mark paid asks no bank account or date');
       await close();
-    } else ok('CM-071, CM-076', false, 'Record payment in the line’s menu');
-
-    // CM-086: Change amount with nothing changed
-    if (await menu(p.locator('main tbody tr').filter({ hasText: id1 }).first(), 'Change amount')) {
-      await p.fill('#ccn-why', 'test');
-      if (await p.locator('#ccn-no').count()) await p.fill('#ccn-no', String(Date.now() % 100000));
-      await dialog().getByRole('button', { name: 'Post the difference' }).click(); await wait(300);
-      ok('CM-086', /No amount has changed/.test(await dialog().innerText()), 'Change amount with nothing changed: “No amount has changed.”');
-      ok('CM-083', !(await p.locator('#ccn-xero').count()), 'no invoice number asked until a difference is more');
+    } else ok('CM-071', false, 'Mark paid in the line’s menu');
+    if (await menu(p.locator('main tbody tr').filter({ hasText: id1 }).first(), /^Credit note$/)) {
+      await p.fill(`#ccn2-${id1}`, '');
+      await dialog().getByRole('button', { name: 'Raise credit note' }).click(); await wait(300);
+      ok('CM-086', /Enter the amount to credit/.test(await dialog().innerText()), 'a credit note with no amount: “Enter the amount to credit.”');
+      ok('CM-083', !(await p.locator('#ccn-xero').count()), 'no new invoice number asked');
       await close();
-    } else ok('CM-086', false, 'Change amount in the line’s menu');
+    } else ok('CM-086', false, 'Credit note in the line’s menu');
 
     // CM-143 Override, CM-144 Hold, CM-145 History on an unkept line
     await search('');
     await p.locator('#clines-status').selectOption({ label: 'Expected' }).catch(() => {}); await wait(500);
     const ex = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Expected$/ }) }).first();
     const exId = (await ex.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
-    if (await menu(ex, 'Override')) {
+    if (await menu(ex, /^Edit$/)) {
       const amt = Number((await p.inputValue('#cov-amount')).replace(/,/g, '')) || 100;
       await p.fill('#cov-amount', String(Math.round(amt + 50)));
       if (!(await p.inputValue('#cov-due'))) await p.fill('#cov-due', '2027-01-15');
@@ -108,12 +104,15 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
       await p.locator('#clines-status').selectOption({ index: 0 }).catch(() => {});
       await search(exId);
       ok('CM-143', /Overridden/.test(await p.locator('main tbody').innerText()), `Override: ${exId} shows Overridden`);
-    } else ok('CM-143', false, 'Override in the line’s menu');
-    if (await menu(p.locator('main tbody tr').filter({ hasText: exId }).first(), 'History')) {
+    } else ok('CM-143', false, 'Edit (Override) in the line’s menu');
+    // the record comes back after an action: close it; History is the record's Log tab (8 Dec)
+    if (await p.locator('.lw').count()) await close();
+    if (await menu(p.locator('main tbody tr').filter({ hasText: exId }).first(), /^Open$/)) {
+      await p.locator('.lw [role=tab]', { hasText: /^Log/ }).first().click(); await wait(300);
       const h = await dialog().innerText(); 
       ok('CM-145', /Rhythm Jain/.test(h) && /overr/i.test(h), 'History: who and what (the override)');
       await close();
-    } else ok('CM-145', false, 'History in the line’s menu');
+    } else ok('CM-145', false, 'the record’s Log');
 
     // CM-094: Not payable lines can't be ticked
     await search('');
@@ -134,13 +133,15 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     // CM-097: a clawback more than was paid is refused
     await p.locator('#clines-status').selectOption({ label: 'Paid' }).catch(() => {}); await wait(500);
     const pd = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Paid$/ }) }).filter({ hasText: /Course commission/ }).first();
-    if ((await pd.count()) && (await menu(pd, 'Record clawback'))) {
+    if ((await pd.count()) && (await recMenu(pd, 'Record clawback'))) {
       await p.fill('#ccb-amount', '99999999');
       await p.fill('#ccb-why', 'test').catch(() => {});
       await dialog().getByRole('button', { name: /Record clawback/ }).last().click(); await wait(300);
       ok('CM-097', /at most|more than|up to/i.test(await dialog().innerText()), 'a clawback above what was paid is refused');
       await close();
     } else ok('CM-097', false, 'Record clawback on a paid line');
+    // the line's record comes back once the clawback window closes (8 Dec): close it
+    await wait(400); if (await p.locator('.lw').count()) await close();
     await p.locator('#clines-status').selectOption({ index: 0 }).catch(() => {});
 
     // CM-006: University terms: GST per university

@@ -1,6 +1,6 @@
 // Finance, 1 Dec (the commissions working session): every line opens as a record in a pop-up; a university line paid
 // early (Expected or Ready to invoice) is recorded with its invoice number in one go; Credit note credits an invoiced
-// line on its own (no new invoice, Why required) and its line shows no due date; Override changes a line's amount,
+// line on its own (no new invoice, Why optional since 8 Dec) and its line shows no due date; Override changes a line's amount,
 // and on an invoiced line says the amount doesn't change there.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
@@ -18,7 +18,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width > 800) await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click();
     else await p.evaluate(() => [...document.querySelectorAll('button,a')].find((x) => x.textContent.trim() === 'Commission lines')?.click());
     await wait(1000);
-    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click(); await wait(800);
+    const allTab = p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }); if (await allTab.count()) { await allTab.first().click(); await wait(800); }
     return { ctx, p, errs };
   };
   const menu = async (p, id, item) => { await p.locator('main tbody tr').filter({ hasText: id }).first().locator('button[aria-label^="More for"]').click(); await wait(300); const m = p.getByRole('menuitem', { name: item }); if (!(await m.count())) { await p.keyboard.press('Escape'); return false; } await m.first().click(); await wait(600); return true; };
@@ -32,27 +32,26 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await r0.getByRole('button', { name: `Open ${id0}` }).click(); await wait(600);
     const rec = await p.getByRole('dialog').innerText();
     ok(rec.includes(id0) && /What it is/.test(rec) && /Invoice and payment/.test(rec) && /Documents/.test(rec) && /University terms/.test(rec) && /Working/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
-    ok(await p.getByRole('dialog').getByRole('button', { name: /^Actions/ }).count() === 1, 'the record has the line’s actions');
+    // Jovial, 8 Dec: the record's footer has the line's few actions as buttons, and the rest under More
+    ok(await p.getByRole('dialog').locator('.lw-foot__acts').getByRole('button', { name: /^(More|Edit|Raise invoice|Mark paid|Credit note|View invoice)/ }).count() >= 1, 'the record has the line’s actions');
     await p.keyboard.press('Escape'); await wait(400);
     ok(await menu(p, id0, /^Open$/) && /What it is/.test(await p.getByRole('dialog').innerText()), 'Open in the ⋯ menu opens it too');
     await p.keyboard.press('Escape'); await wait(400);
     // 4. Override changes a Ready to invoice line's amount
     const ready = rowOf(p, 'Ready to invoice');
     const idR = await idOf(ready.first()); const idR2 = await idOf(ready.nth(1));
-    await menu(p, idR, 'Override');
+    await menu(p, idR, /^Edit$/);
     await p.fill('#cov-amount', '777'); await p.fill('#cov-reason', 'Rate agreed by email'); await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(800);
     await search(p, idR);
     ok(/777/.test(await p.locator('main tbody tr').filter({ hasText: idR }).first().innerText()), `Override changes ${idR}’s amount to 777`);
     // 2. early payment on a Ready to invoice line: invoice number, then Paid
-    await menu(p, idR, /Record payment/);
-    ok(await p.locator('#cpay-inv').count() === 1, 'paid early: Record payment asks the invoice number');
-    await p.getByRole('dialog').getByRole('button', { name: 'Record payment' }).last().click(); await wait(300);
+    // Jovial, 8 Dec: Mark paid replaces Record payment: no bank account or date (Xero has them), no second window to confirm
+    await menu(p, idR, /Mark paid/);
+    ok(await p.locator('#cmp-inv').count() === 1, 'paid early: Mark paid asks the invoice number');
+    await p.getByRole('dialog').getByRole('button', { name: 'Mark paid' }).last().click(); await wait(300);
     ok(/Enter the invoice number/.test(await p.getByRole('dialog').innerText()), 'the invoice number is required');
-    await p.fill('#cpay-inv', '77001');
-    const opts = await p.locator('#cpay-bank option').allInnerTexts(); await p.selectOption('#cpay-bank', { label: opts.find((o) => /\(\d{6}, /.test(o)) });
-    if (!(await p.inputValue('#cpay-got'))) await p.fill('#cpay-got', '777');
-    await p.getByRole('dialog').getByRole('button', { name: 'Record payment' }).last().click(); await wait(400);
-    await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click(); await wait(900);
+    await p.fill('#cmp-inv', '77001');
+    await p.getByRole('dialog').getByRole('button', { name: 'Mark paid' }).last().click(); await wait(900);
     const paidRow = await p.locator('main tbody tr').filter({ hasText: idR }).first().innerText();
     ok(/Paid/.test(paidRow) && /77001/.test(paidRow), `${idR} is Paid on invoice …77001`);
     // 3. Credit note on an Overdue line: credited in full, no new invoice
@@ -61,15 +60,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1000); await p.locator('main .cov .itile', { hasText: /Overdue/ }).first().click(); await wait(800);
     const idO = await idOf(rowOf(p, 'Overdue').first());
     const app = ((await rowOf(p, 'Overdue').first().locator('td').nth(2).innerText()).match(/GSP-\d+/) || [])[0];
-    await menu(p, idO, /^Record payment$/);
-    ok(/invoice GSP-/.test(await p.getByRole('dialog').innerText()), 'Record payment shows the line’s invoice number');
+    await menu(p, idO, /^Mark paid$/);
+    ok(/on (GSP|INV)-/.test(await p.getByRole('dialog').innerText()), 'Mark paid shows the line’s invoice number');
     await p.keyboard.press('Escape'); await wait(400);
     ok(await menu(p, idO, /^Credit note$/), `${idO}: Credit note in the menu`);
-    ok(await p.locator('#ccn-xero').count() === 0 && (await p.inputValue(`#ccn-${idO}`)) === '0', 'credit note: whole line, no new invoice number');
-    await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(300);
-    ok(/Say why|required|Enter/i.test(await p.getByRole('dialog').innerText()), 'Why is required');
-    await p.fill('#ccn-why', 'Student withdrew, no commission due'); await p.fill('#ccn-no', '4401'); await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(400);
-    await p.getByRole('alertdialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1000);
+    // Jovial and Suman, 8 Dec: the amount to credit (the whole line by default), no new invoice number; Why is optional, no confirm window
+    ok(await p.locator('#ccn-xero').count() === 0 && Number((await p.inputValue(`#ccn2-${idO}`)).replace(/,/g, '')) > 0 && (await p.inputValue('#ccn2-no')) !== '', 'credit note: whole line by default, its number filled in, no new invoice number');
+    await p.fill('#ccn2-no', '4401'); await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1000);
     await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(400); await search(p, app);
     // the credit-note line is on its own CN number (its Invoice cell); the line it credits in full now reads Paid, settled by it (R491)
     const invCol = (await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Invoice/.test(h.trim()));
@@ -80,20 +77,28 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/\bPaid\b/.test(orig) && /Settled by credit note CN-4401/.test(orig) && !/\bInvoiced\b|Overdue/.test(orig.replace(/Settled by credit note.*/, '')), `QA r3 B5, R491: ${idO}, credited in full, reads Paid, settled by CN-4401 (${orig.replace(/\s+/g, ' ').slice(0, 90)})`);
     ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim() === '—', 'a credit note line has no due date');
     // Finance, 1 Dec: Record payment shows each line's invoice number
-    // Change status: from the ⋯ menu, Why required, kept
-    await search(p, idR2); await menu(p, idR2, 'Change status');
+    // Change status: from the record's More (Jovial, 8 Dec: the three dots keep only the few common actions), Why required, kept
+    await search(p, idR2); await menu(p, idR2, /^Open$/);
+    await p.getByRole('dialog').locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300);
+    await p.getByRole('menuitem', { name: 'Change status' }).click(); await wait(600);
     await p.getByRole('dialog').getByRole('button', { name: 'Change status' }).click(); await wait(300);
     ok(/Choose the status/.test(await p.getByRole('dialog').innerText()) && /Say why/.test(await p.getByRole('dialog').innerText()), 'Change status: the status and why are required');
     await p.selectOption('#cst-status', { label: 'Held' }); await p.fill('#cst-why', 'Waiting for the university’s statement');
     await p.getByRole('dialog').getByRole('button', { name: 'Change status' }).click(); await wait(900);
+    // the record the action came from opens again (Jovial, 8 Dec)
+    ok(await p.locator('.lw').count() === 1, 'the record comes back after Change status');
+    await p.keyboard.press('Escape'); await wait(500);
     const st = await p.locator('main tbody tr').filter({ hasText: idR2 }).first().innerText();
     ok(/Held/.test(st) && /Status set to Held by/.test(st), `${idR2}: status set by hand to Held, and says by whom and why`);
     // 4. on an invoiced line, Override is only its due date or hold, and says the amount doesn't change
     await search(p, ''); await p.getByRole('button', { name: 'Clear filters' }).first().click().catch(() => {}); await wait(400);
     await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).click(); await wait(500);
     const idK = await idOf(rowOf(p, '(Invoiced|Overdue)').first());
-    await menu(p, idK, 'Due date or hold');
-    ok(await p.locator('#cov-amount').isDisabled() && /doesn’t change here/.test(await p.getByRole('dialog').innerText()), 'Override on an invoiced line: the amount doesn’t change there, and says so');
+    // Jovial, 8 Dec: Edit on an invoiced line goes where its state allows: edited in place until exported (E38) or this
+    // month (R493); otherwise its due date or hold only, the amount locked
+    await menu(p, idK, /^Edit/);
+    const ed = await p.getByRole('dialog').innerText();
+    ok(/Edit amount|this month/.test(ed) || ((await p.locator('#cov-amount').count()) && (await p.locator('#cov-amount').isDisabled()) && /doesn’t change here/.test(ed)), `Edit on an invoiced line: ${ed.split('\n')[0]}`);
     await p.keyboard.press('Escape');
     ok(!errs.length, `no page errors ${errs.join(' | ')}`);
     await ctx.close();
