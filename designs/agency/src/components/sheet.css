@@ -130,3 +130,55 @@
 /* one pop-up at a time (Nesil, 3 Dec; R343): a pop-up with another over it stays open but out of sight until that one closes */
 .sheet-wrap.is-covered,
 .confirm-wrap.is-covered { visibility: hidden; pointer-events: none; }
+
+/* Jovial, 8 Dec: a form drawn in place inside a record (SheetInline) */
+.sheet-inline {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e3e6ec);
+}
+.sheet-inline__t {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.sheet-inline__sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-2, #5b6270);
+}
+.sheet-inline__foot {
+  border-top: 1px solid var(--line, #e3e6ec);
+  padding-top: 12px;
+}
+.sheet-inline__foot .asf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.sheet-inline__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet-inline__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2, #5b6270);
+  cursor: pointer;
+}
+.sheet-inline__x:hover {
+  background: var(--surface-2, #f1f3f7);
+}

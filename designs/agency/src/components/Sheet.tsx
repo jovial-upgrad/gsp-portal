@@ -31,7 +31,41 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * It renders into the overlay layer (#layer), which sits over the app or the phone frame, so it never
  * scrolls away with the page. Focus moves in, stays in, and goes back to what opened it; Esc and the scrim close it.
  */
-export function Sheet({
+/**
+ * Jovial, 8 Dec: a form can open inside a record instead of over it. Inside `<SheetInline>` a sheet draws as a card in
+ * place (its title, sub, body and footer), with no scrim and no second window.
+ */
+const SheetInlineCtx = createContext(false);
+export function SheetInline({ children }: { children: ReactNode }) {
+  return <SheetInlineCtx.Provider value={true}>{children}</SheetInlineCtx.Provider>;
+}
+type SheetProps = Parameters<typeof SheetPanel>[0];
+export function Sheet(props: SheetProps) {
+  const inline = useContext(SheetInlineCtx);
+  if (!inline) return <SheetPanel {...props} />;
+  if (!props.open) return null;
+  return (
+    <SheetCloseCtx.Provider value={props.onClose}>
+      <section className={`sheet-inline ${props.className ?? ''}`} aria-label={props.title}>
+        <div className="sheet-inline__head">
+          <div>
+            <h3 className="sheet-inline__t">{props.title}</h3>
+            {props.sub && <p className="sheet-inline__sub">{props.sub}</p>}
+          </div>
+          <button type="button" className="sheet-inline__x" aria-label={`Close ${props.title}`} onClick={props.onClose}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+        {props.band}
+        {props.nav}
+        <div className="sheet-inline__body">{props.children}</div>
+        {props.footer && <div className="sheet-inline__foot">{props.footer}</div>}
+      </section>
+    </SheetCloseCtx.Provider>
+  );
+}
+
+function SheetPanel({
   open,
   onClose,
   title,

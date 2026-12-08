@@ -809,3 +809,50 @@
 /* the filters: the main ones, then More filters */
 .clines .stools__row--adv { padding-top: var(--sp-12); border-top: 1px dashed var(--line); }
 .clines .clines__more { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Jovial, 8 Dec: the record's top right (Mark verified, its invoice, Add lines), the action drawn inside it, AUD in place */
+.lw-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: -4px 0 8px;
+}
+.lw-pane {
+  margin-bottom: 16px;
+  scroll-margin-top: 96px;
+}
+.lw-pane .iform__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 16px;
+}
+.lw-pane .iform__wide {
+  grid-column: 1 / -1;
+}
+.lw-aud__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lw-aud__edit .control {
+  width: 140px;
+  height: 36px;
+}
+/* an application's lines: one short row each */
+.clines-app td,
+.clines-app th {
+  padding-block: 10px;
+  vertical-align: middle;
+}
+.clines-app__what {
+  min-width: 220px;
+  max-width: 360px;
+}
+.clines-app__note {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

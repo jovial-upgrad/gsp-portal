@@ -22,21 +22,30 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await p.keyboard.press('Escape');
   // record: Edit closes the record, opens Override; Cancel brings the record back
   await p.locator('main tbody tr').filter({ hasText: id }).first().getByRole('button', { name: `Open ${id}` }).click(); await wait(600);
-  const foot = await dlg().last().locator('.lw-foot__acts').innerText(); ok(/Edit/.test(foot) && /Raise invoice/.test(foot) && /More/.test(foot), 'record footer: ' + T(foot));
+  const foot = await dlg().last().locator('.lw-foot__acts').innerText(); const top = await dlg().last().locator('.lw-top').innerText();
+  ok(/Edit/.test(foot) && /More/.test(foot) && /Mark verified/.test(top) && /Raise invoice/.test(top) && /Add lines/.test(top), 'record: Mark verified, Raise invoice and Add lines at the top; Edit and More at the foot: ' + T(top + ' | ' + foot));
   await dlg().last().locator('.lw-foot__acts').getByRole('button', { name: 'Edit' }).click(); await wait(600);
-  ok(await dlg().count() === 1 && /Override/.test(await dlg().innerText()), 'Edit from the record: only the Override window is open');
-  await dlg().getByRole('button', { name: 'Cancel' }).click(); await wait(800);
-  ok(await dlg().count() === 1 && /What it is/.test(await dlg().innerText()), 'Cancel brings the record back');
-  // raise invoice from the record
-  await dlg().locator('.lw-foot__acts').getByRole('button', { name: /^Raise invoice/ }).click(); await wait(600);
+  ok(await dlg().count() === 1 && /Edit /.test(await dlg().locator('.lw-pane').innerText()) && await dlg().locator('#cov-status').count() === 1, 'Edit opens inside the record (Change status is part of it), no second window');
+  await dlg().locator('.lw-pane').getByRole('button', { name: 'Cancel' }).click(); await wait(500);
+  ok(await dlg().count() === 1 && !(await dlg().locator('.lw-pane').count()) && /What it is/.test(await dlg().innerText()), 'Cancel closes the form; the record stays');
+  for (const item of ['Student withdrew', 'Mark not payable', 'Edit key details']) {
+    await dlg().locator('.lw-foot__acts').getByRole('button', { name: /^More/ }).click(); await wait(300);
+    await p.getByRole('menuitem', { name: item }).click(); await wait(700);
+    ok(await dlg().count() === 1 && await dlg().locator('.lw-pane .sheet-inline').count() === 1, `${item} opens inside the record`);
+    await dlg().locator('.lw-pane .sheet-inline__x').first().click(); await wait(400);
+  }
+  await dlg().locator('.lw-aud button', { hasText: 'Enter' }).click(); await dlg().locator('.lw-aud input').fill('1234'); await dlg().locator('.lw-aud').getByRole('button', { name: 'Save' }).click(); await wait(500);
+  ok(/AUD 1,234/.test(await dlg().locator('.lw-aud').innerText()), 'AUD from Xero is entered in the record');
+  // raise invoice from the record's top (its own window; the record comes back)
+  await dlg().locator('.lw-top').getByRole('button', { name: /^Raise invoice/ }).click(); await wait(600);
   await dlg().last().locator('input').first().fill('8101'); await dlg().last().getByRole('button', { name: 'Raise invoice' }).click(); await wait(1000);
   ok(await dlg().count() === 1 && /INV-8101/.test(await dlg().innerText()), 'invoice raised, the record is back, showing INV-8101');
   // credit note from the record: default the whole line
   await dlg().locator('.lw-foot__acts').getByRole('button', { name: 'Credit note' }).click(); await wait(600);
-  const cn = await dlg().innerText(); ok(/amount to take off/.test(cn) && !/New invoice number/.test(cn) && /Why \(optional\)/.test(cn), 'credit note asks the amount to take off, Why optional: ' + T(cn).slice(0, 200));
+  const cn = await dlg().locator('.lw-pane').innerText(); ok(/amount to take off/.test(cn) && !/New invoice number/.test(cn) && /Why \(optional\)/.test(cn), 'credit note asks the amount to take off, Why optional: ' + T(cn).slice(0, 200));
   await dlg().getByRole('button', { name: 'Raise credit note' }).click(); await wait(1200);
   const toast = (await p.locator('.toast, [role=status]').allInnerTexts()).join(' | '); ok(/Credit note CN-?\S* raised/.test(toast), 'credit note raised: ' + T(toast).slice(0, 200));
-  ok(await dlg().count() === 1, 'one window: the record is back');
+  ok(await dlg().count() === 1 && !(await dlg().locator('.lw-pane').count()), 'one window: the record, its form closed');
   await p.keyboard.press('Escape'); await wait(400);
   items = await menu(id); ok(!items.includes('Credit note'), `credited in full, no second credit note: ${items.join(' · ')}`); await p.keyboard.press('Escape');
   // a second line: raise, mark paid, then credit note (less) on the paid line

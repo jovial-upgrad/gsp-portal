@@ -19,7 +19,7 @@ import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
 import { StatusPill, reducedWords, shortWords } from './parts';
-import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
+import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
@@ -81,6 +81,8 @@ export function LineRecord({
   onPeekApp,
   main,
   more,
+  top,
+  pane,
   rpInvoice,
   focus = '',
 }: {
@@ -97,6 +99,10 @@ export function LineRecord({
   /** Jovial, 8 Dec: the line's few actions, as buttons (the same as its three dots, but Open), and the rest under More. */
   main: (t: Tx) => MenuItem[];
   more: (t: Tx) => MenuItem[];
+  /** Jovial, 8 Dec: at the top right: its invoice and Add lines (beside Mark verified). */
+  top?: (t: Tx) => MenuItem[];
+  /** The picked action's form, drawn inside the record (Jovial, 8 Dec: no second window). */
+  pane?: ReactNode;
   /** The RP's invoice for this line: look at it, accept it or send it back, here (Suman, 8 Dec). */
   rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void };
   /** Open on a part of the line ('invoice': the RP's invoice). */
@@ -112,6 +118,12 @@ export function LineRecord({
     setCopied(false);
   }, [id]);
   const mails = useLinkedMails(t?.app ?? '');
+  useEffect(() => {
+    if (pane) {
+      setTab('line');
+      requestAnimationFrame(() => document.querySelector('.lw-pane')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
+  }, [!!pane]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!t) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const a = apps.find((x) => x.id === t.app);
   const en = s.enrolments.find((e) => e.app === t.app);
@@ -161,11 +173,6 @@ export function LineRecord({
             )}
           </div>
           <div className="lw-foot__acts">
-            {who && (
-              <Button variant="secondary" onClick={verify}>
-                {review ? 'Back to To review' : 'Mark verified'}
-              </Button>
-            )}
             {more(t).length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t)} />}
             {main(t).map((x, i) => (
               <Button key={x.id} variant={i === main(t).length - 1 ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
@@ -176,12 +183,25 @@ export function LineRecord({
         </div>
       }
     >
+      <div className="lw-top" role="group" aria-label={`${t.id}: verify and invoice`}>
+        {who && (
+          <Button size="sm" variant="secondary" iconLeft={review ? undefined : <Icon name="check" size={16} />} onClick={verify}>
+            {review ? 'Back to To review' : 'Mark verified'}
+          </Button>
+        )}
+        {(top?.(t) ?? []).map((x, i, all) => (
+          <Button key={x.id} size="sm" variant={i === 0 && all.length > 1 ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick}>
+            {x.label}
+          </Button>
+        ))}
+      </div>
       <Hero t={t} s={s} openApp={onOpenApp ?? onPeekApp} />
       <div className="lw-tabs">
         <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.key === 'rp' && t.mp ? 'Master partner terms' : x.label, n: counts[x.key] || undefined }))} />
       </div>
       <div className="lw-panel" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
-        {tab === 'line' && <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} />}
+        {tab === 'line' && pane && <div className="lw-pane">{pane}</div>}
+        {tab === 'line' && <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} />}
         {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
         {tab === 'uni' && <UniTab t={t} s={s} res={res} a={a} en={en} />}
         {tab === 'rp' && <RpTab t={t} s={s} res={res} />}
@@ -269,7 +289,7 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
   );
 }
 
-function LineTab({ t, s, res, rpInvoice, focus }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string }) {
+function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string } }) {
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   useEffect(() => {
     if (focus === 'invoice') document.getElementById(`lw-rpinv-${t.id}`)?.scrollIntoView({ block: 'center' });
@@ -341,6 +361,8 @@ function LineTab({ t, s, res, rpInvoice, focus }: { t: Tx; s: CommState; res: Re
             <Row key={i} k={`Paid to RP ${dayText(p.date)}`}>{rpName(p.rp)}, {p.by}</Row>
           ))}
           {!receipts.length && !rpPays.length && !t.received && <Row k="Payments">None yet</Row>}
+          {/* Jovial, 8 Dec: the AUD amount as Xero has it, entered here in the record (R494: locked once entered) */}
+          {who && <AudRow t={t} who={who} />}
         </dl>
       </Card>
       {related.length > 0 && (
@@ -699,6 +721,52 @@ function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; titl
       </span>
       <p className="iw-strong">{title}</p>
       <p className="lw-quiet">{text}</p>
+    </div>
+  );
+}
+
+/** The AUD as Xero has it, in the line's record: shown, or entered in place (R494). */
+function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => (setEdit(false), setV(''), setErr('')), [t.id]);
+  const save = () => {
+    const n = Number(v.replace(/,/g, ''));
+    if (!v.trim() || Number.isNaN(n)) return setErr('Enter the AUD amount from Xero.');
+    enterAudFromXero(t.id, n, who.name, t.audXero?.aud);
+    setEdit(false);
+  };
+  return (
+    <div className="lw-row lw-aud">
+      <dt>
+        <label htmlFor={`lw-aud-${t.id}`}>AUD (from Xero)</label>
+      </dt>
+      <dd>
+        {edit ? (
+          <span className="lw-aud__edit">
+            <input id={`lw-aud-${t.id}`} className="control" inputMode="decimal" value={v} aria-invalid={!!err} aria-describedby={err ? `lw-aud-e-${t.id}` : undefined} onChange={(e) => (setV(e.target.value), setErr(''))} onKeyDown={(e) => e.key === 'Enter' && save()} autoFocus />
+            <Button size="sm" variant="secondary" onClick={() => setEdit(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={save}>
+              Save
+            </Button>
+            {err && (
+              <span className="cerr" id={`lw-aud-e-${t.id}`} role="alert">
+                {err}
+              </span>
+            )}
+          </span>
+        ) : (
+          <>
+            {t.audXero ? <>{money(t.audXero.aud, 'AUD')}<span className="lw-quiet">{` · entered by ${t.audXero.by}`}</span></> : <span className="lw-quiet">Not entered</span>}{' '}
+            <button type="button" className="btn btn--link" onClick={() => (setV(t.audXero ? String(t.audXero.aud) : ''), setEdit(true))}>
+              {t.audXero ? 'Change' : 'Enter'}
+            </button>
+          </>
+        )}
+      </dd>
     </div>
   );
 }

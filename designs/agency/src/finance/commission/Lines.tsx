@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
-import { Sheet } from '../../components/Sheet';
+import { Sheet, SheetInline } from '../../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
 import { Filter, PageHead, Pager, downloadCsv, useAsk, usePaged } from '../../institution/records/parts';
@@ -11,17 +11,17 @@ import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
-import { HowWorked, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
+import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, totalsText, type Result, type Tx } from './engine';
-import { blankView, csvRows, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, gstOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
+import { blankView, csvRows, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
-import { appliedOptions, feeInvoiced, lineFees, termsApplied } from './applied';
+import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff, acceptRpInvoice, pickNotices } from './store';
-import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, YES_NO, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
+import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
@@ -121,6 +121,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [back, setBack] = useState<string | null>(null);
   // Jovial, 8 Dec: the record an action was picked in, to open again once that action's window closes
   const [returnTo, setReturnTo] = useState<string | null>(null);
+  // Jovial, 8 Dec: the open record shows the picked action's form inside it
+  const [inPane, setInPane] = useState(false);
   const [recordAt, setRecordAt] = useState<'' | 'invoice'>('');
   // Jovial, 8 Dec: Mark paid (no bank account or date: Xero has them), the credit note, and the notices chosen
   const [marking, setMarking] = useState<Tx[] | null>(null);
@@ -141,8 +143,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const side = v.side;
   // 17 Nov (Jovial): show the working: the terms that priced each line, its fee, and each student's fee invoiced so far
   const applied = useMemo(() => new Map(res.txs.map((t) => [t.id, termsApplied(t, s, res)])), [res, s]);
-  const fees = useMemo(() => lineFees(res, s, apps), [res, s, apps]);
-  const invoicedFee = useMemo(() => feeInvoiced(res, fees), [res, fees]);
   const appliedOf = (t: Tx) => applied.get(t.id) ?? '';
   // Jovial, 2 Dec: the Review tab became the line's window; whether an application is verified is a filter here
   const verifiedApps = useMemo(() => new Set((s.reviews ?? []).map((r) => r.app)), [s.reviews]);
@@ -306,9 +306,13 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const hand = isHandEntered(t);
     const hands = handStatuses(t.side).filter((x) => x !== t.status);
     const month = monthOpen(t, s, today);
+    // Jovial, 8 Dec: an action picked in the line's record opens inside it (no second window); only Raise invoice, its
+    // invoice and Add lines open on their own, and the record comes back when they close
     const go = (fn: () => void) => () => {
-      // Jovial, 8 Dec: one pop-up at a time. An action picked in the line's record closes it, and the record comes back
-      // when the action's window closes
+      if (openTx === t.id) setInPane(true);
+      fn();
+    };
+    const apart = (fn: () => void) => () => {
       if (openTx === t.id) {
         setOpenTx(null);
         setReturnTo(t.id);
@@ -331,9 +335,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const rpInv = rpInvoiceOf(t)[0];
     const invoice: MenuItem | null = uni
       ? !t.invoice && t.amount > 0 && !t.adjusts && (RAISE_FROM as readonly string[]).includes(t.status)
-        ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice (before earned date)' : 'Raise invoice', icon: 'send', onPick: go(() => doRaise([t])) }
+        ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice (before earned date)' : 'Raise invoice', icon: 'send', onPick: apart(() => doRaise([t])) }
         : t.invoice
-          ? { id: 'view-inv', label: isCreditLine(t) ? 'View credit note' : 'View invoice', icon: 'eye', onPick: go(() => viewInvoice(t.invoice!)) }
+          ? { id: 'view-inv', label: isCreditLine(t) ? 'View credit note' : 'View invoice', icon: 'eye', onPick: apart(() => viewInvoice(t.invoice!)) }
           : null
       : rpInv
         ? { id: 'rp-inv', label: rpInv.state === 'To check' ? 'Check RP invoice' : 'View RP invoice', icon: 'eye', onPick: () => (setOpenTx(t.id), setRecordAt('invoice')) }
@@ -359,22 +363,22 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       // Lav via Suman, 8 Dec: which notices apply to this application's RP commission
       ...(t.side === 'rp' && (res0.byApp.get(t.app)?.rpUsed?.covering?.length ?? 0) > 0 ? [{ id: 'notices', label: 'Choose notices…', icon: 'edit' as const, onPick: go(() => setPicking(t)) }] : []),
       ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: go(() => setFollowing(t)) }] : []),
-      ...(live && hands.length && !kept && !t.received ? [{ id: 'status', label: 'Change status', icon: 'edit' as const, onPick: go(() => setStatusOf(t)) }] : []),
       // a kept line outside its month: its due date and hold (Edit goes to the same window)
-      { id: 'aud-xero', label: t.audXero ? 'Change AUD from Xero' : 'AUD from Xero', icon: 'wallet' as const, onPick: go(() => setAudOf(t)) },
       ...(t.status === PART_PAID ? [{ id: 'writeoff', label: 'Write off the rest', icon: 'minus' as const, onPick: go(() => setWriting(t)) }] : []),
       ...(uni && t.type !== 'Clawback' && (groupOf(t.side, t.status) === 'paid' || t.status === PART_PAID) ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: go(() => setClawing(t)) }] : []),
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
       ...(uni && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: go(() => setLeaving(t.app)) }] : []),
       ...(manual.has(t.id) ? [{ id: 'lift-np', label: 'Lift Not payable', icon: 'refresh' as const, onPick: () => (liftNotPayable(t.id, who.name), say(`${t.id}: Not payable lifted.`)) }] : groupOf(t.side, t.status) === 'paid' || !canTick(t) ? [] : [{ id: 'not-payable', label: 'Mark not payable', icon: 'minus' as const, onPick: go(() => setNoPay(t)) }]),
       { id: 'keys', label: 'Edit key details', icon: 'edit' as const, onPick: go(() => setKeysOf(t.app)) },
-      { id: 'add-lines', label: 'Add lines', icon: 'plus' as const, onPick: go(() => (setAddSide(t.side), setAddTo(t.app))) },
-      ...(manualIdOf(t) && !t.frozen
+            ...(manualIdOf(t) && !t.frozen
         ? [{ id: 'delete', label: 'Delete line', icon: 'trash' as const, danger: true, onPick: () => (setOpenTx(null), ask(`Delete ${t.id}?`, 'Delete', <p>It was added by hand and isn’t invoiced or requested yet. Deleting it is logged.</p>, () => (deleteManualLine(manualIdOf(t)!, t.id, who.name), say(`${t.id} deleted.`)))) }]
         : []),
     ];
     const app: MenuItem[] = canOpen ? [{ id: 'app', label: 'Open application', icon: 'external', onPick: () => (setOpenTx(null), onOpenApp!(t.app)) }] : [];
-    return { main, more, app };
+    // Jovial, 8 Dec: at the top of the record: Mark verified (the record's own), its invoice, and Add lines
+    const top: MenuItem[] = [...(invoice ? [invoice] : []), { id: 'add-lines', label: 'Add lines', icon: 'plus', onPick: apart(() => (setAddSide(t.side), setAddTo(t.app))) }];
+    const foot = main.filter((x) => x.id !== invoice?.id);
+    return { main, more, app, top, foot, hands: live && !kept && !t.received ? hands : [] };
   };
   /** Jovial, 8 Dec: the three dots: Open, then the line's few actions (five at most, the same for every line). */
   const dotsOf = (t: Tx): MenuItem[] => [{ id: 'open', label: 'Open', icon: 'eye', onPick: () => setOpenTx(t.id) }, ...menuOf(t).main];
@@ -400,12 +404,224 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
   const anySheet = !!(inv || noPay || paying || short || raising || creditNote || marking || picking || following || keysOf || addTo || leaving || versioning || correcting || writing || clawing || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
   useEffect(() => {
+    if (!anySheet && inPane) setInPane(false);
+  }, [anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     if (!returnTo || anySheet) return;
     const id = returnTo;
     const t0 = window.setTimeout(() => (setOpenTx(id), setReturnTo(null)), 60);
     return () => window.clearTimeout(t0);
   }, [returnTo, anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
+  // every action's window; inside an open record (inPane) they draw in place there
+  const sheets = (
+    <>
+      <InvoiceSheet doc={inv} onClose={() => setInv(null)} />
+      <NotPayableSheet t={noPay} reasons={s.settings.notPayableReasons ?? []} onClose={() => setNoPay(null)} onDone={(reason) => (markNotPayable([noPay!.id], reason, who.name), say(`${noPay!.id} marked not payable.`), setNoPay(null))} />
+      <PaymentSheet
+        txs={paying}
+        onClose={() => setPaying(null)}
+        ask={ask}
+        banks={xeroSettings(s).banks}
+        taken={takenNos}
+        onDone={(paid, less, date, instal, bank, invoice, gross) => {
+          const t = paying![0];
+          const lessIds = Object.keys(less);
+          // Suman, 1 Dec: a line paid less for good isn't paid on its invoice: it's credited in full and invoiced again at what came in
+          // Finance, 1 Dec: paid early, so the invoice is raised with Finance's number first
+          if (invoice) raiseInvoice(t.uni, paying!.filter((x) => !x.invoice).map((x) => x.id), who.name, invoice);
+          const ids = Object.keys(paid).filter((x) => !lessIds.includes(x));
+          // what landed in the bank, split between the lines paid on their invoice and those invoiced again
+          const all = Object.values(paid).reduce((n, x) => n + x, 0);
+          const part = (sum: number) => ({ name: bank.name, got: { amount: roundMoney(all ? (bank.got.amount * sum) / all : 0, bank.got.currency), currency: bank.got.currency } });
+          if (ids.length) {
+            const amount = roundMoney(ids.reduce((n, x) => n + (paid[x] ?? 0), 0), t.currency);
+            // what came in, as the university paid it (including GST where the line has it)
+            const came = roundMoney(ids.reduce((n, x) => n + (gross[x] ?? paid[x] ?? 0), 0), t.currency);
+            const nPaid = ids.length - instal.length;
+            recordPayment(t.uni, ids, came, t.currency, date, who.name, Object.fromEntries(ids.map((x) => [x, paid[x]])), Object.fromEntries(instal.map((x) => [x, s.settings.partReasons[0] ?? ''])), lessIds.length ? part(amount) : bank, Object.fromEntries(ids.filter((x) => gross[x] != null).map((x) => [x, gross[x]])));
+            say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${money(came, t.currency)} from ${t.uniName} recorded into ${bank.name}${nPaid ? `: ${nPaid === 1 && ids.length === 1 ? `${ids[0]} is Paid` : `${nPaid} ${nPaid === 1 ? 'line' : 'lines'} Paid`}` : ''}${instal.length ? `${nPaid ? ',' : ':'} ${instal.length === 1 ? `${instal[0]} stays Part paid` : `${instal.length} lines stay Part paid`}, the rest coming later` : ''}${lessIds.length ? `. ${lessIds.length === 1 ? 'One line was' : `${lessIds.length} lines were`} paid less: settle ${lessIds.length === 1 ? 'it' : 'them'} next` : ''}.`);
+          }
+          setPaying(null);
+          setTicked([]);
+          if (lessIds.length) setShort({ items: paying!.filter((x) => lessIds.includes(x.id)).map((x) => ({ t: x, paid: paid[x.id] ?? 0 })), date, bank: part(lessIds.reduce((n, x) => n + (paid[x] ?? 0), 0)) });
+        }}
+      />
+      <ShortPaymentSheet
+        items={short?.items ?? null}
+        taken={takenNos}
+        ask={ask}
+        onClose={() => setShort(null)}
+        onDone={(number, why) => {
+          const sp = short!;
+          const cur = sp.items[0].t.currency;
+          const got = roundMoney(sp.items.reduce((n, x) => n + x.paid, 0), cur);
+          const out = shortPayment(sp.items.map((x) => ({ tx: x.t.id, invoice: x.t.invoice!, uni: x.t.uni, paid: x.paid })), number, why, sp.date, who.name, cur, sp.bank, extra);
+          // R281: the edit path (not exported yet) or the credit path (exported), line by line
+          say([out.edited.length ? `${out.edited.join(', ')} edited down to what was paid and recorded Paid, no credit note` : '', out.credits.length ? `${out.credits.join(', ')} credits the original in full; ${number} invoices what came in, recorded Paid` : ''].filter(Boolean).join('. ') + `. ${money(got, cur)} in all; the RP lines shrink in proportion.`);
+          setShort(null);
+        }}
+      />
+      <XeroSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} body={raising?.body} taken={takenNos} go={(n) => raising?.go(n)} onClose={() => setRaising(null)} />
+      <CreditNoteSheet txs={creditNote} res={res} taken={takenNos} by={who.name} extra={extra} onClose={() => setCreditNote(null)} onDone={(msg) => (say(msg), setCreditNote(null), setTicked([]))} />
+      <UniPaidSheet
+        txs={marking}
+        taken={takenNos}
+        onClose={() => setMarking(null)}
+        onDone={(invoice, aud) => {
+          const pick = marking!;
+          const t = pick[0];
+          if (invoice) raiseInvoice(t.uni, pick.filter((x) => !x.invoice).map((x) => x.id), who.name, invoice);
+          const ids = pick.map((x) => x.id);
+          const gross = Object.fromEntries(pick.map((x) => [x.id, owedGross(x)]));
+          const came = roundMoney(pick.reduce((n, x) => n + owedGross(x), 0), t.currency);
+          recordPayment(t.uni, ids, came, t.currency, todayIso(), who.name, Object.fromEntries(pick.map((x) => [x.id, owedNet(x)])), {}, undefined, gross);
+          if (aud != null && came > 0) pick.forEach((x) => enterAudFromXero(x.id, roundMoney((aud * owedGross(x)) / came, 'AUD'), who.name, x.audXero?.aud));
+          say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${ids.length === 1 ? `${ids[0]} is Paid` : `${ids.length} lines Paid`}: ${money(came, t.currency)} from ${t.uniName}${aud != null ? `, ${money(aud, 'AUD')} in Xero` : ''}.`);
+          setMarking(null);
+          setTicked([]);
+        }}
+      />
+      <NoticePickSheet
+        t={picking}
+        res={res0}
+        onClose={() => setPicking(null)}
+        onDone={(ids, why) => {
+          const t = picking!;
+          const names = ids.map((id) => s.notices.find((n) => n.id === id)?.name ?? id).join(', ');
+          pickNotices(t.app, ids, names, why, who.name, res0.txs.filter((x) => x.app === t.app && x.side === 'rp').map((x) => x.id));
+          say(`${t.app}: ${ids.length ? `${names} ${ids.length === 1 ? 'applies' : 'apply'}` : 'no notice applies'} to the RP commission.`);
+          setPicking(null);
+        }}
+      />
+      <FollowsSheet t={following} res={res0} onClose={() => setFollowing(null)} onDone={(uni, reason) => (followUniLine(following!.id, uni, reason, who.name), say(`${following!.id} now follows ${uni}.`), setFollowing(null))} />
+      <KeyDetailsSheet app={keysOf} res={res} apps={apps} setApps={setApps} by={who.name} say={say} onClose={() => setKeysOf(null)} />
+      <AddLinesSheet
+        side={addSide}
+        app={addTo}
+        res={res}
+        by={who.name}
+        ask={ask}
+        onClose={() => setAddTo(null)}
+        onDone={(msg) => {
+          say(msg);
+          setAddTo(null);
+        }}
+      />
+      <WithdrawSheet
+        app={leaving}
+        res={res}
+        by={who.name}
+        ask={ask}
+        onClose={() => setLeaving(null)}
+        onDone={(msg) => {
+          say(msg);
+          setLeaving(null);
+        }}
+      />
+      <XeroExportSheet open={xeroOut} res={res0} apps={apps} students={students} by={who.name} say={say} onClose={() => setXeroOut(false)} />
+      <BulkWithdrawSheet
+        open={bulkOut}
+        res={res}
+        by={who.name}
+        ask={ask}
+        onClose={() => setBulkOut(false)}
+        onDone={(msg) => {
+          say(msg);
+          setBulkOut(false);
+        }}
+      />
+      <CorrectSheet
+        t={editing}
+        ask={ask}
+        mode="invoiced"
+        onClose={() => setEditing(null)}
+        onDone={(amount, why) => {
+          const t = editing!;
+          editInvoicedLine(t.id, amount, why, money(t.amount, t.currency), who.name);
+          setEditing(null);
+          say(`${t.id} is now ${money(amount, t.currency)}, on invoice ${t.invoice}.`);
+        }}
+      />
+      {versioning && <VersionSheet t={versioning} ask={ask} by={who.name} onClose={() => setVersioning(null)} onDone={(m) => (setVersioning(null), say(m))} />}
+      <CorrectSheet t={correcting} ask={ask} onClose={() => setCorrecting(null)} onDone={(amount, why) => { const t = correcting!; correctLine(t.id, amount, why, money(t.amount, t.currency), who.name); setCorrecting(null); say(`${t.id} corrected to ${money(amount, t.currency)}.`); }} />
+      <WriteOffSheet
+        t={writing}
+        reasons={s.settings.partReasons}
+        kinds={xeroSettings(s).writeOffKinds}
+        ask={ask}
+        onClose={() => (writing0 ? setWriting(null) : setWoQueue((q) => q.slice(1)))}
+        onDone={(amount, reason, kind) => {
+          writeOff(writing!.id, amount, writing!.currency, reason, who.name, kind);
+          say(`${money(amount, writing!.currency)} written off on ${writing!.id} (${kind}).`);
+          if (writing0) setWriting(null);
+          else setWoQueue((q) => q.slice(1));
+        }}
+      />
+      <ClawbackSheet
+        t={clawing}
+        already={(s.clawbacks ?? []).filter((c) => c.tx === clawing?.id).reduce((n, c) => n + c.amount, 0)}
+        ask={ask}
+        onClose={() => setClawing(null)}
+        onDone={(amount, reason, date) => {
+          recordClawback(clawing!.id, amount, clawing!.currency, reason, date, who.name);
+          say(`Clawback of ${money(amount, clawing!.currency)} recorded on ${clawing!.id}. The RP’s share is set against its next payment.`);
+          setClawing(null);
+        }}
+      />
+      <PaidSheet
+        txs={paidOut}
+        onClose={() => setPaidOut(null)}
+        ask={ask}
+        onDone={(date, paid) => {
+          markPaid(paidOut![0].rp, paidOut!.map((x) => x.id), date, who.name, paidOff, paid);
+          say(`${paidOut!.length} ${paidOut!.length === 1 ? 'line' : 'lines'} marked paid to ${paidOut![0].rpName}.`);
+          setPaidOut(null);
+          setTicked([]);
+        }}
+      />
+      <OverrideSheet
+        t={over}
+        month={overMonth}
+        hands={over ? menuOf(over).hands : []}
+        onClose={() => setOver(null)}
+        onSave={(o, was, now) => {
+          const t = over!;
+          // Jovial, 8 Dec: Change status is part of Edit (before the line is invoiced)
+          const st = !overMonth && o.status ? o.status : null;
+          const rest = { ...o, ...(st ? { status: null } : {}) };
+          const other = rest.amount != null || rest.due != null || rest.gst != null || rest.txDate != null || rest.fee != null || !!overMonth;
+          if (st) setLineStatus(t.id, st, t.status, o.reason || 'Edited', who.name);
+          if (other) overrideLine(t.id, { ...rest, ...(overMonth ? { month: overMonth } : {}) }, was, now, who.name);
+          say(overMonth ? `${t.id} edited in place (this month).` : st && !other ? `${t.id}: status set to ${st}.` : `${t.id} saved.`);
+          setOver(null);
+        }}
+      />
+      <AudSheet
+        t={audOf}
+        onClose={() => setAudOf(null)}
+        onSave={(aud) => {
+          enterAudFromXero(audOf!.id, aud, who.name, audOf!.audXero?.aud);
+          say(`${audOf!.id}: AUD from Xero saved, ${money(aud, 'AUD')}. It’s locked and won’t be converted again.`);
+          setAudOf(null);
+        }}
+      />
+      <SendBack
+        open={!!back}
+        file={s.rpInvoices.find((i) => i.id === back)?.file.name ?? ''}
+        reasons={s.settings.sendBackReasons ?? []}
+        onClose={() => setBack(null)}
+        onSend={(reason) => {
+          const i = s.rpInvoices.find((x) => x.id === back)!;
+          sendBackRpInvoice(i.id, reason, who.name);
+          say(`${i.file.name} sent back to ${rpName(i.rp)}.`);
+          setBack(null);
+        }}
+      />
+      <HistorySheet t={history} onClose={() => setHistory(null)} />
+      <StatusSheet t={statusOf} options={statusOf ? handStatuses(statusOf.side) : []} onClose={() => setStatusOf(null)} onSave={(status, why) => { const t = statusOf!; if (setLineStatus(t.id, status, t.status, why, who.name)) say(`${t.id}: status set to ${status}.`); setStatusOf(null); }} />
+    </>
+  );
   return (
     <div className={windowOnly ? 'clines-host' : onlyApp ? 'clines clines--app' : 'ipage clines'}>
       {!onlyApp && !windowOnly && (
@@ -689,8 +905,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             </table>
           </div>
         ) : shown.length ? (
+          // Jovial, 8 Dec: an application's lines, one short row each: the working, terms and calculation ID are in the
+          // line's record (Working tab); GST shows under the amount, only where there is some
           <div className="stab-wrap">
-            <table className="itab">
+            <table className="itab clines-app">
               <thead>
                 <tr>
                   <th scope="col" className="iw-tick">
@@ -698,27 +916,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       <span className="vh">Tick every line on this page</span>
                     </Checkbox>
                   </th>
-                  <th scope="col">Transaction</th>
-                  <th scope="col">{onlyApp ? 'How it’s worked out' : 'Commission item'}</th>
-                  {!onlyApp && <th scope="col">Application</th>}
-                  {!onlyApp && <th scope="col">Course</th>}
-                  <th scope="col">{onlyApp ? (side === 'uni' ? 'Invoice' : 'Bill') : side === 'uni' ? 'University' : 'RP'}</th>
+                  <th scope="col">Line</th>
+                  <th scope="col">What it’s for</th>
+                  <th scope="col">{side === 'uni' ? 'Invoice' : 'Bill'}</th>
                   <th scope="col">Transaction date</th>
                   <th scope="col">Due</th>
                   <th scope="col" className="ctab__num">
                     Amount
                   </th>
-                  {side === 'uni' && (
-                    <th scope="col" className="ctab__num">
-                      GST (AUD)
-                    </th>
-                  )}
-                  {side === 'uni' && (
-                    <th scope="col" className="ctab__num">
-                      Total incl. GST
-                    </th>
-                  )}
-                  <th scope="col">Calculation ID</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
@@ -727,7 +932,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               </thead>
               <tbody>
                 {pg.rows.map((t) => {
-                  const canOpen = !!onOpenApp && apps.some((a) => a.id === t.app);
+                  const notes = statusNotes(t);
+                  const total = side === 'uni' ? totalOf(t) : '';
                   return (
                     <tr key={t.id} className={[ticked.includes(t.id) ? 'is-ticked' : '', recordClass(t.status)].filter(Boolean).join(' ')}>
                       <td className="iw-tick">
@@ -737,89 +943,27 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                           </Checkbox>
                         )}
                       </td>
-                      <td>
+                      <td className="iw-nowrap">
                         <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>{t.id}</button>
-                        <span className="iw-sub">{t.type}</span>
+                        <span className="iw-sub">{kindOf(t)}</span>
                       </td>
-                      <td>
-                        {onlyApp ? t.what : SIDES[t.side]}
-                        {!onlyApp && <span className="iw-sub">{t.what}</span>}
-                        {t.promo && (
-                          <span className="iw-sub">
-                            <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
-                              {t.promo}
-                            </span>
-                          </span>
-                        )}
-                        <span className="iw-sub">
-                          Terms applied: {applied.get(t.id)}
-                          {fees.has(t.id) ? ` · worked out on a fee of ${money(fees.get(t.id)!, t.currency)}` : ''}
-                        </span>
-                        {onlyApp && <HowWorked steps={t.trace} id={`clhow-${t.id}`} />}
+                      <td className="clines-app__what">
+                        {t.what}
+                        {t.promo && <span className="iw-sub">{t.promo}</span>}
                       </td>
-                      {!onlyApp && (
-                      <td>
-                        {canOpen || t.app ? (
-                          <button type="button" className="btn btn--link num" onClick={() => (canOpen ? onOpenApp!(t.app) : setPeekApp(t.app))}>
-                            {t.app}
-                          </button>
-                        ) : (
-                          <span className="num">{t.app}</span>
-                        )}{' '}
-                        · {t.student}
-                        <span className="iw-sub">
-                          {t.uniName} · {t.course}
-                        </span>
-                        {invoicedFee.has(t.app) && <span className="iw-sub">Fee invoiced so far: {money(invoicedFee.get(t.app)!, t.currency)}</span>}
-                      </td>
-                      )}
-                      {!onlyApp && <td>{t.course || <span className="cmuted">—</span>}</td>}
-                      {onlyApp ? (
-                        <td className="num">{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">—</span>}</td>
-                      ) : (
-                      <td>
-                        {side === 'uni' ? t.uniName : t.rpName}
-                        {t.mp && <span className="iw-sub">{`Master partner · via ${t.viaRpName ?? ''}`}</span>}
-                        <span className="iw-sub">
-                          {side === 'uni' ? t.invoice ?? '' : [t.region, t.bill].filter(Boolean).join(' · ')}
-                          {side === 'uni' && t.invoice && s.invoices.find((i) => i.number === t.invoice)?.sent ? ` · sent to ${s.invoices.find((i) => i.number === t.invoice)!.sent!.to}` : ''}
-                        </span>
-                      </td>
-                      )}
+                      <td className="num iw-nowrap">{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">—</span>}</td>
                       <td className="num iw-nowrap">{txDateOf(t, s) ? dayText(txDateOf(t, s)) : <span className="cmuted">—</span>}</td>
                       <td className="num iw-nowrap">{isCreditLine(t) ? <span className="cmuted">—</span> : dayText(t.due)}</td>
-                      <td className="num ctab__num">
+                      <td className="num ctab__num iw-nowrap">
                         {money(t.amount, t.currency)}
-                        {!!t.gst && t.currency !== 'AUD' && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
-                        {t.shortPaid && <span className="iw-sub">{shortWords(t)}</span>}
-                        {t.reduced && <span className="iw-sub">{reducedWords(t)}</span>}
+                        {!!t.gst && <span className="iw-sub">{`+ GST ${money(t.gst, t.currency)}${total !== '' ? ` = ${money(total as number, t.currency)}` : ''}`}</span>}
                       </td>
-                      {side === 'uni' && <td className="num ctab__num">{gstOf(t) === '' ? <span className="cmuted">—</span> : money(gstOf(t) as number, t.currency)}</td>}
-                      {side === 'uni' && <td className="num ctab__num">{totalOf(t) === '' ? <span className="cmuted">—</span> : money(totalOf(t) as number, t.currency)}</td>}
-                      <td className="num iw-nowrap">{t.calc ?? <span className="cmuted">—</span>}</td>
                       <td>
                         <StatusPill s={t.status} />
-                        {t.heldWhy && <span className="iw-sub">{t.heldWhy}</span>}
-                        {t.nopayWhy && <span className="iw-sub">{t.nopayWhy}</span>}
-                        {t.statusWhy && <span className="iw-sub">{t.statusWhy}</span>}
-                        {/* 19 Nov (Suman): where a recovery is going */}
-                        {t.status === TO_RECOVER && !t.requested && <span className="iw-sub">{`Taken off ${rpName(t.rp)}’s next invoice request with a ${t.currency} line; after ${s.settings.recoveryChaseDays} days with none, Recoveries to chase (debit note).`}</span>}
-                        {t.credited && !t.reverses && <span className="iw-sub">Reversed by credit note {t.credited}; a new line takes its place</span>}
-                        {t.reverses && <span className="iw-sub">Credit note: reverses {t.reverses}</span>}
-                        {t.followsWhy && <span className="iw-sub">Follows {t.matches} (moved by {t.followsWhy})</span>}
-                        {t.forecast && <span className="iw-sub">Forecast: the student isn’t enrolled yet</span>}
-                        {t.override && (
-                          <span className="iw-sub">
-                            Overridden by {t.override.by}, {dayText(new Date(t.override.at).toISOString())}: {t.override.reason}
-                          </span>
-                        )}
+                        {notes[0] && <span className="iw-sub clines-app__note" title={notes.join('\n')}>{notes[0]}</span>}
                       </td>
                       <td className="iw-acts">
-                        <MoreMenu
-                          id={`clines-m-${t.id}`}
-                          label={`More for ${t.id}`}
-                          items={dotsOf(t)}
-                        />
+                        <MoreMenu id={`clines-m-${t.id}`} label={`More for ${t.id}`} items={dotsOf(t)} />
                       </td>
                     </tr>
                   );
@@ -843,204 +987,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         </>
       )}
 
-      <InvoiceSheet doc={inv} onClose={() => setInv(null)} />
-      <NotPayableSheet t={noPay} reasons={s.settings.notPayableReasons ?? []} onClose={() => setNoPay(null)} onDone={(reason) => (markNotPayable([noPay!.id], reason, who.name), say(`${noPay!.id} marked not payable.`), setNoPay(null))} />
-      <PaymentSheet
-        txs={paying}
-        onClose={() => setPaying(null)}
-        ask={ask}
-        banks={xeroSettings(s).banks}
-        taken={takenNos}
-        onDone={(paid, less, date, instal, bank, invoice, gross) => {
-          const t = paying![0];
-          const lessIds = Object.keys(less);
-          // Suman, 1 Dec: a line paid less for good isn't paid on its invoice: it's credited in full and invoiced again at what came in
-          // Finance, 1 Dec: paid early, so the invoice is raised with Finance's number first
-          if (invoice) raiseInvoice(t.uni, paying!.filter((x) => !x.invoice).map((x) => x.id), who.name, invoice);
-          const ids = Object.keys(paid).filter((x) => !lessIds.includes(x));
-          // what landed in the bank, split between the lines paid on their invoice and those invoiced again
-          const all = Object.values(paid).reduce((n, x) => n + x, 0);
-          const part = (sum: number) => ({ name: bank.name, got: { amount: roundMoney(all ? (bank.got.amount * sum) / all : 0, bank.got.currency), currency: bank.got.currency } });
-          if (ids.length) {
-            const amount = roundMoney(ids.reduce((n, x) => n + (paid[x] ?? 0), 0), t.currency);
-            // what came in, as the university paid it (including GST where the line has it)
-            const came = roundMoney(ids.reduce((n, x) => n + (gross[x] ?? paid[x] ?? 0), 0), t.currency);
-            const nPaid = ids.length - instal.length;
-            recordPayment(t.uni, ids, came, t.currency, date, who.name, Object.fromEntries(ids.map((x) => [x, paid[x]])), Object.fromEntries(instal.map((x) => [x, s.settings.partReasons[0] ?? ''])), lessIds.length ? part(amount) : bank, Object.fromEntries(ids.filter((x) => gross[x] != null).map((x) => [x, gross[x]])));
-            say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${money(came, t.currency)} from ${t.uniName} recorded into ${bank.name}${nPaid ? `: ${nPaid === 1 && ids.length === 1 ? `${ids[0]} is Paid` : `${nPaid} ${nPaid === 1 ? 'line' : 'lines'} Paid`}` : ''}${instal.length ? `${nPaid ? ',' : ':'} ${instal.length === 1 ? `${instal[0]} stays Part paid` : `${instal.length} lines stay Part paid`}, the rest coming later` : ''}${lessIds.length ? `. ${lessIds.length === 1 ? 'One line was' : `${lessIds.length} lines were`} paid less: settle ${lessIds.length === 1 ? 'it' : 'them'} next` : ''}.`);
-          }
-          setPaying(null);
-          setTicked([]);
-          if (lessIds.length) setShort({ items: paying!.filter((x) => lessIds.includes(x.id)).map((x) => ({ t: x, paid: paid[x.id] ?? 0 })), date, bank: part(lessIds.reduce((n, x) => n + (paid[x] ?? 0), 0)) });
-        }}
-      />
-      <ShortPaymentSheet
-        items={short?.items ?? null}
-        taken={takenNos}
-        ask={ask}
-        onClose={() => setShort(null)}
-        onDone={(number, why) => {
-          const sp = short!;
-          const cur = sp.items[0].t.currency;
-          const got = roundMoney(sp.items.reduce((n, x) => n + x.paid, 0), cur);
-          const out = shortPayment(sp.items.map((x) => ({ tx: x.t.id, invoice: x.t.invoice!, uni: x.t.uni, paid: x.paid })), number, why, sp.date, who.name, cur, sp.bank, extra);
-          // R281: the edit path (not exported yet) or the credit path (exported), line by line
-          say([out.edited.length ? `${out.edited.join(', ')} edited down to what was paid and recorded Paid, no credit note` : '', out.credits.length ? `${out.credits.join(', ')} credits the original in full; ${number} invoices what came in, recorded Paid` : ''].filter(Boolean).join('. ') + `. ${money(got, cur)} in all; the RP lines shrink in proportion.`);
-          setShort(null);
-        }}
-      />
-      <XeroSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} body={raising?.body} taken={takenNos} go={(n) => raising?.go(n)} onClose={() => setRaising(null)} />
-      <CreditNoteSheet txs={creditNote} res={res} taken={takenNos} by={who.name} extra={extra} onClose={() => setCreditNote(null)} onDone={(msg) => (say(msg), setCreditNote(null), setTicked([]))} />
-      <UniPaidSheet
-        txs={marking}
-        taken={takenNos}
-        onClose={() => setMarking(null)}
-        onDone={(invoice, aud) => {
-          const pick = marking!;
-          const t = pick[0];
-          if (invoice) raiseInvoice(t.uni, pick.filter((x) => !x.invoice).map((x) => x.id), who.name, invoice);
-          const ids = pick.map((x) => x.id);
-          const gross = Object.fromEntries(pick.map((x) => [x.id, owedGross(x)]));
-          const came = roundMoney(pick.reduce((n, x) => n + owedGross(x), 0), t.currency);
-          recordPayment(t.uni, ids, came, t.currency, todayIso(), who.name, Object.fromEntries(pick.map((x) => [x.id, owedNet(x)])), {}, undefined, gross);
-          if (aud != null && came > 0) pick.forEach((x) => enterAudFromXero(x.id, roundMoney((aud * owedGross(x)) / came, 'AUD'), who.name, x.audXero?.aud));
-          say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${ids.length === 1 ? `${ids[0]} is Paid` : `${ids.length} lines Paid`}: ${money(came, t.currency)} from ${t.uniName}${aud != null ? `, ${money(aud, 'AUD')} in Xero` : ''}.`);
-          setMarking(null);
-          setTicked([]);
-        }}
-      />
-      <NoticePickSheet
-        t={picking}
-        res={res0}
-        onClose={() => setPicking(null)}
-        onDone={(ids, why) => {
-          const t = picking!;
-          const names = ids.map((id) => s.notices.find((n) => n.id === id)?.name ?? id).join(', ');
-          pickNotices(t.app, ids, names, why, who.name, res0.txs.filter((x) => x.app === t.app && x.side === 'rp').map((x) => x.id));
-          say(`${t.app}: ${ids.length ? `${names} ${ids.length === 1 ? 'applies' : 'apply'}` : 'no notice applies'} to the RP commission.`);
-          setPicking(null);
-        }}
-      />
-      <FollowsSheet t={following} res={res0} onClose={() => setFollowing(null)} onDone={(uni, reason) => (followUniLine(following!.id, uni, reason, who.name), say(`${following!.id} now follows ${uni}.`), setFollowing(null))} />
-      <KeyDetailsSheet app={keysOf} res={res} apps={apps} setApps={setApps} by={who.name} say={say} onClose={() => setKeysOf(null)} />
-      <AddLinesSheet
-        side={addSide}
-        app={addTo}
-        res={res}
-        by={who.name}
-        ask={ask}
-        onClose={() => setAddTo(null)}
-        onDone={(msg) => {
-          say(msg);
-          setAddTo(null);
-        }}
-      />
-      <WithdrawSheet
-        app={leaving}
-        res={res}
-        by={who.name}
-        ask={ask}
-        onClose={() => setLeaving(null)}
-        onDone={(msg) => {
-          say(msg);
-          setLeaving(null);
-        }}
-      />
-      <XeroExportSheet open={xeroOut} res={res0} apps={apps} students={students} by={who.name} say={say} onClose={() => setXeroOut(false)} />
-      <BulkWithdrawSheet
-        open={bulkOut}
-        res={res}
-        by={who.name}
-        ask={ask}
-        onClose={() => setBulkOut(false)}
-        onDone={(msg) => {
-          say(msg);
-          setBulkOut(false);
-        }}
-      />
-      <CorrectSheet
-        t={editing}
-        ask={ask}
-        mode="invoiced"
-        onClose={() => setEditing(null)}
-        onDone={(amount, why) => {
-          const t = editing!;
-          editInvoicedLine(t.id, amount, why, money(t.amount, t.currency), who.name);
-          setEditing(null);
-          say(`${t.id} is now ${money(amount, t.currency)}, on invoice ${t.invoice}.`);
-        }}
-      />
-      {versioning && <VersionSheet t={versioning} ask={ask} by={who.name} onClose={() => setVersioning(null)} onDone={(m) => (setVersioning(null), say(m))} />}
-      <CorrectSheet t={correcting} ask={ask} onClose={() => setCorrecting(null)} onDone={(amount, why) => { const t = correcting!; correctLine(t.id, amount, why, money(t.amount, t.currency), who.name); setCorrecting(null); say(`${t.id} corrected to ${money(amount, t.currency)}.`); }} />
-      <WriteOffSheet
-        t={writing}
-        reasons={s.settings.partReasons}
-        kinds={xeroSettings(s).writeOffKinds}
-        ask={ask}
-        onClose={() => (writing0 ? setWriting(null) : setWoQueue((q) => q.slice(1)))}
-        onDone={(amount, reason, kind) => {
-          writeOff(writing!.id, amount, writing!.currency, reason, who.name, kind);
-          say(`${money(amount, writing!.currency)} written off on ${writing!.id} (${kind}).`);
-          if (writing0) setWriting(null);
-          else setWoQueue((q) => q.slice(1));
-        }}
-      />
-      <ClawbackSheet
-        t={clawing}
-        already={(s.clawbacks ?? []).filter((c) => c.tx === clawing?.id).reduce((n, c) => n + c.amount, 0)}
-        ask={ask}
-        onClose={() => setClawing(null)}
-        onDone={(amount, reason, date) => {
-          recordClawback(clawing!.id, amount, clawing!.currency, reason, date, who.name);
-          say(`Clawback of ${money(amount, clawing!.currency)} recorded on ${clawing!.id}. The RP’s share is set against its next payment.`);
-          setClawing(null);
-        }}
-      />
-      <PaidSheet
-        txs={paidOut}
-        onClose={() => setPaidOut(null)}
-        ask={ask}
-        onDone={(date, paid) => {
-          markPaid(paidOut![0].rp, paidOut!.map((x) => x.id), date, who.name, paidOff, paid);
-          say(`${paidOut!.length} ${paidOut!.length === 1 ? 'line' : 'lines'} marked paid to ${paidOut![0].rpName}.`);
-          setPaidOut(null);
-          setTicked([]);
-        }}
-      />
-      <OverrideSheet
-        t={over}
-        month={overMonth}
-        onClose={() => setOver(null)}
-        onSave={(o, was, now) => {
-          overrideLine(over!.id, { ...o, ...(overMonth ? { month: overMonth } : {}) }, was, now, who.name);
-          say(overMonth ? `${over!.id} edited in place (this month).` : `${over!.id} overridden.`);
-          setOver(null);
-        }}
-      />
-      <AudSheet
-        t={audOf}
-        onClose={() => setAudOf(null)}
-        onSave={(aud) => {
-          enterAudFromXero(audOf!.id, aud, who.name, audOf!.audXero?.aud);
-          say(`${audOf!.id}: AUD from Xero saved, ${money(aud, 'AUD')}. It’s locked and won’t be converted again.`);
-          setAudOf(null);
-        }}
-      />
-      <SendBack
-        open={!!back}
-        file={s.rpInvoices.find((i) => i.id === back)?.file.name ?? ''}
-        reasons={s.settings.sendBackReasons ?? []}
-        onClose={() => setBack(null)}
-        onSend={(reason) => {
-          const i = s.rpInvoices.find((x) => x.id === back)!;
-          sendBackRpInvoice(i.id, reason, who.name);
-          say(`${i.file.name} sent back to ${rpName(i.rp)}.`);
-          setBack(null);
-        }}
-      />
-      <HistorySheet t={history} onClose={() => setHistory(null)} />
-      <StatusSheet t={statusOf} options={statusOf ? handStatuses(statusOf.side) : []} onClose={() => setStatusOf(null)} onSave={(status, why) => { const t = statusOf!; if (setLineStatus(t.id, status, t.status, why, who.name)) say(`${t.id}: status set to ${status}.`); setStatusOf(null); }} />
-      <LineRecord id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={() => (setOpenTx(null), setRecordAt(''))} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).main}
+      {!inPane && sheets}
+      <LineRecord pane={inPane ? <SheetInline>{sheets}</SheetInline> : null} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={() => (setOpenTx(null), setRecordAt(''))} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{
@@ -1475,7 +1423,8 @@ function StatusSheet({ t, options, onClose, onSave }: { t: Tx | null; options: r
  * follows; typing a total sets the GST), the transaction date and the course fee the line used. R493: `month`, a line
  * invoiced, requested or paid this calendar month is edited in place: its amount and its status too.
  */
-function OverrideSheet({ t, month = '', onClose, onSave }: { t: Tx | null; month?: string; onClose: () => void; onSave: (o: { amount: number | null; due: string | null; hold: boolean; reason: string; gst?: number | null; txDate?: string | null; fee?: number | null; status?: TxStatus | null }, was: string, now: string) => void }) {
+/** Jovial, 8 Dec: Edit, in a window from the three dots or in the line's record itself (`inline`); Change status is part of it. */
+export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, hands = [] }: { t: Tx | null; month?: string; inline?: boolean; /** statuses it can be set to by hand (before it's invoiced) */ hands?: readonly string[]; onClose: () => void; onSave: (o: { amount: number | null; due: string | null; hold: boolean; reason: string; gst?: number | null; txDate?: string | null; fee?: number | null; status?: TxStatus | null }, was: string, now: string) => void }) {
   const [amount, setAmount] = useState<number | null>(null);
   const [gst, setGst] = useState<number | null>(null);
   const [due, setDue] = useState('');
@@ -1505,7 +1454,7 @@ function OverrideSheet({ t, month = '', onClose, onSave }: { t: Tx | null; month
   const locked = !month && (!!t.invoice || !!t.bill || !!t.requested || hand);
   const uni = t.side === 'uni';
   const total = amount != null && gst != null ? roundMoney(amount + gst, t.currency) : null;
-  const statuses = (uni ? UNI_STATUSES : RP_STATUSES).filter((x) => x !== t.status) as readonly string[];
+  const statuses = (month ? (uni ? UNI_STATUSES : RP_STATUSES).filter((x) => x !== t.status) : hands) as readonly string[];
   const err = {
     amount: !locked && !(amount !== null && amount >= 0) ? 'Enter the amount.' : null,
     gst: uni && !locked && !(gst !== null && gst >= 0) ? 'Enter the GST (0 for none).' : null,
@@ -1529,14 +1478,15 @@ function OverrideSheet({ t, month = '', onClose, onSave }: { t: Tx | null; month
         gst: !uni || locked || gst === (t.gst ?? 0) ? null : gst,
         txDate: txDate && txDate !== td0 ? txDate : null,
         fee: fee != null && fee !== t.feeSet ? fee : null,
-        ...(month && status ? { status: status as TxStatus } : {}),
+        ...(status ? { status: status as TxStatus } : {}),
       },
-      desc(t.amount, t.gst ?? 0, t.due, !!t.override?.hold, td0, t.feeSet ?? null, month ? t.status : ''),
-      desc(locked ? t.amount : amount!, locked ? t.gst ?? 0 : gst ?? 0, due, hold, txDate || td0, fee, month ? status || t.status : ''),
+      desc(t.amount, t.gst ?? 0, t.due, !!t.override?.hold, td0, t.feeSet ?? null, status ? t.status : ''),
+      desc(locked ? t.amount : amount!, locked ? t.gst ?? 0 : gst ?? 0, due, hold, txDate || td0, fee, status || ''),
     );
   };
-  return (
-    <Sheet open onClose={onClose} center className="iform" title={month ? `Edit ${t.id} (this month)` : locked ? `Due date or hold: ${t.id}` : `Override ${t.id}`} sub={month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, Change amount or Credit note.` : `${SIDES[t.side]} · ${t.what}`} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
+  const title = month ? `Edit ${t.id} (this month)` : locked ? `Due date: ${t.id}` : `Edit ${t.id}`;
+  const sub = month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, a credit note.` : `${SIDES[t.side]} · ${t.what}`;
+  const body = (
       <div className="iform__grid">
         <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}`}>
           <TextInput id="cov-amount" inputMode="decimal" value={numText(locked ? t.amount : amount)} disabled={locked} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
@@ -1560,16 +1510,8 @@ function OverrideSheet({ t, month = '', onClose, onSave }: { t: Tx | null; month
         <Field id="cov-due" label="Due date" required error={tried ? err.due : null} hint={`Worked out: ${dayText(t.base.due)}`}>
           <TextInput id="cov-due" type="date" value={due} invalid={tried && !!err.due} onChange={(e) => setDue(e.target.value)} />
         </Field>
-        <Field id="cov-hold" label="Hold" hint="A held line never becomes ready by itself until the hold is taken off.">
-          <SelectInput id="cov-hold" value={hold ? 'Yes' : 'No'} onChange={(e) => setHold(e.target.value === 'Yes')}>
-            {YES_NO.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-        {month && (
+        {/* Jovial, 8 Dec: no Hold field (a hold already set stays as it is) */}
+        {statuses.length > 0 && (
           <Field id="cov-status" label="Status" hint={`Now ${t.status}. Empty: it stays.`}>
             <SelectInput id="cov-status" value={status} placeholder={`Keep ${t.status}`} allowEmpty onChange={(e) => setStatus(e.target.value)}>
               {statuses.map((x) => (
@@ -1584,6 +1526,26 @@ function OverrideSheet({ t, month = '', onClose, onSave }: { t: Tx | null; month
           <TextInput id="cov-reason" value={reason} invalid={tried && !!err.reason} placeholder="Like: the university paid a lower rate for this intake" onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>
+  );
+  if (inline)
+    return (
+      <section className="lw-card lw-edit" aria-labelledby={`lw-edit-${t.id}`}>
+        <div className="lw-card__head">
+          <h3 className="lw-card__t" id={`lw-edit-${t.id}`}>{title}</h3>
+        </div>
+        <p className="lw-quiet lw-edit__sub">{sub}</p>
+        {body}
+        <div className="lw-edit__acts">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={go}>Save</Button>
+        </div>
+      </section>
+    );
+  return (
+    <Sheet open onClose={onClose} center className="iform" title={title} sub={sub} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
+      {body}
     </Sheet>
   );
 }
