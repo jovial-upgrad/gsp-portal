@@ -1,0 +1,74 @@
+// Jovial and Suman, 8 Dec: every line's three dots are the same few actions (Open, Edit, its invoice, Mark paid, Credit
+// note), the rest is in its record; an action picked in the record opens alone and the record comes back after; a
+// credit note takes the amount to credit (whole line by default, paid lines too, Why optional); Mark paid asks no bank
+// or date; an RP invoice is approved in the line's record.
+const { chromium } = require('playwright');
+const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const T = (s) => s.replace(/\n+/g, ' / ').slice(0, 400);
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(15000);
+  await p.goto(URL + '#home'); await p.locator('main').first().waitFor(); await wait(1500);
+  await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1500);
+  const dlg = () => p.locator('[role=dialog]');
+  const menu = async (id) => { await p.fill('#clines-q', id); await wait(500); await p.locator('main tbody tr').filter({ hasText: id }).first().locator('button[aria-label^="More for"]').click(); await wait(300); return (await p.getByRole('menu').innerText()).split('\n').map((x) => x.trim()).filter(Boolean); };
+  const r = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Ready to invoice$/ }) }).first();
+  const id = (await r.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+  let items = await menu(id); ok(items.length <= 5 && items[0] === 'Open' && items.includes('Edit') && items.some((x) => /^Raise invoice/.test(x)), `${id} dots: ${items.join(' · ')}`);
+  await p.keyboard.press('Escape');
+  // record: Edit closes the record, opens Override; Cancel brings the record back
+  await p.locator('main tbody tr').filter({ hasText: id }).first().getByRole('button', { name: `Open ${id}` }).click(); await wait(600);
+  const foot = await dlg().last().locator('.lw-foot__acts').innerText(); ok(/Edit/.test(foot) && /Raise invoice/.test(foot) && /More/.test(foot), 'record footer: ' + T(foot));
+  await dlg().last().locator('.lw-foot__acts').getByRole('button', { name: 'Edit' }).click(); await wait(600);
+  ok(await dlg().count() === 1 && /Override/.test(await dlg().innerText()), 'Edit from the record: only the Override window is open');
+  await dlg().getByRole('button', { name: 'Cancel' }).click(); await wait(800);
+  ok(await dlg().count() === 1 && /What it is/.test(await dlg().innerText()), 'Cancel brings the record back');
+  // raise invoice from the record
+  await dlg().locator('.lw-foot__acts').getByRole('button', { name: /^Raise invoice/ }).click(); await wait(600);
+  await dlg().last().locator('input').first().fill('8101'); await dlg().last().getByRole('button', { name: 'Raise invoice' }).click(); await wait(1000);
+  ok(await dlg().count() === 1 && /INV-8101/.test(await dlg().innerText()), 'invoice raised, the record is back, showing INV-8101');
+  // credit note from the record: default the whole line
+  await dlg().locator('.lw-foot__acts').getByRole('button', { name: 'Credit note' }).click(); await wait(600);
+  const cn = await dlg().innerText(); ok(/amount to take off/.test(cn) && !/New invoice number/.test(cn) && /Why \(optional\)/.test(cn), 'credit note asks the amount to take off, Why optional: ' + T(cn).slice(0, 200));
+  await dlg().getByRole('button', { name: 'Raise credit note' }).click(); await wait(1200);
+  const toast = (await p.locator('.toast, [role=status]').allInnerTexts()).join(' | '); ok(/Credit note CN-?\S* raised/.test(toast), 'credit note raised: ' + T(toast).slice(0, 200));
+  ok(await dlg().count() === 1, 'one window: the record is back');
+  await p.keyboard.press('Escape'); await wait(400);
+  items = await menu(id); ok(!items.includes('Credit note'), `credited in full, no second credit note: ${items.join(' · ')}`); await p.keyboard.press('Escape');
+  // a second line: raise, mark paid, then credit note (less) on the paid line
+  await p.fill('#clines-q', ''); await wait(400);
+  const r2 = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Ready to invoice$/ }) }).nth(1);
+  const id2 = (await r2.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+  items = await menu(id2); await p.getByRole('menuitem', { name: /Mark paid/ }).click(); await wait(500);
+  const mp = await dlg().innerText(); ok(/Invoice number/.test(mp) && !/Bank/i.test(mp) && !/Date received/i.test(mp), 'Mark paid (early): invoice number, no bank or date: ' + T(mp).slice(0, 160));
+  await p.fill('#cmp-inv', '8102'); const audF = await p.locator('#cmp-aud').count(); if (audF) await p.fill('#cmp-aud', '1000');
+  await dlg().getByRole('button', { name: 'Mark paid' }).click(); await wait(1000);
+  await p.fill('#clines-q', id2); await wait(500);
+  ok(/Paid/.test(await p.locator('main tbody tr').filter({ hasText: id2 }).first().innerText()), `${id2} is Paid`);
+  items = await menu(id2); ok(items.includes('Credit note'), `a paid line takes a credit note: ${items.join(' · ')}`);
+  await p.getByRole('menuitem', { name: 'Credit note' }).click(); await wait(500);
+  await dlg().locator('input[id^="ccn2-T"]').fill('100'); await dlg().getByRole('button', { name: 'Raise credit note' }).click(); await wait(1200);
+  ok(!(await dlg().count()), 'credit note of 100 on a paid line saved');
+  const t2 = (await p.locator('[role=status]').allInnerTexts()).join(' | '); console.log('toast2', T(t2));
+  const cnNo = (t2.match(/Credit note (\S+) raised/) || [])[1] || 'CN-';
+  await p.fill('#clines-q', cnNo); await wait(500);
+  const rows = await p.locator('main tbody tr').allInnerTexts(); ok(rows.some((x) => /-.*100|−.*100|100\.00/.test(x) && /CN/.test(x)), 'its credit note line shows: ' + T(rows.join(' || ')).slice(0, 300));
+  // RP: a line with an invoice to check
+  await p.fill('#clines-q', ''); await p.locator('.clines__switch').first().getByRole('button', { name: /RPs/ }).click(); await wait(800);
+  const rr = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Invoice in review$/ }) }).first();
+  if (await rr.count()) {
+    const rid = (await rr.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+    items = await menu(rid); ok(items.includes('Check RP invoice') && items.length <= 5, `${rid} RP dots: ${items.join(' · ')}`);
+    await p.getByRole('menuitem', { name: 'Check RP invoice' }).click(); await wait(800);
+    const rec = await dlg().innerText(); ok(/Approve/.test(rec) && /Send back/.test(rec), 'record shows Approve and Send back');
+    await dlg().getByRole('button', { name: 'Approve' }).click(); await wait(800);
+    ok(/Approved/.test(await dlg().innerText()), 'approved in the record: ' + T(await dlg().locator('.lw-hero__status').innerText()));
+    await p.keyboard.press('Escape');
+  } else ok(false, 'no RP line Invoice in review to test');
+  ok(!errs.length, 'no page errors ' + errs.join(' | '));
+  console.log(`${pass} passed, ${fail} failed`); await b.close();
+})();

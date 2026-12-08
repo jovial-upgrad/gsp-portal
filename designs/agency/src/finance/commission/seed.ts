@@ -133,9 +133,6 @@ export const sampleAgreements = (): Agreement[] => [
 /* ---------- RP records (RPs by id, as RP Ops keeps them); no payment details on the portal (Q45) ---------- */
 
 export const sampleRecords = (): RpRecord[] => [
-  // Suman, 8 Dec: the RP portal's own partner (BrightPath) has terms too, so an application made there can be
-  // followed to its RP lines, end to end
-  { rp: 'rp-brightpath', agreement: 'ag-std-2026', from: '2026-07-01', moves: [{ agreement: 'ag-std-2024', from: '2025-11-07' }], created: by(LAV, '2025-11-10'), updated: by(RHYTHM, '2026-06-24') },
   { rp: 'rp-horizon', agreement: 'ag-std-2026', from: '2026-07-01', moves: [{ agreement: 'ag-std-2024', from: '2024-08-10' }], created: by(LAV, '2024-08-12'), updated: by(RHYTHM, '2026-06-24') },
   // walkthrough (Deepesh, 10 Nov): Capital Career Abroad moved to the tiered Standard 2026 from 1 Apr 2026 and has 12 students
   // this financial year, so it reached its 80% band (retrospective: earlier ones rise too)

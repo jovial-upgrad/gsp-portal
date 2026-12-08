@@ -29,7 +29,7 @@ export function Applications({
   setStudents,
   team,
   me,
-  agency,
+  agency: _agency,
   nationality,
   start,
   navKey,
@@ -107,7 +107,7 @@ export function Applications({
           a={open}
           s={openStudent!}
           team={team}
-          agency={open.rp && open.rp !== HOME_RP ? open.rp : agency}
+          agency={open.rp ?? HOME_RP}
           desk={desk!}
           setDesk={(fn) => setDesks((m) => ({ ...m, [open.id]: fn(m[open.id] ?? deskFor(open, openStudent!)) }))}
           tab={tab}
