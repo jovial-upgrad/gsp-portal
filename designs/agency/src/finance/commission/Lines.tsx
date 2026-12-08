@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
+import { ExportSheet, type ExportCol } from '../../components/ExportSheet';
+import { STAGES } from '../../data/stages';
+import { stageOf, statusText } from '../../data/applications';
 import { Sheet, SheetInline } from '../../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
-import { Filter, PageHead, Pager, downloadCsv, useAsk, usePaged } from '../../institution/records/parts';
+import { Filter, PageHead, Pager, useAsk, usePaged } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
@@ -13,7 +16,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, totalsText, type Result, type Tx } from './engine';
-import { blankView, csvRows, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
+import { blankView, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -164,7 +167,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.intakes?.length ?? 0) + (v.bdms?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
   // Jovial, 8 Dec: the filters under More filters, how many are set, and whether they show (open when any is set)
-  const advN = v.regions.length + v.types.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.bdms?.length ?? 0) + (v.from || v.to ? 1 : 0);
+  const advN = v.regions.length + v.types.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.bdms?.length ?? 0) + (v.from || v.to ? 1 : 0);
   const [advOpen0, setAdvOpen0] = useState<boolean | null>(null);
   const advOpen = advOpen0 ?? advN > 0;
   const setAdvOpen = (f: (x: boolean) => boolean) => setAdvOpen0(f(advOpen));
@@ -194,10 +197,58 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const intakeOptions = [...new Set(sideTxs.map((t) => t.intake))].filter(Boolean).sort((a, b) => Date.parse(`1 ${a}`) - Date.parse(`1 ${b}`));
   const bdmOptions = [...new Set(sideTxs.map((t) => bdmOfRp(studentRp(t))))].filter(Boolean).sort();
 
-  const exportCsv = () => {
-    downloadCsv('commission-lines.csv', csvRows(shown, s));
+  // Jovial with Suman, 8 Dec: Export CSV picks its columns, as Applications' does; every column ticked at first
+  const [exporting, setExporting] = useState(false);
+  const appOf = useMemo(() => new Map(apps.map((a) => [a.id, a])), [apps]);
+  const exportCols = useMemo<ExportCol<Tx>[]>(() => {
+    const uniOf = (t: Tx) => ctxUnis().find((u) => u.id === t.uni);
+    const regionOf = (t: Tx) => t.region || ctxRps().find((r) => r.id === studentRp(t))?.region || '';
+    const app = (t: Tx) => appOf.get(t.app);
+    const txt = (v: unknown) => (v == null ? '' : String(v));
+    const col = (key: string, label: string, group: string, get: (t: Tx) => unknown): ExportCol<Tx> => ({ key, label, group, get: (t) => txt(get(t)) });
+    return [
+      col('id', 'Line ID', 'Line', (t) => t.id),
+      col('type', 'Type', 'Line', (t) => typeOf(t)),
+      col('side', 'Commission item', 'Line', (t) => SIDES[t.side]),
+      col('what', 'What it’s for', 'Line', (t) => t.what),
+      col('promo', 'Promotion', 'Line', (t) => t.promo),
+      col('terms', 'Terms applied', 'Line', (t) => appliedOf(t)),
+      col('calc', 'Calculation ID', 'Line', (t) => t.calc),
+      col('status', 'Status', 'Line', (t) => t.status),
+      col('app', 'Application', 'Student and application', (t) => t.app),
+      col('student', 'Student', 'Student and application', (t) => t.student),
+      col('stage', 'Application stage', 'Student and application', (t) => { const a = app(t); return a ? STAGES[stageOf(a)] ?? '' : ''; }),
+      col('appstatus', 'Application status', 'Student and application', (t) => { const a = app(t); return a ? statusText(a) : ''; }),
+      col('enrolled', 'Enrolment status', 'Student and application', (t) => (t.forecast ? 'Not enrolled yet (estimate)' : 'Enrolled')),
+      col('intake', 'Intake', 'Student and application', (t) => t.intake),
+      col('uni', 'University', 'University and RP', (t) => t.uniName),
+      col('course', 'Course', 'University and RP', (t) => t.course),
+      col('dest', 'Destination', 'University and RP', (t) => uniOf(t)?.country),
+      col('rp', 'RP', 'University and RP', (t) => t.rpName),
+      col('mp', 'Master partner', 'University and RP', (t) => (t.mp ? t.rpName : '')),
+      col('via', 'Via RP', 'University and RP', (t) => t.viaRpName),
+      col('region', 'Sales region', 'University and RP', regionOf),
+      col('bdm', 'BDM', 'University and RP', (t) => bdmOfRp(studentRp(t))),
+      col('currency', 'Currency', 'Money', (t) => t.currency),
+      col('fee', 'Course fee', 'Money', (t) => t.feeSet ?? t.fee),
+      col('amount', 'Amount', 'Money', (t) => t.amount),
+      col('gst', 'GST', 'Money', (t) => gstOf(t)),
+      col('total', 'Total incl. GST', 'Money', (t) => totalOf(t)),
+      col('aud', 'AUD from Xero', 'Money', (t) => t.audXero?.aud),
+      col('txdate', 'Transaction date', 'Dates and documents', (t) => txDateOf(t, s)),
+      col('due', 'Due', 'Dates and documents', (t) => t.due),
+      col('invoice', 'Invoice', 'Dates and documents', (t) => t.invoice),
+      col('bill', 'Bill', 'Dates and documents', (t) => t.bill),
+      col('reverses', 'Reverses', 'Dates and documents', (t) => t.reverses),
+      col('matches', 'Matches', 'Dates and documents', (t) => t.matches),
+      col('override', 'Overridden', 'Dates and documents', (t) => (t.override ? `${t.override.by}: ${t.override.reason}` : '')),
+      col('working', 'Working', 'Dates and documents', (t) => workingOf(t)),
+    ];
+  }, [appOf, s, applied]); // eslint-disable-line react-hooks/exhaustive-deps
+  const exportCsv = () => setExporting(true);
+  const exported = (text: string) => {
     logDownload({ who: who.name, email: who.email, role: who.role, region: who.region, filters: viewText(v, (id) => (side === 'uni' ? uniName(id) : rpName(id))), records: shown.length });
-    say(`commission-lines.csv downloaded: ${shown.length} ${shown.length === 1 ? 'line' : 'lines'}.`);
+    say(text);
   };
   // 1 Dec: Commission review raises the invoice for one application's lines
   const doRaise = (pick: Tx[] = sel) => {
@@ -648,6 +699,21 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         </Button>
       </PageHead>
       )}
+      {!onlyApp && !windowOnly && (
+        <ExportSheet
+          open={exporting}
+          onClose={() => setExporting(false)}
+          title="Download commission lines"
+          noun={['line', 'lines']}
+          rows={shown}
+          columns={exportCols}
+          groups={[...new Set(exportCols.map((c) => c.group))]}
+          initial={exportCols.map((c) => c.key)}
+          remember="gsp-clines-export"
+          fileName={`commission-lines-${todayIso()}.csv`}
+          onDone={exported}
+        />
+      )}
 
       {/* Jovial, 8 Dec: no All lines / Tiers to unlock tabs (Tiers to unlock is phase 2): the lines show at once */}
       {page === 'lines' && !windowOnly && (
@@ -682,6 +748,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <input id="clines-q" type="search" placeholder="Student, GSP ID, transaction ID or invoice number" value={v.q} onChange={(e) => set({ q: e.target.value })} />
             </label>
             <Filter id="clines-who" label={side === 'uni' ? 'University' : 'RP'} all={side === 'uni' ? 'All universities' : 'All RPs'} value={v.who} options={whoOptions} labels={side === 'uni' ? uniName : rpName} onChange={(who) => set({ who })} search />
+            {/* Suman, 8 Dec: the other side in view too (an RP's students at some universities, or the reverse) */}
+            <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
             <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             <Filter id="clines-intake" label="Intake" all="All intakes" value={v.intakes ?? []} options={intakeOptions} onChange={(x) => set({ intakes: x })} />
             <button type="button" id="clines-more" className={`aadv__toggle clines__more ${advN ? 'is-set' : ''}`} aria-expanded={advOpen} aria-controls="clines-adv" onClick={() => setAdvOpen((x) => !x)}>
@@ -698,7 +766,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           </div>
           {advOpen && (
           <div className="stools__row stools__row--adv" id="clines-adv" role="group" aria-label="More filters">
-            <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
             <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
             {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
             <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
