@@ -1322,9 +1322,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       summary.rpLater = ann != null ? `${pct(ann)} after year 1` : undefined;
       const tuitionBox = covering.some((nt) => nt.benefit === '% of tuition' && nt.combine === SEPARATE && tuitionPctAt(nt, u.id) != null);
       const drafts: Draft[] = [];
-      uniTxs.forEach((t0) => {
+      uniTxs.forEach((tA) => {
         // a credited line isn't owed (17 Nov): the line that took its place carries the RP's share
-        if (t0.credited) return;
+        if (tA.credited) return;
+        const t0 = followUni(tA, uniTxs, e.app, 'm:', state);
+        if (!t0) return;
         // a university line paid short (Q44): the RP's line is its share of what came in, until the rest comes or is written off
         const t = (t0.status === 'Part paid' || t0.writtenOff) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
         const slot = t.key.slice(`${e.app}|uni|`.length);
@@ -1425,8 +1427,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
       const maddl = M.addl ?? msh;
       const mpDrafts: Draft[] = [];
-      uniTxs.forEach((t0) => {
-        if (t0.credited) return;
+      uniTxs.forEach((tA) => {
+        if (tA.credited) return;
+        const t0 = followUni(tA, uniTxs, e.app, 'mp:', state);
+        if (!t0) return;
         const t = (t0.status === 'Part paid' || t0.writtenOff) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
         const slot = t.key.slice(`${e.app}|uni|`.length);
         const kind = t.type === 'Adjustment' ? uniTxs.find((x) => x.id === t.adjusts)?.type ?? t.type : t.type;
@@ -1702,6 +1706,26 @@ export function reissueIn(state: CommState, key: string): { number: string; date
 export const actedOn = (state: CommState, t: Pick<Tx, 'id' | 'side'> & { key?: string }) =>
   t.side === 'uni' ? state.invoices.some((i) => i.txs.includes(t.id)) || state.receipts.some((r) => r.txs.includes(t.id)) || (!!t.key && !!reissueIn(state, t.key)) : state.requests.some((r) => r.txs.includes(t.id)) || state.rpPayments.some((p) => p.txs.includes(t.id));
 const paidOf = (state: CommState, t: Pick<Tx, 'id' | 'side'>) => (t.side === 'uni' ? state.receipts : state.rpPayments).some((r) => r.txs.includes(t.id));
+
+/**
+ * Suman, 8 Dec: a credit note (less or more) on a university line whose RP line isn't kept yet (not requested, billed or
+ * paid) changes that RP line itself: no RP Adjustment line is made for it. Only once the RP's line is kept does the
+ * difference go on an RP line of its own. Returns the university line to work the RP's line from, or null to skip it.
+ */
+function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: CommState): Tx | null {
+  const keptRp = (u: Tx) => {
+    const id = state.ids[lineKey(app, 'rp', `${prefix}${u.key.slice(`${app}|uni|`.length)}`)];
+    return !!id && !!state.frozen[id];
+  };
+  if (t0.type === 'Adjustment') {
+    const base = uniTxs.find((x) => x.id === t0.adjusts);
+    return base && base.type !== 'Adjustment' && !keptRp(base) ? null : t0;
+  }
+  if (keptRp(t0)) return t0;
+  const add = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited).reduce((n, x) => n + x.amount, 0);
+  // credited down to nothing: the RP line keeps its amount and is Not payable with the university line
+  return add && t0.amount + add > 0.005 ? { ...t0, amount: t0.amount + add } : t0;
+}
 
 /**
  * What must be kept from a work-out (Jovial, 9 Nov): an ID for each line that has none yet, given once, in order;

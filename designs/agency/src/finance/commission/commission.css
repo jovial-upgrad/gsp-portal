@@ -846,9 +846,18 @@
   padding-block: 10px;
   vertical-align: middle;
 }
-.clines-app__what {
-  min-width: 220px;
-  max-width: 360px;
+.clines-app {
+  table-layout: auto;
+}
+.clines-app th:nth-child(2),
+.clines-app td.clines-app__what {
+  width: 42%;
+  min-width: 260px;
+  max-width: none;
+}
+.clines-app__type {
+  color: var(--text-2, #5b6270);
+  font-size: 13px;
 }
 .clines-app__note {
   max-width: 220px;

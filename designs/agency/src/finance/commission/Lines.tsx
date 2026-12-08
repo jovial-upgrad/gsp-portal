@@ -917,14 +917,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                     </Checkbox>
                   </th>
                   <th scope="col">Line</th>
-                  <th scope="col">What it’s for</th>
-                  <th scope="col">{side === 'uni' ? 'Invoice' : 'Bill'}</th>
-                  <th scope="col">Transaction date</th>
-                  <th scope="col">Due</th>
+                  <th scope="col">{side === 'uni' ? 'Invoice' : 'Bill'} and date</th>
                   <th scope="col" className="ctab__num">
                     Amount
                   </th>
-                  <th scope="col">Status</th>
+                  <th scope="col">Status and due</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
                   </th>
@@ -943,23 +940,23 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                           </Checkbox>
                         )}
                       </td>
-                      <td className="iw-nowrap">
-                        <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>{t.id}</button>
-                        <span className="iw-sub">{kindOf(t)}</span>
-                      </td>
                       <td className="clines-app__what">
-                        {t.what}
-                        {t.promo && <span className="iw-sub">{t.promo}</span>}
+                        <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>{t.id}</button>
+                        <span className="iw-sub clines-app__type">{t.type}</span>
+                        <span className="iw-sub">{t.what}</span>
                       </td>
-                      <td className="num iw-nowrap">{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">—</span>}</td>
-                      <td className="num iw-nowrap">{txDateOf(t, s) ? dayText(txDateOf(t, s)) : <span className="cmuted">—</span>}</td>
-                      <td className="num iw-nowrap">{isCreditLine(t) ? <span className="cmuted">—</span> : dayText(t.due)}</td>
-                      <td className="num ctab__num iw-nowrap">
-                        {money(t.amount, t.currency)}
-                        {!!t.gst && <span className="iw-sub">{`+ GST ${money(t.gst, t.currency)}${total !== '' ? ` = ${money(total as number, t.currency)}` : ''}`}</span>}
+                      <td className="num iw-nowrap">
+                        {(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}
+                        {txDateOf(t, s) && <span className="iw-sub">{dayText(txDateOf(t, s))}</span>}
+                      </td>
+                      <td className="num ctab__num">
+                        <span className="iw-nowrap">{money(t.amount, t.currency)}</span>
+                        {!!t.gst && <span className="iw-sub iw-nowrap">{`+ GST ${money(t.gst, t.currency)}`}</span>}
+                        {!!t.gst && total !== '' && <span className="iw-sub iw-nowrap">{`= ${money(total as number, t.currency)}`}</span>}
                       </td>
                       <td>
                         <StatusPill s={t.status} />
+                        {!isCreditLine(t) && t.due && <span className="iw-sub iw-nowrap">Due {dayText(t.due)}</span>}
                         {notes[0] && <span className="iw-sub clines-app__note" title={notes.join('\n')}>{notes[0]}</span>}
                       </td>
                       <td className="iw-acts">
