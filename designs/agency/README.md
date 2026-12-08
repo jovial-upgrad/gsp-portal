@@ -980,3 +980,5 @@ Argued out from three seats. **Leadership:** I review applications, enrolments a
 - **Who's told.** `STANDING_RULES` (`src/data/rpStanding.ts`): suspended, reactivated and rejected go to the RP's users and its BDM by bell and email; dormant to the BDM by bell. The record's Logs say who was told.
 
 Tests: `tests/unit/rp-standing.mjs`.
+
+- **Shared date field and upload (UI review X3, 8 Dec):** `src/components/DateInput.tsx`. Every `<TextInput type="date">` now renders the portal's own date field: it shows "8 Dec 2026", has a calendar button with a month grid (Monday first, min and max respected, Today and Clear), accepts typed "8 Dec 2026", "08/12/2026" (day first) or "2026-12-08", and still takes and gives ISO, so call sites didn't change. Use `<DateInput>` directly where a field isn't a `TextInput`. For files, use `FilePick` (`src/components/FilePick.tsx`): a dashed "Choose a file" drop zone, then a row with Preview, Replace and Delete; the browser's file input stays hidden.

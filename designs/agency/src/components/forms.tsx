@@ -1,6 +1,7 @@
 import { Children, Fragment, forwardRef, isValidElement, useCallback, useLayoutEffect, useRef, useState, type FormHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { Icon } from './Icon';
 import { Dropdown, type MenuOption } from './SelectMenu';
+import { DateInput } from './DateInput';
 import './forms.css';
 
 /**
@@ -101,6 +102,12 @@ export const TextInput = forwardRef<HTMLInputElement, InputProps>(function TextI
   { invalid, valid, trailing, leading, className = '', ...rest },
   ref,
 ) {
+  // UI review X3 (8 Dec): no browser date box anywhere; the portal's own field, same props, ISO in and out
+  if (rest.type === 'date') {
+    const { type: _t, onChange, value, ...more } = rest;
+    void _t;
+    return <DateInput {...more} value={value as string} invalid={invalid} className={className} leading={leading} onChange={onChange as never} />;
+  }
   return (
     <div className={`control ${invalid ? 'is-invalid' : ''} ${valid ? 'is-valid' : ''} ${rest.disabled ? 'is-disabled' : ''} ${rest.readOnly ? 'is-readonly' : ''} ${className}`}>
       {leading && <span className="control__leading">{leading}</span>}
