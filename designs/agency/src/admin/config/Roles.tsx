@@ -512,8 +512,17 @@ const LEVEL_NAME = Object.fromEntries(LEVELS) as Record<Level, string>;
  * and View and Edit; each group is a section that opens and closes.
  */
 /** 3 Dec (Jovial): two tabs, **Permissions** (each role's access, as it was) and **Dashboards** (who sees which dashboard). */
+let startOn: 'perms' | 'dash' = 'perms';
+/** 8 Dec: open Permission Roles on its Dashboards tab next time (Dashboard settings' "Who sees which dashboard" link). */
+export const openPermissionsOn = (t: 'perms' | 'dash') => {
+  startOn = t;
+};
 export function Permissions(props: ConfigProps) {
-  const [tab, setTab] = useState<'perms' | 'dash'>('perms');
+  const [tab, setTab] = useState<'perms' | 'dash'>(() => {
+    const t = startOn;
+    startOn = 'perms';
+    return t;
+  });
   return (
     <>
       <PageHead title="Permission Roles" lead={`What each role can see and change. ${ROLES[0]} can do everything.`} />

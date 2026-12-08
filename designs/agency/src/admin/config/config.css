@@ -546,14 +546,6 @@
 .dax__opt--E[aria-checked="true"] { color: var(--ok); }
 .dax__key { display: inline-flex; align-items: center; gap: var(--sp-8); }
 .dax__find { display: grid; gap: 4px; max-width: 420px; padding: var(--sp-16) var(--sp-20) 0; }
-.dax__who { padding: var(--sp-12) var(--sp-20) var(--sp-16); font-size: var(--t-label); color: var(--text-2); }
-.dax__empty { padding: var(--sp-16) var(--sp-20) var(--sp-20); }
-.dax__person { table-layout: fixed; }
-.dax__person th:nth-child(1) { width: 26%; }
-.dax__person th:nth-child(2) { width: 18%; }
-.dax__person th:nth-child(3) { width: 30%; }
-.dax__person .control { max-width: 260px; }
-.dax__sees { display: inline-flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; }
 .dax__cards { list-style: none; margin: 0; padding: 0; display: grid; }
 .dax__card { padding: var(--sp-16) var(--sp-16) var(--sp-12); border-bottom: 1px solid var(--line); display: grid; gap: var(--sp-10); }
 .dax__card.is-changed { background: color-mix(in srgb, var(--primary-soft) 45%, transparent); }
@@ -564,8 +556,6 @@
 .dax__row dd { margin: 0; }
 @media (max-width: 760px) {
   .dax__find { padding: var(--sp-16) var(--sp-16) 0; max-width: none; }
-  .dax__who, .dax__empty { padding-left: var(--sp-16); padding-right: var(--sp-16); }
-  .dax__person { table-layout: auto; min-width: 560px; }
 }
 .dax__card .control { width: 100%; }
 .dax__matrix tbody th { background: var(--surface); }
@@ -629,3 +619,13 @@
 /* a single setting on a page (RP activity, Jovial 8 Dec): the field and its Save on one line */
 .cfg__inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-12); }
 .cfg__inline .field { flex: 0 1 360px; min-width: 0; }
+
+/* 8 Dec: tabs inside each dashboard, by role */
+.dax__tabs tbody th { padding: var(--sp-14, 14px) var(--sp-12) var(--sp-14, 14px) var(--sp-20); text-align: left; font-weight: var(--fw-regular); border-bottom: 1px solid var(--line); vertical-align: middle; min-width: 200px; }
+.dax__tabs .cfg__lv { min-width: 46px; }
+.dax__tabs td { padding: var(--sp-8) var(--sp-6, 6px); }
+.dax__tabs .dax__opt { min-width: 0; padding: 0 var(--sp-6, 6px); }
+.dax__opt:disabled { opacity: .45; cursor: not-allowed; }
+.dax__nodash { color: var(--text-3); }
+.dax__tabs tbody th { background: var(--surface); }
+.dax__tabs tbody tr.dax__fixed th, .dax__tabs tbody tr.dax__fixed td { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }

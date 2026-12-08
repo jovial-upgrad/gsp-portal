@@ -9,7 +9,7 @@ import { commState, useLines } from '../finance/commission/store';
 import type { Role } from '../proto/roles';
 import { ViewOnlyNote, ViewOnlyProvider } from '../proto/viewOnly';
 import { SelectInput } from '../components/forms';
-import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effective } from './access';
+import { allowed, canEdit, effectiveAccess, roleName, tabsFor, type DashKey, type Effective } from './access';
 import { groupOf } from '../finance/commission/model';
 import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
 import { fromPortal } from './fromPortal';
@@ -26,17 +26,16 @@ import { Finance } from './Finance';
 import { Leadership } from './Leadership';
 import { Targets } from './Targets';
 import { DashSettings } from './Settings';
+import { Button } from '../components/Button';
 import './insights.css';
 
 /**
- * What the signed-in person may open on the dashboards (Jovial, 3 Dec): their role's levels from Admin's setting, with
- * their own in place where Admin set one. The person is found in Admin's users by their email; someone who isn't
- * there gets their role's levels.
+ * What the signed-in person may open on the dashboards: their role's levels from Admin's setting (Jovial, 8 Dec: by
+ * role only; `email` is kept for the callers' sake).
  */
-export function useDashAccess(role: Role, email: string): Effective {
+export function useDashAccess(role: Role, _email?: string): Effective {
   const [cfg] = useCfg();
-  const id = cfg.users.find((u) => u.email.toLowerCase() === email.toLowerCase())?.id;
-  return useMemo(() => effectiveAccess(cfg.dashAccess, roleName(role), id), [cfg.dashAccess, role, id]);
+  return useMemo(() => effectiveAccess(cfg.dashAccess, roleName(role)), [cfg.dashAccess, role]);
 }
 
 /**
@@ -57,6 +56,7 @@ export function Dashboards({
   section,
   onOpenApp,
   onOpenApps,
+  onAccess,
 }: {
   role: Role;
   me: string;
@@ -72,11 +72,15 @@ export function Dashboards({
   onOpenApp?: (id: string) => void;
   /** Suman, 7 Dec: a number's applications, on the role's Applications page. */
   onOpenApps?: (ids: string[], title: string) => void;
+  /** 8 Dec: GSP · Admin only: opens Admin › Permission Roles › Dashboards (who sees which dashboard and tab). */
+  onAccess?: () => void;
 }) {
   const [cfg] = useCfg();
   const eff = useDashAccess(role, email);
   const [f, setF] = useDashFilters(role);
   const open = allowed(eff);
+  // 8 Dec: the tabs inside each dashboard this role sees
+  const tabsOf = <K extends 'admissions' | 'sales' | 'finance' | 'leadership'>(k: K) => tabsFor(cfg.dashAccess, roleName(role), k);
   const [own, setOwn] = useState<DashKey | undefined>(open[0]?.key);
   const want = section ?? own;
   const key = open.some((s) => s.key === want) ? want! : open[0]?.key;
@@ -125,15 +129,15 @@ export function Dashboards({
     key === 'overview' ? (
       <Overview d={rep} s={ins} f={f} setF={setF} now={now} />
     ) : key === 'admissions' ? (
-      <Admissions d={rep} s={ins} f={f} setF={setF} now={now} unlocks={cres.unlocks} courses={courses} closeReasons={cfg.closeReasons} />
+      <Admissions d={rep} s={ins} f={f} setF={setF} now={now} unlocks={cres.unlocks} courses={courses} closeReasons={cfg.closeReasons} tabs={tabsOf('admissions')} />
     ) : key === 'sales' ? (
-      <Sales d={rep} s={ins} f={f} setF={setF} now={now} bdmRows={cfg.bdm} />
+      <Sales d={rep} s={ins} f={f} setF={setF} now={now} bdmRows={cfg.bdm} tabs={tabsOf('sales')} />
     ) : key === 'finance' ? (
-      <Finance res={cres} fx={cfg.fx} s={ins} now={liveNow} />
+      <Finance res={cres} fx={cfg.fx} s={ins} now={liveNow} tabs={tabsOf('finance')} />
     ) : key === 'leadership' ? (
-      <Leadership d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} versions={targets} names={tnames} res={cres} ips={ips} fx={cfg.fx} />
+      <Leadership d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} versions={targets} names={tnames} res={cres} ips={ips} fx={cfg.fx} tabs={tabsOf('leadership')} />
     ) : key === 'settings' ? (
-      <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings')} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
+      <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings') ?? (onAccess && <p className="ins-access" id="ds-access">Who sees which dashboard, and which tabs inside it, is set in Admin › Permission Roles › Dashboards. <Button variant="link" size="sm" onClick={onAccess}>Open dashboard access</Button></p>)} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
     ) : (
       <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} byLevel={ins.targetsByLevel ?? {}} setByLevel={(m) => setIns({ ...ins, targetsByLevel: m }, me)} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
     );

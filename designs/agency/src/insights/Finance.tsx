@@ -7,20 +7,18 @@ import { ctxUnis, ipName } from '../finance/commission/store';
 import type { FxWeek } from '../admin/data/config';
 import { pct, rate, type InsightSettings } from './metrics';
 import { Card, CsvButton, Seg, Table, Tabs, type Col } from './parts';
+import { tabList, type TabOf } from './access';
 
-type Tab = 'ip' | 'rp';
-const TABS: [Tab, string][] = [
-  ['ip', 'IP analysis'],
-  ['rp', 'RP analysis'],
-];
+type Tab = TabOf<'finance'>;
 
 /**
  * Finance dashboards (round 4, 18 Nov; Jovial, 3 Dec: only IP and RP analysis for now; receivables ageing, RP
  * payables, write-offs and bonus tracking are gone): read the commission lines themselves, as the product will.
  * Amounts in AUD at this week's rates (Admin › Currency exchange).
  */
-export function Finance({ res, fx, s, now }: { res: Result; fx: FxWeek[]; s: InsightSettings; now: number }) {
-  const [tab, setTab] = useState<Tab>('ip');
+export function Finance({ res, fx, s, now, tabs = tabList('finance') }: { /** 8 Dec: the tabs this role sees (Admin › Permission Roles › Dashboards). */ tabs?: [Tab, string][]; res: Result; fx: FxWeek[]; s: InsightSettings; now: number }) {
+  const [want, setTab] = useState<Tab>(tabs[0][0]);
+  const tab: Tab = tabs.some(([t]) => t === want) ? want : tabs[0][0];
   const aud = useMemo(() => {
     const rows = fx[0]?.rows ?? [];
     return (amount: number, cur: string) => amount * (cur === 'AUD' ? 1 : rows.find((r) => r.code === cur)?.aud ?? 0);
@@ -28,7 +26,7 @@ export function Finance({ res, fx, s, now }: { res: Result; fx: FxWeek[]; s: Ins
   return (
     <div className="ins">
       <PageHead title="Finance" lead={`From the commission lines, in AUD at the week of ${fx[0]?.week ?? '—'}'s rates. Each table downloads as a CSV.`} />
-      <Tabs label="Finance dashboards" value={tab} items={TABS} onPick={setTab} />
+      <Tabs label="Finance dashboards" value={tab} items={tabs} onPick={setTab} />
       <Margins key={tab} res={res} aud={aud} s={s} now={now} view={tab} />
     </div>
   );

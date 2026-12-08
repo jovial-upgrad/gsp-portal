@@ -132,7 +132,7 @@ export const sampleCfg = (): Cfg => {
     english: sampleEnglish(),
     rpDocs: sampleRpDocs(),
     closeReasons: sampleCloseReasons(),
-    dashAccess: sampleDashAccess(users),
+    dashAccess: sampleDashAccess(),
     rpDormantMonths: sampleRpDormantMonths(),
     log: sampleLog(),
   };

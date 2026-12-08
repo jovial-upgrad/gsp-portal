@@ -54,6 +54,7 @@ import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 import { ConfigPage, useCfg } from '../config/ConfigPage';
 // 18 Nov (Jovial): the dashboards; 3 Dec: one page for every role, showing what the dashboard access allows
 import { Dashboards, useDashAccess } from '../../insights/Dashboards';
+import { openPermissionsOn } from '../config/Roles';
 import { allowed } from '../../insights/access';
 import '../../insights/insights.css';
 import { Flyout } from './Flyout';
@@ -422,7 +423,7 @@ export function Portal({
     ) : section === 'announcements' ? (
       <Announcements {...page} />
     ) : NAV.find((n) => n.key === section)?.dash ? (
-      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} />
+      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} onAccess={() => { openPermissionsOn('dash'); go('permissions' as Section); }} />
     ) : section === 'commlines' ? (
       <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'commsetup' ? (

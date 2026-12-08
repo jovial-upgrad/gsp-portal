@@ -10,27 +10,18 @@ import { applyFilters, between, convRow, courseOf, daysSince, groupBy, isDeferre
 import type { CloseReasons } from '../admin/data/config';
 import type { Unlock } from '../finance/commission/engine';
 import { AppLink, Card, CsvButton, Drill, FilterBar, Num, Seg, Stat, Table, Tabs, statusOf, useDrill, type Col } from './parts';
+import { tabList, type TabOf } from './access';
 
-type Tab = 'tracker' | 'pipeline' | 'pre' | 'post' | 'offers' | 'docs' | 'visa' | 'interview' | 'reports';
-const TABS: [Tab, string][] = [
-  ['tracker', 'University tracker'],
-  ['pipeline', 'Pipeline & ageing'],
-  ['pre', 'Pre-submission'],
-  ['post', 'Post-submission'],
-  ['offers', 'Offers'],
-  ['docs', CONFIRM_DOC],
-  ['visa', 'Deposit → visa'],
-  ['interview', 'Interview tracker'],
-  ['reports', 'Reports'],
-];
+type Tab = TabOf<'admissions'>;
 
 /**
  * Admissions dashboards (round 2, 18 Nov): Ramish's university tracker, the India team's pipeline, submission, offer,
  * confirmation letter and visa views, the Interview tracker and Ali's four reports. Every number opens its students.
  */
-export function Admissions({ d, s, f, setF, now, unlocks, courses, closeReasons }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; closeReasons: CloseReasons[] }) {
+export function Admissions({ d, s, f, setF, now, unlocks, courses, closeReasons, tabs = tabList('admissions') }: { /** 8 Dec: the tabs this role sees (Admin › Permission Roles › Dashboards). */ tabs?: [Tab, string][]; d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; unlocks: Unlock[]; courses: CourseRec[]; closeReasons: CloseReasons[] }) {
   const rejects = useMemo(() => rejectionKinds(closeReasons), [closeReasons]);
-  const [tab, setTab] = useState<Tab>('tracker');
+  const [want, setTab] = useState<Tab>(tabs[0][0]);
+  const tab: Tab = tabs.some(([t]) => t === want) ? want : tabs[0][0];
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
@@ -38,7 +29,7 @@ export function Admissions({ d, s, f, setF, now, unlocks, courses, closeReasons 
     <div className="ins">
       <PageHead title="Admissions" lead="Applications by university and stage, how long they wait, and what to chase. Every number opens the students behind it." />
       <FilterBar d={d} f={f} set={setF} />
-      <Tabs label="Admissions dashboards" value={tab} items={TABS} onPick={setTab} />
+      <Tabs label="Admissions dashboards" value={tab} items={tabs} onPick={setTab} />
       {tab === 'tracker' && <Tracker apps={apps} s={s} n={n} unlocks={unlocks} />}
       {tab === 'pipeline' && <Pipeline apps={apps} s={s} now={now} n={n} open={open} d={d} />}
       {tab === 'pre' && <PreSub apps={apps} s={s} now={now} n={n} open={open} d={d} />}

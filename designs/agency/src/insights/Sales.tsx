@@ -4,21 +4,15 @@ import type { Reporting, RepApp } from './data';
 import { reached, reachedAt, applyFilters, convRow, daysSince, expected, fyOf, groupBy, intakeText, isLive, lastChange, milestoneOf, msOf, pct, rate, regionalManagers, series, stageRates, uniOf, type Filters, type Grain, type InsightSettings } from './metrics';
 import type { BdmRow } from '../admin/data/config';
 import { AppLink, Card, CsvButton, Drill, FilterBar, Num, Seg, Stat, Table, Tabs, TimeBars, useDrill, type Col } from './parts';
+import { tabList, type TabOf } from './access';
 
-type Tab = 'tracker' | 'rps' | 'earn' | 'conv' | 'gen' | 'rpview';
-const TABS: [Tab, string][] = [
-  ['tracker', 'Sales tracker'],
-  ['rps', 'RP tracker'],
-  ['earn', 'Potential to earn'],
-  ['conv', 'Conversions'],
-  ['gen', 'App generation'],
-  ['rpview', 'An RP’s view'],
-];
+type Tab = TabOf<'sales'>;
 
 /** Sales dashboards (round 3, 18 Nov): targets by regional manager and BDM, RP activity, incentives, conversions and app generation. */
 /** Jovial, 3 Dec (later): targets are compared on Leadership only; Sales counts. */
-export function Sales({ d, s, f, setF, now, bdmRows }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; bdmRows: BdmRow[] }) {
-  const [tab, setTab] = useState<Tab>('tracker');
+export function Sales({ d, s, f, setF, now, bdmRows, tabs = tabList('sales') }: { /** 8 Dec: the tabs this role sees (Admin › Permission Roles › Dashboards). */ tabs?: [Tab, string][]; d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; bdmRows: BdmRow[] }) {
+  const [want, setTab] = useState<Tab>(tabs[0][0]);
+  const tab: Tab = tabs.some(([t]) => t === want) ? want : tabs[0][0];
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
@@ -26,7 +20,7 @@ export function Sales({ d, s, f, setF, now, bdmRows }: { d: Reporting; s: Insigh
     <div className="ins">
       <PageHead title="Sales" lead="How each regional manager, BDM and RP is doing, and what's still to come. Every number opens the students behind it." />
       <FilterBar d={d} f={f} set={setF} />
-      <Tabs label="Sales dashboards" value={tab} items={TABS} onPick={setTab} />
+      <Tabs label="Sales dashboards" value={tab} items={tabs} onPick={setTab} />
       {tab === 'tracker' && <Tracker d={d} apps={apps} s={s} n={n} bdmRows={bdmRows} />}
       {tab === 'rps' && <RpTracker d={d} apps={apps} s={s} now={now} n={n} open={open} />}
       {tab === 'earn' && <Earn d={d} apps={apps} all={d.apps} s={s} now={now} n={n} open={open} />}

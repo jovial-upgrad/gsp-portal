@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { SelectInput } from '../../components/forms';
 import { useNarrow } from '../../components/useNarrow';
-import { SearchPick } from '../../institution/records/SearchPick';
-import { DASH_LEVELS, DASH_SECTIONS, clamp, dashRoles, effectiveAccess, grantText, levelName, levelsFor, setOwn, topOf, type DashAccess, type DashGrant, type DashKey, type DashLevel } from '../../insights/access';
+import { DASH_LEVELS, DASH_SECTIONS, TABBED, clamp, sectionOf, tabList, type TabbedKey, dashRoles, levelName, levelsFor, topOf, type DashAccess, type DashGrant, type DashKey, type DashLevel } from '../../insights/access';
 import type { ConfigProps } from './ConfigPage';
 import { ROLES } from '../data/config';
 import { EditActions, History, Panel } from './parts';
@@ -39,7 +38,8 @@ function Pick({ id, k, value, onPick, label }: { id: string; k: DashKey; value: 
 
 /**
  * Permission Roles › Dashboards (Jovial, 3 Dec): which dashboard sections each GSP role sees (a matrix, roles as rows,
- * sections as columns), and a person's own access in place of their role's, with where each part comes from. Read
+ * sections as columns), and (8 Dec) which tabs inside each dashboard. By role only (Jovial, 8 Dec): no person's own
+ * access. Read
  * only until Edit, then Save Changes, as every Admin setting; each change is logged and shows in every role at once.
  */
 export function DashAccessTab({ cfg, change, say }: ConfigProps) {
@@ -47,7 +47,7 @@ export function DashAccessTab({ cfg, change, say }: ConfigProps) {
   return (
     <>
       <ByRole a={a} users={cfg.users} change={change} say={say} />
-      <ByPerson a={a} users={cfg.users} change={change} say={say} />
+      <ByTab a={a} change={change} say={say} />
       <History log={cfg.log} area={AREA} />
     </>
   );
@@ -149,179 +149,102 @@ function ByRole({ a, users, change, say }: { a: DashAccess; users: Users; change
   );
 }
 
-/** One person: what they see, from their role or their own setting; their own setting changed under Edit. */
-function ByPerson({ a, users, change, say }: { a: DashAccess; users: Users; change: Change; say: (m: string) => void }) {
-  const narrow = useNarrow();
+/**
+ * Tabs inside each dashboard (Jovial, 8 Dec): which of a dashboard's tabs each role sees, for the roles that have that
+ * dashboard. People follow their role. A role keeps at least one tab; the full role sees every tab.
+ */
+function ByTab({ a, change, say }: { a: DashAccess; change: Change; say: (m: string) => void }) {
   const roles = dashRoles(ROLES);
-  const pickable = useMemo(() => users.filter((u) => roles.includes(u.role)), [users]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [id, setId] = useState('');
-  const [draft, setDraft] = useState<DashGrant | null>(null);
-  const u = pickable.find((x) => x.id === id);
-  const full = u?.role === a.full;
-  const eff = u ? effectiveAccess(a, u.role, u.id) : null;
-  const ownNow = (u && a.users[u.id]) || {};
-  const own = draft ?? ownNow;
-  const roleLv = (k: DashKey): DashLevel => (u ? effectiveAccess(a, u.role)[k].level : 'none');
-  const dirty = !!draft && DASH_SECTIONS.some((s) => own[s.key] !== ownNow[s.key]);
-  const changed = (k: DashKey) => !!draft && own[k] !== ownNow[k];
-  const ownCell = (k: DashKey) => {
-    const mine = own[k];
-    const label = DASH_SECTIONS.find((s) => s.key === k)!.label;
-    return draft && u ? (
-      <SelectInput
-        id={`dax-own-${k}`}
-        aria-label={`${u.name}: ${label}`}
-        value={mine ?? ''}
-        placeholder={`As their role (${levelName(roleLv(k))})`}
-        allowEmpty
-        onChange={(e) =>
-          setDraft((d) => {
-            const n = { ...d! };
-            if (e.target.value) n[k] = e.target.value as DashLevel;
-            else delete n[k];
-            return n;
-          })
-        }
-      >
-        {levelsFor(k).map((l) => (
-          <option key={l} value={l}>
-            {levelName(l)}
-          </option>
-        ))}
-      </SelectInput>
-    ) : mine !== undefined ? (
-      <Lv l={clamp(k, mine)} long />
-    ) : (
-      <span className="cfg__muted">As their role</span>
-    );
-  };
-  const seesCell = (k: DashKey) => {
-    const mine = own[k];
+  const [k, setK] = useState<TabbedKey>(TABBED[0]);
+  const [draft, setDraft] = useState<DashAccess['hiddenTabs'] | null>(null);
+  const tabs = tabList(k);
+  const label = sectionOf(k).label;
+  const src = draft ?? a.hiddenTabs ?? {};
+  const has = (r: string) => r === a.full || clamp(k, a.roles[r]?.[k]) !== 'none';
+  const hidden = (r: string, t: string) => r !== a.full && (src[r]?.[k] ?? []).includes(t);
+  const wasHidden = (r: string, t: string) => r !== a.full && (a.hiddenTabs?.[r]?.[k] ?? []).includes(t);
+  const diff = draft ? roles.flatMap((r) => tabs.filter(([t]) => hidden(r, t) !== wasHidden(r, t)).map(([t, l]) => ({ r, t, l }))) : [];
+  const flip = (r: string, t: string, hide: boolean) =>
+    setDraft((d) => {
+      const cur = d?.[r]?.[k] ?? [];
+      const next = hide ? [...cur.filter((x) => x !== t), t] : cur.filter((x) => x !== t);
+      return { ...d, [r]: { ...d?.[r], [k]: next } };
+    });
+  const cell = (r: string, t: string, l: string) => {
+    if (!has(r)) return <span className="cfg__muted dax__nodash">—</span>;
+    const off = hidden(r, t);
+    if (!draft || r === a.full) return off ? <span className="cfg__lv dax__none" title="Hidden"><span aria-hidden="true">—</span><span className="vh">Hidden</span></span> : <span className="cfg__lv cfg__lv--V">Shown</span>;
+    const last = !off && tabs.filter(([x]) => !hidden(r, x)).length === 1;
     return (
-      <span className="dax__sees">
-        <Lv l={mine !== undefined ? clamp(k, mine) : roleLv(k)} long />
-        <span className={`cfg__tag ${mine !== undefined ? 'cfg__tag--soft' : ''}`}>{mine !== undefined ? 'Own access' : 'From role'}</span>
+      <span className="dax__seg" role="radiogroup" aria-label={`${r}: ${label} › ${l}`} id={`daxt-${r}-${t}`}>
+        <button type="button" role="radio" aria-checked={!off} className="dax__opt dax__opt--V" onClick={() => flip(r, t, false)}>
+          Shown
+        </button>
+        <button type="button" role="radio" aria-checked={off} className="dax__opt" disabled={last} title={last ? 'A role keeps at least one tab' : 'Hidden'} onClick={() => flip(r, t, true)}>
+          Hidden
+        </button>
       </span>
     );
   };
-  const withOwn = pickable.filter((x) => x.role !== a.full && a.users[x.id] && Object.keys(a.users[x.id]).length);
-  const open = (x: string) => {
-    if (draft) return say('Save or cancel your changes first.');
-    setId(x);
-    document.getElementById('dax-person')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  };
   return (
-    <>
-      <Panel
-        flush
-        title="By Person"
-        note={draft ? 'Pick “As their role” to follow the role, or a level of their own in its place.' : 'Find someone to see what they can open and where each part comes from. A person’s own access takes the place of their role’s, for that dashboard only.'}
-        action={u ? <EditActions editing={!!draft} dirty={dirty} disabled={full} onEdit={() => setDraft({ ...ownNow })} onCancel={() => setDraft(null)} onSave={() => {
-          const next = setOwn(a, u.id, u.role, own);
-          const kept = next.users[u.id] ?? {};
-          change(AREA, `${u.name} (${u.role}): ${Object.keys(kept).length ? `own access ${grantText(kept)}` : 'follows their role'}`, (c) => ({ ...c, dashAccess: setOwn(c.dashAccess, u.id, u.role, own) }));
-          say(`${u.name}’s dashboards saved. They see them now.`);
-          setDraft(null);
-        }} /> : undefined}
-      >
-        <div className="dax__find" id="dax-person">
-          <label htmlFor="dax-who" className="mbx__k">
-            Person
-          </label>
-          <SearchPick id="dax-who" label="Person" placeholder="Type a name or email" value={id} options={pickable.map((x) => ({ value: x.id, label: x.name, note: `${x.role} · ${x.email}` }))} onChange={open} />
-        </div>
-        {u && eff ? (
-          <>
-            <p className="dax__who">
-              <span className="cfg__strong">{u.name}</span> · {u.role} · <span className="cfg__muted">{u.email}</span>
-              {full && <span className="cfg__sub">{a.full} sees every dashboard and can change Targets and Dashboard settings; it can’t be changed.</span>}
-            </p>
-            {narrow ? (
-              <ul className="dax__cards">
-                {DASH_SECTIONS.map((s) => (
-                  <li key={s.key} className={`dax__card ${changed(s.key) ? 'is-changed' : ''}`}>
-                    <p className="dax__role">
-                      <span className="cfg__strong">{s.label}</span>
-                      <span className="cfg__sub">Their role: {levelName(roleLv(s.key))}</span>
-                    </p>
-                    <div className="dax__row">{draft ? ownCell(s.key) : seesCell(s.key)}</div>
-                  </li>
+    <Panel
+      flush
+      title="Tabs inside each dashboard"
+      note={draft ? `Pick the ${label} tabs each role sees, then save. A role keeps at least one tab.` : `Which tabs each role sees inside a dashboard. Only roles that have the dashboard are listed with tabs; people follow their role. ${a.full} sees every tab.`}
+      action={
+        <EditActions
+          editing={!!draft}
+          dirty={diff.length > 0}
+          onEdit={() => setDraft(a.hiddenTabs ?? {})}
+          onCancel={() => setDraft(null)}
+          onSave={() => {
+            const d = draft!;
+            const by = [...new Set(diff.map((x) => x.r))];
+            change(AREA, by.map((r) => `${r}: ${diff.filter((x) => x.r === r).map((x) => `${label} › ${x.l} → ${hidden(r, x.t) ? 'Hidden' : 'Shown'}`).join('; ')}`).join(' · '), (c) => ({ ...c, dashAccess: { ...c.dashAccess, hiddenTabs: { ...(c.dashAccess.hiddenTabs ?? {}), ...Object.fromEntries(by.map((r) => [r, { ...(c.dashAccess.hiddenTabs?.[r] ?? {}), [k]: d[r]?.[k] ?? [] }])) } } }));
+            say(`Dashboard tabs: ${diff.length} ${diff.length === 1 ? 'change' : 'changes'} saved. Every role sees it now.`);
+            setDraft(null);
+          }}
+        />
+      }
+    >
+      <div className="dax__find">
+        <SelectInput id="daxt-dash" aria-label="Dashboard" value={k} disabled={!!draft} onChange={(e) => setK(e.target.value as TabbedKey)}>
+          {TABBED.map((x) => (
+            <option key={x} value={x}>
+              {sectionOf(x).label} ({tabList(x).length} tabs)
+            </option>
+          ))}
+        </SelectInput>
+      </div>
+      <div className="stab-wrap">
+        <table className="itab cfg__tab dax__tabs" id="daxt-matrix">
+          <thead>
+            <tr>
+              <th scope="col">Role</th>
+              {tabs.map(([t, l]) => (
+                <th key={t} scope="col" className="dax__col">
+                  {l}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {roles.map((r) => (
+              <tr key={r} className={r === a.full ? 'dax__fixed' : ''} data-role={r}>
+                <th scope="row">
+                  <span className="cfg__strong">{r}</span>
+                  <span className="cfg__sub">{r === a.full ? 'Every tab, can’t be changed' : has(r) ? `${tabs.filter(([t]) => !hidden(r, t)).length} of ${tabs.length} tabs` : `No ${label} dashboard`}</span>
+                </th>
+                {tabs.map(([t, l]) => (
+                  <td key={t} className={`dax__cell ${diff.some((x) => x.r === r && x.t === t) ? 'is-changed' : ''}`}>
+                    {cell(r, t, l)}
+                  </td>
                 ))}
-              </ul>
-            ) : (
-              <div className="stab-wrap">
-                <table className="itab cfg__tab dax__person">
-                  <thead>
-                    <tr>
-                      <th scope="col">Dashboard</th>
-                      <th scope="col">Their role</th>
-                      <th scope="col">Their own</th>
-                      <th scope="col">Sees</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DASH_SECTIONS.map((s) => (
-                      <tr key={s.key} className={changed(s.key) ? 'is-changed' : ''}>
-                        <td className="cfg__strong">{s.label}</td>
-                        <td>
-                          <Lv l={roleLv(s.key)} long />
-                        </td>
-                        <td>{ownCell(s.key)}</td>
-                        <td>{seesCell(s.key)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="dax__empty cfg__note">Pick a person to see their dashboards.</p>
-        )}
-      </Panel>
-      <Panel flush title={`People With Their Own Access (${withOwn.length})`} note="Everyone else sees what their role sees.">
-        {withOwn.length && narrow ? (
-          <ul className="dax__cards">
-            {withOwn.map((x) => (
-              <li key={x.id} className="dax__card">
-                <button type="button" className="cfg__rowlink" onClick={() => open(x.id)}>
-                  {x.name}
-                </button>
-                <span className="cfg__sub">{x.role}</span>
-                <span className="dax__grant">{grantText(a.users[x.id])}</span>
-              </li>
+              </tr>
             ))}
-          </ul>
-        ) : withOwn.length ? (
-          <div className="stab-wrap">
-            <table className="itab cfg__tab cfg__click dax__own">
-              <thead>
-                <tr>
-                  <th scope="col">Person</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Their own access</th>
-                </tr>
-              </thead>
-              <tbody>
-                {withOwn.map((x) => (
-                  <tr key={x.id} onClick={() => open(x.id)}>
-                    <td>
-                      <button type="button" className="cfg__rowlink" onClick={(e) => (e.stopPropagation(), open(x.id))}>
-                        {x.name}
-                      </button>
-                      <span className="cfg__sub">{x.email}</span>
-                    </td>
-                    <td>{x.role}</td>
-                    <td>{grantText(a.users[x.id])}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="dax__empty cfg__note">No one has access of their own.</p>
-        )}
-      </Panel>
-    </>
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }

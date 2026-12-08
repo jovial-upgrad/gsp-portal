@@ -1,5 +1,5 @@
 // Jovial, 3 Dec: who sees which dashboard. The effective-access function every portal and Admin's person view read,
-// the seeded defaults, a person's own access, and a scan that no page decides dashboard access by role on its own.
+// the seeded defaults (8 Dec: by role only), tabs inside dashboards, and a scan that no page decides dashboard access by role on its own.
 import { createServer } from 'vite';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ try {
   const A = await vite.ssrLoadModule('/src/insights/access.ts');
   const C = await vite.ssrLoadModule('/src/admin/data/config.ts');
   const users = C.sampleUsers();
-  const a = A.sampleDashAccess(users);
+  const a = A.sampleDashAccess();
   const keys = (e) => A.allowed(e).map((s) => s.key).join(',');
   const lv = (e) => A.DASH_KEYS.map((k) => e[k].level[0]).join('');
 
@@ -28,30 +28,30 @@ try {
   for (const r of ['GSP · Institution', 'GSP · Institution Ops', 'GSP · RP Ops']) ok(`${r}: none`, keys(A.effectiveAccess(a, r)) === '');
   ok('a partner role has none', keys(A.effectiveAccess(a, 'RP Admin')) === '');
 
-  // a person's own access
+  // Jovial, 8 Dec: by role only, no person's own access
+  ok('no person-level access in the setting or the module', !('users' in a) && !A.setOwn);
   const ramish = users.find((u) => u.name === 'Ramish');
-  const er = A.effectiveAccess(a, ramish.role, ramish.id);
-  ok('Ramish (seeded): Sales of his own on top of his role', keys(er) === 'overview,admissions,sales' && er.sales.from === 'person' && er.overview.from === 'role' && er.sales.role === 'none');
-  const someone = users.find((u) => u.role === 'GSP · Admissions' && u.id !== ramish.id);
-  ok('others with the role follow it', keys(A.effectiveAccess(a, someone.role, someone.id)) === 'overview,admissions');
-  // take a section away from one person
-  const b = A.setOwn(a, someone.id, someone.role, { admissions: 'none' });
-  ok('a person’s own No Access removes a section', keys(A.effectiveAccess(b, someone.role, someone.id)) === 'overview' && A.effectiveAccess(b, someone.role, someone.id).admissions.from === 'person');
-  // a level equal to the role's isn't kept
-  const c = A.setOwn(b, someone.id, someone.role, { admissions: 'view' });
-  ok('setting a person back to their role’s level clears their own access', !c.users[someone.id]);
-  // Edit on a section with nothing to change is a View
-  const d = A.setOwn(a, someone.id, someone.role, { overview: 'edit', targets: 'edit' });
-  const ed = A.effectiveAccess(d, someone.role, someone.id);
-  ok('Edit is kept only where there is something to change', ed.overview.level === 'view' && ed.targets.level === 'edit' && !d.users[someone.id].overview);
+  ok('Ramish sees what his role sees (his own Sales went with by-person access)', keys(A.effectiveAccess(a, ramish.role)) === 'overview,admissions');
   // the full role ignores its row and any person's own setting
-  const admin = users.find((u) => u.role === 'GSP · Admin');
-  const e = A.setOwn({ ...a, roles: { ...a.roles, 'GSP · Admin': {} } }, admin.id, 'GSP · Finance', { overview: 'none' });
-  ok('GSP · Admin always has everything', lv(A.effectiveAccess(e, 'GSP · Admin', admin.id)) === 'vvvvvee');
+  const e = { ...a, roles: { ...a.roles, 'GSP · Admin': {} } };
+  ok('GSP · Admin always has everything', lv(A.effectiveAccess(e, 'GSP · Admin')) === 'vvvvvee');
   // a role change reaches everyone with it
   const f = { ...a, roles: { ...a.roles, 'GSP · Finance': { ...a.roles['GSP · Finance'], targets: 'edit' } } };
-  ok('a role change reaches its people', A.effectiveAccess(f, 'GSP · Finance', users.find((u) => u.role === 'GSP · Finance').id).targets.level === 'edit');
+  ok('a role change reaches its people', A.effectiveAccess(f, 'GSP · Finance').targets.level === 'edit');
   ok('grantText reads a grant', A.grantText({ sales: 'view', targets: 'none' }) === 'Sales: View; Targets: No Access');
+
+  // 8 Dec: tabs inside each dashboard, by role
+  const tk = (k, x = a, r = 'GSP · Admissions') => A.tabsFor(x, r, k).map(([t]) => t).join(',');
+  ok('four dashboards have tabs, each read from the registry', A.TABBED.join() === 'admissions,sales,finance,leadership');
+  ok('seeded: every tab shown (as before 8 Dec)', JSON.stringify(a.hiddenTabs) === '{}' && tk('admissions') === A.tabList('admissions').map(([t]) => t).join());
+  const h = { ...a, hiddenTabs: { 'GSP · Admissions': { admissions: ['reports', 'visa'] }, 'GSP · Admin': { leadership: ['pack'] } } };
+  ok('a hidden tab leaves the role’s dashboard, order kept', tk('admissions', h) === 'tracker,pipeline,pre,post,offers,docs,interview');
+  ok('people with the role follow it (no person-level tabs)', tk('admissions', h, 'GSP · Admissions') === tk('admissions', h));
+  ok('the full role sees every tab, whatever is set', tk('leadership', h, 'GSP · Admin') === 'pack,targets,country,ip');
+  const all = { ...a, hiddenTabs: { 'GSP · Finance': { finance: ['ip', 'rp'] } } };
+  ok('a role keeps at least one tab', tk('finance', all, 'GSP · Finance') === 'ip,rp');
+  const dashFiles = ['Admissions', 'Sales', 'Finance', 'Leadership'].map((f) => readFileSync(`src/insights/${f}.tsx`, 'utf8'));
+  ok('no dashboard keeps a tab list of its own', dashFiles.every((t) => !/const TABS|<Tabs[^>]*items=\{\[\[/.test(t) && /tabList\(/.test(t)));
 
   // the configuration store holds the setting, and Admin's change reaches every reader
   const S = await vite.ssrLoadModule('/src/admin/data/cfg.ts');

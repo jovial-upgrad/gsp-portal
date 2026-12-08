@@ -1,5 +1,5 @@
 // Jovial, 3 Dec: who sees which dashboard. Admin › Permission Roles › Dashboards (a matrix of GSP roles × the seven
-// sections, and a person's own access with where it comes from); each role's Dashboards menu item and its sections read
+// sections; 8 Dec: by role only, no person's own access); each role's Dashboards menu item and its sections read
 // from it; read-only Targets and Dashboard settings; a change in Admin shows in the other role at once; phones (390).
 // SHOTS=<dir> saves screenshots.
 const { chromium } = require('playwright');
@@ -64,16 +64,12 @@ const SHOTS = process.env.SHOTS;
     ok((await cellText(p, 'GSP · Finance', 6)) === 'Edit' && (await cellText(p, 'GSP · Recruitment', 3)).includes('No Access'), 'saved: Finance Targets Edit, Recruitment no Sales');
     await p.click('.cfg__history summary'); await wait(200);
     ok(/GSP · Finance: Targets → View and Edit/.test(await p.locator('.cfg__history').innerText()), 'the change is logged');
-    // the per-person view: Ramish has Sales of his own (seeded)
-    ok(/Ramish/.test(await p.locator('.dax__own').innerText()), 'People With Their Own Access lists Ramish');
-    await p.locator('.dax__own button', { hasText: 'Ramish' }).click(); await wait(400);
-    const sees = await p.$$eval('.dax__person tbody tr', (r) => r.map((x) => [...x.cells].map((c) => c.innerText.replace(/\s+/g, ' ').trim()).join(' | ')));
-    ok(/^Sales \| — ?(No Access)? \| View \| View Own access$/.test(sees[2]) && /^Overview \| View \| As their role \| View From role$/.test(sees[0]), `a person: each part with where it comes from (role or own) ${sees[0]} / ${sees[2]}`);
-    await shot(p, 'admin-person-1440');
+    // Jovial, 8 Dec: by role only: no per-person view
+    ok(!(await p.$('#dax-who')) && !/People With Their Own Access|By Person/.test(await p.locator('main').innerText()), 'no per-person access (by role only, 8 Dec)');
     await ctx.close();
   }
 
-  /* ---------- 2. A role sees only its sections; Admin's changes show at once; a person's own access ---------- */
+  /* ---------- 2. A role sees only its sections; Admin's changes show at once ---------- */
   {
     const [p, ctx] = await open('gsp-finance');
     const m = await menu(p);
@@ -110,39 +106,24 @@ const SHOTS = process.env.SHOTS;
     await p.getByRole('button', { name: 'Save Changes' }).first().click(); await wait(400);
     await role(p, 'GSP · Finance');
     ok(!(await menu(p)).includes('Dashboards'), 'no section: no Dashboards in the menu');
-    // a person's own access: Rhythm Jain (the signed-in Finance person) gets Leadership
-    await role(p, 'GSP · Admin');
-    await adminTo(p, 'User Roles', 'Permission Roles'); await dashTab(p);
-    await p.fill('#dax-who', 'Rhythm'); await wait(300);
-    await p.locator('[role=option]', { hasText: 'Rhythm Jain' }).first().click(); await wait(300);
-    await p.locator('.cfg__panel:has(#dax-who)').getByRole('button', { name: 'Edit' }).click(); await wait(200);
-    await p.selectOption('#dax-own-leadership', 'view'); await wait(200);
-    await p.locator('.cfg__panel:has(#dax-who)').getByRole('button', { name: 'Save Changes' }).click(); await wait(400);
-    ok(/Rhythm Jain/.test(await p.locator('.dax__own').innerText()), 'a person with their own access is listed');
-    await role(p, 'GSP · Finance');
-    ok((await menu(p)).includes('Dashboards'), 'a person’s own access adds Dashboards back for them');
-    await p.locator('.shell__side .pnav__item', { hasText: 'Dashboards' }).click(); await wait(1200);
-    ok(!(await p.$('select#dash-pick')) && /Leadership pack/.test(await p.locator('main').innerText()), 'they see only Leadership (no picker for one section)');
     await ctx.close();
   }
 
-  /* ---------- 3. Recruitment: Targets view only; a person's own access removes a section; settings read only ---------- */
+  /* ---------- 3. Recruitment: Targets view only; a role change removes a section; settings read only ---------- */
   {
     const [p, ctx] = await open('gsp-recruitment');
     await p.locator('.shell__side .pnav__item', { hasText: 'Dashboards' }).click(); await wait(1200);
     ok((await sections(p)).join('|') === 'Overview|Sales|Targets', 'Recruitment sees Overview, Sales and Targets');
-    // Admin takes Sales from Aditya Rao (signed in here) only
+    // Admin takes Sales from Recruitment and gives it Dashboard settings to look at
     await role(p, 'GSP · Admin');
     await adminTo(p, 'User Roles', 'Permission Roles'); await dashTab(p);
-    await p.fill('#dax-who', 'aditya.rao'); await wait(300);
-    await p.locator('[role=option]', { hasText: 'Aditya Rao' }).first().click(); await wait(300);
-    await p.locator('.cfg__panel:has(#dax-who)').getByRole('button', { name: 'Edit' }).click(); await wait(200);
-    await p.selectOption('#dax-own-sales', 'none');
-    await p.selectOption('#dax-own-settings', 'view');
-    await p.locator('.cfg__panel:has(#dax-who)').getByRole('button', { name: 'Save Changes' }).click(); await wait(400);
+    await p.locator('.cfg__panel:has(.dax__matrix)').getByRole('button', { name: 'Edit' }).click(); await wait(200);
+    await p.click('[aria-label="GSP · Recruitment: Sales"] button:text-is("Off")');
+    await p.click('[aria-label="GSP · Recruitment: Dashboard settings"] button:text-is("View")');
+    await p.getByRole('button', { name: 'Save Changes' }).first().click(); await wait(400);
     await role(p, 'GSP · Recruitment');
     await p.locator('.shell__side .pnav__item', { hasText: 'Dashboards' }).click(); await wait(1200);
-    ok((await sections(p)).join('|') === 'Overview|Targets|Dashboard settings', 'a person’s own access removes Sales and adds Dashboard settings');
+    ok((await sections(p)).join('|') === 'Overview|Targets|Dashboard settings', 'the role change removes Sales and adds Dashboard settings');
     await p.selectOption('#dash-pick', 'settings'); await wait(800);
     ok(!(await p.getByRole('button', { name: 'Save settings' }).count()) && (await p.$eval('#ds-idle', (e) => e.matches(':disabled'))) && /View only: you can look at these settings/.test(await p.locator('main').innerText()), 'read-only Dashboard settings: fields locked, no Save');
     await shot(p, 'recruitment-settings-readonly-1440');
@@ -185,9 +166,6 @@ const SHOTS = process.env.SHOTS;
     const sw2 = await q.evaluate(() => document.documentElement.scrollWidth);
     ok(sw2 <= 392, `phone: no sideways scroll on Permission Roles › Dashboards (${sw2})`);
     await shot(q, 'admin-matrix-390');
-    await q.locator('.cfg__panel:has-text("People With Their Own Access") .cfg__rowlink', { hasText: 'Ramish' }).click(); await wait(600);
-    ok(/Own access/.test(await q.locator('.cfg__panel:has(#dax-who)').innerText()) && (await q.$$('.cfg__panel:has(#dax-who) .dax__card')).length === 7, 'phone: a person’s access as a card per dashboard');
-    await shot(q, 'admin-person-390');
     await c2.close();
   }
 

@@ -15,6 +15,7 @@ import { applyFilters, expected, fyMonths, fyOf, groupBy, isLive, milestoneOf, m
 import { COUNT_METRICS, TARGET_METRICS, nameText, entityOf, figure, inScope, metricName, revenueFigure, QUARTERS, REVENUE, REVENUE_LEVELS, TARGET_LEVELS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
 import { TargetMeter, TargetMoney } from './TargetMeter';
 import { Card, CsvButton, Drill, FilterBar, Num, Seg, Split, Table, Tabs, useDrill, type Col } from './parts';
+import { tabList, type TabOf } from './access';
 
 /* ---------- a month × something table, with the financial year's quarters and total ---------- */
 type Period = { key: string; label: string; months: string[] };
@@ -51,15 +52,16 @@ const intakeMonth = (x: string) => {
   const d = new Date(`1 ${x}`);
   return isNaN(d.getTime()) ? x.slice(0, 7) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-type Tab = 'pack' | 'targets' | 'country' | 'ip';
+type Tab = TabOf<'leadership'>;
 /**
  * Leadership (round 5, 18 Nov): Lav's Leadership pack and country report, and Matt's IP views. Periods follow the
  * course start (commencement month), the financial year from the settings. Jovial, 3 Dec: no "Download the pack"; each table has its own CSV.
  */
-export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, res, ips, fx }: { d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; tg: TargetCtx; picker: ReactNode; versions: TargetVersion[]; names: Record<TargetLevel, string[]>; res: Result; ips: InstitutionPartner[]; fx: FxWeek[] }) {
+export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, res, ips, fx, tabs = tabList('leadership') }: { /** 8 Dec: the tabs this role sees (Admin › Permission Roles › Dashboards). */ tabs?: [Tab, string][]; d: Reporting; s: InsightSettings; f: Filters; setF: (f: Filters) => void; now: number; tg: TargetCtx; picker: ReactNode; versions: TargetVersion[]; names: Record<TargetLevel, string[]>; res: Result; ips: InstitutionPartner[]; fx: FxWeek[] }) {
   // Jovial, 18 Nov: every amount in AUD at this week's rates (Admin › Currency exchange), as the Finance tabs
   const aud = useMemo(() => audOf(fx), [fx]);
-  const [tab, setTab] = useState<Tab>('pack');
+  const [want, setTab] = useState<Tab>(tabs[0][0]);
+  const tab: Tab = tabs.some(([t]) => t === want) ? want : tabs[0][0];
   const apps = useMemo(() => applyFilters(d, f), [d, f]);
   // 3 Dec: targets count unique students by intake; the period's months come from the intake filter or a table's own periods
   const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
@@ -70,7 +72,7 @@ export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, re
       <PageHead title="Leadership" lead="The Leadership pack, a country's report and the IP team's views. Periods follow the course start, in the financial year." />
       <FilterBar d={d} f={f} set={setF} />
       {tab !== 'ip' && <div className="ins-tgbar">{picker}</div>}
-      <Tabs label="Leadership dashboards" value={tab} items={[['pack', 'Leadership pack'], ['targets', 'Targets by level'], ['country', 'Country report'], ['ip', 'IP team']]} onPick={setTab} />
+      <Tabs label="Leadership dashboards" value={tab} items={tabs} onPick={setTab} />
       {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} f={f} />}
       {tab === 'targets' && <ByLevel apps={apps} base={base} tg={tg} names={names} n={n} />}
       {tab === 'country' && <Country d={d} apps={apps} base={base} s={s} now={now} tg={tg} versions={versions} res={res} n={n} aud={aud} />}
