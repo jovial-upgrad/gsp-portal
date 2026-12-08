@@ -191,6 +191,8 @@ const PERM_FROM: [string, (typeof PM_ROLES)[number]][] = [
   ['rp-admin', 'RP admin'],
   ['rp-branch', 'RP branch manager'],
   ['rp-counsellor', 'RP counsellor'],
+  // Jovial, 8 Dec (roles sheet): Master Partner in Permission Roles too, from the PM's Master Partner admin column
+  ['master-partner', 'Master Partner admin'],
 ];
 const labelOf = (k: string) => PROTO_ROLES.find((r) => r.key === k)?.label ?? k;
 export const ROLES = PERM_FROM.map(([k]) => labelOf(k));

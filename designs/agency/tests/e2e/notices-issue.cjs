@@ -92,12 +92,12 @@ async function as(b, role) {
     const { ctx, p, errs } = await as(b, 'rp-ops');
     // Jovial, 4 Dec: no Notices page; RP Ops sets notices up in Commission setup › Notices
     const menu = await p.locator('.shell__side nav button').allInnerTexts();
-    ok(!menu.some((x) => /^\s*Notices\s*$/.test(x)), 'RP Ops: no Notices page in the menu');
-    await p.locator('.shell__side nav button', { hasText: /^Commission setup$/ }).first().click(); await wait(800);
+    ok(menu.some((x) => /^\s*Notices\s*$/.test(x)), 'RP Ops: Notices in the menu (R529: the notice setup only)');
+    await p.locator('.shell__side nav button', { hasText: /^Notices$/ }).first().click(); await wait(800);
     await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(800);
-    ok(await p.getByRole('button', { name: /Add notice/i }).count() > 0, 'RP Ops › Commission setup › Notices: RP Ops can add a notice');
+    ok(await p.getByRole('button', { name: /Add notice/i }).count() > 0, 'RP Ops › Notices: RP Ops can add a notice');
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
-    ok(await row.count() === 1 && (await row.innerText()).includes('No RPs picked yet'), 'RP Ops › Commission setup › Notices: the notice has no RPs yet');
+    ok(await row.count() === 1 && (await row.innerText()).includes('No RPs picked yet'), 'RP Ops › Notices: the notice has no RPs yet');
     await row.getByRole('button', { name: /^More for/ }).click(); await wait(300);
     ok(!(await p.getByRole('menuitem', { name: 'Issue' }).count()), 'R423: no Issue step');
     await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);
