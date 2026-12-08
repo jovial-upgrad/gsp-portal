@@ -6,6 +6,7 @@
  * prototype's own RP (Horizon Overseas) has its enrolled applications in the applications seed (data/applications.ts).
  */
 import { idText, lineKey } from './engine';
+import { SEEDED_IDS } from './seedIds';
 import { ADDS, HIGHER, SEPARATE } from './model';
 import type { Addl, Agreement, MpTerms, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms, XeroExport } from './model';
 
@@ -132,6 +133,9 @@ export const sampleAgreements = (): Agreement[] => [
 /* ---------- RP records (RPs by id, as RP Ops keeps them); no payment details on the portal (Q45) ---------- */
 
 export const sampleRecords = (): RpRecord[] => [
+  // Suman, 8 Dec: the RP portal's own partner (BrightPath) has terms too, so an application made there can be
+  // followed to its RP lines, end to end
+  { rp: 'rp-brightpath', agreement: 'ag-std-2026', from: '2026-07-01', moves: [{ agreement: 'ag-std-2024', from: '2025-11-07' }], created: by(LAV, '2025-11-10'), updated: by(RHYTHM, '2026-06-24') },
   { rp: 'rp-horizon', agreement: 'ag-std-2026', from: '2026-07-01', moves: [{ agreement: 'ag-std-2024', from: '2024-08-10' }], created: by(LAV, '2024-08-12'), updated: by(RHYTHM, '2026-06-24') },
   // walkthrough (Deepesh, 10 Nov): Capital Career Abroad moved to the tiered Standard 2026 from 1 Apr 2026 and has 12 students
   // this financial year, so it reached its 80% band (retrospective: earlier ones rise too)
@@ -670,8 +674,8 @@ export const sampleComm = (): CommState => {
   confirms: sampleConfirms(),
   seen: {},
   history: [],
-  ids: { ...Object.fromEntries(NAMED.map((k, i) => [k, idText(ID_START + i + 1)])), ...Object.fromEntries(Object.entries(GIVEN).map(([k, n]) => [k, idText(n)])) },
-  idSeq: ID_START + NAMED.length,
+  ids: { ...Object.fromEntries(Object.entries(SEEDED_IDS).map(([k, n]) => [k, idText(n)])), ...Object.fromEntries(NAMED.map((k, i) => [k, idText(ID_START + i + 1)])), ...Object.fromEntries(Object.entries(GIVEN).map(([k, n]) => [k, idText(n)])) },
+  idSeq: Math.max(ID_START + NAMED.length, ...Object.values(SEEDED_IDS)),
   // what the acted-on lines were then is kept the first time the engine works them out (engine.ts, settle)
   frozen: {},
   logs: [],

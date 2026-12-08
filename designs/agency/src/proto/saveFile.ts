@@ -22,26 +22,45 @@ URL.createObjectURL = (obj: Blob | MediaSource) => {
 };
 
 const click = HTMLAnchorElement.prototype.click;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const codeOf = (e: unknown) => String((e as { code?: string })?.code ?? (e as Error)?.message ?? e);
+/**
+ * Jovial, 8 Dec ("we have been receiving the same csv download issue repeatedly"): the viewer takes one save prompt at a
+ * time and refuses the next while one is open ("rate_limited"), and the page used to drop that file without a word, so
+ * the first download worked and the ones after it did nothing. Every save now waits for the one before it, a refused
+ * save is tried again a few times, and if it still can't be saved the file is shown to copy. Only "declined" (the viewer
+ * said no) ends quietly.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+async function saveOne(d: Downloads, name: string, blob: Blob) {
+  for (let i = 0; ; i++) {
+    try {
+      await d.save({ filename: name, data: blob });
+      return;
+    } catch (e) {
+      const code = codeOf(e);
+      if (/declin|cancel|denied|abort/i.test(code)) return;
+      if (/rate_limited|already open/i.test(code) && i < 5) {
+        await pause(1200 * (i + 1));
+        continue;
+      }
+      return showToCopy(name, blob);
+    }
+  }
+}
 HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
   const name = this.getAttribute('download');
   const href = this.href;
   if (name === null || !href.startsWith('blob:') || !host()?.use) return click.call(this);
-  void (async () => {
+  const blob0 = made.get(href);
+  queue = queue.then(async () => {
     const d = await downloads();
-    const blob = made.get(href) ?? (await fetch(href).then((r) => r.blob()).catch(() => null));
-    if (!d) {
-      // Suman, 7 Dec (R490): no downloads in this view: show the file to copy instead of failing quietly
-      if (blob) return showToCopy(name || 'download', blob);
-      return click.call(this);
-    }
-    try {
-      if (!blob) throw new Error('no file');
-      await d.save({ filename: name || 'download', data: blob });
-    } catch (e) {
-      // the viewer declined: nothing to do. Any other failure: show the file to copy
-      if (blob && !/declin|cancel|denied|abort/i.test(String((e as Error)?.message ?? e))) showToCopy(name || 'download', blob);
-    }
-  })();
+    const blob = blob0 ?? (await fetch(href).then((r) => r.blob()).catch(() => null));
+    if (!blob) return click.call(this);
+    // no downloads in this view (R490): show the file to copy instead of failing quietly
+    if (!d) return showToCopy(name || 'download', blob);
+    await saveOne(d, name || 'download', blob);
+  }).catch(() => undefined);
 };
 
 /**

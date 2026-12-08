@@ -77,7 +77,8 @@ try {
   const kinds = [...new Set(A.CLOSE_AT.flat())];
   ok('Admin has closing reasons for every way of closing, and none for Not eligible', kinds.every((k) => cr.some((x) => x.kind === k && x.reasons.length)) && !cr.some((x) => x.kind === 'Not eligible'), kinds.filter((k) => !cr.some((x) => x.kind === k)).join());
   ok('Declined’s reasons name the failed pre-deposit interview; Refused after assessment’s the post-deposit one', cr.find((x) => x.kind === 'Declined').reasons.some((r) => r.toLowerCase() === A.STATUS.prefail.text.toLowerCase()) && cr.find((x) => x.kind === 'Refused after assessment').reasons.some((r) => r.toLowerCase() === A.STATUS.postfail.text.toLowerCase()));
-  ok('Withdrawn: the intake is over, or the university is unavailable', cr.find((x) => x.kind === 'Withdrawn').reasons.join('|') === 'Intake is over|University unavailable');
+  ok('Withdrawn: the intake is over, the university is unavailable, or an agent change (Suman, 8 Dec)', cr.find((x) => x.kind === 'Withdrawn').reasons.join('|') === 'Intake is over|University unavailable|Agent change');
+  ok('Student withdrawn has Agent change, at every stage', cr.find((x) => x.kind === 'Student withdrawn').reasons.includes('Agent change'));
   // 3 Dec (Jovial): statuses are common to every destination, so there is no per-destination refund setting
   ok('no per-destination refund setting (Admin, store, seed)', !('sampleVisaRefunds' in C) && !('visaRefunds' in (Cf.sampleCfg?.() ?? {})) && !A.STATUS_ORDER.some((k) => 'refund' in A.STATUS[k]));
   ok('Deposit refund pending at Confirmation letter and at Visa, for every destination', A.statusesAt(A.STATUS.acceptrec.stage).includes('accrefund') && A.statusesAt(A.STATUS.visasub.stage).includes('visarefund') && A.statusesAt.length === 1);

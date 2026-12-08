@@ -5,7 +5,7 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { COUNTRIES } from '../../data/partners';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
-import { ADDL_KINDS, ADDL_WHEN, BONUS_PER, COMM_LEVELS, COURSE_TYPES, PROMO_COMBINES, UNI_COUNTED_PER, YES_NO, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type CourseType, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { ADDL_KINDS, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, COMM_LEVELS, COURSE_TYPES, PROMO_COMBINES, UNI_COUNTED_PER, YES_NO, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type CourseType, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -360,6 +360,12 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
           <Field id={`${id}-w-${i}`} label="Earned" required>
             <SelectInput id={`${id}-w-${i}`} value={a.when} onChange={(e) => up(i, { when: e.target.value as Addl['when'] })}>
               {opts(ADDL_WHEN)}
+            </SelectInput>
+          </Field>
+          {/* Suman with Jovial, 8 Dec: how it's paid, like the base commission (a % is paid with each study period by default) */}
+          <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required>
+            <SelectInput id={`${id}-p-${i}`} value={addlPaidOf(a)} onChange={(e) => up(i, { paid: e.target.value as Addl['paid'] })}>
+              {opts(ADDL_PAID)}
             </SelectInput>
           </Field>
           <div className="crule__wide">

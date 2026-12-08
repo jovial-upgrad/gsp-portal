@@ -881,6 +881,10 @@ export function overrideLine(tx: string, o: { amount: number | null; due: string
 export function enterAudFromXero(tx: string, aud: number, by: string, was?: number) {
   setComm((s) => withLog({ ...s, audFromXero: [...(s.audFromXero ?? []), { id: id('aud'), tx, aud, by, at: Date.now() }] }, lineLog(by, `${by} entered the AUD from Xero on ${tx}: ${was != null ? `${money(was, 'AUD')} → ` : ''}${money(aud, 'AUD')}`, [tx])));
 }
+/** Lav via Suman, 8 Dec: which of the notices covering an application apply to its RP commission (logged on its RP lines). */
+export function pickNotices(app: string, notices: string[], names: string, why: string, by: string, txs: string[]) {
+  setComm((s) => withLog({ ...s, noticePicks: [...(s.noticePicks ?? []), { app, notices, why, by, at: Date.now() }] }, lineLog(by, `${by} chose the notices for ${app}: ${names || 'none'}${why ? `. ${why}` : ''}`, txs)));
+}
 export function markNotPayable(txs: string[], reason: string, by: string) {
   setComm((s) => withLog({ ...s, notPayable: [...(s.notPayable ?? []), ...txs.map((tx) => ({ id: id('np'), tx, reason, by, at: Date.now() }))] }, lineLog(by, `${by} marked ${txs.join(', ')} Not payable: ${reason}`, txs)));
 }

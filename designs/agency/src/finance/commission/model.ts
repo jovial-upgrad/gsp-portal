@@ -407,7 +407,15 @@ export type AddlKind = (typeof ADDL_KINDS)[number];
 /** When an additional commission is earned: on enrolment, or with study period 1's trigger. */
 export const ADDL_WHEN = ['On enrolment', 'With study period 1'] as const;
 export type AddlWhen = (typeof ADDL_WHEN)[number];
-export type Addl = { id: string; desc: string; kind: AddlKind; value: number; when: AddlWhen; cond?: Cond };
+/**
+ * Suman with Jovial, 8 Dec: how an additional commission (or a bonus per student) is paid, like the base commission's
+ * "How and when GSP is paid". Same as base commission: one line with each study period the base is paid on (a % of that
+ * period's fee; an amount split evenly over them). Unset: Same as base commission for a %, Once for an amount.
+ */
+export const ADDL_PAID = ['Same as base commission', 'Once', 'Each year of the course'] as const;
+export type AddlPaid = (typeof ADDL_PAID)[number];
+export const addlPaidOf = (a: { kind: string; paid?: AddlPaid }): AddlPaid => a.paid ?? (a.kind === '%' ? ADDL_PAID[0] : ADDL_PAID[1]);
+export type Addl = { id: string; desc: string; kind: AddlKind; value: number; when: AddlWhen; cond?: Cond; paid?: AddlPaid };
 /** How a university's tier bands and bonuses count students (Jovial, 10 Nov, Q55): the year in the contract. */
 export const UNI_COUNTED_PER = ['Calendar year', 'Academic year', 'Financial year', 'Intake'] as const;
 export type UniCountedPer = (typeof UNI_COUNTED_PER)[number];
@@ -749,6 +757,7 @@ export type Frozen = { key: string; app: string; side: Side; type: TxType; what:
 export type Step = { h: string; t: string };
 
 /** Everything the module keeps. */
+export type NoticePick = { app: string; notices: string[]; why: string; by: string; at: number };
 export type CommState = {
   settings: Settings;
   agreements: Agreement[];
@@ -777,6 +786,11 @@ export type CommState = {
   /** Jovial, 3 Dec (R281): the short payments recorded, each with the path it took. */
   shorts?: ShortPay[];
   withdrawals?: Withdrawal[];
+  /**
+   * Lav via Suman, 8 Dec: Finance chooses which of the notices that cover an application apply to its RP commission.
+   * None for an application: every notice that covers it applies, by the usual rules.
+   */
+  noticePicks?: NoticePick[];
   manual?: ManualLine[];
   /** Jovial, 2 Dec (A11): an application Finance put on another version of its university's terms, with why. */
   termsPicks?: TermsPick[];
@@ -883,4 +897,4 @@ export const condText = (c?: Cond) =>
       ]
         .filter(Boolean)
         .join('; ');
-export const addlText = (a: Addl, cur: string) => `${a.desc}: ${a.kind === '%' ? `${pct(a.value)} of the fee` : money(a.value, cur)}, ${a.when.toLowerCase()}`;
+export const addlText = (a: Addl, cur: string) => `${a.desc}: ${a.kind === '%' ? `${pct(a.value)} of the fee` : money(a.value, cur)}, ${a.when.toLowerCase()}; paid ${addlPaidOf(a).toLowerCase()}`;

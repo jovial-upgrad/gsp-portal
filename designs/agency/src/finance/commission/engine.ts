@@ -14,7 +14,7 @@
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
-import { ADDS, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
+import { ADDS, addlPaidOf, EXCEPTIONS, HIGHER, groupOf as groupOf0, PAY_UNITS, SEPARATE, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, courseTypeOf, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -233,7 +233,7 @@ export type AppLines = {
    * QA r3 (#13): the RP terms the engine used for this enrolment: the day it went by (the intake start), the agreement
    * on that day and since when the RP was on it, and the notices that cover it (the RP's, and its master partner's).
    */
-  rpUsed?: { day: string; agreement?: string; agreementFrom?: string; notices: string[]; mpNotices: string[] };
+  rpUsed?: { day: string; agreement?: string; agreementFrom?: string; notices: string[]; mpNotices: string[]; /** every notice that covers it, before Finance's choice */ covering?: string[]; picked?: { by: string; at: number; why: string } };
 };
 /**
  * The terms behind an application's lines, as the engine used them: the fee, how the university pays, its rate on the
@@ -1008,7 +1008,22 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       (T.addl ?? []).forEach((a) => {
         const why = condTest(a.cond, p.who, S);
         if (why.length) return;
-        drafts.push({ fee: a.kind === '%' ? fyFee : undefined, slot: `ad:${a.id}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc}: ${pct(a.value)} of ${money(fyFee, cur)}` : a.desc, rpWhat: a.desc, amount: a.kind === '%' ? (fyFee * a.value) / 100 : a.value, trigger: a.when === 'On enrolment' ? e.enrolled : firstDate, trace: [...head, step('Additional commission', `${a.desc}: ${a.kind === '%' ? `${money(fyFee, cur)} × ${pct(a.value)}` : `${money(a.value, cur)} fixed`}, ${a.when.toLowerCase()}.`)] });
+        const how = addlPaidOf(a);
+        const once = a.when === 'On enrolment' ? e.enrolled : firstDate;
+        // Suman with Jovial, 8 Dec: paid the way the base is (each study period), or each year, or once
+        const base = drafts.filter((d) => d.type === 'Course commission' && d.period != null);
+        const parts = how === 'Once' || !base.length ? [] : how === 'Each year of the course' ? base.filter((d, i) => i === 0 || (d.year ?? 0) !== (base[i - 1].year ?? 0)) : base;
+        if (!parts.length) {
+          drafts.push({ fee: a.kind === '%' ? fyFee : undefined, slot: `ad:${a.id}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc}: ${pct(a.value)} of ${money(fyFee, cur)}` : a.desc, rpWhat: a.desc, amount: a.kind === '%' ? (fyFee * a.value) / 100 : a.value, trigger: once, trace: [...head, step('Additional commission', `${a.desc}: ${a.kind === '%' ? `${money(fyFee, cur)} × ${pct(a.value)}` : `${money(a.value, cur)} fixed`}, ${a.when.toLowerCase()}, paid once.`)] });
+          return;
+        }
+        const n = parts.length;
+        parts.forEach((d, i) => {
+          const fee = how === 'Each year of the course' ? round2(base.filter((x) => (x.year ?? 0) === (d.year ?? 0)).reduce((t, x) => t + (x.fee ?? 0), 0), cur) : d.fee ?? 0;
+          const amount = a.kind === '%' ? (fee * a.value) / 100 : a.value / n;
+          const label = how === 'Each year of the course' ? `year ${d.year ?? i + 1}` : `study period ${d.period}`;
+          drafts.push({ fee: a.kind === '%' ? fee : undefined, slot: i === 0 ? `ad:${a.id}` : `ad:${a.id}:${d.period}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc} (${label}): ${pct(a.value)} of ${money(fee, cur)}` : `${a.desc} (${label}): ${i + 1} of ${n}`, rpWhat: a.desc, amount, trigger: i === 0 && a.when === 'On enrolment' ? e.enrolled : d.trigger, period: d.period, year: d.year, term: d.term, invoiceFrom: d.invoiceFrom, trace: [...head, step('Additional commission', `${a.desc}, paid ${how.toLowerCase()}: ${a.kind === '%' ? `${money(fee, cur)} × ${pct(a.value)} for ${label}` : `${money(a.value, cur)} split over ${n} ${how === 'Each year of the course' ? 'years' : 'study periods'}, ${i + 1} of ${n}`}.`)] });
+        });
       });
       if (first && payable(e)) {
         // a band's own bonus per student
@@ -1236,8 +1251,13 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       rpHold = rpHold ?? 'RP terms not in force';
     } else {
       const A: AgreementTerms = termsAt<AgreementTerms>(ag, startOf(e));
-      const covering = state.notices.filter((nt) => noticeCovers(nt, e, u, c.level, rp, S.regionGroups));
+      const covering0 = state.notices.filter((nt) => noticeCovers(nt, e, u, c.level, rp, S.regionGroups));
+      // Lav via Suman, 8 Dec: Finance's choice of which covering notices apply to this application
+      const pick = (state.noticePicks ?? []).filter((x) => x.app === e.app).slice(-1)[0];
+      const covering = pick ? covering0.filter((nt) => pick.notices.includes(nt.id)) : covering0;
       rpUsed.notices = covering.map((nt) => nt.id);
+      rpUsed.covering = covering0.map((nt) => nt.id);
+      if (pick) rpUsed.picked = { by: pick.by, at: pick.at, why: pick.why };
       const shareN = covering
         .filter((nt) => nt.benefit === 'Share' || nt.benefit === 'Tiered share' || nt.benefit === 'Share plus amount per enrolment')
         // a notice listing the RP beats a region-wide one; then the higher share

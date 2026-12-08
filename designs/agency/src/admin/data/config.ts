@@ -399,13 +399,14 @@ export type CloseReasons = { kind: EndKind; rejection: boolean; reasons: string[
 // Withdrawn is GSP or the university withdrawing it (the intake is over, the university is unavailable)
 export const sampleCloseReasons = (): CloseReasons[] => [
   { kind: 'Declined', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Age or gap in studies', 'Financial requirements not met', 'Pre-deposit interview failed'] },
-  { kind: 'Withdrawn', rejection: false, reasons: ['Intake is over', 'University unavailable'] },
+  // Suman, 8 Dec: Agent change closes the application at any stage; Admissions then make a new one for the new RP
+  { kind: 'Withdrawn', rejection: false, reasons: ['Intake is over', 'University unavailable', 'Agent change'] },
   { kind: 'University rejected', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Course full', 'Gap in studies', 'Previous visa refusal'] },
   { kind: 'Refused after assessment', rejection: true, reasons: ['Genuine student concerns', 'Post-deposit interview failed'] },
   { kind: 'Rejected by university', rejection: true, reasons: ['Genuine student concerns', 'Financial capacity not shown', 'Interview not passed'] },
   { kind: 'Offer declined', rejection: false, reasons: ['Chose another offer', 'Scholarship too low', 'Fees too high'] },
   { kind: 'Visa refused', rejection: false, reasons: ['Genuine student', 'Financial capacity', 'Ties to home country', 'Document authenticity'] },
-  { kind: 'Student withdrawn', rejection: false, reasons: ['Chose another university', 'Personal reasons', 'Financial reasons', 'No response from student'] },
+  { kind: 'Student withdrawn', rejection: false, reasons: ['Chose another university', 'Personal reasons', 'Financial reasons', 'No response from student', 'Agent change'] },
   { kind: 'Deferred', rejection: false, reasons: ['Next intake', 'Visa timing'] },
 ];
 /** The reason GSP picks when nothing on the list fits; it asks for words. */
