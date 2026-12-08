@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Icon } from '../components/Icon';
 import { Button } from '../components/Button';
 import { Field, SelectInput, TextInput } from '../components/forms';
 import { PageHead } from '../institution/records/parts';
@@ -28,7 +29,8 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
     steps: !okNums(v.idleSteps, 1) ? 'Whole days, smallest first, like 3, 5, 7.' : null,
     age: !okNums(v.ageBuckets) || nums(v.ageBuckets)[0] !== 0 ? 'Start at 0, then each bucket’s first day, like 0, 3, 6, 11.' : null,
     dl: !okNums(v.deadlineWindows, 1) ? 'Days, smallest first, like 7, 15, 30.' : null,
-    amt: !(+v.amount >= 0) ? 'A number.' : null,
+    amt: !(+String(v.amount).replace(/,/g, '') >= 0) ? 'A number.' : null,
+    mps: !(+String(v.marginPerStudent).replace(/,/g, '') >= 0) ? 'A number.' : null,
     prio: !(+v.priorityTarget >= 0 && +v.priorityTarget <= 100) ? '0 to 100.' : null,
     months: !(+v.analysisMonths >= 1) || !(+v.forecastMonths >= 1) ? 'At least 1 month.' : null,
     direct: !v.direct.length ? 'Pick at least one line type.' : null,
@@ -48,11 +50,10 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
       deadlineWindows: nums(v.deadlineWindows),
       fyStartMonth: +v.fyStartMonth,
       nextFyTemplateFrom: +v.nextFyTemplateFrom,
-      incentive: { ...s.incentive, amount: +v.amount, currency: v.currency.trim() || s.incentive.currency, milestone: v.milestone },
+      incentive: { ...s.incentive, amount: +String(v.amount).replace(/,/g, ''), currency: v.currency.trim() || s.incentive.currency, milestone: v.milestone },
       priorityTarget: +v.priorityTarget,
       analysisMonths: +v.analysisMonths,
-      marginPerStudent: +v.marginPerStudent,
-      bigRpEnrolments: +v.bigRpEnrolments,
+      marginPerStudent: +String(v.marginPerStudent).replace(/,/g, ''),
       forecastMonths: +v.forecastMonths,
       registeredStatuses: v.registered,
       directTypes: v.direct,
@@ -64,42 +65,60 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
     say(`Dashboard settings saved by ${me}.`);
   };
   const mine = log.filter((l) => l.area === 'settings');
+  // UI review D27 (8 Dec): Save and Discard stay in sight once something has changed
+  const dirty = JSON.stringify(v) !== JSON.stringify(draft(s));
+  const discard = () => (setV(draft(s)), setTried(false));
+  const SECTIONS: [string, string][] = [['ds-sec-wait', 'Waiting and ageing'], ['ds-sec-ranges', 'Ranges and windows'], ['ds-sec-periods', 'Periods, targets and incentives'], ['ds-sec-finance', 'Finance'], ['ds-sec-log', 'Changes']];
   const months = Array.from({ length: 12 }, (_, i) => [String(i + 1), new Date(2026, i, 1).toLocaleDateString('en-GB', { month: 'long' })] as [string, string]);
   return (
     <div className="ins">
-      <PageHead title="Dashboard settings" lead="What every dashboard counts with. A change shows on every dashboard at once.">
-        {!readOnly && <Button onClick={save}>Save settings</Button>}
-      </PageHead>
+      <PageHead title="Dashboard settings" lead="What every dashboard counts with. A change shows on every dashboard at once." />
       {note}
+      <nav className="ds-index" aria-label="Sections">
+        {SECTIONS.map(([id, t]) => (
+          <a key={id} href={`#${id}`} onClick={(e) => (e.preventDefault(), document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))}>
+            {t}
+          </a>
+        ))}
+      </nav>
       <fieldset className="ins-fields" disabled={readOnly}>
+      <div id="ds-sec-wait" className="ds-sec">
       <Card title="Waiting and ageing">
         <div className="iform__grid">
           <Field id="ds-idle" label={L.idleDays} required error={show('idle')} hint="No status change for this long counts as idle.">
-            <TextInput id="ds-idle" inputMode="numeric" value={v.idleDays} onChange={(e) => put('idleDays')(e.target.value)} />
+            <Unit unit="days">
+              <TextInput id="ds-idle" inputMode="numeric" value={v.idleDays} onChange={(e) => put('idleDays')(e.target.value)} />
+            </Unit>
           </Field>
-          <Field id="ds-steps" label={L.idleSteps} required error={show('steps')}>
-            <TextInput id="ds-steps" value={v.idleSteps} onChange={(e) => put('idleSteps')(e.target.value)} />
+          <Field id="ds-steps" label={L.idleSteps} required error={show('steps')} hint="The idle filter’s choices, smallest first.">
+            <NumList id="ds-steps" value={v.idleSteps} onChange={put('idleSteps')} unit="days" />
           </Field>
-          <Field id="ds-age" label={L.ageBuckets} required error={show('age')}>
-            <TextInput id="ds-age" value={v.ageBuckets} onChange={(e) => put('ageBuckets')(e.target.value)} />
+          <Field id="ds-age" label={L.ageBuckets} required error={show('age')} hint="Each bucket’s first day, from 0.">
+            <NumList id="ds-age" value={v.ageBuckets} onChange={put('ageBuckets')} unit="days" />
           </Field>
-          <Field id="ds-dl" label={L.deadlineWindows} required error={show('dl')}>
-            <TextInput id="ds-dl" value={v.deadlineWindows} onChange={(e) => put('deadlineWindows')(e.target.value)} />
+          <Field id="ds-dl" label={L.deadlineWindows} required error={show('dl')} hint="Admissions › Reports › Upcoming deadlines offers these.">
+            <NumList id="ds-dl" value={v.deadlineWindows} onChange={put('deadlineWindows')} unit="days" />
           </Field>
         </div>
       </Card>
-      <Card title="Ranges and windows" sub="Fixed in the pages until 3 Dec; the values they had are the defaults.">
+      </div>
+      <div id="ds-sec-ranges" className="ds-sec">
+      <Card title="Ranges and windows" sub="How far back each chart and list looks.">
         <div className="iform__grid">
-          <Field id="ds-bands" label={L.docBands} required error={show('bands')} hint="Admissions › Pre-submission: the last band is open-ended (10+).">
-            <TextInput id="ds-bands" value={v.docBands} onChange={(e) => put('docBands')(e.target.value)} />
+          <Field id="ds-bands" label={L.docBands} required error={show('bands')} hint="Admissions › Pre-submission: each band’s fewest documents; the last band is open-ended.">
+            <NumList id="ds-bands" value={v.docBands} onChange={put('docBands')} unit="documents" />
           </Field>
           {WHOLE.map((k) => (
             <Field key={k} id={`ds-${k}`} label={L[k]!} required error={show(k)} hint={HINT[k]}>
-              <TextInput id={`ds-${k}`} inputMode="numeric" value={v[k]} onChange={(e) => put(k)(e.target.value)} />
+              <Unit unit={UNIT[k]}>
+                <TextInput id={`ds-${k}`} inputMode="numeric" value={v[k]} onChange={(e) => put(k)(e.target.value)} />
+              </Unit>
             </Field>
           ))}
         </div>
       </Card>
+      </div>
+      <div id="ds-sec-periods" className="ds-sec">
       <Card title="Periods, targets and incentives">
         <div className="iform__grid">
           <Field id="ds-fy" label={L.fyStartMonth}>
@@ -121,10 +140,14 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
             </SelectInput>
           </Field>
           <Field id="ds-prio" label={L.priorityTarget} required error={show('prio')}>
-            <TextInput id="ds-prio" inputMode="numeric" value={v.priorityTarget} onChange={(e) => put('priorityTarget')(e.target.value)} />
+            <Unit unit="%">
+              <TextInput id="ds-prio" inputMode="numeric" value={v.priorityTarget} onChange={(e) => put('priorityTarget')(e.target.value)} />
+            </Unit>
           </Field>
           <Field id="ds-amt" label="Incentive per admission (default)" required error={show('amt')} hint="Potential to earn starts from it; the page can try other amounts.">
-            <TextInput id="ds-amt" inputMode="numeric" value={v.amount} onChange={(e) => put('amount')(e.target.value)} />
+            <Unit unit={v.currency} before>
+              <TextInput id="ds-amt" inputMode="numeric" value={v.amount} onChange={(e) => put('amount')(e.target.value)} onBlur={() => put('amount')(grouped(v.amount))} />
+            </Unit>
           </Field>
           <Field id="ds-cur" label="Incentive currency">
             <SelectInput id="ds-cur" value={v.currency} onChange={(e) => put('currency')(e.target.value)}>
@@ -135,7 +158,7 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
               ))}
             </SelectInput>
           </Field>
-          <Field id="ds-adm" label="An admission is">
+          <Field id="ds-adm" label="Counts as an admission">
             <SelectInput id="ds-adm" value={v.milestone} onChange={(e) => put('milestone')(e.target.value)}>
               {s.milestones.map((m) => (
                 <option key={m.key} value={m.key}>
@@ -144,29 +167,38 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
               ))}
             </SelectInput>
           </Field>
-          <Field id="ds-win" label={L.analysisMonths} required error={show('months')}>
-            <TextInput id="ds-win" inputMode="numeric" value={v.analysisMonths} onChange={(e) => put('analysisMonths')(e.target.value)} />
-          </Field>
-          <Field id="ds-mps" label={L.marginPerStudent}>
-            <TextInput id="ds-mps" inputMode="numeric" value={v.marginPerStudent} onChange={(e) => put('marginPerStudent')(e.target.value)} />
-          </Field>
-          <Field id="ds-big" label={L.bigRpEnrolments}>
-            <TextInput id="ds-big" inputMode="numeric" value={v.bigRpEnrolments} onChange={(e) => put('bigRpEnrolments')(e.target.value)} />
-          </Field>
           <Field id="ds-reg" label={L.registeredStatuses} className="iform__wide" hint="Active RPs (Leadership pack) counts RPs in these statuses.">
             <MultiPick id="ds-reg" label="Registered statuses" value={v.registered} options={[...RP_STATUSES]} onChange={put('registered')} empty="None" />
           </Field>
           <Field id="ds-fc" label={L.forecastMonths} required error={show('months')}>
-            <TextInput id="ds-fc" inputMode="numeric" value={v.forecastMonths} onChange={(e) => put('forecastMonths')(e.target.value)} />
+            <Unit unit="months">
+              <TextInput id="ds-fc" inputMode="numeric" value={v.forecastMonths} onChange={(e) => put('forecastMonths')(e.target.value)} />
+            </Unit>
+          </Field>
+        </div>
+      </Card>
+      </div>
+      <div id="ds-sec-finance" className="ds-sec">
+      <Card title="Finance" sub="What Finance › IP and RP analysis and Leadership’s money count.">
+        <div className="iform__grid">
+          <Field id="ds-win" label={L.analysisMonths} required error={show('months')}>
+            <Unit unit="months">
+              <TextInput id="ds-win" inputMode="numeric" value={v.analysisMonths} onChange={(e) => put('analysisMonths')(e.target.value)} />
+            </Unit>
+          </Field>
+          <Field id="ds-mps" label={L.marginPerStudent} error={show('mps')} hint="Finance counts the institution partners or RPs at or above it.">
+            <Unit unit="AUD" before>
+              <TextInput id="ds-mps" inputMode="numeric" value={v.marginPerStudent} onChange={(e) => put('marginPerStudent')(e.target.value)} onBlur={() => put('marginPerStudent')(grouped(v.marginPerStudent))} />
+            </Unit>
           </Field>
           {/* Jovial, 7 Dec: Finance › IP and RP analysis's line types are settings you can see and change */}
-          <Field id="ds-direct" label={L.directTypes} className="iform__wide" required error={show('direct')} hint="Finance › IP and RP analysis: the University → GSP lines counted as Direct commission; every other University → GSP line is Bonus / additional.">
+          <Field id="ds-direct" label={L.directTypes} className="iform__wide" required error={show('direct')} hint="The University → GSP lines counted as direct commission; every other University → GSP line is bonus and additional.">
             <MultiPick id="ds-direct" label="Direct commission line types" value={v.direct} options={[...TX_TYPES]} onChange={put('direct')} empty="None" />
           </Field>
-          <Field id="ds-cos" label={L.cosTypes} className="iform__wide" required error={show('cos')} hint="RP COS % = the RP's lines of these types over the university's lines of these types (bonuses out).">
-            <MultiPick id="ds-cos" label="RP COS % line types" value={v.cos} options={[...TX_TYPES]} onChange={put('cos')} empty="None" />
+          <Field id="ds-cos" label={L.cosTypes} className="iform__wide" required error={show('cos')} hint="RP cost of sales % = the RP’s lines of these types over the university’s lines of these types (bonuses out).">
+            <MultiPick id="ds-cos" label="Line types in RP cost of sales %" value={v.cos} options={[...TX_TYPES]} onChange={put('cos')} empty="None" />
           </Field>
-          <Field id="ds-cosopt" label={L.cosOptional} hint="The page's With / Without switch leaves this type out of RP COS %. None: no switch.">
+          <Field id="ds-cosopt" label={L.cosOptional} hint="Finance’s tick can leave this type out of RP cost of sales %. None: no tick.">
             <SelectInput id="ds-cosopt" value={v.cos.includes(v.cosOpt) ? v.cosOpt : ''} onChange={(e) => put('cosOpt')(e.target.value)}>
               <option value="">{NO_SWITCH}</option>
               {v.cos.map((t) => (
@@ -178,11 +210,76 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
           </Field>
         </div>
       </Card>
+      </div>
       </fieldset>
+      <div id="ds-sec-log" className="ds-sec">
       <Card title="Changes" sub="Who changed which setting, old → new, newest first">
         <ChangeLog lines={mine} empty="No setting has been changed yet." />
       </Card>
+      </div>
+      {!readOnly && dirty && (
+        <div className="ds-save" role="region" aria-label="Unsaved changes">
+          <span className="ds-save__t">
+            <Icon name="edit" size={16} />
+            Unsaved changes
+          </span>
+          <Button variant="secondary" onClick={discard}>
+            Discard
+          </Button>
+          <Button onClick={save}>Save settings</Button>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** D29 (8 Dec): a number with its unit beside it, in a narrow field. */
+function Unit({ unit, before, children }: { unit: string; before?: boolean; children: ReactNode }) {
+  return (
+    <span className={`ds-unit${before ? ' ds-unit--before' : ''}`}>
+      {before && <span className="ds-unit__u">{unit}</span>}
+      {children}
+      {!before && <span className="ds-unit__u">{unit}</span>}
+    </span>
+  );
+}
+/** An amount with thousands separators, as typed numbers are shown once the field is left. */
+const grouped = (t: string) => {
+  const n = Number(String(t).replace(/,/g, ''));
+  return String(t).trim() === '' || !Number.isFinite(n) ? t : n.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+};
+/**
+ * D29 (8 Dec): a list of numbers as chips, each removable, with a field to add one (Enter or comma). The value stays
+ * the comma text the page validates and saves.
+ */
+function NumList({ id, value, onChange, unit }: { id: string; value: string; onChange: (v: string) => void; unit: string }) {
+  const list = nums(value);
+  const [add, setAdd] = useState('');
+  const put = (xs: number[]) => onChange([...new Set(xs)].sort((a, b) => a - b).join(', '));
+  const push = () => {
+    const n = Number(add.trim());
+    if (add.trim() !== '' && Number.isFinite(n)) put([...list, n]);
+    setAdd('');
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      push();
+    } else if (e.key === 'Backspace' && !add && list.length) put(list.slice(0, -1));
+  };
+  return (
+    <span className="ds-chips">
+      {list.map((x) => (
+        <span key={x} className="ds-chip">
+          {x.toLocaleString('en-GB')}
+          <button type="button" aria-label={`Remove ${x} ${unit}`} onClick={() => put(list.filter((y) => y !== x))}>
+            <Icon name="close" size={14} />
+          </button>
+        </span>
+      ))}
+      <input id={id} className="ds-chips__in" inputMode="numeric" value={add} placeholder="Add" aria-label={`Add (${unit})`} onChange={(e) => setAdd(e.target.value.replace(/[^\d.]/g, ''))} onKeyDown={onKey} onBlur={push} />
+      <span className="ds-unit__u">{unit}</span>
+    </span>
   );
 }
 /** The settings that are one whole number (3 Dec: the ranges and windows the pages fixed until then). */
@@ -190,7 +287,7 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
 const NO_SWITCH = 'None';
 const WHOLE = ['rpActivityMonths', 'chartDays', 'chartWeeks', 'genDays', 'genWeeks', 'genMonths', 'reportWeeks', 'activeRpMonths'] as const;
 const HINT: Record<(typeof WHOLE)[number], string> = {
-  rpActivityMonths: 'Sales › RP tracker: This month, M-1 … M-n; older is M-n++.',
+  rpActivityMonths: 'Sales › RP tracker: how many months back an RP is named by the month of its last application; older ones are grouped together.',
   chartDays: 'Applications and Deposits, grouped by day.',
   chartWeeks: 'Applications and Deposits, grouped by week.',
   genDays: 'Sales › App generation, by day.',
@@ -199,6 +296,7 @@ const HINT: Record<(typeof WHOLE)[number], string> = {
   reportWeeks: 'Leadership › Country report.',
   activeRpMonths: 'Leadership › Active RPs: a registered RP is active when it sent an application in these months.',
 };
+const UNIT: Record<(typeof WHOLE)[number], string> = { rpActivityMonths: 'months', chartDays: 'days', chartWeeks: 'weeks', genDays: 'days', genWeeks: 'weeks', genMonths: 'months', reportWeeks: 'weeks', activeRpMonths: 'months' };
 function draft(s: InsightSettings) {
   return {
     idleDays: String(s.idleDays),
@@ -207,13 +305,12 @@ function draft(s: InsightSettings) {
     deadlineWindows: s.deadlineWindows.join(', '),
     fyStartMonth: String(s.fyStartMonth),
     nextFyTemplateFrom: String(s.nextFyTemplateFrom),
-    amount: String(s.incentive.amount),
+    amount: grouped(String(s.incentive.amount)),
     currency: s.incentive.currency,
     milestone: s.incentive.milestone,
     priorityTarget: String(s.priorityTarget),
     analysisMonths: String(s.analysisMonths),
-    marginPerStudent: String(s.marginPerStudent),
-    bigRpEnrolments: String(s.bigRpEnrolments),
+    marginPerStudent: grouped(String(s.marginPerStudent)),
     forecastMonths: String(s.forecastMonths),
     registered: [...s.registeredStatuses],
     direct: [...s.directTypes],

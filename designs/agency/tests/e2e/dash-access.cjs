@@ -78,7 +78,7 @@ const SHOTS = process.env.SHOTS;
     ok((await sections(p)).join('|') === 'Overview|Finance', 'Finance sees only Overview and Finance');
     ok(/Where every application is/.test(await p.locator('main').innerText()), 'it opens on Overview');
     await p.selectOption('#dash-pick', 'finance'); await wait(1200);
-    ok(/From the commission lines/.test(await p.locator('main').innerText()) && !(await p.$('.iviewonly')), 'the Finance dashboard opens, without the view-only line');
+    ok(/From the (paid )?commission lines/.test(await p.locator('main').innerText()) && !(await p.$('.iviewonly')), 'the Finance dashboard opens, without the view-only line');
     await shot(p, 'finance-dashboards-1440');
     // switch to Admin, give Finance Targets (view) and take Finance away, come back: it shows at once
     await role(p, 'GSP · Admin');

@@ -13,6 +13,9 @@ export const invoicedOrPaid = (t: Pick<Tx, 'side' | 'status' | 'invoice'> & { cr
   if (g === 'none' || t.creditSettled) return false;
   return g === 'paid' || (t.side === 'uni' ? !!t.invoice : (ACTION_FROM.pay as readonly string[]).includes(t.status));
 };
+/** Jovial, 8 Dec (Q21): Leadership's money counts paid lines only, as Finance and RP cost of sales % do. */
+export const paidOnly = (t: Pick<Tx, 'side' | 'status'> & { creditSettled?: boolean }) => groupOf(t.side, t.status) === 'paid' && !t.creditSettled;
+export const PAID_ONLY = 'Paid lines only (estimates, invoiced but unpaid lines, Not payable and lines settled by a credit note are out)';
 /** The words for it, for a table's subtitle. */
 export const INVOICED_OR_PAID = 'invoiced or paid lines only (estimates, lines not invoiced yet, Not payable and Credited out)';
 
