@@ -12,9 +12,9 @@ import type { AppFees } from '../../data/applications';
 
 export { DESTINATIONS, LEVELS };
 /** Program levels a university's terms can price (the sandbox's): the catalogue's, plus vocational, English and study abroad. */
-export const COMM_LEVELS = [...LEVELS, 'VET', 'ELICOS', 'Study Abroad'] as const;
+export const COMM_LEVELS = [...LEVELS, 'VET', 'Study Abroad'] as const;
 export type { Destination };
-/** A level commission can be priced at: a course's level, or VET, ELICOS or Study Abroad (the sandbox's sectors). */
+/** A level commission can be priced at: a course's level (R518: English replaced ELICOS), or VET or Study Abroad (the sandbox's sectors). */
 export type Level = (typeof COMM_LEVELS)[number];
 
 /** A file someone uploaded: its name and size in bytes. */
@@ -363,7 +363,7 @@ export type Charge = { unit: ChargeUnit; n: number | null };
  * months (YYYY-MM), the student's country or region group, courses (by name), levels and campuses. Empty: no condition.
  */
 /**
- * Jovial, 2 Dec (A12): `notLevels`, every level except these ("everything but ELICOS"); `courseTypes`, direct entry or a
+ * Jovial, 2 Dec (A12): `notLevels`, every level except these ("everything but English"); `courseTypes`, direct entry or a
  * pathway (a course's type comes from its level, by Settings' pathway levels).
  */
 export type Cond = { from?: string; to?: string; intakes?: string[]; regions?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[] };

@@ -65,12 +65,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       await pick('IP6');
       await nav('Setup');
       await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).click(); await wait(400);
-      ok(/VET 10%.*ELICOS 20%/.test(await p.locator('main').innerText()), 'IP6: the terms list shows VET and ELICOS rates');
+      // R518 (8 Dec): English replaced ELICOS, and comes before VET
+      ok(/English 20%.*VET 10%/.test(await p.locator('main').innerText()), 'IP6: the terms list shows English and VET rates');
       await p.locator('main tbody tr').first().locator('button').last().click(); await wait(300);
       await p.getByRole('menuitem', { name: /Edit/ }).first().click(); await wait(700);
       const v = await p.locator('[role=dialog] select').evaluateAll((ss) => Object.fromEntries(ss.map((s) => [s.id, s.value])));
-      ok(v['cut-rows-course-0'] === 'Nursing' && v['cut-rows-level-0'] === 'Bachelor’s degree' && v['cut-rows-course-1'] === 'IT', 'IP6: the rate rows show their level and course in the form');
-      ok((await p.locator('[role=dialog]').innerText()).includes('ELICOS'), 'IP6: the form has a rate field for ELICOS');
+      ok(v['cut-rows-course-0'] === 'Nursing' && v['cut-rows-level-0'] === 'Undergraduate' && v['cut-rows-course-1'] === 'IT', 'IP6: the rate rows show their level and course in the form');
+      ok((await p.locator('[role=dialog]').innerText()).includes('English'), 'IP6: the form has a rate field for English');
       // Q147 (Jovial, 16 Nov): no adding a level by hand; the levels are the university's own
       ok(!(await p.locator('#cut-add-level').count()), 'IP6: no Add a program level');
       await p.keyboard.press('Escape'); await wait(400);

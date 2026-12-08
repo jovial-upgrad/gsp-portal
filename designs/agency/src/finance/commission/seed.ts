@@ -44,7 +44,7 @@ export const sampleSettings = (): Settings => ({
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
   // Jovial, 2 Dec: pathway courses are these levels; the invoice window is flagged 30 days before it closes
-  pathwayLevels: ['Foundation', 'ELICOS'],
+  pathwayLevels: ['Foundation', 'English'],
   feeGateFields: ['tuition fee', 'material fee', 'scholarship'],
   liveFrom: '2026-11-02',
   // Jovial, 10 Nov (Q44): why a university paid less than a line
@@ -197,7 +197,7 @@ const seededNotices = (): Notice[] => [
     ends: '2026-08-31',
     dests: ['Australia'],
     unis: [],
-    levels: ['Master’s degree', 'Postgraduate diploma'],
+    levels: ['Postgraduate'],
     benefit: 'Share',
     combine: HIGHER,
     amount: null,
@@ -239,7 +239,7 @@ const seededNotices = (): Notice[] => [
     ends: '2026-12-31',
     dests: ['UK'],
     unis: [],
-    levels: ['Bachelor’s degree'],
+    levels: ['Undergraduate'],
     benefit: 'Share',
     combine: SEPARATE,
     amount: null,
@@ -351,9 +351,12 @@ export const sampleNotices = (): Notice[] => seededNotices().map((n) => ({ ...n,
 
 /* ---------- university terms ---------- */
 
-// rates in the order Foundation, Diploma, Bachelor’s degree, Postgraduate diploma, Master’s degree, PhD or research (null: none)
-const ORDER: Level[] = ['Foundation', 'Diploma', 'Bachelor’s degree', 'Postgraduate diploma', 'Master’s degree', 'PhD or research'];
-const rates = (r: (number | null)[]) => Object.fromEntries(ORDER.map((l, i) => [l, r[i]]).filter(([, v]) => v !== null)) as Partial<Record<Level, number>>;
+// rates as the agreements list them: foundation, diploma, bachelor's, postgraduate diploma, master's, research (null: none).
+// R518 (Jovial, 8 Dec): one rate a program level, so Postgraduate takes the master's rate (the postgraduate diploma's when
+// there's no master's rate)
+const ORDER: [Level, number[]][] = [['Foundation', [0]], ['Certificate / Diploma', [1]], ['Undergraduate', [2]], ['Postgraduate', [4, 3]], ['Doctorate', [5]]];
+const rates = (r: (number | null)[]) =>
+  Object.fromEntries(ORDER.map(([l, at]) => [l, at.map((i) => r[i]).find((v) => v !== null) ?? null]).filter(([, v]) => v !== null)) as Partial<Record<Level, number>>;
 // each additional commission and bonus has its own ID (the lines it makes are known by it, never by its place in the list)
 const addl = (id: string, desc: string, kind: Addl['kind'], value: number, when: Addl['when']): Addl => ({ id, desc, kind, value, when });
 const scheme = (id: string, name: string, o: Partial<BonusScheme>): BonusScheme => ({ id, name, per: 'Per student', kind: 'Amount', value: 0, threshold: null, bands: [], retro: true, perCountry: false, cond: {}, ...o });
@@ -393,13 +396,13 @@ export const sampleTerms = (): UniTerms[] => [
   uniTerms('flinders', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2024-05-10', { addl: [addl('ad-flinders-mkt', 'Marketing contribution', '%', 2, 'With study period 1')], notes: 'Research degrees aren’t covered by the contract.' }),
   uniTerms('adelaide', [12, 12, 15, 15, 15, null], 'Census date', 2, 45, '2025-02-14'),
   // a promotion: 18% for postgraduates from January 2026, when it's higher than the rate
-  uniTerms('deakin', [15, 15, 15, 17.5, 17.5, null], 'Census date', 2, 45, '2024-03-02', { cap: 12000, promos: [{ id: 'pr-deakin-pg', name: 'Deakin postgraduate promotion 2026', pct: 18, amt: null, combine: 'Highest wins', cond: { from: '2026-01-01', to: '2026-12-31', levels: ['Master’s degree', 'Postgraduate diploma'] } }] }),
+  uniTerms('deakin', [15, 15, 15, 17.5, 17.5, null], 'Census date', 2, 45, '2024-03-02', { cap: 12000, promos: [{ id: 'pr-deakin-pg', name: 'Deakin postgraduate promotion 2026', pct: 18, amt: null, combine: 'Highest wins', cond: { from: '2026-01-01', to: '2026-12-31', levels: ['Postgraduate'] } }] }),
   uniTerms('newcastle', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2024-04-18'),
   // rate rows: the most specific match wins (a course for students from Vietnam, and a fixed amount for South Asia's engineers)
   uniTerms('uow', [15, 15, 15, 15, 15, 10], 'Census date', 2, 30, '2024-06-21', {
     rateRows: [
       { course: 'Master of Animation', regions: ['Vietnam'], pct: 18, amt: null },
-      { level: 'Bachelor’s degree', course: 'Bachelor of Electrical Engineering', regions: ['South Asia'], pct: null, amt: 4500 },
+      { level: 'Undergraduate', course: 'Bachelor of Electrical Engineering', regions: ['South Asia'], pct: null, amt: 4500 },
     ],
     bonus: [scheme('bn-uow-2026', 'Volume bonus 2026', { per: 'At a number', value: 1000, threshold: 2, countedPer: 'Calendar year', cond: { from: '2026-01-01', to: '2026-12-31' } })],
     notes: 'The volume bonus is GSP’s: no RP gets a share of it.',
@@ -415,7 +418,7 @@ export const sampleTerms = (): UniTerms[] => [
   uniTerms('northumbria', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2024-08-14'),
   uniTerms('greenwich', [16, 16, 16, 16, 16, null], 'Census date', 2, 30, '2024-09-19'),
   uniTerms('ulster', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2025-01-09'),
-  uniTerms('leeds', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03', { fixed: { 'Bachelor’s degree': 2000 } }),
+  uniTerms('leeds', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03', { fixed: { Undergraduate: 2000 } }),
   uniTerms('birmingham', [null, null, 10, 10, 10, null], 'Census date', 1, 60, '2025-04-03'),
   // Jovial, 2 Dec (A5, A6): no Fees up to; the cap on commission per student does it (15% of 30,000)
   // Jovial, 3 Dec: Windsor takes invoices for 4 months after a study period ends (R105), so the demo shows lines whose

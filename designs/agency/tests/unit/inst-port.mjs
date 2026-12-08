@@ -82,27 +82,27 @@ try {
 
   /* ---------- territory blocks ---------- */
   const uni = { id: 'u', name: 'U', country: 'Australia', campuses: [], rate: 10, offerDays: 5, checked: '1 Oct', blocks: [
-    { country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Bachelor’s degree'] },
-    { country: 'India', state: 'Kerala', areas: ['Law'] },
+    { country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Undergraduate'] },
+    { country: 'India', state: 'Kerala', areas: ['Law, Public Policy & Security'] },
     { country: 'India', state: 'Goa', from: '2026-01-01', to: '2026-06-30' },
     { country: 'India', state: 'Punjab' },
   ] };
   ok('a whole-state block stops everyone from it', C.blockedFor(uni, 'India', 'Punjab'));
-  ok('a city block stops a student from that city, for its level', C.blockedFor(uni, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Bachelor’s degree' }));
-  ok('…not another level', !C.blockedFor(uni, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Master’s degree' }));
-  ok('…not another city in the state', !C.blockedFor(uni, 'India', 'Gujarat', { city: 'Surat', level: 'Bachelor’s degree' }));
-  ok('…and not when the city isn’t known', !C.blockedFor(uni, 'India', 'Gujarat', { level: 'Bachelor’s degree' }));
-  ok('a study-area block stops only that area', C.blockedFor(uni, 'India', 'Kerala', { area: 'Law' }) && !C.blockedFor(uni, 'India', 'Kerala', { area: 'Engineering' }));
+  ok('a city block stops a student from that city, for its level', C.blockedFor(uni, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Undergraduate' }));
+  ok('…not another level', !C.blockedFor(uni, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Postgraduate' }));
+  ok('…not another city in the state', !C.blockedFor(uni, 'India', 'Gujarat', { city: 'Surat', level: 'Undergraduate' }));
+  ok('…and not when the city isn’t known', !C.blockedFor(uni, 'India', 'Gujarat', { level: 'Undergraduate' }));
+  ok('a study-area block stops only that area', C.blockedFor(uni, 'India', 'Kerala', { area: 'Law, Public Policy & Security' }) && !C.blockedFor(uni, 'India', 'Kerala', { area: 'Engineering & Technology' }));
   ok('a dated block stops only while it runs', C.blockedFor(uni, 'India', 'Goa', { day: '2026-03-01' }) && !C.blockedFor(uni, 'India', 'Goa', { day: '2026-12-03' }));
-  ok('a block reads in words', C.blockText(uni.blocks[0]) === 'Ahmedabad, Gujarat, India · Bachelor’s degree');
+  ok('a block reads in words', C.blockText(uni.blocks[0]) === 'Ahmedabad, Gujarat, India · Undergraduate');
   // the catalogue hands Course search each block as kept
   const flin = Cat.sampleUniRecs().find((u) => u.id === 'flinders');
   const forS = Cat.forSearch(flin, ips.find((p) => p.id === flin.ip));
-  ok('Flinders’ territory keeps a city block for a level', flin.territory.blocked.some((b) => b.city === 'Ahmedabad' && b.levels?.includes('Bachelor’s degree')));
-  ok('Course search reads it (Ahmedabad, Bachelor’s: blocked; Master’s: not)', C.blockedFor(forS, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Bachelor’s degree' }) && !C.blockedFor(forS, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Master’s degree' }));
+  ok('Flinders’ territory keeps a city block for a level', flin.territory.blocked.some((b) => b.city === 'Ahmedabad' && b.levels?.includes('Undergraduate')));
+  ok('Course search reads it (Ahmedabad, Bachelor’s: blocked; Master’s: not)', C.blockedFor(forS, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Undergraduate' }) && !C.blockedFor(forS, 'India', 'Gujarat', { city: 'Ahmedabad', level: 'Postgraduate' }));
   // Add an application's check says why, from the block
   const st = { ...S.sampleStudents()[0], country: 'India', state: 'Gujarat', city: 'Ahmedabad' };
-  const course = { ...C.COURSES.find((c) => c.level === 'Bachelor’s degree'), uni: forS };
+  const course = { ...C.COURSES.find((c) => c.level === 'Undergraduate'), uni: forS };
   const fit = A.checkFit(st, course, course.intakes[0].month);
   ok('Add an application: a student from a blocked city can’t apply to that level', fit.reasons.some((x) => x.ok === 'no' && /Ahmedabad, Gujarat, India/.test(x.text)), JSON.stringify(fit.reasons[0]));
   const fit2 = A.checkFit({ ...st, city: 'Surat' }, course, course.intakes[0].month);
@@ -112,7 +112,7 @@ try {
   const tags = Cfg.cfgState().tags.filter((t) => t.on).map((t) => t.name);
   ok('every tag a course carries is one of Admin’s Course tags', C.COURSES.every((c) => (c.tags ?? []).every((t) => Cfg.cfgState().tags.some((x) => x.name === t))));
   ok('course records keep the same tags', recs.slice(0, 50).every((c, i) => JSON.stringify(c.tags) === JSON.stringify(C.COURSES[i].tags)));
-  const s1 = Search.runSearch({ ...Search.newSearch('India', 'Kerala'), need: { dest: 'Australia', country: 'India', state: 'Kerala', level: 'Master’s degree', area: 'Business and management' } });
+  const s1 = Search.runSearch({ ...Search.newSearch('India', 'Kerala'), need: { dest: 'Australia', country: 'India', state: 'Kerala', level: 'Postgraduate', area: 'Business & Management' } });
   const offered = Search.tagsFor(s1);
   ok('the tag filters are Admin’s tags the results carry, in Admin’s order', offered.length > 0 && offered.every((x) => tags.includes(x.tag) && x.n > 0) && offered.map((x) => tags.indexOf(x.tag)).every((n, i, l) => !i || n > l[i - 1]));
   const t0 = offered[0].tag;

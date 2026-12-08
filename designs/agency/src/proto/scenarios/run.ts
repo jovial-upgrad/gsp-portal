@@ -29,7 +29,7 @@ export const SKIP_CHECK = [
 
 
 /* ---------- the sandbox's words → the prototype's ---------- */
-const LEVEL = { UG: 'Bachelor’s degree', PG: 'Master’s degree', RES: 'PhD or research', DIP: 'Diploma', FDN: 'Foundation', VET: 'VET', ELICOS: 'ELICOS', SA: 'Study Abroad' };
+const LEVEL = { UG: 'Undergraduate', PG: 'Postgraduate', RES: 'Doctorate', DIP: 'Certificate / Diploma', FDN: 'Foundation', VET: 'VET', ELICOS: 'English', SA: 'Study Abroad' };
 const DEFYEARS = { UG: 3, PG: 2, RES: 3, DIP: 1, FDN: 1, VET: 2, ELICOS: 1, SA: 1 };
 const COUNTRY = { AU: 'Australia', NZ: 'New Zealand', UK: 'UK', IE: 'Ireland', US: 'USA', CA: 'Canada' };
 const TRIGGER = { census: 'Census date', fees: 'Fees paid', withdrawal: 'Withdrawal deadline', enrol: 'Enrolment confirmed' };

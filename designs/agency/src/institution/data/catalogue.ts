@@ -238,7 +238,7 @@ export function sampleUniRecs(): UniRec[] {
   f.forms = [{ id: nid('fm'), name: 'Flinders postgraduate international application form', file: 'Flinders_PG_international_application_form.pdf', for: 'Postgraduate' }];
   f.stamps = { territory: { by: 'Raj Shamani', at: `${inDays(-5)}T15:42` }, profile: { by: 'Kavya Menon', at: `${inDays(-20)}T11:05` }, forms: { by: 'Kavya Menon', at: `${inDays(-20)}T11:12` } };
   f.log = [
-    logLine('Raj Shamani', 'territory', 'Only India, Nepal, Sri Lanka, Bangladesh and Vietnam can apply; India is a priority country; Punjab, India blocked; Ahmedabad, Gujarat, India blocked for Bachelor’s degree; hidden from Capital Career Abroad', f.stamps.territory!.at),
+    logLine('Raj Shamani', 'territory', 'Only India, Nepal, Sri Lanka, Bangladesh and Vietnam can apply; India is a priority country; Punjab, India blocked; Ahmedabad, Gujarat, India blocked for Undergraduate; hidden from Capital Career Abroad', f.stamps.territory!.at),
     logLine('Kavya Menon', 'forms', 'Added Flinders postgraduate international application form (Postgraduate)', f.stamps.forms!.at),
     logLine('Kavya Menon', 'profile', 'Changed Search priority from 5 to 8', f.stamps.profile!.at),
   ];
@@ -384,7 +384,7 @@ const plusDays = (iso: string, n: number) => {
 let rid = 0;
 const ruleId = () => `r${(++rid).toString(36)}`;
 /** The least education each program level asks for (sample data). */
-const ENTRY_FOR: Partial<Record<Level, MinEducation>> = { Foundation: 'Grade 12', Diploma: 'Grade 12', 'Bachelor’s degree': 'Grade 12', 'Postgraduate diploma': 'Bachelor (3 years)', 'Master’s degree': 'Bachelor (3 years)', 'PhD or research': 'Master’s degree' };
+const ENTRY_FOR: Partial<Record<Level, MinEducation>> = { Foundation: 'Grade 12', 'Certificate / Diploma': 'Grade 12', Undergraduate: 'Grade 12', Postgraduate: 'Bachelor (3 years)', Doctorate: 'Master’s degree' };
 export const newRuleId = ruleId;
 /** A course record's academic entry as the samples start (4 Nov): what its one rule for everyone used to hold. */
 export const seedEntry = (c: Course): AcademicEntry => ({ edu: ENTRY_FOR[c.level] ?? 'Grade 12', scale: 'Percentage', min: c.academic, backlogs: c.backlogs !== undefined ? String(c.backlogs) : '' });

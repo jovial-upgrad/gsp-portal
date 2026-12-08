@@ -123,7 +123,7 @@ function English({ c, country }: { c: Course; country: string }) {
   );
 }
 
-const isPg = (c: Course) => c.level === 'Master’s degree' || c.level === 'Postgraduate diploma' || c.level === 'PhD or research';
+const isPg = (c: Course) => c.level === 'Postgraduate' || c.level === 'Doctorate';
 const needClass = (need: string) => `cs-need cs-need--${need === 'Required' ? 'req' : need === 'Optional' ? 'opt' : 'later'}`;
 
 function Pathway({ c }: { c: Course }) {

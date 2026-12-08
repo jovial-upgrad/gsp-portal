@@ -26,11 +26,11 @@ try {
 
   /* R462: a city block, for a level, in eligibility and Course search */
   const fl = C.COURSES.filter((c) => c.uni.id === 'flinders');
-  const bach = fl.find((c) => c.level === 'Bachelor’s degree');
-  const mast = fl.find((c) => c.level !== 'Bachelor’s degree');
+  const bach = fl.find((c) => c.level === 'Undergraduate');
+  const mast = fl.find((c) => c.level !== 'Undergraduate');
   ok('Flinders has bachelor’s and other courses in the catalogue', !!bach && !!mast);
   const why = C.blockReason(bach, 'India', 'Gujarat', 'Ahmedabad');
-  ok('the reason names the university, the level and the city', why === 'Flinders University doesn’t take Bachelor’s degree students from Ahmedabad, Gujarat, India through GSP.', why);
+  ok('the reason names the university, the level and the city', why === 'Flinders University doesn’t take Undergraduate students from Ahmedabad, Gujarat, India through GSP.', why);
   ok('another city in Gujarat isn’t blocked', C.blockReason(bach, 'India', 'Gujarat', 'Surat') === '');
   ok('another level isn’t blocked', C.blockReason(mast, 'India', 'Gujarat', 'Ahmedabad') === '');
   ok('without a city (no student picked) a city block doesn’t apply', C.blockReason(bach, 'India', 'Gujarat') === '');
@@ -43,16 +43,16 @@ try {
   const intake = bach.intakes[0]?.label ?? bach.intakes[0]?.month ?? '';
   const fit = A.checkFit(amd, bach, intake);
   const live2 = fit.reasons.find((r) => r.title === 'Where they live');
-  ok('Add an application: a student from Ahmedabad isn’t eligible for a Flinders bachelor’s, with the reason', fit.verdict === 'Not eligible' && live2.ok === 'no' && live2.text.startsWith('Flinders University doesn’t take Bachelor’s degree students from Ahmedabad'), JSON.stringify(live2));
+  ok('Add an application: a student from Ahmedabad isn’t eligible for a Flinders bachelor’s, with the reason', fit.verdict === 'Not eligible' && live2.ok === 'no' && live2.text.startsWith('Flinders University doesn’t take Undergraduate students from Ahmedabad'), JSON.stringify(live2));
   ok('…but is for a Flinders master’s', A.checkFit(amd, mast, mast.intakes[0]?.label ?? '').reasons.find((r) => r.title === 'Where they live').ok === 'yes');
   // Course search with that student picked: the course is hidden and the note says why
   const base = gs.newSearch('India', 'Gujarat');
-  const q = { ...base, need: { ...base.need, dest: 'Australia', level: 'Bachelor’s degree' }, keyword: 'Flinders', student: 'X', studentId: amd.id, city: 'Ahmedabad' };
+  const q = { ...base, need: { ...base.need, dest: 'Australia', level: 'Undergraduate' }, keyword: 'Flinders', student: 'X', studentId: amd.id, city: 'Ahmedabad' };
   const r = gs.results(q);
-  ok('Course search: Flinders bachelor’s hidden for a student from Ahmedabad', r.hidden > 0 && !r.list.some((c) => c.uni.id === 'flinders' && c.level === 'Bachelor’s degree'), JSON.stringify({ hidden: r.hidden }));
-  ok('…the note says why, naming the city and level', r.hiddenWhy.some((x) => /Flinders University doesn’t take Bachelor’s degree students from Ahmedabad/.test(x)), r.hiddenWhy.join(' | '));
+  ok('Course search: Flinders bachelor’s hidden for a student from Ahmedabad', r.hidden > 0 && !r.list.some((c) => c.uni.id === 'flinders' && c.level === 'Undergraduate'), JSON.stringify({ hidden: r.hidden }));
+  ok('…the note says why, naming the city and level', r.hiddenWhy.some((x) => /Flinders University doesn’t take Undergraduate students from Ahmedabad/.test(x)), r.hiddenWhy.join(' | '));
   const r2 = gs.results({ ...q, city: undefined, student: undefined, studentId: undefined });
-  ok('…without a student, the course is shown (no line on its card)', r2.list.some((c) => c.uni.id === 'flinders' && c.level === 'Bachelor’s degree'));
+  ok('…without a student, the course is shown (no line on its card)', r2.list.some((c) => c.uni.id === 'flinders' && c.level === 'Undergraduate'));
 } catch (e) {
   fail++;
   console.log('FAIL (threw)', e);

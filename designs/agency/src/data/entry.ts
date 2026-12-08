@@ -122,12 +122,12 @@ const ANY: Rules = {
   note: () => 'GSP checks the equivalent grade with the university for students from here.',
 };
 
-const PG: Course['level'][] = ['Postgraduate diploma', 'Master’s degree', 'PhD or research'];
+const PG: Course['level'][] = ['Postgraduate', 'Doctorate'];
 
 export function entryFor(c: Course, country: string): EntryRules {
   const r = RULES[country] ?? ANY;
   const pg = PG.includes(c.level);
-  const from = c.level === 'PhD or research' ? 'Master’s degree' : pg ? r.degree : c.level === 'Foundation' && country === 'India' ? 'Grade 11 or 12' : r.school;
+  const from = c.level === 'Doctorate' ? 'Master’s degree' : pg ? r.degree : c.level === 'Foundation' && country === 'India' ? 'Grade 11 or 12' : r.school;
   const [grade, sub] = r.grade(c.academic, pg);
   // 30 Oct: only the passport, the academic documents (the school's, in the country's own names, and the degree's for
   // a postgraduate course) and the English test score, which is optional
@@ -143,8 +143,8 @@ export function entryFor(c: Course, country: string): EntryRules {
     // India counts the school years too (sample figures, a little under the course's own)
     if (c.level !== 'Foundation') reqs.push(['Grade 10', `${Math.max(45, c.academic - 10)}%+`, 'Class 10 board result']);
     reqs.push(['Grade 12', `${pg ? Math.max(50, c.academic - 5) : c.academic}%+`, c.level === 'Foundation' ? 'Grade 11 or 12' : 'CBSE, ISC or a state board']);
-    if (pg) reqs.push(['Highest degree', `${c.academic}%+`, c.level === 'PhD or research' ? 'Master’s degree' : r.degree]);
-  } else if (pg) reqs.push(['Highest degree', grade, `${c.level === 'PhD or research' ? 'Master’s degree' : r.degree}${sub ? `, ${sub}` : ''}`]);
+    if (pg) reqs.push(['Highest degree', `${c.academic}%+`, c.level === 'Doctorate' ? 'Master’s degree' : r.degree]);
+  } else if (pg) reqs.push(['Highest degree', grade, `${c.level === 'Doctorate' ? 'Master’s degree' : r.degree}${sub ? `, ${sub}` : ''}`]);
   else reqs.push([r.school.replace(/ \(.*\)$/, ''), grade, sub || 'in Grade 12']);
   if (r.backlogs && c.backlogs !== undefined && pg) reqs.push(['Backlogs', `Up to ${c.backlogs}`, 'in the bachelor’s degree']);
   reqs.push(['English test', `IELTS ${c.ielts[0].toFixed(1)}`, `No band below ${c.ielts[1].toFixed(1)} · PTE ${c.pte[0]} · TOEFL ${c.toefl[0]}`]);

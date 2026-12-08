@@ -8,20 +8,60 @@
 export const DESTINATIONS = ['Australia', 'UK', 'Canada', 'New Zealand', 'Ireland', 'USA'] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
-export const LEVELS = ['Foundation', 'Diploma', 'Bachelor’s degree', 'Postgraduate diploma', 'Master’s degree', 'PhD or research'] as const;
+/** Program levels (Jovial, 8 Dec, R518), in order. */
+export const LEVELS = ['School', 'English', 'Certificate / Diploma', 'Foundation', 'Undergraduate', 'Postgraduate', 'Doctorate'] as const;
 export type Level = (typeof LEVELS)[number];
 
+/** Study areas (Jovial, 8 Dec, R518), in order. */
 export const AREAS = [
-  'Business and management',
-  'Computing and IT',
-  'Data and analytics',
-  'Engineering',
-  'Health and nursing',
-  'Accounting and finance',
-  'Law',
-  'Arts and design',
+  'Engineering & Technology',
+  'Business & Management',
+  'Humanities & Social Sciences',
+  'Hospitality, Tourism & Culinary Arts',
+  'Arts, Design & Communication',
+  'Education & Teaching',
+  'Natural & Physical Sciences',
+  'Computer Science & IT',
+  'Medicine, Health & Veterinary Sciences',
+  'Agriculture & Environmental Sciences',
+  'Architecture & Construction',
+  'Languages & Literature',
+  'Interdisciplinary & General Studies',
+  'Law, Public Policy & Security',
+  'Mathematics & Statistics',
+  'Transportation & Logistics',
 ] as const;
 export type Area = (typeof AREAS)[number];
+
+/**
+ * The sample catalogue's generator still draws the finer kinds of course it always drew (a master's or a postgraduate
+ * diploma, accounting or business), so the seeded courses, their names, fees and lengths stay as they were; each kind
+ * is published under its program level and study area (R518).
+ */
+const KINDS = ['Foundation', 'Diploma', 'Bachelor’s degree', 'Postgraduate diploma', 'Master’s degree', 'PhD or research'] as const;
+type Kind = (typeof KINDS)[number];
+const FIELDS = ['Business and management', 'Computing and IT', 'Data and analytics', 'Engineering', 'Health and nursing', 'Accounting and finance', 'Law', 'Arts and design'] as const;
+type Field = (typeof FIELDS)[number];
+/** The level each kind of course is published under. */
+export const LEVEL_OF: Record<Kind, Level> = {
+  Foundation: 'Foundation',
+  Diploma: 'Certificate / Diploma',
+  'Bachelor’s degree': 'Undergraduate',
+  'Postgraduate diploma': 'Postgraduate',
+  'Master’s degree': 'Postgraduate',
+  'PhD or research': 'Doctorate',
+};
+/** The study area each field is published under. */
+export const AREA_OF: Record<Field, Area> = {
+  'Business and management': 'Business & Management',
+  'Accounting and finance': 'Business & Management',
+  'Computing and IT': 'Computer Science & IT',
+  'Data and analytics': 'Computer Science & IT',
+  Engineering: 'Engineering & Technology',
+  'Health and nursing': 'Medicine, Health & Veterinary Sciences',
+  Law: 'Law, Public Policy & Security',
+  'Arts and design': 'Arts, Design & Communication',
+};
 
 import canberraLogo from '../assets/unis/canberra.png';
 import canberraMark from '../assets/unis/canberra-mark.png';
@@ -86,7 +126,7 @@ export type University = {
 
 export const UNIVERSITIES: University[] = [
   // 4 Dec (R462): Flinders' blocks live on its record, so every role's Course search and eligibility check reads them
-  { id: 'flinders', name: 'Flinders University', country: 'Australia', campuses: [{ name: 'Bedford Park', city: 'Adelaide' }], qs: 415, rate: 15, offerDays: 6, checked: '30 Sep', priorityFor: ['India'], blocked: [{ country: 'India', states: ['Punjab'] }], blocks: [{ country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Bachelor’s degree'] }] },
+  { id: 'flinders', name: 'Flinders University', country: 'Australia', campuses: [{ name: 'Bedford Park', city: 'Adelaide' }], qs: 415, rate: 15, offerDays: 6, checked: '30 Sep', priorityFor: ['India'], blocked: [{ country: 'India', states: ['Punjab'] }], blocks: [{ country: 'India', state: 'Gujarat', city: 'Ahmedabad', levels: ['Undergraduate'] }] },
   { id: 'adelaide', name: 'Adelaide University', aka: ['University of Adelaide', 'University of South Australia', 'UniSA'], country: 'Australia', campuses: [{ name: 'City East', city: 'Adelaide' }, { name: 'North Terrace', city: 'Adelaide' }], qs: 82, group: 'Group of Eight', rate: 12, offerDays: 12, checked: '21 Oct' },
   { id: 'deakin', name: 'Deakin University', country: 'Australia', campuses: [{ name: 'Burwood', city: 'Melbourne' }, { name: 'Waurn Ponds', city: 'Geelong' }], qs: 197, rate: 15, offerDays: 8, checked: '14 Oct' },
   { id: 'newcastle', name: 'University of Newcastle', country: 'Australia', campuses: [{ name: 'Callaghan', city: 'Newcastle' }, { name: 'Sydney', city: 'Sydney' }], qs: 179, rate: 15, offerDays: 9, checked: '30 Sep' },
@@ -245,7 +285,7 @@ export type RegionFee = { id: string; countries: string[]; full: number; firstYe
 
 /* ---------- generated, the same every time ---------- */
 
-const SUBJECTS: Record<Area, string[]> = {
+const SUBJECTS: Record<Field, string[]> = {
   'Business and management': ['Business Administration', 'Business Administration', 'International Business', 'Marketing', 'Project Management', 'Supply Chain Management', 'Human Resource Management'],
   'Computing and IT': ['Information Technology', 'Computer Science', 'Cyber Security', 'Software Engineering', 'Artificial Intelligence'],
   'Data and analytics': ['Data Science', 'Business Analytics', 'Applied Statistics', 'Data Analytics'],
@@ -256,7 +296,7 @@ const SUBJECTS: Record<Area, string[]> = {
   'Arts and design': ['Graphic Design', 'Media and Communication', 'Architecture', 'Animation'],
 };
 
-const TUITION: Record<Destination, Record<Level, number>> = {
+const TUITION: Record<Destination, Record<Kind, number>> = {
   Australia: { Foundation: 26000, Diploma: 24000, 'Bachelor’s degree': 34000, 'Postgraduate diploma': 33000, 'Master’s degree': 38500, 'PhD or research': 36000 },
   UK: { Foundation: 13500, Diploma: 12500, 'Bachelor’s degree': 16800, 'Postgraduate diploma': 15500, 'Master’s degree': 19500, 'PhD or research': 21000 },
   Canada: { Foundation: 18000, Diploma: 17500, 'Bachelor’s degree': 29000, 'Postgraduate diploma': 18500, 'Master’s degree': 26000, 'PhD or research': 24000 },
@@ -294,7 +334,7 @@ const fromToday = (iso: string, shift: number) => {
   return isoDay(new Date(y, m - 1, d + shift));
 };
 
-function nameFor(level: Level, subject: string, u: University) {
+function nameFor(level: Kind, subject: string, u: University) {
   const uk = u.country === 'UK' || u.country === 'Ireland';
   const us = u.country === 'USA';
   if (u.college)
@@ -327,13 +367,13 @@ function build(): Course[] {
   const seen = new Set<string>();
   const shift = sinceWritten();
   // most agency business is master's and bachelor's degrees
-  const levels: Level[] = ['Master’s degree', 'Master’s degree', 'Master’s degree', 'Master’s degree', 'Master’s degree', 'Bachelor’s degree', 'Bachelor’s degree', 'Bachelor’s degree', 'Postgraduate diploma', 'Postgraduate diploma', 'Diploma', 'Foundation', 'PhD or research'];
+  const levels: Kind[] = ['Master’s degree', 'Master’s degree', 'Master’s degree', 'Master’s degree', 'Master’s degree', 'Bachelor’s degree', 'Bachelor’s degree', 'Bachelor’s degree', 'Postgraduate diploma', 'Postgraduate diploma', 'Diploma', 'Foundation', 'PhD or research'];
   for (const u of UNIVERSITIES) {
     const count = u.college ? 24 : 72;
     let made = 0;
     let guard = 0;
     while (made < count && guard++ < 600) {
-      const area = AREAS[(made + guard) % AREAS.length];
+      const area = FIELDS[(made + guard) % FIELDS.length];
       let level = pick(levels);
       if (u.college && (level === 'PhD or research' || level === 'Foundation')) level = 'Postgraduate diploma';
       const subject = pick(SUBJECTS[area]);
@@ -354,8 +394,8 @@ function build(): Course[] {
         name,
         uni: u,
         campus,
-        level,
-        area,
+        level: LEVEL_OF[level],
+        area: AREA_OF[area],
         months: lengthOf(`${u.id}-${made}`, level, u.country, level === 'Foundation' || level === 'Diploma' || level === 'Postgraduate diploma' ? 12 : level === 'Bachelor’s degree' ? (u.country === 'UK' ? 36 : u.country === 'USA' || u.country === 'Canada' ? 48 : 36) : level === 'Master’s degree' ? (u.country === 'UK' || u.country === 'Ireland' ? 12 : u.country === 'USA' ? 24 : pick([18, 24])) : 36),
         tuition,
         currency: CURRENCY[u.country],
@@ -374,7 +414,7 @@ function build(): Course[] {
         rate: u.rate,
         checked: u.checked,
       };
-      out.push({ ...base, ...extrasFor(base) });
+      out.push({ ...base, ...extrasFor(base, level, area) });
     }
   }
   return out;
@@ -395,7 +435,7 @@ function modeOf(id: string): StudyMode {
  * 4 Nov: courses at one level differ in length, as they do (a master's with a placement year, an honours year, a
  * fast-track or extended foundation), so the Duration filter has a range. From the course's id, so no other data moves.
  */
-function lengthOf(id: string, level: Level, country: Destination, usual: number): number {
+function lengthOf(id: string, level: Kind, country: Destination, usual: number): number {
   let h = 0;
   for (const ch of `${id}:length`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const n = h % 100;
@@ -423,7 +463,7 @@ type Extras = Pick<Course, 'mode' | 'cricos' | 'placement' | 'pathway' | 'recogn
 /** How many backlogs universities in each destination usually accept from Indian students on postgraduate courses. */
 const BACKLOGS: Record<Destination, number[]> = { UK: [10, 12, 15], Australia: [5, 8, 10], Canada: [5, 6, 8], 'New Zealand': [5, 8], Ireland: [8, 10, 12], USA: [5, 8, 10] };
 
-const CAREERS: Record<Area, string[]> = {
+const CAREERS: Record<Field, string[]> = {
   'Business and management': ['Business analyst', 'Operations manager', 'Marketing manager', 'Management consultant', 'Product manager'],
   'Computing and IT': ['Software developer', 'Cyber security analyst', 'Cloud engineer', 'IT project manager', 'Systems analyst'],
   'Data and analytics': ['Data analyst', 'Data scientist', 'Business intelligence analyst', 'Machine learning engineer'],
@@ -435,7 +475,7 @@ const CAREERS: Record<Area, string[]> = {
 };
 
 /** Professional bodies that accredit courses, by area and country. */
-const BODIES: Partial<Record<Area, Partial<Record<Destination, string>>>> = {
+const BODIES: Partial<Record<Field, Partial<Record<Destination, string>>>> = {
   'Accounting and finance': { Australia: 'CPA Australia and CA ANZ', UK: 'ACCA and CIMA (exemptions)', Canada: 'CPA Canada', 'New Zealand': 'CA ANZ', Ireland: 'ACCA (exemptions)' },
   Engineering: { Australia: 'Engineers Australia', UK: 'Engineering Council (IET or IMechE)', Canada: 'Engineers Canada', 'New Zealand': 'Engineering New Zealand', Ireland: 'Engineers Ireland', USA: 'ABET' },
   'Computing and IT': { Australia: 'Australian Computer Society (ACS)', UK: 'BCS, The Chartered Institute for IT', 'New Zealand': 'IT Professionals NZ', Canada: 'CIPS', USA: 'ABET' },
@@ -454,7 +494,8 @@ const OTHER_FEES: Record<Destination, [string, number][]> = {
   USA: [['Health insurance, a year', 2500], ['SEVIS and visa fees, once', 535]],
 };
 
-function extrasFor(c: Omit<Course, keyof Extras>): Extras {
+/** `kind` and `field`: what the generator drew, so each course's detail stays as it was (R518). */
+function extrasFor(c: Omit<Course, keyof Extras>, kind: Kind, field: Field): Extras {
   let x = [...c.id].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261) >>> 0 || 1;
   const rnd = () => {
     x ^= x << 13;
@@ -463,12 +504,12 @@ function extrasFor(c: Omit<Course, keyof Extras>): Extras {
     x >>>= 0;
     return x / 4294967296;
   };
-  const pg = c.level === 'Master’s degree' || c.level === 'Postgraduate diploma' || c.level === 'PhD or research';
-  const degree = c.level === 'Bachelor’s degree' || c.level === 'Master’s degree';
+  const pg = kind === 'Master’s degree' || kind === 'Postgraduate diploma' || kind === 'PhD or research';
+  const degree = kind === 'Bachelor’s degree' || kind === 'Master’s degree';
   const dest = c.uni.country;
   const nursing = /Nursing/.test(c.name);
-  const body = nursing ? NURSING[dest] : BODIES[c.area]?.[dest];
-  const careers = [...CAREERS[c.area]].sort(() => rnd() - 0.5).slice(0, 3);
+  const body = nursing ? NURSING[dest] : BODIES[field]?.[dest];
+  const careers = [...CAREERS[field]].sort(() => rnd() - 0.5).slice(0, 3);
   const docs: Extras['docs'] = [
     ['Passport', 'Required', 'With the application'],
     [pg ? 'Bachelor’s transcripts and degree certificate' : c.level === 'Foundation' ? 'Class 10 and 11 mark sheets' : 'Class 10 and 12 mark sheets', 'Required', 'With the application'],
@@ -477,8 +518,8 @@ function extrasFor(c: Omit<Course, keyof Extras>): Extras {
     ['CV', pg ? 'Required' : 'Optional', 'With the application'],
   ];
   if (/MBA/.test(c.name)) docs.push(['Work experience letters, 2 years or more', 'Required', 'With the application']);
-  if (c.area === 'Arts and design') docs.push(['Portfolio', 'Required', 'With the application']);
-  if (c.level === 'PhD or research') docs.push(['Research proposal', 'Required', 'With the application']);
+  if (field === 'Arts and design') docs.push(['Portfolio', 'Required', 'With the application']);
+  if (kind === 'PhD or research') docs.push(['Research proposal', 'Required', 'With the application']);
   if (pg) docs.push(['Two references', 'Optional', 'GSP asks for them if the university wants them']);
   docs.push(['Gap explanation document', 'Optional', 'GSP asks for it if there’s a gap in study']);
   docs.push(['Financial documents', 'Required', dest === 'UK' ? 'GSP asks for them after the offer, before the CAS' : 'GSP asks for them after the offer, for the visa']);
@@ -494,7 +535,7 @@ function extrasFor(c: Omit<Course, keyof Extras>): Extras {
     docs,
     otherFees: OTHER_FEES[dest],
     // drawn last, so the values above stay as they were
-    backlogs: pg ? (c.level === 'PhD or research' ? 3 : BACKLOGS[dest][Math.floor(rnd() * BACKLOGS[dest].length)]) : undefined,
+    backlogs: pg ? (kind === 'PhD or research' ? 3 : BACKLOGS[dest][Math.floor(rnd() * BACKLOGS[dest].length)]) : undefined,
     url: pageFor(c.uni, c.name),
   };
 }
@@ -634,7 +675,7 @@ export function blockedFor(u: University, country: string, state: string, o: Blo
 }
 /**
  * Why a university won't take this student for this course (Jovial, 4 Dec, R462), in one sentence: the city block with
- * its levels, areas and dates when one applies ("Flinders University doesn’t take Bachelor’s degree students from
+ * its levels, areas and dates when one applies ("Flinders University doesn’t take Undergraduate students from
  * Ahmedabad, Gujarat, India through GSP."), else the state or country. Empty when nothing blocks it.
  */
 export function blockReason(c: Pick<Course, 'uni' | 'level' | 'area'>, country: string, state: string, city?: string): string {
@@ -650,7 +691,7 @@ export const courseBlockedFor = (c: Course, country: string, state: string, city
 const fmtBlockDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** "Amritsar, Punjab, India". */
 export const blockPlace = (b: Block) => [b.city, b.state, b.country].filter(Boolean).join(', ');
-/** "Master’s degree · Computing and IT · 1 Jan 2027 to 31 Mar 2027", or "" when it's every level and area, always. */
+/** "Postgraduate · Computer Science & IT · 1 Jan 2027 to 31 Mar 2027", or "" when it's every level and area, always. */
 export const blockWhen = (b: Block) =>
   [b.levels?.length ? b.levels.join(', ') : '', b.areas?.length ? b.areas.join(', ') : '', b.from && b.to ? `${fmtBlockDay(b.from)} to ${fmtBlockDay(b.to)}` : b.from ? `from ${fmtBlockDay(b.from)}` : b.to ? `until ${fmtBlockDay(b.to)}` : ''].filter(Boolean).join(' · ');
 export const blockText = (b: Block) => [blockPlace(b), blockWhen(b)].filter(Boolean).join(' · ');
@@ -712,9 +753,9 @@ export function scholarshipsOf(c: Course): Scholarship[] {
   const base = { currency: c.currency, from: [] as string[], levels: [] as Level[], areas: [] as Area[], expires: SAMPLE_EXPIRY };
   const awards: Scholarship[] = [
     { ...base, id: `${c.uni.id}:early`, name: 'Early acceptance bursary', amountType: 'Percentage', low: 5, high: 5, description: 'For students who pay the deposit within 30 days of the offer.' },
-    { ...base, id: `${c.uni.id}:achiever`, name: 'High achiever award', amountType: 'Percentage', low: 10, high: 25, levels: ['Bachelor’s degree', 'Master’s degree'], description: 'For students with 80% or more in their last qualification. The higher the mark, the larger the award.' },
-    { ...base, id: `${c.uni.id}:south-asia`, name: 'Postgraduate Merit Scholarship', amountType: 'Absolute amount', low: fixed(3000), high: fixed(6000), from: SOUTH_ASIA, levels: ['Postgraduate diploma', 'Master’s degree'], description: 'Students apply for it once they hold an offer.' },
-    { ...base, id: `${c.uni.id}:stem`, name: 'STEM Excellence Scholarship', amountType: 'Absolute amount', low: fixed(5000), high: fixed(10000), areas: ['Computing and IT', 'Data and analytics', 'Engineering'], description: 'For students starting in the first intake of the year.' },
+    { ...base, id: `${c.uni.id}:achiever`, name: 'High achiever award', amountType: 'Percentage', low: 10, high: 25, levels: ['Undergraduate', 'Postgraduate'], description: 'For students with 80% or more in their last qualification. The higher the mark, the larger the award.' },
+    { ...base, id: `${c.uni.id}:south-asia`, name: 'Postgraduate Merit Scholarship', amountType: 'Absolute amount', low: fixed(3000), high: fixed(6000), from: SOUTH_ASIA, levels: ['Postgraduate'], description: 'Students apply for it once they hold an offer.' },
+    { ...base, id: `${c.uni.id}:stem`, name: 'STEM Excellence Scholarship', amountType: 'Absolute amount', low: fixed(5000), high: fixed(10000), areas: ['Computer Science & IT', 'Engineering & Technology'], description: 'For students starting in the first intake of the year.' },
     { ...base, id: `${c.uni.id}:family`, name: 'Family discount', amountType: 'Percentage', low: 10, high: 10, description: 'For students whose brother, sister, parent or partner studied here, every year of the course.' },
   ];
   const n = 2 + (h % 2);

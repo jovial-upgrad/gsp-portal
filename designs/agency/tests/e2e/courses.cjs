@@ -16,7 +16,7 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   ok('landing: no popular searches (18 Nov)', (await p.$$('.fpop button')).length === 0);
   ok('country and state start as the agency’s', (await p.inputValue('#fc-country')) === 'India' && (await p.inputValue('#fc-state')) === 'Karnataka');
   await p.fill('#fc-q', 'mba uk under 22k jan'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(600);
-  ok('Enter searches; the box fills the fields', (await p.inputValue('#fc-dest')) === 'UK' && (await p.inputValue('#fc-level')) === 'Master’s degree' && (await p.inputValue('#fc-area')) === 'Business and management');
+  ok('Enter searches; the box fills the fields', (await p.inputValue('#fc-dest')) === 'UK' && (await p.inputValue('#fc-level')) === 'Postgraduate' && (await p.inputValue('#fc-area')) === 'Business & Management');
   ok('…and the intake, in the bar', (await p.inputValue('#fc-intake')).startsWith('Jan'), await p.inputValue('#fc-intake'));
   const chips = await p.$$eval('.fchip', (e) => e.map((x) => x.textContent));
   ok('what the box set shows as filter chips (the intake is in the bar, not a chip)', !chips.some((t) => t.includes('intake')) && chips.some((t) => t.startsWith('Tuition up to GBP 22,000')), JSON.stringify(chips));
@@ -164,7 +164,7 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   ok('no student: back to the agency’s own country', (await p.inputValue('#fc-student')) === '');
 
   // 3 Dec (Jovial, from Nesil's 20 Nov): course tags on the cards and as the filters, from Admin's Course tags
-  await p.fill('#fc-q', 'business'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Master’s degree'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(600);
+  await p.fill('#fc-q', 'business'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Postgraduate'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(600);
   ok('the count says how many universities: "N courses from M universities"', /^\d+ courses? from \d+ universit(y|ies)/.test(await txt('#fc-count')), await txt('#fc-count'));
   { const labels = await p.$$eval('.ffilters .fpanel__checks label', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
     const tagLabels = labels.filter((x) => /\(\d+\)$/.test(x) && !/^Shortlisted/.test(x));
