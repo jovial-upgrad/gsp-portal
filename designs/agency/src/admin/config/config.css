@@ -44,8 +44,7 @@
 .cfg__add .control { flex: 1 1 220px; max-width: 360px; }
 
 /* change history, under each page */
-.cfg__history { padding: 0 var(--sp-4); font-size: var(--t-label); color: var(--text-2); }
-.cfg__history summary { width: fit-content; color: var(--link); font-weight: var(--fw-medium); cursor: pointer; }
+.cfg__history { font-size: var(--t-label); color: var(--text-2); }
 .cfg__history ul { list-style: none; margin-top: var(--sp-8); display: grid; gap: var(--sp-6); }
 .cfg__history li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: var(--sp-12); }
 .cfg__history time { color: var(--text-3); }
@@ -629,3 +628,19 @@
 .dax__nodash { color: var(--text-3); }
 .dax__tabs tbody th { background: var(--surface); }
 .dax__tabs tbody tr.dax__fixed th, .dax__tabs tbody tr.dax__fixed td { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
+
+/* UI review S1 (8 Dec): a user's email on one line with a copy button */
+.cfg__mailline { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; }
+.cfg__mail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg__copy { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+.cfg__copy:hover { background: var(--surface-2); color: var(--text); }
+.cfg__copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* UI review S2 (8 Dec): the usual level reads as plain text; only the exceptions (No access, View) keep a colour */
+.cfg__perm .cfg__lv--E { background: none; color: var(--text-2); font-weight: var(--fw-medium); padding: 0; }
+.cfg__perm .cfg__grouprow th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.wk-tok { display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); font-size: 0.92em; line-height: 1.5; }
+.wk-people { display: inline; white-space: nowrap; }
+/* UI review S9 (8 Dec): a document rule's conditions as chips */
+.cfg__whenchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cfg__whenchip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: var(--t-caption); }

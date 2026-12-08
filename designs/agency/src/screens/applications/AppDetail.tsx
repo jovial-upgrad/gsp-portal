@@ -364,7 +364,7 @@ export function AppDetail({
           </div>
           <div className="ahead__side">
             <div className="ahead__status">
-              <span className="ahead__k">Status</span>
+              <span className="vh">Status: </span>
               <span className="ahead__st">{statusText(a)}</span>
               <span className={`who who--${o === 'done' ? 'ok' : o}`}>{HEAD_TAG[o]}</span>
             </div>
@@ -758,7 +758,7 @@ const DOC_TABS: [DocTab, string][] = [
   ['all', 'All'],
   ['pending', 'Pending'],
   ['review', 'In review'],
-  ['approved', 'Approved'],
+  ['approved', 'Verified'],
   ['conditions', 'Conditions'],
 ];
 const inTab = (t: DocTab, st: DocState) => t === 'all' || (t === 'pending' ? st === 'pending' || st === 'rejected' : st === t);
@@ -766,7 +766,7 @@ const DOC_PILL: Record<DocState, [string, string]> = {
   pending: ['Pending', 'dpill--missing'],
   rejected: ['Rejected', 'dpill--bad'],
   review: ['In review', 'dpill--checking'],
-  approved: ['Approved', 'dpill--verified'],
+  approved: ['Verified', 'dpill--verified'],
 };
 const fromStatus = (st?: AppFile['status']): DocState => (st === 'verified' ? 'approved' : 'review');
 
@@ -876,7 +876,7 @@ function DocsTab({
                 : tab === 'review'
                   ? 'Nothing with GSP right now.'
                   : tab === 'approved'
-                    ? 'Nothing approved yet.'
+                    ? 'Nothing verified yet.'
                     : tab === 'conditions'
                       ? 'No conditions. When an offer has conditions, GSP sends them here to answer.'
                       : 'No documents yet.'}

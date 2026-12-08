@@ -145,7 +145,8 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
               <Button variant="secondary" onClick={onCancel}>
                 Cancel
               </Button>
-              <Button onClick={go}>Change status</Button>
+              {/* UI review A12 (8 Dec): nothing to save until another status is picked */}
+              <Button onClick={go} disabled={!k || k === a.status}>Change status</Button>
             </div>
           </div>
         }

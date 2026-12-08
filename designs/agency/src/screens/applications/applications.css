@@ -377,7 +377,7 @@
 /* the corner: the status in words, and one tag for who has it (never two) */
 .ahead__side { display: flex; align-items: flex-start; gap: var(--sp-20); }
 /* a light upright line between the status and More */
-.ahead__status { display: grid; justify-items: end; gap: var(--sp-6); max-width: 320px; padding: 2px var(--sp-20) 2px 0; border-right: 1px solid color-mix(in srgb, var(--text-3) 24%, transparent); text-align: right; }
+.ahead__status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-8); max-width: 420px; padding: 2px var(--sp-20) 2px 0; border-right: 1px solid color-mix(in srgb, var(--text-3) 24%, transparent); text-align: right; } /* UI review A4 (8 Dec): one line, status, whose move, then Change as an icon */
 .ahead__k { font-size: var(--t-micro); line-height: var(--lh-micro); font-weight: var(--fw-semi); color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
 .ahead__st { font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-semi); color: var(--text); text-wrap: balance; }
 .ahead__status .who { height: 26px; padding: 0 var(--sp-10); font-size: var(--t-caption); font-weight: var(--fw-semi); }
@@ -509,30 +509,15 @@
 .adocs > * { min-width: 0; }
 /* the application's documents, in tabs by state: underlined, so they read apart from the page's own pill tabs */
 .adocs__card { gap: var(--sp-8); }
-.adtabs { display: flex; gap: var(--sp-20); margin-bottom: var(--sp-4); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+/* UI review A10/X4 (8 Dec): the documents' filters are the portal's light pill row, like every other section's tabs */
+.adtabs { display: flex; gap: 4px; padding: 4px; margin-bottom: var(--sp-8); border-radius: var(--r-pill); background: var(--surface-2); width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .adtabs::-webkit-scrollbar { display: none; }
-.adtab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-6);
-  height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--t-label);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
-}
-.adtab::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: transparent; transition: background-color var(--dur-2) var(--ease-out); }
+.adtab { display: inline-flex; align-items: center; gap: var(--sp-6); height: 34px; padding: 0 var(--sp-14, 14px); border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); white-space: nowrap; cursor: pointer; }
 .adtab:hover { color: var(--text); }
-.adtab.is-on { color: var(--text); font-weight: var(--fw-semi); }
-.adtab.is-on::after { background: var(--text); }
-.adtab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-.adtab__n { min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: var(--t-micro); font-weight: var(--fw-medium); line-height: 1; text-box: trim-both cap alphabetic; }
-.adtab.is-on .adtab__n { background: var(--text); color: var(--surface); }
+.adtab.is-on { color: var(--text); font-weight: var(--fw-semi); background: var(--surface); box-shadow: var(--shadow-xs); }
+.adtab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.adtab__n { min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-2); font-size: var(--t-micro); font-weight: var(--fw-medium); line-height: 1; }
+.adtab.is-on .adtab__n { background: var(--primary-soft); color: var(--primary); }
 /* what's to do, then what's with GSP or approved */
 .adocs__body { display: grid; gap: var(--sp-14, 14px); }
 .adocs__todo { display: grid; gap: var(--sp-12); padding-top: var(--sp-6); }
@@ -1104,13 +1089,13 @@ button.nachip:hover { border-color: var(--line-strong); }
 .akeys__tabs { display: flex; width: 100%; min-width: 0; padding: 3px; }
 /* Jovial, 4 Dec (broken in a narrow card): equal tabs that share the row, a label wrapping to two lines when the card is
    narrow, never running into the next tab or past the card */
-.akeys__tabs .sseg__btn { flex: 1 1 0; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: normal; text-align: center; overflow-wrap: break-word; }
+.akeys__tabs .sseg__btn { flex: 1 1 0; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: nowrap; text-align: center; }
 /* a person's name and its pencil stay on one line where they fit */
 .akeys__panel dd > span:has(> .icon-btn) { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: var(--sp-4); }
-.akeys__panel { max-height: 400px; overflow-y: auto; overscroll-behavior: contain; padding-right: var(--sp-4); }
+/* UI review A6 (8 Dec): the card grows with the page; no inner scroll cutting rows at its foot */
+.akeys__panel { padding-right: var(--sp-4); }
 .akeys__panel[hidden] { display: none; }
 .akeys__panel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
-@container app (max-width: 1180px) { .akeys__panel { max-height: none; overflow: visible; } }
 
 /* a request's template (Nesil, 23 Nov; R346): preview or download it, fill it in, upload it */
 .nrow__tpl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); margin-top: var(--sp-6); padding: var(--sp-6) var(--sp-6) var(--sp-6) var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); width: fit-content; max-width: 100%; box-sizing: border-box; }
@@ -1124,3 +1109,22 @@ button.nachip:hover { border-color: var(--line-strong); }
 .apps-only .chip__x:hover { background: color-mix(in srgb, var(--uni) 14%, transparent); }
 .apps-only .chip__x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 a.arow__open { text-decoration: none; }
+
+/* UI review A11 (8 Dec): an empty chat is a short hint above the composer, not 400 px of blank page */
+.apanel--chat:has(.achat__empty) { min-height: 0; }
+.achat__list:has(> .achat__empty:only-child) { min-height: 0; flex: 0 0 auto; }
+.achat__list > .achat__empty:only-child { margin: var(--sp-16) auto var(--sp-8); }
+
+/* UI review A1 (8 Dec): denser rows (about 56 px). The stage is a pill with its place ("Quality check 2/9") instead of the
+   tiny dots; the status sits on one line under whose move it is, cut with … (the whole on hover) */
+.atab td { padding-top: var(--sp-8); padding-bottom: var(--sp-8); }
+.arow__stage .smeter { display: none; }
+.arow__sname { display: inline-flex; align-items: center; gap: var(--sp-4); height: 24px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--surface-2); margin-top: 0; }
+.arow__status .astat__text { -webkit-line-clamp: 1; }
+.arow__rank { margin-top: 2px; }
+.amiles__k { align-self: center; margin-right: var(--sp-4); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+/* UI review A3 (8 Dec): the portal's plain stat tile (as Overview's): no coloured edge; the owner's colour is a small dot
+   beside the label, always with its words */
+.atile::before { display: none; }
+.atile__label { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.atile__label::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--line-strong)); flex: none; }

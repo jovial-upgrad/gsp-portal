@@ -25,7 +25,8 @@ export const HOME: NavItem = { key: 'home', label: 'Home', short: 'Home', icon: 
 /** GSP's shared inboxes (Nesil, 3 Nov): on its own under Home, as in every GSP role. */
 export const INBOX: NavItem = { key: 'inbox', label: 'Inbox', short: 'Inbox', icon: 'inbox' };
 /** The signed-in person's tasks (Nesil, 5 Nov): on its own under Inbox. */
-export const MY_WORK: NavItem = { key: 'mywork', label: 'My Work', short: 'My Work', icon: 'check' };
+// UI review X2 (8 Dec): one name per page, in sentence case, the same as every other role's menu
+export const MY_WORK: NavItem = { key: 'mywork', label: 'My work', short: 'My work', icon: 'check' };
 
 export const GROUPS: NavGroup[] = [
   {
@@ -33,7 +34,7 @@ export const GROUPS: NavGroup[] = [
     label: 'User Modules',
     icon: 'people',
     items: [
-      { key: 'courses', label: 'Course Search', short: 'Search', icon: 'search' },
+      { key: 'courses', label: 'Course search', short: 'Search', icon: 'search' },
       { key: 'students', label: 'Students', short: 'Students', icon: 'people' },
       { key: 'applications', label: 'Applications', short: 'Applications', icon: 'doc' },
     ],
@@ -73,7 +74,7 @@ export const GROUPS: NavGroup[] = [
     icon: 'wallet',
     // 18 Nov (Jovial): Commission lines and Setup, as in GSP · Finance
     items: [
-      { key: 'commlines', label: 'Commission Lines', short: 'Lines', icon: 'wallet' },
+      { key: 'commlines', label: 'Commission lines', short: 'Lines', icon: 'wallet' },
       { key: 'commsetup', label: 'Setup', short: 'Setup', icon: 'sliders' },
     ],
   },
@@ -82,7 +83,7 @@ export const GROUPS: NavGroup[] = [
     label: 'User Roles',
     icon: 'shield',
     items: [
-      { key: 'users', label: 'Create Roles', short: 'Users', icon: 'user' },
+      { key: 'users', label: 'Users', short: 'Users', icon: 'user' },
       { key: 'regions', label: 'Sales Regions', short: 'Regions', icon: 'globe' },
       { key: 'permissions', label: 'Permission Roles', short: 'Roles', icon: 'key' },
       { key: 'emails', label: 'Emails', short: 'Emails', icon: 'mail' },

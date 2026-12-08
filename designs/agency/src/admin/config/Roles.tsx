@@ -8,7 +8,7 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../institution/records/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { NoMatch, PageHead, RecordTabs, TabPanel } from '../../institution/records/parts';
-import { FIXED_REGIONS, LEVELS, OBJECTS, REGION_COUNTRIES, ROLES, workRegions, type Level, type Perms, type Queue, type QueueType, type Region, type User } from '../data/config';
+import { FIXED_REGIONS, LEVELS, OBJECTS, REGION_COUNTRIES, ROLES, workRegions, type Level, type Perms, type Queue, type QueueType, type Region, type User, LATER_OBJECTS } from '../data/config';
 import { REGIONAL, REGION_ADMISSIONS, REGION_RECRUITMENT } from '../data/work';
 import { nationalityOf, type NationalityRow } from '../data/nationalities';
 import { COUNTRIES } from '../../data/partners';
@@ -598,7 +598,7 @@ function RolePerms({ cfg, change, say }: ConfigProps) {
                     </button>
                   </th>
                 </tr>
-                {OBJECTS.slice(a, b).map((o, i) => (
+                {OBJECTS.slice(a, b).map((o, i) => LATER_OBJECTS.has(o) ? null : (
                   <tr key={o} id={`pr-row-${gi}-${i}`} hidden={!!shut[g]} className={draft && draft[o][role] !== cfg.perms[o][role] ? 'is-changed' : ''}>
                     <td>{o}</td>
                     <td className="cfg__levelcell">

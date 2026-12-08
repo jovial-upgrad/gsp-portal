@@ -547,7 +547,7 @@ export function Portal({
             <CommNavProvider nav={commNav}>
             <ViewOnlyProvider on={!EDIT.includes(section)}>
               {!EDIT.includes(section) && (
-                <ViewOnlyNote page>View only: Inbox, My work, Students, Course search, Commission lines and Setup are yours to use.</ViewOnlyNote>
+                <ViewOnlyNote page>You can view this page.</ViewOnlyNote> /* UI review A8 (8 Dec): one short line */
               )}
               {content}
               {lineHost}

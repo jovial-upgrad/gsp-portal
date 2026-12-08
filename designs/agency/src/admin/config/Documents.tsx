@@ -113,7 +113,7 @@ export function Documents({ cfg, change, say }: ConfigProps) {
                   </td>
                   <td className={draft ? 'cfg__when' : 'cfg__muted'}>
                     {/* 9 Nov (Jovial): in edit mode, Applies when changes with the same pickers as Add Document Rule */}
-                    {draft ? <WhenPicks id={`dr-wh-${r.id}`} doc={r.doc} v={r} levels={levels} areas={areas} onChange={(p) => set(r, p)} /> : whenText(r)}
+                    {draft ? <WhenPicks id={`dr-wh-${r.id}`} doc={r.doc} v={r} levels={levels} areas={areas} onChange={(p) => set(r, p)} /> : <WhenChips text={whenText(r)} />}
                   </td>
                   <td>
                     {draft ? (
@@ -145,7 +145,7 @@ export function Documents({ cfg, change, say }: ConfigProps) {
                         <DocButtons d={{ name: `${r.doc}: template`, file: r.template }} />
                       </span>
                     ) : (
-                      !draft && <span className="cfg__muted">Not available</span>
+                      null /* UI review S9 (8 Dec): blank unless there is one */
                     )}
                     {draft && (
                       <button type="button" className="btn btn--link cfg__tplbtn" onClick={() => setTplFor(r)}>
@@ -245,6 +245,20 @@ export function Documents({ cfg, change, say }: ConfigProps) {
  * A list of short texts, each changed in place while editing, taken out with × (asked first) or added at the foot:
  * the send-back reasons and the request categories. No icon before each one (Nesil, 4 Nov).
  */
+/** UI review S9 (8 Dec): a rule's conditions as chips, one each, instead of a sentence wrapping to four lines. */
+function WhenChips({ text }: { text: string }) {
+  if (text === 'Always') return <span className="cfg__muted">Always</span>;
+  return (
+    <span className="cfg__whenchips">
+      {text.split('; ').map((t) => (
+        <span key={t} className="cfg__whenchip">
+          {t}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function TextList({
   id,
   title,
@@ -256,10 +270,13 @@ export function TextList({
   what,
   placeholder,
   gone,
+  action,
 }: {
   id: string;
   title: string;
   note: ReactNode;
+  /** The card's own Edit, or Cancel and Save (UI review S11, 8 Dec: per-card edit). */
+  action?: ReactNode;
   items: string[];
   editing: boolean;
   ask: (a: Ask) => void;
@@ -276,7 +293,7 @@ export function TextList({
   }, [editing]);
   const t = v.trim();
   return (
-    <Panel title={title} note={note}>
+    <Panel title={title} note={note} action={action}>
       <ul className="cfg__reasons">
         {items.map((r, i) => (
           <li key={`${i}-${r}`}>

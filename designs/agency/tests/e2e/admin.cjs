@@ -65,8 +65,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await p.locator('.cfg__tab tbody').innerText()).includes('Goa') && (await p.locator('.cfg__tab tbody').innerText()).includes('Kerala'), 'the new row: India · Goa, Kerala');
 
   // Create Roles
-  await go('User Roles', 'Create Roles');
-  ok((await h1()) === 'Create Roles' && (await oneLine()), 'Create Roles title, one-line lead');
+  await go('User Roles', 'Users');
+  ok((await h1()) === 'Users' && (await oneLine()), 'Create Roles title, one-line lead');
   ok((await p.locator('.cfg__tab tbody tr').count()) === 20 && (await p.locator('.cfg__pager').count()) === 1, 'Create Roles: 20 a page, with pages');
   // 6 Nov (Nesil): the role filter lists every prototype role but RP Admin's backup; the sales region filter picks several
   const roleOpts = (await p.locator('#usf-role option').allInnerTexts()).map((x) => x.trim()).filter((x) => x && x !== 'All roles');
@@ -186,14 +186,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // Course Tags
   await go('Course Configuration', 'Course Tags');
   ok((await h1()) === 'Course Tags' && (await oneLine()), 'Course Tags title, one-line lead');
-  ok((await p.getByText('Retire').count()) === 0 && (await p.getByRole('button', { name: /^Deactivate / }).count()) > 0, 'Deactivate, not Retire');
+  ok((await p.getByText('Retire').count()) === 0 && (await p.getByRole('button', { name: /^More for / }).count()) > 0, 'Deactivate, not Retire (row menus, UI review S4)');
   await p.getByRole('button', { name: 'Add Tag', exact: true }).click(); await wait(400);
   ok(await ctaRight(), 'Add Tag: buttons on the right');
   await sheet().locator('#cn-name').fill('Spring intake');
   await sheet().getByRole('button', { name: 'Add Tag', exact: true }).click(); await wait(300);
   await p.locator('#tg-q').fill('spring'); await wait(300);
   ok((await p.locator('.cfg__tab tbody tr').count()) === 1 && (await p.locator('.cfg__tab tbody').innerText()).includes('In use'), 'added, and found by the search');
-  await p.getByRole('button', { name: 'Deactivate Spring intake' }).click(); await wait(300);
+  await p.getByRole('button', { name: 'More for Spring intake' }).click(); await wait(200); await p.getByRole('menuitem', { name: 'Deactivate' }).click(); await wait(300);
   await confirmBox().getByRole('button', { name: 'Deactivate Tag' }).click(); await wait(300);
   ok((await p.locator('.cfg__tab tbody').innerText()).includes('Deactivated'), 'deactivated after asking');
 
@@ -202,18 +202,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await p.locator('.cfg__panel .cfg__title').allInnerTexts()).join('|') === 'Program Levels|Study Areas', 'two sections');
   ok(!(await p.locator('.cfg__tab thead').first().innerText()).includes('Application form level') && !(await p.locator('main').innerText()).includes('application form'), '6 Nov: no application form level');
   const mastersBefore = (await p.locator('.cfg__tab').first().locator('tr', { hasText: 'Postgraduate' }).locator('td.num').innerText()).trim();
-  await p.getByRole('button', { name: 'Edit Postgraduate' }).click(); await wait(400);
+  await p.getByRole('button', { name: 'More for Postgraduate' }).click(); await wait(200); await p.getByRole('menuitem', { name: 'Edit' }).click(); await wait(400);
   ok((await sheet().locator('#cn-name').inputValue()) === 'Postgraduate' && (await sheet().getByRole('button', { name: 'Save Changes' }).count()) === 1, 'Edit: the name filled in, Save Changes');
   await sheet().locator('#cn-name').fill('Master’s');
   await sheet().getByRole('button', { name: 'Save Changes' }).click(); await wait(300);
   const renamed = p.locator('.cfg__tab').first().locator('tr', { hasText: 'Master’s' });
   ok((await renamed.locator('td.cfg__strong').innerText()).trim() === 'Master’s' && (await renamed.locator('td.num').innerText()).trim() === mastersBefore, 'renamed, its courses kept: ' + mastersBefore);
-  ok((await p.getByRole('button', { name: 'Edit Law' }).count()) === 1, 'study areas have Edit too');
+  ok((await p.getByRole('button', { name: 'More for Law' }).count()) === 1, 'study areas have the row menu too');
   await p.getByRole('button', { name: 'Add Study Area' }).click(); await wait(400);
   await sheet().locator('#cn-name').fill('Hospitality and tourism');
   await sheet().getByRole('button', { name: 'Add Study Area', exact: true }).click(); await wait(300);
   ok((await p.locator('.cfg__tab').nth(1).innerText()).includes('Hospitality and tourism'), 'study area added');
-  await p.getByRole('button', { name: 'Deactivate Law' }).click(); await wait(300);
+  await p.getByRole('button', { name: 'More for Law' }).click(); await wait(200); await p.getByRole('menuitem', { name: 'Deactivate' }).click(); await wait(300);
   await confirmBox().getByRole('button', { name: 'Deactivate Study Area' }).click(); await wait(300);
   ok((await p.locator('.cfg__tab').nth(1).locator('tr', { hasText: 'Law' }).innerText()).includes('Deactivated'), 'study area deactivated');
 

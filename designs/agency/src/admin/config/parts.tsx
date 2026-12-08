@@ -58,8 +58,16 @@ export const when = (at: number) => {
 export function History({ log, area }: { log: LogEntry[]; area: string }) {
   const mine = log.filter((l) => l.kind === 'change' && l.area === area).slice(0, 10);
   return (
-    <details className="cfg__history">
-      <summary>Logs ({log.filter((l) => l.kind === 'change' && l.area === area).length})</summary>
+    // UI review S10 (8 Dec): the same Logs card as Commissions Setup (title, count pill, chevron), on every admin page
+    <details className="card ifold cfg__history">
+      <summary className="ifold__head">
+        <span className="ifold__title">
+          Logs
+          <span className="ifold__n num">{log.filter((l) => l.kind === 'change' && l.area === area).length}</span>
+        </span>
+        <Icon name="chevronDown" size={18} />
+      </summary>
+      <div className="ifold__body">
       {mine.length ? (
         <ol className="aact ilogs cfg__timeline">
           {mine.map((l) => (
@@ -79,6 +87,7 @@ export function History({ log, area }: { log: LogEntry[]; area: string }) {
       ) : (
         <p className="cfg__note">No changes yet.</p>
       )}
+      </div>
     </details>
   );
 }

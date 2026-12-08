@@ -92,7 +92,7 @@ const wait = (p, ms = 450) => p.waitForTimeout(ms);
     await p.getByRole('menuitem', { name: 'Delete Sales Region' }).click(); await wait(p, 400); await audit(p, 'Admin · Delete Sales Region (confirmation)');
     await p.locator('.confirm__close').click(); await wait(p, 300);
     ok('…its close icon cancels', (await p.locator('.confirm').count()) === 0 && (await p.locator('tr', { hasText: 'Pakistan' }).count()) > 0);
-    await fly(p, 'User Roles', 'Create Roles'); await page(p, 'Admin Create Roles');
+    await fly(p, 'User Roles', 'Users'); await page(p, 'Admin Users');
     const au = p.getByRole('button', { name: /^Add User$|^Create Role$|^Add Role$/ }).first();
     if (await au.count()) { await au.click(); await wait(p, 600); await audit(p, 'Admin · Create Roles pop-up'); await close(p); }
     await fly(p, 'Recruitment', 'BDM Assignment'); await page(p, 'Admin BDM Assignment');

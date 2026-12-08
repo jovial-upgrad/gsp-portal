@@ -15,94 +15,80 @@ import { EditActions, History, Panel, useAsk } from "./parts";
  * destination (Jovial, 3 Dec), so there is no per-destination refund setting here.
  */
 export function Closing({ cfg, change, say }: ConfigProps) {
-  const [draft, setDraft] = useState<CloseReasons[] | null>(null);
+  // UI review S8/S11 (8 Dec): each way of closing is its own card with its own Edit, not one edit for the whole page
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<CloseReasons | null>(null);
   const [ask, asking] = useAsk();
-  const d = draft ?? cfg.closeReasons;
-  const dirty =
-    !!draft && JSON.stringify(draft) !== JSON.stringify(cfg.closeReasons);
-  const set = (kind: string, fn: (x: CloseReasons) => CloseReasons) =>
-    setDraft((l) =>
-      (l ?? cfg.closeReasons).map((x) => (x.kind === kind ? fn(x) : x)),
-    );
+  const was = (kind: string) => cfg.closeReasons.find((y) => y.kind === kind)!;
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(was(draft.kind));
+  const set = (fn: (x: CloseReasons) => CloseReasons) => setDraft((x) => (x ? fn(x) : x));
   const save = () => {
+    const x = draft!;
+    const before = was(x.kind);
     const what: string[] = [];
-    draft!.forEach((x) => {
-      const was = cfg.closeReasons.find((y) => y.kind === x.kind);
-      if (!was) return;
-      x.reasons
-        .filter((r) => !was.reasons.includes(r))
-        .forEach((r) => what.push(`${x.kind}: added “${r}”`));
-      was.reasons
-        .filter((r) => !x.reasons.includes(r))
-        .forEach((r) => what.push(`${x.kind}: removed “${r}”`));
-      if (was.rejection !== x.rejection)
-        what.push(
-          `${x.kind}: ${x.rejection ? "counts" : "no longer counts"} as a rejection`,
-        );
-    });
-    change("Closing reasons", what.join("; "), (c) => ({
-      ...c,
-      closeReasons: draft!,
-    }));
-    say("Saved. Applies to applications closed from now on.");
+    x.reasons.filter((r) => !before.reasons.includes(r)).forEach((r) => what.push(`${x.kind}: added “${r}”`));
+    before.reasons.filter((r) => !x.reasons.includes(r)).forEach((r) => what.push(`${x.kind}: removed “${r}”`));
+    if (before.rejection !== x.rejection) what.push(`${x.kind}: ${x.rejection ? 'counts' : 'no longer counts'} as a rejection`);
+    change('Closing reasons', what.join('; '), (c) => ({ ...c, closeReasons: c.closeReasons.map((y) => (y.kind === x.kind ? x : y)) }));
+    say('Saved. Applies to applications closed from now on.');
+    setEditing(null);
     setDraft(null);
   };
   return (
     <>
-      <PageHead
-        title="Closing Reasons"
-        lead={`Why an application closed: GSP picks one when it closes an application, or ${OTHER_REASON} with a few words.`}
-      >
-        <EditActions
-          editing={!!draft}
-          dirty={dirty}
-          onEdit={() => setDraft(cfg.closeReasons)}
-          onCancel={() => setDraft(null)}
-          onSave={save}
-        />
-      </PageHead>
-      {d.map((x) => (
-        <div key={x.kind}>
-          <TextList
-            id={`cr-${x.kind.replace(/\W+/g, "-").toLowerCase()}`}
-            title={x.kind}
-            note={
-              <>
-                {END_HINT[x.kind] && (
-                  <span className="cfg__khint">{END_HINT[x.kind]}.</span>
-                )}
-                {draft ? (
-                  <Checkbox
-                    id={`cr-rej-${x.kind.replace(/\W+/g, "-").toLowerCase()}`}
-                    checked={x.rejection}
-                    onChange={(on) =>
-                      set(x.kind, (y) => ({ ...y, rejection: on }))
-                    }
-                    hint="Counts in the Admissions dashboard's Rejections report."
-                  >
-                    A rejection
-                  </Checkbox>
-                ) : x.rejection ? (
-                  "A rejection: counts in the Admissions dashboard’s Rejections report."
-                ) : (
-                  "Not a rejection."
-                )}
-              </>
-            }
-            items={x.reasons}
-            editing={!!draft}
-            ask={ask}
-            set={(fn) => set(x.kind, (y) => ({ ...y, reasons: fn(y.reasons) }))}
-            what="Reason"
-            placeholder="Add a reason, like: Course full"
-            gone={`GSP can’t pick it when an application closes as ${x.kind.toLowerCase()}.`}
-          />
-        </div>
-      ))}
+      <PageHead title="Closing Reasons" lead={`Why an application closed: GSP picks one when it closes an application, or ${OTHER_REASON} with a few words.`} />
+      {cfg.closeReasons.map((saved) => {
+        const on = editing === saved.kind;
+        const x = on && draft ? draft : saved;
+        const slug = x.kind.replace(/\W+/g, '-').toLowerCase();
+        return (
+          <div key={x.kind}>
+            <TextList
+              id={`cr-${slug}`}
+              title={x.kind}
+              action={
+                <EditActions
+                  editing={on}
+                  dirty={on && dirty}
+                  disabled={!!editing && !on}
+                  onEdit={() => {
+                    setEditing(saved.kind);
+                    setDraft(saved);
+                  }}
+                  onCancel={() => {
+                    setEditing(null);
+                    setDraft(null);
+                  }}
+                  onSave={save}
+                />
+              }
+              note={
+                <>
+                  {END_HINT[x.kind] && <span className="cfg__khint">{END_HINT[x.kind]}.</span>}
+                  {on ? (
+                    <Checkbox id={`cr-rej-${slug}`} checked={x.rejection} onChange={(v) => set((y) => ({ ...y, rejection: v }))} hint="Counts in the Admissions dashboard's Rejections report.">
+                      A rejection
+                    </Checkbox>
+                  ) : x.rejection ? (
+                    'A rejection: counts in the Admissions dashboard’s Rejections report.'
+                  ) : (
+                    'Not a rejection.'
+                  )}
+                </>
+              }
+              items={x.reasons}
+              editing={on}
+              ask={ask}
+              set={(fn) => set((y) => ({ ...y, reasons: fn(y.reasons) }))}
+              what="Reason"
+              placeholder="Add a reason, like: Course full"
+              gone={`GSP can’t pick it when an application closes as ${x.kind.toLowerCase()}.`}
+            />
+          </div>
+        );
+      })}
       <Panel title="Other">
-        <p className="cfg__note">
-          {OTHER_REASON} is always offered last, and asks for a few words.
-        </p>
+        <p className="cfg__note">{OTHER_REASON} is always offered last, and asks for a few words.</p>
       </Panel>
       <History log={cfg.log} area="Closing reasons" />
       {asking}

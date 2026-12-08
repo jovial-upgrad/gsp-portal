@@ -197,7 +197,7 @@ function QueuesTab({ cfg, change, say, onEdit }: ConfigProps & { onEdit: (q: Que
                   <th scope="col">Type</th>
                   <th scope="col">Leader</th>
                   <th scope="col">Members</th>
-                  <th scope="col">Shared by</th>
+                  <th scope="col">New work goes to</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
                   </th>
@@ -219,12 +219,9 @@ function QueuesTab({ cfg, change, say, onEdit }: ConfigProps & { onEdit: (q: Que
                       <td>
                         {members.length ? (
                           <span className="wk-people" title={members.map((m) => m.name).join(', ')}>
-                            {members.slice(0, 3).map((m) => (
-                              <span key={m.id} className="cfg__chip cfg__chip--plain">
-                                {m.name}
-                              </span>
-                            ))}
-                            {members.length > 3 && <span className="wk-more">+{members.length - 3}</span>}
+                            {/* UI review S7 (8 Dec): names on one line ("Ramish, Affiya Khan +6"), not a stack of chips */}
+                            {members.slice(0, 2).map((m) => m.name).join(', ')}
+                            {members.length > 2 && <span className="wk-more"> +{members.length - 2}</span>}
                           </span>
                         ) : (
                           <span className="cfg__muted">Just the leader</span>
@@ -745,6 +742,8 @@ const sharedText = (r: Pick<TaskRule, 'sharing' | 'to'>, queues: Queue[]) => {
   return q ? `${SHARING[q.sharing].label}, the queue’s way` : RULE_SHARING.queue;
 };
 /** When a rule's task starts: after a time, at an event, or at once. */
+/** UI review S6/X11 (8 Dec): a task's {placeholders} read as grey chips ("university"), never raw braces. */
+const tokens = (text: string) => text.split(/(\{[a-zA-Z]+\})/).map((part, i) => (/^\{[a-zA-Z]+\}$/.test(part) ? <span key={i} className="wk-tok">{part.slice(1, -1)}</span> : part));
 const afterShort = (r: TaskRule) => (r.afterEvent ? r.afterEvent.replace(/^the /, '') : spanShort(r.after));
 const afterText = (r: TaskRule) => (r.afterEvent ? `at ${r.afterEvent}` : r.after ? `after ${spanText(r.after)}` : 'at once');
 /** The regional destination a rule group can also pick. */
@@ -809,7 +808,7 @@ export function TaskRules({ cfg, change, say }: ConfigProps) {
                         <td className="num cfg__strong">{r.code}</td>
                         <td>
                           <span className="cfg__strong">{whenText(r)}</span>
-                          <span className="cfg__sub">{r.task}</span>
+                          <span className="cfg__sub">{tokens(r.task)}</span>
                         </td>
                         <td>
                           {destName(r.to, cfg.queues)}
@@ -834,9 +833,8 @@ export function TaskRules({ cfg, change, say }: ConfigProps) {
                           </Switch>
                         </td>
                         <td className="cfg__acts">
-                          <button type="button" className="btn btn--link wk-tr-edit" onClick={() => setEditing(r)}>
-                            Edit<span className="vh"> {r.code}</span>
-                          </button>
+                          {/* UI review S6/X9 (8 Dec): the three-dots menu, as every admin table */}
+                          <MoreMenu id={`wt-${r.id}`} label={`More for ${r.code}`} items={[{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setEditing(r) }]} />
                         </td>
                       </tr>
                     ))}

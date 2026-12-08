@@ -11,6 +11,7 @@ import { NoMatch, PageHead, downloadCsv } from '../../institution/records/parts'
 import { GSP_ROLES, regionsText, type GspRole, type User, type UserStatus } from '../data/config';
 import type { Cfg, ConfigProps } from './ConfigPage';
 import { History, Pager, usePaged } from './parts';
+import { copyText } from '../../institution/students/parts';
 
 const STATUSES: UserStatus[] = ['Not sent', 'Link sent', 'Active', 'Deactivated'];
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
@@ -74,7 +75,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
   };
   return (
     <>
-      <PageHead title="Create Roles" lead="GSP’s people and their roles. Create a role, then send a login mail so they can sign in.">
+      <PageHead title="Users" lead="GSP’s people and their roles. Create a role, then send a login mail so they can sign in.">
         <Button
           variant="secondary"
           iconLeft={<Icon name="download" size={18} />}
@@ -145,7 +146,13 @@ export function Users({ cfg, change, say }: ConfigProps) {
                   <tr key={u.id} className={u.status === 'Deactivated' ? 'is-off' : ''}>
                     <td>
                       <span className="cfg__strong">{u.name}</span>
-                      <span className="cfg__sub">{u.email}</span>
+                      {/* UI review S1 (8 Dec): the email on one line, cut with … (whole on hover), and a copy button */}
+                      <span className="cfg__sub cfg__mailline">
+                        <span className="cfg__mail" title={u.email}>{u.email}</span>
+                        <button type="button" className="cfg__copy" aria-label={`Copy ${u.email}`} title="Copy email" onClick={() => void copyText(u.email).then((ok) => ok && say(`${u.email} copied.`))}>
+                          <Icon name="copy" size={14} />
+                        </button>
+                      </span>
                     </td>
                     <td className="cfg__muted num cfg__nowrap">
                       {u.dial} {u.phone}

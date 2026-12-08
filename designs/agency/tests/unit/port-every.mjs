@@ -45,8 +45,8 @@ try {
   // R346: templates
   ok('R346: a rule can carry a template; a request for that document picks it up', Cfg.docTemplateFor('Consent form') === 'Consent_form_template.pdf' && Cfg.docTemplateFor('consent form ') === 'Consent_form_template.pdf' && Cfg.docTemplateFor('Passport') === undefined);
   ok('R346: the template rule isn’t at Application initiated, so new applications don’t ask for it', Cfg.currentDocRules().find((r) => r.doc === 'Consent form')?.stage !== Cfg.STAGES[0]);
-  Cfg.publishDocRules(Cfg.currentDocRules().map((r) => (r.doc === 'SOP' ? { ...r, template: 'SOP_guide.docx' } : r)));
-  ok('R346: a template Admin adds reaches the request', Cfg.docTemplateFor('SOP') === 'SOP_guide.docx');
+  Cfg.publishDocRules(Cfg.currentDocRules().map((r) => (r.doc === 'Statement of purpose (SOP)' ? { ...r, template: 'SOP_guide.docx' } : r)));
+  ok('R346: a template Admin adds reaches the request', Cfg.docTemplateFor('Statement of purpose (SOP)') === 'SOP_guide.docx');
   Cfg.publishDocRules(Cfg.currentDocRules().map((r) => (r.doc === 'Consent form' ? { ...r, on: false } : r)));
   ok('R346: a switched-off rule gives no template', Cfg.docTemplateFor('Consent form') === undefined);
   const sneha = A.sampleApplications().flatMap((a) => a.needs).find((n) => n.id === 'req-consent');
