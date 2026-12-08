@@ -413,3 +413,16 @@
   gap: 8px 12px;
   padding: 0 24px 12px;
 }
+/* Jovial, 8 Dec: Targets by level by quarter or month: each cell stacks (actual, target, share, expected), never runs into the next */
+.ins-bylevel--periods { overflow-x: auto; }
+.ins-bylevel--periods .ins-tab th,
+.ins-bylevel--periods .ins-tab td { min-width: 136px; white-space: normal; }
+.ins-bylevel--periods .ins-tab th:first-child,
+.ins-bylevel--periods .ins-tab td:first-child { min-width: 160px; }
+.ins-bylevel--periods .tgm--compact .tgm__v { white-space: normal; }
+.ins-bylevel--periods .tgm__v > span { white-space: nowrap; }
+.ins-bylevel--periods .tgm__none,
+.ins-bylevel--periods .tgm__t,
+.ins-bylevel--periods .tgm__p { display: block; }
+.ins-bylevel--periods .tgm__none::first-letter { visibility: visible; }
+.ins-bylevel--periods .tgm__sub { white-space: nowrap; }

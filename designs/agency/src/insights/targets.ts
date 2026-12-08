@@ -170,6 +170,8 @@ const split = (l: string) => l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c
 
 /** An RP as targets name it: its name and ID (RP names repeat). */
 export const rpLabel = (rp: { id: string; name: string }) => `${rp.name} (${rp.id})`;
+/** Jovial, 8 Dec: what a target's name shows as: an RP by its name only (the ID stays in files, to tell RPs apart). */
+export const nameText = (level: string, name: string) => (level === 'RP' ? name.replace(/ \(rp-[^)]+\)$/, '') : name);
 
 /** The names each level accepts, from the records: the reporting set, Admin's regions and queues, and the IPs. */
 export function namesFor(d: Reporting, company: string, ips: string[] = []): Record<TargetLevel, string[]> {

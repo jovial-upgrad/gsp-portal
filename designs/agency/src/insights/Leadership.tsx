@@ -12,7 +12,7 @@ import { ctxUnis, ipName } from '../finance/commission/store';
 import { STATUS } from '../data/applications';
 import type { Reporting, RepApp } from './data';
 import { applyFilters, expected, fyMonths, fyOf, groupBy, isLive, milestoneOf, monthText, msOf, pct, rate, reachedAt, series, stageRates, type Filters, type InsightSettings } from './metrics';
-import { COUNT_METRICS, TARGET_METRICS, entityOf, figure, inScope, metricName, revenueFigure, QUARTERS, REVENUE, REVENUE_LEVELS, TARGET_LEVELS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
+import { COUNT_METRICS, TARGET_METRICS, nameText, entityOf, figure, inScope, metricName, revenueFigure, QUARTERS, REVENUE, REVENUE_LEVELS, TARGET_LEVELS, targetFor, type Figure, type TargetCtx, type TargetLevel, type TargetVersion } from './targets';
 import { TargetMeter, TargetMoney } from './TargetMeter';
 import { Card, CsvButton, Drill, FilterBar, Num, Seg, Split, Table, Tabs, useDrill, type Col } from './parts';
 
@@ -324,7 +324,7 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
   type R = { k: string };
   const money = REVENUE_LEVELS.includes(level);
   const yearCols: Col<R>[] = [
-    { h: level, v: (r) => r.k },
+    { h: level, v: (r) => nameText(level, r.k), csv: (r) => r.k },
     ...COUNT_METRICS.map((m): Col<R> => ({
       h: m.col,
       n: true,
@@ -374,7 +374,7 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
     grain === 'year'
       ? yearCols
       : [
-          { h: level, v: (r) => r.k },
+          { h: level, v: (r) => nameText(level, r.k), csv: (r) => r.k },
           ...spans.map((sp): Col<R> => ({ h: sp.label, n: true, v: (r) => cellFor(r, sp.months, sp.label), csv: (r) => csvFor(r, sp.months) })),
           { h: tg.period, n: true, v: (r) => cellFor(r, tg.months, tg.period), csv: (r) => csvFor(r, tg.months) },
         ];
@@ -389,7 +389,9 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
         <Seg label="Periods" value={grain} items={[['year', 'Year'], ['quarter', 'Quarterly'], ['month', 'Monthly']]} onPick={setGrain} />
         {grain !== 'year' && <Seg label="Measure" value={mk} items={metrics.map((m) => [m.key, m.col] as [string, string])} onPick={setMetric} />}
       </div>
-      <Table rows={rows} cols={cols} rowKey={(r) => r.k} empty="No targets or students at this level in the period." />
+      <div className={grain !== 'year' ? 'ins-bylevel--periods' : undefined}>
+        <Table rows={rows} cols={cols} rowKey={(r) => r.k} empty="No targets or students at this level in the period." />
+      </div>
     </Card>
   );
 }

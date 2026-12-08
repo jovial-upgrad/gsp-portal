@@ -47,6 +47,7 @@ import {
   type TargetRow,
   type TargetVersion,
   type VersionKind,
+  nameText,
 } from './targets';
 
 type Store = { versions: TargetVersion[]; log: TargetLog[] };
@@ -369,7 +370,7 @@ export function Targets({
                     const on = editKey === k;
                     return (
                       <tr key={k} className={on ? 'tg-row--edit' : undefined}>
-                        <td>{r.name}</td>
+                        <td>{nameText(r.level, r.name)}</td>
                         <td>{r.level}</td>
                         <td>{r.period}</td>
                         {TARGET_METRICS.map((c) => (
