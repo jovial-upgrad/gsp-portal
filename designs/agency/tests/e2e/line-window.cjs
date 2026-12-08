@@ -108,12 +108,14 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       const rid = (await p.locator('main tbody tr').first().locator('td').nth(1).locator('.iw-strong').innerText()).trim();
       await p.locator('main tbody tr').first().getByRole('button', { name: `Open ${rid}` }).click(); await wait(700);
       // a footer button, or an item under More (Jovial, 8 Dec)
-      const act = async (item) => { const bt = p.locator('.lw-foot__acts > button', { hasText: new RegExp(`^${item.replace(/[()]/g, '\\$&')}$`) }); if (await bt.count()) await bt.first().click(); else { await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300); await p.getByRole('menuitem', { name: item, exact: true }).first().click(); } await wait(700); };
-      await act('Change status');
-      const stOpts = await p.locator('#cst-status option').allInnerTexts();
-      ok(!stOpts.some((x) => /^(Invoiced|Overdue|Part paid|Paid|Credited)$/.test(x.trim())), `S19: Change status offers no status a record must stand behind (${stOpts.join(', ')})`);
-      await p.getByRole('dialog').last().getByRole('button', { name: 'Cancel' }).click(); await wait(600);
-      ok((await p.locator('.lw').count()) === 1 && (await p.locator('.lw .sheet__title').innerText()).startsWith(rid), `S1: Cancel on Change status goes back to ${rid}’s window`);
+      // Jovial, 8 Dec: the record's top (Mark verified, its invoice, Add lines), its foot (Edit, Mark paid, Credit note), or More
+      const act = async (item) => { const re = new RegExp(`^${item.replace(/[()]/g, '\\$&')}$`); const bt = p.locator('.lw-foot__acts > button, .lw-top > button', { hasText: re }); if (await bt.count()) await bt.first().click(); else { await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await wait(300); await p.getByRole('menuitem', { name: item, exact: true }).first().click(); } await wait(700); };
+      // Change status is part of Edit, inside the record (Jovial, 8 Dec)
+      await act('Edit');
+      const stOpts = await p.locator('.lw-pane #cov-status option').allInnerTexts();
+      ok(!stOpts.some((x) => /^(Invoiced|Overdue|Part paid|Paid|Credited)$/.test(x.trim())), `S19: Edit's status offers no status a record must stand behind (${stOpts.join(', ')})`);
+      await p.locator('.lw-pane').getByRole('button', { name: 'Cancel' }).click(); await wait(600);
+      ok((await p.locator('.lw').count()) === 1 && !(await p.locator('.lw-pane').count()) && (await p.locator('.lw .sheet__title').innerText()).startsWith(rid), `S1: Cancel on Edit closes the form; ${rid}’s record stays`);
       await act('Raise invoice');
       await p.locator('[role=dialog] input').last().fill('S1-0001');
       await p.getByRole('dialog').last().getByRole('button', { name: /Raise invoice|Record|Raise/ }).last().click(); await wait(600);
@@ -124,8 +126,8 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       // R493 (Jovial, 8 Dec): invoiced this month, Edit (this month) changes it in place; the reason is optional, no confirm window
       await act('Edit (this month)');
       await p.fill('#cov-amount', '1234');
-      await p.getByRole('dialog').last().getByRole('button', { name: 'Save' }).click(); await wait(1200);
-      ok((await p.locator('.lw').count()) === 1 && /1,234/.test(await p.locator('.lw-hero__money').innerText()), 'S1: after Edit (this month) the record is back with the new amount');
+      await p.locator('.lw-pane').getByRole('button', { name: 'Save' }).click(); await wait(1200);
+      ok((await p.locator('.lw').count()) === 1 && !(await p.locator('.lw-pane').count()) && /1,234/.test(await p.locator('.lw-hero__money').innerText()), 'S1: after Edit (this month) the record shows the new amount');
       if (SHOT) await p.screenshot({ path: `${SHOT}-after-edit-${width}.png` });
       await p.keyboard.press('Escape'); await wait(500);
       // opening a line from its ID puts it in the address

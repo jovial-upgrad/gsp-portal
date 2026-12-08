@@ -14,11 +14,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const allTab = p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }); if (await allTab.count()) { await allTab.first().click(); await w(p, 800); }
   await p.locator('main button', { hasText: /^\s*RPs\s*\d/ }).first().click(); await w(p, 800);
   const search = p.locator('main input[type=search]').first(); await search.fill('GSP-23305'); await w(p, 800);
-  // Jovial, 8 Dec: Add lines is in the line's record, under More
+  // Jovial, 8 Dec: Add lines is at the top of the line's record (its own window)
   await p.locator('main table tbody tr').first().locator('button[aria-label^="More"]').first().click(); await w(p, 400);
   await p.getByRole('menuitem', { name: 'Open', exact: true }).click(); await w(p, 700);
-  await p.locator('.lw-foot').getByRole('button', { name: /^More/ }).click(); await w(p, 300);
-  await p.getByRole('menuitem', { name: /Add lines/ }).click(); await w(p, 700);
+  await p.locator('.lw-top').getByRole('button', { name: /Add lines/ }).click(); await w(p, 700);
   ok((await p.locator('#cadd-side-0').inputValue()) === 'rp', 'Add lines from an RP line starts on GSP → RP');
   await p.selectOption('#cadd-type-0', 'Clawback'); await p.fill('#cadd-amt-0', '500'); await p.fill('#cadd-why', 'Overpaid on the first payment');
   await p.getByRole('dialog').getByRole('button', { name: /^Add$/ }).click(); await w(p, 500);
