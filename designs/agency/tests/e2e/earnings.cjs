@@ -70,7 +70,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!lyingCards.length && cardTexts.some((c) => /send your invoice now/.test(c)), `${width}px N1: a student with a line to invoice is told to send the invoice, not to wait for the university (${lyingCards.length})`);
     ok(!cardTexts.some((c) => /— of/.test(c)), `${width}px P3: a student with nothing paid yet says so, not "— of"`);
     ok(!(await p.locator('main').innerText()).includes('Horizon-Overseas'), `${width}px N1: no file named after another agency`);
-    ok(/first year’s course commission as estimates/.test(await p.locator('main').innerText()), `${width}px S15: the page says the RP sees its first year before GSP asks for an invoice`);
+    ok(/only your first year’s course commission, as estimates/.test(await p.locator('main').innerText()), `${width}px S15, R514: the page says the RP sees only its first year’s course commission before GSP asks for an invoice`);
     const years = all.filter((r) => /Year \d+ of the course/.test(r) && /\bEstimate\b/.test(r));
     ok(years.length > 0 && years.every((r) => /Year 1 of the course/.test(r)), `${width}px S15: each estimate's study period says its year: all year 1 (${years.length})`);
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}-earn-lines-${width}.png`, fullPage: width < 900 });
