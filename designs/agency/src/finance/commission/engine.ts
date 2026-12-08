@@ -438,6 +438,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   // lines Finance marked Not payable by hand, with why (17 Nov); a lifted one is payable again
   const markedNP = new Map<string, { reason: string; by: string; at: number }>();
   [...(state.notPayable ?? [])].sort((a, b) => a.at - b.at).forEach((n) => (n.lifted ? markedNP.delete(n.tx) : markedNP.set(n.tx, { reason: n.reason, by: n.by, at: n.at })));
+  const noticePick = new Map((state.noticePicks ?? []).map((x) => [x.app, x] as const));
   // Finance, 1 Dec (Change status): a status set by hand, the latest one, over the worked-out one
   const statusSet = new Map<string, Override>();
   [...state.overrides].sort((a, b) => a.at - b.at).forEach((o) => (o.status ? statusSet.set(o.tx, o) : o.status === null && statusSet.delete(o.tx)));
@@ -446,6 +447,13 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     if (ss?.status) {
       t.status = ss.status;
       t.statusWhy = `Status set to ${ss.status} by ${ss.by}, ${dayText(iso(ss.at))}: ${ss.reason}`;
+      return;
+    }
+    // Jovial, 8 Dec: a notice Finance chose not to apply: its line stays, Not payable
+    const pk = t.side === 'rp' && t.notice ? noticePick.get(t.app) : undefined;
+    if (pk && !pk.notices.includes(t.notice!) && t.status !== 'Paid' && !t.credited && !t.requested) {
+      t.status = 'Not payable';
+      t.nopayWhy = `Notice not applied: chosen by ${pk.by}, ${dayText(iso(pk.at))}${pk.why ? `: ${pk.why}` : ''}`;
       return;
     }
     const np = markedNP.get(t.id);
@@ -1364,11 +1372,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       });
       const firstT = first();
       // the RP's own bonuses: its agreement's and its notices', whether or not GSP meets a university's tier
-      covering
+      // Jovial, 8 Dec: a notice Finance didn't choose keeps its line, Not payable (byHand says why)
+      covering0
         .filter((nt) => nt.benefit === 'Bonus per enrolment' || (nt.benefit === 'Share plus amount per enrolment' && nt === nt0))
         .forEach((nt) => drafts.push({ slot: `nt:${nt.id}`, type: 'Bonus', what: `Notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment, ${nt.currency ? 'in the notice’s currency' : 'in the university’s currency'}.`)] }));
       // % of tuition (the sandbox's RP7): its own line; in a separate box it replaces the RP's share
-      covering
+      covering0
         .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null)
         .forEach((nt) => {
           // Jovial, 30 Nov: the university's own % when the notice gives it one, else the notice's
@@ -1544,7 +1553,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
       if (t.status === 'Not payable' && e.ended) t.nopayWhy = e.ended;
-      else if (t.status === 'Not payable') t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
+      else if (t.status === 'Not payable' && !t.nopayWhy?.startsWith('Notice not applied')) t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
       // R106: a recovery waits for the RP's next payment, which it's set against
       if (t.type === 'Recovery') {
         const got = Math.min(-t.amount, recoveredOf.get(t.id) ?? 0);

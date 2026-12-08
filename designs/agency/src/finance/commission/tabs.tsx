@@ -385,12 +385,13 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
   return (
     <div className="capp">
       {!rpOnly && <Exceptions lines={lines} />}
+      <CommissionSummary uni={lines.uniItem} rp={lines.rpItem} rpOnly={rpOnly} />
+      {/* Jovial, 8 Dec: Add lines and Student withdrew come after the summary */}
       {!rpOnly && (
         <EditOnly>
           <AppActions app={a.id} res={res} by={FIN_USER.name} />
         </EditOnly>
       )}
-      <CommissionSummary uni={lines.uniItem} rp={lines.rpItem} rpOnly={rpOnly} />
       <AppTerms lines={lines} rpOnly={rpOnly} />
       {!rpOnly && <Standing lines={lines} />}
       {work ? (

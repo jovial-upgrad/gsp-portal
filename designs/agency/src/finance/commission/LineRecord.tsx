@@ -291,6 +291,8 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
 
 function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string } }) {
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
+  const [approving, setApproving] = useState(false);
+  useEffect(() => setApproving(false), [t.id]);
   useEffect(() => {
     if (focus === 'invoice') document.getElementById(`lw-rpinv-${t.id}`)?.scrollIntoView({ block: 'center' });
   }, [focus, t.id]);
@@ -331,17 +333,31 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
                   <span className="iw-strong">{rpInv.file.name}</span>
                   <span className="lw-quiet"> · {rpInv.state} · sent {dayText(new Date(rpInv.at).toISOString().slice(0, 10))}</span>
                 </span>
+                {/* Jovial, 8 Dec: Approve asks first, here in the record (no second window) */}
+                {rpInvoice && approving && rpInv.state === 'To check' && (
+                  <span className="lw-rpinv__confirm" role="group" aria-label="Approve the RP’s invoice?">
+                    <span>{`Approve ${rpInv.file.name}? Its ${rpInv.txs.length === 1 ? 'line becomes' : `${rpInv.txs.length} lines become`} Approved, to pay, and the RP is told.`}</span>
+                    <span className="lw-rpinv__acts">
+                      <Button size="sm" variant="secondary" onClick={() => setApproving(false)}>
+                        Cancel
+                      </Button>
+                      <Button size="sm" onClick={() => (setApproving(false), rpInvoice.accept(rpInv))}>
+                        Confirm approve
+                      </Button>
+                    </span>
+                  </span>
+                )}
                 {rpInvoice && (
                   <span className="lw-rpinv__acts">
                     <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(rpInv)}>
                       Preview
                     </Button>
-                    {rpInv.state === 'To check' && (
+                    {rpInv.state === 'To check' && !approving && (
                       <>
                         <Button size="sm" variant="secondary" onClick={() => rpInvoice.sendBack(rpInv)}>
                           Send back
                         </Button>
-                        <Button size="sm" onClick={() => rpInvoice.accept(rpInv)}>
+                        <Button size="sm" onClick={() => setApproving(true)}>
                           Approve
                         </Button>
                       </>

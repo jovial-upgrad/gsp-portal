@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
-import { Field, SelectInput } from '../../components/forms';
+import { Field } from '../../components/forms';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
 import { useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
@@ -297,62 +297,42 @@ export function LineList({ txs, empty = 'No lines.' }: { txs: Tx[]; empty?: stri
 }
 
 /** Send back an RP's invoice: a reason from Settings (Lav, 18 Nov); Other (or no list) asks for a few words. */
-export function SendBack({ open, file, reasons, onClose, onSend }: { open: boolean; file: string; reasons: string[]; onClose: () => void; onSend: (reason: string) => void }) {
-  const [why, setWhy] = useState('');
-  const [reason, setReason] = useState('');
+/** Send back an RP's invoice (Jovial, 8 Dec: free text only): a note in Finance's words, which the RP is shown as written. */
+export function SendBack({ open, file, onClose, onSend }: { open: boolean; file: string; reasons?: string[]; onClose: () => void; onSend: (reason: string) => void }) {
+  const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
-    setWhy('');
-    setReason('');
+    setNote('');
     setTried(false);
   }, [open]);
-  const other = !reasons.length || why === reasons[reasons.length - 1];
-  const text = other ? [why, reason.trim()].filter(Boolean).join(': ') : why;
-  const ok = !!why || !reasons.length ? (other ? !!reason.trim() : true) : false;
+  const go = () => {
+    setTried(true);
+    if (note.trim()) onSend(note.trim());
+  };
   return (
     <Sheet
       open={open}
       onClose={onClose}
       center
       className="iform"
-      title={`Send back ${file}?`}
-      sub="Its lines show Sent back, and the RP is told why."
+      title={`Send back ${file}`}
+      sub="Its lines show Sent back, and the RP is shown your note."
       footer={
         <div className="asf">
           <div className="asf__acts">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              onClick={() => {
-                setTried(true);
-                if (ok) onSend(text);
-              }}
-            >
-              Send back
-            </Button>
+            <Button onClick={go}>Send back</Button>
           </div>
         </div>
       }
     >
-      {reasons.length > 0 && (
-        <Field id="cback-why" label="Why" required error={tried && !why ? 'Choose why it’s sent back.' : null}>
-          <SelectInput id="cback-why" value={why} placeholder="Choose" onChange={(e) => setWhy(e.target.value)}>
-            {reasons.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-      )}
-      {other && (
-        <Field id="cback-reason" label="In a few words" required error={tried && !reason.trim() ? 'Say why it’s sent back.' : null}>
-          <div className="control iform__area">
-            <textarea id="cback-reason" className="control__input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </div>
-        </Field>
-      )}
+      <Field id="cback-reason" label="Note to the RP" required error={tried && !note.trim() ? 'Write what the RP needs to fix.' : null}>
+        <div className="control iform__area">
+          <textarea id="cback-reason" className="control__input" rows={4} value={note} placeholder="Like: the bank details don’t match your agreement; please send the invoice again with the account ending 4417." onChange={(e) => setNote(e.target.value)} />
+        </div>
+      </Field>
     </Sheet>
   );
 }

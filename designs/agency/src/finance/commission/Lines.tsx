@@ -323,8 +323,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
      * Jovial, 8 Dec: the same few actions on every line, university or RP, each only when it can be done: Edit (whatever
      * the line's state allows), its invoice, Mark paid and Credit note. Everything else is in the line's record.
      */
-    const edit = month && !t.reverses && !t.adjusts
-      ? () => (setOverMonth(month), setOver(t))
+    // Jovial and Suman, 8 Dec: a paid line can be edited too, in place (as in Xero once it's unlocked), logged
+    const paidLine = groupOf(t.side, t.status) === 'paid' && !t.reverses && !t.adjusts && !t.credited;
+    const edit = (month || paidLine) && !t.reverses && !t.adjusts
+      ? () => (setOverMonth(month || today.slice(0, 7)), setOver(t))
       : uni && canEditInPlace(t)
         ? () => setEditing(t)
         : hand && !kept && !t.received && live
@@ -352,7 +354,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         ? { id: 'pay1', label: 'Mark paid', icon: 'check', onPick: go(() => startPay([t])) }
         : null;
     const main: MenuItem[] = [
-      ...(edit ? [{ id: 'edit', label: month ? 'Edit (this month)' : 'Edit', icon: 'edit' as const, onPick: go(edit) }] : []),
+      ...(edit ? [{ id: 'edit', label: month ? 'Edit (this month)' : paidLine ? 'Edit (paid)' : 'Edit', icon: 'edit' as const, onPick: go(edit) }] : []),
       ...(invoice ? [invoice] : []),
       ...(paid ? [paid] : []),
       ...(canCreditNote([t], payerOf, res0) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: go(() => setCreditNote([t])) }] : []),
@@ -1000,7 +1002,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         rpInvoice={{
           preview: (i) => (setReturnTo(openTx), setOpenTx(null), setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })),
           accept: (i) => (acceptRpInvoice(i.id, who.name), say(`${i.file.name} approved: its ${i.txs.length === 1 ? 'line is' : `${i.txs.length} lines are`} Approved, to pay. ${rpName(i.rp)} is told.`)),
-          sendBack: (i) => (setReturnTo(openTx), setOpenTx(null), setBack(i.id)),
+          sendBack: (i) => (setInPane(true), setBack(i.id)),
         }} onPeekApp={onlyApp ? undefined : setPeekApp} />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}
       {peekApp && (() => {
@@ -1494,8 +1496,9 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
       desc(locked ? t.amount : amount!, locked ? t.gst ?? 0 : gst ?? 0, due, hold, txDate || td0, fee, status || ''),
     );
   };
-  const title = month ? `Edit ${t.id} (this month)` : locked ? `Due date: ${t.id}` : `Edit ${t.id}`;
-  const sub = month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, a credit note.` : `${SIDES[t.side]} · ${t.what}`;
+  const paidNow = groupOf(t.side, t.status) === 'paid' && monthOpen(t, s, todayIso()) !== month;
+  const title = paidNow ? `Edit ${t.id} (paid)` : month ? `Edit ${t.id} (this month)` : locked ? `Due date: ${t.id}` : `Edit ${t.id}`;
+  const sub = paidNow ? `${SIDES[t.side]} · ${t.what}. Paid: changed in place, as in Xero once a paid invoice is unlocked. Logged with who and when.` : month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, a credit note.` : `${SIDES[t.side]} · ${t.what}`;
   const body = (
       <div className="iform__grid">
         <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}${!uni && !month && (t.requested || t.bill) ? '. Asked for from the RP: a change is posted as a difference line of its own' : ''}`}>

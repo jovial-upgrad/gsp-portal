@@ -74,7 +74,9 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     items = await menu(rid); ok(items.includes('Check RP invoice') && items.length <= 5, `${rid} RP dots: ${items.join(' · ')}`);
     await p.getByRole('menuitem', { name: 'Check RP invoice' }).click(); await wait(800);
     const rec = await dlg().innerText(); ok(/Approve/.test(rec) && /Send back/.test(rec), 'record shows Approve and Send back');
-    await dlg().getByRole('button', { name: 'Approve' }).click(); await wait(800);
+    await dlg().getByRole('button', { name: 'Approve', exact: true }).click(); await wait(400);
+    ok(/Approve .*\?/.test(await dlg().locator('.lw-rpinv__confirm').innerText()), 'Approve asks first, inside the record');
+    await dlg().getByRole('button', { name: 'Confirm approve' }).click(); await wait(800);
     ok(/Approved/.test(await dlg().innerText()), 'approved in the record: ' + T(await dlg().locator('.lw-hero__status').innerText()));
     await p.keyboard.press('Escape');
   } else ok(false, 'no RP line Invoice in review to test');
@@ -109,6 +111,13 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await rz.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(600);
   ok(await dlg().count() === 1, 'after closing a record with Edit open in it, Edit from the three dots opens');
   await p.keyboard.press('Escape'); await wait(300);
+  // Jovial and Suman, 8 Dec: a paid line can be edited in place
+  await p.fill('#clines-q', 'T00492003'); await wait(600);
+  items = await menu('T00492003'); ok(items.includes('Edit (paid)'), 'a paid line offers Edit (paid): ' + items.join(' · '));
+  await p.getByRole('menuitem', { name: 'Edit (paid)' }).click(); await wait(600);
+  await dlg().locator('#cov-amount').fill('1600'); await dlg().getByRole('button', { name: 'Save' }).click(); await wait(800);
+  ok(/1,600/.test(await p.locator('main tbody tr').filter({ hasText: 'T00492003' }).first().innerText()), 'its amount changes in place');
+  await p.fill('#clines-q', '');
   // Suman, 8 Dec: RP lines edit like university lines (amount, GST, total, dates, fee; status before it's asked for)
   await p.locator('.clines__switch').first().getByRole('button', { name: /RPs/ }).click(); await wait(600);
   const re = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Expected$/ }) }).first();

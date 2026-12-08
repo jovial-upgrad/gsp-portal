@@ -865,3 +865,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lw-rpinv__confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2, #f4f6fa);
+  font-size: 14px;
+}
