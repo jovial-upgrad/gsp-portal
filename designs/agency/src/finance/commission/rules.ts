@@ -99,7 +99,7 @@ export const parseRateRows = (text: string) =>
     const { kv, rest } = parts(line);
     const v = rest.length === 1 ? valueOf(rest[0]) : null;
     if (!v) bad('end it with a rate like 18% or an amount like 4500');
-    if (!Object.keys(kv).length) bad('say what the row matches, like level=Master’s');
+    if (!Object.keys(kv).length) bad('say what the row matches, like level=Postgraduate');
     const row: RateRow = { pct: v?.pct ?? null, amt: v?.amt ?? null };
     for (const [k, val] of Object.entries(kv)) {
       if (!ROW_KEYS.includes(k as (typeof ROW_KEYS)[number])) bad(`${k}= isn’t one of ${ROW_KEYS.join(', ')}`);

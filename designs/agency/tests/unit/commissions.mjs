@@ -273,10 +273,10 @@ try {
     const base = { id: 'nt-x', name: 'x', doc: null, starts: '2026-01-01', ends: '2026-03-31', intakes: [], dests: [], unis: [], levels: [], benefit: 'Bonus per enrolment', amount: 100, share: null, bands: [], retro: false, rps: [], regions: [], removed: [], issued: { by: 't', at: 0 }, created: { by: 't', at: 0 }, updated: { by: 't', at: 0 } };
     const e = { app: 'A1', student: 's', rp: 'rp-x', course: 'c', intake: 'Jul 2026', enrolled: '2026-07-10', created: '2026-02-01' };
     const rpIndia = { region: 'India' };
-    ok('notice dates: an application created inside counts though it enrols after', engine.noticeCovers({ ...base, rps: ['rp-x'] }, e, uni0, 'Master’s degree', rpIndia));
-    ok('notice dates: an application created outside doesn’t, though it enrols inside', !engine.noticeCovers({ ...base, rps: ['rp-x'] }, { ...e, created: '2025-12-01', enrolled: '2026-02-01' }, uni0, 'Master’s degree', rpIndia));
-    ok('notice dates: a commission-only record uses its enrolment day', engine.noticeCovers({ ...base, rps: ['rp-x'] }, { ...e, created: undefined, enrolled: '2026-02-01' }, uni0, 'Master’s degree', rpIndia));
-    ok('who: a sales region covers an RP not listed, beside listed RPs', engine.noticeCovers({ ...base, rps: ['rp-other'], regions: ['India'] }, e, uni0, 'Master’s degree', rpIndia) && engine.noticeCovers({ ...base, rps: ['rp-x'], regions: ['Nepal'] }, e, uni0, 'Master’s degree', rpIndia) && !engine.noticeCovers({ ...base, rps: ['rp-other'], regions: ['Nepal'] }, e, uni0, 'Master’s degree', rpIndia));
+    ok('notice dates: an application created inside counts though it enrols after', engine.noticeCovers({ ...base, rps: ['rp-x'] }, e, uni0, 'Postgraduate', rpIndia));
+    ok('notice dates: an application created outside doesn’t, though it enrols inside', !engine.noticeCovers({ ...base, rps: ['rp-x'] }, { ...e, created: '2025-12-01', enrolled: '2026-02-01' }, uni0, 'Postgraduate', rpIndia));
+    ok('notice dates: a commission-only record uses its enrolment day', engine.noticeCovers({ ...base, rps: ['rp-x'] }, { ...e, created: undefined, enrolled: '2026-02-01' }, uni0, 'Postgraduate', rpIndia));
+    ok('who: a sales region covers an RP not listed, beside listed RPs', engine.noticeCovers({ ...base, rps: ['rp-other'], regions: ['India'] }, e, uni0, 'Postgraduate', rpIndia) && engine.noticeCovers({ ...base, rps: ['rp-x'], regions: ['Nepal'] }, e, uni0, 'Postgraduate', rpIndia) && !engine.noticeCovers({ ...base, rps: ['rp-other'], regions: ['Nepal'] }, e, uni0, 'Postgraduate', rpIndia));
     ok('no document type on notices or in Settings', state.notices.every((n) => !('docType' in n)) && !('docTypes' in state.settings));
     // Q13: before Request invoice the RP sees its first year's course commission, both semesters, not year 2
     const v = { kinds: [...model.RP_VIEW_KINDS], periods: 'First year' };

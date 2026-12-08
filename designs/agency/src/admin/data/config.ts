@@ -7,7 +7,7 @@
  */
 import { ROLES as PROTO_ROLES } from '../../proto/roles';
 import { SALES_REGIONS } from '../../institution/data/announcements';
-import { AREAS, LEVELS as PROGRAM_LEVELS } from '../../data/courses';
+import { AREAS, LEVELS as PROGRAM_LEVELS, LEVEL_OF, AREA_OF } from '../../data/courses';
 import { INR_PER } from '../../screens/courses/search';
 import { REGIONS_OF } from '../../institution/records/CountryPicker';
 import type { Sharing } from './work';
@@ -466,9 +466,14 @@ export type Tag = { name: string; on: boolean; was?: string[] };
 export const sampleTags = (names: readonly string[]): Tag[] => names.map((name) => ({ name, on: true }));
 /** 6 Nov (Nesil): no application form level any more. `was`: its earlier names, so a renamed level or area still counts its courses. */
 export type ProgramLevel = { name: string; on: boolean; was?: string[] };
-export const sampleLevels = (): ProgramLevel[] => PROGRAM_LEVELS.map((name) => ({ name, on: true }));
+/** R518 (Jovial, 8 Dec): the earlier names each final level and area replaced, so filters saved under them still count. */
+const wasOf = (map: Record<string, string>, name: string) => {
+  const was = Object.keys(map).filter((k) => map[k] === name && k !== name);
+  return was.length ? { was } : {};
+};
+export const sampleLevels = (): ProgramLevel[] => PROGRAM_LEVELS.map((name) => ({ name, on: true, ...wasOf(LEVEL_OF, name) }));
 export type StudyArea = { name: string; on: boolean; was?: string[] };
-export const sampleAreas = (): StudyArea[] => AREAS.map((name) => ({ name, on: true }));
+export const sampleAreas = (): StudyArea[] => AREAS.map((name) => ({ name, on: true, ...wasOf(AREA_OF, name) }));
 
 /* ---------- grade conversion and English test equivalence (Nesil, 3 Nov, after the reference screens) ---------- */
 /** How a grading system becomes a percentage: as it is, times a number, or grade by grade. */
@@ -594,14 +599,14 @@ export const DOC_UNI_COUNTRIES = ['Australia', 'UK', 'Canada', 'USA', 'New Zeala
 type When = Partial<Pick<DocRule, 'levels' | 'areas' | 'uni' | 'now' | 'note' | 'template'>>;
 let d = 0;
 const dr = (doc: string, stage: DocRule['stage'], when: When, setting: DocRule['setting'], by: DocRule['by']): DocRule => ({ id: `d${++d}`, doc, stage, levels: [], areas: [], uni: [], now: [], ...when, setting, by, on: true });
-const PG_UP = ['Postgraduate diploma', 'Master’s degree', 'PhD or research'];
+const PG_UP = ['Postgraduate', 'Doctorate'];
 /** Jovial, 18 Nov: Application configuration starts with these nine; they decide what a new application asks for. */
 export const sampleDocRules = (): DocRule[] => [
   dr('Passport', 'Application initiated', {}, 'Mandatory', 'RP'),
   dr('Class 10 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
   dr('Class 12 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
   dr('UG degree and transcripts', 'Application initiated', { levels: PG_UP }, 'Mandatory', 'RP'),
-  dr('PG degree and transcripts', 'Application initiated', { levels: ['PhD or research'] }, 'Mandatory', 'RP'),
+  dr('PG degree and transcripts', 'Application initiated', { levels: ['Doctorate'] }, 'Mandatory', 'RP'),
   dr('SOP', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
   dr('LORs', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
   dr('IP transfer proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
@@ -626,7 +631,7 @@ export const publishDocRules = (r: DocRule[]) => {
 };
 const the = (c: string) => (c === 'UK' || c === 'USA' ? `the ${c}` : c);
 const or = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`);
-/** When a rule applies, as the table reads it: "Program level: Master’s degree; University in the UK", or Always. */
+/** When a rule applies, as the table reads it: "Program level: Postgraduate; University in the UK", or Always. */
 export const whenText = (r: DocRule) =>
   [
     r.levels.length && `Program level: ${r.levels.join(', ')}`,

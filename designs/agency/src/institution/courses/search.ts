@@ -173,28 +173,28 @@ const DEST_WORDS: [RegExp, Destination][] = [
   [/^(usa|us|america)$/, 'USA'],
 ];
 const LEVEL_WORDS: [RegExp, Level][] = [
-  [/^(masters?|msc|ms|mba|mtech|pg|postgraduate|mres)$/, 'Master’s degree'],
-  [/^(bachelors?|bsc|ba|btech|bba|bs|ug|undergraduate)$/, 'Bachelor’s degree'],
-  [/^(pgdip|pgd)$/, 'Postgraduate diploma'],
-  [/^(diploma|hnd)$/, 'Diploma'],
-  [/^(phd|doctorate|research)$/, 'PhD or research'],
+  [/^(masters?|msc|ms|mba|mtech|pg|postgraduate|mres|pgdip|pgd)$/, 'Postgraduate'],
+  [/^(bachelors?|bsc|ba|btech|bba|bs|ug|undergraduate)$/, 'Undergraduate'],
+  [/^(diploma|hnd|certificate)$/, 'Certificate / Diploma'],
+  [/^(phd|doctorate|research)$/, 'Doctorate'],
+  [/^elicos$/, 'English'],
   [/^foundation$/, 'Foundation'],
 ];
 /** keep: the word also stays a search word ("nursing" finds nursing courses, not all of health) */
 const AREA_WORDS: [RegExp, Area, boolean][] = [
-  [/^(business|management)$/, 'Business and management', false],
-  [/^mba$/, 'Business and management', true],
-  [/^(marketing|hr)$/, 'Business and management', true],
-  [/^(it|computing|cs)$/, 'Computing and IT', false],
-  [/^(computer|cyber|software|ai)$/, 'Computing and IT', true],
-  [/^(data|analytics)$/, 'Data and analytics', true],
-  [/^(engineering)$/, 'Engineering', false],
-  [/^(civil|mechanical|electrical)$/, 'Engineering', true],
-  [/^(health)$/, 'Health and nursing', false],
-  [/^(nursing|physiotherapy)$/, 'Health and nursing', true],
-  [/^(accounting|accountancy|finance)$/, 'Accounting and finance', true],
-  [/^law$/, 'Law', true],
-  [/^(design|arts|art|media|animation|architecture)$/, 'Arts and design', true],
+  [/^(business|management)$/, 'Business & Management', false],
+  [/^mba$/, 'Business & Management', true],
+  [/^(marketing|hr)$/, 'Business & Management', true],
+  [/^(it|computing|cs)$/, 'Computer Science & IT', false],
+  [/^(computer|cyber|software|ai)$/, 'Computer Science & IT', true],
+  [/^(data|analytics)$/, 'Computer Science & IT', true],
+  [/^(engineering)$/, 'Engineering & Technology', false],
+  [/^(civil|mechanical|electrical)$/, 'Engineering & Technology', true],
+  [/^(health)$/, 'Medicine, Health & Veterinary Sciences', false],
+  [/^(nursing|physiotherapy)$/, 'Medicine, Health & Veterinary Sciences', true],
+  [/^(accounting|accountancy|finance)$/, 'Business & Management', true],
+  [/^law$/, 'Law, Public Policy & Security', true],
+  [/^(design|arts|art|media|animation|architecture)$/, 'Arts, Design & Communication', true],
 ];
 const MONTH: Record<string, string> = { jan: 'Jan', january: 'Jan', feb: 'Feb', february: 'Feb', mar: 'Mar', march: 'Mar', may: 'May', jul: 'Jul', july: 'Jul', aug: 'Aug', august: 'Aug', sep: 'Sep', sept: 'Sep', september: 'Sep', nov: 'Nov', november: 'Nov' };
 
@@ -250,7 +250,7 @@ export function readBox(text: string): Read {
       continue;
     }
     if (x === 'pg' && next === 'diploma') {
-      out.level = 'Postgraduate diploma';
+      out.level = 'Postgraduate';
       i++;
       continue;
     }
@@ -492,20 +492,20 @@ export const COURSE_PRESETS: Record<string, { label: string; make: () => CourseS
   courses: { label: 'Find courses: start', make: () => newSearch('India', 'Karnataka') },
   'courses-results': {
     label: 'Results: data, Australia',
-    make: () => runSearch(with_({ text: 'data science' }, { dest: 'Australia', state: 'Karnataka', level: 'Master’s degree' })),
+    make: () => runSearch(with_({ text: 'data science' }, { dest: 'Australia', state: 'Karnataka', level: 'Postgraduate' })),
   },
   'courses-hidden': {
     label: 'Results: some hidden (Punjab)',
-    make: () => runSearch(with_({ text: '' }, { dest: 'Australia', state: 'Punjab', level: 'Master’s degree', area: 'Business and management' })),
+    make: () => runSearch(with_({ text: '' }, { dest: 'Australia', state: 'Punjab', level: 'Postgraduate', area: 'Business & Management' })),
   },
   'courses-renamed': {
     label: 'Search: renamed university',
-    make: () => runSearch(with_({ text: 'univeristy of adelaide' }, { state: 'Kerala', level: 'Master’s degree', area: 'Data and analytics' })),
+    make: () => runSearch(with_({ text: 'univeristy of adelaide' }, { state: 'Kerala', level: 'Postgraduate', area: 'Computer Science & IT' })),
   },
   'courses-none': {
     label: 'Results: nothing matches',
     make: () => {
-      const s = runSearch(with_({ text: '' }, { dest: 'UK', state: 'Karnataka', level: 'Master’s degree', area: 'Law' }));
+      const s = runSearch(with_({ text: '' }, { dest: 'UK', state: 'Karnataka', level: 'Postgraduate', area: 'Law, Public Policy & Security' }));
       return { ...s, filters: { ...s.filters, maxFee: 14000, noFee: true } };
     },
   },

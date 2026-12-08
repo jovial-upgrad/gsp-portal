@@ -56,11 +56,11 @@ const ok = (c, m, extra = '') => (c ? pass++ : fail++, console.log(`${c ? 'PASS'
     const pick = await p.$$eval('#fc-student option', (e) => e.find((x) => /Harshita Bose/.test(x.textContent))?.value);
     ok(!!pick, 'Course search: Harshita Bose (Ahmedabad, Gujarat) can be picked');
     await p.selectOption('#fc-student', pick); await wait(400);
-    // Flinders' Bachelor of Business Analytics is Data and analytics, in Australia
-    const find = async () => { await p.fill('#fc-q', 'flinders'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Bachelor’s degree'); await p.selectOption('#fc-area', 'Data and analytics'); await p.press('#fc-q', 'Enter'); await wait(1200); };
+    // Flinders' Bachelor of Business Analytics is Computer Science & IT, in Australia
+    const find = async () => { await p.fill('#fc-q', 'flinders'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Undergraduate'); await p.selectOption('#fc-area', 'Computer Science & IT'); await p.press('#fc-q', 'Enter'); await wait(1200); };
     await find();
     const note = await p.locator('.fnote', { hasText: 'hidden' }).innerText().catch(() => '');
-    ok(/Flinders University doesn’t take Bachelor’s degree students from Ahmedabad, Gujarat, India through GSP\./.test(note), 'Course search: the Flinders bachelor’s courses are hidden, saying why: ' + note.replace(/\s+/g, ' '));
+    ok(/Flinders University doesn’t take Undergraduate students from Ahmedabad, Gujarat, India through GSP\./.test(note), 'Course search: the Flinders bachelor’s courses are hidden, saying why: ' + note.replace(/\s+/g, ' '));
     const cards = await p.locator('.course').allInnerTexts();
     ok(!cards.some((t) => /Flinders/.test(t) && /Bachelor/.test(t)), 'Course search: no Flinders bachelor’s card for her');
     await p.selectOption('#fc-student', ''); await wait(400);

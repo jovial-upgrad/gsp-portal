@@ -75,7 +75,7 @@ const role = (r) => () => { try { if (!sessionStorage.getItem('init')) { localSt
   await p.locator('.irow', { hasText: 'Flinders University' }).first().locator('.irow__open').click(); await wait(800);
   await tab(p, 'Territory').click(); await wait(500);
   const read = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
-  ok(/Blocked states or cities/.test(read) && /Ahmedabad, Gujarat, India Bachelor’s degree/.test(read) && /Punjab, India/.test(read), 'Territory: blocks read by place and when', read.slice(read.indexOf('Blocked'), read.indexOf('Blocked') + 120));
+  ok(/Blocked states or cities/.test(read) && /Ahmedabad, Gujarat, India Undergraduate/.test(read) && /Punjab, India/.test(read), 'Territory: blocks read by place and when', read.slice(read.indexOf('Blocked'), read.indexOf('Blocked') + 120));
   await shot(p, 'territory-read-1440');
   await p.getByRole('button', { name: 'Edit territory' }).click(); await wait(400);
   const labels = await p.locator('.iblockform label.field__label, .iblockform .field__label').allInnerTexts();
@@ -86,17 +86,17 @@ const role = (r) => () => { try { if (!sessionStorage.getItem('init')) { localSt
   await p.locator('#iut-bcity').selectOption('Kochi').catch(async () => p.locator('#iut-bcity').selectOption({ index: 1 })); await wait(150);
   await p.locator('#iut-blv').click(); await wait(200);
   ok((await p.locator('.imp__panel .imp__opt').allInnerTexts()).length >= 4, '…program levels from Admin’s list');
-  await p.locator('.imp__panel .imp__opt', { hasText: 'Master’s degree' }).click(); await p.locator('.imp__panel').getByRole('button', { name: 'Done' }).click(); await wait(150);
+  await p.locator('.imp__panel .imp__opt', { hasText: 'Postgraduate' }).click(); await p.locator('.imp__panel').getByRole('button', { name: 'Done' }).click(); await wait(150);
   await p.locator('#iut-bfrom').fill('2027-01-01'); await p.locator('#iut-bto').fill('2026-12-01'); await wait(150);
   ok((await p.locator('main').innerText()).includes('It has to end after it starts.') && (await p.getByRole('button', { name: 'Block', exact: true }).isDisabled()), '…To before From is refused');
   await p.locator('#iut-bto').fill('2027-06-30'); await wait(150);
   await p.getByRole('button', { name: 'Block', exact: true }).click(); await wait(300);
   const blocks = await p.locator('.iblocks:not(.iblocks--read) > li').allInnerTexts();
-  ok(blocks.some((x) => /Kochi, Kerala, India/.test(x) && /Master’s degree/.test(x) && /1 Jan 2027 to 30 Jun 2027/.test(x)), 'Block adds a row with the place and when', JSON.stringify(blocks));
+  ok(blocks.some((x) => /Kochi, Kerala, India/.test(x) && /Postgraduate/.test(x) && /1 Jan 2027 to 30 Jun 2027/.test(x)), 'Block adds a row with the place and when', JSON.stringify(blocks));
   await shot(p, 'territory-edit-1440');
   await p.locator('.isave').getByRole('button', { name: 'Save' }).click(); await wait(500);
   await tab(p, 'Logs').click(); await wait(400);
-  ok(/Blocked: added Kochi, Kerala, India · Master’s degree · 1 Jan 2027 to 30 Jun 2027/.test(await p.locator('main').innerText()), 'Logs: the block is logged');
+  ok(/Blocked: added Kochi, Kerala, India · Postgraduate · 1 Jan 2027 to 30 Jun 2027/.test(await p.locator('main').innerText()), 'Logs: the block is logged');
   // scholarships: an absolute amount in the university's currency, no currency to pick
   await tab(p, 'Scholarships').click(); await wait(300);
   await p.getByRole('button', { name: /^Add a scholarship/ }).click(); await wait(400);

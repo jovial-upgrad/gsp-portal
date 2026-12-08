@@ -141,7 +141,7 @@ function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid }: { 
 
 const COND_KINDS = [
   { key: 'levels', label: 'Program levels' },
-  // Jovial, 2 Dec (A12): every level but some ("everything but ELICOS"), and direct entry or pathway courses
+  // Jovial, 2 Dec (A12): every level but some ("everything but English"), and direct entry or pathway courses
   { key: 'notLevels', label: 'Every level except' },
   { key: 'courseTypes', label: 'Course type' },
   { key: 'courses', label: 'Courses' },

@@ -762,7 +762,7 @@ export type AppDoc = {
   level?: EduLevel;
 };
 
-const PG_LEVELS: string[] = ['Master’s degree', 'Postgraduate diploma', 'PhD or research'];
+const PG_LEVELS: string[] = ['Postgraduate', 'Doctorate'];
 export const isPgCourse = (c: Pick<Course, 'level'>) => PG_LEVELS.includes(c.level);
 const MARKS: Record<EduLevel, [string, string]> = {
   g10: ['10th marksheet', 'Class 10 board exam marksheet'],

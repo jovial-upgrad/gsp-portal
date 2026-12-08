@@ -6,7 +6,7 @@ let pass = 0, fail = 0;
 // a university's courses: its name in the box, then a program level and study area that it has
 const COUNTRY = (n) => { const i = UNIS.indexOf(n); return i < 10 || i >= 30 ? 'Australia' : i < 18 ? 'UK' : i < 22 ? 'Canada' : i < 25 ? 'New Zealand' : i < 28 ? 'Ireland' : 'USA'; };
 const find = async (p, name, only) => {
-  for (const [level, area] of only ? [only] :  [['Master’s degree', 'Business and management'], ['Master’s degree', 'Computing and IT'], ['Postgraduate diploma', 'Business and management'], ['Bachelor’s degree', 'Business and management']]) {
+  for (const [level, area] of only ? [only] :  [['Postgraduate', 'Business & Management'], ['Postgraduate', 'Computer Science & IT'], ['Undergraduate', 'Business & Management']]) {
     await p.selectOption('#fc-dest', COUNTRY(name)); await p.selectOption('#fc-level', level); await p.selectOption('#fc-area', area);
     await p.fill('#fc-q', name); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(450);
     if (await p.locator('.course').count()) return;
@@ -44,12 +44,12 @@ const ok = (label, cond, extra = '') => { cond ? pass++ : fail++; console.log(`$
     }
     ok(`${role}: every university checked shows 3 or 4 announcements and Summarise`, empty.length === 0, empty.join('; ') + ` (fewest ${minUni}, most ${maxUni})`);
     if (all) ok(`${role}: some courses show "For this course"`, mine > 0, `${mine} marked`);
-    // a master's in Computing and IT at Adelaide: its scholarship is marked for it, and comes first
-    await find(p, UNIS[1], ['Master’s degree', 'Computing and IT']);
+    // a master's in Computer Science & IT at Adelaide: its scholarship is marked for it, and comes first
+    await find(p, UNIS[1], ['Postgraduate', 'Computer Science & IT']);
     await p.locator('.course .course__open').first().click(); await p.waitForTimeout(450);
     await p.click('#cs-tab-uni'); await p.waitForTimeout(350);
     { const first = p.locator('[aria-labelledby=cs-news] .cs-news__item').first();
-      ok(`${role}: the course's own announcement is marked and first`, (await first.locator('.cs-news__mine').count()) === 1 && (await first.innerText()).includes('Computing and IT'), (await first.innerText()).replace(/\s+/g, ' ').slice(0, 140)); }
+      ok(`${role}: the course's own announcement is marked and first`, (await first.locator('.cs-news__mine').count()) === 1 && (await first.innerText()).includes('Computer Science & IT'), (await first.innerText()).replace(/\s+/g, ' ').slice(0, 140)); }
     await p.locator('[aria-labelledby=cs-news]').getByRole('button', { name: 'Summarise' }).click(); await p.waitForTimeout(7500);
     const lines = await p.locator('[aria-labelledby=cs-news] .gmail__sum-list li').allInnerTexts();
     ok(`${role}: Summarise sums them up and says which are for this course`, lines.length >= 3 && /live now|are live|It’s live/.test(lines[lines.length - 1]) && lines.some((l) => l.includes('(for this course)')) && /for this course’s program level or study area/.test(lines[lines.length - 1]), JSON.stringify(lines));

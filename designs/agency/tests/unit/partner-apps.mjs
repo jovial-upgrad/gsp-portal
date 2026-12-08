@@ -96,8 +96,8 @@ try {
   const e = { app: 'X', student: 'x', rp: 'rp-pokhara', course: 'cqu-1', intake: 'Mar 2026', enrolled: TODAY, created: TODAY };
   const nt = { ...n, issued: true, starts: '2026-01-01', ends: '2027-12-31', dests: [], unis: [], levels: [], removed: [] };
   const uni = ctx.unis.find((u) => u.id === 'cqu');
-  ok('B9 the engine covers that RP’s enrolment by the same rule', engine.noticeCovers(nt, e, uni, 'Bachelor’s degree', pokhara, seed.sampleComm().settings.regionGroups));
-  const allIn = rps.filter((r) => n.rps.includes(r.id) || engine.noticeCovers(nt, { ...e, rp: r.id }, uni, 'Bachelor’s degree', r, seed.sampleComm().settings.regionGroups));
+  ok('B9 the engine covers that RP’s enrolment by the same rule', engine.noticeCovers(nt, e, uni, 'Undergraduate', pokhara, seed.sampleComm().settings.regionGroups));
+  const allIn = rps.filter((r) => n.rps.includes(r.id) || engine.noticeCovers(nt, { ...e, rp: r.id }, uni, 'Undergraduate', r, seed.sampleComm().settings.regionGroups));
   ok('B9 the list is exactly who the engine covers', allIn.length === who.length && allIn.every((r) => who.some((x) => x.id === r.id)), `${allIn.length} vs ${who.length}`);
 
   /* ---------- S18 ---------- */

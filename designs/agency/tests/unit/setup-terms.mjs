@@ -29,17 +29,17 @@ try {
   const res = run(base);
 
   /* ---------- pure rules ---------- */
-  const who = { level: 'Bachelor’s degree', course: 'Nursing', nationality: 'India', start: '2027-02-15', courseType: 'Direct entry' };
+  const who = { level: 'Undergraduate', course: 'Nursing', nationality: 'India', start: '2027-02-15', courseType: 'Direct entry' };
   const row = (r) => ({ ...r, src: 'row', idx: 1 });
   const someRegion = Object.keys(S.regionGroups).find((k) => S.regionGroups[k].includes('India'));
   ok('A3: an exception for several countries covers a student from any of them', pricing.rowCovers({ regions: ['Nepal', 'India'], pct: 20, amt: null }, who, S) && !pricing.rowCovers({ regions: ['Nepal', 'Vietnam'], pct: 20, amt: null }, who, S));
   ok('A3: a region from Settings covers its countries', !someRegion || pricing.rowCovers({ regions: [someRegion], pct: 20, amt: null }, who, S));
   ok('A2: an exception for some intakes covers a student starting in one of them', pricing.rowCovers({ intakes: ['2027-02', '2027-07'], pct: 20, amt: null }, who, S) && !pricing.rowCovers({ intakes: ['2027-07'], pct: 20, amt: null }, who, S));
   ok('A2: an exception has no study period any more (the form doesn’t offer one); old rows still read', !pricing.rowLabel(row({ intakes: ['2027-02'], pct: 20, amt: null }), 'AUD').includes('study period'));
-  const picked = pricing.pickRate({ rates: { 'Bachelor’s degree': 15 }, fixed: {}, rateRows: [{ regions: ['India'], pct: 18, amt: null }, { regions: ['India'], course: 'Nursing', pct: 22, amt: null }] }, who, 1, S);
+  const picked = pricing.pickRate({ rates: { 'Undergraduate': 15 }, fixed: {}, rateRows: [{ regions: ['India'], pct: 18, amt: null }, { regions: ['India'], course: 'Nursing', pct: 22, amt: null }] }, who, 1, S);
   ok('the most specific exception wins', JSON.stringify(picked).includes('22'), JSON.stringify(picked).slice(0, 200));
-  ok('A12: “every level except” leaves out the levels named', !pricing.condTest({ notLevels: ['ELICOS'] }, who, S).length && pricing.condTest({ notLevels: ['Bachelor’s degree'] }, who, S).length > 0);
-  ok('A12: course type comes from Settings’ pathway levels', pricing.courseTypeOf('ELICOS', S) === 'Pathway' && pricing.courseTypeOf('Bachelor’s degree', S) === 'Direct entry');
+  ok('A12: “every level except” leaves out the levels named', !pricing.condTest({ notLevels: ['English'] }, who, S).length && pricing.condTest({ notLevels: ['Undergraduate'] }, who, S).length > 0);
+  ok('A12: course type comes from Settings’ pathway levels', pricing.courseTypeOf('English', S) === 'Pathway' && pricing.courseTypeOf('Undergraduate', S) === 'Direct entry');
   ok('A12: a condition on course type', !pricing.condTest({ courseTypes: ['Direct entry'] }, who, S).length && pricing.condTest({ courseTypes: ['Pathway'] }, who, S).length > 0);
   ok('A12: course types are a list in the model, not in a form', Array.isArray(model.COURSE_TYPES) && model.COURSE_TYPES.length >= 2);
   ok('A4: a band can pay an amount', pricing.bandValue({ from: 1, to: null, pct: 0, amt: 500 }, 'AUD').includes('500') && pricing.bandValue({ from: 1, to: null, pct: 12 }, 'AUD').includes('12%'));

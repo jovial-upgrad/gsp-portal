@@ -6,7 +6,7 @@
  * recipients by user type, role, country and sales region, a formatted description with images or PDFs), and no log.
  * 29 Oct (7th round): it publishes on a date, with no time, and says who last changed it, and when.
  */
-import { COURSES, CURRENCY, LEVELS, UNIVERSITIES, type Area, type Destination, type Level, type University } from '../../data/courses';
+import { COURSES, CURRENCY, UNIVERSITIES, type Area, type Destination, type Level, type University } from '../../data/courses';
 import { dateText, inDays, logLine, type LogLine, type Stamp } from './records';
 import creative from '../../assets/campus/sample-1.webp';
 // 4 Nov: pictures for the sample announcements' image attachments
@@ -112,8 +112,8 @@ export const sampleAnnouncements = (): Announcement[] => [
     category: 'Admission',
     subcategory: 'New Courses',
     unis: ['deakin'],
-    levels: ['Master’s degree'],
-    areas: ['Computing and IT'],
+    levels: ['Postgraduate'],
+    areas: ['Computer Science & IT'],
     userTypes: ['RP'],
     roles: [],
     countries: [],
@@ -136,8 +136,8 @@ export const sampleAnnouncements = (): Announcement[] => [
     title: 'Flinders: up to 25% off tuition for Nursing',
     category: 'Scholarship', subcategory: '',
     unis: ['flinders'],
-    levels: ['Bachelor’s degree', 'Master’s degree'],
-    areas: ['Health and nursing'],
+    levels: ['Undergraduate', 'Postgraduate'],
+    areas: ['Medicine, Health & Veterinary Sciences'],
     userTypes: ['RP'],
     roles: [],
     countries: ['India', 'Nepal', 'Sri Lanka'],
@@ -257,12 +257,13 @@ export const sampleAnnouncements = (): Announcement[] => [
 const INTAKE_MONTHS: Record<Destination, number[]> = { Australia: [2, 7, 11], UK: [1, 5, 9], Canada: [1, 5, 9], 'New Zealand': [3, 7], Ireland: [1, 9], USA: [1, 8] };
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const LEVEL_WORD: Record<Level, string> = {
+  School: 'school',
+  English: 'English',
+  'Certificate / Diploma': 'certificate and diploma',
   Foundation: 'foundation',
-  Diploma: 'diploma',
-  'Bachelor’s degree': 'bachelor’s',
-  'Postgraduate diploma': 'postgraduate diploma',
-  'Master’s degree': 'master’s',
-  'PhD or research': 'research',
+  Undergraduate: 'undergraduate',
+  Postgraduate: 'postgraduate',
+  Doctorate: 'doctoral',
 };
 const AUTHORS = ['Raj Shamani', 'Kavya Menon', 'Arjun Mehta', 'Leena Thomas'];
 const SHORT: Record<string, string> = { vu: 'Victoria University', feduni: 'Federation University', cqu: 'CQUniversity', dbs: 'DBS', unisc: 'UniSC' };
@@ -289,7 +290,7 @@ function mostly(u: University): { level: Level; area: Area } {
     for (const c of mine) n.set(pick(c), (n.get(pick(c)) ?? 0) + 1);
     return [...n].sort((a, b) => b[1] - a[1])[0][0];
   };
-  return { level: mine.length ? top((c) => c.level) : LEVELS[4], area: mine.length ? top((c) => c.area) : ('Business and management' as Area) };
+  return { level: mine.length ? top((c) => c.level) : ('Postgraduate' as Level), area: mine.length ? top((c) => c.area) : ('Business & Management' as Area) };
 }
 
 type Draft = Pick<Announcement, 'title' | 'category' | 'subcategory' | 'body'> & Partial<Pick<Announcement, 'levels' | 'areas' | 'countries' | 'files' | 'art'>> & { from: number; to: number };
@@ -350,7 +351,7 @@ const LIVE: ((x: Ctx) => Draft)[] = [
   (x) => ({
     category: 'Admission',
     subcategory: 'New Courses',
-    title: `${x.s}: a new ${LEVEL_WORD[x.level]} in ${x.area}`,
+    title: `${x.s}: a new ${LEVEL_WORD[x.level]} course in ${x.area}`,
     body: `${x.u.name} has added a ${LEVEL_WORD[x.level]} course in ${x.area} at ${x.campus}, starting with the ${x.after.name} intake. Its entry rules are the same as the university’s other ${LEVEL_WORD[x.level]} courses in ${x.area}.`,
     levels: [x.level],
     areas: [x.area],
