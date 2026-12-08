@@ -126,7 +126,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const gRow = p.locator('main tbody tr').filter({ hasText: /GST \d/ }).filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) }).first();
     if (await gRow.count()) {
       const gid = await idOf(gRow);
-      const total = (await gRow.locator('td').nth(7).innerText()).trim();
+      const total = (await gRow.locator('td').nth(8).innerText()).trim();
       await gRow.getByRole('button', { name: `Open ${gid}` }).evaluate((e) => e.scrollIntoView({ block: 'center' })); await gRow.getByRole('button', { name: `Open ${gid}` }).click(); await wait(800);
       // Jovial, 8 Dec: Mark paid, in full, no bank account or date (Xero has them) and no confirm window
       ok(await winAct('Mark paid'), `${width}px B4: ${gid}’s record offers Mark paid`);

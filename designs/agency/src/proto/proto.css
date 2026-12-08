@@ -197,3 +197,7 @@
 @media (max-width: 900px) {
   .split__panes { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
 }
+/* 8 Dec: a menu open at the foot of the page goes over the prototype's own buttons, not under them */
+body:has(.layer .mmenu) .proto {
+  z-index: 50;
+}

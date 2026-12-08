@@ -57,16 +57,22 @@ export function MoreMenu({
     const l = layer?.getBoundingClientRect();
     if (!b || !l) return;
     // it opens above the button when there's no room below it (a row at the foot of the page)
-    const h = menu.current?.offsetHeight ?? items.length * 44 + 14;
-    const up = b.bottom + 6 + h > l.bottom - 8 && b.top - 6 - h >= l.top + 8;
+    const h = menu.current?.offsetHeight || items.length * 48 + 16;
+    // the room that's on screen: the layer can be taller than the window (8 Dec: Credit note was cut off at a page's foot)
+    const bottom = Math.min(l.bottom, window.innerHeight);
+    const topEdge = Math.max(l.top, 0);
+    const up = b.bottom + 6 + h > bottom - 8 && b.top - 6 - h >= topEdge + 8;
     setPos({ top: up ? b.top - l.top - 6 - h : b.bottom - l.top + 6, right: Math.max(8, l.right - b.right), up });
   };
   useLayoutEffect(() => {
     if (!open) return;
     place();
+    // once it's drawn its real height is known: place it again (its rows can be taller than the estimate)
+    const raf = requestAnimationFrame(place);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
