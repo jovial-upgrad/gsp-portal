@@ -48,3 +48,5 @@ export const DASH_AFTER: Section = 'work';
 
 /** Jovial, 8 Dec (roles sheet): the Commissions › Setup tabs RP Ops sees: Notices only (it maps a notice to its RPs). */
 export const SETUP_TABS = ['notices'] as const;
+/** Jovial, 9 Dec: on Notices RP Ops only picks who gets each notice (RPs, master partners); Finance creates and edits notices. */
+export const NOTICE_RPS_ONLY = true;

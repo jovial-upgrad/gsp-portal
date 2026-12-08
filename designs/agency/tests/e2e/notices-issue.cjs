@@ -95,12 +95,14 @@ async function as(b, role) {
     ok(menu.some((x) => /^\s*Notices\s*$/.test(x)), 'RP Ops: Notices in the menu (R529: the notice setup only)');
     await p.locator('.shell__side nav button', { hasText: /^Notices$/ }).first().click(); await wait(800);
     await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(800);
-    ok(await p.getByRole('button', { name: /Add notice/i }).count() > 0, 'RP Ops › Notices: RP Ops can add a notice');
+    // Jovial, 9 Dec: RP Ops only picks a notice's RPs; Finance creates and edits notices
+    ok(!(await p.getByRole('button', { name: /Add notice/i }).count()), 'RP Ops › Notices: no Add notice (Finance creates notices)');
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
     ok(await row.count() === 1 && (await row.innerText()).includes('Not issued'), 'RP Ops › Notices: the notice has no RPs yet');
     await row.getByRole('button', { name: /^More for/ }).click(); await wait(300);
     ok(!(await p.getByRole('menuitem', { name: 'Issue' }).count()), 'R423: no Issue step');
-    await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);
+    ok(!(await p.getByRole('menuitem', { name: 'Edit' }).count()) && !(await p.getByRole('menuitem', { name: 'End now' }).count()), 'RP Ops: no Edit or End now on a notice, only Pick RPs');
+    await p.getByRole('menuitem', { name: 'Pick RPs' }).click(); await wait(600);
     await p.locator('#cnt-add').click(); await wait(300);
     await p.locator('.imp__opt', { hasText: 'Horizon Overseas' }).first().click(); await wait(200);
     await p.locator('.imp__acts').getByRole('button', { name: 'Done' }).click(); await wait(300);

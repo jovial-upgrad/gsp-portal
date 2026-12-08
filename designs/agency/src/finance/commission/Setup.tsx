@@ -82,7 +82,7 @@ const has = (q: string, ...xs: (string | undefined)[]) => !q.trim() || xs.some((
  * Commissions keeps every record the commission engine reads here. `start` opens a tab (and a record's form) from a
  * Commission tab's Edit in Setup.
  */
-export function Setup({ me, say, start, openRp, apps, students, only, page }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
+export function Setup({ me, say, start, openRp, apps, students, only, page, noticeRpsOnly }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** Jovial, 9 Dec: the portal may only pick a notice's RPs and master partners (no adding, editing or ending notices). */ noticeRpsOnly?: boolean; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
   const extra = useMemo(() => (apps && students ? enrolmentsOf(apps, students) : []), [apps, students]);
   const s = useComm();
   const tabKeys = useMemo(() => TABS.map((t) => t.key as string).filter((k) => !only || only.includes(k as SetupTab)), [only]);
@@ -359,8 +359,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const ntRows = s.notices.filter((n) => has(q, n.name, n.doc.name));
   const ntTab = (
     <>
-      <p className="cline">Offers for a time, to the RPs listed on each and every RP in its sales regions.</p>
-      <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />} action={addBtn('notices')}>
+      <p className="cline">{noticeRpsOnly ? 'Finance sets up each notice; you pick the RPs and master partners who get it. Saving them issues it.' : 'Offers for a time, to the RPs listed on each and every RP in its sales regions.'}</p>
+      <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />} action={noticeRpsOnly ? undefined : addBtn('notices')}>
         {ntRows.length ? (
           <div className="stab-wrap">
             <table className="itab cstack">
@@ -383,7 +383,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                   return (
                     <tr key={n.id}>
                       <td>
-                        <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => setNtForm({ id: n.id })}>
+                        <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => (noticeRpsOnly ? setNtRps(n.id) : setNtForm({ id: n.id }))}>
                           {n.name}
                         </button>
                         {/* UI review, 8 Dec (C21): the file as an icon link, not its name across three lines */}
@@ -406,10 +406,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                           id={`cset-nt-${n.id}`}
                           label={`More for ${n.name}`}
                           items={[
-                            { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setNtForm({ id: n.id }) },
-                            { id: 'rps', label: 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
+                            ...(noticeRpsOnly ? [] : [{ id: 'edit', label: 'Edit', icon: 'edit' as const, onPick: () => setNtForm({ id: n.id }) }]),
+                            { id: 'rps', label: noticeRpsOnly ? 'Pick RPs' : 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
                             // R423 (Jovial, 4 Dec): no Issue: saving the RPs issues the notice
-                            ...(st !== 'Ended'
+                            ...(st !== 'Ended' && !noticeRpsOnly
                               ? [
                                   {
                                     id: 'end',

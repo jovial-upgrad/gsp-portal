@@ -631,6 +631,8 @@ The team's changes stay in its own portal for now, like every role's data: RP Ad
 
 - **Reassigning and the BDM, 8 Dec (Jovial, R524, R525):** anyone who sees an application (not GSP · View Only) reassigns it to anyone in any Admissions queue (Key details or the list's bulk reassign; another queue takes it into that queue) and changes its BDM; why is optional for both; tasks and Logs follow (`AppAllocatedRow`, `AppBdmRow`, `gsp/applications/BulkReassign.tsx`, feature `app.assign`).
 
+- **RP Ops only picks a notice's RPs** (Jovial, 9 Dec, R537): RP Ops' Notices page has no Add notice, Edit or End now; Pick RPs (RPs and master partners) issues the notice. Finance creates and edits notices.
+
 ## Design decisions: GSP · Finance
 
 - **A new role** (Nesil, 6 Nov): **GSP · Finance** in the Role switch, **GSP Finance** beside the logo, signed in as **Rhythm Jain, GSP · Finance** (a Commissions Executive in GSP · Admin's users). It replicates GSP · Institution, **without Announcements**, with RP Ops' **Recruitment partners** and **Master Partners** (they hold the agreements, branches, team and commission terms).
