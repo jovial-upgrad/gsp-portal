@@ -44,7 +44,7 @@ async function saveOne(d: Downloads, name: string, blob: Blob) {
         await pause(1200 * (i + 1));
         continue;
       }
-      return showToCopy(name, blob);
+      return showToCopy(name, blob, d, code);
     }
   }
 }
@@ -58,7 +58,7 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
     const blob = blob0 ?? (await fetch(href).then((r) => r.blob()).catch(() => null));
     if (!blob) return click.call(this);
     // no downloads in this view (R490): show the file to copy instead of failing quietly
-    if (!d) return showToCopy(name || 'download', blob);
+    if (!d) return showToCopy(name || 'download', blob, null, 'no downloads in this view');
     await saveOne(d, name || 'download', blob);
   }).catch(() => undefined);
 };
@@ -68,7 +68,7 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
  * small window to copy: its name, one line saying why, the text read only, Copy to clipboard and Close. Esc closes it;
  * focus goes to Copy and comes back where it was. Text files only (CSV, HTML); anything else says it can't be shown.
  */
-function showToCopy(name: string, blob: Blob) {
+function showToCopy(name: string, blob: Blob, d: Downloads | null = null, reason = '') {
   const back = document.activeElement as HTMLElement | null;
   const wrap = document.createElement('div');
   wrap.setAttribute('role', 'dialog');
@@ -102,7 +102,23 @@ function showToCopy(name: string, blob: Blob) {
   close.type = 'button';
   close.className = 'btn btn--secondary';
   close.textContent = 'Close';
-  acts.append(said, close, copy);
+  // Jovial and Suman, 8 Dec: a Download button here saves on its own click (the viewer may only take a save straight
+  // after a click), and the viewer's reason shows if it still can't
+  const dl = document.createElement('button');
+  dl.type = 'button';
+  dl.className = 'btn btn--primary';
+  dl.textContent = 'Download';
+  if (d) {
+    copy.className = 'btn btn--secondary';
+    dl.onclick = () => {
+      d.save({ filename: name, data: blob }).then(
+        () => done(),
+        (e) => (said.textContent = `Couldn’t save here (${codeOf(e)}). Copy it instead.`),
+      );
+    };
+  }
+  acts.append(said, close, copy, ...(d ? [dl] : []));
+  if (reason) said.textContent = `(${reason})`;
   box.append(h, why, area, acts);
   wrap.append(box);
   const done = () => {
@@ -116,7 +132,7 @@ function showToCopy(name: string, blob: Blob) {
       done();
     } else if (e.key === 'Tab') {
       // keep focus in the window
-      const f = [area, close, copy];
+      const f = d ? [area, close, copy, dl] : [area, close, copy];
       const i = f.indexOf(document.activeElement as never);
       e.preventDefault();
       f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
@@ -142,7 +158,7 @@ function showToCopy(name: string, blob: Blob) {
     why.textContent = 'The browser couldn’t save this file here, and it can’t be shown as text. Open the portal in your browser to download it.';
     copy.hidden = true;
   } else void blob.text().then((t) => (area.value = t));
-  copy.focus();
+  (d ? dl : copy).focus();
 }
 
 // the pages free a file's link as soon as they've clicked it; give the capability time to read it first

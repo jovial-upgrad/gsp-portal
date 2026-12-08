@@ -109,6 +109,13 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await rz.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(600);
   ok(await dlg().count() === 1, 'after closing a record with Edit open in it, Edit from the three dots opens');
   await p.keyboard.press('Escape'); await wait(300);
+  // Suman, 8 Dec: RP lines edit like university lines (amount, GST, total, dates, fee; status before it's asked for)
+  await p.locator('.clines__switch').first().getByRole('button', { name: /RPs/ }).click(); await wait(600);
+  const re = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Expected$/ }) }).first();
+  await re.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(600);
+  ok(await dlg().locator('#cov-amount').isEnabled() && await dlg().locator('#cov-gst').count() === 1 && await dlg().locator('#cov-total').count() === 1 && await dlg().locator('#cov-status').count() === 1, 'an RP line’s Edit has amount, GST, total and status');
+  await dlg().locator('#cov-reason').fill('Test'); await dlg().getByRole('button', { name: 'Save' }).click(); await wait(800);
+  ok(!(await dlg().count()), 'an RP line with no due date yet saves');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   console.log(`${pass} passed, ${fail} failed`); await b.close();
 })();

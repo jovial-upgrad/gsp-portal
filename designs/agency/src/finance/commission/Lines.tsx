@@ -1457,20 +1457,24 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   // Finance, 1 Dec: an invoiced (or requested) line never changes (R202): its amount isn't overridden here, Change amount
   // posts the difference. R493: unless it was invoiced or paid this month, when it's edited in place.
   const hand = isHandEntered(t);
-  const locked = !month && (!!t.invoice || !!t.bill || !!t.requested || hand);
   const uni = t.side === 'uni';
+  // Suman, 8 Dec: an RP line edits like a university line: amount, GST, total, dates, fee and status. Once the RP's
+  // invoice is asked for or in, a changed amount is posted as a difference line (the kept line doesn't change)
+  const locked = !month && (uni ? !!t.invoice || hand : hand);
+  const gstOn = true;
   const total = amount != null && gst != null ? roundMoney(amount + gst, t.currency) : null;
   const statuses = (month ? (uni ? UNI_STATUSES : RP_STATUSES).filter((x) => x !== t.status) : hands) as readonly string[];
   const err = {
     amount: !locked && !(amount !== null && amount >= 0) ? 'Enter the amount.' : null,
-    gst: uni && !locked && !(gst !== null && gst >= 0) ? 'Enter the GST (0 for none).' : null,
-    due: !due ? 'Choose the date.' : null,
+    gst: gstOn && !locked && !(gst !== null && gst >= 0) ? 'Enter the GST (0 for none).' : null,
+    // Suman, 8 Dec: a line with no due date yet (an Expected RP line) can be saved without one
+    due: !due && !!t.due ? 'Choose the date.' : null,
     fee: fee !== null && fee < 0 ? 'Enter the fee, or leave it empty.' : null,
     // Jovial, 8 Dec (with Suman): optional for a change this month; still asked for otherwise
     reason: !month && !reason.trim() ? 'Say why.' : null,
   };
   const desc = (a: number, g: number, d: string, h: boolean, td: string, f: number | null, st: string) =>
-    `${money(a, t.currency)}${uni && g ? ` + GST ${money(g, t.currency)}` : ''}, due ${dayText(d)}${h ? ', held' : ''}${td ? `, dated ${dayText(td)}` : ''}${f != null ? `, fee ${money(f, t.currency)}` : ''}${st ? `, ${st}` : ''}`;
+    `${money(a, t.currency)}${gstOn && g ? ` + GST ${money(g, t.currency)}` : ''}, due ${dayText(d)}${h ? ', held' : ''}${td ? `, dated ${dayText(td)}` : ''}${f != null ? `, fee ${money(f, t.currency)}` : ''}${st ? `, ${st}` : ''}`;
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
@@ -1478,10 +1482,10 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
     onSave(
       {
         amount: locked || amount === t.base.amount ? null : amount,
-        due: due === t.base.due ? null : due,
+        due: !due || due === t.base.due ? null : due,
         hold,
         reason: reason.trim(),
-        gst: !uni || locked || gst === (t.gst ?? 0) ? null : gst,
+        gst: !gstOn || locked || gst === (t.gst ?? 0) ? null : gst,
         txDate: txDate && txDate !== td0 ? txDate : null,
         fee: fee != null && fee !== t.feeSet ? fee : null,
         ...(status ? { status: status as TxStatus } : {}),
@@ -1494,10 +1498,10 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   const sub = month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, a credit note.` : `${SIDES[t.side]} · ${t.what}`;
   const body = (
       <div className="iform__grid">
-        <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}`}>
+        <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}${!uni && !month && (t.requested || t.bill) ? '. Asked for from the RP: a change is posted as a difference line of its own' : ''}`}>
           <TextInput id="cov-amount" inputMode="decimal" value={numText(locked ? t.amount : amount)} disabled={locked} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
         </Field>
-        {uni && (
+        {gstOn && (
           <>
             <Field id="cov-gst" label={`GST amount (${t.currency})`} required={!locked} error={tried ? err.gst : null} hint={locked ? 'Kept with the invoice.' : 'The total follows. 0 for none.'}>
               <TextInput id="cov-gst" inputMode="decimal" value={numText(locked ? t.gst ?? 0 : gst)} disabled={locked} invalid={tried && !!err.gst} onChange={(e) => setGst(numOf(e.target.value))} />
@@ -1513,7 +1517,7 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
         <Field id="cov-fee" label={`Course fee (${t.currency})`} error={tried ? err.fee : null} hint="The fee the line was worked out on, as the university has it. Empty: as worked out.">
           <TextInput id="cov-fee" inputMode="decimal" value={numText(fee)} invalid={tried && !!err.fee} onChange={(e) => setFee(numOf(e.target.value))} />
         </Field>
-        <Field id="cov-due" label="Due date" required error={tried ? err.due : null} hint={`Worked out: ${dayText(t.base.due)}`}>
+        <Field id="cov-due" label="Due date" required={!!t.due} error={tried ? err.due : null} hint={t.base.due ? `Worked out: ${dayText(t.base.due)}` : 'Not due yet: set once the RP is asked for its invoice.'}>
           <TextInput id="cov-due" type="date" value={due} invalid={tried && !!err.due} onChange={(e) => setDue(e.target.value)} />
         </Field>
         {/* Jovial, 8 Dec: no Hold field (a hold already set stays as it is) */}
