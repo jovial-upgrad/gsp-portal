@@ -19,6 +19,7 @@ import { MultiPick } from './MultiPick';
 import { useCfg } from '../../admin/data/cfg';
 import { missingOf } from './CourseForm';
 import type { PageProps } from '../portal/model';
+import { DateInput } from '../../components/DateInput';
 
 type Tab = 'basics' | 'intakes' | 'fees' | 'academic' | 'english' | 'threads' | 'logs';
 const TABS: Tab[] = ['basics', 'intakes', 'fees', 'academic', 'english', 'threads', 'logs'];
@@ -510,7 +511,7 @@ function Intakes({ c, save }: { c: CourseRec; save: Save }) {
       <label className="vh" htmlFor={`ici-${r.key}-${k}`}>
         {label}, {r.month} {r.year}
       </label>
-      <input id={`ici-${r.key}-${k}`} type="date" className={`icell ${tried && need && !r[k] ? 'is-invalid' : ''}`} value={r[k]} onChange={(e) => upd(r.key, { [k]: e.target.value })} />
+      <DateInput id={`ici-${r.key}-${k}`} className="icell-date" invalid={tried && need && !r[k]} value={r[k]} onChange={(e) => upd(r.key, { [k]: e.target.value })} />
     </td>
   );
   const day = (v: string) => (v ? dateText(v) : <Dash />);
