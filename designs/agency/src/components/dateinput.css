@@ -1,19 +1,23 @@
-/* The portal's date field and its calendar (UI review, 8 Dec: no browser date box anywhere) */
-.dinput { position: relative; min-width: 0; }
-.dinput .control__trailing { padding-right: 4px; }
-.dinput__btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
-.dinput__btn:hover { background: var(--surface-2); color: var(--text); }
+/* The portal's date field and its month grid (UI review X3, 8 Dec) */
+.dinput .control__input { min-width: 0; }
+.dinput__btn { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; flex: none; }
+.dinput__btn:hover:not(:disabled) { background: var(--surface-2); }
 .dinput__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.dpk { z-index: 400; width: 288px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(15 23 42 / 0.16); }
-.dpk__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.dpk__t { font-weight: var(--fw-semi); font-size: 15px; }
-.dpk__nav { width: 32px; height: 32px; }
-.dpk__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.dpk__dow { display: grid; place-items: center; height: 28px; font-size: 12px; color: var(--text-3); }
-.dpk__day { height: 34px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text); cursor: pointer; }
-.dpk__day:hover:not(:disabled) { background: var(--surface-2); }
-.dpk__day.is-today { box-shadow: inset 0 0 0 1px var(--line-strong); }
-.dpk__day.is-picked { background: var(--text); color: var(--surface); }
-.dpk__day:disabled { color: var(--text-3); opacity: 0.45; cursor: default; }
-.dpk__day:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.dpk__foot { display: flex; justify-content: space-between; margin-top: 8px; min-height: 24px; }
+.dpick { position: fixed; z-index: 1000; width: 288px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-pop); }
+.dpick__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dpick__month { font-weight: 600; }
+.dpick__nav { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: inherit; }
+.dpick__nav:hover { background: var(--surface-2); }
+.dpick__back { transform: rotate(180deg); }
+.dpick__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dpick__dow { font-size: 12px; text-align: center; color: var(--text-3); padding: 4px 0; }
+.dpick__day { height: 34px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.dpick__day:hover:not(:disabled) { background: var(--surface-2); }
+.dpick__day.is-today { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.dpick__day.is-on { background: var(--primary); color: var(--on-primary); }
+.dpick__day:disabled { opacity: .35; cursor: default; }
+.dpick__day:focus-visible, .dpick__nav:focus-visible, .dpick__link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dpick__foot { display: flex; gap: 16px; justify-content: flex-end; margin-top: 8px; }
+.dpick__link { border: 0; background: transparent; color: var(--link); cursor: pointer; font: inherit; padding: 4px; }
+.dinput.icell-date { height: 36px; min-width: 150px; }
+.dinput.icell-date .control__input { padding: 0 var(--sp-10); font-size: 14px; }

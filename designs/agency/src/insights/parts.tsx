@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Sheet } from '../components/Sheet';
 import { Filter, Pager, RecordTabs, downloadCsv, usePaged } from '../institution/records/parts';
@@ -25,13 +25,61 @@ export function FilterBar({ d, f, set }: { d: Reporting; f: Filters; set: (f: Fi
   const adv = [f.region, f.rm, f.bdm, f.rp].filter((x) => x.length).length + (f.from || f.to ? 1 : 0) + (f.countBy !== noFilters().countBy ? 1 : 0) + (f.asOf ? 1 : 0);
   const [openAdv, setOpenAdv] = useState(adv > 0);
   const any = filtersOn({ ...f, state: 'all' }) > 0;
+  // UI review D1 (8 Dec): once the page scrolls under it, the card folds to one row (what's filtered, Edit filters)
+  const mark = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  const [peek, setPeek] = useState(false);
+  useEffect(() => {
+    const el = mark.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => {
+      setStuck(!e.isIntersecting);
+      if (e.isIntersecting) setPeek(false);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const set1 = (
+    [
+      ['Intake', f.intake.map(intakeText)],
+      ['Destination', f.dest],
+      ['University', f.uni],
+      ['Source country', f.country],
+      ['Sales region', f.region],
+      ['Regional manager', f.rm],
+      ['Application BDM', f.bdm],
+      ['RP', f.rp],
+    ] as [string, string[]][]
+  ).filter(([, v]) => v.length);
+  const summary = set1.length ? set1.map(([k, v]) => `${k}: ${v.length <= 2 ? v.join(', ') : `${v.slice(0, 2).join(', ')} and ${v.length - 2} more`}`).join(' · ') : 'No filters';
+  const when = `${f.state === 'all' ? 'All' : f.state === 'live' ? 'Live' : STATUS.closed.text} applications · counted ${cb.words}${f.from || f.to ? `, ${rangeWords(f)}` : ''} · data as of ${f.asOf ? dayWords(f.asOf) : `${dayWords(today)} (live)`}`;
+  if (stuck && !peek)
+    return (
+      <>
+        <div ref={mark} className="ins-filters__mark" aria-hidden="true" />
+        <section className="ins-filters ins-filters--compact" role="group" aria-label="Filters">
+          <p className="ins-filters__sum">
+            <strong>{summary}</strong>
+            <span>{when}</span>
+          </p>
+          <button type="button" className="aadv__toggle ins-filters__adv" onClick={() => setPeek(true)}>
+            <Icon name="sliders" size={18} />
+            Edit filters
+          </button>
+        </section>
+      </>
+    );
   return (
-    <section className="ins-filters" role="group" aria-label="Filters">
+    <>
+    <div ref={mark} className="ins-filters__mark" aria-hidden="true" />
+    <section className={`ins-filters${stuck ? ' is-stuck' : ''}`} role="group" aria-label="Filters">
       <div className="ins-filters__row">
         <Filter id="df-intake" label="Intake" all="All intakes" value={f.intake} options={o.intake} labels={intakeText} onChange={put('intake')} />
         <Filter id="df-dest" label="Destination" all="All destinations" value={f.dest} options={o.dest} onChange={put('dest')} />
         <Filter id="df-uni" label="University" all="All universities" value={f.uni} options={o.uni} onChange={put('uni')} />
         <Filter id="df-country" label="Source country" all="All source countries" value={f.country} options={o.country} onChange={put('country')} />
+        {/* X1 (8 Dec): Advanced and Clear wrap together, never one on its own */}
+        <span className="ins-filters__tools">
         <button type="button" className={`aadv__toggle ins-filters__adv ${adv ? 'is-set' : ''}`} aria-expanded={openAdv} aria-controls="df-advanced" onClick={() => setOpenAdv((x) => !x)}>
           <Icon name="sliders" size={18} />
           Advanced filters
@@ -42,6 +90,12 @@ export function FilterBar({ d, f, set }: { d: Reporting; f: Filters; set: (f: Fi
           <Icon name="close" size={16} />
           Clear filters
         </button>
+        {stuck && (
+          <button type="button" className="btn btn--link ins-filters__clear" onClick={() => setPeek(false)}>
+            Fold
+          </button>
+        )}
+        </span>
       </div>
       {openAdv && (
         <div id="df-advanced" className="ins-filters__row ins-filters__row--adv" role="group" aria-label="Advanced filters">
@@ -106,6 +160,7 @@ export function FilterBar({ d, f, set }: { d: Reporting; f: Filters; set: (f: Fi
         </p>
       </div>
     </section>
+    </>
   );
 }
 const dayWords = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -130,13 +185,40 @@ export function Seg<K extends string>({ label, value, items, onPick }: { label: 
   );
 }
 
-/** A card on a dashboard. */
-export function Card({ title, sub, action, children, flush }: { title: string; sub?: string; action?: ReactNode; children: ReactNode; flush?: boolean }) {
+/**
+ * UI review D6 (8 Dec): how a card counts, behind an (i) beside its title, so the card's own line stays one line.
+ */
+export function Info({ text, label = 'How this is counted' }: { text: ReactNode; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useRef(`ins-info-${Math.random().toString(36).slice(2, 8)}`).current;
+  return (
+    <span className="ins-info">
+      <button type="button" className="ins-info__b" aria-expanded={open} aria-controls={id} aria-label={label} title={label} onClick={() => setOpen((x) => !x)}>
+        <Icon name="info" size={16} />
+      </button>
+      {open && (
+        <span id={id} role="note" className="ins-info__pop">
+          <span className="ins-info__k">{label}</span>
+          {text}
+          <button type="button" className="btn btn--link" onClick={() => setOpen(false)}>
+            Close
+          </button>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** A card on a dashboard. `info`: how it counts, behind an (i) beside the title (D6). */
+export function Card({ title, sub, info, action, children, flush }: { title: string; sub?: string; info?: ReactNode; action?: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
     <section className={`ins-card ${flush ? 'ins-card--flush' : ''}`}>
       <div className="ins-card__head">
         <div>
-          <h2 className="ins-card__t">{title}</h2>
+          <h2 className="ins-card__t">
+            {title}
+            {info && <Info text={info} />}
+          </h2>
           {sub && <p className="ins-card__sub">{sub}</p>}
         </div>
         {action}
@@ -157,10 +239,16 @@ export function Num({ apps, open, title, children }: { apps: RepApp[]; open: (t:
 }
 
 /* ---------- a bar chart over time, one series: per period or the running total (never both on two axes) ---------- */
-const dateText = (at: number, g: Grain) => new Date(at).toLocaleDateString('en-GB', g === 'month' ? { month: 'short', year: '2-digit' } : { day: '2-digit', month: 'short', year: '2-digit' });
+/**
+ * UI review D5 (8 Dec), one date style: copy reads "8 Dec 2026"; an axis "8 Dec" (the year written under the first
+ * label of each year) and "Dec 25" for months. Never ISO.
+ */
+const dateText = (at: number, g: Grain) => new Date(at).toLocaleDateString('en-GB', g === 'month' ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const axisText = (at: number, g: Grain) => new Date(at).toLocaleDateString('en-GB', g === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
+const yearOf = (at: number) => new Date(at).getFullYear();
 export function TimeBars({ points, grain, running, label, open }: { points: { at: number; apps: RepApp[] }[]; grain: Grain; running: boolean; label: string; open: (t: string, a: RepApp[]) => void }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, H = 220, L = 40, B = 34, T = 10;
+  const W = 640, H = 230, L = 44, B = 44, T = 10;
   const vals = points.reduce<number[]>((acc, p, i) => [...acc, running ? (acc[i - 1] ?? 0) + p.apps.length : p.apps.length], []);
   const max = Math.max(1, ...vals);
   const step = Math.pow(10, Math.floor(Math.log10(max)));
@@ -192,13 +280,21 @@ export function TimeBars({ points, grain, running, label, open }: { points: { at
           })
         )}
         {running && hover !== null && <circle className="ins-chart__dot" cx={L + hover * bw + bw / 2} cy={y(vals[hover])} r={5} />}
-        {points.map((p, i) =>
-          i % every === 0 ? (
-            <text key={p.at} className="ins-chart__axis" x={L + i * bw + bw / 2} y={H - B + 16} textAnchor="middle">
-              {dateText(p.at, grain)}
+        {points.map((p, i) => {
+          if (i % every !== 0) return null;
+          const prev = i - every >= 0 ? points[i - every].at : null;
+          const newYear = grain !== 'month' && (prev === null || yearOf(prev) !== yearOf(p.at));
+          return (
+            <text key={p.at} className="ins-chart__axis" x={L + i * bw + bw / 2} y={H - B + 18} textAnchor="middle">
+              {axisText(p.at, grain)}
+              {newYear && (
+                <tspan className="ins-chart__year" x={L + i * bw + bw / 2} dy={15}>
+                  {yearOf(p.at)}
+                </tspan>
+              )}
             </text>
-          ) : null,
-        )}
+          );
+        })}
         {points.map((p, i) => (
           <rect
             key={`h${p.at}`}
@@ -240,7 +336,7 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
   return (
     <Sheet open={open} onClose={onClose} center wide title={title} sub={`${apps.length.toLocaleString('en-GB')} ${apps.length === 1 ? 'application' : 'applications'}`} className="ins-drill" footer={<div className="asf"><div className="asf__acts"><Button variant="secondary" onClick={csv}>Download CSV</Button>{openApps && apps.length > 0 && <Button variant="secondary" onClick={() => (onClose(), openApps(apps.map((a) => a.id), title))}>Open in Applications</Button>}<Button onClick={onClose}>Done</Button></div></div>}>
       <p className="ins-drill__meta">Oldest status change first; 10 a page, the CSV has them all.</p>
-      <div className="ins-scroll">
+      <ScrollX>
         <table className="itab">
           <thead>
             <tr>
@@ -276,7 +372,7 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollX>
       <div className="ins-pager">
         <Pager pg={pg} what="applications" />
       </div>
@@ -286,11 +382,51 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
 /** The status in words: the portal's own status text, or the closing reason. */
 export const statusOf = (a: RepApp) => (a.end ? `${STATUS.closed.text}: ${a.end.kind}` : STATUS[a.moves[a.moves.length - 1].s].text);
 
+/**
+ * UI review D3 (8 Dec): a table wider than its card scrolls sideways with a cue: the first column stays (sticky), the
+ * right edge fades while there's more, and a line under it says so.
+ */
+export function ScrollX({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      setWide(el.scrollWidth > el.clientWidth + 2);
+      setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener('scroll', check);
+      ro?.disconnect();
+    };
+  }, []);
+  return (
+    <>
+      <div className={`ins-scrollx${more ? ' has-more' : ''}`}>
+        <div ref={ref} className="ins-scroll" tabIndex={wide ? 0 : undefined} role={wide ? 'region' : undefined} aria-label={wide ? 'Table, scrolls sideways' : undefined}>
+          {children}
+        </div>
+      </div>
+      {wide && <p className="ins-scrollx__hint">{more ? 'More columns to the right: scroll sideways.' : 'Scrolled to the last column.'}</p>}
+    </>
+  );
+}
+
 /* ---------- a table: columns say how to show and how to export each cell ---------- */
-export type Col<R> = { h: string; n?: boolean; v: (r: R) => ReactNode; csv?: (r: R) => string | number };
+export type Col<R> = { h: string; n?: boolean; v: (r: R) => ReactNode; csv?: (r: R) => string | number; /** D17 (8 Dec): what the column counts, as the heading's tooltip */ tip?: string };
 /** Rows a page on every dashboard table and list (Jovial, 3 Dec): 10, with the portal's pager; CSVs hold every row. */
 export const DASH_PER_PAGE = 10;
-/** A value that means "nothing to show" (a rate with nothing under it): a muted blank, never "—" (3 Dec). */
+/**
+ * A value that means "nothing to count" (a rate with nothing under it). UI review D21 (8 Dec), one rule on every
+ * dashboard: a muted "—" for nothing to count, "0" for counted zero, "No target" (muted) where there's no target.
+ */
 const isNil = (x: ReactNode) => x === '—' || x === '' || x === null || x === undefined;
 /**
  * A dashboard table (3 Dec): numbers right-aligned in tabular figures and never wrapped, the first column stays put
@@ -301,13 +437,13 @@ export function Table<R>({ rows, cols, rowKey, empty, foot, what = 'rows' }: { r
   if (!rows.length) return <p className="ins-empty">{empty ?? 'Nothing for these filters.'}</p>;
   return (
     <>
-      <div className="ins-scroll">
+      <ScrollX>
         <table className="itab ins-tab">
           <thead>
             <tr>
               {cols.map((c) => (
-                <th key={c.h} scope="col" className={c.n ? 'n' : undefined}>
-                  {c.h}
+                <th key={c.h} scope="col" className={c.n ? 'n' : undefined} title={c.tip}>
+                  {c.tip ? <span className="ins-th-tip">{c.h}</span> : c.h}
                 </th>
               ))}
             </tr>
@@ -319,7 +455,7 @@ export function Table<R>({ rows, cols, rowKey, empty, foot, what = 'rows' }: { r
                   const x = c.v(r);
                   return (
                     <td key={c.h} className={c.n ? 'n' : undefined}>
-                      {isNil(x) ? <span className="ins-nil" aria-label="None" /> : x}
+                      {isNil(x) ? <Nil /> : x}
                     </td>
                   );
                 })}
@@ -328,13 +464,19 @@ export function Table<R>({ rows, cols, rowKey, empty, foot, what = 'rows' }: { r
           </tbody>
           {foot}
         </table>
-      </div>
+      </ScrollX>
       <div className="ins-pager">
         <Pager pg={pg} what={what} />
       </div>
     </>
   );
 }
+/** Nothing to count (D21): a muted dash, read as "None". */
+export const Nil = () => (
+  <span className="ins-nil" aria-label="None">
+    —
+  </span>
+);
 /** A table cell with a main number and, smaller and muted beneath it, its share or detail ("14" over "61%"). */
 export function Split({ main, sub }: { main: ReactNode; sub?: ReactNode }) {
   return (
@@ -358,8 +500,27 @@ export const CsvButton = <R,>({ name, rows, cols }: { name: string; rows: R[]; c
  */
 export function Tabs<K extends string>({ value, items, onPick, label }: { value: K; items: [K, string][]; onPick: (k: K) => void; label: string }) {
   const id = `ins-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  // D13 (8 Dec): one row that scrolls sideways (never wrapping onto a second), fading at the edge while there's more
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', check);
+      ro?.disconnect();
+    };
+  }, []);
+  useEffect(() => {
+    document.getElementById(`${id}-${value}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [id, value]);
   return (
-    <div className="ins-tabs">
+    <div ref={ref} className={`ins-tabs${more ? ' has-more' : ''}`}>
       <RecordTabs id={id} label={label} tabs={items.map(([key, l]) => ({ key, label: l }))} tab={value} setTab={onPick} />
     </div>
   );

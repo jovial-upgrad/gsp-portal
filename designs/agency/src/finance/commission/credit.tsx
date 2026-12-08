@@ -381,7 +381,7 @@ export function WithdrawSheet({ app, res, by, onClose, onDone, ask }: { app: str
     >
       <div className="iform__grid">
         <Field id="cwd-date" label="Withdrew on" required error={tried ? err.date : null} hint="Lines with a later trigger date aren’t payable.">
-          <DateInput id="cwd-date" value={date} max={todayIso()} invalid={tried && !!err.date} onChange={setDate} />
+          <DateInput id="cwd-date" value={date} max={todayIso()} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field id="cwd-why" label="What the university said" required className="iform__wide" error={tried ? err.reason : null}>
           <TextInput id="cwd-why" value={reason} invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
@@ -681,7 +681,7 @@ export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side, curren
               <TextInput id={`cadd-per-${i}`} inputMode="numeric" value={numText(r.period)} onChange={(e) => set(i, { period: numOf(e.target.value) })} />
             </Field>
             <Field id={`cadd-date-${i}`} label="Due from" required>
-              <DateInput id={`cadd-date-${i}`} value={r.date} onChange={(v) => set(i, { date: v })} />
+              <DateInput id={`cadd-date-${i}`} value={r.date} onChange={({ target: { value: v } }) => set(i, { date: v })} />
             </Field>
             {rows.length > 1 && (
               <button type="button" className="btn btn--link" onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>

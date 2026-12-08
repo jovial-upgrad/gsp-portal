@@ -1,7 +1,16 @@
 import type { ReactNode } from 'react';
 import { SelectInput } from '../components/forms';
 import { pct } from './metrics';
-import { BASE_CURRENCY, inUse, published, type Money, type TargetVersion } from './targets';
+import { BASE_CURRENCY, QUARTERS, inUse, published, type Money, type TargetVersion } from './targets';
+
+/** UI review D4 (8 Dec): a quarter key ("OND '26", "AMJ 26") in words: "Oct–Dec 26". */
+const periodWords = (p: string) => {
+  const m = /^([A-Z]{3}) '?(\d\d)$/.exec(p.trim());
+  const q = m && QUARTERS.find(([k]) => k === m[1]);
+  if (!q || !m) return p;
+  const w = (n: number) => new Date(2000, n - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+  return `${w(q[1][0])}–${w(q[1][2])} ${m[2]}`;
+};
 
 /**
  * The one target display (Jovial, 3 Dec: plain numbers, no bar): "21 / 20 · 105%", actual / target · the share
@@ -44,8 +53,10 @@ export function TargetMeter({
   const head = label && <span className="tgm__k">{label}</span>;
   // what's likely on top: enrolments' forecast (whole students), revenue's expected lines
   const more = forecast !== undefined && forecast !== null && forecast - actual >= 0.5 ? `Forecast ${Math.round(forecast).toLocaleString('en-GB')}` : expected && expected >= 1 ? `+ ${fmt(expected)} expected` : '';
-  const of = periods?.length ? `for ${periods.join(', ')}` : '';
-  const subs = [more, of].filter(Boolean);
+  const of = periods?.length ? `for ${periods.map(periodWords).join(', ')}` : '';
+  // D22 (8 Dec): two lines at most in a table cell: actual / target, then the share and the forecast; the periods a
+  // target covers go to the tooltip
+  const subs = [more, compact ? '' : of].filter(Boolean);
   if (hidden)
     return (
       <div className={cls} data-state="hidden">
@@ -73,9 +84,9 @@ export function TargetMeter({
       <span className="tgm__v">
         <span className="tgm__a">{actualNode ?? fmt(actual)}</span>
         <span className="tgm__t"> / {fmt(target)}</span>
-        <span className="tgm__p"> · {pct(share, 0)}</span>
+        {!compact && <span className="tgm__p"> · {pct(share, 0)}</span>}
       </span>
-      {subs.length > 0 && <span className="tgm__sub">{subs.join(' · ')}</span>}
+      {compact ? <span className="tgm__sub">{[pct(share, 0), ...subs].join(' · ')}</span> : subs.length > 0 && <span className="tgm__sub">{subs.join(' · ')}</span>}
       {!compact && version && <span className="tgm__ver">Targets: {version}</span>}
     </div>
   );
@@ -105,7 +116,8 @@ export function VersionPicker({ versions, pick, setPick, today, id = 'tg-ver', b
       <label htmlFor={id} className="tgv__k">
         Targets
       </label>
-      <SelectInput id={id} value={pick ?? ''} onChange={(e) => setPick(e.target.value || null)}>
+      {/* UI review D25 (8 Dec): this page's pick wins over Targets in use, and says so */}
+      <SelectInput id={id} value={pick ?? ''} aria-describedby={`${id}-note`} onChange={(e) => setPick(e.target.value || null)}>
         <option value="">{latest ? latest.name : 'None in use'}</option>
         {published(versions).map((v) => (
           <option key={v.id} value={v.id}>
@@ -113,6 +125,7 @@ export function VersionPicker({ versions, pick, setPick, today, id = 'tg-ver', b
           </option>
         ))}
       </SelectInput>
+      <span id={`${id}-note`} className="tgv__note">{pick ? 'Picked here: overrides Targets in use' : 'From Targets in use'}</span>
     </span>
   );
 }

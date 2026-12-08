@@ -157,7 +157,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
         <div className="iform__wide">
           <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
             <Field id="cag-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-              <DateInput id="cag-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
+              <DateInput id="cag-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
             </Field>
           </VersionLead>
         </div>
@@ -337,10 +337,10 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
           </SelectInput>
         </Field>
         <Field id="crec-from" label="From" required error={show('from')} hint="The RP’s accepted agreement’s effective date, to start with.">
-          <DateInput id="crec-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
+          <DateInput id="crec-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
         </Field>
         <Field id="crec-to" label="To" optional error={show('to')} hint="The last day this agreement applies. Empty: until it’s changed.">
-          <DateInput id="crec-to" value={to} invalid={!!show('to')} onChange={(v) => setTo(v)} />
+          <DateInput id="crec-to" value={to} invalid={!!show('to')} onChange={({ target: { value: v } }) => setTo(v)} />
         </Field>
         {gstCountry && (
           <>
@@ -544,10 +544,10 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       </Field>
       {/* Jovial, 2 Dec: the dates are when the application was created; Intake months (below) is when the student starts */}
       <Field id="cnt-starts" label="Applications created from" required error={show('dates')} hint="The day each application was created. When students start is Intake months, below.">
-        <DateInput id="cnt-starts" value={v.starts} invalid={!!show('dates')} onChange={(v) => set({ starts: v })} />
+        <DateInput id="cnt-starts" value={v.starts} invalid={!!show('dates')} onChange={({ target: { value: v } }) => set({ starts: v })} />
       </Field>
       <Field id="cnt-ends" label="Applications created until" required>
-        <DateInput id="cnt-ends" value={v.ends} invalid={!!show('dates')} onChange={(v) => set({ ends: v })} />
+        <DateInput id="cnt-ends" value={v.ends} invalid={!!show('dates')} onChange={({ target: { value: v } }) => set({ ends: v })} />
       </Field>
 
       {/* Jovial, 2 Dec: sales regions and specific RPs, either or both (replaces 13 Nov's RPs only) */}

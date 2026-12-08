@@ -28,8 +28,9 @@ export const NAV: NavItem[] = [
   { key: 'ips', label: 'Institution partners', short: 'Partners', icon: 'briefcase' },
   // 11 Nov (Jovial, Q107): Finance creates a notice; RP Ops (BAP) issues it to the RPs
   // Jovial, 4 Dec: no Notices page of its own; RP Ops sets notices up in Commission setup › Notices and picks the RPs
-  // Jovial, 18 Nov: RP Ops sets up RP records and agreements (a part of what Finance edits in Commissions › Setup)
-  { key: 'commsetup', label: 'Commission setup', short: 'Setup', icon: 'sliders' },
+  // Jovial, 8 Dec (roles sheet): RP Ops sees only the notice setup, where it maps a notice to its RPs; RP records and
+  // agreements are Finance's (replaces 18 Nov, R183)
+  { key: 'commsetup', label: 'Notices', short: 'Notices', icon: 'sliders' },
 ];
 
 /** 6 Nov access sheet: the pages RP Ops only looks at (Mail V, Students V, Applications V). */
@@ -44,3 +45,6 @@ export const FIRST: Section = 'home';
 
 /** Dashboards (3 Dec): in the menu after My work, while Admin's dashboard access gives this role or person a section. */
 export const DASH_AFTER: Section = 'work';
+
+/** Jovial, 8 Dec (roles sheet): the Commissions › Setup tabs RP Ops sees: Notices only (it maps a notice to its RPs). */
+export const SETUP_TABS = ['notices'] as const;

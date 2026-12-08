@@ -27,7 +27,7 @@ export function Admissions({ d, s, f, setF, now, unlocks, courses, closeReasons,
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
   return (
     <div className="ins">
-      <PageHead title="Admissions" lead="Applications by university and stage, how long they wait, and what to chase. Every number opens the students behind it." />
+      <PageHead title="Admissions" lead="Applications by university and stage, how long they wait, and what to chase." />
       <FilterBar d={d} f={f} set={setF} />
       <Tabs label="Admissions dashboards" value={tab} items={tabs} onPick={setTab} />
       {tab === 'tracker' && <Tracker apps={apps} s={s} n={n} unlocks={unlocks} />}
@@ -64,17 +64,17 @@ function Tracker({ apps, s, n, unlocks }: { apps: RepApp[]; s: InsightSettings; 
     { h: 'Country', v: (r) => r.dest },
     { h: 'Applications', n: true, v: (r) => n(r.c.apps, `${r.name}: applications`), csv: (r) => r.c.apps.length },
     { h: 'Offers', n: true, v: (r) => n(r.c.offers, `${r.name}: offers`), csv: (r) => r.c.offers.length },
-    { h: 'App → offer', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
+    { h: 'Offer rate', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
     { h: 'Deposits', n: true, v: (r) => n(r.c.deposits, `${r.name}: deposits`), csv: (r) => r.c.deposits.length },
-    { h: 'App → deposit', n: true, v: (r) => pct(rate(r.c.deposits.length, r.c.apps.length)) },
-    { h: msOf(s, 'enroldoc').label, n: true, v: (r) => n(r.c.enroldoc, `${r.name}: ${CONFIRM_DOC.toLowerCase()} issued`), csv: (r) => r.c.enroldoc.length },
+    { h: 'Deposit rate', n: true, v: (r) => pct(rate(r.c.deposits.length, r.c.apps.length)) },
+    { h: CONFIRM_DOC, n: true, v: (r) => n(r.c.enroldoc, `${r.name}: ${CONFIRM_DOC.toLowerCase()} issued`), csv: (r) => r.c.enroldoc.length },
     { h: 'Enrolments', n: true, v: (r) => n(r.c.enrolled, `${r.name}: enrolled`), csv: (r) => r.c.enrolled.length },
     { h: DEFER_KIND, n: true, v: (r) => n(r.c.deferred, `${r.name}: ${DEFER_KIND.toLowerCase()}`), csv: (r) => r.c.deferred.length },
-    { h: 'Needed for top slab', n: true, v: (r) => (r.need === null ? <span className="ins-note">No tiers</span> : <span title={`Top slab from ${r.top} enrolments · ${r.tier}`}>{r.need}</span>), csv: (r) => r.need ?? '' },
+    { h: 'To top tier', n: true, v: (r) => (r.need === null ? <span className="ins-note">No tiers</span> : <span title={`Top tier from ${r.top} enrolments · ${r.tier}`}>{r.need}</span>), csv: (r) => r.need ?? '' },
   ];
   return (
     <>
-      <Card title="University performance tracker" sub={`Per application, by university (a deferral is two applications: the original, closed as ${DEFER_KIND}, and its copy for the new intake) · Needed for top slab: from the commission rules (the university's tier, else its IP group's), counted in the tier's own window`} flush action={<CsvButton name="university-tracker" rows={rows} cols={cols} />}>
+      <Card title="University performance tracker" sub="Applications, offers, deposits and enrolments by university." info={`Offer rate and deposit rate: of the university's applications. A deferral is two applications (the original, closed as ${DEFER_KIND}, and its copy). To top tier: enrolments still needed to reach the university's top commission tier (or its IP group's), counted in the tier's own window.`} flush action={<CsvButton name="university-tracker" rows={rows} cols={cols} />}>
         <Table rows={rows} cols={cols} rowKey={(r) => r.uni} />
       </Card>
     </>
@@ -266,7 +266,7 @@ function Offers({ apps, s, n, open }: { apps: RepApp[]; s: InsightSettings; n: N
     { h: 'Sub → offer', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.submitted.length)) },
     { h: 'Unconditional', n: true, v: (r) => n(r.c.uncond, `${r.k}: unconditional`), csv: (r) => r.c.uncond.length },
     { h: 'Offer → uncond.', n: true, v: (r) => pct(rate(r.c.uncond.length, r.c.offers.length)) },
-    { h: 'App → offer', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
+    { h: 'Offer rate', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
     { h: 'Closed after submission', n: true, v: (r) => n(r.dec, `${r.k}: closed after submission`), csv: (r) => r.dec.length },
     { h: `Of them ${DEFER_KIND.toLowerCase()}`, n: true, v: (r) => n(r.c.deferred, `${r.k}: ${DEFER_KIND.toLowerCase()}`), csv: (r) => r.c.deferred.length },
   ];

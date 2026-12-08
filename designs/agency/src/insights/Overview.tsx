@@ -4,7 +4,7 @@ import type { Reporting, RepApp } from './data';
 import { DEFER_KIND } from '../data/applications';
 import { ageing, applyFilters, isDeferred, byUniversity, daysSince, funnel, isLive, lastChange, pct, reached, reachedAt, series, studentStates, type Filters, type Grain, type InsightSettings } from './metrics';
 import { Icon } from '../components/Icon';
-import { Card, CsvButton, Drill, FilterBar, Num, Seg, Table, TimeBars, type Col } from './parts';
+import { Card, CsvButton, Drill, FilterBar, Info, Nil, Num, Seg, Table, TimeBars, type Col } from './parts';
 
 /**
  * Overview (dashboards round 1, 18 Nov): where every application is, for the filters picked. Every number opens
@@ -17,8 +17,8 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
   const open = (title: string, l: RepApp[]) => setDrill({ title, apps: l });
   const [grain, setGrain] = useState<Grain>('week');
   const [run, setRun] = useState<'per' | 'run'>('per');
-  const [dgrain, setDgrain] = useState<Grain>('week');
-  const [drun, setDrun] = useState<'per' | 'run'>('per');
+  // D10 (8 Dec): one control above both charts
+  const dgrain = grain, drun = run;
   const M = (k: string) => s.milestones.find((m) => m.key === k)!;
   const fun = useMemo(() => funnel(apps, s.milestones), [apps, s]);
   const live = apps.filter(isLive);
@@ -62,10 +62,15 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
   const depShare = st.students ? st.deposit.length / st.students : 0;
   return (
     <div className="ins">
-      <PageHead title="Overview" lead="Where every application is, for the filters you pick. A deferral is two applications (the original, closed as Deferred, and its copy); students count each student once. Every number opens the applications behind it." />
+      <PageHead title="Overview" lead="Where every application is, for the filters you pick. Every number opens its applications." />
       <FilterBar d={d} f={f} set={setF} />
 
-      <section className="ins-card ins-flow" aria-label="The journey">
+      <section className="ins-card ins-flow" aria-labelledby="ins-flow-t">
+        {/* D7 (8 Dec): the tiles are the key stages; the funnel further down has every stage */}
+        <h2 className="ins-card__t ins-flow__t" id="ins-flow-t">
+          Key stages
+          <Info text={`${steps.map((x) => (x.k === 'received' ? 'Applications' : x.m.label)).join(', ')}: the milestones set in Dashboard settings. A deferral is two applications (the original, closed as ${DEFER_KIND}, and its copy). The Application funnel below lists every stage.`} />
+        </h2>
         <div className="ins-flow__steps" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
           {steps.map((x, i) => {
             const h0 = tall(x.l), h1 = tall(steps[i + 1]?.l ?? x.l);
@@ -107,8 +112,11 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
 
       <section className="ins-card ins-people" aria-labelledby="ins-people-t">
         <div>
-          <h2 className="ins-card__t" id="ins-people-t">Students</h2>
-          <p className="ins-card__sub">Each student counts once, however many applications they have. Safe: a visa granted on any of them. Drop: every application closed. WIP: the rest.</p>
+          <h2 className="ins-card__t" id="ins-people-t">
+            Students
+            <Info text={`Safe: ${M('visa').label} on any of their applications. In progress: still moving. Drop: every application closed.`} />
+          </h2>
+          <p className="ins-card__sub">Each student counts once, however many applications they have.</p>
         </div>
         <div className="ins-people__grid">
           <button type="button" className="ins-people__uniq" onClick={() => open('Unique applicants', apps)}>
@@ -117,20 +125,18 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
             <span className="ins-flow__line">from {apps.length.toLocaleString('en-GB')} applications</span>
           </button>
           <div className="ins-people__split">
-            <div className="ins-people__stack" role="img" aria-label={`Safe ${st.safe.length}, WIP ${st.wip.length}, Drop ${st.drop.length}`}>
+            <div className="ins-people__stack" role="img" aria-label={`Safe ${st.safe.length}, In progress ${st.wip.length}, Drop ${st.drop.length}`}>
               {([['safe', st.safe], ['wip', st.wip], ['drop', st.drop]] as const).map(([k, l]) =>
-                l.length ? <span key={k} className={`ins-people__seg is-${k}`} style={{ flexGrow: l.length }} title={`${k === 'wip' ? 'WIP' : k[0].toUpperCase() + k.slice(1)}: ${l.length}`} /> : null,
+                l.length ? <span key={k} className={`ins-people__seg is-${k}`} style={{ flexGrow: l.length }} title={`${k === 'wip' ? 'In progress' : k[0].toUpperCase() + k.slice(1)}: ${l.length}`} /> : null,
               )}
             </div>
             <div className="ins-people__keys">
-              {([['safe', 'Safe', st.safe, `reached ${M('visa').label}`], ['wip', 'WIP', st.wip, 'in progress'], ['drop', 'Drop', st.drop, 'every application closed']] as const).map(([k, t, l, w]) => (
+              {([['safe', 'Safe', st.safe], ['wip', 'In progress', st.wip], ['drop', 'Drop', st.drop]] as const).map(([k, t, l]) => (
                 <button key={k} type="button" className={`ins-people__key is-${k}`} onClick={() => l.length && open(`Students: ${t}`, studentsOf(l))}>
                   <span className="ins-people__dot" aria-hidden="true" />
                   <span className="ins-people__kt">{t}</span>
                   <span className="ins-people__kn">{l.length.toLocaleString('en-GB')}</span>
-                  <span className="ins-flow__line">
-                    {share(l.length, st.students)} · {w}
-                  </span>
+                  <span className="ins-flow__line">{share(l.length, st.students)} of students</span>
                 </button>
               ))}
             </div>
@@ -149,24 +155,20 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
         </div>
       </section>
 
+      <div className="ins-ctrls ins-ctrls--charts" role="group" aria-label="Both charts">
+        <Seg label="Show" value={run} items={[['per', 'Per period'], ['run', 'Running total']]} onPick={setRun} />
+        <Seg label="Group by" value={grain} items={[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} onPick={setGrain} />
+      </div>
       <div className="ins__grid">
         <Card title="Applications" sub="By date received. A bar opens its applications.">
-          <div className="ins-ctrls">
-            <Seg label="Show" value={run} items={[['per', 'Per period'], ['run', 'Running total']]} onPick={setRun} />
-            <Seg label="Group by" value={grain} items={[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} onPick={setGrain} />
-          </div>
           <TimeBars points={pts} grain={grain} running={run === 'run'} label="Applications received" open={open} />
         </Card>
         <Card title="Deposits" sub="By the date the deposit was confirmed.">
-          <div className="ins-ctrls">
-            <Seg label="Show" value={drun} items={[['per', 'Per period'], ['run', 'Running total']]} onPick={setDrun} />
-            <Seg label="Group by" value={dgrain} items={[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} onPick={setDgrain} />
-          </div>
           <TimeBars points={dpts} grain={dgrain} running={drun === 'run'} label="Deposits" open={open} />
         </Card>
       </div>
 
-      <Card title="Application funnel" sub="How many reached each stage, their share of all, and the step from the stage before. A number opens its applications.">
+      <Card title="Application funnel" sub="How many reached each stage. A number opens its applications." info="Share: of every application. Step: of the stage before.">
         <div className="ins-scroll">
           <table className="itab ins-tab ins-ftab">
             <thead>
@@ -187,7 +189,7 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
                   <td className="n">{pct(x.share)}</td>
                   <td className="n">
                     {i === worst && <span className="ins-drop">Biggest drop</span>}
-                    {x.step === null ? <span className="ins-nil" aria-label="None" /> : pct(x.step)}
+                    {x.step === null ? <Nil /> : pct(x.step)}
                   </td>
                 </tr>
               ))}
@@ -196,7 +198,7 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
         </div>
       </Card>
 
-      <Card title="Where applications are stuck" sub="Live applications at each stage, split by days since their status last changed. The redder, the longer they've waited. A part opens its applications.">
+      <Card title="Where applications are stuck" sub="Live applications at each stage, by days since their status last changed." info="The redder, the longer they've waited. A part opens its applications; hover a narrow part for its count. Average wait: the mean days since the status last changed, for that stage's live applications.">
         <ul className="ins-agekey" aria-label="Days since the status last changed">
           {age.labels.map((l, i) => (
             <li key={l}>
@@ -219,7 +221,8 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
                   {r.cells.map((c, i) =>
                     c.length ? (
                       <button key={i} type="button" className={`ins-age__seg ${tone(i)}`} style={{ flexGrow: c.length }} title={`${age.labels[i]}: ${c.length}`} aria-label={`${r.m.label}, ${age.labels[i]}: ${c.length}, open the list`} onClick={() => open(`${r.m.label}, ${age.labels[i]} since last change`, c)}>
-                        <span className="ins-age__n">{c.length}</span>
+                        {/* D12 (8 Dec): no number on a part too narrow for it (it's in the hover) */}
+                        {c.length / fullest >= 0.05 && <span className="ins-age__n">{c.length}</span>}
                       </button>
                     ) : null,
                   )}
@@ -227,7 +230,7 @@ export function Overview({ d, s, f, setF, now }: { d: Reporting; s: InsightSetti
               </span>
               <span className="ins-age__avg">
                 {r.avg.toFixed(0)} days
-                <span>average</span>
+                <span>average wait</span>
               </span>
             </li>
           ))}

@@ -362,7 +362,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           was && (
             <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, start, nv.replaces(from), 'Intakes')} onVersions={was.earlier.length ? onVersions : undefined}>
               <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-                <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
+                <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
               </Field>
             </VersionLead>
           )
@@ -623,7 +623,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
         edit && (
           <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier?.length ? onVersions : undefined}>
             <Field id="cgr-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-              <DateInput id="cgr-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
+              <DateInput id="cgr-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
             </Field>
           </VersionLead>
         )

@@ -800,9 +800,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                 {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
                 <div className="clines__dates" role="group" aria-label="Due between">
                   <span className="cmuted">Due between</span>
-                  <DateInput id="clines-from" aria-label="Due from" value={v.from} max={v.to || undefined} onChange={(from) => set({ from })} />
+                  <DateInput id="clines-from" aria-label="Due from" value={v.from} max={v.to || undefined} onChange={({ target: { value: from } }) => set({ from })} />
                   <span className="cmuted">and</span>
-                  <DateInput id="clines-to" aria-label="Due to" value={v.to} min={v.from || undefined} onChange={(to) => set({ to })} />
+                  <DateInput id="clines-to" aria-label="Due to" value={v.to} min={v.from || undefined} onChange={({ target: { value: to } }) => set({ to })} />
                 </div>
                 <div className="clines__popfoot">
                   <Button size="sm" variant="secondary" onClick={() => (setAdvOpen(() => false), document.getElementById('clines-more')?.focus())}>
@@ -1247,7 +1247,7 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
           </Field>
         )}
         <Field id="cpay-date" label="Date received" required error={tried ? err.date : null}>
-          <DateInput id="cpay-date" value={date} invalid={tried && !!err.date} onChange={(v) => setDate(v)} />
+          <DateInput id="cpay-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
         </Field>
         <Field id="cpay-bank" label="Bank account" required error={tried ? err.bank : null} hint="Where the money landed. Money that can’t be matched to lines yet stays in Suspense in Xero.">
           <SelectInput id="cpay-bank" value={bank} placeholder="Choose the bank account" invalid={tried && !!err.bank} onChange={(e) => (setBank(e.target.value), setGot(null))}>
@@ -1392,7 +1392,7 @@ function ClawbackSheet({ t, already, onClose, onDone, ask }: { t: Tx | null; alr
           <TextInput id="ccb-amount" inputMode="decimal" value={amount ?? ''} invalid={tried && !!err.amount} onChange={(e) => setAmount(e.target.value.trim() === '' ? null : Number(e.target.value.replace(/,/g, '')))} />
         </Field>
         <Field id="ccb-date" label="Date" required error={tried ? err.date : null}>
-          <DateInput id="ccb-date" value={date} invalid={tried && !!err.date} onChange={(v) => setDate(v)} />
+          <DateInput id="ccb-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
         </Field>
         <Field id="ccb-why" label="Why" required error={tried ? err.reason : null} className="iform__wide" hint="Shown to the RP with its recovery.">
           <TextInput id="ccb-why" value={reason} placeholder="Like: the student withdrew in the first semester" invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
@@ -1448,7 +1448,7 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
     <Sheet open={!!txs} onClose={onClose} center className="iform" title="Mark paid" sub={txs ? `${txs.length} ${txs.length === 1 ? 'line' : 'lines'} to ${txs[0].rpName}: ${totalsText(sums)}` : undefined} footer={<Foot onClose={onClose} label="Mark paid" onGo={go} />}>
       <div className="iform__grid">
         <Field id="cpaid-date" label="Date paid" required error={tried ? err.date : null}>
-          <DateInput id="cpaid-date" value={date} invalid={tried && !!err.date} onChange={(v) => setDate(v)} />
+          <DateInput id="cpaid-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
         </Field>
         {from && (
           <>
@@ -1612,13 +1612,13 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
           </>
         )}
         <Field id="cov-txdate" label="Transaction date" hint={txDateOf(t, s) ? `Now ${dayText(txDateOf(t, s))}` : 'Not invoiced yet: empty until it is, unless you set it.'}>
-          <DateInput id="cov-txdate" value={txDate} onChange={setTxDate} />
+          <DateInput id="cov-txdate" value={txDate} onChange={(e) => setTxDate(e.target.value)} />
         </Field>
         <Field id="cov-fee" label={`Course fee (${t.currency})`} error={tried ? err.fee : null} hint="The fee the line was worked out on, as the university has it. Empty: as worked out.">
           <MoneyInput id="cov-fee" value={fee} invalid={tried && !!err.fee} onChange={setFee} />
         </Field>
         <Field id="cov-due" label="Due date" required={!!t.due} error={tried ? err.due : null} hint={t.base.due ? `Worked out: ${dayText(t.base.due)}` : 'Not due yet: set once the RP is asked for its invoice.'}>
-          <DateInput id="cov-due" value={due} invalid={tried && !!err.due} onChange={setDue} />
+          <DateInput id="cov-due" value={due} invalid={tried && !!err.due} onChange={(e) => setDue(e.target.value)} />
         </Field>
         {/* Jovial, 8 Dec: no Hold field (a hold already set stays as it is) */}
         {/* UI review, 8 Dec (C14): plain statuses, No change first */}

@@ -48,6 +48,7 @@ import {
   type TargetVersion,
   type VersionKind,
   nameText,
+  QUARTERS,
 } from './targets';
 
 type Store = { versions: TargetVersion[]; log: TargetLog[] };
@@ -143,6 +144,21 @@ export function Targets({
   };
   // Jovial, 8 Dec: a row is changed in place, in the table (no pop-up); Enter saves, Esc cancels
   const [editKey, setEditKey] = useState<string | null>(null);
+  // D23 (8 Dec): How targets work is open the first time, folded once someone has closed it (this browser remembers)
+  const [firstVisit] = useState(() => {
+    try {
+      return localStorage.getItem('gsp-targets-how') !== 'seen';
+    } catch {
+      return true;
+    }
+  });
+  const seenHow = () => {
+    try {
+      localStorage.setItem('gsp-targets-how', 'seen');
+    } catch {
+      /* private mode: it opens again next time */
+    }
+  };
   const [editVals, setEditVals] = useState<Record<string, string>>({});
   const saveInline = (r: TargetRow) => {
     if (!version) return;
@@ -158,7 +174,7 @@ export function Targets({
   const madeFrom = version?.base ? versions.find((x) => x.id === version.base)?.name ?? 'an earlier version' : null;
   return (
     <div className="ins">
-      <PageHead title="Targets" lead="What the business aims for: applications, enrolments and revenue, for the company and down to sales regions, BDMs and RPs, and destinations, universities and IPs. A draft changes freely; a published version never does. Leadership compares with a published one.">
+      <PageHead title="Targets" lead="What the business aims for: applications, enrolments and revenue, at every level.">
         {!readOnly && (
           <Button iconLeft={<Icon name="upload" size={18} />} onClick={() => setPop({ kind: 'upload' })}>
             Upload targets
@@ -166,8 +182,9 @@ export function Targets({
         )}
       </PageHead>
       {note}
-      <section className="ins-card">
-        <h2 className="ins-card__t">How targets work</h2>
+      {/* UI review D23 (8 Dec): How targets work, open on a first visit, folded after */}
+      <details className="ins-card tg-how" open={firstVisit} onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open || seenHow()}>
+        <summary className="ins-card__t">How targets work</summary>
         <ol className="ins-steps">
           <li>
             <strong>Three targets</strong>, each counted by <strong>intake</strong> (course start), as the country reports and the P&amp;L: <strong>Applications</strong> and <strong>Enrolments</strong> (unique students, a deferral once), and <strong>Revenue</strong>, one figure in {BASE_CURRENCY} at the version’s own <strong>plan rates</strong>, so a moving exchange rate never reads as performance. Per quarter or month of the financial year.
@@ -179,7 +196,7 @@ export function Targets({
             <strong>Publish</strong> it from a day: from then on it never changes (a change is a new revision). Only <strong>Leadership</strong> compares with targets: the latest active version unless another is picked there, with the <strong>forecast</strong> for enrolments and what’s expected for revenue.
           </li>
         </ol>
-      </section>
+      </details>
       {/* Jovial, 8 Dec: each level can use its own version (company from one file, BDMs, regions, RPs, IPs from others) */}
       <section className="ins-card" aria-labelledby="tg-use-t">
         <div className="ins-card__head">
@@ -280,7 +297,7 @@ export function Targets({
               <SelectInput id="tg-open" value={version.id} onChange={(e) => setOpenId(e.target.value)}>
                 {seen.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {isDraft(x) ? `${x.name} · Draft` : `${x.name} · ${kindText(x)}, from ${dayText(x.from)}${x.id === shown ? ' (Leadership compares with it)' : ''}`}
+                    {isDraft(x) ? `${x.name} · Draft` : `${x.name}${x.projection ? ` · ${PROJECTION}` : ''}${x.id === shown ? ' · In use' : ''}`}
                   </option>
                 ))}
               </SelectInput>
@@ -365,14 +382,16 @@ export function Targets({
                   </tr>
                 </thead>
                 <tbody>
-                  {pg.rows.map((r) => {
+                  {pg.rows.map((r, i) => {
                     const k = `${r.level}|${r.name}|${r.period}`;
                     const on = editKey === k;
+                    // UI review D26 (8 Dec): a name and level show once for their run of periods (kept for screen readers)
+                    const same = i > 0 && pg.rows[i - 1].name === r.name && pg.rows[i - 1].level === r.level;
                     return (
-                      <tr key={k} className={on ? 'tg-row--edit' : undefined}>
-                        <td>{nameText(r.level, r.name)}</td>
-                        <td>{r.level}</td>
-                        <td>{r.period}</td>
+                      <tr key={k} className={`${on ? 'tg-row--edit' : ''}${same ? ' tg-row--cont' : ''}`.trim() || undefined}>
+                        <td>{same ? <span className="vh">{nameText(r.level, r.name)}</span> : nameText(r.level, r.name)}</td>
+                        <td>{same ? <span className="vh">{r.level}</span> : r.level}</td>
+                        <td title={periodTip(r.period)}>{periodText(r.period)}</td>
                         {TARGET_METRICS.map((c) => (
                           <td key={c.key} className="n">
                             {on && (!isRevenue(c.key) || REVENUE_LEVELS.includes(r.level)) ? (
@@ -867,4 +886,19 @@ function UploadSheet({ open, names, versions, onClose, onSave }: { open: boolean
       </div>
     </Sheet>
   );
+}
+
+/** UI review D4 (8 Dec): a target's period in words: "AMJ 26" reads "Apr–Jun 26", a month "Apr 26"; the key in the tooltip. */
+function periodText(p: string) {
+  const q = /^([A-Z]{3}) '?(\d\d)$/.exec(p.trim());
+  const hit = q && QUARTERS.find(([k]) => k === q[1]);
+  const mon = (n: number) => new Date(2000, n - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+  if (hit && q) return `${mon(hit[1][0])}–${mon(hit[1][2])} ${q[2]}`;
+  const m = /^(\d{4})-(\d\d)$/.exec(p.trim());
+  return m ? `${mon(+m[2])} ${m[1].slice(2)}` : p;
+}
+function periodTip(p: string) {
+  const q = /^([A-Z]{3}) '?(\d\d)$/.exec(p.trim());
+  const i = q ? QUARTERS.findIndex(([k]) => k === q[1]) : -1;
+  return i >= 0 ? `Q${i + 1} (${p})` : undefined;
 }

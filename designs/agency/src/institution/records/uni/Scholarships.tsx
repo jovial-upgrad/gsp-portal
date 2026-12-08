@@ -190,7 +190,7 @@ function ScholarshipForm({ s, currency, onCancel, onSave }: { s: Scholarship | '
           </div>
         </Field>
         <Field id="isch-expires" label="Expiry date" required error={show('expires')} hint="The last day it can be offered. After it, partners don’t see it.">
-          <input id="isch-expires" className="control" type="date" value={v.expires ?? ''} onChange={(e) => set({ expires: e.target.value })} aria-invalid={!!show('expires')} />
+          <TextInput id="isch-expires" type="date" value={v.expires ?? ''} invalid={!!show('expires')} onChange={(e) => set({ expires: e.target.value })} />
         </Field>
         <Field id="isch-from" label="Students from" optional className="iform__wide">
           <MultiPick id="isch-from" label="Students from" value={v.from} options={COUNTRY_NAMES} onChange={(from) => set({ from })} empty="All countries" all="All countries" search />

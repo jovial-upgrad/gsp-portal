@@ -358,7 +358,7 @@ function PeriodDates({ label, n, skipFirst, values, est, onSave }: { label: stri
               end(edit);
             }}
           >
-            <DateInput id="gfee-period" className="gedit__control" value={v} invalid={bad} aria-describedby={bad ? 'gfee-period-err' : undefined} onChange={(x) => (setV(x), setBad(false))} />
+            <DateInput id="gfee-period" className="gedit__control" value={v} invalid={bad} aria-describedby={bad ? 'gfee-period-err' : undefined} onChange={({ target: { value: x } }) => (setV(x), setBad(false))} />
             {bad && (
               <span id="gfee-period-err" className="gedit__err" role="alert">
                 Pick a date.

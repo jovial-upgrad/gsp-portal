@@ -18,7 +18,7 @@ export function Sales({ d, s, f, setF, now, bdmRows, tabs = tabList('sales') }: 
   const n = (l: RepApp[], t: string) => <Num apps={l} open={open} title={t} />;
   return (
     <div className="ins">
-      <PageHead title="Sales" lead="How each regional manager, BDM and RP is doing, and what's still to come. Every number opens the students behind it." />
+      <PageHead title="Sales" lead="How each regional manager, BDM and RP is doing, and what's still to come." />
       <FilterBar d={d} f={f} set={setF} />
       <Tabs label="Sales dashboards" value={tab} items={tabs} onPick={setTab} />
       {tab === 'tracker' && <Tracker d={d} apps={apps} s={s} n={n} bdmRows={bdmRows} />}
@@ -47,7 +47,9 @@ function Tracker({ d, apps, s, n, bdmRows }: { d: Reporting; apps: RepApp[]; s: 
   const byBdm = [...groupBy(apps, (a) => a.bdm).entries()].map(([bdm, l]) => ({ bdm, rm: rmOf(bdm), region: l[0].region, city: citiesOf(bdm), l }));
   // a regional manager's row adds up their BDMs
   const gm = new Map<string, typeof byBdm>();
-  byBdm.forEach((x) => gm.set(x.rm || x.region, [...(gm.get(x.rm || x.region) ?? []), x]));
+  // D15 (8 Dec): a group is a regional manager, or (with none) a sales region, and its heading says which
+  const groupKey = (x: (typeof byBdm)[number]) => (x.rm ? `Regional manager: ${x.rm}` : `Sales region: ${x.region} (no regional manager)`);
+  byBdm.forEach((x) => gm.set(groupKey(x), [...(gm.get(groupKey(x)) ?? []), x]));
   const groups = [...gm.entries()].sort((a, b) => b[1].length - a[1].length);
   type R = (typeof byBdm)[number] & { head?: boolean; label: string };
   const rows: R[] = groups.flatMap(([key, l]) => [
@@ -56,7 +58,9 @@ function Tracker({ d, apps, s, n, bdmRows }: { d: Reporting; apps: RepApp[]; s: 
   ]);
   const cols: Col<R>[] = [
     { h: 'Regional manager / application BDM', v: (r) => (r.head ? <strong>{r.label}</strong> : <span style={{ paddingLeft: 16 }}>{r.label}</span>) },
-    { h: 'City', v: (r) => (r.head ? '' : r.city) },
+    // a group's own row leaves these blank (not "nothing to count")
+    { h: 'Sales region', v: (r) => (r.head ? <span aria-hidden="true" /> : r.region), csv: (r) => (r.head ? '' : r.region) },
+    { h: 'City', v: (r) => (r.head ? <span aria-hidden="true" /> : r.city ? <span className="ins-clip" title={r.city}>{r.city}</span> : ''), csv: (r) => (r.head ? '' : r.city) },
     ...KEYS.map((k): Col<R> => ({ h: keyLabel(s, k), n: true, v: (r) => n(reachedKey(r.l, s, k), `${r.label}: ${keyLabel(s, k).toLowerCase()}`), csv: (r) => reachedKey(r.l, s, k).length })),
   ];
   const regions = [...groupBy(apps, (a) => a.region).entries()].sort((a, b) => b[1].length - a[1].length).map(([r, l]) => ({ r, l }));
@@ -194,7 +198,7 @@ function Conversions({ d, apps, s, n, open }: { d: Reporting; apps: RepApp[]; s:
     { h: DIMS.find((x) => x[0] === dim)![1].replace('By ', ''), v: (r) => r.k },
     { h: 'Applications', n: true, v: (r) => n(r.c.apps, `${r.k}: applications`), csv: (r) => r.c.apps.length },
     { h: 'Offers', n: true, v: (r) => n(r.c.offers, `${r.k}: offers`), csv: (r) => r.c.offers.length },
-    { h: 'App → offer', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
+    { h: 'Offer rate', n: true, v: (r) => pct(rate(r.c.offers.length, r.c.apps.length)) },
     { h: 'Deposits', n: true, v: (r) => n(r.c.deposits, `${r.k}: deposits`), csv: (r) => r.c.deposits.length },
     { h: 'Offer → deposit', n: true, v: (r) => pct(rate(r.c.deposits.length, r.c.offers.length)) },
     { h: 'Enrolled', n: true, v: (r) => n(r.c.enrolled, `${r.k}: enrolled`), csv: (r) => r.c.enrolled.length },

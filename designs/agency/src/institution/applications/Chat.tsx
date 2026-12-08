@@ -14,6 +14,7 @@ import { currentDocRules, currentRequestDocs, docTemplateFor } from '../../admin
 import { AssistLabel } from './parts';
 import { CondDialog, condViews } from '../../screens/applications/Conditions';
 import './applications.css';
+import { DateInput } from '../../components/DateInput';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const time = (t: number) =>
@@ -492,9 +493,7 @@ function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: {
         <span className="greq__label">
           Due <span className="muted">(optional)</span>
         </span>
-        <span className="control">
-          <input id="greq-due" className="control__input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </span>
+        <DateInput id="greq-due" value={due} onChange={(e) => setDue(e.target.value)} />
       </label>
       {tried && err && (
         <p className="gmail__err" role="alert">
@@ -642,9 +641,7 @@ function CondRequestForm({ onSend, onCancel }: { onSend: (r: { title: string; it
         <span className="greq__label">
           Due <span className="muted">(optional)</span>
         </span>
-        <span className="control">
-          <input id="gcond-due" className="control__input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </span>
+        <DateInput id="gcond-due" value={due} onChange={(e) => setDue(e.target.value)} />
       </label>
       {tried && !ok && (
         <p className="gmail__err" role="alert">

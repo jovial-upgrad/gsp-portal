@@ -40,9 +40,10 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   // 3 Dec (R225): anyone in the queue sets who has a task, with the assignee dropdown; no Pick up
   ok((await p.getByRole('combobox', { name: /^Assigned to, / }).count()) >= 1 && (await p.getByRole('button', { name: /^Pick up/ }).count()) === 0, 'My work: the assignee dropdown (edit access), no Pick up');
   await nav('Students').click(); await wait(800);
-  ok((await p.getByRole('button', { name: 'Add student' }).count()) >= 1, 'Students: Add student (edit access)');
+  // R528 (8 Dec, roles sheet): Finance only looks at students
+  ok((await p.getByRole('button', { name: 'Add student' }).count()) === 0, 'Students: no Add student (view only, R528)');
   await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
-  ok((await p.getByRole('button', { name: /^(Edit|Save)/ }).count()) >= 1, 'Student record: Edit or Save (edit access)');
+  ok((await p.getByRole('button', { name: /^(Edit|Save)/ }).count()) === 0, 'Student record: no Edit or Save (view only, R528)');
   await tab('Documents').click(); await wait(500);
   const docEdits = (await labels()).filter((l) => /^(Upload|Remove|Replace)/.test(l));
   ok(docEdits.length === 0, 'Student record › Documents: view only' + (docEdits.length ? ' (found ' + docEdits.join(', ') + ')' : ''));

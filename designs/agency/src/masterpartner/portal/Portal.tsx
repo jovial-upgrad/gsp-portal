@@ -255,7 +255,6 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
               ['State or province', mp.states.join(', ') || '—'],
               ['City', mp.cities.join(', ') || '—'],
               ['Contact', `${mp.contact.name} · ${mp.contact.email}`],
-              ['Commissions email', mp.cemail],
               ['BDM', mp.recruitment],
               ['Sales region', regionsOf(mp).join(', ')],
             ]}

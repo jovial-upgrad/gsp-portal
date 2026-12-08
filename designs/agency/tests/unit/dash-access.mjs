@@ -25,7 +25,9 @@ try {
   ok('GSP · Admissions: Overview and Admissions', keys(A.effectiveAccess(a, 'GSP · Admissions')) === 'overview,admissions');
   ok('GSP · Global Ops: Overview and Admissions', keys(A.effectiveAccess(a, 'GSP · Global Ops')) === 'overview,admissions');
   ok('GSP · Recruitment: Overview, Sales, Targets to look at', keys(A.effectiveAccess(a, 'GSP · Recruitment')) === 'overview,sales,targets' && A.effectiveAccess(a, 'GSP · Recruitment').targets.level === 'view');
-  for (const r of ['GSP · Institution', 'GSP · Institution Ops', 'GSP · RP Ops']) ok(`${r}: none`, keys(A.effectiveAccess(a, r)) === '');
+  // 8 Dec (roles sheet, Q12): Institution and RP Ops look at the Overview; Institution Ops has none
+  for (const r of ['GSP · Institution', 'GSP · RP Ops']) ok(`${r}: Overview`, keys(A.effectiveAccess(a, r)) === 'overview');
+  ok('GSP · Institution Ops: none', keys(A.effectiveAccess(a, 'GSP · Institution Ops')) === '');
   ok('a partner role has none', keys(A.effectiveAccess(a, 'RP Admin')) === '');
 
   // Jovial, 8 Dec: by role only, no person's own access
@@ -56,8 +58,8 @@ try {
   // the configuration store holds the setting, and Admin's change reaches every reader
   const S = await vite.ssrLoadModule('/src/admin/data/cfg.ts');
   ok('the configuration store seeds the dashboard access', S.cfgState().dashAccess.full === 'GSP · Admin');
-  S.setCfg((x) => ({ ...x, dashAccess: { ...x.dashAccess, roles: { ...x.dashAccess.roles, 'GSP · Institution': { overview: 'view' } } } }));
-  ok('a saved change is what every portal reads next', keys(A.effectiveAccess(S.cfgState().dashAccess, 'GSP · Institution')) === 'overview');
+  S.setCfg((x) => ({ ...x, dashAccess: { ...x.dashAccess, roles: { ...x.dashAccess.roles, 'GSP · Institution Ops': { overview: 'view' } } } }));
+  ok('a saved change is what every portal reads next', keys(A.effectiveAccess(S.cfgState().dashAccess, 'GSP · Institution Ops')) === 'overview');
   S.resetCfg();
 
   // nothing hard-coded: no page or portal decides dashboard access by itself

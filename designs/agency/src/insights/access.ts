@@ -109,8 +109,8 @@ const all = (top: boolean): DashGrant => Object.fromEntries(DASH_KEYS.map((k) =>
 /**
  * The seeded setting (Jovial, 3 Dec, defaults): Admin everything with Edit; View Only (the PM's Leadership column,
  * as on Permission Roles) everything to look at; Finance Overview and Finance; Admissions and Global Ops (the
- * Admissions Head's column) Overview and Admissions; Recruitment Overview, Sales and Targets to look at. Institution,
- * Institution Ops and RP Ops have none. (8 Dec: no person's own access; it went with by-person access.)
+ * Admissions Head's column) Overview and Admissions; Recruitment Overview, Sales and Targets to look at; Institution
+ * and RP Ops the Overview to look at (8 Dec, roles sheet). Institution Ops has none. (8 Dec: no person's own access; it went with by-person access.)
  */
 export function sampleDashAccess(): DashAccess {
   const roles: Partial<Record<Role, DashGrant>> = {
@@ -120,6 +120,9 @@ export function sampleDashAccess(): DashAccess {
     'gsp-team': { overview: 'view', admissions: 'view' },
     'gsp-globalops': { overview: 'view', admissions: 'view' },
     'gsp-recruitment': { overview: 'view', sales: 'view', targets: 'view' },
+    // Jovial, 8 Dec (roles sheet, Q12): GSP · Institution and RP Ops look at the Overview
+    'institution-partner': { overview: 'view' },
+    'rp-ops': { overview: 'view' },
   };
   return {
     full: labelOf('gsp-admin'),
