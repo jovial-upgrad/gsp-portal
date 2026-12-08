@@ -24,7 +24,7 @@ import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { CREDITED, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type UniTerms } from './model';
+import { CREDITED, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
@@ -79,7 +79,10 @@ export function LineRecord({
   onClose,
   onOpenApp,
   onPeekApp,
-  actions,
+  main,
+  more,
+  rpInvoice,
+  focus = '',
 }: {
   id: string | null;
   res: Result;
@@ -91,7 +94,13 @@ export function LineRecord({
   onOpenApp?: (app: string) => void;
   /** A line whose application is a commission record only: its record opens over the window. */
   onPeekApp?: (app: string) => void;
-  actions: (t: Tx) => MenuItem[];
+  /** Jovial, 8 Dec: the line's few actions, as buttons (the same as its three dots, but Open), and the rest under More. */
+  main: (t: Tx) => MenuItem[];
+  more: (t: Tx) => MenuItem[];
+  /** The RP's invoice for this line: look at it, accept it or send it back, here (Suman, 8 Dec). */
+  rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void };
+  /** Open on a part of the line ('invoice': the RP's invoice). */
+  focus?: '' | 'invoice';
 }) {
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;
@@ -157,7 +166,12 @@ export function LineRecord({
                 {review ? 'Back to To review' : 'Mark verified'}
               </Button>
             )}
-            <MoreMenu id={`crec-m-${t.id}`} label={`Actions for ${t.id}`} text="Actions" size="md" items={actions(t)} />
+            {more(t).length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t)} />}
+            {main(t).map((x, i) => (
+              <Button key={x.id} variant={i === main(t).length - 1 ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
+                {x.label}
+              </Button>
+            ))}
           </div>
         </div>
       }
@@ -167,7 +181,7 @@ export function LineRecord({
         <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.key === 'rp' && t.mp ? 'Master partner terms' : x.label, n: counts[x.key] || undefined }))} />
       </div>
       <div className="lw-panel" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
-        {tab === 'line' && <LineTab t={t} s={s} res={res} />}
+        {tab === 'line' && <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} />}
         {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
         {tab === 'uni' && <UniTab t={t} s={s} res={res} a={a} en={en} />}
         {tab === 'rp' && <RpTab t={t} s={s} res={res} />}
@@ -255,7 +269,11 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
   );
 }
 
-function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
+function LineTab({ t, s, res, rpInvoice, focus }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string }) {
+  const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
+  useEffect(() => {
+    if (focus === 'invoice') document.getElementById(`lw-rpinv-${t.id}`)?.scrollIntoView({ block: 'center' });
+  }, [focus, t.id]);
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const matched = t.matches ? res.byId.get(t.matches) : undefined;
   const follows = res.txs.filter((x) => x.matches === t.id);
@@ -285,6 +303,34 @@ function LineTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
           <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="num">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>
           {t.bill && <Row k="Bill">{t.bill}</Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
+          {rpInv && (
+            <div className="lw-row lw-rpinv" id={`lw-rpinv-${t.id}`}>
+              <dt>RP’s invoice</dt>
+              <dd>
+                <span className="lw-rpinv__name">
+                  <span className="iw-strong">{rpInv.file.name}</span>
+                  <span className="lw-quiet"> · {rpInv.state} · sent {dayText(new Date(rpInv.at).toISOString().slice(0, 10))}</span>
+                </span>
+                {rpInvoice && (
+                  <span className="lw-rpinv__acts">
+                    <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(rpInv)}>
+                      Preview
+                    </Button>
+                    {rpInv.state === 'To check' && (
+                      <>
+                        <Button size="sm" variant="secondary" onClick={() => rpInvoice.sendBack(rpInv)}>
+                          Send back
+                        </Button>
+                        <Button size="sm" onClick={() => rpInvoice.accept(rpInv)}>
+                          Approve
+                        </Button>
+                      </>
+                    )}
+                  </span>
+                )}
+              </dd>
+            </div>
+          )}
           {!!t.received && <Row k="Received so far">{t.gst && t.receivedGross ? <>{money(t.receivedGross, t.currency)}<span className="lw-quiet"> including GST · {money(t.received, t.currency)} before GST</span></> : money(t.received, t.currency)}</Row>}
           {t.side === 'uni' && !!t.invoice && t.owedGross != null && groupOf(t.side, t.status) === 'progress' && <Row k="Still owed">{money(t.owedGross, t.currency)}{t.gst ? <span className="lw-quiet"> including GST</span> : null}</Row>}
           {!!t.writtenOff && <Row k="Written off">{money(t.writtenOff, t.currency)}</Row>}
