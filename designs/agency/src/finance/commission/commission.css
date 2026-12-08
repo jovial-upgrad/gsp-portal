@@ -738,3 +738,58 @@
 .akeys__panel .gedit__val { flex-wrap: wrap; column-gap: var(--sp-4, 4px); row-gap: 2px; }
 .akeys__panel .gedit__val > .iw-sub { flex: 1 0 100%; order: 3; text-align: right; font-size: var(--t-caption, 12px); line-height: 1.35; font-weight: var(--fw-regular, 400); color: var(--text-3); white-space: normal; }
 .akeys__panel .gedit__val > .num { white-space: nowrap; }
+
+/* Jovial, 8 Dec: the credit note's Less / More choice and Choose notices' list, as plain choices (no fieldset box) */
+.ccn2__way,
+.cpick {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.ccn2__way > legend,
+.cpick > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.cpick {
+  flex-direction: column;
+}
+.ccn2__way .ichoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line, #d9dce3);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.ccn2__way .ichoice:has(input:checked) {
+  border-color: var(--brand, #0b2545);
+  background: var(--surface-2, #f4f6fa);
+}
+.ccn2__way .ichoice input {
+  margin: 0;
+  accent-color: var(--brand, #0b2545);
+}
+.asf__say {
+  margin: 0 auto 0 0;
+  font-size: 14px;
+  color: var(--text-2, #555);
+}
+.lw-rpinv dd {
+  display: grid;
+  gap: 8px;
+}
+.lw-rpinv__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

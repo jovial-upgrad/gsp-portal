@@ -69,6 +69,28 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     ok(/Approved/.test(await dlg().innerText()), 'approved in the record: ' + T(await dlg().locator('.lw-hero__status').innerText()));
     await p.keyboard.press('Escape');
   } else ok(false, 'no RP line Invoice in review to test');
+  // Lav via Suman: Choose notices on an RP line whose application a notice covers
+  await p.fill('#clines-q', ''); await wait(600);
+  let picked = false;
+  const rows2 = p.locator('main tbody tr');
+  for (let i = 0; i < Math.min(await rows2.count(), 40) && !picked; i++) {
+    const rid = (await rows2.nth(i).locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+    await rows2.nth(i).getByRole('button', { name: `Open ${rid}` }).click(); await wait(600);
+    await dlg().last().locator('.lw-foot__acts').getByRole('button', { name: /^More/ }).click(); await wait(300);
+    const item = p.getByRole('menuitem', { name: /Choose notices/ });
+    if (await item.count()) {
+      await item.click(); await wait(600);
+      const boxes = dlg().locator('.cpick input[type=checkbox]');
+      const n = await boxes.count();
+      ok(n > 0 && /Notices for GSP-/.test(await dlg().innerText()), `Choose notices lists the ${n} covering notices`);
+      for (let k = 0; k < n; k++) if (await boxes.nth(k).isChecked()) await dlg().locator('.cpick .check__label').nth(k).click();
+      await dlg().getByRole('button', { name: 'Save' }).click(); await wait(1000);
+      ok(/no notice applies/.test((await p.locator('[role=status]').allInnerTexts()).join(' ')), 'saving none: no notice applies to the RP commission');
+      picked = true;
+    } else await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape'); await wait(300);
+  }
+  ok(picked, 'an RP line offers Choose notices');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   console.log(`${pass} passed, ${fail} failed`); await b.close();
 })();
