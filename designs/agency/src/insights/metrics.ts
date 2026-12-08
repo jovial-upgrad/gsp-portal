@@ -62,10 +62,9 @@ export type InsightSettings = {
   incentive: { amount: number; currency: string; milestone: string };
   /** Priority IP share target (Leadership pack: 60% baseline). */
   priorityTarget: number;
-  /** IP / RP analysis: the window in months, the margin per student that counts as good, and how many enrolments a year make a big RP. */
+  /** IP / RP analysis: the window in months and the margin per student that counts as good (Jovial, 8 Dec, Q18: no "big RP" setting). */
   analysisMonths: number;
   marginPerStudent: number;
-  bigRpEnrolments: number;
   /** Active RPs (Jovial, 18 Nov): the RP record statuses that count as registered, working with GSP. */
   registeredStatuses: string[];
   /** Forecast: conversion from each stage to enrolment over the last N months (Lav, 19 Nov: 3, as visa rates are dropping). */
@@ -74,8 +73,6 @@ export type InsightSettings = {
   cosTypes: string[];
   /** The one of them the page can switch off (nice to have: with or without additional commission). */
   cosOptional: string;
-  /** The RP's share of commission used for the reporting estimates (RP COS), in %, until an RP's own terms say otherwise. */
-  rpShare: number;
   /** Commission line types that are direct commission; the rest are bonus and additional (IP / RP analysis, P&L). */
   directTypes: string[];
   /**
@@ -124,12 +121,10 @@ export const sampleInsightSettings = (): InsightSettings => ({
   priorityTarget: 60,
   analysisMonths: 12,
   marginPerStudent: 1400,
-  bigRpEnrolments: 10,
   forecastMonths: 3,
   cosTypes: ['Course commission', 'Additional commission'],
   cosOptional: 'Additional commission',
   registeredStatuses: ['Activated', 'Agreement signed'],
-  rpShare: 70,
   docBands: [0, 1, 4, 7, 10],
   rpActivityMonths: 2,
   chartDays: 60,
@@ -165,13 +160,12 @@ export const SETTING_LABELS: Partial<Record<keyof InsightSettings, string>> = {
   priorityTarget: 'Priority IP share target (%)',
   incentive: 'Incentive per admission',
   analysisMonths: 'IP / RP analysis window (months)',
-  marginPerStudent: 'Good gross profit per student (AUD)',
-  bigRpEnrolments: 'A big RP gives at least (enrolments a year)',
+  marginPerStudent: 'Good gross profit a student (AUD)',
   registeredStatuses: 'Registered RPs: record statuses',
   forecastMonths: 'Forecast learns from the last (months)',
   directTypes: 'Direct commission: line types',
-  cosTypes: 'RP COS %: line types counted',
-  cosOptional: 'RP COS %: the type the page can leave out',
+  cosTypes: 'Line types in RP cost of sales %',
+  cosOptional: 'Type the page can leave out of RP cost of sales %',
 };
 const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString('en-GB', { month: 'long' });
 /** A setting's value as words, for the log. */

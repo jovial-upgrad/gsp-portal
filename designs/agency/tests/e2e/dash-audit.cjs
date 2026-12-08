@@ -98,11 +98,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await dash(p, 'Leadership');
   t = await main(p);
   ok((await p.locator('#tg-ver').count()) === 1 && !/Download the pack/.test(t), 'Leadership has the version picker and no Download the pack');
-  ok(!(await p.locator('.tgm__bar').count()) && (await p.locator('.tgm').count()) > 0 && /\d+ \/ \d+ · \d+%/.test(t), 'Leadership targets are plain numbers: actual / target · %');
+  ok(!(await p.locator('.tgm__bar').count()) && (await p.locator('.tgm').count()) > 0 && /\d+ \/ \d+\s+\d+%/.test(t), 'Leadership targets are plain numbers: actual / target, then % (UI review D22: two lines)');
   const thq = await p.$$eval('.ins-card th', (x) => x.map((y) => y.textContent.trim()));
   await p.getByRole('button', { name: 'Monthly', exact: true }).first().click(); await wait(800);
   const ths = [...thq, ...(await p.$$eval('.ins-card th', (x) => x.map((y) => y.textContent.trim())))];
-  ok(!thq.includes('Apr 26') && ths.includes('Apr 26') && ths.includes('AMJ 26') && !ths.some((h) => /^[A-Z]{3}-\d\d$/.test(h)), 'month headers in sentence case (Apr 26, AMJ 26); Quarterly and Monthly apart');
+  ok(!thq.includes('Apr 26') && ths.includes('Apr 26') && ths.includes('Apr–Jun 26') && !ths.some((h) => /^[A-Z]{3}-\d\d$/.test(h)), 'month headers in sentence case (Apr 26, Apr–Jun 26: UI review D4); Quarterly and Monthly apart');
   ok((await p.locator('.ins-split__s').count()) > 0, 'a share sits beneath its count, muted');
   await dash(p, 'Overview');
   ok((await stat(p, 'Applications')) === apps0, 'Overview is live again');
@@ -122,12 +122,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   // the Projection tick on the version
   await p.selectOption('#tg-open', 'tv-bd-proj'); await wait(800);
   ok(await p.isChecked('#tg-proj'), 'Bangladesh projection is ticked Projection');
-  ok(/Bangladesh projection · Revision, projection/.test(await p.$eval('#tg-open', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the version list marks the projection');
+  ok(/Bangladesh projection · Projection/.test(await p.$eval('#tg-open', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the version list marks the projection');
   await p.selectOption('#tg-open', 'tv-aop'); await wait(800);
   await p.locator('label[for="tg-proj"]').click(); await wait(800);
   t = await main(p);
   ok(/ticked Projection on AOP FY27: no → yes/.test(t), 'ticking Projection is logged');
-  ok(/Revised 30 Oct · Revision, from 30 Oct 2026 \(Leadership compares with it\)/.test(await p.$eval('#tg-open', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the default is still the latest plan version');
+  ok(/Revised 30 Oct · In use/.test(await p.$eval('#tg-open', (s) => [...s.options].map((o) => o.textContent).join('|'))), 'the default is still the latest plan version');
   await p.locator('label[for="tg-proj"]').click(); await wait(800);
   // upload with month and quarter rows
   await p.getByRole('button', { name: 'Upload targets' }).click(); await wait(600);
@@ -145,8 +145,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
 
   /* ---------- 3. Settings: ranges, the log ---------- */
   await dash(p, 'Dashboard settings');
-  ok(/Ranges and windows/.test(await main(p)) && (await p.inputValue('#ds-bands')) === '0, 1, 4, 7, 10' && (await p.inputValue('#ds-genWeeks')) === '12', 'the old fixed ranges are settings with their values');
-  await p.fill('#ds-genWeeks', '6'); await p.fill('#ds-bands', '0, 2, 5');
+  // UI review D29 (8 Dec): lists are chips; a number field holds its number beside its unit
+  const chips = (id) => p.$$eval(`.ds-chips:has(#${id}) .ds-chip`, (xs) => xs.map((x) => x.textContent.trim()).join(', '));
+  ok(/Ranges and windows/.test(await main(p)) && (await chips('ds-bands')) === '0, 1, 4, 7, 10' && (await p.inputValue('#ds-genWeeks')) === '12', 'the old fixed ranges are settings with their values');
+  ok(!(await p.getByRole('button', { name: 'Save settings' }).count()), 'Save appears only once something changes (D27)');
+  await p.fill('#ds-genWeeks', '6');
+  while (await p.locator('.ds-chips:has(#ds-bands) .ds-chip button').count()) { await p.locator('.ds-chips:has(#ds-bands) .ds-chip button').first().click(); await wait(80); }
+  for (const n of ['0', '2', '5']) { await p.fill('#ds-bands', n); await p.press('#ds-bands', 'Enter'); await wait(80); }
   await p.getByRole('button', { name: 'Save settings' }).click(); await wait(1000);
   t = await main(p);
   ok(/changed App generation: weeks shown: 12 → 6/.test(t) && /changed Document bands \(fewest documents in each\): 0, 1, 4, 7, 10 → 0, 2, 5/.test(t), 'every setting changed is logged, old → new');

@@ -41,8 +41,6 @@ export type MasterPartner = {
   states: string[];
   cities: string[];
   contact: { name: string; email: string; phone: string };
-  /** Where Finance's statements go. */
-  cemail: string;
   /** Its BDM at GSP. */
   recruitment: string;
   status: MpStatus;
@@ -69,7 +67,6 @@ export function sampleMps(): MasterPartner[] {
       states: ['Maharashtra'],
       cities: ['Pune'],
       contact: { name: 'Neha Kulkarni', email: 'neha@sasalliance.in', phone: '+91 98220 31877' },
-      cemail: 'finance@sasalliance.in',
       recruitment: 'Saurabh Chaudhary',
       status: 'Active',
       docs: sampleMpDocs('mp-1002'),
@@ -86,7 +83,6 @@ export function sampleMps(): MasterPartner[] {
       states: ['Bagmati Zone', 'Gandaki Zone'],
       cities: ['Kathmandu', 'Pokhara'],
       contact: { name: 'Ramesh KC', email: 'ramesh@himalayapartners.com.np', phone: '+977 98460 55210' },
-      cemail: 'accounts@himalayapartners.com.np',
       recruitment: 'Sujan Shrestha',
       status: 'Active',
       docs: sampleMpDocs('mp-1001'),

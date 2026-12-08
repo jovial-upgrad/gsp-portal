@@ -133,7 +133,7 @@ export function Dashboards({
     ) : key === 'sales' ? (
       <Sales d={rep} s={ins} f={f} setF={setF} now={now} bdmRows={cfg.bdm} tabs={tabsOf('sales')} />
     ) : key === 'finance' ? (
-      <Finance res={cres} fx={cfg.fx} s={ins} now={liveNow} tabs={tabsOf('finance')} />
+      <Finance res={cres} fx={cfg.fx} s={ins} now={liveNow} levels={cfg.levels} tabs={tabsOf('finance')} />
     ) : key === 'leadership' ? (
       <Leadership d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} versions={targets} names={tnames} res={cres} ips={ips} fx={cfg.fx} tabs={tabsOf('leadership')} />
     ) : key === 'settings' ? (

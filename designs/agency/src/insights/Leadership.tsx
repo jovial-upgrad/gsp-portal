@@ -6,8 +6,7 @@ import { PageHead, downloadCsv } from '../institution/records/parts';
 import { Button } from '../components/Button';
 import type { InstitutionPartner } from '../institution/data/records';
 import type { Result, Tx } from '../finance/commission/engine';
-import { ACTION_FROM, groupOf } from '../finance/commission/model';
-import { INVOICED_OR_PAID, invoicedOrPaid } from './money';
+import { PAID_ONLY, paidOnly } from './money';
 import { ctxUnis, ipName } from '../finance/commission/store';
 import { STATUS } from '../data/applications';
 import type { Reporting, RepApp } from './data';
@@ -18,11 +17,16 @@ import { Card, CsvButton, Drill, FilterBar, Num, Seg, Split, Table, Tabs, useDri
 import { tabList, type TabOf } from './access';
 
 /* ---------- a month × something table, with the financial year's quarters and total ---------- */
-type Period = { key: string; label: string; months: string[] };
+type Period = { key: string; label: string; months: string[]; tip?: string };
+const monShort = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-US', { month: 'short' });
 function periodsOf(fy: number, s: InsightSettings): Period[] {
   const ms = fyMonths(fy, s.fyStartMonth);
-  // 3 Dec: headers in sentence case: "Apr 26", quarters "AMJ 26"
-  const qs = QUARTERS.map(([q, mm]) => ({ key: q, label: `${q} ${String(fy - (mm[0] >= s.fyStartMonth ? 1 : 0)).slice(2)}`, months: ms.filter((m) => mm.includes(+m.slice(5))) }));
+  // UI review D4 (8 Dec): a quarter reads "Apr–Jun 26", its financial-year name ("Q1 FY27") in the heading's tooltip
+  const qs = QUARTERS.map(([q, mm], i) => {
+    const months = ms.filter((m) => mm.includes(+m.slice(5)));
+    const last = months[months.length - 1] ?? '';
+    return { key: q, label: `${monShort(months[0])}–${monShort(last)} ${last.slice(2, 4)}`, months, tip: `Q${i + 1} FY${String(fy).slice(2)}` };
+  });
   return [...ms.map((m) => ({ key: m, label: monthText(m), months: [m] })), ...qs, { key: 'fy', label: `FY${String(fy).slice(2)}`, months: ms }];
 }
 export type Section = { title: string; sub?: string; head: string[]; rows: (string | number)[][]; node: ReactNode };
@@ -37,14 +41,16 @@ function matrix(title: string, sub: string, rowName: string, keys: string[], per
   const head = [rowName, ...periods.map((p) => p.label)];
   const rows = keys.map((k) => [k, ...periods.map((p) => cell(k, p).text)]);
   type R = { k: string };
-  const cols: Col<R>[] = [{ h: rowName, v: (r) => r.k }, ...periods.map((p): Col<R> => ({ h: p.label, n: true, csv: (r) => cell(r.k, p).text, v: (r) => {
+  const cols: Col<R>[] = [{ h: rowName, v: (r) => r.k }, ...periods.map((p): Col<R> => ({ h: p.label, n: true, tip: p.tip, csv: (r) => cell(r.k, p).text, v: (r) => {
     const c = cell(r.k, p);
     if (c.node) return c.node;
     const main = c.main ?? c.text;
     const num = c.apps ? n(c.apps, `${r.k}, ${p.label}`, main) : main;
     return c.sub ? <Split main={num} sub={c.sub} /> : num;
   } }))];
-  return { title, sub, head, rows, node: <Table rows={keys.map((k) => ({ k }))} cols={cols} rowKey={(r) => r.k} /> };
+  // D21 (8 Dec): a row with nothing to count in any period is left out, and a table with none says so
+  const kept = keys.filter((k) => periods.some((p) => { const t = cell(k, p).text; return t !== '' && t !== '—'; }));
+  return { title, sub, head, rows, node: <Table rows={kept.map((k) => ({ k }))} cols={cols} rowKey={(r) => r.k} empty="No data for these filters." /> };
 }
 
 /** A commission line's intake ("Feb 2027") as a month key (2027-02). */
@@ -67,13 +73,27 @@ export function Leadership({ d, s, f, setF, now, tg, picker, versions, names, re
   const base = useMemo(() => applyFilters(d, { ...f, intake: [] }), [d, f]);
   const { drill, open, close } = useDrill();
   const n = (l: RepApp[], t: string, text?: string) => <Num apps={l} open={open} title={t}>{text}</Num>;
+  // D20 (8 Dec): one toolbar under the filter card: the tabs on the left; the year, periods and targets on the right
+  const thisFy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
+  const [fy, setFy] = useState(thisFy);
+  const [view, setView] = useState<'quarter' | 'month'>('quarter');
   return (
     <div className="ins">
-      <PageHead title="Leadership" lead="The Leadership pack, a country's report and the IP team's views. Periods follow the course start, in the financial year." />
+      <PageHead title="Leadership" lead="The Leadership pack, a country's report and the IP team's views, by course start." />
       <FilterBar d={d} f={f} set={setF} />
-      {tab !== 'ip' && <div className="ins-tgbar">{picker}</div>}
-      <Tabs label="Leadership dashboards" value={tab} items={tabs} onPick={setTab} />
-      {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} f={f} />}
+      <div className="ins-toolbar">
+        <Tabs label="Leadership dashboards" value={tab} items={tabs} onPick={setTab} />
+        <span className="ins-toolbar__end">
+          {tab === 'pack' && (
+            <>
+              <Seg label="Financial year" value={String(fy)} items={[thisFy - 1, thisFy, thisFy + 1].map((y) => [String(y), `FY${String(y).slice(2)}`] as [string, string])} onPick={(v) => setFy(+v)} />
+              <Seg label="Periods" value={view} items={[['quarter', 'Quarterly'], ['month', 'Monthly']]} onPick={setView} />
+            </>
+          )}
+          {tab !== 'ip' && picker}
+        </span>
+      </div>
+      {tab === 'pack' && <Pack d={d} apps={apps} base={base} s={s} now={now} tg={tg} res={res} n={n} aud={aud} f={f} fy={fy} view={view} />}
       {tab === 'targets' && <ByLevel apps={apps} base={base} tg={tg} names={names} n={n} />}
       {tab === 'country' && <Country d={d} apps={apps} base={base} s={s} now={now} tg={tg} versions={versions} res={res} n={n} aud={aud} />}
       {tab === 'ip' && <IpTeam apps={apps} s={s} ips={ips} n={n} />}
@@ -92,11 +112,8 @@ const cellOf = (tg: TargetCtx, x: Figure, n: N, title: string) => ({
   apps: x.actual,
   node: <TargetMeter compact actual={x.actual.length} actualNode={n(x.actual, title)} target={x.target} forecast={x.forecast} periods={x.periods} version={tg.v?.name} hidden={x.hidden} />,
 });
-function Pack({ d, apps, base, s, now, tg, res, n, aud, f }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; res: Result; n: N; aud: Aud; f: Filters }) {
-  const thisFy = +fyOf(new Date(now).toISOString().slice(0, 7), s.fyStartMonth).fy.slice(2) + 2000;
-  const [fy, setFy] = useState(thisFy);
-  // Jovial, 7 Dec: the pack by month or by quarter (each with the year), one switch for every section
-  const [view, setView] = useState<'quarter' | 'month'>('quarter');
+function Pack({ d, apps, base, s, now, tg, res, n, aud, f, fy, view }: { d: Reporting; apps: RepApp[]; base: RepApp[]; s: InsightSettings; now: number; tg: TargetCtx; res: Result; n: N; aud: Aud; f: Filters; fy: number; view: 'quarter' | 'month' }) {
+  // Jovial, 7 Dec: the pack by month or by quarter (each with the year), one switch for every section (D20: in the toolbar)
   const all = periodsOf(fy, s);
   const P = all.filter((p) => (view === 'month' ? p.months.length === 1 : p.months.length > 1) || p.key === 'fy');
   const Q = P;
@@ -147,10 +164,6 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud, f }: { d: Reporting; app
   ];
   return (
     <>
-      <div className="ins-acts">
-        <Seg label="Financial year" value={String(fy)} items={[thisFy - 1, thisFy, thisFy + 1].map((y) => [String(y), `FY${String(y).slice(2)}`] as [string, string])} onPick={(v) => setFy(+v)} />
-        <Seg label="Periods" value={view} items={[['quarter', 'Quarterly'], ['month', 'Monthly']]} onPick={setView} />
-      </div>
       {sections.map((x) => (
         <Card key={x.title} title={x.title} sub={x.sub} flush action={<Button variant="secondary" size="sm" onClick={() => downloadCsv(`${x.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-fy${String(fy).slice(2)}.csv`, [x.head, ...x.rows])}>Download CSV</Button>}>
           {x.node}
@@ -162,7 +175,7 @@ function Pack({ d, apps, base, s, now, tg, res, n, aud, f }: { d: Reporting; app
 /** RP COS % by sales region and course start: what RPs earn ÷ what GSP earns, from the commission lines that count. */
 function rpCos(txs: Tx[], regions: string[], P: Period[], s: InsightSettings, aud: Aud): Section {
   // Jovial, 7 Dec: paid lines only (as Finance › IP and RP analysis), for the applications the filter bar keeps
-  const lines = txs.filter((t) => groupOf(t.side, t.status) === 'paid' && !t.creditSettled);
+  const lines = txs.filter(paidOnly);
   const month = (t: Tx) => intakeMonth(t.intake);
   const cell = (r: string, p: Period) => {
     const l = lines.filter((t) => t.region === r && p.months.includes(month(t)));
@@ -174,8 +187,9 @@ function rpCos(txs: Tx[], regions: string[], P: Period[], s: InsightSettings, au
   const head = ['Sales region', ...P.map((p) => p.label)];
   const rows = regions.map((r) => [r, ...P.map((p) => cell(r, p))]);
   type R = { r: string };
-  const cols: Col<R>[] = [{ h: 'Sales region', v: (x) => x.r }, ...P.map((p): Col<R> => ({ h: p.label, n: true, v: (x) => cell(x.r, p) }))];
-  return { title: 'RP COS % by sales region', sub: `RP ÷ GSP commission on the enrolments starting in the period: ${s.cosTypes.join(' and ').toLowerCase()} only (bonuses out); paid lines only, for the applications the filters keep`, head, rows, node: <Table rows={regions.map((r) => ({ r }))} cols={cols} rowKey={(x) => x.r} /> };
+  const cols: Col<R>[] = [{ h: 'Sales region', v: (x) => x.r }, ...P.map((p): Col<R> => ({ h: p.label, n: true, tip: p.tip, v: (x) => cell(x.r, p) }))];
+  const kept = regions.filter((r) => P.some((p) => cell(r, p) !== '—'));
+  return { title: 'RP cost of sales % by sales region', sub: `RP ÷ GSP commission on the enrolments starting in the period: ${s.cosTypes.join(' and ').toLowerCase()} only (bonuses out); paid lines only, for the applications the filters keep`, head, rows, node: <Table rows={kept.map((r) => ({ r }))} cols={cols} rowKey={(x) => x.r} empty="No paid lines for these filters." /> };
 }
 /**
  * Active RPs (Jovial, 7 Dec): a registered RP (its record's status in Dashboard settings) is active when it sent at
@@ -266,8 +280,8 @@ function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Repo
     );
   };
   // payables and P&L lines from the commission lines
-  const lines = res.txs.filter((t) => t.region === region && invoicedOrPaid(t));
-  const toPay = res.txs.filter((t) => t.region === region && t.side === 'rp' && (ACTION_FROM.pay as readonly string[]).includes(t.status));
+  // Jovial, 8 Dec (Q21): paid lines only, as Finance and RP cost of sales % count
+  const lines = res.txs.filter((t) => t.region === region && paidOnly(t));
   type L = { k: string; f: (t: Tx) => boolean; sign?: (t: Tx) => number };
   const pl: L[] = [
     { k: 'Direct commission revenue', f: (t) => t.side === 'uni' && s.directTypes.includes(t.type) },
@@ -277,7 +291,7 @@ function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Repo
     { k: 'Gross profit', f: (t) => t.side === 'uni' || t.side === 'rp', sign: (t) => (t.side === 'rp' ? -1 : 1) },
   ];
   const Q = P.filter((p) => p.months.length === 3);
-  const plCols: Col<L>[] = [{ h: 'Line (AUD)', v: (r) => r.k }, ...Q.map((q): Col<L> => ({ h: q.label, n: true, v: (r) => Math.round(lines.filter((t) => r.f(t) && q.months.includes(intakeMonth(t.intake))).reduce((a, t) => a + (r.sign ? r.sign(t) : 1) * lineAud(t, aud), 0)).toLocaleString('en-GB') }))];
+  const plCols: Col<L>[] = [{ h: 'Line (AUD)', v: (r) => r.k }, ...Q.map((q): Col<L> => ({ h: q.label, n: true, tip: q.tip, v: (r) => Math.round(lines.filter((t) => r.f(t) && q.months.includes(intakeMonth(t.intake))).reduce((a, t) => a + (r.sign ? r.sign(t) : 1) * lineAud(t, aud), 0)).toLocaleString('en-GB') }))];
   return (
     <>
       <div className="ins-acts">
@@ -302,10 +316,8 @@ function Country({ d, apps, base, s, now, tg, versions, res, n, aud }: { d: Repo
       </div>
       {fc(curQ)}
       {fc(nextQ)}
-      <Card title="RP payables" sub={`${toPay.length} approved RP lines to pay in ${region} (Finance › RP payables has them by week)`}>
-        <p className="ins-note">{toPay.length ? `${new Set(toPay.map((t) => t.rpName)).size} RPs, the oldest due ${toPay.map((t) => t.due).sort()[0]}.` : 'Nothing approved to pay.'}</p>
-      </Card>
-      <Card title="Quarterly gross profit" sub={`Revenue minus commission, from the portal, by course start: ${INVOICED_OR_PAID}. The P&L has many more items outside the portal (Xero).`} flush>
+      {/* Jovial, 8 Dec (Q20): no RP payables card */}
+      <Card title="Quarterly gross profit" sub="Revenue minus commission, from the portal, by course start." info={`${PAID_ONLY}. The P&L has many more items outside the portal (Xero).`} flush>
         <Table rows={pl} cols={plCols} rowKey={(r) => r.k} />
       </Card>
     </>
@@ -347,7 +359,7 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
   const [metric, setMetric] = useState<string>(COUNT_METRICS[1]?.key ?? COUNT_METRICS[0].key);
   const metrics = [...COUNT_METRICS, ...(money ? TARGET_METRICS.filter((m) => m.key === REVENUE) : [])];
   const mk = metrics.some((m) => m.key === metric) ? metric : metrics[0].key;
-  const mon = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short' });
+  const mon = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-US', { month: 'short' });
   const yy = (m: string) => m.slice(2, 4);
   const spans: { label: string; months: string[] }[] =
     grain === 'quarter'
@@ -355,7 +367,30 @@ function ByLevel({ apps, base, tg, names, n }: { apps: RepApp[]; base: RepApp[];
       : grain === 'month'
         ? tg.months.map((m) => ({ label: `${mon(m)} ${yy(m)}`, months: [m] }))
         : [];
-  const cellFor = (r: R, months: string[], label: string) =>
+  // Jovial, 8 Dec (Q15): on Monthly, a month with no target of its own whose version sets the quarter shows the quarter's
+  // target in the quarter's first month (the other two show no target)
+  const quarterOf = (m: string) => {
+    const q = QUARTERS.find(([, mm]) => mm.includes(+m.slice(5)));
+    if (!q || q[1][0] !== +m.slice(5)) return null;
+    return { months: q[1].map((x) => `${m.slice(0, 4)}-${String(x).padStart(2, '0')}`), label: `${mon(`${m.slice(0, 4)}-${String(q[1][0]).padStart(2, '0')}`)}–${mon(`${m.slice(0, 4)}-${String(q[1][2]).padStart(2, '0')}`)}` };
+  };
+  const quarterTarget = (r: R, m: string) => {
+    const q = quarterOf(m);
+    if (!q) return null;
+    const t = mk === REVENUE ? revenueFigure(tg, level, r.k, q.months)?.target ?? null : figure(tg, base, level, r.k, mk, q.months).target;
+    return t === null ? null : { t, label: q.label };
+  };
+  const cellFor = (r: R, months: string[], label: string) => (
+    <>
+      {cellOf1(r, months, label)}
+      {grain === 'month' && months.length === 1 && (() => {
+        const own = mk === REVENUE ? revenueFigure(tg, level, r.k, months)?.target ?? null : figure(tg, base, level, r.k, mk, months).target;
+        const q = own === null ? quarterTarget(r, months[0]) : null;
+        return q ? <span className="tgm__q">{`${q.label} target ${mk === REVENUE ? `AUD ${Math.round(q.t).toLocaleString('en-GB')}` : q.t.toLocaleString('en-GB')}`}</span> : null;
+      })()}
+    </>
+  );
+  const cellOf1 = (r: R, months: string[], label: string) =>
     mk === REVENUE ? (
       <TargetMoney compact fig={revenueFigure(tg, level, r.k, months)} version={tg.v?.name} hidden={!inScope(tg.scope, level, r.k)} />
     ) : (
