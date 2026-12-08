@@ -53,9 +53,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/Q4 check/.test(await p.locator('#tg-ver-t').innerText()) && /Draft/.test(await p.locator('#tg-ver-t').innerText()) && /made from Revised 30 Oct/.test(t), 'the revision opens as a draft made from it');
     ok(/started Q4 check, a draft made from Revised 30 Oct/.test(t), 'logged');
     // change Harsh's OND enrolments in the draft
+    // Jovial, 8 Dec: changed in the row itself (no pop-up); a BDM row has no revenue box; the row stays where it was
     await (await toRow(p, "Change Harsh, OND '26")).click(); await wait(600);
-    ok(/In the draft Q4 check/.test(await dlg(p).innerText()) && !(await p.locator('#te-revenue').count()), 'the change goes into the draft; no revenue for a BDM');
-    await p.fill('#te-enrolled', '3'); await dlg(p).getByRole('button', { name: 'Save' }).click(); await wait(1000);
+    const er = p.locator('.tg-row--edit');
+    ok(!(await p.getByRole('dialog').count()) && await er.locator('input').count() === 2, 'the change is made in the row; no revenue for a BDM');
+    const at = await p.locator('.ins-tab tbody tr').evaluateAll((rs) => rs.findIndex((r) => r.classList.contains('tg-row--edit')));
+    await er.locator('input').nth(1).fill('3'); await er.getByRole('button', { name: 'Save' }).click(); await wait(1000);
+    ok(/Harsh/.test(await p.locator('.ins-tab tbody tr').nth(at).innerText()), 'the row stays where it was');
     ok(/changed Harsh \(BDM\), OND '26, Enrolments: 1 → 3, in the draft Q4 check/.test(await main(p)), 'logged: who, old → new, the draft');
     // plan rates
     await p.getByRole('button', { name: 'Plan rates' }).click(); await wait(500);
@@ -74,7 +78,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     t = await main(p);
     ok(/Published/.test(await p.locator('#tg-ver-t').innerText()) && /published Q4 check/.test(t) && !(await p.getByRole('button', { name: /^Change / }).count()), 'published: fixed, logged');
     await dash(p, 'Leadership');
-    ok(/Latest active: Q4 check/.test(await p.$eval('#tg-ver', (s) => s.options[s.selectedIndex].textContent)), 'Leadership now compares with it');
+    ok(/^Q4 check$/.test(await p.$eval('#tg-ver', (s) => s.options[s.selectedIndex].textContent)), 'Leadership now compares with it (the picker lists names only)');
     // Leadership: forecast and one revenue figure
     await p.locator('.ins-tabs [role=tab]', { hasText: 'Targets by level' }).click(); await wait(1500);
     const lt = await main(p);

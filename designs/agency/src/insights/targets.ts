@@ -122,7 +122,21 @@ export const published = (vs: TargetVersion[]) => byFrom(vs).filter((v) => !isDr
 /** The latest active version: the published plan version (AOP or revision) with the latest start on or before today. */
 export const latestActive = (vs: TargetVersion[], today: string) => published(vs).find((v) => !v.projection && v.from <= today);
 /** The version a dashboard compares with: the published one picked, else the latest active. */
-export const pickedVersion = (vs: TargetVersion[], pick: string | null, today: string) => (pick ? vs.find((v) => v.id === pick && !isDraft(v)) : undefined) ?? latestActive(vs, today);
+export const pickedVersion = (vs: TargetVersion[], pick: string | null, today: string, byLevel?: Record<string, string>) => (pick ? vs.find((v) => v.id === pick && !isDraft(v)) : undefined) ?? inUse(vs, today, byLevel);
+/**
+ * Jovial, 8 Dec: the targets in use on the dashboards, level by level: each level from the published version Dashboard
+ * settings chose for it (company from one file, BDMs from another…), else the latest active. One version made of them.
+ */
+export function inUse(vs: TargetVersion[], today: string, byLevel?: Record<string, string>): TargetVersion | undefined {
+  const latest = latestActive(vs, today);
+  const chosen = Object.entries(byLevel ?? {}).filter(([, id]) => id && published(vs).some((v) => v.id === id));
+  if (!chosen.length) return latest;
+  const of = (lv: TargetLevel) => published(vs).find((v) => v.id === byLevel?.[lv]) ?? latest;
+  const used = [...new Set(TARGET_LEVELS.map(of).filter((v): v is TargetVersion => !!v))];
+  const base = latest ?? used[0];
+  if (!base) return undefined;
+  return { ...base, id: 'in-use', name: used.length === 1 ? used[0].name : 'Targets in use', rows: TARGET_LEVELS.flatMap((lv) => (of(lv)?.rows ?? []).filter((r) => r.level === lv)) };
+}
 export const dayText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** Plan rates from Admin › Currency exchange (this week's): every currency the portal knows, to AUD. */
 export const ratesFrom = (fx: { rows: { code: string; aud: number }[] }[]): Rates => Object.fromEntries((fx[0]?.rows ?? []).filter((r) => r.code !== BASE_CURRENCY).map((r) => [r.code, r.aud]));
@@ -496,7 +510,9 @@ export function saveRow(state: St, p: { versionId: string; level: TargetLevel; n
     else values[k] = x;
   });
   if (!changes.length) return { ...state, changed: 0 };
-  const rows = [...v.rows.filter((r) => r !== was), ...(Object.keys(values).length ? [{ level: p.level, name: p.name, period: per.label, months: per.months, values }] : [])];
+  // Jovial, 8 Dec: a changed row stays where it was (it used to go to the end); a new one goes at the end
+  const next = Object.keys(values).length ? { level: p.level, name: p.name, period: per.label, months: per.months, values } : null;
+  const rows = was ? v.rows.flatMap((r) => (r === was ? (next ? [next] : []) : [r])) : [...v.rows, ...(next ? [next] : [])];
   const into = { ...v, rows };
   const log = changes.map(([k, o, n]): TargetLog => ({ id: nid('tl', p.at), at: p.at, by: p.by, area: 'targets', versionId: v.id, version: v.name, what: 'edit', level: p.level, name: p.name, period: per.label, metric: metricName(k), old: o, new: n, text: `${p.by} changed ${p.name} (${p.level}), ${per.label}, ${metricName(k)}: ${valText(k, o)} → ${valText(k, n)}, in the draft ${v.name}.` }));
   return { versions: state.versions.map((x) => (x.id === v.id ? into : x)), log: [...log, ...state.log], changed: changes.length };

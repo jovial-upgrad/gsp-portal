@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SelectInput } from '../components/forms';
 import { pct } from './metrics';
-import { BASE_CURRENCY, dayText, kindText, latestActive, published, type Money, type TargetVersion } from './targets';
+import { BASE_CURRENCY, inUse, published, type Money, type TargetVersion } from './targets';
 
 /**
  * The one target display (Jovial, 3 Dec: plain numbers, no bar): "21 / 20 · 105%", actual / target · the share
@@ -97,18 +97,19 @@ export function TargetMoney({ label, fig, version, hidden, compact }: { label?: 
  * Empty follows the latest active version (a published AOP or revision that has started, never a projection); a
  * projection is marked in its option. Drafts aren't offered (v3): nothing compares with a draft.
  */
-export function VersionPicker({ versions, pick, setPick, today, id = 'tg-ver' }: { versions: TargetVersion[]; pick: string | null; setPick: (id: string | null) => void; today: string; id?: string }) {
-  const latest = latestActive(versions, today);
+export function VersionPicker({ versions, pick, setPick, today, id = 'tg-ver', byLevel }: { versions: TargetVersion[]; pick: string | null; setPick: (id: string | null) => void; today: string; id?: string; byLevel?: Record<string, string> }) {
+  // Jovial, 8 Dec: just the versions' names; the first is what's in use (by level, from Dashboard settings)
+  const latest = inUse(versions, today, byLevel);
   return (
     <span className="tgv">
       <label htmlFor={id} className="tgv__k">
         Targets
       </label>
       <SelectInput id={id} value={pick ?? ''} onChange={(e) => setPick(e.target.value || null)}>
-        <option value="">{latest ? `Latest active: ${latest.name}` : 'Latest active: none'}</option>
+        <option value="">{latest ? latest.name : 'None in use'}</option>
         {published(versions).map((v) => (
           <option key={v.id} value={v.id}>
-            {`${v.name} · ${kindText(v)}, from ${dayText(v.from)}${v.from > today ? ' (not started)' : ''}`}
+            {v.name}
           </option>
         ))}
       </SelectInput>

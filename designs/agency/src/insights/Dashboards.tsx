@@ -103,7 +103,7 @@ export function Dashboards({
   // as of a past day, the targets compared with are the ones active then
   const today = f.asOf || todayIso();
   // 3 Dec: the version picked for every dashboard, the period (the intake filter, else this financial year) and its pace
-  const version = pickedVersion(targets, pick, today);
+  const version = pickedVersion(targets, pick, today, ins.targetsByLevel);
   const keys = useMemo(() => keysOf(rep, company, ctxUnis(), ipName), [rep, company]);
   // v3: revenue by intake, booked (invoiced or paid) or still expected
   const rev = useMemo(() => revenueLines(cres.txs, (t) => groupOf(t.side, t.status) !== 'none', invoicedOrPaid), [cres.txs]);
@@ -115,7 +115,7 @@ export function Dashboards({
     const p = periodOf(f.intake, now, ins.fyStartMonth);
     return { v: version, months: p.months, period: p.label, keys, s: ins, rev, conv, rates, scope };
   }, [version, f.intake, now, ins, keys, rev, conv, rates, scope]);
-  const picker = <VersionPicker versions={targets} pick={pick} setPick={setPick} today={today} />;
+  const picker = <VersionPicker versions={targets} pick={pick} setPick={setPick} today={today} byLevel={ins.targetsByLevel} />;
   const targetsToday = todayIso();
 
   if (!key) return <p className="muted">You don’t have any dashboards.</p>;
@@ -135,7 +135,7 @@ export function Dashboards({
     ) : key === 'settings' ? (
       <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings')} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
     ) : (
-      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
+      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} byLevel={ins.targetsByLevel ?? {}} setByLevel={(m) => setIns({ ...ins, targetsByLevel: m }, me)} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
     );
   return (
     // the dashboards decide what can be changed themselves, whatever the page around them is

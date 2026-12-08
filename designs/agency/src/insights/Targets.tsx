@@ -72,7 +72,12 @@ export function Targets({
   nextFrom = 2,
   readOnly = false,
   note,
+  byLevel = {},
+  setByLevel,
 }: {
+  /** Jovial, 8 Dec: the published version each level uses on the dashboards (unset: the latest active). */
+  byLevel?: Record<string, string>;
+  setByLevel?: (m: Record<string, string>) => void;
   fyStart?: number;
   nextFrom?: number;
   names: Record<TargetLevel, string[]>;
@@ -135,6 +140,18 @@ export function Targets({
     say(ok);
     return true;
   };
+  // Jovial, 8 Dec: a row is changed in place, in the table (no pop-up); Enter saves, Esc cancels
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const [editVals, setEditVals] = useState<Record<string, string>>({});
+  const saveInline = (r: TargetRow) => {
+    if (!version) return;
+    const values = Object.fromEntries(TARGET_METRICS.filter((c) => !isRevenue(c.key) || REVENUE_LEVELS.includes(r.level)).map((c) => {
+      const t = (editVals[c.key] ?? '').replace(/,/g, '').trim();
+      return [c.key, t === '' ? null : Number(t)];
+    }));
+    if (Object.values(values).some((x) => x !== null && (Number.isNaN(x) || x < 0))) return say('Enter whole numbers (or leave a target empty).');
+    if (run((st) => saveRow(st, { level: r.level, name: r.name, period: r.period, values, versionId: version.id, by: me, at: Date.now() }), `Saved: ${r.name}, ${r.period}.`)) setEditKey(null);
+  };
   const cell = (r: TargetRow, k: string) => (r.values[k] !== undefined ? `${isRevenue(k) ? `${BASE_CURRENCY} ` : ''}${r.values[k].toLocaleString('en-GB')}` : <span className="tgm__none">No target</span>);
   const rateText = (x: TargetVersion) => Object.entries(x.rates).map(([c, r]) => `${c} ${r}`).join(' · ');
   const madeFrom = version?.base ? versions.find((x) => x.id === version.base)?.name ?? 'an earlier version' : null;
@@ -161,6 +178,32 @@ export function Targets({
             <strong>Publish</strong> it from a day: from then on it never changes (a change is a new revision). Only <strong>Leadership</strong> compares with targets: the latest active version unless another is picked there, with the <strong>forecast</strong> for enrolments and what’s expected for revenue.
           </li>
         </ol>
+      </section>
+      {/* Jovial, 8 Dec: each level can use its own version (company from one file, BDMs, regions, RPs, IPs from others) */}
+      <section className="ins-card" aria-labelledby="tg-use-t">
+        <div className="ins-card__head">
+          <div>
+            <h2 id="tg-use-t" className="ins-card__t">
+              Targets in use on the dashboards
+            </h2>
+            <p className="ins-card__sub">Each level from the published version you choose; left on Latest, it follows the latest active version</p>
+          </div>
+        </div>
+        <div className="tg-use">
+          {TARGET_LEVELS.map((lv) => (
+            <label key={lv} className="tg-use__row">
+              <span className="tg-use__k">{lv}</span>
+              <SelectInput id={`tg-use-${lv.replace(/\W+/g, '-').toLowerCase()}`} value={byLevel[lv] ?? ''} disabled={readOnly || !setByLevel || !!scope} onChange={(e) => setByLevel?.({ ...byLevel, [lv]: e.target.value })}>
+                <option value="">{`Latest${latestActive(versions, today) ? ` (${latestActive(versions, today)!.name})` : ''}`}</option>
+                {published(versions).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </label>
+          ))}
+        </div>
       </section>
       {!readOnly && (
         <section className="ins-card ins-card--flush" aria-labelledby="tg-tpl-t">
@@ -320,25 +363,44 @@ export function Targets({
                   </tr>
                 </thead>
                 <tbody>
-                  {pg.rows.map((r) => (
-                    <tr key={`${r.level}|${r.name}|${r.period}`}>
-                      <td>{r.name}</td>
-                      <td>{r.level}</td>
-                      <td>{r.period}</td>
-                      {TARGET_METRICS.map((c) => (
-                        <td key={c.key} className="n">
-                          {cell(r, c.key)}
-                        </td>
-                      ))}
-                      {canEdit && (
-                        <td>
-                          <button type="button" className="tg-edit" aria-label={`Change ${r.name}, ${r.period}`} onClick={() => setPop({ kind: 'edit', row: r })}>
-                            Change
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
+                  {pg.rows.map((r) => {
+                    const k = `${r.level}|${r.name}|${r.period}`;
+                    const on = editKey === k;
+                    return (
+                      <tr key={k} className={on ? 'tg-row--edit' : undefined}>
+                        <td>{r.name}</td>
+                        <td>{r.level}</td>
+                        <td>{r.period}</td>
+                        {TARGET_METRICS.map((c) => (
+                          <td key={c.key} className="n">
+                            {on && (!isRevenue(c.key) || REVENUE_LEVELS.includes(r.level)) ? (
+                              <input className="control tg-in" inputMode="numeric" aria-label={`${c.col}, ${r.name}, ${r.period}`} value={editVals[c.key] ?? ''} onChange={(e) => setEditVals((x) => ({ ...x, [c.key]: e.target.value }))} onKeyDown={(e) => (e.key === 'Enter' ? saveInline(r) : e.key === 'Escape' ? setEditKey(null) : undefined)} />
+                            ) : (
+                              cell(r, c.key)
+                            )}
+                          </td>
+                        ))}
+                        {canEdit && (
+                          <td className="tg-acts">
+                            {on ? (
+                              <>
+                                <button type="button" className="tg-edit" onClick={() => setEditKey(null)}>
+                                  Cancel
+                                </button>
+                                <Button size="sm" onClick={() => saveInline(r)}>
+                                  Save
+                                </Button>
+                              </>
+                            ) : (
+                              <button type="button" className="tg-edit" aria-label={`Change ${r.name}, ${r.period}`} onClick={() => (setEditKey(k), setEditVals(Object.fromEntries(TARGET_METRICS.map((c) => [c.key, r.values[c.key] !== undefined ? String(r.values[c.key]) : '']))))}>
+                                Change
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

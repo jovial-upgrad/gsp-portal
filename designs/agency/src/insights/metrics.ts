@@ -38,6 +38,8 @@ export const stageSince = (a: RepApp) => {
 /** The ways of closing that count as a rejection (Admin › Closing reasons). */
 export const rejectionKinds = (cr: CloseReasons[]) => cr.filter((x) => x.rejection).map((x) => x.kind);
 export type InsightSettings = {
+  /** Jovial, 8 Dec: which published targets version each level uses on the dashboards (a version id; unset: the latest active). */
+  targetsByLevel?: Record<string, string>;
   /** An application with no status change for this many days is idle. */
   idleDays: number;
   /** The age buckets' lower bounds, in days ("0–2 d", "3–5 d" …, the last open-ended). */

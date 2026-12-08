@@ -376,3 +376,34 @@
 @media (max-width: 600px) { .ins-flow__idle { flex-wrap: wrap; } .ins-flow__pct { white-space: normal; } .ins-flow__def { flex-wrap: wrap; } }
 /* a rate still moving (Jovial, 7 Dec): its courses haven't all started, so it's shown muted with "in progress" */
 .ins-dim, .ins-dim .ins-num { color: var(--text-3); font-weight: var(--fw-regular); }
+
+/* Jovial, 8 Dec: targets in use by level; a row changed in place */
+.tg-use {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px 16px;
+}
+.tg-use__row {
+  display: grid;
+  gap: 4px;
+}
+.tg-use__k {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2, #5b6270);
+}
+.tg-in {
+  width: 96px;
+  height: 34px;
+  text-align: right;
+  padding: 0 8px;
+}
+.tg-acts {
+  white-space: nowrap;
+}
+.tg-acts .btn {
+  margin-left: 8px;
+}
+.tg-row--edit td {
+  background: var(--surface-2, #f4f6fa);
+}
