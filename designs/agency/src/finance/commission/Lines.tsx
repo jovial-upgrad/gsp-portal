@@ -412,6 +412,15 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const t0 = window.setTimeout(() => (setOpenTx(id), setReturnTo(null)), 60);
     return () => window.clearTimeout(t0);
   }, [returnTo, anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Jovial and Suman, 8 Dec: closing the record closes the form open inside it too (it used to stay open, hidden, and
+  // every action from the three dots after that drew into the closed record, so nothing seemed to happen)
+  const closeRecord = () => {
+    setOpenTx(null);
+    setRecordAt('');
+    if (!inPane) return;
+    [setNoPay, setPaying, setCreditNote, setMarking, setPicking, setFollowing, setKeysOf, setLeaving, setVersioning, setCorrecting, setWriting, setClawing, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
+    setInPane(false);
+  };
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
   // every action's window; inside an open record (inPane) they draw in place there
   const sheets = (
@@ -984,8 +993,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         </>
       )}
 
-      {!inPane && sheets}
-      <LineRecord pane={inPane ? <SheetInline>{sheets}</SheetInline> : null} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={() => (setOpenTx(null), setRecordAt(''))} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
+      {(!inPane || !openTx) && sheets}
+      <LineRecord pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{

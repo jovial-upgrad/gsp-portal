@@ -100,6 +100,15 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     await p.keyboard.press('Escape'); await wait(300);
   }
   ok(picked, 'an RP line offers Choose notices');
+  // Suman, 8 Dec: closing a record with a form open inside it doesn't break the three dots after
+  await p.fill('#clines-q', ''); await p.locator('.clines__switch').first().getByRole('button', { name: /Universities/ }).click(); await wait(600);
+  const rz = p.locator('main tbody tr').first(); const idz = (await rz.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+  await rz.getByRole('button', { name: `Open ${idz}` }).click(); await wait(600);
+  await dlg().locator('.lw-foot__acts').getByRole('button', { name: /^Edit/ }).click(); await wait(500);
+  await p.keyboard.press('Escape'); await wait(500);
+  await rz.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(600);
+  ok(await dlg().count() === 1, 'after closing a record with Edit open in it, Edit from the three dots opens');
+  await p.keyboard.press('Escape'); await wait(300);
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   console.log(`${pass} passed, ${fail} failed`); await b.close();
 })();
