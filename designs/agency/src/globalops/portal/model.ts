@@ -42,7 +42,6 @@ export const HIDE: Feature[] = [
   'rp.documents',
   'rp.branches',
   'rp.team',
-  'rp.commission-email',
   'mp.documents',
   'mp.commission',
   'ip.commission',

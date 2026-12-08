@@ -108,6 +108,14 @@ try {
     ok('R104 the RP’s view: its share of GSP’s amount, and the % of the fee', !!r && r.share > 0 && Math.abs(r.amount - Math.round((g.amount * r.share) / 100 / 10) * 10) <= 20 && r.pctOfFee > 0, r && `${r.amount} ${r.share}% ${r.pctOfFee}%`);
     const noTerms = courses.COURSES.find((c) => !s0.terms.some((t) => t.uni === c.uni.id));
     ok('R104 no university terms: no estimate', !noTerms || est.estimateFor(s0, noTerms, rp0, TODAY) === null);
+    // R523 (Jovial, 8 Dec): RP base % × GSP level rate × first-year fee; rate rows, promotions, notices and bands reached aside
+    {
+      const rr = s0.terms.map((t) => ({ ...t, versions: t.versions ? t.versions.map((v) => ({ ...v, body: { ...v.body, rateRows: [{ level: withTerms.level, pct: 99 }] } })) : t.versions, rateRows: [{ level: withTerms.level, pct: 99 }] }));
+      const g2 = est.estimateFor({ ...s0, terms: rr }, withTerms, null, TODAY);
+      ok('R523 GSP’s side is the level rate: a rate row doesn’t change it', !!g2 && g2.amount === g.amount, g2 && `${g2.amount} vs ${g.amount}`);
+      const rec = s0.records.find((x) => x.rp === rp0);
+      ok('R523 the RP’s base %: own flat, else agreement flat, else its first band; no next band', !!r && !('next' in r) && (rec.ownFlat == null || r.share === rec.ownFlat));
+    }
     const hid = { ...s0, records: s0.records.map((x) => (x.rp === rp0 ? { ...x, view: { kinds: ['Bonus'], periods: 'First study period only' } } : x)) };
     ok('R104 an RP not shown course commission gets no estimate', est.estimateFor(hid, withTerms, rp0, TODAY) === null);
   }

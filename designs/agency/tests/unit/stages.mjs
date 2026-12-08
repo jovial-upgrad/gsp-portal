@@ -28,7 +28,7 @@ try {
   ok('both Conditions submitted to university statuses read the same, at Offer received and at Verification', A.STATUS.condsent.text === A.STATUS.gscond.text && A.STATUS.condsent.stage !== A.STATUS.gscond.stage);
   ok('Visa decision pending waits on the decision once the lodgement proof is checked', A.ownerAt('visasub', { visaBy: 'you', since: 0, files: [] }) === 'you' && A.ownerAt('visasub', { visaBy: 'you', since: 0, files: [{ name: 'Visa lodgement proof', from: 'you', at: 1, status: 'verified' }] }) === 'uni' && A.ownerAt('visasub', { visaBy: 'gsp', since: 0, files: [{ name: 'Visa lodgement proof', from: 'gsp', at: 1, status: 'verified' }] }) === 'uni');
   const R = await vite.ssrLoadModule('/src/rpops/records/data.ts');
-  ok('RP agreement versions are generated: the next number after the highest', R.nextAgreementVersion([{ version: 'v2 · Aug 2024' }, { version: 'v3 · Nov 2026' }], Date.parse('2026-12-03T10:00:00')) === 'v4 · Dec 2026' && R.nextAgreementVersion([], Date.parse('2026-12-03T10:00:00')).startsWith('v1 '));
+  ok('RP agreements have no version (8 Dec): named by their dates', !('nextAgreementVersion' in R) && R.agreementName({ effective: '2026-12-01' }) === 'Agreement from 1 Dec 2026' && R.agreementName({ sent: { at: Date.parse('2024-08-08T10:00:00'), by: 'x' } }) === 'Agreement sent 8 Aug 2024' && R.agreementName({}) === 'Draft agreement');
 
   // the agreed table: stage, its statuses in order, its ways of closing
   const TABLE = [

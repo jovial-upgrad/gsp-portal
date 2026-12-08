@@ -8,12 +8,11 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { CITY_EXAMPLE, FOUND_US, countryByName } from '../../data/partners';
 import { hasCityList } from '../../data/cities';
-import { DETAILS_ORDER, WHATSAPP_MARKETS, commissionEmailOf, registrantTeam, validateDetails, type SignupForm as Form, type SignupState } from '../signup/model';
+import { DETAILS_ORDER, WHATSAPP_MARKETS, validateDetails, type SignupForm as Form, type SignupState } from '../signup/model';
 import { slug, useDocUploads } from '../signup/Documents';
 import { DocList } from './DocList';
 import { docsFor, inSentence, missingRequired, slotOf } from '../signup/docs';
 import { Track, type TrackStep } from './Track';
-import { commissionUsers } from '../../data/team';
 
 type SetState = (fn: (s: SignupState) => SignupState) => void;
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -146,10 +145,6 @@ function DetailsSummary({ s }: { s: SignupState }) {
       <div>
         <dt>Owner</dt>
         <dd>{f.ownerSame ? `${owner} (you)` : `${owner} · ${f.ownerEmail}`}</dd>
-      </div>
-      <div>
-        <dt>Commission statements</dt>
-        <dd>{commissionEmailOf(f)}</dd>
       </div>
     </dl>
   );
@@ -381,25 +376,6 @@ function DetailsForm({ s, set, onSaved, again }: { s: SignupState; set: SetState
           </AnimatePresence>
         </fieldset>
 
-        <fieldset className="fs">
-          <legend className="fs__legend">Commission</legend>
-          {/* Demo 1: a user in the portal whose role may see commissions, picked (the admin who registered, to start) */}
-          <Field id="su-cemail" required label="Commission statements go to" hint="Someone in your portal who can see commissions. Add your accounts team on Profile once you’re in, then pick them here." error={show('cemail')}>
-            <SelectInput
-              id="su-cemail"
-              value={commissionEmailOf(f)}
-              invalid={!!show('cemail')}
-              aria-describedby={describedBy('su-cemail', show('cemail'), true)}
-              onChange={(e) => up({ cemail: e.target.value })}
-            >
-              {commissionUsers(registrantTeam(f)).map((m) => (
-                <option key={m.id} value={m.email}>
-                  {m.name} (you) · {m.email}
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-        </fieldset>
       </div>
 
       <div className="card scard">

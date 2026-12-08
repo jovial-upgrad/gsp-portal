@@ -50,10 +50,8 @@ try {
   ok('admins: at least one, always', T.setAdmins(team, [], 'Counsellor') === null);
   const tr = T.setAdmins(team, ['b'], 'Branch Admin');
   ok('admins: transfer makes B the admin and A the role picked', tr.team.find((m) => m.id === 'b').role === 'RP Admin' && tr.team.find((m) => m.id === 'a').role === 'Branch Admin' && T.adminLogLine(tr.added, tr.removed, 'Branch Admin') === 'Admins changed: B made RP Admin; A now Branch Admin');
-  // commission statements go to a user who may see commissions
-  ok('commission users: only roles that see commissions', T.commissionUsers([{ role: 'RP Admin', email: 'a@x.in' }, { role: 'Counsellor', email: 'c@x.in' }]).length === 1);
-  ok('an RP’s statements go to one of its users (its admin until one is picked)', R.commissionUser(horizon)?.email === horizon.contact.email);
-  ok('registering: a typed address that isn’t a user is refused', !!Su.validateDetails({ ...Su.accountCreated(Su.SAMPLE), form: { ...Su.SAMPLE, cemail: 'accounts@elsewhere.com' } }).cemail && !Su.validateDetails({ ...Su.accountCreated(Su.SAMPLE), form: { ...Su.SAMPLE, cemail: '' } }).cemail);
+  // 8 Dec (Jovial): no commission statements recipient anywhere
+  ok('no commission statements recipient', !('cemail' in Su.SAMPLE) && !('commissionUser' in R) && !('commissionUsers' in T));
 
   // phone flags
   ok('flags come from ISO codes', P.flagOf('IN') === '🇮🇳' && P.flagOf('GB') === '🇬🇧');

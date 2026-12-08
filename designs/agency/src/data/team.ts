@@ -29,12 +29,10 @@ export const lastAdmin = (team: Member[], m: Member) => m.role === 'RP Admin' &&
 
 /**
  * Which of the agency's roles may see commissions (the access sheet, 6 Nov: Branch Admin and Counsellor have
- * commission –). The commission statements email must be one of these users (Demo 1, 30 Nov), never a typed address.
+ * commission –).
  */
 export const ROLE_SEES_COMMISSION: Record<TeamRole, boolean> = { 'RP Admin': true, 'Branch Admin': false, Counsellor: false };
 export const seesCommission = (role: TeamRole) => ROLE_SEES_COMMISSION[role];
-/** The users commission statements can go to: the team's users whose role may see commissions, with an email. */
-export const commissionUsers = <M extends { role: TeamRole; email?: string }>(team: M[]) => team.filter((m) => seesCommission(m.role) && !!m.email);
 
 /** The admin role (Demo 1): the agency's admins, at least one always. */
 export const ADMIN_ROLE: TeamRole = 'RP Admin';

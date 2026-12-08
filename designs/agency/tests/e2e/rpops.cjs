@@ -60,7 +60,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     // Branches and Team as two sections. Round 3 (Finance, 2 Dec): the RP's applications by where they are
     ok('RP overview: Details with Edit; applications by where they are', t.includes('Details') && (await p.getByRole('button', { name: /Edit the details/ }).count()) === 1 && t.includes('Applications by where they are') && !t.includes('The RP changes these until it’s verified.'));
     const labels = await p.locator('#orp-details ~ * dt, .irsec:has(#orp-details) dt').allInnerTexts();
-    ok('…12 fields in order', labels.join('|') === 'Code|Name|Contact person|Email|Phone|Country|State or province|City|Owner|Commission statements|How they found GSP|Onboarded on', labels.join('|'));
+    ok('…11 fields in order', labels.join('|') === 'Code|Name|Contact person|Email|Phone|Country|State or province|City|Owner|How they found GSP|Onboarded on', labels.join('|'));
     ok('…GSP contacts and mapping: BDM, Admissions contact, Sales region, Master Partner; no First call', ['GSP contacts and mapping', 'BDM', 'Admissions contact', 'Sales region', 'Link a Master Partner'].every((x) => t.includes(x)) && !t.includes('Log the first call'));
     // Jovial, 4 Dec: Branches and Team are tabs of their own, after Overview
     const rtabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();
@@ -119,16 +119,15 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await send.click(); await wait(p, 500);
     const st = await sheet().innerText();
     // no subtext or hints (4 Nov)
-    ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && st.includes('PDF, up to 20 MB') && ['Agreement', 'Version', 'Effective from (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
+    ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && st.includes('PDF, up to 20 MB') && ['Agreement', 'Effective from (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && !st.includes('Version') && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 300);
-    ok('…empty: the file is required; the version is the system’s (3 Dec), read-only', (await sheet().locator('.field__msg--error').count()) === 1 && /^v\d+ · \w{3} \d{4}$/.test(await p.inputValue('#ops-agr-version')) && (await p.locator('#ops-agr-version').getAttribute('readonly')) !== null);
-    const agrV = await p.inputValue('#ops-agr-version');
+    ok('…empty: the file is required; no version field (8 Dec)', (await sheet().locator('.field__msg--error').count()) === 1 && (await p.locator('#ops-agr-version').count()) === 0);
     await p.setInputFiles('#ops-agr-file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); await wait(p, 200);
     ok('…a file that isn’t a PDF is refused', (await sheet().innerText()).includes('can’t be used here'));
-    await p.setInputFiles('#ops-agr-file', { name: 'GSP-Partner-Agreement-v4.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2048) }); await wait(p, 200);
+    await p.setInputFiles('#ops-agr-file', { name: 'GSP-Partner-Agreement.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2048) }); await wait(p, 200);
     await p.fill('#ops-agr-notes', 'First agreement.');
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 600);
-    ok('…sent: “With the RP”; the button is off while it’s open', (await main()).includes('With the RP') && (await main()).includes(`${agrV}: with the RP to sign`) && await p.getByRole('button', { name: /Send new agreement/ }).isDisabled());
+    ok('…sent: “With the RP”; the button is off while it’s open', (await main()).includes('With the RP') && /Agreement sent \d{1,2} \w{3} \d{4}: with the RP to sign/.test(await main()) && await p.getByRole('button', { name: /Send new agreement/ }).isDisabled());
     await p.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
     ok('Prototype: the signed copy comes in, to Accept or Send back', (await main()).includes('Signed copy in') && /uploaded by Kiran Reddy/.test(await main()));
     await p.getByRole('button', { name: /^Accept$/ }).click(); await wait(p, 400);
@@ -145,12 +144,12 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('Agreement send back: a note is required', (await sheet().locator('.field__msg--error').count()) === 1);
     await p.fill('#ops-why', 'Page 3 isn’t signed.'); await sheet().getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 600);
     ok('…“Sent back”, with the note', (await main()).includes('Page 3 isn’t signed.') && (await main()).includes('Sent back by Rohan Desai'));
-    // Horizon: v3 accepted, active from 1 Dec
+    // Horizon: the Nov 2026 agreement accepted, active from 1 Dec
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Horizon' }).click(); await wait(p, 700);
     await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     const h = await main();
-    ok('Horizon: v3 accepted, the active agreement since 1 Dec 2026; v2 before it', h.includes('Active agreement') && h.includes('v3 · Nov 2026, since 1 Dec 2026') && h.includes('v2 · Aug 2024') && h.includes('Accepted (active)'));
-    ok('…columns Version, Status, Sent, Signed copy, Decision, Effective from', (await p.locator('.ops-agr thead th').allInnerTexts()).join('|') === 'Version|Status|Sent|Signed copy|Decision|Effective from');
+    ok('Horizon: the agreement from 1 Dec 2026 is active; the one from 10 Aug 2024 before it; no version numbers', h.includes('Active agreement') && h.includes('Since 1 Dec 2026') && h.includes('Agreement from 1 Dec 2026') && h.includes('Agreement from 10 Aug 2024') && !/\bv\d · /.test(h) && h.includes('Accepted (active)'));
+    ok('…columns Agreement, Status, Sent, Signed copy, Decision, Effective from', (await p.locator('.ops-agr thead th').allInnerTexts()).join('|') === 'Agreement|Status|Sent|Signed copy|Decision|Effective from');
     await ctx.close(); }
 
   // Master Partners (4 Nov): the list, New Master Partner, the page and its tabs, linking RPs
