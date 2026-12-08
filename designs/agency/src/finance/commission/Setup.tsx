@@ -142,7 +142,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
     </Button>
   );
   /** UI review, 8 Dec (C18): what's missing as a banner with what to do about it, not a big number. */
-  const missing = (n: number, words: string, k: SetupTab) =>
+  const missing = (n: number, words: string) =>
     n > 0 && (
       <div className="cset__banner" role="status">
         <Icon name="info" size={18} />
@@ -152,7 +152,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
         <Button size="sm" variant="secondary" aria-pressed={!!tile} onClick={() => setTile(tile ? '' : 'missing')}>
           {tile ? 'Show all' : 'Show them'}
         </Button>
-        {addBtn(k)}
       </div>
     );
 
@@ -170,7 +169,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const rpsTab = (
     <>
       <p className="cline">One record per RP: the agreement it was issued and the notices it may use.</p>
-      {missing(withoutRecord.length, `${withoutRecord.length === 1 ? 'RP has' : 'RPs have'} an accepted agreement and no record yet.`, 'rps')}
+      {missing(withoutRecord.length, `${withoutRecord.length === 1 ? 'RP has' : 'RPs have'} an accepted agreement and no record yet.`)}
       <Card
         count={tile ? `${withoutRecord.length} without a record` : `${rpRows.length} records`}
         tools={<Search id="cset-rp-q" value={q} onChange={setQ} placeholder="RP name or RP ID" />} action={addBtn('rps')}
@@ -446,7 +445,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const tmTab = (
     <>
       <p className="cline">What each university pays GSP. Entered before the university goes live.</p>
-      {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`, 'terms')}
+      {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`)}
       <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />} action={addBtn('terms')}>
         {tmRows.length ? (
           <div className="stab-wrap">

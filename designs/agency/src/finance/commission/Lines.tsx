@@ -781,7 +781,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                 <Icon name="chevronDown" size={16} className="aadv__chev" />
               </button>
               {advOpen && (
-                <div className="clines__pop" id="clines-adv" role="group" aria-label="More filters" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAdvOpen(() => false); document.getElementById('clines-more')?.focus(); } }}>
+                <div className="clines__pop" id="clines-adv" ref={(el) => { if (!el) return; el.style.left = '0px'; const r = el.getBoundingClientRect(); const over = r.right - (window.innerWidth - 16); if (over > 0) el.style.left = `${-over}px`; }} role="group" aria-label="More filters" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAdvOpen(() => false); document.getElementById('clines-more')?.focus(); } }}>
                 <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
                 {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
                 <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
@@ -799,8 +799,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                 </div>
                 {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
                 <div className="clines__dates" role="group" aria-label="Due between">
+                  <span className="cmuted">Due between</span>
                   <DateInput id="clines-from" aria-label="Due from" value={v.from} max={v.to || undefined} onChange={(from) => set({ from })} />
-                  <span className="cmuted">to</span>
+                  <span className="cmuted">and</span>
                   <DateInput id="clines-to" aria-label="Due to" value={v.to} min={v.from || undefined} onChange={(to) => set({ to })} />
                 </div>
                 <div className="clines__popfoot">

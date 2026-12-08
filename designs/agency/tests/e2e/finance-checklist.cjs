@@ -103,7 +103,8 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
       if (await p.getByRole('alertdialog').count()) await confirm(/Override|Save/);
       await p.locator('#clines-status').selectOption({ index: 0 }).catch(() => {});
       await search(exId);
-      ok('CM-143', /Overridden/.test(await p.locator('main tbody').innerText()), `Override: ${exId} shows Overridden`);
+      // UI review, 8 Dec (C5): what's behind a status is on its info mark
+      ok('CM-143', /Overridden/.test(`${await p.locator('main tbody').innerText()} ${(await p.locator('main tbody .clines__why').evaluateAll((xs) => xs.map((x) => x.getAttribute('aria-label')))).join(' ')}`), `Override: ${exId} shows Overridden`);
     } else ok('CM-143', false, 'Edit (Override) in the line’s menu');
     // the record comes back after an action: close it; History is the record's Log tab (8 Dec)
     if (await p.locator('.lw').count()) await close();

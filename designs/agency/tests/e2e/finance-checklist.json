@@ -57,7 +57,7 @@
  {
   "ids": "CM-143",
   "name": "Override: T00492066 shows Overridden",
-  "pass": false
+  "pass": true
  },
  {
   "ids": "CM-145",

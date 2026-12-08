@@ -106,7 +106,8 @@ async function as(b, role) {
     await p.locator('.imp__acts').getByRole('button', { name: 'Done' }).click(); await wait(300);
     await p.getByRole('dialog').getByRole('button', { name: 'Add RPs and issue' }).click(); await wait(700);
     await p.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click(); await wait(400);
-    const after = await row.innerText();
+    // UI review, 8 Dec (C21): who issued it and when is the status pill's tip
+    const after = `${await row.innerText()} ${(await row.locator('[title]').evaluateAll((xs) => xs.map((x) => x.getAttribute('title')))).join(' ')}`;
     ok(/Upcoming|Active/.test(after) && after.includes('Issued by'), 'R423: picking the RPs issued it, with who and when: ' + after.replace(/\s+/g, ' ').slice(0, 160));
     ok(!errs.length, `RP Ops: no page errors ${errs.join(' | ')}`);
     await ctx.close();

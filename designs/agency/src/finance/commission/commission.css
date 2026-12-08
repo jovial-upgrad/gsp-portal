@@ -921,7 +921,7 @@
 .clines .card.stable { overflow: visible; }
 .clines .card.stable > .stab-wrap { border-radius: 0 0 var(--r-card, 20px) var(--r-card, 20px); }
 .clines__morewrap { position: relative; display: inline-flex; }
-.clines__pop { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: min(720px, calc(100vw - 360px)); display: flex; flex-wrap: wrap; gap: var(--sp-12); padding: var(--sp-16); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 16px 40px rgb(15 23 42 / 0.16); }
+.clines__pop { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: min(720px, calc(100vw - 340px)); display: flex; flex-wrap: wrap; gap: var(--sp-12); padding: var(--sp-16); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 16px 40px rgb(15 23 42 / 0.16); }
 .clines__pop > .ifilter, .clines__pop > * { flex: 1 1 200px; min-width: 0; }
 .clines__pop .clines__dates { flex: 1 1 100%; display: flex; align-items: center; gap: var(--sp-8); }
 .clines__pop .clines__dates .dinput { flex: 1 1 0; }
@@ -959,7 +959,8 @@
 .cset__act { margin-left: auto; display: inline-flex; }
 .cset__banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); margin: 0 0 var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--you-line, #f5c98b); border-radius: 14px; background: var(--you-bg, #fff6e8); color: var(--text); }
 .cset__banner > svg { color: var(--you, #b45309); flex: none; }
-.cset__bt { flex: 1 1 260px; }
+.cset__bt { flex: 1 1 260px; display: block; }
+.cset__bt > .iw-strong { display: inline; }
 .cset__row { cursor: pointer; }
 .cset__row:hover td { background: var(--surface-2); }
 .cset__open { padding: 0; min-height: 0; text-align: left; color: var(--text); }
@@ -982,3 +983,6 @@
 /* the GST line under an amount is never cut: it wraps under the amount if it must */
 .clines__tab td.td-amt .cl-2 { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
 @media (min-width: 1100px) { .clines__tab th.c-amt { width: 148px; } .clines__tab--uni th.c-inv, .clines__tab--rp th.c-inv { width: 124px; } }
+/* Setup's add button stays on phones too (the students list hides its toolbar buttons there) */
+.csetup .stools__row .cset__act { grid-column: 1 / -1; }
+.csetup .stools__row .cset__act .btn { display: inline-flex; }

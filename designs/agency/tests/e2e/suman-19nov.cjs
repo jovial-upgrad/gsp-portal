@@ -25,7 +25,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   // the record comes back after the action: close it
   if (await p.locator('.lw').count()) { await p.keyboard.press('Escape'); await w(p, 500); }
   await search.fill(''); await w(p, 200); await search.fill('GSP-23305'); await w(p, 800);
-  const rec = (await p.locator('main table tbody tr').allInnerTexts()).find((r) => /Recovery/.test(r)) ?? '';
+  // UI review, 8 Dec (C5): where it's going is on the status's info mark
+  const rec = (await p.locator('main table tbody tr').evaluateAll((trs) => trs.map((tr) => `${tr.innerText} ${[...tr.querySelectorAll('.clines__why')].map((x) => x.getAttribute('aria-label')).join(' ')}`))).find((r) => /Recovery/.test(r)) ?? '';
   ok(/−GBP 500/.test(rec) && /To recover/.test(rec) && /next invoice request with a GBP line/.test(rec), 'the hand-added clawback is a recovery that says where it’s going');
   const recRow = p.locator('main table tbody tr', { hasText: 'Recovery' }).first();
   await recRow.locator('button[aria-label^="More"]').first().click(); await w(p, 400);
@@ -42,7 +43,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const ready = p.locator('main table tbody tr', { hasText: 'Ready to invoice' }).first();
   await ready.locator('button[aria-label^="More"]').first().click(); await w(p, 300);
   // 8 Dec: Mark paid replaces Record payment; a Ready to invoice line is only paid early, with its invoice number
-  const pays = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim()).filter((x) => /^Mark paid/.test(x));
+  const pays = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim().split('\n')[0].trim()).filter((x) => /^Mark paid/.test(x));
   await p.keyboard.press('Escape');
   ok(pays.every((x) => x === 'Mark paid early'), `a Ready to invoice line isn’t paid as if invoiced (${pays.join(', ') || 'none'})`);
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));

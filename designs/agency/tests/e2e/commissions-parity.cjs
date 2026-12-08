@@ -96,6 +96,8 @@ const openApp = async (p, nav, id) => {
     for (const f of ['Band bonuses', 'Counted per student nationality', 'Levels in the tier']) ok(tierForm.toLowerCase().includes(f.toLowerCase()), `University terms form, with a band: ${f}`);
     await p.keyboard.press('Escape');
     await wait(300);
+    // the tiers added make the form changed, so closing it asks first
+    if (await p.getByRole('alertdialog').count()) { await p.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click(); await wait(300); }
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^RP records/ }).click();
     await wait(600);
     ok(!/bank/i.test(await main()), 'Setup › RP records: no bank details');

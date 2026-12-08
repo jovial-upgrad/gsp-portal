@@ -56,9 +56,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const sheet = p.getByRole('dialog').last();
       ok(/Ready to invoice/.test(await sheet.innerText()), 'a Raise invoices task opens its panel, with its lines');
       await sheet.getByRole('button', { name: /^Open in Commission lines/ }).dispatchEvent('click');
-      await p.waitForFunction(() => /lines? ·/.test(document.querySelector('main')?.innerText ?? ''), null, { timeout: 60000 }).catch(() => {}); await wait(500);
+      await p.waitForFunction(() => !!document.querySelector('#clines-count'), null, { timeout: 60000 }).catch(() => {}); await wait(500);
       const lt = await p.locator('main').innerText();
-      ok(/Ready to invoice/.test(lt) && /lines? ·/.test(lt) && !/Where everything is/.test(lt), 'its panel opens All lines on that IP’s Ready to invoice lines');
+      ok(/Ready to invoice/.test(lt) && (await p.locator('#clines-count').count()) === 1 && !/Where everything is/.test(lt), 'its panel opens All lines on that IP’s Ready to invoice lines');
       await team(/^Update Horizon/);
       ok(/Horizon Overseas/.test(await p.locator('main').innerText()), 'T97 opens the RP’s record');
     }
