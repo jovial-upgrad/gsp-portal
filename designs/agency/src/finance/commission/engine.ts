@@ -311,7 +311,7 @@ export function agreementOn(state: CommState, rp: string, day: string): Agreemen
 }
 /** Which band a count falls in. */
 export const bandFor = (bands: Band[], n: number) => bands.find((b) => n >= b.from && (b.to === null || n <= b.to)) ?? bands[bands.length - 1];
-export const noticeStatus = (n: Pick<Notice, 'starts' | 'ends' | 'issued'>, today: string) => (!n.issued ? 'No RPs picked yet' : today < n.starts ? 'Upcoming' : today > n.ends ? 'Ended' : 'Active');
+export const noticeStatus = (n: Pick<Notice, 'starts' | 'ends' | 'issued'>, today: string) => (!n.issued ? 'Not issued' : today < n.starts ? 'Upcoming' : today > n.ends ? 'Ended' : 'Active');
 /** Is the RP in one of the notice's sales regions (a region, or a group of them from Settings)? */
 export const noticeRegionHas = (n: Pick<Notice, 'regions'>, rp: Pick<CtxRp, 'region'>, groups: Record<string, string[]> = {}) => (n.regions ?? []).some((g) => g === rp.region || regionCovers({ regionGroups: groups }, g, rp.region));
 /**
@@ -1131,7 +1131,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // no continuity check (17 Nov): a later study period is invoiced on its date; the university says if the student left
       const held = !!holdWhy;
       if (held) t.heldWhy = holdWhy;
-      t.status = t.credited ? 'Credited' : uniStatus(t, { withdrawn: isHand(t) ? undefined : e.withdrawn, paid: fullyPaid.has(t.id) || !!off || (got > 0 && got >= t.amount - 0.005) || (t.amount < 0 && got < 0 && got <= t.amount + 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold || held, today });
+      // Jovial, 8 Dec (Q31): a line reversed by a credit note is settled by it (Paid, as R491), never "Credited"
+      if (t.credited) {
+        t.creditSettled = true;
+        t.nopayWhy = `Reversed by credit note ${t.credited}: a new line takes its place.`;
+      }
+      t.status = t.credited ? 'Paid' : uniStatus(t, { withdrawn: isHand(t) ? undefined : e.withdrawn, paid: fullyPaid.has(t.id) || !!off || (got > 0 && got >= t.amount - 0.005) || (t.amount < 0 && got < 0 && got <= t.amount + 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold || held, today });
       byHand(t);
       // not enrolled yet (17 Nov): a forecast, never ready to invoice
       if (e.estimate && !isHand(t)) {
@@ -1151,7 +1156,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           return f ? `; proof: ${f.name}, in the application’s Documents` : '';
         })()}`;
       // R105: GSP's own claim window with the university, when its terms have one
-      if (T?.claimMonths && !t.invoice && !['Paid', 'Part paid', 'Not payable'].includes(t.status)) {
+      if (T?.claimMonths && !t.invoice && !['Paid', 'Not payable'].includes(t.status)) {
         t.claimEnds = keepMonth(periodEnd(t), T.claimMonths);
         t.claimLapsed = today > t.claimEnds;
         // Jovial, 2 Dec (A10): flagged once the window closes within Settings' days
@@ -1336,7 +1341,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const t0 = followUni(tA, uniTxs, e.app, 'm:', state);
         if (!t0) return;
         // a university line paid short (Q44): the RP's line is its share of what came in, until the rest comes or is written off
-        const t = (t0.status === 'Part paid' || t0.writtenOff) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
+        const t = (!!t0.writtenOff || (t0.received ?? 0) > 0 && (t0.received ?? 0) < t0.amount - 0.005) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
         const slot = t.key.slice(`${e.app}|uni|`.length);
         // what the university line is at heart: an Adjustment counts as what it adjusts
         const kind = t.type === 'Adjustment' ? uniTxs.find((x) => x.id === t.adjusts)?.type ?? t.type : t.type;
@@ -1398,7 +1403,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           if (!L || d.type === 'Recovery' || d.slot.startsWith('rt:')) return;
           const kindL = L.type === 'Adjustment' ? uniTxs.find((x) => x.id === L.adjusts)?.type : L.type;
           const m = kindL === 'Additional commission' ? mpOn.T.addl ?? mpOn.T.share : mpOn.T.share;
-          const base0 = (L.status === 'Part paid' || L.writtenOff) && L.amount > 0 ? L.received ?? 0 : L.amount;
+          const base0 = (!!L.writtenOff || (L.received ?? 0) > 0 && (L.received ?? 0) < L.amount - 0.005) && L.amount > 0 ? L.received ?? 0 : L.amount;
           const cut = Math.min(d.amount, (base0 * m) / 100);
           d.amount -= cut;
           d.trace = [...(d.trace ?? []), step('Master partner', `${mpNameOf(mpOn.mp)}’s ${pct(m)} comes out of the RP’s share: ${money(round2(cut, cur), cur)} less.`)];
@@ -1440,7 +1445,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (tA.credited) return;
         const t0 = followUni(tA, uniTxs, e.app, 'mp:', state);
         if (!t0) return;
-        const t = (t0.status === 'Part paid' || t0.writtenOff) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
+        const t = (!!t0.writtenOff || (t0.received ?? 0) > 0 && (t0.received ?? 0) < t0.amount - 0.005) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
         const slot = t.key.slice(`${e.app}|uni|`.length);
         const kind = t.type === 'Adjustment' ? uniTxs.find((x) => x.id === t.adjusts)?.type ?? t.type : t.type;
         if (kind === 'Course commission' || kind === 'Promotion') {
@@ -1531,7 +1536,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
       // the bill number: the university invoice it follows, under the bill prefix (a notice bonus has none)
       if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S);
-      if (!fr?.final) t.due = inv?.state === 'Accepted' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
+      if (!fr?.final) t.due = inv?.state === 'Approved' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
       t.base.due = t.due;
       if (!fr) t.trigger = anchor?.trigger ?? t.trigger;
       t.invoice = inv?.file.name;
@@ -1543,7 +1548,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (rpHeld) t.heldWhy = rpHeld;
       // a withdrawn student earns the RP no bonus (D28); a milestone counts students GSP was paid for, so it stands
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
-      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Credited' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       byHand(t);
       if (e.estimate && !paidRp.has(t.id) && !isHand(t)) {
         // a forecast (17 Nov): the student isn't enrolled yet; E28: not payable once the application ended
@@ -1809,7 +1814,8 @@ export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom'>, o: { w
   if (o.paid) return 'Paid';
   if (o.withdrawn && (!t.trigger || o.withdrawn < t.trigger)) return 'Not payable';
   if (o.hold) return 'Held';
-  if (o.part) return 'Part paid';
+  // Jovial, 8 Dec (Q31): no Part paid: a line paid in part stays Invoiced (or Overdue) for what's still owed, until it's
+  // paid or settled through Paid less
   if (o.invoiced) return t.due && o.today > t.due ? 'Overdue' : 'Invoiced';
   // Jovial, 2 Dec (A7): earned, and the terms' Invoice on day reached ('' while its date isn't on the application)
   const invoiceable = t.invoiceFrom === undefined || (!!t.invoiceFrom && t.invoiceFrom <= o.today);
@@ -1824,12 +1830,12 @@ export function rpStatus(o: { uni?: TxStatus; paid: boolean; hold: boolean; invo
   // an exception holds the RP's lines even when there's no university line yet (Rate missing, No terms)
   if (!o.uni && o.hold) return 'On hold';
   // QA round 3 (B5): a university line credited down to nothing: the RP's share of it isn't owed either
-  if (o.uni === 'Not payable' || o.uni === 'Credited' || !o.uni) return 'Not payable';
+  if (o.uni === 'Not payable' || !o.uni) return 'Not payable';
   if (o.hold) return 'On hold';
   if (o.uni === 'Expected') return 'Expected';
-  if (o.uni !== 'Paid' && o.uni !== 'Part paid') return 'Waiting for university';
+  if (o.uni !== 'Paid') return 'Waiting for university';
   // GSP's own promise (D24): an approved line past Pay within is overdue to pay
-  if (o.invoice === 'Accepted') return o.due && o.today && o.today > o.due ? 'Overdue to pay' : 'Approved';
+  if (o.invoice === 'Approved') return o.due && o.today && o.today > o.due ? 'Overdue to pay' : 'Approved';
   if (o.invoice === 'To check') return 'Invoice in review';
   if (o.sentBack) return 'Sent back';
   // Jovial, 13 Nov (R112): GSP has its money; Finance asks for the RP's invoice, and only then can the RP send it
@@ -1945,7 +1951,7 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
   // the RP hears only of lines it's shown (Jovial, 11 Nov): asking for a hidden line's invoice sends it nothing
   const seen = (ids: string[]) => ids.filter((i) => res.byId.get(i)?.rpSees !== false);
   const uniReminders = res.txs
-    .filter((t) => t.side === 'uni' && t.due && ['Invoiced', 'Overdue', 'Part paid'].includes(t.status))
+    .filter((t) => t.side === 'uni' && t.due && ['Invoiced', 'Overdue'].includes(t.status))
     .flatMap((t) =>
       R.uniPayment
         .map((d) => addDays(t.due, d))
@@ -2000,7 +2006,7 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
       .filter((i) => i.state === 'Sent back' && i.decided)
       .map((i): CommNote => ({ id: `n19-${i.id}`, to: 'rp', rp: i.rp, code: 'N19', title: `GSP sent back your invoice ${i.file.name}`, text: `${i.reason ?? ''} Upload a new invoice on the Commission page for ${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'}, ${total(i.txs)}.`.trim(), at: i.decided!.at })),
     ...state.rpInvoices
-      .filter((i) => i.state === 'Accepted' && i.decided)
+      .filter((i) => i.state === 'Approved' && i.decided)
       .map((i): CommNote => ({ id: `n20-${i.id}`, to: 'rp', rp: i.rp, code: 'N20', title: `GSP approved your invoice ${i.file.name}`, text: `${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'}, ${total(i.txs)}. GSP pays it next.`, at: i.decided!.at })),
     ...state.rpPayments
       .map((p) => ({ ...p, txs: seen(p.txs) }))

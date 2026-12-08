@@ -83,6 +83,7 @@ function SheetPanel({
   className = '',
   style,
   dirty = false,
+  actions,
 }: {
   open: boolean;
   onClose: () => void;
@@ -112,6 +113,8 @@ function SheetPanel({
   /** QA r3b (N5): the sheet holds changes not yet saved. Esc, ×, Cancel (`SheetCancel`) and a click outside then ask
    *  "Discard your changes?" first; with no changes they close at once. Saving closes through `onClose` directly. */
   dirty?: boolean;
+  /** UI review, 8 Dec (C8): buttons in the header row, right of the title and before Close (a record's own actions). */
+  actions?: ReactNode;
 }) {
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
@@ -209,6 +212,7 @@ function SheetPanel({
           </h2>
           {sub && <p className="sheet__sub">{sub}</p>}
         </div>
+        {actions && <div className="sheet__tools">{actions}</div>}
         {!modal &&
           (sizer ? (
             <div className="sheet__acts">

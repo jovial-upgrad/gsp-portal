@@ -1,5 +1,5 @@
 // Suman, 19 Nov: Add lines' side follows the line it was opened from; a hand-added RP clawback is a recovery that says
-// where it's going; Correct amount on a hand-entered line; Record payment keeps a line Part paid when the rest is coming.
+// where it's going; Correct amount on a hand-entered line; a Ready to invoice line is only paid early (no Part paid: Q31, 8 Dec).
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const w = (p, ms) => p.waitForTimeout(ms);
@@ -36,7 +36,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.getByRole('dialog').getByRole('button', { name: /^Correct$/ }).click(); await w(p, 400);
   await p.getByRole('alertdialog').getByRole('button').last().click(); await w(p, 900);
   ok((await p.locator('main table tbody tr', { hasText: 'Recovery' }).first().innerText()).includes('−GBP 450'), 'Correct amount changes the line itself');
-  // instalments
+  // paying a line before it's invoiced
   await p.locator('main button', { hasText: /^\s*Universities\s*\d/ }).first().click(); await w(p, 800);
   await search.fill('GSP-23663'); await w(p, 800);
   const ready = p.locator('main table tbody tr', { hasText: 'Ready to invoice' }).first();
@@ -44,7 +44,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   // 8 Dec: Mark paid replaces Record payment; a Ready to invoice line is only paid early, with its invoice number
   const pays = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim()).filter((x) => /^Mark paid/.test(x));
   await p.keyboard.press('Escape');
-  ok(pays.every((x) => x === 'Mark paid (paid early)'), `a Ready to invoice line isn’t paid as if invoiced (${pays.join(', ') || 'none'})`);
+  ok(pays.every((x) => x === 'Mark paid early'), `a Ready to invoice line isn’t paid as if invoiced (${pays.join(', ') || 'none'})`);
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);

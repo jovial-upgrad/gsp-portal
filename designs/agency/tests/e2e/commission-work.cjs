@@ -39,7 +39,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const cov = p.locator('section.cov');
     ok(await cov.count() === 1, `${width}px: My work opens with Where everything is`);
     const labels = await cov.locator('.atile__label').allInnerTexts();
-    ok(['Ready to invoice', 'Invoiced, not paid yet', 'Overdue or part paid', 'Lines to request from RPs', 'RP invoices to approve', 'RP payments due'].every((l) => labels.includes(l)), `${width}px: a tile per stage, both sides (${labels.join(', ')})`);
+    ok(['Ready to invoice', 'Invoiced, not paid yet', 'Overdue', 'Lines to request from RPs', 'RP invoices to approve', 'RP payments due'].every((l) => labels.includes(l)), `${width}px: a tile per stage, both sides (${labels.join(', ')})`);
     const n = Number((await cov.locator('.atile', { hasText: 'Ready to invoice' }).locator('.atile__n').innerText()).replace(/,/g, ''));
     await cov.locator('.atile', { hasText: 'Ready to invoice' }).dispatchEvent('click');
     await p.waitForFunction((n) => new RegExp(`\\b${n} lines? ·`).test(document.querySelector('main')?.innerText ?? ''), n, { timeout: 60000 }).catch(() => {}); await wait(500);

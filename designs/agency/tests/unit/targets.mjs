@@ -64,10 +64,10 @@ try {
     { side: 'uni', amount: 300, currency: 'AUD', region: 'Nepal', uni: 'u1', uniName: 'Uni One', intake: 'Sep 2026', invoice: 'INV-2', status: 'Invoiced' },
     { side: 'uni', amount: 70, currency: 'XYZ', region: 'India', uni: 'u1', uniName: 'Uni One', intake: 'Sep 2026', status: 'Expected' },
     { side: 'rp', amount: 700, currency: 'AUD', region: 'India', uni: 'u1', uniName: 'Uni One', intake: 'Jul 2026', status: 'Paid' },
-    { side: 'uni', amount: 50, currency: 'AUD', region: 'India', uni: 'u1', uniName: 'Uni One', intake: 'Jul 2026', status: 'Credited' },
+    { side: 'uni', amount: 50, currency: 'AUD', region: 'India', uni: 'u1', uniName: 'Uni One', intake: 'Jul 2026', status: 'Paid', creditSettled: true },
     { side: 'uni', amount: 40, currency: 'AUD', region: 'India', uni: 'u1', uniName: 'Uni One', intake: '', status: 'Expected' },
   ];
-  const rev = t.revenueLines(txs, (x) => x.status !== 'Credited', (x) => !!x.invoice);
+  const rev = t.revenueLines(txs, (x) => !x.creditSettled, (x) => !!x.invoice);
   ok('revenue by intake (course start); RP, credited and undated lines out', rev.map((l) => l.month).join() === '2026-07,2026-08,2026-09,2026-09', rev.map((l) => l.month).join());
   ok('booked = invoiced or paid; the rest expected', rev.map((l) => l.booked).join() === 'true,false,true,false');
   const jas = ['2026-07', '2026-08', '2026-09'];

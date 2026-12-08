@@ -89,9 +89,13 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
           <p>
             <strong>Bills file</strong>: {bills.length} {bills.length === 1 ? 'line' : 'lines'} ({total(bills)}): RP invoices Finance approved. The RP’s cost reaches the books here.
           </p>
-          <p className="cmuted">
-            Each line carries its reference ({'{student}/{application}/C{course}/{transaction}/{study period}'}, a difference /ADJ{'{n}'}), account, tax type and tracking ({X.tracking.join(', ')}). Pay RPs with the bill numbers in the Airwallex reference.
-          </p>
+          {/* UI review, 8 Dec (C15): how a line is labelled, folded away; an example instead of the raw pattern */}
+          <details className="cxe__how">
+            <summary>How each line is labelled</summary>
+            <p className="cmuted">
+              Each line carries a reference{ok[0] ? <> such as <span className="lw-id">{ok[0].file === 'sales' ? String(ok[0].cells.Reference) : String(ok[0].cells['*InvoiceNumber']).split('/').slice(1).join('/')}</span></> : ''} (student, application, course, transaction and study period; a difference adds /ADJ and its number), its account, tax type and tracking ({X.tracking.join(', ')}). Pay RPs with the bill numbers in the Airwallex reference.
+            </p>
+          </details>
         </div>
         {gaps.length > 0 && (
           <div className="iform__wide">
@@ -142,9 +146,32 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
           </div>
         )}
         {past.length > 0 && (
-          <p className="iform__wide cmuted">
-            Earlier exports: {past.map((e) => `${monthText(e.month)} (${e.sales.length + e.bills.length} lines, ${e.by})`).join('; ')}.
-          </p>
+          <div className="iform__wide ctable-wrap">
+            <table className="ctable cxe__past">
+              <caption className="cxe__cap">Earlier exports</caption>
+              <thead>
+                <tr>
+                  <th>Up to the end of</th>
+                  <th className="num">Lines</th>
+                  <th>By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {past.map((e, i) => {
+                  const n = e.sales.length + e.bills.length;
+                  return (
+                    <tr key={i}>
+                      <td>{monthText(e.month)}</td>
+                      <td className="num">
+                        {n} {n === 1 ? 'line' : 'lines'}
+                      </td>
+                      <td>{e.by}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </Sheet>

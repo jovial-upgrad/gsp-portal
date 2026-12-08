@@ -15,7 +15,7 @@ type Stage = { key: string; label: string; side: Side; statuses: readonly string
 const STAGES: Stage[] = [
   { key: 'u-ready', label: 'Ready to invoice', side: 'uni', statuses: ACTION_FROM.raise, tone: 'you' },
   { key: 'u-invoiced', label: 'Invoiced, not paid yet', side: 'uni', statuses: ACTION_FROM.record.filter((s) => !CHASE.includes(s)), tone: 'uni' },
-  { key: 'u-chase', label: 'Overdue or part paid', side: 'uni', statuses: CHASE, tone: 'bad' },
+  { key: 'u-chase', label: 'Overdue', side: 'uni', statuses: CHASE, tone: 'bad' },
   { key: 'r-request', label: 'Lines to request from RPs', side: 'rp', statuses: ACTION_FROM.request, tone: 'you' },
   { key: 'r-check', label: 'RP invoices to approve', side: 'rp', statuses: ['Invoice in review'], tone: 'you' },
   { key: 'r-pay', label: 'RP payments due', side: 'rp', statuses: TO_PAY, tone: 'gsp' },

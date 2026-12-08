@@ -53,8 +53,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const exp = rowOf(p, 'Expected').first();
     const eid = await idOf(exp);
     await menuOf(p, exp);
-    const early = p.getByRole('menuitem', { name: 'Raise invoice (before earned date)' });
-    ok(await early.count() === 1, `${width}px E33: an Expected line offers Raise invoice (before earned date)`);
+    const early = p.getByRole('menuitem', { name: 'Raise invoice early' });
+    ok(await early.count() === 1, `${width}px E33: an Expected line offers Raise invoice early`);
     await early.first().click(); await wait(700);
     const rtext = await p.getByRole('dialog').innerText();
     ok(/Not at the earned date yet/.test(rtext) && rtext.includes(eid), `${width}px E33: the invoice says the line isn’t at its earned date yet`);

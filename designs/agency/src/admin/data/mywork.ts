@@ -420,7 +420,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
 
 /**
  * The invoices escalated now (T95): each invoice's latest follow-up says Escalate, and some of its lines are still owed
- * (Invoiced, Overdue or Part paid), read from the lines as the engine works them out.
+ * (Invoiced or Overdue), read from the lines as the engine works them out.
  */
 export function escalatedInvoices(rec: Pick<WorkRecords, 'comm' | 'apps' | 'students'>) {
   const latest = new Map<string, NonNullable<CommState['followUps']>[number]>();

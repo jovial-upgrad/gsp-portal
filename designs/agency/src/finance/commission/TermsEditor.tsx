@@ -7,6 +7,7 @@
 import { useDirty } from '../../components/useDirty';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
+import { DateInput } from '../../components/DateInput';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
@@ -361,7 +362,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           was && (
             <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, start, nv.replaces(from), 'Intakes')} onVersions={was.earlier.length ? onVersions : undefined}>
               <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-                <TextInput id="cut-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
+                <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
               </Field>
             </VersionLead>
           )
@@ -622,7 +623,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
         edit && (
           <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier?.length ? onVersions : undefined}>
             <Field id="cgr-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-              <TextInput id="cgr-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
+              <DateInput id="cgr-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
             </Field>
           </VersionLead>
         )

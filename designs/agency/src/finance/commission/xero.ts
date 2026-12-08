@@ -146,11 +146,11 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
       });
     });
   // the RP side: approved bills (the RP's cost reaches the books only now, Jovial 27 Nov), recoveries as bill credits
-  const approved = new Set(s.rpInvoices.filter((i) => i.state === 'Accepted' && (i.decided?.at ?? 0) <= Date.parse(`${end}T23:59:59`)).flatMap((i) => i.txs));
+  const approved = new Set(s.rpInvoices.filter((i) => i.state === 'Approved' && (i.decided?.at ?? 0) <= Date.parse(`${end}T23:59:59`)).flatMap((i) => i.txs));
   res.txs
     .filter((t) => t.side === 'rp' && approved.has(t.id) && !sent.has(t.id))
     .forEach((t) => {
-      const ri = s.rpInvoices.filter((i) => i.state === 'Accepted' && i.txs.includes(t.id)).slice(-1)[0];
+      const ri = s.rpInvoices.filter((i) => i.state === 'Approved' && i.txs.includes(t.id)).slice(-1)[0];
       const day = ri?.decided ? new Date(ri.decided.at).toISOString().slice(0, 10) : '';
       const c = common(t, day);
       const rec = s.records.find((r) => r.rp === t.rp);

@@ -47,7 +47,7 @@ const openApp = async (p, nav, id) => {
       if (!(await nx.count()) || (await nx.isDisabled())) break;
       await nx.click(); await wait(300); t += await main();
     }
-    for (const k of ['Ready to invoice', 'Overdue or part paid', 'RP invoices to approve', 'RP payments due']) ok(t.includes(k), `Finance › My work: the ${k} stage`);
+    for (const k of ['Ready to invoice', 'Overdue', 'RP invoices to approve', 'RP payments due']) ok(t.includes(k), `Finance › My work: the ${k} stage`);
     ok(/commission setup: contract ended/.test(t) && /commission setup: rate missing/.test(t), 'My work: setup problems are tasks, Contract ended and Rate missing (held)');
     await nav('Commission lines').click();
     await wait(1200);
@@ -85,7 +85,7 @@ const openApp = async (p, nav, id) => {
     await wait(300);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).click();
     await wait(600);
-    await p.getByRole('button', { name: 'Add University terms' }).first().click();
+    await p.getByRole('button', { name: 'Add university terms' }).first().click();
     await wait(700);
     const form = await p.locator('body').innerText();
     for (const f of ['Commission is paid', 'Chargeable for', 'Exceptions', 'Promotions', 'Additional commission', 'GSP’s bonus schemes']) ok(form.includes(f), `University terms form: ${f}`);

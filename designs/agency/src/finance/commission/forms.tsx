@@ -3,6 +3,7 @@ import { QUEUE_REFS } from '../work/data';
 import { Sheet, SheetCancel } from '../../components/Sheet';
 import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
+import { DateInput } from '../../components/DateInput';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
@@ -156,7 +157,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
         <div className="iform__wide">
           <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
             <Field id="cag-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-              <TextInput id="cag-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
+              <DateInput id="cag-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
             </Field>
           </VersionLead>
         </div>
@@ -219,7 +220,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
         </Field>
       )}
       <FormSec title="Payment" />
-      <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s accepted invoice.">
+      <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s approved invoice.">
         <TextInput id="cag-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) ?? NaN })} />
       </Field>
       <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it the line stays and Finance adjusts the books; the RP isn’t told.`}>
@@ -336,10 +337,10 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
           </SelectInput>
         </Field>
         <Field id="crec-from" label="From" required error={show('from')} hint="The RP’s accepted agreement’s effective date, to start with.">
-          <TextInput id="crec-from" type="date" value={from} invalid={!!show('from')} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput id="crec-from" value={from} invalid={!!show('from')} onChange={(v) => setFrom(v)} />
         </Field>
         <Field id="crec-to" label="To" optional error={show('to')} hint="The last day this agreement applies. Empty: until it’s changed.">
-          <TextInput id="crec-to" type="date" value={to} invalid={!!show('to')} onChange={(e) => setTo(e.target.value)} />
+          <DateInput id="crec-to" value={to} invalid={!!show('to')} onChange={(v) => setTo(v)} />
         </Field>
         {gstCountry && (
           <>
@@ -543,10 +544,10 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       </Field>
       {/* Jovial, 2 Dec: the dates are when the application was created; Intake months (below) is when the student starts */}
       <Field id="cnt-starts" label="Applications created from" required error={show('dates')} hint="The day each application was created. When students start is Intake months, below.">
-        <TextInput id="cnt-starts" type="date" value={v.starts} invalid={!!show('dates')} onChange={(e) => set({ starts: e.target.value })} />
+        <DateInput id="cnt-starts" value={v.starts} invalid={!!show('dates')} onChange={(v) => set({ starts: v })} />
       </Field>
       <Field id="cnt-ends" label="Applications created until" required>
-        <TextInput id="cnt-ends" type="date" value={v.ends} invalid={!!show('dates')} onChange={(e) => set({ ends: e.target.value })} />
+        <DateInput id="cnt-ends" value={v.ends} invalid={!!show('dates')} onChange={(v) => set({ ends: v })} />
       </Field>
 
       {/* Jovial, 2 Dec: sales regions and specific RPs, either or both (replaces 13 Nov's RPs only) */}

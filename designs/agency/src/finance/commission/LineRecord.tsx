@@ -24,15 +24,15 @@ import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { CREDITED, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
+import { ACTION_FROM, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
   { key: 'docs', label: 'Documents' },
-  { key: 'uni', label: 'University terms' },
-  { key: 'rp', label: 'RP terms' },
+  // UI review, 8 Dec (C11): the university's and the RP's terms under one tab; "Working" says what it is
+  { key: 'terms', label: 'Terms' },
   { key: 'app', label: 'Application' },
-  { key: 'working', label: 'Working' },
+  { key: 'working', label: 'How it was worked out' },
   { key: 'log', label: 'Log' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
@@ -151,17 +151,34 @@ export function LineRecord({
     }
   };
   const counts: Partial<Record<TabKey, number>> = { docs: docs.length, log: logs.length };
+  // UI review, 8 Dec (C9): one primary button per state, wherever it sits: Raise invoice (or Request invoice) when the
+  // line is ready for it, Mark paid once it's invoiced (or approved); an RP invoice in review is approved in its own row
+  const primary = (ACTION_FROM.raise as readonly string[]).includes(t.status) ? 'raise1' : (ACTION_FROM.request as readonly string[]).includes(t.status) ? 'request1' : [...ACTION_FROM.record, ...ACTION_FROM.pay].includes(t.status as never) ? 'pay1' : '';
   return (
     <Sheet
       open
       onClose={onClose}
       center
       expandable
-      className="iform crec lw"
+      className={`iform crec lw ${pane ? 'is-editing' : ''}`}
+      actions={
+        <div className="lw-top" role="group" aria-label={`${t.id}: verify and invoice`}>
+          {who && (
+            <Button size="sm" variant="secondary" iconLeft={review ? undefined : <Icon name="check" size={16} />} onClick={verify}>
+              {review ? 'Back to To review' : 'Mark verified'}
+            </Button>
+          )}
+          {(top?.(t) ?? []).map((x) => (
+            <Button key={x.id} size="sm" variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick}>
+              {x.label}
+            </Button>
+          ))}
+        </div>
+      }
       title={`${t.id} · ${kindOf(t)}`}
       sub={`${SIDES[t.side]} · ${t.student} · ${t.side === 'uni' ? t.uniName : t.rpName}`}
       footer={
-        <div className="lw-foot">
+        pane ? undefined : <div className="lw-foot">
           <div className="lw-foot__left">
             <Button variant="secondary" iconLeft={<Icon name={copied ? 'check' : 'copy'} size={18} />} onClick={copy} aria-label={copied ? 'Link copied' : `Copy the link to ${t.id}`}>
               {copied ? 'Link copied' : 'Copy link'}
@@ -174,8 +191,8 @@ export function LineRecord({
           </div>
           <div className="lw-foot__acts">
             {more(t).length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t)} />}
-            {main(t).map((x, i) => (
-              <Button key={x.id} variant={i === main(t).length - 1 ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
+            {main(t).map((x) => (
+              <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
                 {x.label}
               </Button>
             ))}
@@ -183,28 +200,22 @@ export function LineRecord({
         </div>
       }
     >
-      <div className="lw-top" role="group" aria-label={`${t.id}: verify and invoice`}>
-        {who && (
-          <Button size="sm" variant="secondary" iconLeft={review ? undefined : <Icon name="check" size={16} />} onClick={verify}>
-            {review ? 'Back to To review' : 'Mark verified'}
-          </Button>
-        )}
-        {(top?.(t) ?? []).map((x, i, all) => (
-          <Button key={x.id} size="sm" variant={i === 0 && all.length > 1 ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick}>
-            {x.label}
-          </Button>
-        ))}
-      </div>
       <Hero t={t} s={s} openApp={onOpenApp ?? onPeekApp} />
       <div className="lw-tabs">
-        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.key === 'rp' && t.mp ? 'Master partner terms' : x.label, n: counts[x.key] || undefined }))} />
+        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.label, n: counts[x.key] || undefined }))} />
       </div>
       <div className="lw-panel" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
         {tab === 'line' && pane && <div className="lw-pane">{pane}</div>}
         {tab === 'line' && <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} />}
         {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
-        {tab === 'uni' && <UniTab t={t} s={s} res={res} a={a} en={en} />}
-        {tab === 'rp' && <RpTab t={t} s={s} res={res} />}
+        {tab === 'terms' && (
+          <div className="lw-terms">
+            <h3 className="lw-terms__h">University terms</h3>
+            <UniTab t={t} s={s} res={res} a={a} en={en} />
+            <h3 className="lw-terms__h">{t.mp ? 'Master partner terms' : 'RP terms'}</h3>
+            <RpTab t={t} s={s} res={res} />
+          </div>
+        )}
         {tab === 'app' && <AppTab t={t} a={a} en={en} res={res} />}
         {tab === 'working' && <WorkingTab t={t} s={s} res={res} apps={apps} />}
         {tab === 'log' && <LogTab t={t} logs={logs} />}
@@ -226,8 +237,9 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
     ['Course', t.course || none],
     ['Earned on', t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="lw-quiet"> estimated</span> : null}</> : 'Not filled in yet'],
     // QA round 3 (S20): a university line is due only once it's invoiced
-    ['Due', t.reverses || inv?.credit || t.status === CREDITED ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
-    [inv?.credit ? 'Credit note' : t.side === 'uni' ? 'Invoice' : 'Bill', t.side === 'uni' ? (t.invoice ? <><span className="num">{t.invoice}</span>{txDate ? <span className="lw-quiet">{dayText(txDate)}</span> : null}</> : t.invoiceFrom ? <>Not invoiced<span className="lw-quiet">{`Can be invoiced from ${dayText(t.invoiceFrom)}`}</span></> : 'Not invoiced') : t.bill ?? (txDate ? dayText(txDate) : 'Not invoiced')],
+    ['Due', t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
+    // UI review, 8 Dec (C10): the invoice is in the Line tab's Invoice and payment card, not repeated here; its date stays
+    ...(txDate && !t.txDateSet ? [['Transaction date', dayText(txDate)] as [string, ReactNode]] : []),
     ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
     // Suman, 7 Dec (R492, R494): what Finance set by hand: the transaction date, the fee, the AUD from Xero
     ...(t.txDateSet ? [['Transaction date', <>{dayText(t.txDateSet)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
@@ -268,12 +280,13 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
               <span className="lw-path__dot" aria-hidden="true">
                 {i < here && <Icon name="check" size={12} strokeWidth={3} />}
               </span>
-              <span className="lw-path__t">{label}</span>
+              {/* UI review, 8 Dec (C10): where the line is now reads as its status pill does */}
+              <span className="lw-path__t">{i === here && t.status !== label ? t.status : label}</span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="lw-path-off">{t.nopayWhy ?? t.statusWhy ?? (t.status === CREDITED ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`)}</p>
+        <p className="lw-path-off">{t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`)}</p>
       )}
       {/* R491: a line settled by its credit note says so under its path */}
       {here >= 0 && t.nopayWhy && <p className="cmuted lw-settled">{t.nopayWhy}</p>}
@@ -322,8 +335,9 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
       </Card>
       <Card title={t.side === 'uni' ? 'Invoice and payment' : 'RP invoice and payment'}>
         <dl className="lw-dl">
-          <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="num">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>
-          {t.bill && <Row k="Bill">{t.bill}</Row>}
+          {/* UI review, 8 Dec (C12): numbers as chips that never wrap; an RP line shows its bill and the RP's invoice once */}
+          {(t.side === 'uni' || t.invoice) && <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="lw-id">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>}
+          {t.bill && <Row k="Bill"><span className="lw-id">{t.bill}</span></Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
           {rpInv && (
             <div className="lw-row lw-rpinv" id={`lw-rpinv-${t.id}`}>

@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/DateInput';
 import { useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { MultiPick } from '../../components/MultiPick';
@@ -173,7 +174,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
         <div key={k.key} className="ccond__row">
           <span className="ccond__label">{k.label}</span>
           {k.key === 'from' || k.key === 'to' ? (
-            <TextInput id={`${id}-${k.key}`} aria-label={k.label} type="date" value={(c[k.key] as string) ?? ''} onChange={(e) => set(k.key, e.target.value)} />
+            <DateInput id={`${id}-${k.key}`} aria-label={k.label} value={(c[k.key] as string) ?? ''} onChange={(v) => set(k.key, v)} />
           ) : (
             <MultiPick
               id={`${id}-${k.key}`}

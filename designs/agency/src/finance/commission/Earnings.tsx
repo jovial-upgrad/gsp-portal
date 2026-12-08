@@ -55,9 +55,12 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   /** When a line's money moves: the day GSP paid it, else its due date. */
   const when = (t: Tx) => (isPaid(t) ? paidOn.get(t.id) ?? t.due : t.due);
   // the lines GSP asked it to invoice, or sent back to invoice again (Q50); a recovery asked with them (R106)
-  const inReview = mine.filter((t) => t.status === IN_REVIEW).length;
+  const reviewing = mine.filter((t) => t.status === IN_REVIEW);
+  // UI review, 8 Dec (E4): the RP ticks which lines go on one invoice (all, at first)
+  const [unticked, setUnticked] = useState<string[]>([]);
   const toSend = rpToSend(mine);
   // Q123, Q124: a recovery shows at what this invoice sets off of it (the rest is carried forward)
+  const picked = toSend.filter((t) => !unticked.includes(t.id));
   const offNow = setOff(toSend, toSend.filter((t) => t.type === 'Recovery'));
   const myNotes = (s.debitNotes ?? []).filter((d) => d.rp === rp.id);
   const sentBack = s.rpInvoices.filter((i) => i.rp === rp.id && i.state === 'Sent back' && i.txs.some((t) => toSend.some((x) => x.id === t)));
@@ -91,14 +94,15 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const qLabel = (start: string) => `${monthShort(start)} to ${monthShort(addMonths(start, 2))} ${addMonths(start, 2).slice(0, 4)}`;
   const quarters: { key: string; title: string; sub: string; main: Record<string, number>; note: string }[] = [
     { key: 'last', title: 'Last quarter', sub: qLabel(lastQ), main: sumBy(live.filter((t) => isPaid(t) && inQ(when(t), lastQ))), note: 'Paid to you' },
+    // UI review, 8 Dec (E1): the big number is what's still due this quarter; what's paid so far is under it
     {
       key: 'this',
       title: 'This quarter',
       sub: qLabel(thisQ),
-      main: sumBy(live.filter((t) => isPaid(t) && inQ(when(t), thisQ))),
+      main: sumBy(live.filter((t) => !isPaid(t) && inQ(t.due, thisQ))),
       note: (() => {
-        const due = sumBy(live.filter((t) => !isPaid(t) && inQ(t.due, thisQ)));
-        return Object.keys(due).length ? `Paid so far. ${totalsText(due)} more due by ${dayText(addDays(addMonths(thisQ, 3), -1))}` : 'Paid so far';
+        const paid = sumBy(live.filter((t) => isPaid(t) && inQ(when(t), thisQ)));
+        return `Due by ${dayText(addDays(addMonths(thisQ, 3), -1))}. ${Object.keys(paid).length ? `${totalsText(paid)} paid so far` : 'Nothing paid yet'}`;
       })(),
     },
     { key: 'next', title: 'Next quarter', sub: qLabel(nextQ), main: sumBy(live.filter((t) => !isPaid(t) && inQ(t.due, nextQ))), note: `Expected. ${ESTIMATE}` },
@@ -107,7 +111,9 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   /* the chart: one currency at a time */
   const currencies = [...new Set(live.map((t) => t.currency))];
   const [curPick, setCurPick] = useState('');
-  const cur = currencies.includes(curPick) ? curPick : currencies[0] ?? '';
+  // UI review, 8 Dec (E2): it opens on the RP's largest currency
+  const biggest = [...currencies].sort((x, y) => live.filter((t) => t.currency === y).reduce((n, t) => n + t.amount, 0) - live.filter((t) => t.currency === x).reduce((n, t) => n + t.amount, 0))[0] ?? '';
+  const cur = currencies.includes(curPick) ? curPick : biggest;
   const buckets = (() => {
     const step = scale === 'month' ? 1 : 3;
     const first = scale === 'month' ? addMonths(`${today.slice(0, 7)}-01`, -5) : addMonths(thisQ, -9);
@@ -213,12 +219,17 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                   </span>
                 </li>
               ))}
+            {/* UI review, 8 Dec (E3): a notice is its title, its dates and a short line; the detail opens */}
             {myNotices.map((n) => (
               <li key={n.id}>
                 <span className="iw-strong">Notice: {n.name}</span>
-                <span>
-                  {benefitText(n, uniName)}, for applications created {dayText(n.starts)} to {dayText(n.ends)}
+                <span className="cmuted">
+                  Applications created {dayText(n.starts)} to {dayText(n.ends)}
                 </span>
+                <details className="cearn__more">
+                  <summary>What it gives you</summary>
+                  <span>{benefitText(n, uniName)}</span>
+                </details>
               </li>
             ))}
           </ul>
@@ -255,6 +266,13 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
         </div>
         {live.length ? (
           <>
+            {/* UI review, 8 Dec (E2): a light axis, the highest and half of it */}
+            <div className="cchart__wrap">
+            <div className="cchart__axis" aria-hidden="true">
+              <span>{money(top, cur)}</span>
+              <span>{money(top / 2, cur)}</span>
+              <span>0</span>
+            </div>
             <div className="cchart" role="img" aria-label={`${cur} paid and expected ${scale === 'month' ? 'by month' : 'by quarter'}: ${buckets.map((b) => `${b.label} ${b.year}: paid ${money(b.paid, cur)}, expected ${money(b.expected, cur)}`).join('; ')}`}>
               {buckets.map((b) => (
                 <div key={b.start} className={`cchart__col ${b.now ? 'is-now' : ''}`} title={`${b.label} ${b.year}: paid ${money(b.paid, cur)}, expected ${money(b.expected, cur)}`}>
@@ -265,6 +283,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                   <span className="cchart__x">{b.label}</span>
                 </div>
               ))}
+            </div>
             </div>
             <p className="cchart__key">
               <span className="cchart__sw cchart__sw--paid" /> Paid <span className="cchart__sw cchart__sw--exp" /> Expected <span className="cmuted">· {cur} · highest {money(top, cur)}</span>
@@ -289,10 +308,10 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
           </div>
           {toSend.length > 0 && (
             <div className="cearn__acts">
-              <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={() => setDoc(rpInvoice(s, rp, toSend, todayIso()))}>
+              <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} disabled={!picked.length} onClick={() => setDoc(rpInvoice(s, rp, picked, todayIso()))}>
                 Download GSP’s invoice
               </Button>
-              <Button size="sm" iconLeft={<Icon name="upload" size={16} />} onClick={() => setUpload(true)}>
+              <Button size="sm" iconLeft={<Icon name="upload" size={16} />} disabled={!picked.length} onClick={() => setUpload(true)}>
                 Upload invoice
               </Button>
             </div>
@@ -306,27 +325,73 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
             </span>
           </p>
         ))}
-        {toSend.length ? (
-          <ul className="cearn__send">
-            {toSend.map((t) => (
-              <li key={t.id}>
-                <span>
-                  <span className="iw-strong">
-                    {t.student} · {t.uniName}
-                  </span>
-                  <span className="iw-sub num">
-                    {t.id} · {t.app}
-                    {t.type === 'Recovery' ? ` · ${t.rpWhat}${(offNow.get(t.id) ?? 0) < -t.amount - (t.recovered ?? 0) - 0.005 ? `; the rest, ${money(round2(-t.amount - (t.recovered ?? 0) - (offNow.get(t.id) ?? 0)), t.currency)}, comes off a later payment` : ''}` : ''}
-                  </span>
-                </span>
-                <span className="num iw-strong">{money(t.type === 'Recovery' ? -(offNow.get(t.id) ?? 0) : t.amount, t.currency)}</span>
-              </li>
-            ))}
-          </ul>
+        {toSend.length || reviewing.length ? (
+          <div className="stab-wrap">
+            <table className="itab cearn__sendtab">
+              <caption className="vh">Lines GSP asked you to invoice</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="iw-tick">
+                    {toSend.length > 0 && (
+                      <Checkbox id="cearn-all" checked={!unticked.length} onChange={(on) => setUnticked(on ? [] : toSend.map((t) => t.id))}>
+                        <span className="vh">Every line</span>
+                      </Checkbox>
+                    )}
+                  </th>
+                  <th scope="col">Student</th>
+                  <th scope="col">University</th>
+                  <th scope="col">Line</th>
+                  <th scope="col" className="num">
+                    Amount
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {toSend.map((t) => (
+                  <tr key={t.id}>
+                    <td className="iw-tick">
+                      <Checkbox id={`cearn-t-${t.id}`} checked={!unticked.includes(t.id)} onChange={(on) => setUnticked((x) => (on ? x.filter((y) => y !== t.id) : [...x, t.id]))}>
+                        <span className="vh">Put {t.id} on this invoice</span>
+                      </Checkbox>
+                    </td>
+                    <td>
+                      <span className="iw-strong">{t.student}</span>
+                      <span className="iw-sub num">{t.app}</span>
+                    </td>
+                    <td>{t.uniName}</td>
+                    <td>
+                      <span className="num">{t.id}</span>
+                      {t.type === 'Recovery' && (
+                        <span className="iw-sub">
+                          {t.rpWhat}
+                          {(offNow.get(t.id) ?? 0) < -t.amount - (t.recovered ?? 0) - 0.005 ? `; the rest, ${money(round2(-t.amount - (t.recovered ?? 0) - (offNow.get(t.id) ?? 0)), t.currency)}, comes off a later payment` : ''}
+                        </span>
+                      )}
+                    </td>
+                    <td className="num iw-strong">{money(t.type === 'Recovery' ? -(offNow.get(t.id) ?? 0) : t.amount, t.currency)}</td>
+                  </tr>
+                ))}
+                {reviewing.map((t) => (
+                  <tr key={t.id} className="cearn__inrev">
+                    <td className="iw-tick" />
+                    <td>
+                      <span className="iw-strong">{t.student}</span>
+                      <span className="iw-sub num">{t.app}</span>
+                    </td>
+                    <td>{t.uniName}</td>
+                    <td>
+                      <span className="num">{t.id}</span> <span className="dpill dpill--uni">In review</span>
+                      <span className="iw-sub">On an invoice you sent: GSP is checking it</span>
+                    </td>
+                    <td className="num">{money(t.amount, t.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="iempty">Nothing to invoice now. GSP asks once a university has paid.</p>
         )}
-        {inReview > 0 && <p className="cline">{inReview === 1 ? 'One line is' : `${inReview} lines are`} on an invoice you sent: GSP is checking it.</p>}
       </section>
       )}
 
@@ -388,7 +453,8 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                   <span className="num">
                     {c.paid ? `${c.paid} of ${c.n} paid · ${totalsText(c.got)} of ${totalsText(c.total)}` : `${totalsText(c.total)} in all · none paid yet`}
                   </span>
-                  <span className={`iw-sub num${c.next && (TO_INVOICE as readonly string[]).includes(c.next.status) ? ' cearn__todo' : ''}`}>{c.next ? `Next: ${money(c.next.amount, c.next.currency)}, ${rpWhen(c.next).card}` : 'All paid'}</span>
+                  {/* UI review, 8 Dec (E5): amber only for what the RP has to do, and it says so in words */}
+                  <span className={`iw-sub num${c.next && (TO_INVOICE as readonly string[]).includes(c.next.status) ? ' cearn__todo' : ''}`}>{c.next ? `${(TO_INVOICE as readonly string[]).includes(c.next.status) ? 'Your action' : 'Next'}: ${money(c.next.amount, c.next.currency)}, ${rpWhen(c.next).card}` : 'All paid'}</span>
                 </button>
               </li>
             ))}
@@ -444,7 +510,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
 
       <UploadSheet
         open={upload}
-        lines={toSend}
+        lines={picked}
         maxMb={s.settings.maxFileMb}
         onClose={() => setUpload(false)}
         onSend={(file, txs) => {
@@ -526,7 +592,7 @@ function addMonths(d: string, n: number) {
   const mm = ((m % 12) + 12) % 12;
   return `${yy}-${String(mm + 1).padStart(2, '0')}-01`;
 }
-const monthShort = (d: string) => new Date(`${d.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' });
+const monthShort = (d: string) => new Date(`${d.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' }).replace('Sept', 'Sep');
 
 /**
  * What the RP's next enrolments unlock (Jovial, 13 Nov): from its own agreement only (its bands and its bonuses at an

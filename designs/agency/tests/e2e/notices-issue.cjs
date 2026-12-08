@@ -21,7 +21,7 @@ async function as(b, role) {
     await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
-    ok((await row.innerText()).includes('No RPs picked yet'), 'Finance › Setup › Notices: a notice with no RPs isn’t issued yet');
+    ok((await row.innerText()).includes('Not issued'), 'Finance › Setup › Notices: a notice with no RPs isn’t issued yet');
     ok(!errs.length, `Finance: no page errors ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -97,7 +97,7 @@ async function as(b, role) {
     await p.locator('main [role=tab]', { hasText: /^Notices/ }).first().click(); await wait(800);
     ok(await p.getByRole('button', { name: /Add notice/i }).count() > 0, 'RP Ops › Commission setup › Notices: RP Ops can add a notice');
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
-    ok(await row.count() === 1 && (await row.innerText()).includes('No RPs picked yet'), 'RP Ops › Commission setup › Notices: the notice has no RPs yet');
+    ok(await row.count() === 1 && (await row.innerText()).includes('Not issued'), 'RP Ops › Commission setup › Notices: the notice has no RPs yet');
     await row.getByRole('button', { name: /^More for/ }).click(); await wait(300);
     ok(!(await p.getByRole('menuitem', { name: 'Issue' }).count()), 'R423: no Issue step');
     await p.getByRole('menuitem', { name: 'RPs' }).click(); await wait(600);

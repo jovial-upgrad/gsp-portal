@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
+import { DateInput } from '../../components/DateInput';
+import { MoneyInput } from '../../components/MoneyInput';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { ExportSheet, type ExportCol } from '../../components/ExportSheet';
 import { STAGES } from '../../data/stages';
@@ -24,7 +26,7 @@ import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff, acceptRpInvoice, pickNotices } from './store';
-import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, PART_PAID, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
+import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
@@ -51,7 +53,7 @@ const bdmOfRp = (rp: string) => (ctxRps().find((r) => r.id === rp) as { recruitm
  * RPs only: **Invoices to check**, each uploaded RP invoice to Accept or Send back. Each line's three dots: Override
  * (Commissions and Admin), History, and the application.
  *
- * Finance's to-do (Jovial, 10 Nov, D1): worklist tiles (Ready to invoice, Overdue, Part paid, Invoices to check, Approved
+ * Finance's to-do (Jovial, 10 Nov, D1): worklist tiles (Ready to invoice, Overdue, Invoices to check, Approved
  * to pay, To confirm) that filter the lines; **Exceptions** (lines that can't be priced safely, held, each a T82 task);
  * **Students to confirm** (D19; no button to close a tier period, Jovial 16 Nov); (no lump sums: Jovial, 13 Nov, a university's one-off payment is a Record payment on its lines or goes in Xero);
  * and GSP's invoice recorded here with the number Finance types; the next Export for Xero takes it to Xero (R202).
@@ -83,7 +85,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [correcting, setCorrecting] = useState<Tx | null>(null);
   const [editing, setEditing] = useState<Tx | null>(null);
   const [versioning, setVersioning] = useState<Tx | null>(null);
-  const canEditInPlace = (t: Tx) => !!t.invoice && !t.credited && !t.adjusts && !t.reverses && t.amount > 0 && !t.received && t.status !== PART_PAID && groupOf(t.side, t.status) !== 'paid' && !exportedTx(s, t.id);
+  const canEditInPlace = (t: Tx) => !!t.invoice && !t.credited && !t.adjusts && !t.reverses && t.amount > 0 && !t.received && groupOf(t.side, t.status) !== 'paid' && !exportedTx(s, t.id);
   const [addSide, setAddSide] = useState<'uni' | 'rp' | undefined>(undefined);
   const [clawing, setClawing] = useState<Tx | null>(null);
   // 17 Nov (after the Finance demo): Student withdrew
@@ -169,8 +171,20 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Jovial, 8 Dec: the filters under More filters, how many are set, and whether they show (open when any is set)
   const advN = v.regions.length + v.types.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.bdms?.length ?? 0) + (v.from || v.to ? 1 : 0);
   const [advOpen0, setAdvOpen0] = useState<boolean | null>(null);
-  const advOpen = advOpen0 ?? advN > 0;
+  // UI review, 8 Dec (C3): a pop-over opens only when asked (the count on its button says filters are set)
+  const advOpen = advOpen0 ?? false;
   const setAdvOpen = (f: (x: boolean) => boolean) => setAdvOpen0(f(advOpen));
+  // …and closes on a click anywhere else (a filter's own list or a date picker opens in the layer above, so not those)
+  useEffect(() => {
+    if (!advOpen) return;
+    const away = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest?.('.clines__morewrap, #layer, .imp__panel, .dpk')) return;
+      setAdvOpen0(false);
+    };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [advOpen]);
   const onlyOne = (k: 'uni' | 'rp') => new Set(sel.map((t) => t[k])).size === 1;
   // GSP invoices the IP in all cases (Jovial, 17 Nov): one invoice per IP and currency can cover several of its universities
   const payerOf = (uni: string) => ctxUnis().find((u) => u.id === uni)?.ip || uni;
@@ -388,7 +402,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const rpInv = rpInvoiceOf(t)[0];
     const invoice: MenuItem | null = uni
       ? !t.invoice && t.amount > 0 && !t.adjusts && (RAISE_FROM as readonly string[]).includes(t.status)
-        ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice (before earned date)' : 'Raise invoice', icon: 'send', onPick: apart(() => doRaise([t])) }
+        ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice early' : 'Raise invoice', ...(beforeEarned(t) ? { note: 'Before its earned date' } : {}), icon: 'send', onPick: apart(() => doRaise([t])) }
         : t.invoice
           ? { id: 'view-inv', label: isCreditLine(t) ? 'View credit note' : 'View invoice', icon: 'eye', onPick: apart(() => viewInvoice(t.invoice!)) }
           : null
@@ -399,7 +413,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           : null;
     const paid: MenuItem | null = uni
       ? !isCreditLine(t) && ((ACTION_FROM.record as readonly string[]).includes(t.status) || canPayEarly(t))
-        ? { id: 'pay1', label: canPayEarly(t) ? 'Mark paid (paid early)' : 'Mark paid', icon: 'check', onPick: go(() => setMarking([t])) }
+        ? { id: 'pay1', label: canPayEarly(t) ? 'Mark paid early' : 'Mark paid', ...(canPayEarly(t) ? { note: 'Its invoice is raised first' } : {}), icon: 'check', onPick: go(() => setMarking([t])) }
         : null
       : (ACTION_FROM.pay as readonly string[]).includes(t.status)
         ? { id: 'pay1', label: 'Mark paid', icon: 'check', onPick: go(() => startPay([t])) }
@@ -417,8 +431,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(t.side === 'rp' && (res0.byApp.get(t.app)?.rpUsed?.covering?.length ?? 0) > 0 ? [{ id: 'notices', label: 'Choose notices…', icon: 'edit' as const, onPick: go(() => setPicking(t)) }] : []),
       ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: go(() => setFollowing(t)) }] : []),
       // a kept line outside its month: its due date and hold (Edit goes to the same window)
-      ...(t.status === PART_PAID ? [{ id: 'writeoff', label: 'Write off the rest', icon: 'minus' as const, onPick: go(() => setWriting(t)) }] : []),
-      ...(uni && t.type !== 'Clawback' && (groupOf(t.side, t.status) === 'paid' || t.status === PART_PAID) ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: go(() => setClawing(t)) }] : []),
+      ...(uni && t.type !== 'Clawback' && groupOf(t.side, t.status) === 'paid' ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: go(() => setClawing(t)) }] : []),
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
       ...(uni && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: go(() => setLeaving(t.app)) }] : []),
       ...(manual.has(t.id) ? [{ id: 'lift-np', label: 'Lift Not payable', icon: 'refresh' as const, onPick: () => (liftNotPayable(t.id, who.name), say(`${t.id}: Not payable lifted.`)) }] : groupOf(t.side, t.status) === 'paid' || !canTick(t) ? [] : [{ id: 'not-payable', label: 'Mark not payable', icon: 'minus' as const, onPick: go(() => setNoPay(t)) }]),
@@ -486,7 +499,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         ask={ask}
         banks={xeroSettings(s).banks}
         taken={takenNos}
-        onDone={(paid, less, date, instal, bank, invoice, gross) => {
+        onDone={(paid, less, date, bank, invoice, gross) => {
           const t = paying![0];
           const lessIds = Object.keys(less);
           // Suman, 1 Dec: a line paid less for good isn't paid on its invoice: it's credited in full and invoiced again at what came in
@@ -500,9 +513,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             const amount = roundMoney(ids.reduce((n, x) => n + (paid[x] ?? 0), 0), t.currency);
             // what came in, as the university paid it (including GST where the line has it)
             const came = roundMoney(ids.reduce((n, x) => n + (gross[x] ?? paid[x] ?? 0), 0), t.currency);
-            const nPaid = ids.length - instal.length;
-            recordPayment(t.uni, ids, came, t.currency, date, who.name, Object.fromEntries(ids.map((x) => [x, paid[x]])), Object.fromEntries(instal.map((x) => [x, s.settings.partReasons[0] ?? ''])), lessIds.length ? part(amount) : bank, Object.fromEntries(ids.filter((x) => gross[x] != null).map((x) => [x, gross[x]])));
-            say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${money(came, t.currency)} from ${t.uniName} recorded into ${bank.name}${nPaid ? `: ${nPaid === 1 && ids.length === 1 ? `${ids[0]} is Paid` : `${nPaid} ${nPaid === 1 ? 'line' : 'lines'} Paid`}` : ''}${instal.length ? `${nPaid ? ',' : ':'} ${instal.length === 1 ? `${instal[0]} stays Part paid` : `${instal.length} lines stay Part paid`}, the rest coming later` : ''}${lessIds.length ? `. ${lessIds.length === 1 ? 'One line was' : `${lessIds.length} lines were`} paid less: settle ${lessIds.length === 1 ? 'it' : 'them'} next` : ''}.`);
+            const nPaid = ids.length;
+            recordPayment(t.uni, ids, came, t.currency, date, who.name, Object.fromEntries(ids.map((x) => [x, paid[x]])), {}, lessIds.length ? part(amount) : bank, Object.fromEntries(ids.filter((x) => gross[x] != null).map((x) => [x, gross[x]])));
+            say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${money(came, t.currency)} from ${t.uniName} recorded into ${bank.name}${nPaid ? `: ${nPaid === 1 && ids.length === 1 ? `${ids[0]} is Paid` : `${nPaid} ${nPaid === 1 ? 'line' : 'lines'} Paid`}` : ''}${lessIds.length ? `. ${lessIds.length === 1 ? 'One line was' : `${lessIds.length} lines were`} paid less: settle ${lessIds.length === 1 ? 'it' : 'them'} next` : ''}.`);
           }
           setPaying(null);
           setTicked([]);
@@ -688,15 +701,21 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     <div className={windowOnly ? 'clines-host' : onlyApp ? 'clines clines--app' : 'ipage clines'}>
       {!onlyApp && !windowOnly && (
       <PageHead title="Commission lines" lead="Every transaction GSP gets from universities and pays to RPs. The work on them is in My work.">
+        {/* UI review, 8 Dec (C4): an action's name, on the title row; the two exports under one Export menu */}
         <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setBulkOut(true)}>
-          Students withdrew
+          Upload withdrawals
         </Button>
-        <Button variant="secondary" iconLeft={<Icon name="download" size={18} />} onClick={exportCsv}>
-          Export CSV
-        </Button>
-        <Button iconLeft={<Icon name="download" size={18} />} onClick={() => setXeroOut(true)}>
-          Export for Xero
-        </Button>
+        <MoreMenu
+          id="clines-export"
+          label="Export"
+          text="Export"
+          icon="download"
+          size="md"
+          items={[
+            { id: 'csv', label: 'Export CSV', icon: 'download', note: 'The lines shown, with the columns you pick', onPick: exportCsv },
+            { id: 'xero', label: 'Export for Xero', icon: 'download', note: 'Sales and Bills files for Xero', onPick: () => setXeroOut(true) },
+          ]}
+        />
       </PageHead>
       )}
       {!onlyApp && !windowOnly && (
@@ -718,18 +737,19 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       {/* Jovial, 8 Dec: no All lines / Tiers to unlock tabs (Tiers to unlock is phase 2): the lines show at once */}
       {page === 'lines' && !windowOnly && (
         <>
-      <div className="clines__switch" role="group" aria-label="Lines">
+      {/* UI review, 8 Dec (C2): which lines is a segmented switch; the stages under it are lighter filter chips */}
+      <div className="clines__switch clines__seg" role="group" aria-label="Lines">
         {(['uni', 'rp'] as Side[]).map((k) => (
-          <button key={k} type="button" className="ichip" aria-pressed={side === k} onClick={() => (setV(blankView(k)))}>
+          <button key={k} type="button" className="clines__segb" aria-pressed={side === k} onClick={() => (setV(blankView(k)))}>
             {k === 'uni' ? 'Universities' : 'RPs'} <span className="num">{res.txs.filter((t) => t.side === k).length}</span>
           </button>
         ))}
       </div>
 
       {!onlyApp && (
-      <div className="clines__switch" role="group" aria-label="Status">
+      <div className="clines__switch clines__stages" role="group" aria-label="Status">
         {LINE_TABS.map((t) => (
-          <button key={t.key} type="button" className="ichip" aria-pressed={v.tab === t.key} onClick={() => set({ tab: t.key })}>
+          <button key={t.key} type="button" className="ichip ichip--soft" aria-pressed={v.tab === t.key} onClick={() => set({ tab: t.key })}>
             {side === 'uni' ? t.label : t.rpLabel} <span className="num">{tabCount(t.key)}</span>
           </button>
         ))}
@@ -752,48 +772,66 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
             <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
             <Filter id="clines-intake" label="Intake" all="All intakes" value={v.intakes ?? []} options={intakeOptions} onChange={(x) => set({ intakes: x })} />
-            <button type="button" id="clines-more" className={`aadv__toggle clines__more ${advN ? 'is-set' : ''}`} aria-expanded={advOpen} aria-controls="clines-adv" onClick={() => setAdvOpen((x) => !x)}>
-              <Icon name="sliders" size={18} />
-              More filters
-              {advN > 0 && <span className="aadv__n num">{advN}</span>}
-              <Icon name="chevronDown" size={16} className="aadv__chev" />
-            </button>
+            {/* UI review, 8 Dec (C3): the rest of the filters in a pop-over under More filters, so the toolbar stays one row */}
+            <span className="clines__morewrap">
+              <button type="button" id="clines-more" className={`aadv__toggle clines__more ${advN ? 'is-set' : ''}`} aria-expanded={advOpen} aria-controls="clines-adv" onClick={() => setAdvOpen((x) => !x)}>
+                <Icon name="sliders" size={18} />
+                More filters
+                {advN > 0 && <span className="aadv__n num">{advN}</span>}
+                <Icon name="chevronDown" size={16} className="aadv__chev" />
+              </button>
+              {advOpen && (
+                <div className="clines__pop" id="clines-adv" role="group" aria-label="More filters" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAdvOpen(() => false); document.getElementById('clines-more')?.focus(); } }}>
+                <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
+                {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
+                <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
+                {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
+                {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
+                <div className="ifilter ifilter--one">
+                  <SelectInput id="clines-review" aria-label="Review" aria-describedby={v.review?.[0] === REVIEW_STATES[0] ? 'clines-review-hint' : undefined} value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
+                    <option value="">{REVIEW_ALL}</option>
+                    {REVIEW_STATES.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </div>
+                {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
+                <div className="clines__dates" role="group" aria-label="Due between">
+                  <DateInput id="clines-from" aria-label="Due from" value={v.from} max={v.to || undefined} onChange={(from) => set({ from })} />
+                  <span className="cmuted">to</span>
+                  <DateInput id="clines-to" aria-label="Due to" value={v.to} min={v.from || undefined} onChange={(to) => set({ to })} />
+                </div>
+                <div className="clines__popfoot">
+                  <Button size="sm" variant="secondary" onClick={() => (setAdvOpen(() => false), document.getElementById('clines-more')?.focus())}>
+                    Done
+                  </Button>
+                </div>
+              </div>
+              )}
+            </span>
             {filtered && (
               <button type="button" className="btn btn--link" onClick={clear}>
                 Clear filters
               </button>
             )}
           </div>
-          {advOpen && (
-          <div className="stools__row stools__row--adv" id="clines-adv" role="group" aria-label="More filters">
-            <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
-            {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
-            <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
-            {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
-            {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
-            <div className="ifilter ifilter--one">
-              <SelectInput id="clines-review" aria-label="Review" aria-describedby={v.review?.[0] === REVIEW_STATES[0] ? 'clines-review-hint' : undefined} value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
-                <option value="">{REVIEW_ALL}</option>
-                {REVIEW_STATES.map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </SelectInput>
-            </div>
-            {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
-            <div className="clines__dates" role="group" aria-label="Due between">
-              <TextInput id="clines-from" type="date" aria-label="Due from" value={v.from} onChange={(e) => set({ from: e.target.value })} />
-              <span className="cmuted">to</span>
-              <TextInput id="clines-to" type="date" aria-label="Due to" value={v.to} onChange={(e) => set({ to: e.target.value })} />
-            </div>
-          </div>
-          )}
           </>
           )}
           <p className="stools__count" id="clines-count" role="status">
             <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
-            {shown.some(canTick) ? ` · ${totalsText(sumBy(shown.filter(canTick)))}` : shown.length ? ` · ${statusCounts(shown)} · nothing owed on ${shown.length === 1 ? 'it' : 'them'}` : ''}
+            {shown.some(canTick) ? (
+              <span className="clines__tots" aria-label={`Totals: ${totalsText(sumBy(shown.filter(canTick)))}`}>
+                {Object.entries(sumBy(shown.filter(canTick)))
+                  .sort(([x], [y]) => x.localeCompare(y))
+                  .map(([c, n]) => (
+                    <span key={c} className="clines__tot">
+                      {money(n, c)}
+                    </span>
+                  ))}
+              </span>
+            ) : shown.length ? ` · ${statusCounts(shown)} · nothing owed on ${shown.length === 1 ? 'it' : 'them'}` : ''}
           </p>
           {/* QA r3b (S3): what To review means, said where it's picked; Jovial, 3 Dec: from Commission settings */}
           {!onlyApp && v.review?.[0] === REVIEW_STATES[0] && (
@@ -871,17 +909,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   <th scope="col" className="c-stu">Student</th>
                   <th scope="col" className="c-uni">{side === 'uni' ? 'University and course' : 'RP and course'}</th>
                   <th scope="col" className="c-inv">{side === 'uni' ? 'Invoice' : 'RP invoice'}</th>
-                  {/* Suman, 8 Dec: the transaction date in the list, not only in the line's record */}
-                  <th scope="col" className="c-txd">Transaction date</th>
-                  <th scope="col" className="c-due">Due</th>
+                  {/* Suman, 8 Dec: the transaction date in the list; UI review, 8 Dec (C1): under the due date, not a column */}
+                  <th scope="col" className="c-due">Due and dated</th>
+                  {/* UI review, 8 Dec (C6): one Amount column; the total with GST under it where there is GST */}
                   <th scope="col" className="ctab__num c-amt">
                     Amount
                   </th>
-                  {side === 'uni' && (
-                    <th scope="col" className="ctab__num c-tot" title="Total including GST, in the line’s currency">
-                      Total incl. GST
-                    </th>
-                  )}
                   <th scope="col" className="c-st">Status</th>
                   <th scope="col" className="iw-acts">
                     <span className="vh">Actions</span>
@@ -925,7 +958,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         <span className="cl-1 cl-wrap" title={t.student}>
                           {t.student}
                         </span>
-                        <span className="cl-2">
+                        {/* Q16 (Jovial, 8 Dec): the application ID on its own line, never cut */}
+                        <span className="cl-2 cl-appid">
                           {canOpen || t.app ? (
                             <button type="button" className="btn btn--link num" onClick={() => (canOpen ? onOpenApp!(t.app) : setPeekApp(t.app))}>
                               {t.app}
@@ -944,34 +978,40 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         </span>
                       </td>
                       <td className="td-inv" data-k={side === 'uni' ? 'Invoice' : 'RP invoice'}>
-                        <span className="cl-1 cl-sm cl-wrap" title={(side === 'uni' ? t.invoice : t.bill) ?? undefined}>{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}</span>
+                        <span className="cl-1 cl-sm cl-id" title={(side === 'uni' ? t.invoice : t.bill) ?? undefined}>{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}</span>
                         {sent && <span className="cl-2" title={`Sent to ${sent.to}`}>Sent to {sent.to}</span>}
                       </td>
-                      <td className="num iw-nowrap td-txd" data-k="Transaction date">
-                        {txDate ? dayText(txDate) : <span className="cmuted">—</span>}
-                      </td>
                       <td className="num iw-nowrap td-due" data-k="Due">
-                        {isCreditLine(t) || (side === 'uni' && !t.invoice) || !t.due ? (
-                          <span className="cmuted" title={side === 'uni' && !t.invoice ? 'Due once it’s invoiced' : undefined}>
-                            —
-                          </span>
-                        ) : (
-                          dayText(t.due)
-                        )}
+                        <span className="cl-1">
+                          {isCreditLine(t) || (side === 'uni' && !t.invoice) || !t.due ? (
+                            <span className="cmuted" title={side === 'uni' && !t.invoice ? 'Due once it’s invoiced' : undefined}>
+                              —
+                            </span>
+                          ) : (
+                            dayText(t.due)
+                          )}
+                        </span>
+                        {txDate && <span className="cl-2">Dated {dayText(txDate)}</span>}
                         {side === 'uni' && !t.invoice && t.claimEnds && <span className="cl-2">Invoice by {dayText(t.claimEnds)}</span>}
                       </td>
                       <td className="num ctab__num td-amt">
                         <span className="cl-1"><Money v={t.amount} cur={t.currency} /></span>
-                        {!!t.gst && <span className="cl-2">GST {money(t.gst, t.currency).replace(t.currency, '').trim()}</span>}
-                      </td>
-                      {side === 'uni' && <td className="num ctab__num td-tot" data-k="Incl. GST" title={t.gst ? undefined : 'No GST on this line'}>{t.gst ? <span className="cl-1"><Money v={roundMoney(t.amount + t.gst, t.currency)} cur={t.currency} /></span> : <span className="cmuted">—</span>}</td>}
-                      <td className="clines__st td-st">
-                        <StatusPill s={t.status} />
-                        {notes.length > 0 && (
-                          <span className="cl-2" title={notes.join('\n')}>
-                            {notes[0]}
+                        {!!t.gst && (
+                          <span className="cl-2" title={`GST ${money(t.gst, t.currency)}`}>
+                            incl. GST {money(roundMoney(t.amount + t.gst, t.currency), t.currency).replace(` ${t.currency} `, '').replace(`${t.currency} `, '').replace(/^([−-])\s+/, '$1')}
                           </span>
                         )}
+                      </td>
+                      <td className="clines__st td-st">
+                        {/* UI review, 8 Dec (C5): what's behind the status in a tip on an (i), never a cut sentence */}
+                        <span className="cl-1 cl-flex">
+                          <StatusPill s={t.status} />
+                          {notes.length > 0 && (
+                            <span className="clines__why" tabIndex={0} role="note" aria-label={notes.join('. ')} title={notes.join('\n')}>
+                              <Icon name="info" size={16} />
+                            </span>
+                          )}
+                        </span>
                       </td>
                       <td className="iw-acts">
                         <MoreMenu id={`clines-m-${t.id}`} label={`More for ${t.id}`} items={dotsOf(t)} />
@@ -1124,10 +1164,10 @@ function Foot({ onClose, label, onGo }: { onClose: () => void; label: string; on
 
 /**
  * Record payment (Jovial, 10 Nov, Q44): what came in for each line (its outstanding amount to start with) and the day,
- * then asked. A line paid less needs a reason from Settings' list; it becomes Part paid, and its RP line is ready for
- * its share of what came in.
+ * then asked. A line paid less is settled for what came in next (Paid less: edited down, or credited and invoiced again;
+ * Jovial, 8 Dec, Q31: there's no Part paid), and its RP line is ready for its share of what came in.
  */
-function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] | null; onClose: () => void; onDone: (paid: Record<string, number>, less: Record<string, number>, date: string, instal: string[], bank: { name: string; got: { amount: number; currency: string } }, invoice: string | undefined, gross: Record<string, number>) => void; ask: AskFn; banks: BankAccount[]; taken: string[] }) {
+function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] | null; onClose: () => void; onDone: (paid: Record<string, number>, less: Record<string, number>, date: string, bank: { name: string; got: { amount: number; currency: string } }, invoice: string | undefined, gross: Record<string, number>) => void; ask: AskFn; banks: BankAccount[]; taken: string[] }) {
   // QA round 3 (B4): Finance types what came in for each line as the university paid it: including GST where the line
   // has GST. It's kept before GST too (the line's share of it), which is what the line, its RP line and Xero work on.
   const [paid, setPaid] = useState<Record<string, number | null>>({});
@@ -1136,13 +1176,10 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
   // R202 (27 Nov): the bank account it landed in, and what landed there in that account's currency
   const [bank, setBank] = useState('');
   const [got, setGot] = useState<number | null>(null);
-  // Jovial and Suman, 19 Nov: a line paid less whose rest is coming later (instalments) stays Part paid, open for the rest
-  const [later, setLater] = useState<Record<string, boolean>>({});
   const [date, setDate] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
     setPaid(Object.fromEntries((txs ?? []).map((t) => [t.id, owedGross(t)])));
-    setLater({});
     setDate(todayIso());
     setTried(false);
     const c0 = txs?.[0]?.currency;
@@ -1171,14 +1208,12 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
   const go = () => {
     setTried(true);
     if (err.lines || err.date || err.bank || err.got || err.inv || !txs) return;
-    const instal = txs.filter((t) => isLess(t) && later[t.id]);
-    const less = txs.filter((t) => isLess(t) && !later[t.id]);
+    const less = txs.filter((t) => isLess(t));
     const full = txs;
     const net = Object.fromEntries(full.map((t) => [t.id, netOf(t, paid[t.id] ?? 0)]));
     const body = (
       <p>
-        {full.length - instal.length - less.length ? `${full.length - instal.length - less.length} ${full.length - instal.length - less.length === 1 ? 'line becomes' : 'lines become'} Paid, and the matching RP lines Ready to request.` : ''}
-        {instal.length ? ` ${instal.length} ${instal.length === 1 ? 'line stays' : 'lines stay'} Part paid, open for the rest (chased when overdue).` : ''}
+        {full.length - less.length ? `${full.length - less.length} ${full.length - less.length === 1 ? 'line becomes' : 'lines become'} Paid, and the matching RP lines Ready to request.` : ''}
         {less.length ? ` ${less.length} paid less, and no more is coming: next, ${less.length === 1 ? 'it’s' : 'they’re'} settled for what came in (edited down if not yet exported to Xero, else a credit note and new invoice).` : ''} Into {bank} ({money(landed ?? 0, bk?.currency ?? cur)} landed).
         {early.length ? ` Paid early: invoice ${invFull} is raised for ${early.length === 1 ? 'it' : `these ${early.length} lines`} first, and goes to Xero in the next Export for Xero.` : ''}
       </p>
@@ -1188,7 +1223,6 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
         net,
         Object.fromEntries(less.map((t) => [t.id, roundMoney(owedNet(t) - net[t.id], cur)])),
         date,
-        instal.map((t) => t.id),
         { name: bank, got: { amount: roundMoney(landed ?? 0, bk?.currency ?? cur), currency: bk?.currency ?? cur } },
         early.length ? invFull : undefined,
         Object.fromEntries(full.filter((t) => !!t.gst).map((t) => [t.id, roundMoney(paid[t.id] ?? 0, cur)])),
@@ -1201,14 +1235,9 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
       <div className="iform__grid">
         {(txs ?? []).map((t) => (
           <div key={t.id} className="iform__wide cpay__line">
-            <Field id={`cpay-${t.id}`} label={`${t.id} · ${t.student}${t.invoice ? ` · invoice ${t.invoice}` : ''}: received (${t.currency}${t.gst ? ', including GST' : ''})`} required error={tried ? lineErr(t) : null} hint={isLess(t) ? (later[t.id] ? 'The rest is coming later: the line stays Part paid, open for the rest.' : shortPathOf(commState(), t.id) === 'edit' ? 'Paid less, and no more is coming: not in an Export for Xero yet, so the line is edited down to what came in, next. No credit note.' : 'Paid less, and no more is coming: already exported to Xero, so it’s credited in full and invoiced again at what came in, next.') : `Still owed: ${owedText(t)}`}>
+            <Field id={`cpay-${t.id}`} label={`${t.id} · ${t.student}${t.invoice ? ` · invoice ${t.invoice}` : ''}: received (${t.currency}${t.gst ? ', including GST' : ''})`} required error={tried ? lineErr(t) : null} hint={isLess(t) ? (shortPathOf(commState(), t.id) === 'edit' ? 'Paid less: not in an Export for Xero yet, so the line is edited down to what came in, next. No credit note.' : 'Paid less: already exported to Xero, so it’s credited in full and invoiced again at what came in, next.') : `Still owed: ${owedText(t)}`}>
               <TextInput id={`cpay-${t.id}`} inputMode="decimal" value={numText(paid[t.id] ?? null)} invalid={tried && !!lineErr(t)} onChange={(e) => setPaid((x) => ({ ...x, [t.id]: numOf(e.target.value) }))} />
             </Field>
-            {isLess(t) && (
-              <Checkbox id={`cpay-later-${t.id}`} checked={!!later[t.id]} onChange={(on) => setLater((x) => ({ ...x, [t.id]: on }))}>
-                The rest is coming later (instalments)
-              </Checkbox>
-            )}
           </div>
         ))}
         {early.length > 0 && (
@@ -1217,7 +1246,7 @@ function PaymentSheet({ txs, onClose, onDone, ask, banks, taken }: { txs: Tx[] |
           </Field>
         )}
         <Field id="cpay-date" label="Date received" required error={tried ? err.date : null}>
-          <TextInput id="cpay-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput id="cpay-date" value={date} invalid={tried && !!err.date} onChange={(v) => setDate(v)} />
         </Field>
         <Field id="cpay-bank" label="Bank account" required error={tried ? err.bank : null} hint="Where the money landed. Money that can’t be matched to lines yet stays in Suspense in Xero.">
           <SelectInput id="cpay-bank" value={bank} placeholder="Choose the bank account" invalid={tried && !!err.bank} onChange={(e) => (setBank(e.target.value), setGot(null))}>
@@ -1362,7 +1391,7 @@ function ClawbackSheet({ t, already, onClose, onDone, ask }: { t: Tx | null; alr
           <TextInput id="ccb-amount" inputMode="decimal" value={amount ?? ''} invalid={tried && !!err.amount} onChange={(e) => setAmount(e.target.value.trim() === '' ? null : Number(e.target.value.replace(/,/g, '')))} />
         </Field>
         <Field id="ccb-date" label="Date" required error={tried ? err.date : null}>
-          <TextInput id="ccb-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput id="ccb-date" value={date} invalid={tried && !!err.date} onChange={(v) => setDate(v)} />
         </Field>
         <Field id="ccb-why" label="Why" required error={tried ? err.reason : null} className="iform__wide" hint="Shown to the RP with its recovery.">
           <TextInput id="ccb-why" value={reason} placeholder="Like: the student withdrew in the first semester" invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
@@ -1418,7 +1447,7 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
     <Sheet open={!!txs} onClose={onClose} center className="iform" title="Mark paid" sub={txs ? `${txs.length} ${txs.length === 1 ? 'line' : 'lines'} to ${txs[0].rpName}: ${totalsText(sums)}` : undefined} footer={<Foot onClose={onClose} label="Mark paid" onGo={go} />}>
       <div className="iform__grid">
         <Field id="cpaid-date" label="Date paid" required error={tried ? err.date : null}>
-          <TextInput id="cpaid-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput id="cpaid-date" value={date} invalid={tried && !!err.date} onChange={(v) => setDate(v)} />
         </Field>
         {from && (
           <>
@@ -1569,31 +1598,32 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   const body = (
       <div className="iform__grid">
         <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}${!uni && !month && (t.requested || t.bill) ? '. Asked for from the RP: a change is posted as a difference line of its own' : ''}`}>
-          <TextInput id="cov-amount" inputMode="decimal" value={numText(locked ? t.amount : amount)} disabled={locked} invalid={tried && !!err.amount} onChange={(e) => setAmount(numOf(e.target.value))} />
+          <MoneyInput id="cov-amount" value={locked ? t.amount : amount} disabled={locked} invalid={tried && !!err.amount} onChange={setAmount} />
         </Field>
         {gstOn && (
           <>
             <Field id="cov-gst" label={`GST amount (${t.currency})`} required={!locked} error={tried ? err.gst : null} hint={locked ? 'Kept with the invoice.' : 'The total follows. 0 for none.'}>
-              <TextInput id="cov-gst" inputMode="decimal" value={numText(locked ? t.gst ?? 0 : gst)} disabled={locked} invalid={tried && !!err.gst} onChange={(e) => setGst(numOf(e.target.value))} />
+              <MoneyInput id="cov-gst" value={locked ? t.gst ?? 0 : gst} disabled={locked} invalid={tried && !!err.gst} onChange={setGst} />
             </Field>
             <Field id="cov-total" label={`Total incl. GST (${t.currency})`} hint="Typing a total sets the GST to the total less the amount.">
-              <TextInput id="cov-total" inputMode="decimal" value={numText(locked ? roundMoney(t.amount + (t.gst ?? 0), t.currency) : total)} disabled={locked} onChange={(e) => { const n = numOf(e.target.value); if (n != null && amount != null) setGst(roundMoney(n - amount, t.currency)); }} />
+              <MoneyInput id="cov-total" value={locked ? roundMoney(t.amount + (t.gst ?? 0), t.currency) : total} disabled={locked} onChange={(n) => { if (n != null && amount != null) setGst(roundMoney(n - amount, t.currency)); }} />
             </Field>
           </>
         )}
         <Field id="cov-txdate" label="Transaction date" hint={txDateOf(t, s) ? `Now ${dayText(txDateOf(t, s))}` : 'Not invoiced yet: empty until it is, unless you set it.'}>
-          <TextInput id="cov-txdate" type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} />
+          <DateInput id="cov-txdate" value={txDate} onChange={setTxDate} />
         </Field>
         <Field id="cov-fee" label={`Course fee (${t.currency})`} error={tried ? err.fee : null} hint="The fee the line was worked out on, as the university has it. Empty: as worked out.">
-          <TextInput id="cov-fee" inputMode="decimal" value={numText(fee)} invalid={tried && !!err.fee} onChange={(e) => setFee(numOf(e.target.value))} />
+          <MoneyInput id="cov-fee" value={fee} invalid={tried && !!err.fee} onChange={setFee} />
         </Field>
         <Field id="cov-due" label="Due date" required={!!t.due} error={tried ? err.due : null} hint={t.base.due ? `Worked out: ${dayText(t.base.due)}` : 'Not due yet: set once the RP is asked for its invoice.'}>
-          <TextInput id="cov-due" type="date" value={due} invalid={tried && !!err.due} onChange={(e) => setDue(e.target.value)} />
+          <DateInput id="cov-due" value={due} invalid={tried && !!err.due} onChange={setDue} />
         </Field>
         {/* Jovial, 8 Dec: no Hold field (a hold already set stays as it is) */}
+        {/* UI review, 8 Dec (C14): plain statuses, No change first */}
         {statuses.length > 0 && (
-          <Field id="cov-status" label="Status" hint={`Now ${t.status}. Empty: it stays.`}>
-            <SelectInput id="cov-status" value={status} placeholder={`Keep ${t.status}`} allowEmpty onChange={(e) => setStatus(e.target.value)}>
+          <Field id="cov-status" label="Status" hint={`Now ${t.status}.`}>
+            <SelectInput id="cov-status" value={status} placeholder="No change" allowEmpty onChange={(e) => setStatus(e.target.value)}>
               {statuses.map((x) => (
                 <option key={x} value={x}>
                   {x}

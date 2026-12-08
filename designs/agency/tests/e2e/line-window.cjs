@@ -1,5 +1,5 @@
 // The line window (Suman with Jovial, 2 Dec; replaces the Review tab of 1 Dec): every commission line opens as one
-// window with tabs (Line, Documents, University terms, RP terms, Application, Working, Log), from its transaction ID or
+// window with tabs (Line, Documents, Terms, Application, How it was worked out, Log: UI review, 8 Dec, C11), from its transaction ID or
 // from its own link (#line/<ID>); Copy link; Mark verified there, with Verified as a filter on All lines. All lines has the
 // quick filters Not ready yet, Ready to invoice, Invoiced, Paid and All.
 const { chromium } = require('playwright');
@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const SHOT = process.env.SHOT;
 const ID = 'T00492014';
-const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application', 'Working', 'Log'];
+const TABS = ['Line', 'Documents', 'Terms', 'Application', 'How it was worked out', 'Log'];
 (async () => {
   const b = await chromium.launch();
   for (const width of [1440, 390]) {
@@ -32,7 +32,7 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
     for (const t of TABS) {
       await p.locator('.lw [role=tab]', { hasText: new RegExp(`^${t}`) }).first().click(); await wait(250);
       const txt = await p.locator('.lw-panel').innerText();
-      const want = { Line: /What it is/, Documents: /Proof of enrolment|No GSP documents/, 'University terms': /How and when it pays/, 'RP terms': /Agreement/, Application: /Fees and dates/, Working: /How the amount was worked out/, Log: /Nothing done to this line yet|\d/ }[t];
+      const want = { Line: /What it is/, Documents: /Proof of enrolment|No GSP documents/, Terms: /How and when it pays[\s\S]*Agreement|Agreement[\s\S]*How and when it pays/, Application: /Fees and dates/, 'How it was worked out': /How the amount was worked out/, Log: /Nothing done to this line yet|\d/ }[t];
       ok(want.test(txt), `${width}px: ${t} shows its content`);
       if (t === 'Documents') ok((await p.locator('.lw-docs .dpaper').count()) === 1, `${width}px: a GSP document shows as a preview`);
       // Jovial, 3 Dec (R286): every GSP document for the application, grouped by where it came from, with who and when; no destination names
@@ -91,13 +91,13 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(300);
       await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).click(); await wait(400);
       const st = await p.locator('main tbody .dpill').allInnerTexts();
-      ok(st.length > 0 && st.every((x) => /Invoiced|Overdue|Part paid|Held/.test(x)), `Invoiced shows invoiced lines not paid yet (${[...new Set(st)].join(', ')})`);
+      ok(st.length > 0 && st.every((x) => /Invoiced|Overdue|Held/.test(x)), `Invoiced shows invoiced lines not paid yet (${[...new Set(st)].join(', ')})`);
       // QA r3b (N4): a held line that isn't on an invoice isn't in Invoiced
       const invCells = await p.locator('main tbody tr td:nth-child(5)').allInnerTexts();
       ok(invCells.length > 0 && !invCells.some((x) => /Not invoiced/.test(x)), `N4: every line under Invoiced is on an invoice (${invCells.length})`);
       // the CSV carries each line's working as its own column
       // Jovial, 8 Dec: Export CSV picks its columns first (every one ticked), then Download CSV
-      await p.getByRole('button', { name: 'Export CSV' }).first().click(); await new Promise((r) => setTimeout(r, 500));
+      await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export CSV' }).click()); await new Promise((r) => setTimeout(r, 500));
       const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.getByRole('dialog').getByRole('button', { name: 'Download CSV' }).click()]);
       if (dl) {
         const csv = require('fs').readFileSync(await dl.path(), 'utf8');
@@ -123,7 +123,7 @@ const TABS = ['Line', 'Documents', 'University terms', 'RP terms', 'Application'
       await p.getByRole('dialog').last().getByRole('button', { name: /Raise invoice|Record|Raise/ }).last().click(); await wait(600);
       const cR = p.getByRole('alertdialog').getByRole('button').last(); if (await cR.count()) { await cR.click(); await wait(900); }
       await wait(600);
-      ok((await p.locator('.lw').count()) === 1 && /Invoiced|Overdue/.test(await p.locator('.lw-hero__status').innerText()) && /S1-0001/.test(await p.locator('.lw-hero').innerText()), 'S1: after Raise invoice the window stays open, Invoiced on its number');
+      ok((await p.locator('.lw').count()) === 1 && /Invoiced|Overdue/.test(await p.locator('.lw-hero__status').innerText()) && /S1-0001/.test(await p.locator('.lw').innerText()), 'S1: after Raise invoice the window stays open, Invoiced on its number');
       ok(/recorded on 1 line/.test(await p.locator('body').innerText()), 'S1: a toast confirms the invoice');
       // R493 (Jovial, 8 Dec): invoiced this month, Edit (this month) changes it in place; the reason is optional, no confirm window
       await act('Edit (this month)');

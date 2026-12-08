@@ -42,20 +42,23 @@ try {
   });
   ok('Q50 Waiting for university: GSP’s line is due, not paid', waitingOk);
 
-  // Q44: a line paid short is Part paid, the RP line is its share of what came in, and a write-off makes it Paid
+  // Q44, as Jovial, 8 Dec (Q31): no Part paid. A line paid short stays Invoiced (or Overdue) for the rest, its RP line waits;
+  // once paid in full its RP line is ready for its share. An old write-off of the rest still settles it as Paid.
   const u = r0.txs.find((t) => t.side === 'uni' && t.status === 'Ready to invoice' && t.type === 'Course commission' && r0.txs.some((x) => x.matches === t.id));
   const rpLine0 = r0.txs.find((x) => x.matches === u.id && x.key.endsWith(`m:${u.key.split('|')[2]}`));
   const half = model.roundMoney(u.amount / 2, u.currency);
-  let s1 = { ...s0, invoices: [...s0.invoices, { number: 'T-1', uni: u.uni, date: '2026-11-01', txs: [u.id], by: 'Test', at: 1 }], receipts: [...s0.receipts, { id: 'rc-t', uni: u.uni, txs: [u.id], amount: half, paid: { [u.id]: half }, short: { [u.id]: 'Bank charges' }, date: '2026-11-05', by: 'Test', at: 2 }] };
+  const inv1 = [...s0.invoices, { number: 'T-1', uni: u.uni, date: '2026-11-01', txs: [u.id], by: 'Test', at: 1 }];
+  const sPart = { ...s0, invoices: inv1, receipts: [...s0.receipts, { id: 'rc-t', uni: u.uni, txs: [u.id], amount: half, paid: { [u.id]: half }, short: { [u.id]: 'Bank charges' }, date: '2026-11-05', by: 'Test', at: 2 }] };
+  const uPart = run(sPart).byId.get(u.id);
+  ok('Q31 a line paid short is never Part paid: it stays Invoiced or Overdue for the rest', ['Invoiced', 'Overdue'].includes(uPart.status) && uPart.received === half, `${uPart.status} ${uPart.received}`);
+  ok('Q31 no status list has Part paid or Credited', ![...model.UNI_STATUSES, ...model.RP_STATUSES].some((x) => ['Part paid', 'Credited'].includes(x)));
+  const rWo = run({ ...sPart, writeOffs: [{ id: 'wo', tx: u.id, amount: u.amount - half, reason: 'Bank charges', by: 'Test', at: 3 }] });
+  ok('Q44 an old write-off of the rest still makes it Paid', rWo.byId.get(u.id).status === 'Paid');
+  let s1 = { ...s0, invoices: inv1, receipts: [...s0.receipts, { id: 'rc-t', uni: u.uni, txs: [u.id], amount: u.amount, paid: { [u.id]: u.amount }, short: {}, date: '2026-11-05', by: 'Test', at: 2 }] };
   let r1 = run(s1);
-  const u1 = r1.byId.get(u.id);
-  ok('Q44 a line paid short is Part paid, with what came in and why', u1.status === 'Part paid' && u1.received === half && u1.short === 'Bank charges', `${u1.status} ${u1.received} ${u1.short}`);
+  ok('Q44 paid in full: Paid', r1.byId.get(u.id).status === 'Paid');
   const rp1 = r1.byId.get(rpLine0.id);
-  ok('Q44 its RP line is ready for its share of what came in', rp1.status === 'Ready to request' && Math.abs(rp1.amount - model.roundMoney((rpLine0.amount * half) / u.amount, u.currency)) <= 0.01, `${rp1.status} ${rp1.amount} of ${rpLine0.amount}`);
-  const s2 = { ...s1, writeOffs: [{ id: 'wo', tx: u.id, amount: u.amount - half, reason: 'Bank charges', by: 'Test', at: 3 }] };
-  const r2 = run(s2);
-  ok('Q44 writing off the rest makes it Paid', r2.byId.get(u.id).status === 'Paid');
-  ok('Q44 the RP stays at its share of what came in', Math.abs(r2.byId.get(rpLine0.id).amount - rp1.amount) <= 0.01);
+  ok('Q44 its RP line is then ready to request', rp1.status === 'Ready to request', rp1.status);
   ok('Q44 the reasons are a seeded setting', s0.settings.partReasons.length >= 5 && s0.settings.partReasons.includes('Part payment'));
 
   // What the RP sees (Jovial, 11 Nov; R112, 13 Nov): before its invoice is asked for, only its first payment (study period
@@ -188,7 +191,7 @@ try {
   // R103 (Q107): Finance creates a notice, RP Ops (BAP) issues it; until then it applies to nobody
   {
     const waiting = s0.notices.find((n) => !n.issued);
-    ok('R423 a seeded notice with no RPs isn’t issued yet', !!waiting && !waiting.rps.length && engine.noticeStatus(waiting, TODAY) === 'No RPs picked yet');
+    ok('R423 a seeded notice with no RPs isn’t issued yet', !!waiting && !waiting.rps.length && engine.noticeStatus(waiting, TODAY) === 'Not issued');
     ok('R103 a notice not issued makes no line', !r0.txs.some((t) => t.notice === waiting.id));
     const issued = s0.notices.find((n) => n.issued && n.benefit === 'Bonus per enrolment' && n.rps.length);
     const sN = { ...s0, notices: s0.notices.map((n) => (n.id === issued.id ? { ...n, issued: null } : n)) };
@@ -243,7 +246,7 @@ try {
       const old = r2.byId.get(h.id);
       const nk = engine.nextKey(h.key);
       const repl = r2.txs.find((t) => t.key === nk);
-      ok('17 Nov credit note: the credited line stays, Credited, at its amount', old?.status === 'Credited' && old.amount === h.amount && old.credited === `CN-${h.invoice}`, JSON.stringify(old && { s: old.status, a: old.amount }));
+      ok('17 Nov credit note: the credited line stays, settled by it (Paid, R491/Q31), at its amount', old?.status === 'Paid' && old.amount === h.amount && old.credited === `CN-${h.invoice}`, JSON.stringify(old && { s: old.status, a: old.amount }));
       ok('17 Nov credit note: a new line takes its place at the statement’s amount, on the new invoice', !!repl && repl.amount === newAmt && repl.invoice === 'NEW-1' && ['Invoiced', 'Overdue'].includes(repl.status), JSON.stringify(repl && { a: repl.amount, i: repl.invoice, s: repl.status }));
       ok('17 Nov credit note: the new invoice is written down with the new line', settled.invoices.some((i) => i.number === 'NEW-1' && repl && i.txs.includes(repl.id)));
       const rpOld = r1.txs.find((x) => x.side === 'rp' && x.matches === h.id);
@@ -282,7 +285,7 @@ try {
   ok('Q54 the RP is told it was sent back, with the reason', engine.commNotes(s4, r4, (x) => x, TODAY).some((n) => n.code === 'N19' && n.to === 'rp' && n.text.includes('doesn’t match')));
   const s5 = { ...s4, rpInvoices: [...s4.rpInvoices, { id: 'ri-t2', rp: rp1.rp, file: { name: 'inv2.pdf', size: 1 }, txs: [rp1.id], by: 'RP', at: 7, state: 'To check' }] };
   ok('Q50 a new invoice puts it In review', run(s5).byId.get(rp1.id).status === 'Invoice in review');
-  const s6 = { ...s5, rpInvoices: s5.rpInvoices.map((i) => (i.id === 'ri-t2' ? { ...i, state: 'Accepted', decided: { by: 'Fin', at: Date.parse(`${TODAY}T09:00:00Z`) } } : i)) };
+  const s6 = { ...s5, rpInvoices: s5.rpInvoices.map((i) => (i.id === 'ri-t2' ? { ...i, state: 'Approved', decided: { by: 'Fin', at: Date.parse(`${TODAY}T09:00:00Z`) } } : i)) };
   const r6 = run(s6);
   ok('Q50 an accepted invoice makes it Approved', r6.byId.get(rp1.id).status === 'Approved');
   // D24: GSP's own promise: an approved line past Pay within is Overdue to pay, and Finance is reminded (N23)

@@ -225,7 +225,7 @@ function compute(cfg, apps, today) {
       const t = find(a.id, key, 'rp');
       if (!t) continue;
       requests.push({ id: `rq-${t.id}`, rp: t.rp, txs: [t.id], date: rpDay, by: 'Scenario', at: 3 });
-      rpInvoices.push({ id: `ri-${t.id}`, rp: t.rp, file, txs: [t.id], by: 'RP', at: 4, state: 'Accepted', decided: { by: 'Scenario', at: 5 } });
+      rpInvoices.push({ id: `ri-${t.id}`, rp: t.rp, file, txs: [t.id], by: 'RP', at: 4, state: 'Approved', decided: { by: 'Scenario', at: 5 } });
       rpPayments.push({ id: `rpp-${t.id}`, rp: t.rp, txs: [t.id], date: rpDay, by: 'Scenario', at: 6 });
     }
   }

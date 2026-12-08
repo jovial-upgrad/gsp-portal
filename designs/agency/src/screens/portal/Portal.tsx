@@ -525,7 +525,7 @@ export function Portal({
       <AppShell
         inert={docsOpen || agrPreview}
         sidebar={sidebar}
-        footer={<AccountMenu name={who} org={`${acc.agency} · ${seat ? seat.title : acc.role}`} email={seat?.member.email ?? acc.email} onSignOut={onSignOut} />}
+        footer={<AccountMenu name={who} org={acc.agency} role={seat ? seat.title : acc.role} email={seat?.member.email ?? acc.email} onSignOut={onSignOut} />}
         tools={<ThemeToggle />}
         corner={inbox.corner}
         topEnd={

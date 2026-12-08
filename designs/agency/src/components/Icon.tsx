@@ -11,6 +11,7 @@ const P: Record<string, string> = {
   zoomOut: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20.5 20.5l-5-5M7.5 10.5h6',
   rotate: 'M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5',
   chevronRight: 'M9.5 6l6 6-6 6',
+  chevronLeft: 'M14.5 6l-6 6 6 6',
   sort: 'M7.5 4.5v15M4 8l3.5-3.5L11 8M16.5 19.5v-15M13 16l3.5 3.5L20 16',
   arrowRight: 'M4.5 12h15M13.5 6l6 6-6 6',
   arrowLeft: 'M19.5 12h-15M10.5 6l-6 6 6 6',

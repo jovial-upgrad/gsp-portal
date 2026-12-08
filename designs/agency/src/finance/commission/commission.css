@@ -888,3 +888,97 @@
   justify-content: flex-start;
   text-align: left;
 }
+
+/* UI review, 8 Dec (C1, C5, C6, X1, Q16): Commission lines reads at 1280 and 1440. One Amount column (the total with
+   GST under it), the transaction date under the due date, names wrap at spaces (never mid-word) on two lines, IDs and
+   invoice numbers never cut, and what's behind a status in a tip. Below 1366 the compact set: Line, Student,
+   University, Amount, Status (the invoice and dates are in the line's record). */
+.clines__tab .cl-1.cl-wrap { overflow-wrap: normal; word-break: normal; hyphens: none; }
+.clines__tab .cl-2.cl-appid { overflow: visible; text-overflow: clip; white-space: nowrap; }
+.clines__tab .cl-id { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; line-height: 1.35; }
+.clines__tab .td-uni .cl-2 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.clines__why { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; color: var(--text-3); cursor: help; flex: none; }
+.clines__why:hover, .clines__why:focus-visible { color: var(--text); background: var(--surface-2); outline: none; }
+.clines__tab .td-st .cl-1.cl-flex { overflow: visible; }
+@media (min-width: 1100px) {
+  .clines__tab--uni th.c-line, .clines__tab--rp th.c-line { width: 15%; }
+  .clines__tab--uni th.c-stu, .clines__tab--rp th.c-stu { width: 128px; }
+  .clines__tab--uni th.c-uni, .clines__tab--rp th.c-uni { width: auto; }
+  .clines__tab--uni th.c-inv { width: 132px; }
+  .clines__tab--rp th.c-inv { width: 132px; }
+  .clines__tab th.c-due { width: 112px; }
+  .clines__tab th.c-amt { width: 132px; }
+  .clines__tab--uni th.c-st { width: 156px; }
+  .clines__tab--rp th.c-st { width: 184px; }
+}
+@media (max-width: 1365px) {
+  .clines__tab th.c-inv, .clines__tab td.td-inv, .clines__tab th.c-due, .clines__tab td.td-due { display: none; }
+  .clines__tab--uni th.c-line, .clines__tab--rp th.c-line { width: 20%; }
+}
+/* the filters wrap as a whole row, never one orphan button (X1) */
+.clines .stools__row { flex-wrap: wrap; }
+/* UI review, 8 Dec (C3): More filters opens a pop-over under its button; the toolbar stays one row */
+.clines .card.stable { overflow: visible; }
+.clines .card.stable > .stab-wrap { border-radius: 0 0 var(--r-card, 20px) var(--r-card, 20px); }
+.clines__morewrap { position: relative; display: inline-flex; }
+.clines__pop { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: min(720px, calc(100vw - 360px)); display: flex; flex-wrap: wrap; gap: var(--sp-12); padding: var(--sp-16); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 16px 40px rgb(15 23 42 / 0.16); }
+.clines__pop > .ifilter, .clines__pop > * { flex: 1 1 200px; min-width: 0; }
+.clines__pop .clines__dates { flex: 1 1 100%; display: flex; align-items: center; gap: var(--sp-8); }
+.clines__pop .clines__dates .dinput { flex: 1 1 0; }
+.clines__popfoot { flex: 1 1 100%; display: flex; justify-content: flex-end; }
+/* UI review, 8 Dec (C2): Universities | RPs as a segmented switch; the stages as lighter chips */
+.clines__seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.clines__segb { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; font-weight: var(--fw-semi); cursor: pointer; }
+.clines__segb .num { font-size: var(--t-micro); color: var(--text-3); }
+.clines__segb[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(15 23 42 / 0.12); }
+.clines__segb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.clines__stages { margin-top: var(--sp-12); }
+.ichip.ichip--soft { height: 34px; font-size: var(--t-caption); }
+.ichip.ichip--soft[aria-pressed='true'] { background: var(--uni-bg, #e8f0fe); border-color: var(--uni-line, #9db7f5); color: var(--uni, #1d4ed8); }
+.ichip.ichip--soft[aria-pressed='true'] .num { background: var(--surface); color: var(--uni, #1d4ed8); }
+/* C4: the page's actions on the title row */
+@media (min-width: 1100px) { .clines > .stu__head { flex-wrap: nowrap; align-items: flex-end; } .clines > .stu__head .ihead__acts { flex: none; } }
+/* C6: the totals as one chip per currency */
+.clines__tots { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; margin-left: 6px; }
+.clines__tot { display: inline-flex; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); font-size: var(--t-caption); font-variant-numeric: tabular-nums; color: var(--text-2); }
+/* UI review, 8 Dec (C8, C12, C11): the record's own actions in its header row; numbers as chips that never wrap; the
+   university's and the RP's terms on one tab */
+.sheet__tools .lw-top { margin: 0; flex-wrap: wrap; justify-content: flex-end; }
+.lw .sheet__head { align-items: center; }
+.lw-id { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; white-space: nowrap; }
+.lw-terms { display: grid; gap: var(--sp-12); }
+.lw-terms__h { margin: var(--sp-8) 0 0; font-size: var(--t-body, 15px); font-weight: var(--fw-semi); }
+.lw-terms__h:first-child { margin-top: 0; }
+@media (max-width: 900px) { .lw .sheet__head { flex-wrap: wrap; } .sheet__tools { order: 3; width: 100%; justify-content: flex-start; } }
+.cxe__how summary { cursor: pointer; color: var(--text-2); font-size: var(--t-caption); }
+.cxe__how p { margin-top: var(--sp-8); }
+.cxe__cap { text-align: left; font-weight: var(--fw-semi); padding-bottom: var(--sp-8); }
+/* UI review, 8 Dec (C17–C23): Setup. The tab's action on its toolbar; what's missing as a banner; rows open their record;
+   files as icon links; settings as two columns */
+.csetup .stools__row { align-items: center; }
+.cset__act { margin-left: auto; display: inline-flex; }
+.cset__banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); margin: 0 0 var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--you-line, #f5c98b); border-radius: 14px; background: var(--you-bg, #fff6e8); color: var(--text); }
+.cset__banner > svg { color: var(--you, #b45309); flex: none; }
+.cset__bt { flex: 1 1 260px; }
+.cset__row { cursor: pointer; }
+.cset__row:hover td { background: var(--surface-2); }
+.cset__open { padding: 0; min-height: 0; text-align: left; color: var(--text); }
+.cset__open:hover { color: var(--focus); text-decoration: underline; }
+.cset__file { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--t-caption); cursor: pointer; }
+.cset__file:hover { color: var(--focus); }
+.cset__lead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
+.cset__lead .cline { flex: 1 1 auto; }
+@media (min-width: 900px) { .cset__facts .ifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* UI review, 8 Dec (E1–E5): the RP's Commission page */
+.cchart__wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); }
+.cchart__axis { display: flex; flex-direction: column; justify-content: space-between; height: 180px; padding: var(--sp-8) 0 22px; font-size: var(--t-micro); color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+.cchart__wrap .cchart { background: linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 var(--sp-8) / 100% calc((100% - var(--sp-8) - 22px) / 2) repeat-y; }
+@media (max-width: 600px) { .cchart__axis { height: 150px; } }
+.cearn__card { align-content: start; height: 100%; }
+.cearn__cards > li { display: flex; }
+.cearn__card .num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cearn__more summary { cursor: pointer; color: var(--text-2); font-size: var(--t-caption); }
+.cearn__more > span { display: block; margin-top: 4px; }
+/* the GST line under an amount is never cut: it wraps under the amount if it must */
+.clines__tab td.td-amt .cl-2 { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
+@media (min-width: 1100px) { .clines__tab th.c-amt { width: 148px; } .clines__tab--uni th.c-inv, .clines__tab--rp th.c-inv { width: 124px; } }

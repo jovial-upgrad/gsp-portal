@@ -156,7 +156,7 @@ try {
   const lines = storeMod.settingsLog(s, { ...s, chartWeeks: 26 }, 'Jovial Lejo', 1);
   ok('the settings log line: who, the setting, old → new, in the one log', lines.length === 1 && lines[0].area === 'settings' && lines[0].by === 'Jovial Lejo' && /Jovial Lejo changed Overview charts: weeks shown \(by week\): 52 → 26/.test(lines[0].text));
   const money = await vite.ssrLoadModule('/src/insights/money.ts');
-  ok('Leadership money: invoiced or paid only', !money.invoicedOrPaid({ side: 'uni', status: 'Expected' }) && !money.invoicedOrPaid({ side: 'uni', status: 'Ready to invoice' }) && money.invoicedOrPaid({ side: 'uni', status: 'Invoiced', invoice: 'INV-1' }) && money.invoicedOrPaid({ side: 'uni', status: 'Paid' }) && !money.invoicedOrPaid({ side: 'uni', status: 'Credited', invoice: 'INV-1' }) && money.invoicedOrPaid({ side: 'rp', status: 'Approved' }) && !money.invoicedOrPaid({ side: 'rp', status: 'Expected' }));
+  ok('Leadership money: invoiced or paid only', !money.invoicedOrPaid({ side: 'uni', status: 'Expected' }) && !money.invoicedOrPaid({ side: 'uni', status: 'Ready to invoice' }) && money.invoicedOrPaid({ side: 'uni', status: 'Invoiced', invoice: 'INV-1' }) && money.invoicedOrPaid({ side: 'uni', status: 'Paid' }) && !money.invoicedOrPaid({ side: 'uni', status: 'Paid', invoice: 'INV-1', creditSettled: true }) && money.invoicedOrPaid({ side: 'rp', status: 'Approved' }) && !money.invoicedOrPaid({ side: 'rp', status: 'Expected' }));
 
   /* ---------- 3 Dec: stages, statuses and closing kinds come from the application model ---------- */
   {

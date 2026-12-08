@@ -70,7 +70,7 @@ export const reviewText = (side: Side, days: number) => `${READY_STATES(side).jo
 
 /** QA r3b (S3): a line with nothing left to do on it: Paid (or Recovered), Credited or Not payable. */
 export const isSettled = (t: Pick<Tx, 'side' | 'status'>) => ['paid', 'none'].includes(groupOf(t.side, t.status) ?? '');
-/** The statuses that settle a side's lines, from the status groups: "Paid, Not payable or Credited". */
+/** The statuses that settle a side's lines, from the status groups: "Paid or Not payable". */
 export const settledText = (side: Side) => {
   const xs = GROUPS.filter((g) => g.key === 'paid' || g.key === 'none').flatMap((g) => [...g[side]] as string[]);
   return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs.join('');

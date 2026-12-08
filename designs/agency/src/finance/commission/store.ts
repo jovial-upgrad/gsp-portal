@@ -790,7 +790,7 @@ export function uploadRpInvoice(rp: string, file: FileRef, txs: string[], by: st
 export function acceptRpInvoice(invId: string, by: string) {
   setComm((s) => {
     const i = s.rpInvoices.find((x) => x.id === invId)!;
-    return withLog({ ...s, rpInvoices: s.rpInvoices.map((x) => (x.id === invId ? { ...x, state: 'Accepted', decided: stamp(by) } : x)) }, lineLog(by, `${by} accepted ${rpName(i.rp)}’s invoice ${i.file.name}`, i.txs, { rp: i.rp }));
+    return withLog({ ...s, rpInvoices: s.rpInvoices.map((x) => (x.id === invId ? { ...x, state: 'Approved', decided: stamp(by) } : x)) }, lineLog(by, `${by} approved ${rpName(i.rp)}’s invoice ${i.file.name}`, i.txs, { rp: i.rp }));
   });
 }
 export function sendBackRpInvoice(invId: string, reason: string, by: string) {

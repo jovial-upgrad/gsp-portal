@@ -584,15 +584,15 @@ export const sampleRequests = (): InvoiceRequest[] => [
 ];
 
 export const sampleRpInvoices = (): RpInvoice[] => [
-  { id: 'ri-1', rp: 'rp-horizon', file: file('INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Accepted', decided: by(LAV, '2025-11-25') },
-  { id: 'ri-2', rp: 'rp-delhi', file: file('CCA-Invoice-Nov-2025.pdf', 188), txs: [r('GSP-22950', 'p1')], by: 'Manish Gupta', at: at('2025-11-07'), state: 'Accepted', decided: by(LAV, '2025-11-10') },
+  { id: 'ri-1', rp: 'rp-horizon', file: file('INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Approved', decided: by(LAV, '2025-11-25') },
+  { id: 'ri-2', rp: 'rp-delhi', file: file('CCA-Invoice-Nov-2025.pdf', 188), txs: [r('GSP-22950', 'p1')], by: 'Manish Gupta', at: at('2025-11-07'), state: 'Approved', decided: by(LAV, '2025-11-10') },
   { id: 'ri-3', rp: 'rp-delhi', file: file('CCA-Invoice-Oct-2026.pdf', 201), txs: [r('GSP-22950', 'p2'), r('GSP-23577', 'p1')], by: 'Manish Gupta', at: at('2026-11-06', '17:45'), state: 'To check' },
-  { id: 'ri-5', rp: 'rp-horizon', file: file('HO-INV-2026-044.pdf', 181), txs: [r7('GSP-23664', 'p1')], by: 'Ananya Rao', at: at('2026-07-03'), state: 'Accepted', decided: by(JOANA, '2026-07-06') },
-  { id: 'ri-6', rp: 'rp-horizon', file: file('HO-INV-2026-058.pdf', 174), txs: [r7('GSP-23660', 'p1')], by: 'Ananya Rao', at: at('2026-09-16'), state: 'Accepted', decided: by(JOANA, '2026-09-18') },
-  { id: 'ri-8', rp: 'rp-horizon', file: file('HO-INV-2026-071.pdf', 179), txs: [r7('GSP-23402', 'p1'), r7('GSP-23402', 'ad:ad-flinders-mkt')], by: 'Ananya Rao', at: at('2026-11-06'), state: 'Accepted', decided: by(RHYTHM, '2026-11-10') },
+  { id: 'ri-5', rp: 'rp-horizon', file: file('HO-INV-2026-044.pdf', 181), txs: [r7('GSP-23664', 'p1')], by: 'Ananya Rao', at: at('2026-07-03'), state: 'Approved', decided: by(JOANA, '2026-07-06') },
+  { id: 'ri-6', rp: 'rp-horizon', file: file('HO-INV-2026-058.pdf', 174), txs: [r7('GSP-23660', 'p1')], by: 'Ananya Rao', at: at('2026-09-16'), state: 'Approved', decided: by(JOANA, '2026-09-18') },
+  { id: 'ri-8', rp: 'rp-horizon', file: file('HO-INV-2026-071.pdf', 179), txs: [r7('GSP-23402', 'p1'), r7('GSP-23402', 'ad:ad-flinders-mkt')], by: 'Ananya Rao', at: at('2026-11-06'), state: 'Approved', decided: by(RHYTHM, '2026-11-10') },
   { id: 'ri-9', rp: 'rp-horizon', file: file('HO-INV-2026-079.pdf', 168), txs: [r7('GSP-23661', 'p1')], by: 'Ananya Rao', at: at('2026-11-27', '11:20'), state: 'To check' },
   // Suman, 7 Dec (R496): Saigon Bridge sent its invoice again in AUD after ri-4 came back; GSP accepted and paid it
-  { id: 'ri-10', rp: 'rp-saigon', file: file('SBE-invoice-May-2026-AUD.pdf', 204), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-08'), state: 'Accepted', decided: by(JOANA, '2026-05-11') },
+  { id: 'ri-10', rp: 'rp-saigon', file: file('SBE-invoice-May-2026-AUD.pdf', 204), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-08'), state: 'Approved', decided: by(JOANA, '2026-05-11') },
   { id: 'ri-4', rp: 'rp-saigon', file: file('SBE-invoice-May-2026.jpg', 960), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-05'), state: 'Sent back', reason: 'The total doesn’t match the line: it’s in USD. Invoice in AUD, as the line is.', decided: by(JOANA, '2026-05-06') },
 ];
 
@@ -615,7 +615,7 @@ export const sampleOverrides = (): Override[] => [
  */
 export const sampleExports = (invoices: UniInvoice[], rpInvoices: RpInvoice[], upTo = '2026-11'): XeroExport[] => {
   const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  const months = [...new Set([...invoices.map((i) => i.date.slice(0, 7)), ...rpInvoices.filter((i) => i.state === 'Accepted' && i.decided).map((i) => iso(i.decided!.at).slice(0, 7))])].filter((m) => m <= upTo).sort();
+  const months = [...new Set([...invoices.map((i) => i.date.slice(0, 7)), ...rpInvoices.filter((i) => i.state === 'Approved' && i.decided).map((i) => iso(i.decided!.at).slice(0, 7))])].filter((m) => m <= upTo).sort();
   return months.map((m, i) => {
     const [y, mo] = m.split('-').map(Number);
     const next = `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, '0')}-01`;
@@ -623,7 +623,7 @@ export const sampleExports = (invoices: UniInvoice[], rpInvoices: RpInvoice[], u
       id: `xe-${i + 1}`,
       month: m,
       sales: invoices.filter((x) => x.date.startsWith(m)).flatMap((x) => x.txs),
-      bills: rpInvoices.filter((x) => x.state === 'Accepted' && x.decided && iso(x.decided.at).startsWith(m)).flatMap((x) => x.txs),
+      bills: rpInvoices.filter((x) => x.state === 'Approved' && x.decided && iso(x.decided.at).startsWith(m)).flatMap((x) => x.txs),
       by: LAV,
       at: at(next, '09:15'),
     };

@@ -76,6 +76,9 @@
   border-bottom: 1px solid var(--line);
 }
 .sheet__heading { display: grid; gap: var(--sp-4); min-width: 0; }
+/* UI review, 8 Dec (C8): a record's own actions in the header row, right of the title */
+.sheet__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-8); margin-left: auto; padding-top: 2px; }
+.sheet__head:has(.sheet__tools) .sheet__heading { flex: 1 1 auto; }
 .sheet__title { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); }
 .sheet__sub { font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-3); }
 .sheet__close { margin: -6px -8px 0 0; }

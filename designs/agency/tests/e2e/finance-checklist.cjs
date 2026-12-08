@@ -122,13 +122,13 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     await p.locator('#clines-status').selectOption({ index: 0 }).catch(() => {});
 
     // CM-092: bulk withdrawals sheet
-    await p.getByRole('button', { name: 'Students withdrew' }).click(); await wait(600);
+    await p.getByRole('button', { name: 'Upload withdrawals' }).click(); await wait(600);
     ok('CM-092', /CSV|file/i.test(await dialog().innerText()), 'Students withdrew takes the university’s CSV');
     await close();
 
     // CM-146: Export CSV downloads
     // Jovial, 8 Dec: Export CSV picks its columns first (every one ticked), then Download CSV
-    await p.getByRole('button', { name: 'Export CSV' }).first().click(); await new Promise((r) => setTimeout(r, 500));
+    await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export CSV' }).click()); await new Promise((r) => setTimeout(r, 500));
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.getByRole('dialog').getByRole('button', { name: 'Download CSV' }).click()]);
     ok('CM-146', !!dl && /\.csv$/.test(dl?.suggestedFilename() ?? ''), `Export CSV downloads ${dl?.suggestedFilename() ?? 'nothing'}`);
 

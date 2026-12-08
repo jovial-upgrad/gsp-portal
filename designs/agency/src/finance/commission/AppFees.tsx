@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/DateInput';
 /**
  * The fee and dates commission is worked out from (Jovial, 9 Nov), in an application's Key details for GSP's roles:
  * the student's tuition fee and scholarship a year, the day the course starts, and a date per study period the
@@ -357,9 +358,7 @@ function PeriodDates({ label, n, skipFirst, values, est, onSave }: { label: stri
               end(edit);
             }}
           >
-            <span className={`control gedit__control ${bad ? 'is-invalid' : ''}`}>
-              <input id="gfee-period" className="control__input num" type="date" autoFocus value={v} aria-invalid={bad || undefined} aria-describedby={bad ? 'gfee-period-err' : undefined} onChange={(e) => (setV(e.target.value), setBad(false))} />
-            </span>
+            <DateInput id="gfee-period" className="gedit__control" value={v} invalid={bad} aria-describedby={bad ? 'gfee-period-err' : undefined} onChange={(x) => (setV(x), setBad(false))} />
             {bad && (
               <span id="gfee-period-err" className="gedit__err" role="alert">
                 Pick a date.

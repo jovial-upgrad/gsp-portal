@@ -57,7 +57,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(/90002/.test(t2) && /−/.test(t2), 'the credit note …90002 is its own minus line');
   // 3. Export for Xero
   await p.fill('#clines-q', ''); await wait(300);
-  await p.getByRole('button', { name: 'Export for Xero' }).click(); await wait(800);
+  await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export for Xero' }).click()); await wait(800);
   const sheet = await p.getByRole('dialog').innerText(); if (process.env.DBG) console.log(sheet);
   ok(/Sales file/.test(sheet) && /Bills file/.test(sheet), 'the export shows the Sales and Bills files');
   ok(/ADJ1\//.test(sheet), 'the difference goes out with /ADJ1 on the original’s reference');
@@ -67,7 +67,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download and mark exported' }).click()]);
   ok(/^xero-sales-\d{4}-\d{2}\.csv$/.test(dl.suggestedFilename()), `downloads ${dl.suggestedFilename()}`);
   await wait(800);
-  await p.getByRole('button', { name: 'Export for Xero' }).click(); await wait(800);
+  await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export for Xero' }).click()); await wait(800);
   const again = await p.getByRole('dialog').innerText();
   ok(/Sales file: 0 lines/.test(again) && /Earlier exports/.test(again), 'exported lines don’t go out again');
   await p.keyboard.press('Escape'); await wait(300);

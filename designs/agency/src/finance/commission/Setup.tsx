@@ -3,9 +3,10 @@ import { QUEUE_REFS } from '../work/data';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { MoreMenu } from '../../components/MoreMenu';
+import { downloadDoc } from '../../components/DocView';
 import { Sheet } from '../../components/Sheet';
 import { CURRENCY } from '../../data/courses';
-import { NoMatch, PageHead, Pill, RecordTabs, TabPanel, Tiles, useAsk } from '../../institution/records/parts';
+import { NoMatch, PageHead, Pill, RecordTabs, TabPanel, useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
@@ -15,12 +16,12 @@ import { agreementWords, changesText, chargeText, groupWords, mpWords, termsVers
 import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
-import { noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
+import { nextInvoiceNumber, noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
 import { ctxOf, mpName } from './store';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
 import { acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
-import { benefitText, bonusText, dayText, pct, ratesText, shareText, bandsText, type AgreementTerms, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
+import { benefitText, bonusText, dayText, pct, ratesShort, ratesText, shareText, bandsText, type AgreementTerms, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import { Facts } from '../../institution/records/parts';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
@@ -47,17 +48,30 @@ function Search({ id, value, onChange, placeholder }: { id: string; value: strin
     </label>
   );
 }
-function Card({ count, tools, children }: { count: ReactNode; tools: ReactNode; children: ReactNode }) {
+function Card({ count, tools, action, children }: { count: ReactNode; tools: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="card stable">
       <div className="stools">
-        <div className="stools__row">{tools}</div>
+        {/* UI review, 8 Dec (C17): the tab's own action on its toolbar, right of the search */}
+        <div className="stools__row">
+          {tools}
+          {action && <span className="cset__act">{action}</span>}
+        </div>
         <p className="stools__count" role="status">
           {count}
         </p>
       </div>
       {children}
     </section>
+  );
+}
+/** A document as a small icon link that downloads it (UI review, 8 Dec: C21). */
+function FileLink({ name }: { name: string }) {
+  return (
+    <button type="button" className="cset__file" title={name} aria-label={`Download ${name}`} onClick={() => downloadDoc({ name, file: name })}>
+      <Icon name="file" size={14} />
+      <span>File</span>
+    </button>
   );
 }
 const has = (q: string, ...xs: (string | undefined)[]) => !q.trim() || xs.some((x) => (x ?? '').toLowerCase().includes(q.trim().toLowerCase()));
@@ -113,6 +127,34 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const today = todayIso();
   const logs = (area: string) => s.logs.filter((l) => l.area === area);
   const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, mps: (s.mpTerms ?? []).length, settings: undefined };
+  const add: Record<SetupTab, [string, () => void, 'plus' | 'edit']> = {
+    rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
+    agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
+    notices: ['Add notice', () => setNtForm({ id: null }), 'plus'],
+    terms: ['Add university terms', () => setTmForm({ uni: null }), 'plus'],
+    groups: ['Add IP terms', () => setGrForm({ id: null }), 'plus'],
+    mps: ['Add MP terms', () => setMpForm({ mp: null }), 'plus'],
+    settings: ['Edit settings', () => setStForm(true), 'edit'],
+  };
+  const addBtn = (k: SetupTab) => (
+    <Button size="sm" iconLeft={<Icon name={add[k][2]} size={16} />} onClick={add[k][1]}>
+      {add[k][0]}
+    </Button>
+  );
+  /** UI review, 8 Dec (C18): what's missing as a banner with what to do about it, not a big number. */
+  const missing = (n: number, words: string, k: SetupTab) =>
+    n > 0 && (
+      <div className="cset__banner" role="status">
+        <Icon name="info" size={18} />
+        <span className="cset__bt">
+          <span className="iw-strong">{n}</span> {words}
+        </span>
+        <Button size="sm" variant="secondary" aria-pressed={!!tile} onClick={() => setTile(tile ? '' : 'missing')}>
+          {tile ? 'Show all' : 'Show them'}
+        </Button>
+        {addBtn(k)}
+      </div>
+    );
 
   /* RP records */
   const rpRows = useMemo(() => {
@@ -128,10 +170,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const rpsTab = (
     <>
       <p className="cline">One record per RP: the agreement it was issued and the notices it may use.</p>
-      <Tiles label="RP records" value={tile} onPick={setTile} items={[{ key: 'missing', n: withoutRecord.length, label: `${withoutRecord.length === 1 ? 'RP' : 'RPs'} without a record`, sub: 'An accepted agreement and no record yet', tone: withoutRecord.length ? 'you' : 'grey' }]} />
+      {missing(withoutRecord.length, `${withoutRecord.length === 1 ? 'RP has' : 'RPs have'} an accepted agreement and no record yet.`, 'rps')}
       <Card
         count={tile ? `${withoutRecord.length} without a record` : `${rpRows.length} records`}
-        tools={<Search id="cset-rp-q" value={q} onChange={setQ} placeholder="RP name or RP ID" />}
+        tools={<Search id="cset-rp-q" value={q} onChange={setQ} placeholder="RP name or RP ID" />} action={addBtn('rps')}
       >
         {tile ? (
           withoutRecord.filter((r) => has(q, r.name, r.code)).length ? (
@@ -231,7 +273,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const agTab = (
     <>
       <p className="cline">The agreement variants GSP issues to RPs. Each RP record uses one.</p>
-      <Card count={`${agRows.length} agreements`} tools={<Search id="cset-ag-q" value={q} onChange={setQ} placeholder="Agreement" />}>
+      <Card count={`${agRows.length} agreements`} tools={<Search id="cset-ag-q" value={q} onChange={setQ} placeholder="Agreement" />} action={addBtn('agreements')}>
         {agRows.length ? (
           <div className="stab-wrap">
             <table className="itab">
@@ -239,9 +281,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                 <tr>
                   <th scope="col">Agreement</th>
                   <th scope="col">Share</th>
-                  <th scope="col">Counted per</th>
+                  {/* UI review, 8 Dec (C22): what the columns are */}
+                  <th scope="col">Tiers counted per</th>
                   <th scope="col">Retrospective</th>
-                  <th scope="col">For</th>
+                  <th scope="col">RPs on it</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
@@ -258,8 +301,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                   return (
                   <tr key={a.id}>
                     <td>
-                      <span className="iw-strong">{a.name}</span>
-                      {a.doc && <span className="iw-sub">{a.doc.name}</span>}
+                      <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => setAgForm({ id: a.id })}>
+                        {a.name}
+                      </button>
+                      {a.doc && <FileLink name={a.doc.name} />}
                     </td>
                     <td>
                       {shareText(a)}
@@ -267,7 +312,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                         <UpcomingNote key={x.n} v={x} detail={shareText(x.body)} />
                       ))}
                     </td>
-                    <td>{a.shareType === 'Flat' ? <span className="cmuted">—</span> : a.countedPer}</td>
+                    <td>{a.shareType === 'Flat' ? <span className="cmuted">No tiers</span> : a.countedPer}</td>
                     <td>{a.retro ? (a.retroTop ? 'Yes, at the top band' : 'Yes') : 'No'}</td>
                     <td className="num">{s.records.filter((r) => r.agreement === a.id).length}</td>
                     <td>
@@ -316,7 +361,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const ntTab = (
     <>
       <p className="cline">Offers for a time, to the RPs listed on each and every RP in its sales regions.</p>
-      <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />}>
+      <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />} action={addBtn('notices')}>
         {ntRows.length ? (
           <div className="stab-wrap">
             <table className="itab cstack">
@@ -339,8 +384,11 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                   return (
                     <tr key={n.id}>
                       <td>
-                        <span className="iw-strong">{n.name}</span>
-                        <span className="iw-sub">{n.doc.name}</span>
+                        <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => setNtForm({ id: n.id })}>
+                          {n.name}
+                        </button>
+                        {/* UI review, 8 Dec (C21): the file as an icon link, not its name across three lines */}
+                        <FileLink name={n.doc.name} />
                       </td>
                       <td className="num iw-nowrap cstack__half" data-k="Applications created">
                         {dayText(n.starts)} to {dayText(n.ends)}
@@ -349,9 +397,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                       <td data-k="Benefit">{benefitText(n, uniName)}</td>
                       <td data-k="RPs">{whoText(n, rpName, mpName, rpCanUse)}</td>
                       <td className="cstack__half" data-k="Status">
-                        <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
-                        {/* Jovial, 4 Dec: RP Ops works notices here now (its Notices page is gone), so who issued it shows here */}
-                        {n.issued && <span className="iw-sub">Issued by {n.issued.by} on {dayText(new Date(n.issued.at).toISOString())}</span>}
+                        {/* Jovial, 4 Dec: who issued it shows here; UI review, 8 Dec (C21): in the pill's tip */}
+                        <span title={n.issued ? `Issued by ${n.issued.by} on ${dayText(new Date(n.issued.at).toISOString())}` : 'Saving its RPs issues it'}>
+                          <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
+                        </span>
                       </td>
                       <td className="iw-acts">
                         <MoreMenu
@@ -397,8 +446,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const tmTab = (
     <>
       <p className="cline">What each university pays GSP. Entered before the university goes live.</p>
-      <Tiles label="University terms" value={tile} onPick={setTile} items={[{ key: 'missing', n: withoutTerms.length, label: `${withoutTerms.length === 1 ? 'university' : 'universities'} without terms`, sub: 'Can’t go live until they’re entered', tone: withoutTerms.length ? 'you' : 'grey' }]} />
-      <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />}>
+      {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`, 'terms')}
+      <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />} action={addBtn('terms')}>
         {tmRows.length ? (
           <div className="stab-wrap">
             <table className="itab">
@@ -427,14 +476,17 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                   const cur = t?.currency || CURRENCY[u.country];
                   const ip = ipName(u.ip);
                   return (
-                    <tr key={u.id}>
+                    // UI review, 8 Dec (C20): the row opens the university's terms (or adds them); ⋯ has the rest
+                    <tr key={u.id} className="cset__row" onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a')) (rec ? setTmForm({ uni: u.id }) : setTmForm({ uni: null, preset: u.id })); }}>
                       <td>
-                        <span className="iw-strong">{u.name}</span>
-                        {/* QA r3 (P5): the partner only when it isn't the university itself */}
-                        <span className="iw-sub">{!ip ? 'No institution partner' : ip === u.name ? 'Its own institution partner' : ip}</span>
+                        <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => (rec ? setTmForm({ uni: u.id }) : setTmForm({ uni: null, preset: u.id }))}>
+                          {u.name}
+                        </button>
+                        {/* UI review, 8 Dec (C19): the partner only when it's another organisation */}
+                        {ip && ip !== u.name && <span className="iw-sub">{ip}</span>}
                       </td>
                       <td>{cur}</td>
-                      <td>{t ? ratesText(t, cur) : <span className="cmuted">—</span>}</td>
+                      <td title={t ? ratesText(t, cur) : undefined}>{t ? ratesShort(t, cur) : <span className="cmuted">—</span>}</td>
                       <td>{t?.trigger ?? <span className="cmuted">—</span>}</td>
                       <td>{t ? `${t.payUnit}, ${chargeText(t.charge, cur).replace(/^The /, '').toLowerCase()}` : '—'}</td>
                       <td className="num iw-nowrap">{t ? `${t.payDays} days` : '—'}</td>
@@ -450,7 +502,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
                           id={`cset-tm-${u.id}`}
                           label={`More for ${u.name}`}
                           items={[
-                            rec ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add University terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) },
+                            rec ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add university terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) },
                             ...(rec?.earlier.length ? [{ id: 'versions', label: `Versions (${rec.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'terms', id: u.id }) }] : []),
                           ]}
                         />
@@ -473,7 +525,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const grTab = (
     <>
       <p className="cline">Institution partners whose universities count together for a tier and GSP’s bonuses: all of a partner’s universities, or some. Their students earn the IP’s lines on top of each university’s own terms.</p>
-      <Card count={`${grRows.length} ${grRows.length === 1 ? "institution partner" : "institution partners"}`} tools={<Search id="cset-gr-q" value={q} onChange={setQ} placeholder="Institution partner or university" />}>
+      <Card count={`${grRows.length} ${grRows.length === 1 ? "institution partner" : "institution partners"}`} tools={<Search id="cset-gr-q" value={q} onChange={setQ} placeholder="Institution partner or university" />} action={addBtn('groups')}>
         {grRows.length ? (
           <div className="stab-wrap">
             <table className="itab">
@@ -590,7 +642,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const mpTab = (
     <>
       <p className="cline">How GSP pays each master partner for its RPs’ students: all through the MP (its RPs get nothing from GSP), or the MP on top of each RP. A flat %, of what GSP earns; it changes from a day and never ends.</p>
-      <Card count={`${(s.mpTerms ?? []).length} with terms`} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />}>
+      <Card count={`${(s.mpTerms ?? []).length} with terms`} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />} action={addBtn('mps')}>
         <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ("")} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} />
       </Card>
       <LogsFold id="cset-mp-logs" logs={logs('mps')} />
@@ -601,7 +653,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
   const days = (d: number[]) => (d.length ? `${d.join(', ')} days` : 'None');
   const stTab = (
     <>
-      <p className="cline">The rules every commission line follows, for every university and RP. Finance changes them with Edit settings; each change is logged below.</p>
+      <div className="cset__lead">
+        <p className="cline">The rules every commission line follows, for every university and RP. Finance changes them with Edit settings; each change is logged below.</p>
+        {addBtn('settings')}
+      </div>
       {(
         [
           ['cset-st-dates', 'Dates and claims', 'How periods are counted, and what to use when a date is missing.', [
@@ -614,7 +669,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
           ]],
           ['cset-st-invoices', 'Invoices and tax', 'What goes on GSP’s invoices to universities, and the file size allowed for uploads.', [
             ['GST on invoices to universities', Object.entries(S.gst).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
-            ['GSP’s invoice number', S.invoiceFormat],
+            // UI review, 8 Dec (C23): an example, with the pattern in its tip
+            ['GSP’s invoice number', <span title={`Pattern: ${S.invoiceFormat}`}>{s.terms[0] ? `Like ${nextInvoiceNumber(s, s.terms[0].uni, today)}` : S.invoiceFormat}</span>],
             ['Invoices to universities go from', S.invoiceFrom],
             ['Largest file', `${S.maxFileMb} MB`],
           ]],
@@ -631,7 +687,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
           ]],
         ] as [string, string, string, ([string, ReactNode] | [string, ReactNode, 'wide'])[]][]
       ).map(([id, title, note, items]) => (
-        <section key={id} className="card irsec" aria-labelledby={id}>
+        <section key={id} className="card irsec cset__facts" aria-labelledby={id}>
           <div className="irsec__head">
             <div className="irsec__t">
               <h2 className="irsec__title" id={id}>
@@ -647,23 +703,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page }: { 
     </>
   );
 
-  const add: Record<SetupTab, [string, () => void, 'plus' | 'edit']> = {
-    rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
-    agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
-    notices: ['Add notice', () => setNtForm({ id: null }), 'plus'],
-    terms: ['Add University terms', () => setTmForm({ uni: null }), 'plus'],
-    groups: ['Add IP terms', () => setGrForm({ id: null }), 'plus'],
-    mps: ['Add MP terms', () => setMpForm({ mp: null }), 'plus'],
-    settings: ['Edit settings', () => setStForm(true), 'edit'],
-  };
   const notice = ntRps ? s.notices.find((n) => n.id === ntRps) ?? null : null;
   return (
     <div className="ipage csetup">
-      <PageHead title="Setup" lead="Every RP’s and every university’s commission terms, the agreements GSP issues, its notices, institution partners’ terms and the settings.">
-        <Button iconLeft={<Icon name={add[tab][2]} size={18} />} onClick={add[tab][1]}>
-          {add[tab][0]}
-        </Button>
-      </PageHead>
+      <PageHead title="Setup" lead="Every RP’s and every university’s commission terms, the agreements GSP issues, its notices, institution partners’ terms and the settings." />
       {/* Jovial, 18 Nov: RP Ops sets up RP records and agreements (a part of what Finance edits) */}
       <RecordTabs id="csetup" label="Setup" tab={tab} setTab={pick} tabs={TABS.filter((t) => !only || only.includes(t.key)).map((t) => ({ ...t, n: counts[t.key] }))} />
       <TabPanel id="csetup" tab={tab}>

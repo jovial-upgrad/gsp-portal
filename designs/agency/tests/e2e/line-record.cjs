@@ -31,7 +31,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const r0 = p.locator('main tbody tr').first(); const id0 = await idOf(r0);
     await r0.getByRole('button', { name: `Open ${id0}` }).click(); await wait(600);
     const rec = await p.getByRole('dialog').innerText();
-    ok(rec.includes(id0) && /What it is/.test(rec) && /Invoice and payment/.test(rec) && /Documents/.test(rec) && /University terms/.test(rec) && /Working/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
+    ok(rec.includes(id0) && /What it is/.test(rec) && /Invoice and payment/.test(rec) && /Documents/.test(rec) && /Terms/.test(rec) && /How it was worked out/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
     // Jovial, 8 Dec: the record's footer has the line's few actions as buttons, and the rest under More
     ok(await p.getByRole('dialog').locator('.lw-foot__acts').getByRole('button', { name: /^(More|Edit|Raise invoice|Mark paid|Credit note|View invoice)/ }).count() >= 1, 'the record has the line’s actions');
     await p.keyboard.press('Escape'); await wait(400);
@@ -73,9 +73,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const cnRows = p.locator('main tbody tr').filter({ has: p.locator(`td:nth-child(${invCol + 1})`, { hasText: /^CN-/ }) });
     const cnRow = cnRows.first();
     ok(await cnRows.count() === 1, 'the credit note line is there');
-    const orig = (await p.locator('main tbody tr').filter({ hasText: idO }).allInnerTexts()).find((x) => x.replace(/^\s*Tick\s+/, '').startsWith(idO)) ?? '';
+    // UI review, 8 Dec (C5): a status's why is on its info mark (its label), not cut short under the pill
+    const whyOf = async (row) => ((await row.locator('.clines__why').count()) ? await row.locator('.clines__why').first().getAttribute('aria-label') : '') ?? '';
+    const origRow = p.locator('main tbody tr').filter({ hasText: idO }).filter({ hasNot: p.locator('td', { hasText: /^CN-/ }) }).first();
+    const orig = `${await origRow.innerText()} ${await whyOf(origRow)}`;
     ok(/\bPaid\b/.test(orig) && /Settled by credit note CN-4401/.test(orig) && !/\bInvoiced\b|Overdue/.test(orig.replace(/Settled by credit note.*/, '')), `QA r3 B5, R491: ${idO}, credited in full, reads Paid, settled by CN-4401 (${orig.replace(/\s+/g, ' ').slice(0, 90)})`);
-    ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim() === '—', 'a credit note line has no due date');
+    ok((await cnRow.locator('td').nth((await p.locator('main thead th').allInnerTexts()).findIndex((h) => /^Due/.test(h.trim()))).innerText()).trim().split('\n')[0].trim() === '—', 'a credit note line has no due date');
     // Finance, 1 Dec: Record payment shows each line's invoice number
     // Change status: part of Edit, inside the record (Jovial, 8 Dec: one window; no Change status of its own)
     await search(p, idR2); await menu(p, idR2, /^Open$/);
@@ -88,7 +91,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await pane.getByRole('button', { name: 'Save' }).click(); await wait(900);
     ok(await p.locator('.lw').count() === 1 && !(await p.locator('.lw-pane').count()), 'the record stays open, the form closed');
     await p.keyboard.press('Escape'); await wait(500);
-    const st = await p.locator('main tbody tr').filter({ hasText: idR2 }).first().innerText();
+    const stRow = p.locator('main tbody tr').filter({ hasText: idR2 }).first();
+    const st = `${await stRow.innerText()} ${await whyOf(stRow)}`;
     ok(/Held/.test(st) && /Status set to Held by/.test(st), `${idR2}: status set by hand to Held, and says by whom and why`);
     // 4. on an invoiced line, Override is only its due date or hold, and says the amount doesn't change
     await search(p, ''); await p.getByRole('button', { name: 'Clear filters' }).first().click().catch(() => {}); await wait(400);

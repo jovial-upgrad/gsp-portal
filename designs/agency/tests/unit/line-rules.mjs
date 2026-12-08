@@ -229,7 +229,7 @@ try {
       const half = M.roundMoney(total / 2, 'AUD');
       store.recordPayment(g2.uni, [g2.id], half, 'AUD', '2026-12-01', 'Tester', { [g2.id]: L.netOf(g2, half) }, { [g2.id]: 'Instalment' }, undefined, { [g2.id]: half });
       const p2 = run().res.byId.get(g2.id);
-      ok('B4 half the total including GST: Part paid, the rest owed including GST', p2?.status === 'Part paid' && Math.abs(p2.owedGross - (total - half)) < 0.02 && Math.abs(p2.received - g2.amount / 2) < 0.02, `${p2?.status} owed ${p2?.owedGross} of ${total}, received ${p2?.received}`);
+      ok('B4 half the total including GST: still Invoiced or Overdue (no Part paid, Q31), the rest owed including GST', ['Invoiced', 'Overdue'].includes(p2?.status) && Math.abs(p2.owedGross - (total - half)) < 0.02 && Math.abs(p2.received - g2.amount / 2) < 0.02, `${p2?.status} owed ${p2?.owedGross} of ${total}, received ${p2?.received}`);
       // and the rest, as owed, settles it
       const rest = p2.owedGross;
       store.recordPayment(g2.uni, [g2.id], rest, 'AUD', '2026-12-02', 'Tester', { [g2.id]: L.netOf(p2, rest) }, {}, undefined, { [g2.id]: rest });
@@ -266,7 +266,7 @@ try {
     }
     // S19: Change status never sets a status a record has to stand behind
     const st = run().res.txs.find((x) => x.side === 'uni' && x.status === 'Ready to invoice' && !x.invoice);
-    ok('S19 Change status offers no Invoiced, Overdue, Part paid, Paid or Credited', !M.handStatuses('uni').some((x) => ['Invoiced', 'Overdue', 'Part paid', 'Paid', 'Credited'].includes(x)) && !M.handStatuses('rp').some((x) => ['Paid', 'Approved', 'Invoice requested'].includes(x)), M.handStatuses('uni').join());
+    ok('S19 Change status offers no Invoiced, Overdue or Paid', !M.handStatuses('uni').some((x) => ['Invoiced', 'Overdue', 'Paid', 'Part paid', 'Credited'].includes(x)) && !M.handStatuses('rp').some((x) => ['Paid', 'Approved', 'Invoice requested'].includes(x)), M.handStatuses('uni').join());
     if (st) {
       ok('S19 setting Paid by hand is refused', store.setLineStatus(st.id, 'Paid', st.status, 'Test', 'Tester') === false && run().res.byId.get(st.id)?.status !== 'Paid');
     }
@@ -308,7 +308,7 @@ try {
       if (outD.edited.includes(d.id)) ok('R281 paid less, not exported yet: the line is edited down to what came in, Paid, no credit note', !r.byId.get(d.id)?.credited && Math.abs(r.byId.get(d.id).amount - got) < 0.01 && r.byId.get(d.id).status === 'Paid' && !outD.credits.length);
       else ok('E39 paid less: full credit note and a new invoice for what came in, Paid', !!r.byId.get(d.id)?.credited && outD.credits[0]?.startsWith(`CN-${d.invoice}`) && r.txs.some((x) => x.invoice === 'SP-L1' && Math.abs(x.amount - got) < 0.01 && x.status === 'Paid'));
     } else ok('E39 paid less: a line to test', false, 'none left');
-    // write off the rest of a line paid short (instalments): counts as Paid
+    // an old write-off of the rest of a line paid in part still counts as Paid (Q31: no new write-offs, no Part paid)
     const e = fresh().find((x) => ![a.id, b.id, c.id, d?.id].includes(x.id));
     if (e) {
       const part = Math.round(e.amount * 40) / 100;
@@ -317,7 +317,7 @@ try {
       const pp = r.byId.get(e.id);
       store.writeOff(e.id, Math.round((e.amount - part) * 100) / 100, e.currency, 'Won’t be collected', 'Tester');
       r = run().res;
-      ok('E39 write off the rest of a part-paid line: it counts as Paid', pp?.status === 'Part paid' && r.byId.get(e.id)?.status === 'Paid', `${pp?.status} → ${r.byId.get(e.id)?.status}`);
+      ok('E39 write off the rest of a line paid in part (old data): it counts as Paid', ['Invoiced', 'Overdue'].includes(pp?.status) && r.byId.get(e.id)?.status === 'Paid', `${pp?.status} → ${r.byId.get(e.id)?.status}`);
     } else ok('E39 write off: a line to test', false, 'none left');
   }
   // QA r3b: one meaning per line, from its real state
@@ -335,8 +335,8 @@ try {
     const inv = L.filterLines(r.txs, { ...L.blankView('uni'), tab: 'invoiced' });
     ok('N4 the Invoiced quick filter has only lines on an invoice', inv.every((t) => !!t.invoice), inv.filter((t) => !t.invoice).map((t) => `${t.id} ${t.status}`).join());
     // S3: To review leaves out settled lines
-    ok('S3 settled lines (Paid, Credited, Not payable) are settled; Ready to invoice isn’t', ['Paid', 'Credited', 'Not payable'].every((st) => L.isSettled({ side: 'uni', status: st })) && !L.isSettled({ side: 'uni', status: 'Ready to invoice' }));
-    ok('S3 the To review hint names the settling statuses from the groups', /Paid/.test(L.settledText('uni')) && /Not payable/.test(L.settledText('uni')) && /Credited/.test(L.settledText('uni')));
+    ok('S3 settled lines (Paid, Not payable) are settled; Ready to invoice isn’t', ['Paid', 'Not payable'].every((st) => L.isSettled({ side: 'uni', status: st })) && !L.isSettled({ side: 'uni', status: 'Ready to invoice' }));
+    ok('S3 the To review hint names the settling statuses from the groups', /Paid/.test(L.settledText('uni')) && /Not payable/.test(L.settledText('uni')) && !/Credited|Part paid/.test(L.settledText('uni')));
     // N11: a credit-note line is a Credit note everywhere
     ok('N11 a line on a credit note, or reversing one, is named Credit note', L.typeOf({ type: 'Adjustment', onCreditNote: true }) === 'Credit note' && L.typeOf({ type: 'Course commission', reverses: 'T1' }) === 'Credit note' && L.typeOf({ type: 'Adjustment' }) === 'Adjustment');
     const cn = r.txs.filter((t) => t.onCreditNote);

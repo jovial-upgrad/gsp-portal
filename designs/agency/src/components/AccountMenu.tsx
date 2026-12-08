@@ -10,7 +10,8 @@ import './menu.css';
  * and role, and Sign out. Enter, Space or the arrows open it; Esc closes it and focus returns to the button. It renders into
  * the overlay layer so the sidebar doesn't clip it.
  */
-export function AccountMenu({ name, org, email, onSignOut }: { name: string; org: string; email: string; onSignOut: () => void }) {
+/** `role`: on its own line under the organisation (UI review, 8 Dec: E6, the RP's agency and role were cut on one line). */
+export function AccountMenu({ name, org, role, email, onSignOut }: { name: string; org: string; role?: string; email: string; onSignOut: () => void }) {
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ bottom: number; left: number; width: number } | null>(null);
@@ -85,7 +86,8 @@ export function AccountMenu({ name, org, email, onSignOut }: { name: string; org
         </span>
         <span className="acct__who">
           <span className="acct__name">{name}</span>
-          <span className="acct__org">{org}</span>
+          <span className="acct__org" title={org}>{org}</span>
+          {role && <span className="acct__org" title={role}>{role}</span>}
         </span>
         <Icon name="chevronDown" size={16} className="acct__chev" />
       </button>

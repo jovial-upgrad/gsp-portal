@@ -516,8 +516,9 @@ export const ADDABLE_TYPES = TX_TYPES.filter((t) => t !== 'Credit note' && t !==
 export const MINUS_TYPES: readonly string[] = ['Clawback', 'Recovery', 'Credit note'];
 export type TxType = (typeof TX_TYPES)[number];
 
-/** Part paid (Jovial, 10 Nov, Q44): the university paid less than the line, with a reason, until the rest comes or is written off. */
-export const UNI_STATUSES = ['Expected', 'Ready to invoice', 'Invoiced', 'Overdue', 'Part paid', 'Held', 'Paid', 'Not payable', 'Credited'] as const;
+/** Jovial, 8 Dec (Q31): no Part paid (a payment for less goes through Paid less) and no Credited (a line credited in full
+ *  is settled by its credit note: Paid, R491). */
+export const UNI_STATUSES = ['Expected', 'Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Paid', 'Not payable'] as const;
 /**
  * The RP's statuses (Jovial, 10 Nov, Q50, the Commissions flow's #21): Expected, Waiting for university (GSP's line is
  * due but not paid yet), Ready to request (GSP is paid; Finance hasn't asked for the RP's invoice yet), Invoice requested
@@ -535,7 +536,7 @@ export const STATUSES_OF: Record<Side, readonly TxStatus[]> = { uni: UNI_STATUSE
  * Mark paid do. Not payable has its own action (Mark not payable, with a reason).
  */
 export const RECORD_STATUSES: Record<Side, readonly TxStatus[]> = {
-  uni: ['Invoiced', 'Overdue', 'Part paid', 'Paid', 'Credited', 'Not payable'],
+  uni: ['Invoiced', 'Overdue', 'Paid', 'Not payable'],
   rp: ['Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'],
 };
 /** What Change status offers a line's side: every status no record has to stand behind. */
@@ -544,9 +545,9 @@ export const handStatuses = (side: Side): TxStatus[] => STATUSES_OF[side].filter
 /** The status groups (the Commission lines page's tabs, but Not counted, which shows under All). */
 export const GROUPS = [
   { key: 'estimate', label: 'Not yet ready', uni: ['Expected'], rp: ['Expected'], tab: true },
-  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Part paid', 'Held'], rp: ['Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover'], tab: true },
+  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held'], rp: ['Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover'], tab: true },
   { key: 'paid', label: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'], tab: true },
-  { key: 'none', label: 'Not counted', uni: ['Not payable', 'Credited'], rp: ['Not payable'], tab: false },
+  { key: 'none', label: 'Not counted', uni: ['Not payable'], rp: ['Not payable'], tab: false },
 ] as const satisfies readonly { key: string; label: string; uni: readonly UniStatus[]; rp: readonly RpStatus[]; tab: boolean }[];
 export type GroupKey = (typeof GROUPS)[number]['key'];
 export const groupOf = (side: Side, s: TxStatus): GroupKey | undefined => GROUPS.find((g) => (g[side] as readonly string[]).includes(s))?.key;
@@ -560,7 +561,7 @@ export const QUICK = [
   // asked for) it's Invoiced (lines.ts, quickOfTx)
   { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected', 'Held'], rp: ['Expected', 'Waiting for university', 'On hold'] },
   { key: 'ready', label: 'Ready to invoice', rpLabel: 'Ready to request', uni: ['Ready to invoice'], rp: ['Ready to request'] },
-  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue', 'Part paid'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'To recover'] },
+  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'To recover'] },
   { key: 'paid', label: 'Paid', rpLabel: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'] },
 ] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
 export type QuickKey = (typeof QUICK)[number]['key'];
@@ -575,12 +576,12 @@ export const REVIEW_ALL = 'Review: all';
 /** Which lines each Commission lines action takes (the PRD's Actions table). */
 export const ACTION_FROM = {
   raise: ['Ready to invoice'],
-  record: ['Invoiced', 'Overdue', 'Part paid'],
+  record: ['Invoiced', 'Overdue'],
   request: ['Ready to request'],
   pay: ['Approved', 'Overdue to pay'],
 } as const satisfies Record<string, readonly TxStatus[]>;
-/** University lines to chase (17 Nov: Finance's IP queue): past due, or paid short. */
-export const CHASE: readonly UniStatus[] = ['Overdue', 'Part paid'];
+/** University lines to chase (17 Nov: Finance's IP queue): past due. */
+export const CHASE: readonly UniStatus[] = ['Overdue'];
 /** The RP's lines it can invoice (Earnings' Invoices to send: those GSP has asked for). */
 export const TO_INVOICE: readonly RpStatus[] = ['Invoice requested', 'Sent back'];
 /** GSP's line is due but the university hasn't paid it: the RP waits (Q50). */
@@ -590,12 +591,9 @@ export const IN_REVIEW: RpStatus = 'Invoice in review';
 /** A university's clawback, the RP's share waiting to be set against its next payment, then set against it (R106). */
 export const TO_RECOVER: RpStatus = 'To recover';
 export const RECOVERED: RpStatus = 'Recovered';
-/** A university line paid short (Q44): Write off the rest acts on it. */
-export const PART_PAID: UniStatus = 'Part paid';
-/** Suman, 18 Nov: lines kept only as a record: Not payable (struck through in red) and Credited (muted). */
+/** Suman, 18 Nov: lines kept only as a record: Not payable (struck through in red). */
 export const NOT_PAYABLE: TxStatus = 'Not payable';
-export const CREDITED: UniStatus = 'Credited';
-export const recordClass = (s: TxStatus) => (s === NOT_PAYABLE ? 'is-void' : s === CREDITED ? 'is-credited' : '');
+export const recordClass = (s: TxStatus) => (s === NOT_PAYABLE ? 'is-void' : '');
 /** University → GSP lines Finance can invoice, and those past due. */
 export const READY_UNI: UniStatus = 'Ready to invoice';
 export const OVERDUE_UNI: UniStatus = 'Overdue';
@@ -623,13 +621,11 @@ export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
 /** Each status's colour (as Pill tones). */
 export const STATUS_TONE: Record<TxStatus, 'ok' | 'gsp' | 'you' | 'bad' | 'uni' | 'grey'> = {
   Expected: 'grey',
-  Credited: 'grey',
   'Ready to invoice': 'you',
   'Ready to request': 'you',
   'Invoice requested': 'uni',
   Invoiced: 'gsp',
   Overdue: 'bad',
-  'Part paid': 'bad',
   Held: 'bad',
   'On hold': 'bad',
   'Sent back': 'bad',
@@ -705,7 +701,7 @@ export type Withdrawal = { id: string; app: string; date: string; reason: string
 export type ManualLine = { id: string; app: string; side: Side; type: TxType; amount: number; period?: number; date: string; reason: string; by: string; at: number };
 /** Commissions asked an RP for its invoice. */
 export type InvoiceRequest = { id: string; rp: string; txs: string[]; date: string; by: string; at: number };
-export const RP_INVOICE_STATES = ['To check', 'Accepted', 'Sent back'] as const;
+export const RP_INVOICE_STATES = ['To check', 'Approved', 'Sent back'] as const;
 export type RpInvoiceState = (typeof RP_INVOICE_STATES)[number];
 /** The RP's invoice: one file, covering the requested lines it ticked. */
 export type RpInvoice = { id: string; rp: string; file: FileRef; txs: string[]; by: string; at: number; state: RpInvoiceState; reason?: string; decided?: Stamp };
@@ -874,6 +870,19 @@ export const ratesText = (t: Pick<TermsBody, 'rates' | 'fixed'>, cur: string) =>
   COMM_LEVELS.filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined)
     .map((l) => `${l} ${t.fixed[l] !== undefined ? money(t.fixed[l]!, cur) : pct(t.rates[l]!)}`)
     .join(', ') || 'No rates';
+/** UI review, 8 Dec (C19): the rates in a few words: "15% all levels" when every level is the same, else the range,
+ *  "12–15% by level" (ratesText gives the full list, for a tip). */
+export const ratesShort = (t: Pick<TermsBody, 'rates' | 'fixed'>, cur: string) => {
+  const ls = COMM_LEVELS.filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined);
+  if (!ls.length) return 'No rates';
+  const pcts = ls.filter((l) => t.fixed[l] === undefined).map((l) => t.rates[l]!);
+  const fixed = ls.filter((l) => t.fixed[l] !== undefined).map((l) => t.fixed[l]!);
+  const span = (xs: number[], f: (n: number) => string) => (Math.min(...xs) === Math.max(...xs) ? f(xs[0]) : `${f(Math.min(...xs))}–${f(Math.max(...xs))}`);
+  const all = ls.length === COMM_LEVELS.length;
+  const parts = [...(pcts.length ? [span(pcts, pct)] : []), ...(fixed.length ? [span(fixed, (n) => money(n, cur))] : [])];
+  const same = pcts.length + fixed.length === ls.length && parts.length === 1 && !parts[0].includes('–');
+  return `${parts.join(' or ')} ${same ? (all ? 'all levels' : `${ls.length} ${ls.length === 1 ? 'level' : 'levels'}`) : 'by level'}`;
+};
 /** "Per student, AUD 500", "On the 20th student, AUD 3,000", "By count: 10–14: AUD 800, 15+: AUD 1,200". */
 export const bonusText = (b: BonusScheme, cur: string) => {
   const v = (kind: AddlKind, value: number) => (kind === '%' ? `${pct(value)} of the first-year fee` : money(value, cur));

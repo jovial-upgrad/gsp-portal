@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/DateInput';
 /**
  * Setup › Master partner terms (Jovial, 2 Dec): how GSP pays each master partner (MP) for its RPs' students. Model A,
  * "All through the MP": GSP pays only the MP, at its %; its RPs get no lines from GSP. Model B, "MP on top": the RP is paid
@@ -173,7 +174,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
         <div className="iform__wide">
           <VersionLead n={n} replaces={nv.replaces(v.from)} since={sinceText(vs.length, was.from, nv.replaces(v.from), 'Intakes')} onVersions={was.earlier.length && onVersions ? onVersions : undefined}>
             <Field id="cmp-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(v.from)}>
-              <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
+              <DateInput id="cmp-from" value={v.from} invalid={!!show('from')} onChange={(v) => set({ from: v })} />
             </Field>
           </VersionLead>
         </div>
@@ -236,7 +237,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
       </div>
       {!was && (
         <Field id="cmp-from" label="Applies to intakes from" required error={show('from')} hint="Students whose intake starts from this day.">
-          <TextInput id="cmp-from" type="date" value={v.from} invalid={!!show('from')} onChange={(e) => set({ from: e.target.value })} />
+          <DateInput id="cmp-from" value={v.from} invalid={!!show('from')} onChange={(v) => set({ from: v })} />
         </Field>
       )}
     </FormSheet>

@@ -5,7 +5,9 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { todayIso } from '../../institution/data/records';
 import { downloadCsv, useAsk } from '../../institution/records/parts';
 import { Icon } from '../../components/Icon';
-import { numOf, numText } from './parts';
+import '../../components/filepick.css';
+import { FilePick, numOf, numText } from './parts';
+import { DateInput } from '../../components/DateInput';
 import { FeeRows } from './AppFees';
 import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
@@ -16,7 +18,7 @@ import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, SIDES, SIDE_KEYS, TX_TYPES, da
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
 /** The lines a credit note can reverse (17 Nov): invoiced and not paid yet. Paid lines take a clawback instead. */
-export const CREDITABLE: readonly string[] = ACTION_FROM.record.filter((s) => s !== 'Part paid');
+export const CREDITABLE: readonly string[] = ACTION_FROM.record;
 /** Ticked lines a credit note can take: University → GSP, invoiced, one institution partner and currency, the line itself (not an Adjustment). */
 export const canCredit = (sel: Tx[], payerOf: (uni: string) => string = (u) => u) => sel.length > 0 && sel.every((t) => t.side === 'uni' && !!t.invoice && CREDITABLE.includes(t.status) && !t.adjusts && t.amount > 0) && new Set(sel.map((t) => `${payerOf(t.uni)}|${t.currency}`)).size === 1;
 /** A line's kept Adjustments on invoices: the credit note reverses them with it. */
@@ -70,9 +72,11 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
   // R491 (Suman, 7 Dec): a credit note's own number, with Settings' CN prefix
   const [cnNo, setCnNo] = useState('');
   const [note, setNote] = useState('');
+  const [statement, setStatement] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
     setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, initial?.[t.id] ?? nowOf(t)])));
+    setStatement('');
     setFee({});
     setReason(why ?? '');
     setXero('');
@@ -175,7 +179,13 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
     >
       <div className="iform__grid">
         <Field id="ccn-file" label="University’s statement (optional)" className="iform__wide" hint="A CSV with the GSP application ID, the study period, the fee and the commission. Matching rows fill in the amounts below.">
-          <input id="ccn-file" type="file" accept=".csv,text/csv" onChange={(e) => void read(e.target.files?.[0])} />
+          <>
+            <button type="button" className="fpick" onClick={() => document.getElementById('ccn-file')?.click()}>
+              <Icon name={statement ? 'file' : 'upload'} size={18} />
+              <span className="fpick__t">{statement || 'Choose the statement CSV'}</span>
+            </button>
+            <input id="ccn-file" type="file" accept=".csv,text/csv" className="vh" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setStatement(f.name); void read(f); }} />
+          </>
         </Field>
         {note && (
           <p className="iform__wide cmuted" role="status">
@@ -371,16 +381,13 @@ export function WithdrawSheet({ app, res, by, onClose, onDone, ask }: { app: str
     >
       <div className="iform__grid">
         <Field id="cwd-date" label="Withdrew on" required error={tried ? err.date : null} hint="Lines with a later trigger date aren’t payable.">
-          <TextInput id="cwd-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput id="cwd-date" value={date} max={todayIso()} invalid={tried && !!err.date} onChange={setDate} />
         </Field>
         <Field id="cwd-why" label="What the university said" required className="iform__wide" error={tried ? err.reason : null}>
           <TextInput id="cwd-why" value={reason} invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         <Field id="cwd-file" label="Proof from the university" optional className="iform__wide" hint="Its email or statement. It goes in the application’s Documents (Suman, 18 Nov).">
-          <input id="cwd-file" type="file" onChange={(e) => {
-            const f = e.target.files?.[0];
-            setProof(f ? { name: f.name, size: f.size } : null);
-          }} />
+          <FilePick id="cwd-file" value={proof} accept=".pdf,.png,.jpg,.jpeg,.eml,.msg,.csv" maxMb={20} onChange={setProof} onTooBig={() => undefined} />
         </Field>
       </div>
     </Sheet>
@@ -424,11 +431,13 @@ const withdrawEffect = (res: Result, app: string, date: string) => {
 export const WITHDRAW_TEMPLATE = ['GSP application ID', 'Withdrew on (YYYY-MM-DD)', 'Reason (what the university said)'];
 export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { open: boolean; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn }) {
   const [rows, setRows] = useState<WithdrawRow[]>([]);
+  const [fileName, setFileName] = useState('');
   const [why, setWhy] = useState('');
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
     setRows([]);
+    setFileName('');
     setWhy('');
     setNote('');
     setTried(false);
@@ -475,8 +484,8 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
       onClose={onClose}
       center
       className="iform"
-      title="Students withdrew"
-      sub="Upload the university’s list"
+      title="Upload withdrawals"
+      sub="The university’s list of students who withdrew"
       footer={
         <div className="asf">
           <div className="asf__acts">
@@ -492,7 +501,14 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
     >
       <div className="iform__grid">
         <Field id="cbw-file" label="Withdrawals file" required className="iform__wide" hint="A CSV with the GSP application ID, the date the student withdrew and what the university said." error={tried && !rows.length ? 'Choose a file.' : null}>
-          <input id="cbw-file" type="file" accept=".csv,text/csv" onChange={(e) => void read(e.target.files?.[0])} />
+          {/* UI review, 8 Dec (C16, X3): the portal's upload box, never the browser's "Choose File" */}
+          <>
+            <button type="button" className={`fpick ${tried && !rows.length ? 'is-invalid' : ''}`} onClick={() => document.getElementById('cbw-file')?.click()} aria-describedby="cbw-file-hint">
+              <Icon name={fileName ? 'file' : 'upload'} size={18} />
+              <span className="fpick__t">{fileName || 'Choose the university’s CSV'}</span>
+            </button>
+            <input id="cbw-file" type="file" accept=".csv,text/csv" className="vh" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setFileName(f.name); void read(f); }} />
+          </>
         </Field>
         <div className="iform__wide">
           <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={() => downloadCsv('students-withdrew-template.csv', [WITHDRAW_TEMPLATE])}>
@@ -504,7 +520,7 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
             {note}
           </p>
         )}
-        <Field id="cbw-why" label="Reason for rows without one" className="iform__wide">
+        <Field id="cbw-why" label="Default reason (used when a row has none)" className="iform__wide">
           <TextInput id="cbw-why" value={why} onChange={(e) => setWhy(e.target.value)} />
         </Field>
         {rows.length > 0 && (
@@ -665,7 +681,7 @@ export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side, curren
               <TextInput id={`cadd-per-${i}`} inputMode="numeric" value={numText(r.period)} onChange={(e) => set(i, { period: numOf(e.target.value) })} />
             </Field>
             <Field id={`cadd-date-${i}`} label="Due from" required>
-              <TextInput id={`cadd-date-${i}`} type="date" value={r.date} onChange={(e) => set(i, { date: e.target.value })} />
+              <DateInput id={`cadd-date-${i}`} value={r.date} onChange={(v) => set(i, { date: v })} />
             </Field>
             {rows.length > 1 && (
               <button type="button" className="btn btn--link" onClick={() => setRows((x) => x.filter((_, k) => k !== i))}>

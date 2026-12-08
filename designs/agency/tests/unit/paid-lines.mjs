@@ -30,7 +30,7 @@ try {
   const pay = (s, t, day = '2026-11-01') =>
     t.side === 'uni'
       ? { ...s, invoices: [...s.invoices, { number: `T-${t.id}`, uni: t.uni, date: day, txs: [t.id], by: 'Test', at: 1 }], receipts: [...s.receipts, { id: `rc-${t.id}`, uni: t.uni, txs: [t.id], amount: null, date: day, by: 'Test', at: 2 }] }
-      : { ...s, requests: [...s.requests, { id: `rq-${t.id}`, rp: t.rp, txs: [t.id], date: day, by: 'Test', at: 1 }], rpInvoices: [...s.rpInvoices, { id: `ri-${t.id}`, rp: t.rp, file: { name: 'x.pdf', size: 1 }, txs: [t.id], by: 'Test', at: 2, state: 'Accepted', decided: { by: 'Test', at: 3 } }], rpPayments: [...s.rpPayments, { id: `rpp-${t.id}`, rp: t.rp, txs: [t.id], date: day, by: 'Test', at: 4 }] };
+      : { ...s, requests: [...s.requests, { id: `rq-${t.id}`, rp: t.rp, txs: [t.id], date: day, by: 'Test', at: 1 }], rpInvoices: [...s.rpInvoices, { id: `ri-${t.id}`, rp: t.rp, file: { name: 'x.pdf', size: 1 }, txs: [t.id], by: 'Test', at: 2, state: 'Approved', decided: { by: 'Test', at: 3 } }], rpPayments: [...s.rpPayments, { id: `rpp-${t.id}`, rp: t.rp, txs: [t.id], date: day, by: 'Test', at: 4 }] };
   /** After a change: every line Paid before is still there, Paid, with the same ID, amount and what it's for. */
   const unchanged = (before, after) => {
     const bad = paidNow(before).filter((t) => {

@@ -223,7 +223,7 @@ export const sampleRules = (): TaskRule[] => [
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, Fewest open, and the same person keeps an
   // IP or an RP. Replaces 11 Nov's "no commission tasks but T80 and T81" (R134)
   r('T86', 'Commission', 'Institution partner', 'Ready to invoice', 'Lines for the IP’s universities are Ready to invoice', 'Raise invoices for {IP} ({lines})', 'q-comm-ip', d(2), 'pool', 'No line for the IP is Ready to invoice'),
-  r('T87', 'Commission', 'Institution partner', 'Overdue or part paid', 'Lines for the IP’s universities are Overdue or Part paid', 'Chase {IP}: {lines} unpaid', 'q-comm-ip', d(3), 'pool', 'No line for the IP is Overdue or Part paid'),
+  r('T87', 'Commission', 'Institution partner', 'Overdue', 'Lines for the IP’s universities are Overdue', 'Chase {IP}: {lines} unpaid', 'q-comm-ip', d(3), 'pool', 'No line for the IP is Overdue'),
   // Jovial, 2 Dec: a setup problem is one task per university and problem, saying what to fix ('No terms' is T81)
   r('T88', 'Commission', 'University', 'Setup to fix', 'A university’s lines are held by a setup problem in its terms or agreement (a rate missing, the contract ended, the agreement not yet in force)', 'Fix {university}’s commission setup: {problem} ({lines})', 'q-comm-ip', d(2), 'pool', 'The problem is fixed'),
   r('T89', 'Commission', 'RP', 'Ready to request', 'GSP is paid for lines of the RP’s, and its invoice isn’t asked for yet', 'Request {RP}’s invoice ({lines})', 'q-comm-rp', d(2), 'pool', 'No line for the RP is Ready to request'),
