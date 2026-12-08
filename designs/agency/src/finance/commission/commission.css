@@ -873,3 +873,18 @@
   background: var(--surface-2, #f4f6fa);
   font-size: 14px;
 }
+/* Jovial, 8 Dec: Choose notices' list sits on the left, one under the other */
+.cpick {
+  align-items: stretch;
+  gap: 10px;
+}
+.cpick > .check {
+  justify-content: flex-start;
+  margin: 0;
+  width: 100%;
+  text-align: left;
+}
+.cpick > .check .check__label {
+  justify-content: flex-start;
+  text-align: left;
+}
