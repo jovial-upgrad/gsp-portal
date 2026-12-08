@@ -1888,28 +1888,34 @@ export const rpsWithoutRecord = <R extends { id: string }>(state: CommState, acc
 export const unisWithoutTerms = <U extends { id: string }>(state: CommState, unis: U[]) => unis.filter((u) => !state.terms.some((t) => t.uni === u.id));
 
 export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N16' | 'N17' | 'N18' | 'N19' | 'N20' | 'N22' | 'N23' | 'N24' | 'N25' | 'N26' | 'N27' | 'N29'; title: string; text: string; at: number };
-/** Whether an RP is shown a line, by its view (Jovial, 11 Nov): its kind (a promotion is course commission; an adjustment
- * is what it adjusts) and its study period. */
-export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
+/**
+ * Whether an RP is shown a line (R514, Jovial, 8 Dec; replaces R112's estimates). Once Finance has asked for the RP's
+ * invoice for a line (and from then on: in review, approved, paid), the RP sees it, of a kind its view shows. Before
+ * that, only GSP → RP **Course commission** for the student's **first year**: a yearly payment, its one line; per
+ * semester, trimester or term, year 1's lines; per unit (credits) or per fee payment, the first line only. No additional
+ * commission, bonus, promotion, tier top-up, notice or adjustment line until it's asked for. The view's kinds (What the
+ * RP sees) still hide lines; its periods setting ('First study period only', 'Nothing') can narrow it further.
+ */
+export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { key?: string; requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
   let base: TxType = t.type;
   let at: Pick<Tx, 'type' | 'adjusts'> | undefined = t;
   for (let i = 0; at && at.type === 'Adjustment' && i < 5; i++) {
     at = all.find((x) => x.id === at!.adjusts);
     if (at) base = at.type;
   }
-  // R112 (Jovial, 13 Nov): the RP sees a line once Finance has asked for its invoice (and from then on, through review,
-  // approval and payment); a recovery too, which goes with the request (R106 as changed)
   const asked = !!t.requested || (!!t.status && (AFTER_ASK as readonly string[]).includes(t.status));
   if (t.type === 'Recovery') return asked;
   const kind = base === 'Promotion' ? 'Course commission' : base;
   if (!(v.kinds as readonly string[]).includes(kind)) return false;
   if (asked) return true;
-  // before that, as an estimate while it's still coming: the first year's course commission (Jovial, 2 Dec: e.g. both
-  // semesters of year 1), or only study period 1's, as the view says
-  const early = !t.status || (RP_ESTIMATE as readonly string[]).includes(t.status);
-  if (kind !== 'Course commission' || !early) return false;
-  if (v.periods === 'First year') return (t.year ?? 1) <= 1;
-  return v.periods === 'First study period only' && (t.period ?? 1) <= 1;
+  // before it's asked for: the first year's course commission only, and only the line itself (not a promotion or an adjustment)
+  if (t.type !== 'Course commission' || v.periods === 'Nothing') return false;
+  // as an estimate while it's still coming (a line not payable, or held, isn't shown until it's asked for)
+  if (t.status && !(RP_ESTIMATE as readonly string[]).includes(t.status)) return false;
+  const slot = (t.key ?? '').split('|')[2] ?? '';
+  // per unit (credits) or per fee payment: only the first line
+  if (/^(m|mp):[uf]\d/.test(slot) || v.periods === 'First study period only') return (t.period ?? 1) <= 1;
+  return (t.year ?? 1) <= 1;
 }
 /** The RP's statuses that mean its invoice was asked for (a line can't reach them otherwise). */
 const AFTER_ASK = ['Invoice requested', 'Sent back', 'Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered'] as const;

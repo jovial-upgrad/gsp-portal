@@ -69,11 +69,12 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   // its terms: the agreement now and before (moves), and the issued notices it's on that haven't ended
   const rec = s.records.find((x) => x.rp === rp.id);
   const view = rec?.view ?? s.settings.rpView;
+  // R514 (Jovial, 8 Dec): before GSP asks for an invoice, the first year's course commission only
   const earlyText =
     view.periods === 'First year'
-      ? 'Until GSP asks you to invoice a line, you see your first year’s course commission as estimates: every study period in year 1. Later years’ lines show when GSP asks for them.'
+      ? 'Until GSP asks you to invoice a line, you see only your first year’s course commission, as estimates: one line for a yearly payment, each of year 1’s semesters or terms, or the first line when it’s paid per unit or per fee payment. Later years, bonuses and other lines show when GSP asks you to invoice them.'
       : view.periods === 'First study period only'
-        ? 'Until GSP asks you to invoice a line, you see your first study period’s course commission as an estimate. Later lines show when GSP asks for them.'
+        ? 'Until GSP asks you to invoice a line, you see your first study period’s course commission as an estimate. Later lines, bonuses and other lines show when GSP asks you to invoice them.'
         : 'You see a line once GSP asks you to invoice it.';
   const agName = (id: string) => s.agreements.find((a) => a.id === id)?.name ?? id;
   const myNotices = s.notices.filter((n) => n.issued && n.ends >= today && (n.rps.includes(rp.id) || ((n.regions ?? []).some((g) => g === rp.region || (s.settings.regionGroups[g] ?? []).includes(rp.country)))));
