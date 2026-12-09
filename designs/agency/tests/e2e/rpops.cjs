@@ -121,11 +121,13 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     // no subtext or hints (4 Nov)
     ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && st.includes('PDF, up to 20 MB') && ['Agreement', 'Effective from (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && !st.includes('Version') && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 300);
-    ok('…empty: the file is required; no version field (8 Dec)', (await sheet().locator('.field__msg--error').count()) === 1 && (await p.locator('#ops-agr-version').count()) === 0);
+    ok('…empty: the file and the commission agreement are required (9 Dec); no version field (8 Dec)', (await sheet().locator('.field__msg--error').count()) === 2 && (await p.locator('#ops-agr-version').count()) === 0);
     await p.setInputFiles('#ops-agr-file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); await wait(p, 200);
     ok('…a file that isn’t a PDF is refused', (await sheet().innerText()).includes('can’t be used here'));
     await p.setInputFiles('#ops-agr-file', { name: 'GSP-Partner-Agreement.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2048) }); await wait(p, 200);
     await p.fill('#ops-agr-notes', 'First agreement.');
+    // Jovial, 9 Dec: one of Finance's Active agreements
+    await p.selectOption('#ops-agr-comm', { index: 1 });
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 600);
     ok('…sent: “With the RP”; the button is off while it’s open', (await main()).includes('With the RP') && /Agreement sent \d{1,2} \w{3} \d{4}: with the RP to sign/.test(await main()) && await p.getByRole('button', { name: /Send new agreement/ }).isDisabled());
     await p.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
