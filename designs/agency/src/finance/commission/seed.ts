@@ -7,6 +7,7 @@
  */
 import { idText, lineKey } from './engine';
 import { SEEDED_IDS } from './seedIds';
+import { agreementsOf, sampleOps } from '../../rpops/records/data';
 import { ADDS, HIGHER, SEPARATE } from './model';
 import type { Addl, Agreement, MpTerms, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms, XeroExport } from './model';
 
@@ -142,6 +143,22 @@ export const sampleRecords = (): RpRecord[] => [
   // walkthrough: Himalayan Study Centre's terms changed partway: the Pilot 2023 agreement until 30 Jun 2026, Standard 2026 from 1 Jul
   { rp: 'rp-pokhara', agreement: 'ag-std-2026', from: '2026-07-01', moves: [{ agreement: 'ag-pilot-2023', from: '2025-03-12' }], created: by(LAV, '2025-03-29'), updated: by(LAV, '2026-06-26') },
 ];
+
+/**
+ * Jovial, 9 Dec (audit answers): every RP RP Ops approved is sent on one of Finance's agreements, and its record is made
+ * when the signed copy is accepted. The seeded partners accepted before this rule get the same: a record on the agreement
+ * in force for new RPs (Standard 2026) from the day their agreement took effect.
+ */
+const onboardedRecords = (kept: RpRecord[]): RpRecord[] =>
+  sampleOps()
+    .filter((r) => !kept.some((x) => x.rp === r.id))
+    .flatMap((r): RpRecord[] => {
+      const a = agreementsOf(r).active ?? agreementsOf(r).next;
+      if (!a) return [];
+      const from = a.effective ?? new Date(a.decision?.at ?? Date.now()).toISOString().slice(0, 10);
+      return [{ rp: r.id, agreement: a.commAgreement ?? 'ag-std-2026', from, moves: [], created: by(RP_OPS_ACCEPT, from), updated: by(RP_OPS_ACCEPT, from) }];
+    });
+const RP_OPS_ACCEPT = 'Garima Bhardwaj';
 
 /* ---------- notices ---------- */
 
@@ -652,7 +669,7 @@ export const sampleComm = (): CommState => {
   return {
   settings: sampleSettings(),
   agreements: sampleAgreements(),
-  records: sampleRecords(),
+  records: ((k) => [...k, ...onboardedRecords(k)])(sampleRecords()),
   notices: sampleNotices(),
   terms: sampleTerms(),
   mpTerms: sampleMpTerms(),

@@ -8,11 +8,11 @@ import { dormantSince } from '../../data/rpStanding';
  */
 import { peopleOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from './config';
 import { DAY_HOURS, REGIONAL, REGION_ADMISSIONS, sampleCalendars, sampleRules, spanHours, type Calendar, type RecordType, type TaskRule } from './work';
-import { STATUS, courseOf, intakeStart, sampleApplications, statusText, type Application } from '../../data/applications';
+import { STATUS, courseOf, deferBlock, intakeStart, isOpen, sampleApplications, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
 import { gspStudents } from '../../data/partnerApps';
 import { intakeState } from '../../data/courses';
-import { mailsFor, type BoxMail } from '../../data/mailbox';
+import { categoryOf, mailsFor, type BoxMail } from '../../data/mailbox';
 import { sampleDb } from '../../institution/data/store';
 import { agreementOf, checkedAt, isClosed, type InstitutionPartner, type RecruitmentPartner } from '../../institution/data/records';
 import type { CourseRec, UniRec } from '../../institution/data/catalogue';
@@ -261,6 +261,13 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
       return app('enrolconf');
     case 'T32':
       return rec.rps.filter((r) => r.docs.every((d) => d.state === 'With BAP')).map((r) => rp(r, activityAt(r, /documents uploaded/i)));
+    case 'T110':
+      // an agreement whose signed copy is in and not yet decided (status Signed copy in)
+      return rec.ops.flatMap((r) =>
+        r.agreements
+          .filter((g) => g.status === 'signed' && g.signed)
+          .map((g) => ({ key: `${r.id}:${g.id}`, since: g.signed!.at, region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name } })),
+      );
     case 'T69':
       return rec.rps.filter((r) => r.status === 'Activated').map((r) => rp(r, activityAt(r, /agreement sent/i)));
     case 'T37':
@@ -290,6 +297,17 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
       return rec.unis.filter((u) => u.status === 'Setting up').map((u) => ({ key: u.id, since: at(u.added) + 14 * 24 * HOUR, region: 'Global', ref: u.name, about: ipOf(u)?.name ?? u.name, owner: ipOf(u)?.rm, vars: { university: u.name } }));
     case 'T41':
       return rec.courses.filter((c) => c.status === 'Draft').map((c) => ({ key: c.id, since: checkedAt(c.checked) + 7 * 24 * HOUR, region: 'Global', ref: c.code || c.name, about: c.uni.name, vars: { course: c.name, university: c.uni.name } }));
+    case 'T109': {
+      // an open application that asked to defer while its course had no later intake, one task a course
+      const byCourse = new Map<string, Hit>();
+      for (const a of rec.apps) {
+        if (!a.deferAsked || !isOpen(a) || !deferBlock(a)) continue;
+        const c = courseOf(a);
+        const h = byCourse.get(c.id);
+        if (!h || a.deferAsked.at < h.since) byCourse.set(c.id, { key: c.id, since: a.deferAsked.at, region: 'Global', ref: c.name, about: c.uni.name, vars: { course: c.name, university: c.uni.name } });
+      }
+      return [...byCourse.values()];
+    }
     case 'T42':
       return rec.courses
         .filter((c) => c.status === 'Live' && c.intakes.length && c.intakes.every((i) => intakeState(i) === 'closed'))
@@ -412,7 +430,12 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           const ip = u ? ipOf(u) : undefined;
           return { key: f.invoice, since: f.at, region: 'Global', ref: f.invoice, about: ip?.name ?? u?.name ?? '', vars: { IP: ip?.name ?? u?.name ?? '', invoice: f.invoice } };
         });
-    // 2 Dec (Jovial, Q14): emails never make tasks, so an unlinked mail (T27) stays in the Inbox, with no task
+    case 'T27':
+      // Jovial, 9 Dec (audit answers): turned on. An inbox mail GSP couldn't link, forward or set aside (categoryOf
+      // 'unlinked') makes a task for Global Admissions, so a university decision never sits ownerless in the Inbox
+      return rec.mails
+        .filter((m) => m.folder === 'inbox' && categoryOf(m) === 'unlinked')
+        .map((m) => ({ key: m.id, since: m.at, region: 'Global', ref: m.subject, about: m.from.name, vars: { subject: m.subject, sender: m.from.name } }));
     default:
       return [];
   }
@@ -590,6 +613,18 @@ export function allocationOf(a: Application, apps: Application[], tasks: WorkTas
   const team = [...new Set([leader, ...live(q).map((id) => userOf(id)!.name)])].filter(Boolean);
   const to = mine[0]?.assignee || (a.officer && team.includes(a.officer) ? a.officer : q.sharing === 'leader' || q.sharing === 'pool' ? leader : '');
   return { queue: q.name, leader, team, to, open: mine.length };
+}
+
+/** An application's sales region (Jovial, 9 Dec, audit answers: the GSP list's Sales region filter): its RP's country, by Admin's regions. */
+export function salesRegionOf(a: Application): string {
+  const b = base();
+  const rp = b.rec.rps.find((r) => r.name === (a.rp ?? HOME_RP));
+  return b.regions.find((r) => r.countries.includes(rp?.country ?? ''))?.name ?? (rp?.country ? 'Rest of world' : 'Global');
+}
+/** How an application's open tasks stand against their SLA: the worst of them (Breached, then Due soon), or none. */
+export function slaOfApp(a: Application, tasks: WorkTask[], now = Date.now()): Standing | null {
+  const st = tasks.filter((t) => t.ref === a.id && !t.done).map((t) => taskStanding(t, now));
+  return st.includes('late') ? 'late' : st.includes('soon') ? 'soon' : st.length ? 'track' : null;
 }
 
 /**

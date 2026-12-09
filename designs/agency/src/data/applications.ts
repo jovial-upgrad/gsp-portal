@@ -217,6 +217,30 @@ export function movesOf(a: { moves?: { s: StatusKey; at: number }[]; created: nu
 export const movedTo = (a: Parameters<typeof movesOf>[0], s: StatusKey, at: number) => [...movesOf(a), { s, at }];
 
 /**
+ * Reopen (Jovial, 9 Dec, audit answers): a closed application goes back to the status it closed from (the last move
+ * before the close, else the closing stage's first status), its close cleared; the reason is optional and logged.
+ * A deferral can't be reopened: its copy carries on in the new intake.
+ */
+export const canReopen = (a: Application) => a.status === 'closed' && !!a.end && !a.deferredTo;
+export function reopenedFrom(a: Application): StatusKey {
+  const ms = movesOf(a);
+  const before = [...ms].reverse().find((m) => m.s !== 'closed');
+  return a.end?.from ?? (before && before.s !== 'closed' ? before.s : stageEntry(a.end?.stage ?? 0));
+}
+export function reopenApplication(a: Application, p: { by: string; at: number; reason?: string }): Application {
+  const to = reopenedFrom(a);
+  const why = p.reason?.trim() ? `: ${p.reason.trim()}` : '';
+  return {
+    ...a,
+    status: to,
+    since: p.at,
+    moves: movedTo(a, to, p.at),
+    end: undefined,
+    history: [...a.history, { at: p.at, who: 'gsp', text: `Reopened at ${STATUS[to].text} (was ${a.end?.kind ?? 'Closed'})${why}`, by: p.by }],
+  };
+}
+
+/**
  * Statuses dropped from the journey (2 Dec) and the status each now reads as: an older record, a setting or a saved
  * filter naming one lands on the nearest status of the new list.
  * - University assessment or interview: the named post-deposit interview, before the unconditional offer (as it was).
@@ -490,6 +514,8 @@ export type Application = {
   chased?: number;
   /** Unread chat messages for the agency. */
   unread?: number;
+  /** Jovial, 9 Dec (audit answers): Defer was wanted but the course has no later intake; the Institution team is asked (T109). */
+  deferAsked?: { at: number; by: string };
   /** Who lodges the visa: the agency (the default) or GSP, when the agency asks. */
   visaBy?: 'you' | 'gsp';
   /** The application BDM (R152, Jovial 18 Nov): the BDM it counts for, kept when it's made; a backend field, not shown on the record. */

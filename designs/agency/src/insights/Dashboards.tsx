@@ -5,7 +5,7 @@ import type { CourseRec } from '../institution/data/catalogue';
 import type { InstitutionPartner } from '../institution/data/records';
 import { todayIso } from '../institution/data/records';
 import { useCfg } from '../admin/data/cfg';
-import { commState, useLines } from '../finance/commission/store';
+import { commState, useComm, useLines } from '../finance/commission/store';
 import type { Role } from '../proto/roles';
 import { ViewOnlyNote, ViewOnlyProvider } from '../proto/viewOnly';
 import { SelectInput } from '../components/forms';
@@ -89,7 +89,10 @@ export function Dashboards({
     if (!section && key !== own) setOwn(key);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [ins, setIns] = useDashSettings();
+  const [ins0, setIns] = useDashSettings();
+  // Jovial, 9 Dec: one financial year for the whole product, Finance's (Commission settings); the dashboards read it
+  const fyStart = useComm().settings.fyStart;
+  const ins = useMemo(() => ({ ...ins0, fyStartMonth: fyStart }), [ins0, fyStart]);
   const dlog = useDashLog();
   const [targets, tlog, setTargets] = useTargets();
   const [pick, setPick] = useTargetPick();

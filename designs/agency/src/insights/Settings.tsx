@@ -1,3 +1,4 @@
+import { commState } from '../finance/commission/store';
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Button } from '../components/Button';
@@ -121,14 +122,9 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
       <div id="ds-sec-periods" className="ds-sec">
       <Card title="Periods, targets and incentives">
         <div className="iform__grid">
-          <Field id="ds-fy" label={L.fyStartMonth}>
-            <SelectInput id="ds-fy" value={v.fyStartMonth} onChange={(e) => put('fyStartMonth')(e.target.value)}>
-              {months.map(([k, t]) => (
-                <option key={k} value={k}>
-                  {t}
-                </option>
-              ))}
-            </SelectInput>
+          {/* Jovial, 9 Dec: one financial year setting, Finance's, read by the dashboards too */}
+          <Field id="ds-fy" label={L.fyStartMonth} hint="Set once for the whole product, in Finance › Setup › Commission settings.">
+            <p className="ins-note" id="ds-fy" aria-describedby="ds-fy-hint">{months.find(([k]) => k === String(commState().settings.fyStart))?.[1] ?? ''}</p>
           </Field>
           <Field id="ds-nextfy" label={L.nextFyTemplateFrom} hint="Targets offers next financial year’s template from this month until the year starts.">
             <SelectInput id="ds-nextfy" value={v.nextFyTemplateFrom} aria-describedby="ds-nextfy-hint" onChange={(e) => put('nextFyTemplateFrom')(e.target.value)}>

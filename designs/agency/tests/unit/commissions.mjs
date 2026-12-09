@@ -118,7 +118,11 @@ try {
 
   // tasks T80 and T81 come from the records, and closing them is saving the record
   const without = engine.rpsWithoutRecord(state, store.acceptedRps());
-  ok('some accepted RPs have no record yet (T80)', without.length > 0, without.map((r) => r.name).join());
+  // Jovial, 9 Dec (audit answers): every accepted RP has its record from the agreement it was sent on, so T80 is empty in
+  // the seed; it still names an accepted RP whose record is taken away
+  ok('9 Dec: every accepted RP has a record (T80 empty)', without.length === 0, without.map((r) => r.name).join());
+  const acc = store.acceptedRps();
+  ok('9 Dec: T80 still names an accepted RP with no record', engine.rpsWithoutRecord({ ...state, records: state.records.filter((x) => x.rp !== acc[0].id) }, acc).some((r) => r.id === acc[0].id));
   const noTerms = engine.unisWithoutTerms(state, store.ctxUnis());
   ok('some universities have no terms yet (T81)', noTerms.length > 0, noTerms.map((u) => u.name).join());
   // hard-coded scan: the pages take statuses, types and options from the model, never their own lists
