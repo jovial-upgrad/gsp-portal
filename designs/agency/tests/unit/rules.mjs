@@ -18,7 +18,7 @@ try {
   const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T93', 'T94', 'T95', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T106', 'T98'];
   // 1 Dec (Finance): a new university also makes T99 (GST and invoicing) and T100 (the IP agreement)
   // 3 Dec (stages v2): T107, the post-deposit interview, beside T54's pre-deposit one
-  const KEPT = ['T5', 'T54', 'T107', 'T16', 'T57', 'T20', 'T32', 'T69', 'T37', 'T108', 'T38', 'T40', 'T41', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
+  const KEPT = ['T5', 'T54', 'T107', 'T16', 'T57', 'T20', 'T32', 'T110', 'T69', 'T37', 'T108', 'T38', 'T40', 'T41', 'T109', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
   const cfg = sampleCfg();
   ok('the task rules are exactly the kept ones', cfg.taskRules.map((r) => r.code).join() === KEPT.join(), cfg.taskRules.map((r) => r.code).join());
   ok('no kinds of work, reminders or requests in the settings', !('kinds' in cfg) && !('ladder' in cfg) && !('requests' in cfg));
@@ -94,8 +94,10 @@ try {
   const t102 = mw.runRules(cfg.taskRules, enrolled, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102');
   ok('2 Dec: Student enrolled makes one Check all lines task for the application (T102)', t102.length === before102 + 1 && t102.some((t) => t.link?.id === pick.id && t.title.startsWith('Check all lines created for') && t.queue === 'q-comm-ip' && !t.assignee), t102.map((t) => `${t.title} ${t.queue} ${t.assignee}`).join('; '));
   // 2 Dec (F49, Q14): emails make no tasks
-  ok('2 Dec: no task rule reads email (T27, T93, T94 off)', cfg.taskRules.filter((r) => ['T27', 'T93', 'T94'].includes(r.code)).every((r) => r.on === false));
-  ok('2 Dec (Q14): an unlinked mail makes no task', !again.some((t) => t.rule === 'T27'));
+  ok('2 Dec: T93 and T94 stay off', cfg.taskRules.filter((r) => ['T93', 'T94'].includes(r.code)).every((r) => r.on === false));
+  // 9 Dec (Jovial, audit answers): T27 is on, so an unlinked mail has an owner in Global Admissions
+  ok('9 Dec: T27 is on', cfg.taskRules.find((r) => r.code === 'T27').on !== false);
+  ok('9 Dec: an unlinked inbox mail makes a T27 task', again.filter((t) => t.rule === 'T27').every((t) => t.queue === 'q-global-admissions'), again.filter((t) => t.rule === 'T27').length);
   // 11 Nov (Jovial): no T82 to T85 (17 Nov: commission work is T86–T92 instead)
   ok('No task rule T82 to T85', !fts.some((t) => ['T82', 'T83', 'T84', 'T85'].includes(t.rule)));
   // 10 Nov (Q36): a task completed early doesn't come back for that record

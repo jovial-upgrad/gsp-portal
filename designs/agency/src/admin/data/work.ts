@@ -204,6 +204,8 @@ export const sampleRules = (): TaskRule[] => [
   r('T57', 'Applications', 'Application', 'Course started', said('startdate'), 'Confirm {student} has started', REGION_ADMISSIONS, h(18), 'officer', 'The status changes', { afterEvent: 'the course start date' }),
   r('T20', 'Applications', 'Application', 'Enrolment confirmation', said('enrolconf'), 'Confirm {student}’s enrolment with {university}', REGION_ADMISSIONS, d(3), 'officer', `The status moves to ${said('enrolled')}`),
   r('T32', 'RPs', 'RP', 'Onboarding documents', 'Every onboarding document uploaded', 'Verify {RP}', 'q-rp-ops', h(12), 'fewest', 'Verified or sent back'),
+  // Jovial, 9 Dec (audit answers): the RP uploaded its signed copy; RP Ops checks it within the SLA
+  r('T110', 'RPs', 'RP', 'Check the signed agreement', 'The RP uploaded its signed agreement and RP Ops hasn’t accepted or sent it back yet', 'Check {RP}’s signed agreement', 'q-rp-ops', h(9), 'fewest', 'Accepted or sent back'),
   r('T69', 'RPs', 'RP', 'Signed agreement', 'An agreement was sent to the RP and no signed copy is uploaded yet (Sent)', 'Chase {RP} for its signed agreement', 'q-rp-ops', h(18), 'fewest', 'A signed copy is uploaded, or the agreement is withdrawn', { after: d(10), remind: [d(3), d(7)] }),
   r('T37', 'RPs', 'RP', 'No new application', 'No new application', 'Check in with {RP}', REGION_RECRUITMENT, h(45), 'owner', 'An application is added, or the Recruitment contact notes why', { after: { n: 90, unit: 'calendar' } }),
   // Jovial, 8 Dec: the dormant rule (Recruitment's setting) made an RP Dormant: its BDM calls it
@@ -211,8 +213,10 @@ export const sampleRules = (): TaskRule[] => [
   r('T38', 'Institution partners, universities, courses', 'Institution partner', 'Agreement ends', '{days} days before the agreement ends', 'Renew the agreement with {partner}', 'q-institution', d(30), 'owner', 'A new agreement is uploaded', { param: { label: 'Days before the agreement ends', n: 60 } }),
   r('T40', 'Institution partners, universities, courses', 'University', 'University not live', 'Go-live checks incomplete 14 days after the university was created', 'Get {university} live', 'q-ip-ops', d(14), 'leader', 'The university is Live'),
   r('T41', 'Institution partners, universities, courses', 'Course', 'Course in draft', 'A course in draft for 7 days', 'Finish and publish {course}', 'q-ip-ops', d(5), 'leader', 'Published'),
+  // Jovial, 9 Dec (audit answers): a Defer blocked for want of a later intake asks the Institution team for one
+  r('T109', 'Institution partners, universities, courses', 'Course', 'Defer needs an intake', 'An application asked to defer and the course has no intake after the application’s own', 'Add the next intake for {course}', 'q-ip-ops', d(2), 'queue', 'An intake after the application’s own is added, or the application closes'),
   r('T42', 'Institution partners, universities, courses', 'Course', 'No next intake', 'The last intake’s deadline passed and there’s no next intake', 'Add the next intake for {course}', 'q-ip-ops', d(5), 'queue', 'An intake is added'),
-  r('T27', 'Email', 'Email', 'Mail not linked', 'A mail to gsp.admissions@ can’t be linked to an application and isn’t forwarded (a student with no application yet, say)', 'Link this mail to an application', 'q-global-admissions', h(1), 'fewest', 'Linked, forwarded or marked Not needed', { on: false }),
+  r('T27', 'Email', 'Email', 'Mail not linked', 'A mail to gsp.admissions@ can’t be linked to an application and isn’t forwarded (a student with no application yet, say)', 'Link this mail to an application', 'q-global-admissions', h(1), 'fewest', 'Linked, forwarded or marked Not needed'), // on since 9 Dec (Jovial, audit answers)
   // 9 Nov (Jovial, the PRD's Commissions tab): Commissions enters an RP's commission record and a university's terms
   r('T80', 'Commission', 'RP', 'Commission record', 'RP Ops accepts an RP’s first signed agreement', 'Enter commission details for {RP}', 'q-comm-rp', d(2), 'pool', 'The RP’s commission record is saved'),
   // 11 Nov (Jovial): T80 and T81 are the only commission task rules; exceptions, tier periods, continuing students and
@@ -243,7 +247,7 @@ export const sampleRules = (): TaskRule[] => [
   // Jovial with the commissions team, 2 Dec: My work holds all of Finance's commission work, in queues, unassigned
   r('T102', 'Commission', 'Application', 'Check lines', 'An application becomes Student enrolled', 'Check all lines created for {student} ({app})', 'q-comm-ip', d(2), 'pool', 'Done: the person marks all lines checked'),
   r('T103', 'Commission', 'RP', 'RP terms to fix', 'An RP’s lines are held because its commission terms aren’t in force for the intake', 'Fix {RP}’s commission record: {problem} ({lines})', 'q-comm-rp', d(2), 'pool', 'The RP’s terms cover the intake'),
-  // Jovial, 3 Dec ("mentions should just be a notification perhaps"): off, like T27, T93 and T94. A university's chat
+  // Jovial, 3 Dec ("mentions should just be a notification perhaps"): off, like T93 and T94 (T27 is on since 9 Dec). A university's chat
   // message about commission notifies Commissions: IP lines instead (Finance › Setup › Settings › chat words, N28)
   r('T104', 'Commission', 'Application', 'University message', 'A university writes in an application’s chat about {words}', 'Answer {university} about {student}’s commission', 'q-comm-ip', d(1), 'pool', 'Done: the person marks it answered', { words: ['commission', 'invoice', 'remittance'], on: false }),
   r('T105', 'Commission', 'Institution partner', 'Invoice window closing', '{days} days before the invoice window of a line not yet invoiced closes', 'Invoice {IP} before the window closes ({lines})', 'q-comm-ip', d(2), 'pool', 'The lines are invoiced, or the window closes', { param: { label: 'Days before', n: 30 } }),

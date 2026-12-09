@@ -236,3 +236,24 @@ export const agreementSigned = (r: Pick<OpsRp, 'agreements' | 'status'>) => r.st
 
 /** Every onboarding document the RP sent is verified. */
 export const allVerified = (r: OpsRp) => r.docs.length > 0 && r.docs.every((d) => d.state === 'Verified');
+
+/** Mail domains anyone can sign up with: a shared one says nothing about who the agency is. */
+export const PUBLIC_MAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'live.com', 'rediffmail.com', 'proton.me'];
+const bizKey = (n: string) => n.toLowerCase().replace(/\b(pvt|private|ltd|limited|llp|inc|co|company|consultants?|consultancy|services|the)\b/g, '').replace(/[^a-z0-9]/g, '');
+const domainOf = (e: string) => e.split('@')[1]?.toLowerCase() ?? '';
+/**
+ * Likely duplicates of a partner (Jovial, 9 Dec, audit answers): other partners with the same business name (once the
+ * usual words like Pvt Ltd are set aside) or the same email domain (not a public one). Flagged on the list and the
+ * record for RP Ops to check; nothing is blocked.
+ */
+export function likelyDuplicates(r: Pick<OpsRp, 'id' | 'name' | 'contact'>, all: Pick<OpsRp, 'id' | 'name' | 'contact'>[]): { name: string; why: string }[] {
+  const k = bizKey(r.name);
+  const d = domainOf(r.contact.email);
+  return all
+    .filter((x) => x.id !== r.id)
+    .flatMap((x) => {
+      if (k && bizKey(x.name) === k) return [{ name: x.name, why: 'same business name' }];
+      if (d && !PUBLIC_MAIL.includes(d) && domainOf(x.contact.email) === d) return [{ name: x.name, why: `same email domain (${d})` }];
+      return [];
+    });
+}

@@ -1170,3 +1170,9 @@ a.arow__open { text-decoration: none; }
   .shell--lined table.is-lined.atab--rp th:nth-child(5), .shell--lined table.is-lined.atab--rp td:nth-child(5) { display: none; }
   .atab--rp .arow__fold--dest { display: flex; gap: 6px; margin-top: var(--sp-4); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); white-space: nowrap; }
 }
+
+/* Reopen a closed application (Jovial, 9 Dec, audit answers) */
+.reopen { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 260px; }
+.reopen__lead { margin: 0; font-size: var(--fs-14, 14px); color: var(--ink-2, inherit); }
+.reopen__acts { display: flex; gap: var(--sp-8); justify-content: flex-end; }
+.aneed--calm { flex-wrap: wrap; }

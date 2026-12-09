@@ -21,7 +21,7 @@ import { useRecordThreads } from '../../components/Threads';
 import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
-import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
+import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, likelyDuplicates, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { canReject, canSuspend, reactivateRp, rejectRp, standingLog, suspendRp } from '../../data/rpStanding';
@@ -134,6 +134,7 @@ export function RecruitmentPartners({
         link={link}
         open={open}
         update={(fn) => setRps((l) => l.map((x) => (x.id === shown.id ? fn(x) : x)))}
+        dups={likelyDuplicates(shown, rps)}
       />
     );
 
@@ -203,6 +204,7 @@ export function RecruitmentPartners({
                       <span className="irow__sub">
                         {r.city}, {r.country} · {r.code}
                       </span>
+                      {likelyDuplicates(r, rps).length > 0 && <span className="orp-dup">Possible duplicate</span>}
                     </td>
                     <td>
                       {regionOf(r.country)}
@@ -254,7 +256,10 @@ function RpPage({
   open,
   update,
   onOpenApp,
+  dups = [],
 }: {
+  /** Jovial, 9 Dec (audit answers): likely duplicates of this partner, for RP Ops to check. */
+  dups?: { name: string; why: string }[];
   r: OpsRp;
   onOpenApp?: (id: string) => void;
   tab?: string;
@@ -401,6 +406,11 @@ function RpPage({
           </>
         }
       />
+      {dups.length > 0 && (
+        <p className="ops-standing__note" role="note">
+          Possible duplicate of {dups.map((d) => `${d.name} (${d.why})`).join(', ')}. Check before activating.
+        </p>
+      )}
       {r.status === 'Suspended' && r.held && (
         <p className="ops-standing__note" role="note">
           Suspended by {r.held.by} on {stampOf(r.held.at)}: {r.held.reason}. New applications are paused; live applications carry on; commission is held.

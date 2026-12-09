@@ -52,6 +52,7 @@ import { MailTab } from './Mail';
 import { LinkedMailCard } from '../../mailbox/LinkedMail';
 import { SubmissionTab, isSubmitted } from './Submission';
 import { StatusDialog, type StatusPick } from './StatusDialog';
+import { ReopenApp } from './Reopen';
 import { ReviewDialog, whereFrom } from './ReviewDialog';
 import { isSentBack, onProfile, reviewsOf, toReview, type Review } from './review';
 import { mailDocs, rpContact, statusMail, type Desk, type MailDoc } from './desk';
@@ -581,6 +582,7 @@ export function AppDetail({
                 {a.end.reason ? `${a.end.reason}. ` : ''}Closed at {STAGES[a.end.stage]} on {shortDate(new Date(a.end.at))}. The documents stay on {s.first}’s profile for other applications.
               </p>
             </div>
+            {!viewOnly && <ReopenApp a={a} by={gsp.name} update={update} say={say} />}
           </motion.section>
         )}
       </AnimatePresence>
@@ -745,6 +747,11 @@ export function AppDetail({
         onCancel={() => setChanging(false)}
         onConfirm={changeStatus}
         deferBlocked={deferNo}
+        onAskIntake={() => {
+          const now = Date.now();
+          update((x) => ({ ...x, deferAsked: { at: now, by: gsp.name }, history: [...x.history, { at: now, who: 'gsp', by: gsp.name, text: `Asked the Institution team for an intake after ${x.intake}, to defer` }] }));
+          say('The Institution team is asked to add the next intake.');
+        }}
         onDefer={
           deferOk
             ? () => {

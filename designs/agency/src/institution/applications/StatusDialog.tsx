@@ -1,3 +1,4 @@
+import { shortDate } from '../../data/dates';
 import { enrolBlock, leaveBlock } from '../../finance/commission/AppFees';
 import { useEffect, useState, type DragEvent } from 'react';
 import { Sheet } from '../../components/Sheet';
@@ -47,7 +48,7 @@ const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB`
  * letter and at Visa everywhere, and the confirmation letter is just "Confirmation letter": the destination's own
  * name for it (the CAS, the CoE…) is the hint under its upload. Withdrawn carries its line from END_HINT.
  */
-export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
+export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked, onAskIntake }: { /** Jovial, 9 Dec (audit answers): a blocked Defer asks the Institution team for the next intake (a task, T109). */ onAskIntake?: () => void; open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
   const c = courseOf(a);
   const [stage, setStage] = useState<number>(stageOf(a));
   const [k, setK] = useState<string>(a.status);
@@ -140,6 +141,18 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
         sub={`Now: ${statusText(a)}, at ${STAGES[stageOf(a)]}.`}
         footer={
           <div className="asf">
+            {deferBlocked && onDefer && onAskIntake && (
+              <p className="asf__note">
+                Deferred needs a later intake.{' '}
+                {a.deferAsked ? (
+                  `The Institution team was asked on ${shortDate(new Date(a.deferAsked.at))}.`
+                ) : (
+                  <button type="button" className="btn btn--link" onClick={onAskIntake}>
+                    Ask the Institution team to add one
+                  </button>
+                )}
+              </p>
+            )}
             <p className="asf__note">The change goes into Logs.</p>
             <div className="asf__acts">
               <Button variant="secondary" onClick={onCancel}>

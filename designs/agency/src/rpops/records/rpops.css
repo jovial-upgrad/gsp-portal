@@ -128,3 +128,6 @@
 .ops-standing { display: inline-flex; flex-wrap: wrap; gap: var(--sp-8); margin-left: var(--sp-8); }
 .ops-standing .btn { min-height: 36px; padding-top: 0; padding-bottom: 0; }
 .ops-standing__note { margin: 0 0 var(--sp-16); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-left: 4px solid var(--bad-dot, var(--line-strong)); border-radius: 12px; background: var(--surface); color: var(--text-2); font-size: var(--t-label); line-height: var(--lh-label); }
+
+/* A likely duplicate partner (Jovial, 9 Dec, audit answers) */
+.orp-dup { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--you-bg); color: var(--you); font-size: var(--t-caption, 12px); font-weight: 600; }
