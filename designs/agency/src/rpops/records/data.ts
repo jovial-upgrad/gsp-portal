@@ -46,6 +46,8 @@ export type OpsAgreement = {
   effective?: string;
   status: AgreementStatus;
   sent?: { at: number; by: string };
+  /** Jovial, 9 Dec (audit answers): Finance's agreement (Finance › Setup › Agreements) the RP is sent on; on acceptance its commission record is made with it, so it has a base rate from day one. */
+  commAgreement?: string;
   /** The signed copy the RP Admin uploaded. */
   signed?: { file: FileMeta; on: string; by: string; at: number };
   decision?: { by: string; at: number; reason?: string };
