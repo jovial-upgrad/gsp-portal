@@ -19,6 +19,7 @@ import {
   type AppOwner,
   type Application,
   rankOf,
+  requestsForYou,
   PROGRESS as STEPS, STATUS, progressOf
 } from '../../data/applications';
 import { RankTag } from '../../components/RankTag';
@@ -293,7 +294,7 @@ export function AppList({
           </div>
         ) : (
           <div className="stab-wrap">
-            <table className="atab atab--chat" role="table" aria-label="Applications">
+            <table className="atab atab--chat atab--rp" role="table" aria-label="Applications">
               <thead role="rowgroup">
                 <tr role="row">
                   {['Application', 'Student', 'Course', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Status'].map((h) => (
@@ -336,6 +337,8 @@ export function AppList({
                         <span className="arow__rank">
                           <RankTag rank={rankOf(apps, a, s?.primaryApp)} />
                         </span>
+                        {/* Jovial, 9 Dec: on narrower screens the counsellor folds under the student */}
+                        <span className="arow__fold arow__fold--who">{who ? (who.id === 'me' ? `${who.name.split(' ')[0]} (you)` : who.name) : '—'}</span>
                       </td>
                       <td role="cell" className="arow__course">
                         <span className="arow__cname" title={c.name}>
@@ -345,6 +348,10 @@ export function AppList({
                       </td>
                       <td role="cell" className="arow__intake">
                         {a.intake}
+                        {/* …and the destination under the intake */}
+                        <span className="arow__fold arow__fold--dest">
+                          <span aria-hidden="true">{FLAG[c.uni.country]}</span> {c.uni.country}
+                        </span>
                       </td>
                       <td role="cell" className="arow__dest">
                         <span className="arow__flag" aria-hidden="true">
@@ -366,6 +373,12 @@ export function AppList({
                           <span className="astat__own">{ownerWord(o)}</span>
                           <span className="astat__text">{statusText(a)}</span>
                         </span>
+                        {/* Jovial, 9 Dec (audit): a request to the agency on a status that isn't theirs is its own chip */}
+                        {requestsForYou(a) > 0 && (
+                          <span className="arow__req">
+                            {requestsForYou(a)} {requestsForYou(a) === 1 ? 'request' : 'requests'} for you
+                          </span>
+                        )}
                       </td>
                       <td role="cell" className="arow__chat">
                         <ChatDot n={a.unread ?? 0} />

@@ -31,14 +31,16 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('no GSP Assist brief on the list', !(await p.$('.abrief')) && !(await p.$('.abcard')));
   ok('8 columns in order', (await p.$$eval('.atab thead th', (e) => e.map((x) => x.textContent))).join('|') === 'Application|Student|Course|Intake|Destination|Counsellor|Stage|Status|New chat messages'); // 3 Dec: the chat-dot column
   // 12 Nov: ten enrolled sample applications joined (commissions), so 19
-  ok('19 applications, the 4 pending on you first', (await ids()).length === 19 && (await p.$$eval('.arow', (e) => e.slice(0, 4).every((r) => r.classList.contains('arow--you')))));
-  ok('tiles: 19 all, 4 pending on you, 3 with GSP, 2 with universities (28 Oct: awaiting the confirmation letter is GSP’s; an enrolled one awaiting enrolment proof too)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '19,4,3,2' && !(await p.$('.atile__sub')), (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join());
+  ok('19 applications, the 3 pending on you first (9 Dec: whose move follows the status owner)', (await ids()).length === 19 && (await p.$$eval('.arow', (e) => e.slice(0, 3).every((r) => r.classList.contains('arow--you')))));
+  ok('tiles: 19 all, 4 pending on you, 3 with GSP, 2 with universities (28 Oct: awaiting the confirmation letter is GSP’s; an enrolled one awaiting enrolment proof too)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '19,3,4,2' && !(await p.$('.atile__sub')), (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join());
+  // 9 Dec (audit): a request to the agency on a GSP-owned status is a chip, not whose move
+  ok('whose move follows the status owner; a request is its own chip', (await txt('.arow:has-text("GSP-24055") .astat__own')) === 'With GSP' && (await txt('.arow:has-text("GSP-24055") .arow__req')).endsWith('for you') && !(await p.$('.arow--you:has(.arow__req)')), await txt('.arow:has-text("GSP-24055") .arow__status'));
   ok('no “new” tags in the list', !(await p.$('.arow__new')) && !(await txt('.atab')).match(/\d new/));
   ok('course column: course, then university', (await txt('.arow:has-text("GSP-24097") .arow__cname')) === 'Master of Data Science' && (await txt('.arow:has-text("GSP-24097") .arow__uni')) === 'University of Wollongong');
   ok('status: owner and the PM wording, no line under it (review, 27 Oct)', (await txt('.arow:has-text("GSP-24097") .astat__own')) === 'With university' && (await txt('.arow:has-text("GSP-24097") .astat__text')) === 'With the university' && !(await p.$('.arow__clock')));
   ok('stage: 9 segments and the stage name (2 Dec)', (await p.$$('.arow:has-text("GSP-24102") .smeter span')).length === 9 && (await txt('.arow:has-text("GSP-24102") .arow__sname')) === 'Offer received 4/9', await txt('.arow:has-text("GSP-24102") .arow__sname'));
   await p.click('.atile--you'); await p.waitForTimeout(250);
-  ok('Pending on you tile: 4', (await ids()).length === 4 && (await txt('#atable-count')).startsWith('4 of 19'), await txt('#atable-count'));
+  ok('Pending on you tile: 3', (await ids()).length === 3 && (await txt('#atable-count')).startsWith('3 of 19'), await txt('#atable-count'));
   await p.click('.atile--all'); await p.click('.amile:has-text("Offer received")'); await p.waitForTimeout(250);
   ok('Offer received: Priya’s offer', (await ids()).sort().join() === 'GSP-24102');
   await p.click('.amile:has-text("Offer received")'); await p.fill('#ap-q', 'UOW-55'); await p.waitForTimeout(250);
@@ -140,7 +142,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // a document request from GSP: in the chat, in Documents, as Pending on you
   await go('application-request');
-  ok('request: Pending on you, though GSP is checking; one tag only; no “GSP asked” tag (28 Oct)', (await txt('.ahead__st')) === 'Pending verification' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'Pending on you' && (await txt('.aneed__text')).startsWith('Gap explanation document'));
+  ok('request on a GSP status: whose move stays With GSP (9 Dec, audit); one tag only; the request is listed', (await txt('.ahead__st')) === 'Pending verification' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'GSP' && (await txt('.aneed__text')).startsWith('Gap explanation document'));
   ok('…as a card in the chat, to upload there', (await txt('.areq .areq__title')) === 'Gap explanation document' && (await p.$('.areq label:has-text("Upload")')) !== null);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   ok('…and in Documents, pending on you first; what it was sent with, in review', (await txt('.adocs__todo .nrow__title')) === 'Gap explanation document' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|12th marksheet|UG marksheet' && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Sneha’s profile') && (await txt('#adtab-pending')) === 'Pending2', JSON.stringify([await txt('.adocs__todo .nrow__title'), await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent)), await txt('.adoc:has-text("Passport") .adoc__file'), await txt('#adtab-pending')]));
@@ -148,7 +150,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.setInputFiles('#req-req-gap', file('sneha_gap_explanation.pdf')); await p.waitForTimeout(2200);
   await p.waitForSelector('.areq.is-done', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
   // 3 Dec (R346, Nesil's 23 Nov example): the Consent form request, with its rule's template, is still to do
-  ok('uploaded from the chat: sent to GSP; still pending on you for the Consent form (R346)', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'Pending on you' && (await txt('.aneed__text')) === 'Consent form');
+  ok('uploaded from the chat: sent to GSP; the Consent form still asked (R346); whose move stays With GSP', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'GSP' && (await txt('.aneed__text')) === 'Consent form');
   await p.waitForTimeout(1800);
   ok('…and Meera says so', (await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)).includes('got the gap explanation'));
   await p.click('#atab-documents'); await p.waitForTimeout(400);

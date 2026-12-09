@@ -553,11 +553,15 @@ export function toCheck(a: Application) {
  */
 export function ownerOf(a: Application): AppOwner {
   if (!isOpen(a)) return ownerAt(a.status, a);
-  if (openRequests(a).length) return 'you';
-  if (toCheck(a).length) return 'gsp';
   const o = ownerAt(a.status, a);
+  // Jovial, 9 Dec (audit): whose move follows the status's owner. An open request no longer turns a status that is
+  // GSP's or the university's into "Pending on you"; the request shows beside it as its own chip (requestsForYou).
+  if (o === 'you' && openRequests(a).length) return 'you';
+  if (toCheck(a).length) return 'gsp';
   return o === 'you' && STATUS[a.status].asks && !a.needs.length ? 'gsp' : o;
 }
+/** Open requests to the agency on an application whose move is someone else's: shown as a chip, never as whose move. */
+export const requestsForYou = (a: Application) => (isOpen(a) && ownerOf(a) !== 'you' ? openRequests(a).length : 0);
 /**
  * When each stage was reached, from the application's Logs: a status change into the stage ("Changed the status from
  * … to “Visa granted”"), else the line that marks it in older records (submitted, the offers, the financial check, the

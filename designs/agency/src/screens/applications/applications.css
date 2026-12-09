@@ -1128,3 +1128,45 @@ a.arow__open { text-decoration: none; }
 .atile::before { display: none; }
 .atile__label { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .atile__label::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--line-strong)); flex: none; }
+
+/* ---------- Jovial, 9 Dec: the RP's Applications list, laid out as Nesil's: generous rows; the stage as its nine dots
+   and its name; whose move on a line of its own with its dot, the status under it in full, never cut letter by letter.
+   On the lined grid (R342) the columns get set widths here: from 1600 every column shows; below that the counsellor
+   folds under the student, and below 1400 the destination folds under the intake. ---------- */
+.arow__req { display: inline-flex; align-items: center; margin-top: var(--sp-6); padding: 2px var(--sp-8); border-radius: var(--r-pill); background: var(--you-bg); color: var(--you); font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); white-space: nowrap; }
+.arow__fold { display: none; }
+@container app (min-width: 761px) {
+  .shell--lined table.is-lined.atab--rp { grid-template-columns: 136px 150px minmax(170px, 1.5fr) 100px 124px 130px 164px minmax(180px, 1fr) 60px; }
+  .shell--lined table.is-lined.atab--rp th { padding: var(--sp-16) var(--sp-16); font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); font-weight: var(--fw-book); }
+  .shell--lined table.is-lined.atab--rp td { padding: var(--sp-20) var(--sp-16); overflow-wrap: normal; word-break: normal; hyphens: none; }
+  .shell--lined table.is-lined.atab--rp td.arow__dest { display: flex; }
+  .atab--rp .arow__open { font-size: var(--t-body); }
+  .atab--rp .arow__name { display: block; font-size: var(--t-body); white-space: normal; }
+  .atab--rp .arow__rank { display: block; margin-top: var(--sp-6); }
+  .atab--rp .arow__course { max-width: none; }
+  .atab--rp .arow__cname { white-space: normal; overflow: visible; font-size: var(--t-body); }
+  .atab--rp .arow__uni { white-space: normal; overflow: visible; }
+  .atab--rp .arow__sub { white-space: nowrap; }
+  .atab--rp .arow__who { white-space: normal; }
+  /* the stage: the nine dots, the current one longer in its owner's colour, then the stage's name and its place */
+  .atab--rp .arow__stage .smeter { display: flex; margin: 3px 0 0; gap: 5px; }
+  .atab--rp .smeter span { width: 9px; height: 9px; border-radius: 50%; }
+  .atab--rp .smeter span.is-now { width: 16px; border-radius: 5px; }
+  .atab--rp .arow__sname { display: block; height: auto; padding: 0; background: none; border-radius: 0; white-space: normal; font-size: var(--t-label); margin-top: var(--sp-8); }
+  /* the status: whose move with its dot on one line, the status under it in full */
+  .atab--rp .arow__status { min-width: 0; max-width: none; }
+  .atab--rp .astat { display: grid; gap: 2px; }
+  .atab--rp .astat__own { font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-medium); white-space: nowrap; }
+  .atab--rp .astat__own::before { width: 8px; height: 8px; }
+  .atab--rp .arow__status .astat__text { display: block; -webkit-line-clamp: unset; overflow: visible; white-space: normal; font-size: var(--t-body); }
+}
+@container app (min-width: 761px) and (max-width: 1599px) {
+  .shell--lined table.is-lined.atab--rp { grid-template-columns: 132px 144px minmax(160px, 1.5fr) 96px 116px 156px minmax(170px, 1fr) 56px; }
+  .shell--lined table.is-lined.atab--rp th:nth-child(6), .shell--lined table.is-lined.atab--rp td:nth-child(6) { display: none; }
+  .atab--rp .arow__fold--who { display: block; margin-top: var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+}
+@container app (min-width: 761px) and (max-width: 1399px) {
+  .shell--lined table.is-lined.atab--rp { grid-template-columns: 132px 136px minmax(140px, 1.5fr) 100px 152px minmax(150px, 1fr) 56px; }
+  .shell--lined table.is-lined.atab--rp th:nth-child(5), .shell--lined table.is-lined.atab--rp td:nth-child(5) { display: none; }
+  .atab--rp .arow__fold--dest { display: flex; gap: 6px; margin-top: var(--sp-4); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); white-space: nowrap; }
+}
