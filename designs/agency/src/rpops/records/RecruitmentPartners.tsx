@@ -21,7 +21,8 @@ import { useRecordThreads } from '../../components/Threads';
 import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
-import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
+import { commState, saveRecord, useComm } from '../../finance/commission/store';
+import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, likelyDuplicates, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { canReject, canSuspend, reactivateRp, rejectRp, standingLog, suspendRp } from '../../data/rpStanding';
@@ -134,6 +135,7 @@ export function RecruitmentPartners({
         link={link}
         open={open}
         update={(fn) => setRps((l) => l.map((x) => (x.id === shown.id ? fn(x) : x)))}
+        dups={likelyDuplicates(shown, rps)}
       />
     );
 
@@ -203,6 +205,7 @@ export function RecruitmentPartners({
                       <span className="irow__sub">
                         {r.city}, {r.country} · {r.code}
                       </span>
+                      {likelyDuplicates(r, rps).length > 0 && <span className="orp-dup">Possible duplicate</span>}
                     </td>
                     <td>
                       {regionOf(r.country)}
@@ -254,7 +257,10 @@ function RpPage({
   open,
   update,
   onOpenApp,
+  dups = [],
 }: {
+  /** Jovial, 9 Dec (audit answers): likely duplicates of this partner, for RP Ops to check. */
+  dups?: { name: string; why: string }[];
   r: OpsRp;
   onOpenApp?: (id: string) => void;
   tab?: string;
@@ -343,6 +349,8 @@ function RpPage({
       });
       return log({ ...x, agreements, status: first ? 'Agreement signed' : x.status }, `${agreementName(a)} accepted by ${me}${effective > todayIso() ? `, active from ${dayOf(effective)}` : ''}${first ? '; partner approved' : ''}`);
     });
+    // Jovial, 9 Dec (audit answers): its commission record is made from the agreement Finance's list it was sent on
+    if (a.commAgreement && !commState().records.some((x) => x.rp === r.id)) saveRecord({ rp: r.id, agreement: a.commAgreement, from: effective }, me);
     say(effective > todayIso() ? `Accepted: active from ${dayOf(effective)}.` : 'Accepted: the agreement is active.');
   };
   // prototype only: the RP Admin signs it and uploads the signed copy
@@ -401,6 +409,11 @@ function RpPage({
           </>
         }
       />
+      {dups.length > 0 && (
+        <p className="ops-standing__note" role="note">
+          Possible duplicate of {dups.map((d) => `${d.name} (${d.why})`).join(', ')}. Check before activating.
+        </p>
+      )}
       {r.status === 'Suspended' && r.held && (
         <p className="ops-standing__note" role="note">
           Suspended by {r.held.by} on {stampOf(r.held.at)}: {r.held.reason}. New applications are paused; live applications carry on; commission is held.
@@ -1039,21 +1052,24 @@ function ReasonSheet({
  * Dec): an agreement is known by its dates.
  */
 function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: OpsAgreement; onClose: () => void; onSave: (a: OpsAgreement, send: boolean) => void }) {
-  const blank = { file: null as FileMeta | null, effective: '', notes: '' };
+  // Jovial, 9 Dec (audit answers): the agreement is one Finance keeps in Setup › Agreements (its active ones)
+  const comm = useComm();
+  const choices = comm.agreements.filter((g) => g.status === 'Active');
+  const blank = { file: null as FileMeta | null, effective: '', notes: '', comm: '' };
   const [v, setV] = useState(blank);
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [seen, setSeen] = useState(open);
   if (open !== seen) {
     setSeen(open);
-    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', notes: draft.notes ?? '' } : blank), setTried(false), setFileErr(null));
+    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', notes: draft.notes ?? '', comm: draft.commAgreement ?? '' } : blank), setTried(false), setFileErr(null));
   }
-  const err = { file: !v.file ? 'Upload the agreement.' : null };
+  const err = { file: !v.file ? 'Upload the agreement.' : null, comm: choices.length && !v.comm ? 'Pick the commission agreement.' : null };
   const save = (send: boolean) => {
     setTried(true);
     if (send && Object.values(err).some(Boolean)) return;
     if (!send && !v.file) return;
-    onSave({ id: draft?.id ?? '', file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, status: 'draft' }, send);
+    onSave({ id: draft?.id ?? '', file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, commAgreement: v.comm || undefined, status: 'draft' }, send);
   };
   return (
     <Sheet
@@ -1095,6 +1111,15 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
             error={setFileErr}
             onFile={(f) => setV((p) => ({ ...p, file: f }))}
           />
+        </Field>
+        <Field id="ops-agr-comm" label="Commission agreement" required hint="Finance’s agreements in Setup › Agreements. The RP earns on it from the day the signed copy is accepted." error={tried ? err.comm : null}>
+          <SelectInput id="ops-agr-comm" value={v.comm} placeholder="Pick one" invalid={tried && !!err.comm} onChange={(e) => setV({ ...v, comm: e.target.value })}>
+            {choices.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </SelectInput>
         </Field>
         <Field id="ops-agr-from" label="Effective from" optional>
           <TextInput id="ops-agr-from" type="date" value={v.effective} onChange={(e) => setV({ ...v, effective: e.target.value })} />

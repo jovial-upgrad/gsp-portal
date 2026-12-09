@@ -16,6 +16,8 @@ import { EXPORT_COLUMNS, EXPORT_GROUPS, LIST_COLUMNS } from '../../institution/a
 import { ExportSheet } from '../../components/ExportSheet';
 import { ChatDot } from '../../components/ChatDot';
 import { BulkReassign, allocationsOf, canReassign, reassignLine } from './BulkReassign';
+import { STANDING, salesRegionOf, slaOfApp, tasksFor } from '../../admin/data/mywork';
+import { HOME_RP } from '../../institution/rps';
 import { GSP_USER } from '../user';
 import { Pager, usePaged } from '../../institution/records/parts';
 
@@ -24,8 +26,10 @@ const ease = [0.2, 0.8, 0.2, 1] as const;
 export type OwnerView = '' | 'you' | 'gsp' | 'uni';
 export type Progress = '' | 'new' | 'applied' | 'offer' | 'deposit' | 'enrolled' | 'closed';
 /** The list's filters. stage, from and to are the advanced ones: a stage, and when the application started (yyyy-mm-dd). */
-export type ListState = { owner: OwnerView; progress: Progress; q: string; dest: string; who: string; intake: string; stage: string; from: string; to: string };
-export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', who: '', intake: '', stage: '', from: '', to: '' };
+/** Jovial, 9 Dec (audit answers): the advanced filters add RP, university, Allocated to, queue, status, SLA and sales region. */
+export type ListState = { owner: OwnerView; progress: Progress; q: string; dest: string; who: string; intake: string; stage: string; from: string; to: string; rp?: string; uni?: string; alloc?: string; queue?: string; status?: string; sla?: string; region?: string };
+export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', who: '', intake: '', stage: '', from: '', to: '', rp: '', uni: '', alloc: '', queue: '', status: '', sla: '', region: '' };
+const MORE_KEYS = ['rp', 'uni', 'alloc', 'queue', 'status', 'sla', 'region'] as const;
 
 /**
  * The primary filters: how far an application has got, read from the status it's at (and so its stage).
@@ -80,6 +84,15 @@ export function AppList({
     if (o === 'you' || o === 'gsp' || o === 'uni') owners[o]++;
   }
   const ql = st.q.trim().toLowerCase().replace(/\s+/g, '');
+  const me = GSP_USER.name;
+  const allocs = useMemo(() => allocationsOf(apps), [apps]);
+  const wtasks = useMemo(() => tasksFor(apps), [apps]);
+  const regionOf = useMemo(() => {
+    const m = new Map(apps.map((a) => [a.id, salesRegionOf(a)]));
+    return (a: Application) => m.get(a.id) ?? '';
+  }, [apps]);
+  const rpOf = (a: Application) => a.rp ?? HOME_RP;
+  const allocTo = (a: Application) => allocs.get(a.id)?.to || '';
   const rows = apps
     .filter((a) => {
       const s = stu(a);
@@ -92,17 +105,31 @@ export function AppList({
       if (st.stage && stageOf(a) !== Number(st.stage)) return false;
       if (st.from && a.created < dayStart(st.from)) return false;
       if (st.to && a.created > dayEnd(st.to)) return false;
+      if (st.rp && rpOf(a) !== st.rp) return false;
+      if (st.uni && c.uni.name !== st.uni) return false;
+      if (st.alloc && (st.alloc === '__me' ? allocTo(a) !== me : st.alloc === '__none' ? !!allocTo(a) : allocTo(a) !== st.alloc)) return false;
+      if (st.queue && allocs.get(a.id)?.queue !== st.queue) return false;
+      if (st.status && statusText(a) !== st.status) return false;
+      if (st.sla && slaOfApp(a, wtasks) !== st.sla) return false;
+      if (st.region && regionOf(a) !== st.region) return false;
       if (ql && !`${a.id}${a.uniRef ?? ''}${s ? fullName(s) : ''}${c.name}${c.uni.name}`.toLowerCase().replace(/\s+/g, '').includes(ql)) return false;
       return true;
     })
     // what's pending on GSP first, then the rest by the latest change
     .sort((a, b) => Number(pendingFromGsp(b)) - Number(pendingFromGsp(a)) || Number(isOpen(b)) - Number(isOpen(a)) || b.since - a.since);
-  const advanced = (st.stage ? 1 : 0) + (st.from || st.to ? 1 : 0);
+  const advanced = (st.stage ? 1 : 0) + (st.from || st.to ? 1 : 0) + MORE_KEYS.filter((k) => !!st[k]).length;
   const filtered = !!(ql || st.dest || st.who || st.intake || st.progress || advanced);
   const narrowed = filtered || !!st.owner;
-  const clear = () => set((p) => ({ ...p, q: '', dest: '', who: '', intake: '', progress: '', stage: '', from: '', to: '' }));
+  const clear = () => set((p) => ({ ...NEW_LIST, owner: p.owner }));
   const dests = [...new Set(apps.map(destOf))].sort();
   const intakes = [...new Set(apps.map((a) => a.intake))];
+  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((x, y) => x.localeCompare(y));
+  const optRps = uniq(apps.map(rpOf));
+  const optUnis = uniq(apps.map((a) => courseOf(a).uni.name));
+  const optPeople = uniq(apps.map(allocTo));
+  const optQueues = uniq(apps.map((a) => allocs.get(a.id)?.queue ?? ''));
+  const optStatus = uniq(apps.map(statusText));
+  const optRegions = uniq(apps.map(regionOf));
   // the advanced filters open when one is set, and stay where the agency left them
   const [advOpen, setAdvOpen] = useState(advanced > 0);
   const badRange = !!(st.from && st.to && st.from > st.to);
@@ -110,15 +137,13 @@ export function AppList({
   // Jovial with Finance, 2 Dec: Download picks its columns (with a preview) instead of copying the screen's
   const [exporting, setExporting] = useState(false);
   // Jovial, 3 Dec (from Nesil's 23 Nov work): reassign several at once, by anyone in their queue (R201)
-  const me = GSP_USER.name;
-  const allocs = useMemo(() => allocationsOf(apps), [apps]);
   const [ticking, setTicking] = useState(false);
   const [ticked, setTicked] = useState<string[]>([]);
   const [reassigning, setReassigning] = useState(false);
   const mayTick = (a: Application) => canReassign(allocs.get(a.id), me);
   const tickable = rows.filter(mayTick);
   // 4 Dec: with the seeded records (R430) the list runs to hundreds: 20 a page, as GSP · Institution's
-  const pg = usePaged(rows, [st.q, st.owner, st.progress, st.dest, st.who, st.intake, st.stage, st.from, st.to]);
+  const pg = usePaged(rows, [st.q, st.owner, st.progress, st.dest, st.who, st.intake, st.stage, st.from, st.to, ...MORE_KEYS.map((k) => st[k])]);
   const anyMine = apps.some(mayTick);
   const tick = (id: string, on: boolean) => setTicked((l) => (on ? [...new Set([...l, id])] : l.filter((x) => x !== id)));
   const stopTicking = () => (setTicking(false), setTicked([]));
@@ -202,7 +227,7 @@ export function AppList({
             <label className="ssearch">
               <Icon name="search" size={18} />
               <span className="vh">Search applications</span>
-              <input id="ap-q" type="search" placeholder="Student or course" value={st.q} onChange={(e) => set((p) => ({ ...p, q: e.target.value }))} />
+              <input id="ap-q" type="search" placeholder="Student, course, university or ID" value={st.q} onChange={(e) => set((p) => ({ ...p, q: e.target.value }))} />
             </label>
             <SelectInput id="ap-dest" aria-label="Destination" value={st.dest} placeholder="All destinations" allowEmpty onChange={(e) => set((p) => ({ ...p, dest: e.target.value }))}>
               {dests.map((d) => (
@@ -256,6 +281,28 @@ export function AppList({
                       ))}
                     </SelectInput>
                   </label>
+                  {(
+                    [
+                      ['rp', 'RP', 'Any RP', optRps.map((v) => [v, v])],
+                      ['uni', 'University', 'Any university', optUnis.map((v) => [v, v])],
+                      ['alloc', 'Allocated to', 'Anyone', [['__me', 'Me'], ['__none', 'No one'], ...optPeople.filter((v) => v !== me).map((v) => [v, v])]],
+                      ['queue', 'Queue', 'Any queue', optQueues.map((v) => [v, v])],
+                      ['status', 'Status', 'Any status', optStatus.map((v) => [v, v])],
+                      ['sla', 'SLA', 'Any', (['late', 'soon'] as const).map((k) => [k, STANDING[k]])],
+                      ['region', 'Sales region', 'Any region', optRegions.map((v) => [v, v])],
+                    ] as [(typeof MORE_KEYS)[number], string, string, string[][]][]
+                  ).map(([k, label, ph, opts]) => (
+                    <label key={k} className="aadv__field" htmlFor={`ap-${k}`}>
+                      <span className="aadv__label">{label}</span>
+                      <SelectInput id={`ap-${k}`} value={st[k] ?? ''} placeholder={ph} allowEmpty onChange={(e) => set((p) => ({ ...p, [k]: e.target.value }))}>
+                        {opts.map(([v, t]) => (
+                          <option key={v} value={v}>
+                            {t}
+                          </option>
+                        ))}
+                      </SelectInput>
+                    </label>
+                  ))}
                   <div className="aadv__field aadv__dates" role="group" aria-labelledby="ap-dates-label" aria-describedby={badRange ? 'ap-dates-err' : undefined}>
                     <span className="aadv__label" id="ap-dates-label">
                       Started between
@@ -274,7 +321,7 @@ export function AppList({
                     )}
                   </div>
                   {advanced > 0 && (
-                    <button type="button" className="btn btn--link aadv__clear" onClick={() => set((p) => ({ ...p, stage: '', from: '', to: '' }))}>
+                    <button type="button" className="btn btn--link aadv__clear" onClick={() => set((p) => ({ ...p, stage: '', from: '', to: '', ...Object.fromEntries(MORE_KEYS.map((k) => [k, ''])) }))}>
                       Clear these
                     </button>
                   )}
