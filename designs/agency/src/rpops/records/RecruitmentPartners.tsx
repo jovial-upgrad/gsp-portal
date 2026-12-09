@@ -27,7 +27,7 @@ import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
 import { canReject, canSuspend, reactivateRp, rejectRp, standingLog, suspendRp } from '../../data/rpStanding';
 import { TeamSections } from './Team';
-import { FileDrop, Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
+import { Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
 import { AppCounts, AppListSheet, groupOf, useAppList } from '../../components/AppCounts';
 import { sampleAppCountGroups } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
@@ -47,7 +47,6 @@ const TILES: { key: RpStatus; label: string; tone: Tone }[] = [
   { key: 'Activated', label: 'Not signed yet', tone: 'uni' },
   { key: 'Agreement signed', label: 'Agreement signed', tone: 'ok' },
 ];
-const PDF_MB = 20;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type SetRps = (fn: (l: OpsRp[]) => OpsRp[]) => void;
@@ -1057,19 +1056,21 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
   const choices = comm.agreements.filter((g) => g.status === 'Active');
   const blank = { file: null as FileMeta | null, effective: '', notes: '', comm: '' };
   const [v, setV] = useState(blank);
-  const [fileErr, setFileErr] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [seen, setSeen] = useState(open);
   if (open !== seen) {
     setSeen(open);
-    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', notes: draft.notes ?? '', comm: draft.commAgreement ?? '' } : blank), setTried(false), setFileErr(null));
+    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', notes: draft.notes ?? '', comm: draft.commAgreement ?? '' } : blank), setTried(false));
   }
-  const err = { file: !v.file ? 'Upload the agreement.' : null, comm: choices.length && !v.comm ? 'Pick the commission agreement.' : null };
+  // Jovial, 9 Dec 13:16: the agreement's file is the one Finance uploaded with it in Setup › Agreements; RP Ops doesn't upload it again
+  const picked = choices.find((g) => g.id === v.comm);
+  const file: FileMeta | null = picked ? picked.doc : (v.file ?? null);
+  const err = { comm: !v.comm ? 'Pick the agreement.' : picked && !picked.doc ? 'This agreement has no file yet. Ask Finance to add it in Setup › Agreements.' : null };
   const save = (send: boolean) => {
     setTried(true);
     if (send && Object.values(err).some(Boolean)) return;
-    if (!send && !v.file) return;
-    onSave({ id: draft?.id ?? '', file: v.file!, notes: v.notes.trim() || undefined, effective: v.effective || undefined, commAgreement: v.comm || undefined, status: 'draft' }, send);
+    if (!file) return;
+    onSave({ id: draft?.id ?? '', file, notes: v.notes.trim() || undefined, effective: v.effective || undefined, commAgreement: v.comm || undefined, status: 'draft' }, send);
   };
   return (
     <Sheet
@@ -1098,21 +1099,7 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
         Required
       </p>
       <div className="ops-form">
-        <Field id="ops-agr-file" label="Agreement" required error={fileErr ?? (tried ? err.file : null)}>
-          <FileDrop
-            id="ops-agr-file"
-            file={v.file}
-            label="Drop the agreement here, or choose a file"
-            kinds="PDF"
-            accept=".pdf,application/pdf"
-            test={(f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'}
-            maxMB={PDF_MB}
-            invalid={!!fileErr || (tried && !!err.file)}
-            error={setFileErr}
-            onFile={(f) => setV((p) => ({ ...p, file: f }))}
-          />
-        </Field>
-        <Field id="ops-agr-comm" label="Commission agreement" required hint="Finance’s agreements in Setup › Agreements. The RP earns on it from the day the signed copy is accepted." error={tried ? err.comm : null}>
+        <Field id="ops-agr-comm" label="Agreement" required hint={picked?.doc ? `${picked.doc.name}, from Finance › Setup › Agreements. The RP signs this file and earns on it from the day the signed copy is accepted.` : 'Finance’s agreements in Setup › Agreements, each with its file. The RP signs it and earns on it from the day the signed copy is accepted.'} error={tried ? err.comm : null}>
           <SelectInput id="ops-agr-comm" value={v.comm} placeholder="Pick one" invalid={tried && !!err.comm} onChange={(e) => setV({ ...v, comm: e.target.value })}>
             {choices.map((g) => (
               <option key={g.id} value={g.id}>
