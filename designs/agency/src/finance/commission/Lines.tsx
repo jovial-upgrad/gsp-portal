@@ -648,8 +648,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         txs={paidOut}
         onClose={() => setPaidOut(null)}
         ask={ask}
-        onDone={(date, paid) => {
-          markPaid(paidOut![0].rp, paidOut!.map((x) => x.id), date, who.name, paidOff, paid);
+        onDone={(date, paid, ref) => {
+          markPaid(paidOut![0].rp, paidOut!.map((x) => x.id), date, who.name, paidOff, paid, ref);
           say(`${paidOut!.length} ${paidOut!.length === 1 ? 'line' : 'lines'} marked paid to ${paidOut![0].rpName}.`);
           setPaidOut(null);
           setTicked([]);
@@ -1403,7 +1403,8 @@ function ClawbackSheet({ t, already, onClose, onDone, ask }: { t: Tx | null; alr
 }
 
 /** Mark paid: the day GSP paid, then asked. */
-function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => void; onDone: (date: string, paid?: RpPayment['paid']) => void; ask?: AskFn }) {
+function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => void; onDone: (date: string, paid?: RpPayment['paid'], ref?: string) => void; ask?: AskFn }) {
+  const [ref, setRef] = useState('');
   // Lav, 18 Nov: GSP pays in the currency the RP asks for; the rate comes from that week's Currency exchange, editable
   const fx = useMemo(() => sampleFx()[0]?.rows ?? [], []);
   const [date, setDate] = useState('');
@@ -1420,6 +1421,7 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
   };
   useEffect(() => {
     setDate(todayIso());
+    setRef('');
     setCur(from);
     setRate(null);
     setAmount(from ? roundMoney(sums[from], from) : null);
@@ -1441,7 +1443,7 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
     if (Object.values(err).some(Boolean) || !txs) return;
     const paid = from && cur && amount ? { currency: cur, amount, ...(cur !== from && rate ? { rate } : {}) } : undefined;
     // Jovial, 8 Dec: one pop-up at a time: no second window to confirm
-    onDone(date, paid);
+    onDone(date, paid, ref.trim() || undefined);
   };
   const codes = [...new Set([from, ...fx.map((r) => r.code)].filter(Boolean))];
   return (
@@ -1449,6 +1451,10 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
       <div className="iform__grid">
         <Field id="cpaid-date" label="Date paid" required error={tried ? err.date : null}>
           <DateInput id="cpaid-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
+        </Field>
+        {/* 9 Dec (audit): the bank's reference, so the RP can match the payment */}
+        <Field id="cpaid-ref" label="Payment reference" hint="The bank's reference. The RP sees it on these lines.">
+          <TextInput id="cpaid-ref" value={ref} onChange={(e) => setRef(e.target.value)} />
         </Field>
         {from && (
           <>

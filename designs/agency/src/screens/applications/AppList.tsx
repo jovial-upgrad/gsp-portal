@@ -20,19 +20,22 @@ import {
   type Application,
   rankOf,
   requestsForYou,
-  PROGRESS as STEPS, STATUS, progressOf
+  STATUS,
 } from '../../data/applications';
+import { STAGE_HINT } from '../../data/stages';
 import { RankTag } from '../../components/RankTag';
 import { StageMeter } from './parts';
 import { ExportSheet } from '../../components/ExportSheet';
 import { ChatDot } from '../../components/ChatDot';
 import { EXPORT_GROUPS, LIST_COLUMNS, RP_EXPORT_COLUMNS } from '../../institution/applications/exportColumns';
 import type { ColCtx } from '../../institution/applications/columns';
+import { usePaused } from '../portal/Standing';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
 export type OwnerView = '' | 'you' | 'gsp' | 'uni';
-export type Progress = '' | 'new' | 'applied' | 'offer' | 'deposit' | 'enrolled' | 'closed';
+/** A stage's index (as text), 'closed', or '' for all. */
+export type Progress = string;
 /** The list's filters. stage, from and to are the advanced ones: a stage, and when the application started (yyyy-mm-dd). */
 export type ListState = { owner: OwnerView; progress: Progress; q: string; dest: string; who: string; intake: string; stage: string; from: string; to: string };
 export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', who: '', intake: '', stage: '', from: '', to: '' };
@@ -42,8 +45,8 @@ export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', w
  * Each open application is in exactly one; closed ones are in none.
  */
 const PROGRESS: [Progress, string, string, (a: Application) => boolean][] = [
-  // 2 Dec: from the data module's progress steps, each from the status it starts at
-  ...STEPS.map((p): [Progress, string, string, (a: Application) => boolean] => [p.key, p.label, p.hint, (a) => progressOf(a) === p.key]),
+  // 9 Dec (audit answer): the nine stages, by name, from the application model (no separate progress words)
+  ...STAGES.map((name, i): [Progress, string, string, (a: Application) => boolean] => [String(i), name, STAGE_HINT[i] ?? '', (a) => a.status !== 'closed' && stageOf(a) === i]),
   // 3 Nov (Nesil): the ones that ended (withdrawn, rejected, refused, declined, deferred…)
   ['closed', 'Closed', 'Ended before enrolment: withdrawn, declined, rejected, refused or deferred', (a) => a.status === 'closed'],
 ];
@@ -77,6 +80,7 @@ export function AppList({
   onFindCourses: () => void;
   say: (m: string) => void;
 }) {
+  const paused = usePaused();
   const reduce = useReducedMotion();
   const stu = (a: Application) => students.find((s) => s.id === a.studentId);
   const counsellorOf = (a: Application) => team.find((m) => m.id === stu(a)?.counsellor);
@@ -130,7 +134,7 @@ export function AppList({
           <Button variant="secondary" iconLeft={<Icon name="download" size={16} />} onClick={() => setExporting(true)} disabled={!rows.length}>
             Download
           </Button>
-          <Button iconLeft={<Icon name="plus" size={18} />} onClick={onAdd}>
+          <Button disabled={!!paused} title={paused ?? undefined} iconLeft={<Icon name="plus" size={18} />} onClick={onAdd}>
             Add application
           </Button>
         </div>
@@ -172,7 +176,7 @@ export function AppList({
           {/* the primary filters: how far each application has got */}
           <div className="amiles" role="group" aria-label="How far it has got">
             {/* UI review A2 (8 Dec): these are groups of stages, so say so */}
-            <span className="amiles__k" aria-hidden="true">Progress</span>
+            <span className="amiles__k" aria-hidden="true">Stage</span>
             {PROGRESS.map(([k, label, hint, test]) => (
               <button key={k} type="button" className="amile" title={hint} aria-pressed={st.progress === k} onClick={() => set((p) => ({ ...p, progress: p.progress === k ? '' : k }))}>
                 {label} <span className="num">{apps.filter(test).length}</span>
@@ -288,7 +292,7 @@ export function AppList({
             ) : (
               <>
                 <p className="snone__title">{st.owner === 'you' ? 'Nothing pending on you' : st.owner === 'gsp' ? 'Nothing with GSP right now' : 'Nothing with a university right now'}</p>
-                <p className="snone__text">{st.owner === 'you' ? 'When something does, it shows here first, and on WhatsApp.' : 'Applications move here as they progress.'}</p>
+                <p className="snone__text">{st.owner === 'you' ? 'When something does, it shows here first.' : 'Applications move here as they progress.'}</p>
               </>
             )}
           </div>
@@ -399,6 +403,7 @@ const ownerWord = (o: AppOwner) => OWNER_WORD[o];
 
 /** No applications yet: the journey an application takes, and how to start one. */
 function Empty({ hasStudents, onAdd, onFindCourses }: { hasStudents: boolean; onAdd: () => void; onFindCourses: () => void }) {
+  const paused = usePaused();
   const reduce = useReducedMotion();
   return (
     <>
@@ -432,7 +437,7 @@ function Empty({ hasStudents, onAdd, onFindCourses }: { hasStudents: boolean; on
             : 'Add a student first, then pick a course for them. GSP Assist checks they can be offered a place and reuses their documents.'}
         </p>
         <div className="sempty__acts">
-          <Button iconLeft={<Icon name="plus" size={18} />} onClick={onAdd}>
+          <Button disabled={!!paused} title={paused ?? undefined} iconLeft={<Icon name="plus" size={18} />} onClick={onAdd}>
             Add application
           </Button>
           <Button variant="secondary" iconLeft={<Icon name="search" size={18} />} onClick={onFindCourses}>

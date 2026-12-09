@@ -977,7 +977,7 @@
 @media (max-width: 600px) { .cchart__axis { height: 150px; } }
 .cearn__card { align-content: start; height: 100%; }
 .cearn__cards > li { display: flex; }
-.cearn__card .num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cearn__card .num { white-space: normal; overflow-wrap: anywhere; } /* 9 Dec (audit): the action and next lines wrap, never cut */
 .cearn__more summary { cursor: pointer; color: var(--text-2); font-size: var(--t-caption); }
 .cearn__more > span { display: block; margin-top: 4px; }
 /* the GST line under an amount is never cut: it wraps under the amount if it must */
@@ -986,3 +986,6 @@
 /* Setup's add button stays on phones too (the students list hides its toolbar buttons there) */
 .csetup .stools__row .cset__act { grid-column: 1 / -1; }
 .csetup .stools__row .cset__act .btn { display: inline-flex; }
+
+/* 9 Dec (audit): the RP's monthly statement, beside Commission lines' title */
+.cearn__stmt { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }

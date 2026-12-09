@@ -13,7 +13,7 @@ import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStan
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
 import { ctxOf, ctxRps, enrolmentsOf, mpName, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
 import { paidThroughMp } from './mp';
-import { benefitText, GROUPS, RECOVERED, IN_REVIEW, TO_INVOICE, dayText, groupOf, money, pct, type FileRef } from './model';
+import { benefitText, GROUPS, RECOVERED, IN_REVIEW, TO_INVOICE, dayText, groupOf, money, pct, rpLabel, type FileRef } from './model';
 import '../../institution/work/work.css';
 
 /**
@@ -50,11 +50,40 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const say = (text: string) => setMsg({ text, key: Date.now() });
   const today = todayIso();
   const paidOn = new Map(s.rpPayments.flatMap((p) => p.txs.map((t) => [t, p.date] as const)));
+  const paidRef = new Map(s.rpPayments.flatMap((p) => (p.ref ? p.txs.map((t) => [t, p.ref!] as const) : [])));
   const live = mine.filter((t) => groupOf('rp', t.status) !== 'none');
   const isPaid = (t: Tx) => groupOf('rp', t.status) === 'paid';
   /** When a line's money moves: the day GSP paid it, else its due date. */
   const when = (t: Tx) => (isPaid(t) ? paidOn.get(t.id) ?? t.due : t.due);
   // the lines GSP asked it to invoice, or sent back to invoice again (Q50); a recovery asked with them (R106)
+  // 9 Dec (audit answer): a statement per month, from the RP's own lines (paid on that day, else due then)
+  const months = [...new Set(mine.map((t) => when(t)?.slice(0, 7)).filter((m): m is string => !!m))].sort().reverse();
+  const [stMonth, setStMonth] = useState('');
+  const monthText = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const statement = () => {
+    const m = stMonth || months[0];
+    if (!m) return;
+    const rows = mine.filter((t) => when(t)?.startsWith(m));
+    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const head = ['Transaction ID', 'Application', 'Student', 'University', 'Course', 'What it is', 'Amount', 'Currency', 'Status', 'Paid or due on', 'Payment reference'];
+    const body = rows.map((t) => [t.id, t.app, t.student, t.uniName, t.course, t.type, t.amount, t.currency, rpLabel(t.status), dayText(when(t)), paidRef.get(t.id) ?? ''].map(cell).join(','));
+    const csv = '\ufeff' + [head.map(cell).join(','), ...body].join('\r\n');
+    const name = `${rpShown} commission statement ${m}.csv`;
+    try {
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      say(`Downloaded ${name}: ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}.`);
+    } catch {
+      say('Downloads aren’t allowed here. Open the portal in your browser to download.');
+    }
+  };
   const reviewing = mine.filter((t) => t.status === IN_REVIEW);
   // UI review, 8 Dec (E4): the RP ticks which lines go on one invoice (all, at first)
   const [unticked, setUnticked] = useState<string[]>([]);
@@ -479,6 +508,20 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
               Every student
             </Button>
           )}
+          {months.length > 0 && (
+            <div className="cearn__stmt">
+              <SelectInput id="cearn-stmt" aria-label="Statement month" value={stMonth || months[0]} onChange={(e) => setStMonth(e.target.value)}>
+                {months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthText(m)}
+                  </option>
+                ))}
+              </SelectInput>
+              <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={statement}>
+                Download statement
+              </Button>
+            </div>
+          )}
         </div>
         {mine.length > 0 && (
           <div className="cearn__filters">
@@ -500,7 +543,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
           </div>
         )}
         {shown.length ? (
-          <TxTable txs={shown} rp rpView app paidOn={paidOn} caption="Your commission lines" amountNote={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} />
+          <TxTable txs={shown} rp rpView app paidOn={paidOn} paidRef={paidRef} caption="Your commission lines" amountNote={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} />
         ) : (
           <p className="iempty">{mine.length ? 'No lines match.' : 'Lines show once one of your students enrols.'}</p>
         )}
@@ -513,8 +556,16 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
         lines={picked}
         maxMb={s.settings.maxFileMb}
         onClose={() => setUpload(false)}
-        onSend={(file, txs) => {
-          uploadRpInvoice(rp.id, file, txs, me);
+        defaults={(() => {
+          const d = rpInvoice(s, rp, picked, todayIso());
+          const abn = s.records.find((r) => r.rp === rp.id)?.abn;
+          const sums = sumBy(picked);
+          const curs = Object.keys(sums);
+          const gstPct = abn ? s.settings.rpGst ?? 0 : 0;
+          return { number: d.number, date: todayIso(), gst: gstPct && curs.length === 1 ? { currency: curs[0], amount: Math.round(sums[curs[0]] * gstPct) / 100 } : null };
+        })()}
+        onSend={(file, txs, meta) => {
+          uploadRpInvoice(rp.id, file, txs, me, meta);
           setUpload(false);
           say(`Invoice sent to GSP for ${txs.length} ${txs.length === 1 ? 'line' : 'lines'}.`);
         }}
@@ -526,8 +577,11 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
 }
 
 /** Upload invoice: one file (PDF, JPG or PNG), and the requested lines it covers (at least one). */
-export function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boolean; lines: Tx[]; maxMb: number; onClose: () => void; onSend: (f: FileRef, txs: string[]) => void }) {
+export function UploadSheet({ open, lines, maxMb, onClose, onSend, defaults }: { open: boolean; lines: Tx[]; maxMb: number; onClose: () => void; onSend: (f: FileRef, txs: string[], meta: { number: string; date: string; gst?: number }) => void; /** 9 Dec (audit): prefilled from GSP's request; GST only for a GST-registered RP paid in one currency. */ defaults?: { number: string; date: string; gst: { currency: string; amount: number } | null } }) {
   const [file, setFile] = useState<FileRef | null>(null);
+  const [num, setNum] = useState('');
+  const [date, setDate] = useState('');
+  const [gst, setGst] = useState('');
   const [big, setBig] = useState(false);
   const [ticked, setTicked] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
@@ -536,9 +590,12 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boo
     setFile(null);
     setBig(false);
     setTicked(lines.map((t) => t.id));
+    setNum(defaults?.number ?? '');
+    setDate(defaults?.date ?? todayIso());
+    setGst(defaults?.gst ? String(defaults.gst.amount) : '');
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const err = { file: big ? `The file is over ${maxMb} MB.` : !file ? 'Upload the invoice.' : null, lines: !ticked.length ? 'Tick the lines this invoice covers.' : null };
+  const err = { file: big ? `The file is over ${maxMb} MB.` : !file ? 'Upload the invoice.' : null, lines: !ticked.length ? 'Tick the lines this invoice covers.' : null, num: !num.trim() ? 'Enter your invoice number.' : null, date: !date ? 'Choose the invoice date.' : null, gst: defaults?.gst && !(Number(gst) >= 0 && gst.trim() !== '') ? 'Enter the GST.' : null };
   return (
     <Sheet
       open={open}
@@ -556,8 +613,8 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boo
             <Button
               onClick={() => {
                 setTried(true);
-                if (err.file || err.lines) return;
-                onSend(file!, ticked);
+                if (err.file || err.lines || err.num || err.date || err.gst) return;
+                onSend(file!, ticked, { number: num.trim(), date, ...(defaults?.gst ? { gst: Number(gst) } : {}) });
               }}
             >
               Send to GSP
@@ -570,6 +627,17 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend }: { open: boo
         <Field id="cup-file" label="Invoice file" required error={tried ? err.file : null} hint={`PDF, JPG or PNG, up to ${maxMb} MB.`} className="iform__wide">
           <FilePick id="cup-file" value={file} accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" maxMb={maxMb} invalid={tried && !!err.file} onTooBig={setBig} onChange={setFile} />
         </Field>
+        <Field id="cup-no" label="Invoice number" required error={tried ? err.num : null} hint="As on your invoice. GSP’s filled-in invoice uses this one.">
+          <TextInput id="cup-no" value={num} invalid={tried && !!err.num} onChange={(e) => setNum(e.target.value)} />
+        </Field>
+        <Field id="cup-date" label="Invoice date" required error={tried ? err.date : null}>
+          <TextInput id="cup-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        {defaults?.gst && (
+          <Field id="cup-gst" label={`GST (${defaults.gst.currency})`} required error={tried ? err.gst : null} hint="As on your invoice.">
+            <TextInput id="cup-gst" inputMode="decimal" value={gst} invalid={tried && !!err.gst} onChange={(e) => setGst(e.target.value)} />
+          </Field>
+        )}
         <Field id="cup-lines" label="Lines it covers" required error={tried ? err.lines : null} className="iform__wide">
           <div className="cearn__ticks" id="cup-lines">
             {lines.map((t) => (

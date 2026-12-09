@@ -8,7 +8,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { CITY_EXAMPLE, FOUND_US, countryByName } from '../../data/partners';
 import { hasCityList } from '../../data/cities';
-import { DETAILS_ORDER, WHATSAPP_MARKETS, validateDetails, type SignupForm as Form, type SignupState } from '../signup/model';
+import { DETAILS_ORDER, validateDetails, type SignupForm as Form, type SignupState } from '../signup/model';
 import { slug, useDocUploads } from '../signup/Documents';
 import { DocList } from './DocList';
 import { docsFor, inSentence, missingRequired, slotOf } from '../signup/docs';
@@ -181,7 +181,6 @@ function DetailsForm({ s, set, onSaved, again }: { s: SignupState; set: SetState
     onSaved();
   };
 
-  const whatsapp = WHATSAPP_MARKETS.includes(f.country);
   const fade = reduce ? {} : { initial: { opacity: 0, y: -6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -6 } };
 
   return (
@@ -313,7 +312,7 @@ function DetailsForm({ s, set, onSaved, again }: { s: SignupState; set: SetState
             id="su-phone"
             required
             label="Mobile number"
-            hint={whatsapp ? 'We send application updates and your daily task list on WhatsApp to this number.' : 'Your GSP contact calls you on this number.'}
+            hint="Your GSP contact calls you on this number."
             error={show('phone')}
           >
             <PhoneInput

@@ -155,9 +155,10 @@ export function CourseSheet({
             {/* Jovial, 4 Dec (R460): one button in every role, "View in Institution": the course's page on the university's own website */}
             {coursePage(c) && (
               <a className="cs-web" href={coursePage(c)} target="_blank" rel="noreferrer" title={coursePage(c)}>
-                View in Institution
+                {/* 9 Dec (audit answer): name the university's site, so it never reads as a GSP page */}
+                View on {c.uni.website ?? 'the university’s website'}
                 <Icon name="external" size={14} />
-                <span className="vh"> on {c.uni.website ?? 'the university’s website'} (opens in a new tab)</span>
+                <span className="vh"> (opens in a new tab)</span>
               </a>
             )}
           </span>

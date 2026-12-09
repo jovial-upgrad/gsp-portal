@@ -784,8 +784,8 @@ export function writeOff(tx: string, amount: number, cur: string, reason: string
 export function requestInvoice(rp: string, txs: string[], by: string) {
   setComm((s) => withLog({ ...s, requests: [...s.requests, { id: id('rq'), rp, txs, date: todayIso(), by, at: Date.now() }] }, lineLog(by, `${by} requested ${rpName(rp)}’s invoice`, txs, { rp })));
 }
-export function uploadRpInvoice(rp: string, file: FileRef, txs: string[], by: string) {
-  setComm((s) => withLog({ ...s, rpInvoices: [...s.rpInvoices, { id: id('ri'), rp, file, txs, by, at: Date.now(), state: 'To check' }] }, lineLog(by, `${by} (${rpName(rp)}) sent invoice ${file.name}`, txs, { rp })));
+export function uploadRpInvoice(rp: string, file: FileRef, txs: string[], by: string, meta?: { number?: string; date?: string; gst?: number }) {
+  setComm((s) => withLog({ ...s, rpInvoices: [...s.rpInvoices, { id: id('ri'), rp, file, txs, by, at: Date.now(), state: 'To check', ...(meta ?? {}) }] }, lineLog(by, `${by} (${rpName(rp)}) sent invoice ${meta?.number ? `${meta.number} (${file.name})` : file.name}`, txs, { rp })));
 }
 export function acceptRpInvoice(invId: string, by: string) {
   setComm((s) => {
@@ -799,9 +799,9 @@ export function sendBackRpInvoice(invId: string, reason: string, by: string) {
     return withLog({ ...s, rpInvoices: s.rpInvoices.map((x) => (x.id === invId ? { ...x, state: 'Sent back', reason, decided: stamp(by) } : x)) }, lineLog(by, `${by} sent back ${rpName(i.rp)}’s invoice ${i.file.name}: ${reason}`, i.txs, { rp: i.rp }));
   });
 }
-export function markPaid(rp: string, txs: string[], date: string, by: string, recovered?: Record<string, number>, paid?: RpPayment['paid']) {
+export function markPaid(rp: string, txs: string[], date: string, by: string, recovered?: Record<string, number>, paid?: RpPayment['paid'], ref?: string) {
   const how = paid ? `: ${money(paid.amount, paid.currency)}${paid.rate ? ` at ${paid.rate}` : ''}` : '';
-  setComm((s) => withLog({ ...s, rpPayments: [...s.rpPayments, { id: id('rpp'), rp, txs, date, by, at: Date.now(), ...(recovered && Object.keys(recovered).length ? { recovered } : {}), ...(paid ? { paid } : {}) }] }, lineLog(by, `${by} marked paid to ${rpName(rp)} on ${date}${how}`, txs, { rp })));
+  setComm((s) => withLog({ ...s, rpPayments: [...s.rpPayments, { id: id('rpp'), rp, txs, date, by, at: Date.now(), ...(recovered && Object.keys(recovered).length ? { recovered } : {}), ...(paid ? { paid } : {}), ...(ref ? { ref } : {}) }] }, lineLog(by, `${by} marked paid to ${rpName(rp)} on ${date}${how}${ref ? `, reference ${ref}` : ''}`, txs, { rp })));
 }
 /** Q118/Q125 (Jovial, 13 Nov): GSP's debit note asks the RP to pay back recoveries with nothing to set them against. */
 export function sendDebitNote(rp: string, txs: string[], by: string) {

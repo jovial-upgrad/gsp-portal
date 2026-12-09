@@ -597,11 +597,11 @@ export const sampleRpInvoices = (): RpInvoice[] => [
 ];
 
 export const sampleRpPayments = (): RpPayment[] => [
-  { id: 'rpp-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], date: '2025-12-12', by: LAV, at: at('2025-12-12') },
-  { id: 'rpp-2', rp: 'rp-delhi', txs: [r('GSP-22950', 'p1')], date: '2025-12-03', by: LAV, at: at('2025-12-03') },
-  { id: 'rpp-3', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-15', by: JOANA, at: at('2026-07-15') },
-  { id: 'rpp-4', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-30', by: JOANA, at: at('2026-09-30') },
-  { id: 'rpp-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-26', by: JOANA, at: at('2026-05-26') },
+  { id: 'rpp-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], date: '2025-12-12', by: LAV, at: at('2025-12-12'), ref: 'AWX-20251212-4471' },
+  { id: 'rpp-2', rp: 'rp-delhi', txs: [r('GSP-22950', 'p1')], date: '2025-12-03', by: LAV, at: at('2025-12-03'), ref: 'AWX-20251203-3902' },
+  { id: 'rpp-3', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-15', by: JOANA, at: at('2026-07-15'), ref: 'AWX-20260715-1186' },
+  { id: 'rpp-4', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-30', by: JOANA, at: at('2026-09-30'), ref: 'AWX-20260930-2254' },
+  { id: 'rpp-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-26', by: JOANA, at: at('2026-05-26'), ref: 'AWX-20260526-0918' },
 ];
 
 export const sampleOverrides = (): Override[] => [

@@ -63,7 +63,8 @@ const TABS: [AppTab, string, IconName][] = [
 ];
 /** The one tag in the header's corner: who has the application now, never two at once. */
 /** A due date with its year: "31 Oct 26". */
-const dueDate = (t: number) => `${shortDate(new Date(t))} ${String(new Date(t).getFullYear()).slice(2)}`;
+// 9 Dec (audit): one date format, the year in full
+const dueDate = (t: number) => `${shortDate(new Date(t))} ${new Date(t).getFullYear()}`;
 const HEAD_TAG: Record<AppOwner, string> = { you: 'Pending on you', gsp: 'GSP', uni: 'University', done: 'Done', end: 'Closed' };
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -757,7 +758,7 @@ type DocRow = { key: string; name: string; state: DocState; note: string; file?:
 const DOC_TABS: [DocTab, string][] = [
   ['all', 'All'],
   ['pending', 'Pending'],
-  ['review', 'In review'],
+  ['review', 'Under review'],
   ['approved', 'Verified'],
   ['conditions', 'Conditions'],
 ];
@@ -765,7 +766,7 @@ const inTab = (t: DocTab, st: DocState) => t === 'all' || (t === 'pending' ? st 
 const DOC_PILL: Record<DocState, [string, string]> = {
   pending: ['Pending', 'dpill--missing'],
   rejected: ['Rejected', 'dpill--bad'],
-  review: ['In review', 'dpill--checking'],
+  review: ['Under review', 'dpill--checking'],
   approved: ['Verified', 'dpill--verified'],
 };
 const fromStatus = (st?: AppFile['status']): DocState => (st === 'verified' ? 'approved' : 'review');

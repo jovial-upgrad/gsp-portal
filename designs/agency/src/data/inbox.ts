@@ -128,13 +128,13 @@ export type Notice = { id: string; kind: string; tag: string; title: string; tex
 
 /**
  * The Institution Team's live announcements, for a role (30 Oct). RP Admin gets the ones sent to RPs, for its role
- * (RP admin), country and sales region, or for everyone; GSP's own teams see every live one.
+ * (RP Admin), country and sales region, or for everyone; GSP's own teams see every live one.
  */
 export function noticesFor(role: 'rp' | 'gsp', list: Announcement[], names: Record<string, string>, country = 'India'): Notice[] {
   const nameOf = (id: string) => names[id] ?? UNIVERSITIES.find((u) => u.id === id)?.name ?? id;
   const forMe = (a: Announcement) =>
     role === 'gsp' ||
-    (a.userTypes.includes('RP') && (!a.roles.length || a.roles.includes('RP admin')) && (!a.countries.length || a.countries.includes(country)) && (!a.regions.length || a.regions.includes(country) || a.regions.includes('Global')));
+    (a.userTypes.includes('RP') && (!a.roles.length || a.roles.includes('RP Admin')) && (!a.countries.length || a.countries.includes(country)) && (!a.regions.length || a.regions.includes(country) || a.regions.includes('Global')));
   return list
     .filter((a) => statusOf(a) === 'Live' && forMe(a))
     .map((a) => ({

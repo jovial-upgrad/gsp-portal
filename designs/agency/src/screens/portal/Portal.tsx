@@ -21,7 +21,7 @@ import { PreviewSheet } from '../../components/DocView';
 import { docsFor, missingRequired } from '../signup/docs';
 import { returnedDocs, stillToReplace } from '../signup/docs';
 import { Home } from './Home';
-import { LaterSection, LockedSection, ProfileSection } from './Sections';
+import { EmailPrefs, LaterSection, LockedSection, ProfileSection } from './Sections';
 import { DocumentsSheet } from './DocumentsSheet';
 import { FindCourses } from '../courses/FindCourses';
 import { newSearch, runSearch, type CourseSearch } from '../courses/search';
@@ -319,7 +319,7 @@ export function Portal({
         </ul>
       </nav>
       <AnimatePresence initial={false}>
-        {access === 'all' && join && agreement !== 'accepted' && agreement !== 'none' && (
+        {access === 'all' && join && standing?.status !== 'Rejected' && agreement !== 'accepted' && agreement !== 'none' && (
           <motion.div
             key="agr"
             className={`sstatus ${agreement === 'with-gsp' ? '' : 'is-back'}`}
@@ -351,7 +351,7 @@ export function Portal({
             )}
           </motion.div>
         )}
-        {access !== 'all' && join && (
+        {access !== 'all' && join && standing?.status !== 'Rejected' && (
           <motion.div
             className={`sstatus ${phase === 'sent-back' || phase === 'setup' ? 'is-back' : ''}`}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, transition: { duration: 0.24, ease } }}
@@ -394,7 +394,8 @@ export function Portal({
     </>
   );
 
-  const tabs = menu.filter((n) => n.key !== 'profile');
+  // 9 Dec (audit answer): every user can reach their own profile from the phone's tab bar too
+  const tabs = [...menu.filter((n) => n.key !== 'profile'), ...NAV.filter((n) => n.key === 'profile').map((n) => ({ ...n, icon: 'user' as const }))];
   const tabbar = (
     <nav className="tabbar glass" aria-label="Main">
       <GlassRim />
@@ -430,10 +431,10 @@ export function Portal({
 
   const content =
     standing?.status === 'Rejected' ? (
-      <RejectedPanel bdm={manager?.name ?? ''} />
+      <RejectedPanel bdm={manager?.name ?? ''} reason={standing.reason} />
     ) : section === 'home' ? (
       <Home
-        acc={acc}
+        acc={seat ? { ...acc, first: seat.member.name.split(' ')[0] } : acc}
         join={join}
         access={access}
         manager={manager}
@@ -451,7 +452,13 @@ export function Portal({
     ) : isLocked(section) && join ? (
       <LockedSection section={section} join={join} onDocs={openDocs} go={go} />
     ) : section === 'profile' && seat ? (
-      <AccountPage name={seat.member.name} org={`${acc.agency} · ${seat.title}`} email={seat.member.email ?? acc.email} onSignOut={onSignOut} />
+      <>
+        <AccountPage name={seat.member.name} org={`${acc.agency} · ${seat.title}`} email={seat.member.email ?? acc.email} onSignOut={onSignOut} />
+        {/* 9 Dec (audit answer): every partner user manages their own emails */}
+        <div className="ipage">
+          <EmailPrefs admin={false} />
+        </div>
+      </>
     ) : section === 'earnings' && seat ? (
       <LaterSection section="home" />
     ) : section === 'earnings' ? (

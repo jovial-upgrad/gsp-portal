@@ -127,6 +127,8 @@ type ProfileTab = 'business' | 'documents' | 'team' | 'email';
 
 /** The emails GSP sends an RP, each of which can be turned off (Nesil, 3 Nov, from the reference). */
 const EMAILS = ['Welcome', 'Documents received', 'Document sent back', 'Agreement to sign', 'Signed agreement sent back', 'Agreement accepted', 'Account status', 'Linked to a Master Partner', 'Onboarding reminder', 'Agreement reminder', 'Announcement', 'Request', 'Sent back', 'Reminder', 'Daily update'] as const;
+/** 9 Dec (audit answer): the emails about the agency's own setup go to its admin; every user gets the ones about their work. */
+const ADMIN_EMAILS: readonly string[] = ['Welcome', 'Documents received', 'Document sent back', 'Agreement to sign', 'Signed agreement sent back', 'Agreement accepted', 'Account status', 'Linked to a Master Partner', 'Onboarding reminder', 'Agreement reminder'];
 /** Sent whatever the preferences, for the account's security. */
 const ALWAYS = ['Set up your account', 'Your sign-in code'];
 const PREFS_KEY = 'gsp-rp-email-prefs';
@@ -445,24 +447,46 @@ export function ProfileSection({
         {tab === 'team' && team && <TeamSection {...team} />}
         {viewing && <PreviewSheet d={viewing} open={previewing} onClose={() => setPreviewing(false)} note={viewing.note} />}
 
-        {tab === 'email' && (
-          <section className="card pcard" aria-labelledby="pemail-title">
-            <h2 id="pemail-title" className="pcard__title">
-              Email preferences
-            </h2>
-            <p className="pcard__text">Emails come from no-reply@gsp.upgrad.com. Turning one off doesn’t turn off the bell: you still see it in Notifications.</p>
-            <div className="eprefs" role="group" aria-label="Emails GSP sends">
-              {EMAILS.map((k) => (
-                <Switch key={k} id={`eprefs-${k.toLowerCase().replace(/[^a-z]+/g, '-')}`} checked={!off.includes(k)} onChange={(v) => toggleEmail(k, v)}>
-                  {k}
-                </Switch>
-              ))}
-            </div>
-            <p className="pcard__text">Always on, for your account’s security: {ALWAYS.join(', ')}.</p>
-          </section>
-        )}
+        {tab === 'email' && <EmailPrefs off={off} onToggle={toggleEmail} />}
       </div>
     </div>
   );
 }
 
+
+/**
+ * Email preferences (Nesil, 3 Nov; 9 Dec audit: every partner user has their own). An admin sees every email; anyone
+ * else sees the ones about their own work. Kept in this browser for the prototype.
+ */
+export function EmailPrefs({ off: offIn, onToggle, admin = true }: { off?: string[]; onToggle?: (k: string, on: boolean) => void; admin?: boolean }) {
+  const [own, setOwn] = useState<string[]>(readOff);
+  const off = offIn ?? own;
+  const toggle =
+    onToggle ??
+    ((k: string, on: boolean) => {
+      const next = on ? own.filter((x) => x !== k) : [...own, k];
+      setOwn(next);
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      } catch {
+        /* storage unavailable: the choice holds while the page is open */
+      }
+    });
+  const list = EMAILS.filter((k) => admin || !ADMIN_EMAILS.includes(k));
+  return (
+    <section className="card pcard" aria-labelledby="pemail-title">
+      <h2 id="pemail-title" className="pcard__title">
+        Email preferences
+      </h2>
+      <p className="pcard__text">Emails come from no-reply@gsp.upgrad.com. Turning one off doesn’t turn off the bell: you still see it in Notifications.</p>
+      <div className="eprefs" role="group" aria-label="Emails GSP sends">
+        {list.map((k) => (
+          <Switch key={k} id={`eprefs-${k.toLowerCase().replace(/[^a-z]+/g, '-')}`} checked={!off.includes(k)} onChange={(v) => toggle(k, v)}>
+            {k}
+          </Switch>
+        ))}
+      </div>
+      <p className="pcard__text">Always on, for your account’s security: {ALWAYS.join(', ')}.</p>
+    </section>
+  );
+}

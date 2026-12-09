@@ -8,13 +8,14 @@ import type { Account } from '../signin/model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { Setup } from './Setup';
-import { WHATSAPP_MARKETS, type SignupForm, type SignupState } from '../signup/model';
+import { type SignupForm, type SignupState } from '../signup/model';
 import { inSentence, returnedDocs, stillToReplace } from '../signup/docs';
 import { agreementOf, expectedBy, nextStep, phaseOf, sentDocs, whenLabel, type Access, type Section } from './model';
 import { rpDocLabel } from '../../data/rpDocs';
 import { Track, type StepState } from './Track';
 import { AgreementCard, DoneStrip, dayText } from './Agreement';
 import { Summary } from './Summary';
+import { usePaused } from './Standing';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const rise = (reduce: boolean | null, i: number) =>
@@ -72,6 +73,8 @@ export function Home({
   const signing = !!join && access === 'all' && agreement !== 'accepted';
   // Demo 1: Home says clearly what the RP must do next (or that GSP has it), from where its registration is
   const step = nextStep(join);
+  // 9 Dec (audit): a suspended agency doesn't see "Every page is open now"
+  const paused = usePaused();
 
   return (
     <div className="home">
@@ -88,7 +91,8 @@ export function Home({
 
       <div className="home__grid">
         <div className="home__main">
-          {step && (
+          {/* 9 Dec (audit): while registering, the stepper and the sidebar card say the next step; no third card */}
+          {step && !setup && (
             <motion.section className={`card nstep nstep--${step.who}`} aria-labelledby="nstep-title" {...rise(reduce, 1)}>
               <span className={`who who--${step.who}`}>{step.who === 'you' ? 'Your next step' : 'With GSP'}</span>
               <div className="nstep__t">
@@ -138,7 +142,7 @@ export function Home({
             </>
           ) : (
             <>
-              {join?.agreement?.acceptedAt && (
+              {join?.agreement?.acceptedAt && !paused && (
                 <DoneStrip
                   title="Your partner agreement is accepted"
                   text={`Signed on ${dayText(join.agreement.signedOn)}, accepted ${whenLabel(join.agreement.acceptedAt)}. Every page is open now, Commission too.`}
@@ -175,7 +179,6 @@ export function Home({
 function VerifyCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () => void; reduce: boolean | null }) {
   const f = join.form;
   const sent = sentDocs(join).filter((d) => d.slot.file);
-  const whatsapp = WHATSAPP_MARKETS.includes(f.country);
   const again = (join.rounds ?? 1) > 1;
   const steps: { title: string; note?: string; state: StepState }[] = [
     { title: 'Account created', state: 'done' },
@@ -233,7 +236,7 @@ function VerifyCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
         </Button>
         <p className="vcard__note">
           We’ll email {f.email}
-          {whatsapp ? ' and message you on WhatsApp' : ''} when it’s done.
+           when it’s done.
         </p>
       </div>
     </motion.section>

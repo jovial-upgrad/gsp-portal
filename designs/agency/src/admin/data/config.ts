@@ -173,7 +173,7 @@ export type Level = (typeof LEVELS)[number][0];
 /** The PM's six levels folded into the three (4 Nov): export goes with View or Edit, and Manage is View and Edit. */
 const FOLD: Record<string, Level> = { N: 'N', V: 'V', VX: 'V', E: 'E', EX: 'E', M: 'E' };
 /** The PM's roles the defaults below were written for, in their column order. */
-const PM_ROLES = ['Admissions', 'Admissions Head', 'BAP', 'Data team', 'IP team', 'Recruitment (BDM)', 'Recruitment Head', 'Commissions & Finance', 'Super Admin', 'Leadership', 'RP admin', 'RP branch manager', 'RP counsellor', 'Master Partner admin'] as const;
+const PM_ROLES = ['Admissions', 'Admissions Head', 'BAP', 'Data team', 'IP team', 'Recruitment (BDM)', 'Recruitment Head', 'Commissions & Finance', 'Super Admin', 'Leadership', 'RP Admin', 'RP branch manager', 'RP counsellor', 'Master Partner admin'] as const;
 /**
  * Jovial, 18 Nov: Permission Roles lists the portal's 9 GSP and 3 RP roles (the prototype's roles, in this order), each
  * starting from the PM column closest to it; View Only can only look.
@@ -188,7 +188,7 @@ const PERM_FROM: [string, (typeof PM_ROLES)[number]][] = [
   ['gsp-instops', 'Data team'],
   ['gsp-recruitment', 'Recruitment (BDM)'],
   ['rp-ops', 'BAP'],
-  ['rp-admin', 'RP admin'],
+  ['rp-admin', 'RP Admin'],
   ['rp-branch', 'RP branch manager'],
   ['rp-counsellor', 'RP counsellor'],
   // Jovial, 8 Dec (roles sheet): Master Partner in Permission Roles too, from the PM's Master Partner admin column
@@ -686,8 +686,8 @@ const MEGHA = { who: 'Megha Malhotra', email: 'megha.malhotra@gsp.upgrad.com', r
 const RAMISH = { who: 'Ramish', email: 'ramish@gsp.upgrad.com', role: 'Admissions', region: 'India' };
 const KAMRUN = { who: 'Kamrun', email: 'kamrun@gsp.upgrad.com', role: 'Admissions', region: 'Bangladesh' };
 const TRUC = { who: 'Truc', email: 'truc@gsp.upgrad.com', role: 'Admissions', region: 'Vietnam' };
-const ANANYA = { who: 'Ananya Rao', email: 'ananya@horizonoverseas.in', role: 'RP admin', region: 'India' };
-const LAN = { who: 'Lan Nguyen', email: 'lan@saigonbridge.vn', role: 'RP admin', region: 'Vietnam' };
+const ANANYA = { who: 'Ananya Rao', email: 'ananya@horizonoverseas.in', role: 'RP Admin', region: 'India' };
+const LAN = { who: 'Lan Nguyen', email: 'lan@saigonbridge.vn', role: 'RP Admin', region: 'Vietnam' };
 const LAV = { who: 'Lav Likhi', email: 'lav.likhi@gsp.upgrad.com', role: 'Commissions & Finance', region: 'Global' };
 const LALAINE = { who: 'Lalaine Dizon', email: 'lalaine.dizon@gsp.upgrad.com', role: 'IP team', region: 'Global' };
 const RIYA = { who: 'Riya Sen', email: 'riya.sen@gsp.upgrad.com', role: 'Data team', region: 'Global' };

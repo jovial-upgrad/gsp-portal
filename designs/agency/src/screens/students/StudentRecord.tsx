@@ -21,6 +21,7 @@ import { Documents } from './record/Documents';
 import type { Update } from './record/fields';
 import { addJob, addLevel, addTest } from './record/read';
 import './record/record.css';
+import { usePaused } from '../portal/Standing';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 let seq = 1;
@@ -517,6 +518,7 @@ function Applications({
   onOpenApp?: (id: string) => void;
   onNewApp?: (s: Student, courseId?: string) => void;
 }) {
+  const paused = usePaused();
   return s.apps.length ? (
     <div className="rsec">
       <ul className="sapps">
@@ -541,7 +543,7 @@ function Applications({
       </ul>
       {onNewApp && (
         <div>
-          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => onNewApp(s)}>
+          <Button disabled={!!paused} title={paused ?? undefined} variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => onNewApp(s)}>
             Add application
           </Button>
         </div>
@@ -556,7 +558,7 @@ function Applications({
           Find courses for {s.first}
         </Button>
         {onNewApp && (
-          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => onNewApp(s)}>
+          <Button disabled={!!paused} title={paused ?? undefined} variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => onNewApp(s)}>
             Add application
           </Button>
         )}

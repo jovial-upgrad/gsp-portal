@@ -45,7 +45,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
   /* ---------- Onboarding copy and the commission picker ---------- */
   { const { p, ctx } = await open('portal-setup');
     ok('Home’s contact card: “Finish your onboarding so we can assign you a BDM”', (await p.locator('.home__side').innerText()).includes('Finish your onboarding so we can assign you a BDM'));
-    ok('Home says the next step', (await p.locator('.nstep').innerText()).includes('Next: add your business details'));
+    ok('Home says the next step once (audit, 9 Dec): in the setup card, no second Next step card', (await p.locator('.nstep').count()) === 0 && /business details/i.test(await p.locator('main').innerText()));
     ok('no commission statements recipient in the details form (8 Dec)', (await p.locator('#su-cemail').count()) === 0 && !(await p.locator('body').innerText()).includes('Commission statements'));
     await ctx.close(); }
 

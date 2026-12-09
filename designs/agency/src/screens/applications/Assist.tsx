@@ -7,7 +7,7 @@ import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
 import { courseOf, gspContact, type Application, type Msg, type Need } from '../../data/applications';
 import { DocButtons } from '../../components/DocView';
-import { AssistLabel, Thinking } from './parts';
+import { Thinking } from './parts';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -98,7 +98,8 @@ export function Assist({
     <section className="card achat" aria-labelledby="achat-title">
       <header className="achat__head">
         <div className="achat__titles">
-          <AssistLabel eyebrow />
+          {/* 9 Dec (audit): a chat with people at GSP, so not headed with the AI assistant's name */}
+          <span className="achat__k">Chat with GSP</span>
           <h2 id="achat-title" className="acard__title">
             Chat about {s.first}’s application
           </h2>

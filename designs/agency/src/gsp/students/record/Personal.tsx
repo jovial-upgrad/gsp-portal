@@ -7,10 +7,13 @@ import { Icon } from '../../../components/Icon';
 import { countryByName } from '../../../data/partners';
 import { CITIES, fullName, type Student } from '../../../data/students';
 import { fillFromPassport, savePassport } from './read';
-import { expiryNote, parseDate, typeDate, yearsSince } from '../../../data/dates';
+import { expiryNote, parseDate, yearsSince } from '../../../data/dates';
 import { atOtherAgency, isEmail, passportOk, sameStudent } from '../form';
 import { ReadBox, ReadNote, readMs } from '../ReadBox';
 import { Choice, Sel, Txt, type Update } from './fields';
+/** 9 Dec (audit): the profile keeps DD/MM/YYYY; the field shows "2 Nov 2001" through the shared date field. */
+const isoOfDay = (d: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+const dayOfIso = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 
 const PASSPORT = 'passport';
 
@@ -93,26 +96,22 @@ export function Personal({ s, list, update }: { s: Student; list: Student[]; upd
             id="rp-dob"
             label="Date of birth"
             required
-            value={s.dob}
+            value={isoOfDay(s.dob)}
             read={read('dob')}
-            placeholder="DD/MM/YYYY"
-            inputMode="numeric"
-            format={typeDate}
-            onChange={(v) => set({ dob: v })}
+            type="date"
+            onChange={(v) => set({ dob: dayOfIso(v) })}
             hint={dob ? `Age ${yearsSince(dob)}` : undefined}
-            error={s.dob && !dob ? 'Enter the date as DD/MM/YYYY, like 19/05/2002.' : dob && dob.getTime() > Date.now() ? 'The date of birth can’t be in the future.' : null}
+            error={s.dob && !dob ? 'Enter the date, like 19 May 2002.' : dob && dob.getTime() > Date.now() ? 'The date of birth can’t be in the future.' : null}
           />
           <Txt
             id="rp-expiry"
             label="Passport expiry"
             required
-            value={s.passportExpiry}
+            value={isoOfDay(s.passportExpiry)}
             read={read('passportExpiry')}
-            placeholder="DD/MM/YYYY"
-            inputMode="numeric"
-            format={typeDate}
-            onChange={(v) => set({ passportExpiry: v })}
-            error={s.passportExpiry && !parseDate(s.passportExpiry) ? 'Enter the date as DD/MM/YYYY, like 11/02/2033.' : null}
+            type="date"
+            onChange={(v) => set({ passportExpiry: dayOfIso(v) })}
+            error={s.passportExpiry && !parseDate(s.passportExpiry) ? 'Enter the date, like 11 Feb 2033.' : null}
             after={
               exp && (
                 <p className={`field__msg field__msg--${exp.level === 'bad' ? 'error' : 'warn'}`} id="rp-expiry-hint">

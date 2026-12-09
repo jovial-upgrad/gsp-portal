@@ -6,7 +6,7 @@ import { PhoneInput } from '../../components/PhoneInput';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { CITY_EXAMPLE, FOUND_US, countryByName, partnerManagerFor } from '../../data/partners';
-import { DETAILS_ORDER, WHATSAPP_MARKETS, validateDetails, type SignupForm as Form, type SignupState } from '../../screens/signup/model';
+import { DETAILS_ORDER, validateDetails, type SignupForm as Form, type SignupState } from '../../screens/signup/model';
 import { DocSlotRow, previews, slug, useDocUploads } from '../../screens/signup/Documents';
 import { FILE_RULES, docsFor, missingRequired, slotOf } from '../../screens/signup/docs';
 import { Track, type TrackStep } from './Track';
@@ -179,7 +179,6 @@ function DetailsForm({ s, set, onSaved, again }: { s: SignupState; set: SetState
 
   const manager = partnerManagerFor(f.country, f.city, f.ref);
   const refKnown = f.ref.trim() && manager?.role.includes('referral');
-  const whatsapp = WHATSAPP_MARKETS.includes(f.country);
   const fade = reduce ? {} : { initial: { opacity: 0, y: -6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -6 } };
 
   return (
@@ -297,7 +296,7 @@ function DetailsForm({ s, set, onSaved, again }: { s: SignupState; set: SetState
             id="su-phone"
             required
             label="Mobile number"
-            hint={whatsapp ? 'We send application updates and your daily task list on WhatsApp to this number.' : 'Your GSP contact calls you on this number.'}
+            hint="Your GSP contact calls you on this number."
             error={show('phone')}
           >
             <PhoneInput

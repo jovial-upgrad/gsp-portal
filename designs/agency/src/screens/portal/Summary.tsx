@@ -3,6 +3,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { STAGES, clock, courseOf, isOpen, needsYou, progressOf, stageOf, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
 import type { Section } from './model';
+import { usePaused } from './Standing';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -24,6 +25,7 @@ export function Summary({
   go: (k: Section) => void;
   onOpenApp: (id: string) => void;
 }) {
+  const paused = usePaused();
   const reduce = useReducedMotion();
   const open = apps.filter(isOpen);
   const mine = open.filter(needsYou).sort((a, b) => Number(clock(b).late) - Number(clock(a).late) || a.since - b.since);
@@ -125,7 +127,8 @@ export function Summary({
         <ul className="stiles">
           <Start icon="people" title="Add a student" text="Fill their details once and reuse them for every application." onClick={() => go('students')} />
           <Start icon="search" title="Find a course" text="Search by subject, country and intake, with entry requirements." onClick={() => go('courses')} />
-          <Start icon="doc" title="Start an application" text="Pick a student and a course, and GSP takes it from there." onClick={() => go('applications')} />
+          {/* 9 Dec (audit): a suspended agency can't start one, so it isn't offered */}
+          {!paused && <Start icon="doc" title="Start an application" text="Pick a student and a course, and GSP takes it from there." onClick={() => go('applications')} />}
         </ul>
       </motion.section>
     </div>

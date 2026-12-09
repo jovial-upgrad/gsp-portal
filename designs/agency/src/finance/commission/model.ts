@@ -704,14 +704,14 @@ export type InvoiceRequest = { id: string; rp: string; txs: string[]; date: stri
 export const RP_INVOICE_STATES = ['To check', 'Approved', 'Sent back'] as const;
 export type RpInvoiceState = (typeof RP_INVOICE_STATES)[number];
 /** The RP's invoice: one file, covering the requested lines it ticked. */
-export type RpInvoice = { id: string; rp: string; file: FileRef; txs: string[]; by: string; at: number; state: RpInvoiceState; reason?: string; decided?: Stamp };
+export type RpInvoice = { id: string; rp: string; file: FileRef; txs: string[]; by: string; at: number; state: RpInvoiceState; reason?: string; decided?: Stamp; /** 9 Dec (audit): what the RP typed when uploading: its invoice number, date and GST. */ number?: string; date?: string; gst?: number };
 /** GSP paid an RP for some lines. */
 /**
  * GSP's payment to an RP. `recovered` (Jovial, 13 Nov, Q123): how much of each recovery this payment set off, when it
  * couldn't take all of it (the rest stays To recover); a recovery listed without it was set off in full. `repaid`: the RP
  * paid a recovery back itself, after GSP's debit note (Q118).
  */
-export type RpPayment = { id: string; rp: string; txs: string[]; date: string; by: string; at: number; recovered?: Record<string, number>; repaid?: boolean; /** Lav, 18 Nov: what GSP actually paid, in the currency the RP asked for, and the rate used (from the lines' currency). */ paid?: { currency: string; amount: number; rate?: number } };
+export type RpPayment = { id: string; rp: string; txs: string[]; date: string; by: string; at: number; recovered?: Record<string, number>; repaid?: boolean; /** Lav, 18 Nov: what GSP actually paid, in the currency the RP asked for, and the rate used (from the lines' currency). */ paid?: { currency: string; amount: number; rate?: number }; /** 9 Dec (audit): the bank's payment reference, shown to the RP on its paid lines. */ ref?: string };
 /** GSP's debit note to an RP (Jovial, 13 Nov, Q118/Q125): asks it to pay back recoveries GSP had nothing to set against. */
 export type DebitNote = { id: string; number: string; rp: string; txs: string[]; date: string; by: string; at: number };
 /** An override on one line: its amount, due date and hold, and why. The latest for a line counts. */

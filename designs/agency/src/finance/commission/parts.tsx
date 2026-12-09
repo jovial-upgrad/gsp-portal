@@ -267,12 +267,12 @@ export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, 
   }
 }
 /** The Due cell on the RP's own lines (N1): what happens next, never a past date to wait for. */
-export function RpDue({ t, paidOn }: { t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>; paidOn?: string }) {
+export function RpDue({ t, paidOn, paidRef }: { t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>; paidOn?: string; /** 9 Dec (audit): the bank's reference GSP recorded when it paid. */ paidRef?: string }) {
   const w = rpWhen(t, paidOn);
   return (
     <>
       {w.main === '—' ? <span className="muted">—</span> : w.main}
-      {w.sub && <span className="iw-sub">{w.sub}</span>}
+      {w.sub && <span className="iw-sub">{w.sub}{paidOn && paidRef ? ` · Ref ${paidRef}` : ''}</span>}
     </>
   );
 }
@@ -285,7 +285,7 @@ export function RpDue({ t, paidOn }: { t: Pick<Tx, 'due' | 'uniName' | 'status' 
 export const rpFeeText = (t: Pick<Tx, 'fee' | 'amount' | 'currency'>) =>
   t.fee && t.fee > 0 ? `On a tuition fee of ${money(t.fee, t.currency)}: ${pct(Math.round((Math.abs(t.amount) / t.fee) * 10000) / 100)} of it` : 'A fixed amount, not worked out on the fee';
 
-export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean; /** The RP's view: the day GSP paid each line. */ paidOn?: Map<string, string> }) {
+export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, paidRef }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean; /** The RP's view: the day GSP paid each line. */ paidOn?: Map<string, string>; /** And the payment's reference. */ paidRef?: Map<string, string> }) {
   const { history } = useComm();
   const changes = (id: string) => (history ?? []).filter((h) => h.tx === id);
   return (
@@ -345,7 +345,7 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn }: {
                 {!rpView && <HowWorked steps={t.trace} id={`chow-${t.id}`} />}
               </td>
               <td className="num iw-nowrap cstack__half" data-k={rpView ? 'When' : undefined}>
-                {rpView ? <RpDue t={t} paidOn={paidOn?.get(t.id)} /> : t.due ? dayText(t.due) : <span className="muted">Waiting for the date</span>}
+                {rpView ? <RpDue t={t} paidOn={paidOn?.get(t.id)} paidRef={paidRef?.get(t.id)} /> : t.due ? dayText(t.due) : <span className="muted">Waiting for the date</span>}
                 {t.due && t.estimated && !rpView && <span className="iw-sub">Estimated date</span>}
               </td>
               <td className="num ctab__num cstack__half" data-k={rpView ? 'Amount' : undefined}>

@@ -32,7 +32,7 @@ export function StandingBanner({ st, bdm }: { st: Standing; bdm: string }) {
   );
 }
 
-export function RejectedPanel({ bdm }: { bdm: string }) {
+export function RejectedPanel({ bdm, reason }: { bdm: string; reason?: string }) {
   return (
     <div className="pstanding pstanding--final" role="status">
       <span className="pstanding__ic" aria-hidden="true">
@@ -40,7 +40,10 @@ export function RejectedPanel({ bdm }: { bdm: string }) {
       </span>
       <div>
         <p className="pstanding__title">We couldn’t activate this agency</p>
-        <p className="pstanding__text">{bdm || 'Your BDM at GSP'} will call you to explain.</p>
+        {reason && <p className="pstanding__text">Why: {reason}.</p>}
+        <p className="pstanding__text">
+          {bdm || 'Your BDM at GSP'} will call you to explain. To apply again, sign up afresh from the sign-in page once you have what GSP asked for.
+        </p>
       </div>
     </div>
   );

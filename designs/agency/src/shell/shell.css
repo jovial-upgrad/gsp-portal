@@ -262,7 +262,7 @@
     padding: var(--sp-4);
   }
 }
-.tabbar__list { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; z-index: 1; }
+.tabbar__list { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); /* 9 Dec: as many tabs as the role has (RP: six, with Profile) */ position: relative; z-index: 1; }
 .tab {
   position: relative;
   isolation: isolate;
