@@ -24,3 +24,21 @@ export const INVOICED_OR_PAID = 'invoiced or paid lines only (estimates, lines n
  * again), else the line converted at the dashboards' rates (`aud`).
  */
 export const lineAud = (t: Pick<Tx, 'amount' | 'currency' | 'audXero'>, aud: (n: number, cur: string) => number) => (t.audXero ? t.audXero.aud : aud(t.amount, t.currency));
+
+/**
+ * Jovial, 9 Dec (AUD basis): a line in AUD at the Admin › Currency Exchange rate in force on the date its money moved:
+ * a paid line on its paid date, an invoiced line on its invoice date, else its payable date. Older weeks' rates are
+ * kept dated (R425); the week in force is the latest one starting on or before that date (the oldest kept, before it).
+ */
+export type FxAt = { week: string; rows: { code: string; aud: number }[] };
+export function audOnDate(fx: FxAt[], amount: number, cur: string, date: string) {
+  if (cur === 'AUD') return amount;
+  const weeks = [...fx].sort((a, b) => b.week.localeCompare(a.week));
+  const w = weeks.find((x) => x.week <= date) ?? weeks[weeks.length - 1];
+  return amount * (w?.rows.find((r) => r.code === cur)?.aud ?? 0);
+}
+/** The date a line's money moved: paid date, else invoice date, else its payable date. */
+export function moneyDate(t: Pick<Tx, 'id' | 'trigger'>, paidOn: Map<string, string>, invoicedOn: (t: Pick<Tx, 'id' | 'trigger'>) => string) {
+  return paidOn.get(t.id) || invoicedOn(t) || t.trigger;
+}
+export const AUD_BASIS = 'AUD at the Admin › Currency Exchange rate in force on the paid date (a line Finance entered from Xero keeps its Xero AUD)';
