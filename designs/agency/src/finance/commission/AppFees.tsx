@@ -250,13 +250,9 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
               end();
             }}
           >
-            <span className={`control gedit__control ${bad ? 'is-invalid' : ''}`}>
-              {kind === 'money' && (
-                <span className="gedit__cur" aria-hidden="true">
-                  {currency}
-                </span>
-              )}
-              {kind === 'select' ? (
+            {/* Jovial, 10 Dec: a select is its own control, not one inside another */}
+            {kind === 'select' ? (
+              <span className="gedit__control gedit__control--select">
                 <SelectInput id={`${prefix}-${id}`} value={v} placeholder="Choose" invalid={bad} onChange={(e) => (setV(e.target.value), setBad(false))}>
                   {options.map((o) => (
                     <option key={o} value={o}>
@@ -264,7 +260,15 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
                     </option>
                   ))}
                 </SelectInput>
-              ) : kind === 'lines' ? (
+              </span>
+            ) : (
+            <span className={`control gedit__control ${bad ? 'is-invalid' : ''}`}>
+              {kind === 'money' && (
+                <span className="gedit__cur" aria-hidden="true">
+                  {currency}
+                </span>
+              )}
+              {kind === 'lines' ? (
                 <textarea id={`${prefix}-${id}`} className="control__input num" rows={3} value={v} aria-invalid={bad || undefined} aria-describedby={hint ? `${prefix}-${id}-hint` : undefined} onChange={(e) => (setV(e.target.value), setBad(false))} />
               ) : (
                 <input
@@ -283,6 +287,7 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
                 />
               )}
             </span>
+            )}
             {bad && (
               <span id={`${prefix}-${id}-err`} className="gedit__err" role="alert">
                 {kind === 'date' ? 'Pick a date.' : kind === 'select' ? 'Choose one.' : kind === 'lines' ? hint ?? 'Check each line.' : kind === 'number' ? 'Enter a number.' : zero ? 'Enter the amount as a number (0 for none).' : 'Enter the fee as a number.'}
