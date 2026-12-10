@@ -561,7 +561,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
           const abn = s.records.find((r) => r.rp === rp.id)?.abn;
           const sums = sumBy(picked);
           const curs = Object.keys(sums);
-          const gstPct = abn ? s.settings.rpGst ?? 0 : 0;
+          const gstPct = abn ? s.settings.rpGst?.[rp.country] ?? 0 : 0;
           return { number: d.number, date: todayIso(), gst: gstPct && curs.length === 1 ? { currency: curs[0], amount: Math.round(sums[curs[0]] * gstPct) / 100 } : null };
         })()}
         onSend={(file, txs, meta) => {

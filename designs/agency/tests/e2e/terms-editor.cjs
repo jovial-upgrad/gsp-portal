@@ -162,7 +162,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     await esc(p, 500);
     // MP terms: Edit (not Change terms), today valid, a confirm, and a version from tomorrow shown as From
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partner/ }).first().click(); await wait(500);
-    const mpRow = p.locator('main tbody tr').filter({ hasText: 'MP on top' }).first();
+    const mpRow = p.locator('main tbody tr').filter({ hasText: 'Both MP & RP' }).first();
     const mpName = (await mpRow.locator('td').first().innerText()).split('\n')[0].trim();
     const pctBefore = (await mpRow.locator('td').nth(2).innerText()).split('\n')[0].trim();
     await rowMenu(p, mpName, /^Edit$/);

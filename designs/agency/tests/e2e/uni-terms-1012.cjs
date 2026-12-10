@@ -25,7 +25,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
   await p.locator('main tbody tr').first().click(); await wait(900);
   const radios = await p.locator('#cut-basis [role=radio]').allInnerTexts();
-  ok(radios.join('|') === 'Gross tuition|Net of scholarship', `Rates are on: ${radios.join(' / ')}`);
+  ok(radios.join('|') === 'Gross tuition|Net tuition', `Rates are on: ${radios.join(' / ')}`);
   ok((await p.locator('label[for=cut-unit]').innerText()).startsWith('Commission frequency'), 'Commission frequency');
   await p.locator('#cut-unit').selectOption('Per unit'); await wait(200);
   ok((await p.locator('#cut-charge option').allInnerTexts()).join('|') === 'Whole course|Units', 'Chargeable for follows the frequency (per unit: whole course, units)');

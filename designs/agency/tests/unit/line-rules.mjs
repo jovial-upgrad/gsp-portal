@@ -84,40 +84,11 @@ try {
     ok('E28 a closed application raises no exception to fix', !r.exceptions.some((e) => e.app === x.id && e.type !== 'No terms'));
   }
   {
+    // Jovial, 10 Dec: no "Not enrolled after": an estimate long past its course start stays an estimate
     const x = soloOf(early);
-    const lapsed = est(x, { start: '2026-08-01', scholarship: 0 });
-    const apps = apps1.map((a) => (a.id === x.id ? lapsed : a));
-    const r = run(apps).res;
-    ok('Q9 not enrolled 60 days after the course start: Not payable', linesOf(r, x.id).length > 0 && linesOf(r, x.id).every((t) => t.status === 'Not payable' && /Not enrolled 60 days/.test(t.nopayWhy ?? '')), linesOf(r, x.id).map((t) => `${t.status} ${t.nopayWhy}`).join(' | '));
-    const was = store.commState().settings;
-    store.setComm((s) => ({ ...s, settings: { ...s.settings, lapseDays: 200 } }));
-    const r2 = run(apps).res;
-    ok('Q9 the days come from Settings (200: still an estimate)', linesOf(r2, x.id).every((t) => t.status !== 'Not payable'));
-    store.setComm((s) => ({ ...s, settings: was }));
-  }
-
-  {
-    // Jovial, 3 Dec: no course start entered: the 60 days count from the end of the intake's month, not its 1st
-    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const today = store.ctxOf().today;
-    const lapse = store.commState().settings.lapseDays ?? 60;
-    const plus = (y, m, d) => new Date(Date.UTC(y, m, d + lapse)).toISOString().slice(0, 10);
-    // a month whose 1st + 60 days has passed but whose last day + 60 hasn't; and one long enough ago for both to have passed
-    let between = null, gone = null;
-    for (let back = 0; back < 8; back++) {
-      const d = new Date(Date.parse(today)); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back);
-      const y = d.getUTCFullYear(), m = d.getUTCMonth();
-      const first = plus(y, m, 1), last = plus(y, m + 1, 0);
-      if (!between && first < today && last >= today) between = `${MON[m]} ${y}`;
-      if (!gone && last < today) gone = `${MON[m]} ${y}`;
-    }
-    const x = soloOf(early);
-    const noStart = (intake) => ({ ...est(x, { scholarship: 0 }), intake });
-    const r1 = run(apps1.map((a) => (a.id === x.id ? noStart(between) : a))).res;
-    ok(`3 Dec: no course start, ${between} intake: still an estimate (counted from the end of the month)`, !!between && linesOf(r1, x.id).length > 0 && linesOf(r1, x.id).every((t) => t.status !== 'Not payable'), linesOf(r1, x.id).map((t) => `${t.status} ${t.nopayWhy ?? ''}`).join(' | '));
-    const r2 = run(apps1.map((a) => (a.id === x.id ? noStart(gone) : a))).res;
-    ok(`3 Dec: no course start, ${gone} intake: Not payable, and it says it counted from the end of the intake’s month`, linesOf(r2, x.id).length > 0 && linesOf(r2, x.id).every((t) => t.status === 'Not payable' && new RegExp(`Not enrolled ${lapse} days after the end of the ${gone} intake’s month`).test(t.nopayWhy ?? '')), linesOf(r2, x.id).map((t) => `${t.status} ${t.nopayWhy}`).join(' | '));
-    ok('3 Dec: lapseFrom counts from the course start entered, else the last day of the intake month', store.lapseFrom({ fees: { start: '2026-02-16' }, intake: 'Feb 2026' }).day === '2026-02-16' && store.lapseFrom({ fees: {}, intake: 'Feb 2026' }).day === '2026-02-28' && store.lapseFrom({ intake: 'Dec 2026' }).day === '2026-12-31');
+    const old = est(x, { start: '2026-01-05', scholarship: 0 });
+    const r = run(apps1.map((a) => (a.id === x.id ? old : a))).res;
+    ok('10 Dec: no Not enrolled after: an old estimate is not made Not payable', linesOf(r, x.id).length > 0 && linesOf(r, x.id).every((t) => t.status !== 'Not payable'), linesOf(r, x.id).map((t) => `${t.status} ${t.nopayWhy ?? ''}`).join(' | '));
   }
   {
     // Jovial, 3 Dec: To review takes Ready to invoice lines, plus Expected lines due within Settings' days
@@ -205,7 +176,8 @@ try {
     const M = await vite.ssrLoadModule('/src/finance/commission/model.ts');
     // the seeded invoices went out in the monthly Exports for Xero, so they change only by Change amount or Credit note
     const s0 = store.commState();
-    ok('QA r3: every seeded invoice line is exported', s0.invoices.every((i) => i.txs.every((x) => store.exportedTx(s0, x))) && (s0.exports ?? []).length > 0);
+    // 10 Dec: E33 above now finds an estimate to invoice early (none lapse any more), so only the seed's invoices are checked
+    ok('QA r3: every seeded invoice line is exported', s0.invoices.filter((i) => i.by !== 'Tester').every((i) => i.txs.every((x) => store.exportedTx(s0, x))) && (s0.exports ?? []).length > 0);
     // AUD lines with GST, invoiced and nothing in yet: raise invoices on ready ones if the seed hasn't enough
     const gstLines = () => { const r = run().res; return r.txs.filter((x) => x.side === 'uni' && x.currency === 'AUD' && x.gst > 0 && x.invoice && ['Invoiced', 'Overdue'].includes(x.status) && !x.received && !x.adjusts && !x.reverses && !x.credited && x.amount > 100 && !r.txs.some((y) => y.adjusts === x.id)); };
     let pool = gstLines();

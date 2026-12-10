@@ -24,7 +24,7 @@ import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, FEE_BASIS_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
+import { ACTION_FROM, FEE_BASIS_LABEL, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
@@ -606,7 +606,7 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
       {mpOn && (
         <Card title={`Master partner terms · ${mpName(mpOn.mp)}`} aside={verTag(mpV, mpVs.length)}>
           <dl className="lw-dl">
-            <Row k="How GSP pays">{mpOn.T.model}</Row>
+            <Row k="How GSP pays">{MP_MODEL_LABEL[mpOn.T.model]}</Row>
             <Row k="Share">{pct(mpOn.T.share)} of what GSP earns{mpOn.T.fromRp ? ', taken from the RP’s share' : ''}</Row>
             {mpOn.T.addl != null && <Row k="Additional commission passed on">{pct(mpOn.T.addl)}</Row>}
             {mpV && <Row k="This version">{spanText(mpV)}</Row>}

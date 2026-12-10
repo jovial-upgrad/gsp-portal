@@ -13,7 +13,7 @@ import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, uniCurrency, useComm } from './store';
-import { HIGHER, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
+import { HIGHER, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
@@ -93,7 +93,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
           ['Master partner', mpName(mpOn.mp)],
           ['How GSP pays', mpOn.T.model === 'All through the MP' ? `Commission is paid through ${mpName(mpOn.mp)}: ${rp.name} gets no lines from GSP` : `${mpName(mpOn.mp)} gets ${pct(mpOn.T.share)} ${mpOn.T.fromRp ? 'taken from' : 'on top of'} ${rp.name}’s share`],
           ['MP’s %', `${pct(mpOn.T.share)} of what GSP earns`],
-          ['From', <span key="f" className="num">{mpV?.from ? dayText(mpV.from) : 'The start'}{mpUp.map((x) => <UpcomingNote key={x.n} v={x} detail={`${x.body.model}, ${pct(x.body.share)}`} />)}</span>],
+          ['From', <span key="f" className="num">{mpV?.from ? dayText(mpV.from) : 'The start'}{mpUp.map((x) => <UpcomingNote key={x.n} v={x} detail={`${MP_MODEL_LABEL[x.body.model]}, ${pct(x.body.share)}`} />)}</span>],
         ]}
       />
     </Section>

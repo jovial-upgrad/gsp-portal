@@ -293,6 +293,9 @@ export function BandBonusEditor({ id, items, bands, onChange, cur, tried }: { id
   const up = (i: number, p: Partial<BandBonus>) => onChange(items.map((b, j) => (j === i ? { ...b, ...p } : b)));
   const nums = Array.from({ length: bands }, (_, k) => String(k + 1));
   return (
+    <>
+    {/* Jovial, 10 Dec: what a band bonus is, and what "per student" means */}
+    <p className="cform__hint">A one-off bonus on top of the tier’s rate, for each student counted in the band, paid with their first study period. With Retrospective on, every student in the year gets it once the band is reached.</p>
     <RuleList id={id} empty={bands ? 'No band bonuses.' : 'Add tier bands first.'} add="Add band bonus" onAdd={() => bands && onChange([...items, { band: Math.min(bands, (items[items.length - 1]?.band ?? 0) + 1), kind: 'Amount', value: NaN }])} error={tried ? items.map((b) => bandBonusBad(b, bands)).find(Boolean) : null}>
       {items.map((b, i) => (
         <RuleCard key={i} title={`Band ${b.band} bonus`} removeLabel={`Remove band bonus ${i + 1}`} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
@@ -305,6 +308,7 @@ export function BandBonusEditor({ id, items, bands, onChange, cur, tried }: { id
         </RuleCard>
       ))}
     </RuleList>
+    </>
   );
 }
 

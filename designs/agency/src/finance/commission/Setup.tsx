@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { QUEUE_REFS } from '../work/data';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { MoreMenu } from '../../components/MoreMenu';
@@ -648,7 +647,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   // Jovial, 2 Dec: how GSP pays each master partner for its RPs' students
   const mpTab = (
     <>
-      <p className="cline">How GSP pays each master partner for its RPs’ students: all through the MP (its RPs get nothing from GSP), or the MP on top of each RP. A flat %, of what GSP earns; it changes from a day and never ends.</p>
+      <p className="cline">How GSP pays each master partner for its RPs’ students: only the MP (its RPs get nothing from GSP), or both the MP and each RP. A flat %, of what GSP earns; it changes from a day and never ends.</p>
       <Card count={`${(s.mpTerms ?? []).length} with terms`} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />} action={addBtn('mps')}>
         <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ("")} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} />
       </Card>
@@ -657,7 +656,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   );
 
   const S = s.settings;
-  const days = (d: number[]) => (d.length ? `${d.join(', ')} days` : 'None');
   const stTab = (
     <>
       <div className="cset__lead">
@@ -669,7 +667,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
           ['cset-st-dates', 'Dates and claims', 'How periods are counted, and what to use when a date is missing.', [
             ['Financial year starts', new Date(Date.UTC(2000, S.fyStart - 1, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })],
             ['Census fallback', `${S.fallbackWeeks} weeks after the study period starts (an estimated date)`],
-            ['Not enrolled after', `${S.lapseDays ?? 60} days after the course start (none entered: the end of the intake’s month): an estimate's lines become Not payable`],
             ['To review takes', `Ready to invoice lines, plus Expected lines due within ${S.reviewDueDays ?? 30} days`],
             ['RPs can claim for', `${S.rpClaimMonths} months after the study period ends`],
             ['Chase a recovery after', `${S.recoveryChaseDays ?? 90} days with nothing to set it against`],
@@ -681,15 +678,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
             ['Invoices to universities go from', S.invoiceFrom],
             ['Largest file', `${S.maxFileMb} MB`],
           ]],
-          ['cset-st-reminders', 'Reminders and notifications', 'When Finance is reminded (days after a payment falls due), and who hears of a university’s message about commission. The RP gets no reminders about its invoice.', [
-            ['Remind Finance to invoice a university', days(S.reminders.raise ?? [])],
-            ['Remind Finance of a university payment', days(S.reminders.uniPayment)],
-            ['Remind Finance to pay an RP', days(S.reminders.rpPayment)],
-            ['A university’s chat message', S.chatAlert?.words.length ? `Notifies ${QUEUE_REFS.find((q) => q.id === S.chatAlert!.queue)?.name ?? 'no queue'} when it names ${S.chatAlert.words.map((w) => `“${w}”`).join(', ')}` : 'Notifies no one'],
-          ]],
-          ['cset-st-lists', 'Regions, RP invoices and numbers', 'Region groups the forms offer, GST on RP invoices and the invoice and bill number prefixes.', [
-            ['Region groups', Object.entries(S.regionGroups).map(([k, c]) => `${k} (${c.join(', ')})`).join('; ') || 'None', 'wide'],
-            ['GST on RP invoices', S.rpGst == null ? 'None' : `${S.rpGst}%`],
+          ['cset-st-lists', 'RP invoices and numbers', 'GST on RP invoices, by the RP’s country, and the invoice and bill number prefixes.', [
+            ['GST on RP invoices', Object.entries(S.rpGst ?? {}).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
             ['Invoice, credit note and bill number prefixes', `${S.invPrefix || 'None'} · ${S.cnPrefix || 'None'} · ${S.billPrefix || 'None'}`],
           ]],
         ] as [string, string, string, ([string, ReactNode] | [string, ReactNode, 'wide'])[]][]

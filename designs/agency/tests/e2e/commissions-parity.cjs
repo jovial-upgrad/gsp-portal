@@ -77,7 +77,7 @@ const openApp = async (p, nav, id) => {
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Settings/ }).click();
     await wait(600);
     const st = await main();
-    ok(st.includes('Census fallback') && st.includes('GST on invoices to universities') && st.includes('Region groups'), 'Setup › Settings: fallback weeks, GST, region groups (R196: the RP share after year 1 is fixed in the product)');
+    ok(st.includes('Census fallback') && st.includes('GST on invoices to universities') && !st.includes('Region groups'), 'Setup › Settings: fallback weeks, GST, region groups (R196: the RP share after year 1 is fixed in the product)');
     await p.getByRole('button', { name: 'Edit settings' }).click();
     await wait(600);
     ok((await p.getByText('Edit Commission settings').count()) > 0, 'Edit settings opens its form');

@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { QUEUE_REFS } from '../work/data';
 import { Sheet, SheetCancel } from '../../components/Sheet';
 import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
@@ -277,7 +276,8 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const name = info?.name ?? '';
   // the countries GST applies in come from Settings' GST by destination (Australia)
-  const gstCountry = !!info && info.country in s.settings.gst;
+  // Jovial, 10 Dec: an RP can register for GST where Settings has GST on RP invoices for its country
+  const gstCountry = !!info && info.country in (s.settings.rpGst ?? {});
   const commit = () => {
     saveRecord({ rp, agreement, from, to: to || undefined, abn: gstCountry && gst ? abn.replace(/\s/g, '') : undefined }, me);
     onSaved(rp);
@@ -344,7 +344,7 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
         </Field>
         {gstCountry && (
           <>
-            <Field id="crec-gst" label="GST" optional className="iform__wide" hint={`Ticked: GSP’s filled-in invoice adds ${s.settings.rpGst ?? 0}% GST and shows the ABN; an invoice without the ABN is sent back.`}>
+            <Field id="crec-gst" label="GST" optional className="iform__wide" hint={`Ticked: GSP’s filled-in invoice adds ${s.settings.rpGst?.[info?.country ?? ''] ?? 0}% GST and shows the ABN; an invoice without the ABN is sent back.`}>
               <Checkbox id="crec-gst" checked={gst} onChange={setGst}>
                 GST registered (ABN)
               </Checkbox>
@@ -661,53 +661,35 @@ export { GroupForm, TermsForm } from './TermsEditor';
 
 /* ---------- Commission settings ---------- */
 
-const daysText = (d: number[]) => d.join(', ');
-const daysOf = (t: string) => t.split(/[\s,]+/).filter(Boolean).map(Number);
-/** Comma-separated words, trimmed, each once (any case). */
-const wordsOf = (t: string) => [...new Map(t.split(',').map((w) => w.trim()).filter(Boolean).map((w) => [w.toLowerCase(), w] as const)).values()];
 
 /** Edit Commission settings (Finance › Setup › Settings): the rules every line uses. */
 export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me: string; onClose: () => void; onSaved: () => void }) {
   const s = useComm();
   const [v, setV] = useState<Settings>(s.settings);
   const [gstRows, setGstRows] = useState<{ dest: string; pct: number | null }[]>([]);
-  const [grpRows, setGrpRows] = useState<{ name: string; countries: string[] }[]>([]);
-  const [t, setT] = useState({ rpGst: '', invPrefix: '', cnPrefix: '', billPrefix: '', uniPayment: '', rpPayment: '', raise: '', chatWords: '', chatQueue: '' });
+  // Jovial, 10 Dec: GST on RP invoices by the RP's country, as GST on university invoices is by destination
+  const [rpGstRows, setRpGstRows] = useState<{ country: string; pct: number | null }[]>([]);
+  const [t, setT] = useState({ invPrefix: '', cnPrefix: '', billPrefix: '' });
   const [tried, setTried] = useState(false);
-  const dirty = useDirty(open, { v, gstRows, grpRows, t });
+  const dirty = useDirty(open, { v, gstRows, rpGstRows, t });
   useEffect(() => {
     if (!open) return;
     const x = s.settings;
     setV(x);
     setGstRows(Object.entries(x.gst).map(([dest, pct]) => ({ dest, pct: pct ?? null })));
-    setGrpRows(Object.entries(x.regionGroups).map(([name, countries]) => ({ name, countries })));
-    setT({
-      rpGst: x.rpGst == null ? '' : String(x.rpGst),
-      invPrefix: x.invPrefix ?? '',
-      cnPrefix: x.cnPrefix ?? '',
-      billPrefix: x.billPrefix ?? '',
-      uniPayment: daysText(x.reminders.uniPayment),
-      raise: daysText(x.reminders.raise ?? []),
-      rpPayment: daysText(x.reminders.rpPayment),
-      chatWords: (x.chatAlert?.words ?? []).join(', '),
-      chatQueue: x.chatAlert?.queue ?? '',
-    });
+    setRpGstRows(Object.entries(x.rpGst ?? {}).map(([country, pct]) => ({ country, pct: pct ?? null })));
+    setT({ invPrefix: x.invPrefix ?? '', cnPrefix: x.cnPrefix ?? '', billPrefix: x.billPrefix ?? '' });
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Settings>) => setV((x) => ({ ...x, ...p }));
   const up = (k: keyof typeof t) => (e: { target: { value: string } }) => setT((x) => ({ ...x, [k]: e.target.value }));
-  const days = (x: string) => daysOf(x).every((n) => Number.isInteger(n) && n >= 0 && n <= 120);
   const err = {
     weeks: !wholeIn(v.fallbackWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
-    lapse: !wholeIn(v.lapseDays ?? 60, 1, 365) ? 'A whole number of days, 1 to 365.' : null,
     review: !wholeIn(v.reviewDueDays ?? 30, 1, 365) ? 'A whole number of days, 1 to 365.' : null,
     claim: !wholeIn(v.rpClaimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     chase: !wholeIn(v.recoveryChaseDays ?? 90, 1, 730) ? 'A whole number of days, 1 to 730.' : null,
     gst: gstRows.some((g) => !g.dest || pctBad(g.pct, true)) ? 'Choose the destination and a % from 0 to 100.' : new Set(gstRows.map((g) => g.dest)).size < gstRows.length ? 'Each destination once.' : null,
-    groups: grpRows.some((g) => !g.name.trim() || !g.countries.length) ? 'Name each group and choose its countries.' : new Set(grpRows.map((g) => g.name.trim().toLowerCase())).size < grpRows.length ? 'Each group name once.' : null,
-    rpGst: t.rpGst.trim() !== '' && !(Number(t.rpGst) >= 0 && Number(t.rpGst) <= 100) ? 'A % from 0 to 100.' : null,
-    days: ![t.uniPayment, t.rpPayment, t.raise].every(days) ? 'Days, like 0, 7, 14.' : null,
-    chatQueue: wordsOf(t.chatWords).length && !t.chatQueue ? 'Choose the queue to notify.' : null,
+    rpGst: rpGstRows.some((g) => !g.country || pctBad(g.pct, true)) ? 'Choose the country and a % from 0 to 100.' : new Set(rpGstRows.map((g) => g.country)).size < rpGstRows.length ? 'Each country once.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
@@ -717,13 +699,10 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       {
         ...v,
         gst: Object.fromEntries(gstRows.map((g) => [g.dest, g.pct!])),
-        regionGroups: Object.fromEntries(grpRows.map((g) => [g.name.trim(), g.countries])),
-        rpGst: t.rpGst.trim() === '' ? undefined : Number(t.rpGst),
+        rpGst: Object.fromEntries(rpGstRows.map((g) => [g.country, g.pct!])),
         invPrefix: t.invPrefix.trim() || undefined,
         cnPrefix: t.cnPrefix.trim() || undefined,
         billPrefix: t.billPrefix.trim() || undefined,
-        reminders: { uniPayment: daysOf(t.uniPayment), rpPayment: daysOf(t.rpPayment), raise: daysOf(t.raise) },
-        chatAlert: { words: wordsOf(t.chatWords), queue: t.chatQueue },
       },
       me,
       'Commission settings',
@@ -745,21 +724,20 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       <Field id="cst-weeks" label="Census fallback (weeks)" required error={show('weeks')} hint="When an application has no census date: the study period’s start plus these weeks, shown as an estimated date.">
         <TextInput id="cst-weeks" inputMode="numeric" value={numText(v.fallbackWeeks)} invalid={!!show('weeks')} onChange={(e) => set({ fallbackWeeks: numOf(e.target.value) ?? NaN })} />
       </Field>
-      <Field id="cst-lapse" label="Not enrolled after (days)" required error={show('lapse')} hint="Days after the course start that an application still not enrolled stops earning: its estimate lines become Not payable. With no course start entered, counted from the end of the intake’s month.">
-        <TextInput id="cst-lapse" inputMode="numeric" value={numText(v.lapseDays ?? 60)} invalid={!!show('lapse')} onChange={(e) => set({ lapseDays: numOf(e.target.value) ?? NaN })} />
-      </Field>
+      {/* Jovial, 10 Dec: no "Not enrolled after": an application stops earning when Admissions closes or defers it, or Finance marks its lines Not payable */}
       <Field id="cst-review" label="To review: Expected lines due within (days)" required error={show('review')} hint="Commission lines’ To review takes Ready to invoice lines, plus Expected lines due within these days.">
         <TextInput id="cst-review" inputMode="numeric" value={numText(v.reviewDueDays ?? 30)} invalid={!!show('review')} onChange={(e) => set({ reviewDueDays: numOf(e.target.value) ?? NaN })} />
       </Field>
       <FormSec title="RPs" note="The defaults for every RP; an RP’s record can change them." />
-      <Field id="cst-claim" label="RPs can claim for (months)" required error={show('claim')} hint="After the study period ends; an agreement can say otherwise. Past it the line stays on the portal, isn’t closed and the RP isn’t told: Finance adjusts the books.">
+      {/* Jovial, 10 Dec: no subtext on these two */}
+      <Field id="cst-claim" label="RPs can claim for (months)" required error={show('claim')}>
         <TextInput id="cst-claim" inputMode="numeric" value={numText(v.rpClaimMonths)} invalid={!!show('claim')} onChange={(e) => set({ rpClaimMonths: numOf(e.target.value) ?? NaN })} />
       </Field>
-      <Field id="cst-chase" label="Chase a recovery after (days)" required error={show('chase')} hint="A recovery with no payment to set it against this long goes to To do › Recoveries to chase, for a debit note to the RP.">
+      <Field id="cst-chase" label="Chase a recovery after (days)" required error={show('chase')}>
         <TextInput id="cst-chase" inputMode="numeric" value={numText(v.recoveryChaseDays ?? 90)} invalid={!!show('chase')} onChange={(e) => set({ recoveryChaseDays: numOf(e.target.value) ?? NaN })} />
       </Field>
-      {/* Jovial, 18 Nov: RP share after year 1 and What the RP sees are fixed in the product, not set here */}
-      <FormSec title="Invoices and regions" />
+      {/* Jovial, 10 Dec: no region groups; a condition picks countries */}
+      <FormSec title="GST" />
       <div className="cform__wide">
         <p className="cform__label">GST on GSP’s invoices to universities</p>
         <p className="cform__hint">By destination. Nowhere else.</p>
@@ -779,16 +757,18 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         </RuleList>
       </div>
       <div className="cform__wide">
-        <p className="cform__label">Region groups</p>
-        <p className="cform__hint">A name for several countries, like SEA. Rate rows, promotions, bonuses and notices can choose a group instead of one country.</p>
-        <RuleList id="cst-groups" empty="No region groups." add="Add region group" onAdd={() => setGrpRows((x) => [...x, { name: '', countries: [] }])} error={show('groups')}>
-          {grpRows.map((g, i) => (
-            <RuleCard key={i} title={g.name || `Region group ${i + 1}`} removeLabel={`Remove region group ${i + 1}`} onRemove={() => setGrpRows((x) => x.filter((_, j) => j !== i))}>
-              <Field id={`cst-grp-n-${i}`} label="Name" required>
-                <TextInput id={`cst-grp-n-${i}`} value={g.name} onChange={(e) => setGrpRows((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
+        <p className="cform__label">GST on RP invoices</p>
+        <p className="cform__hint">By the RP’s country. A GST-registered RP there adds it to its invoice.</p>
+        <RuleList id="cst-rpgst" empty="No GST on RP invoices." add="Add country" onAdd={() => setRpGstRows((x) => [...x, { country: '', pct: null }])} error={show('rpGst')}>
+          {rpGstRows.map((g, i) => (
+            <RuleCard key={i} title={g.country || `Country ${i + 1}`} removeLabel={`Remove RP GST ${i + 1}`} onRemove={() => setRpGstRows((x) => x.filter((_, j) => j !== i))}>
+              <Field id={`cst-rpgst-c-${i}`} label="RP’s country" required>
+                <SelectInput id={`cst-rpgst-c-${i}`} value={g.country} placeholder="Choose" onChange={(e) => setRpGstRows((x) => x.map((y, j) => (j === i ? { ...y, country: e.target.value } : y)))}>
+                  {options(COUNTRIES.map((c) => c.name))}
+                </SelectInput>
               </Field>
-              <Field id={`cst-grp-c-${i}`} label="Countries" required className="crule__wide">
-                <MultiPick id={`cst-grp-c-${i}`} label="Countries" value={g.countries} options={COUNTRIES.map((c) => c.name)} onChange={(countries) => setGrpRows((x) => x.map((y, j) => (j === i ? { ...y, countries } : y)))} empty="Choose the countries" search />
+              <Field id={`cst-rpgst-p-${i}`} label="GST (%)" required>
+                <TextInput id={`cst-rpgst-p-${i}`} inputMode="decimal" value={numText(g.pct)} onChange={(e) => setRpGstRows((x) => x.map((y, j) => (j === i ? { ...y, pct: numOf(e.target.value) } : y)))} />
               </Field>
             </RuleCard>
           ))}
@@ -796,43 +776,17 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </div>
       {/* Jovial, 18 Nov: notice document types, student types and their countries, live-from and forecast-from dates and the part payment, not payable and send-back reasons are fixed in the product: no settings */}
       <FormSec title="Invoice numbers" />
-      <Field id="cst-rpgst" label="GST on RP invoices (%)" error={show('rpGst')} hint="Added to a GST-registered Australian RP's filled-in invoice (R158).">
-        <TextInput id="cst-rpgst" inputMode="decimal" value={t.rpGst} invalid={!!show('rpGst')} onChange={up('rpGst')} />
-      </Field>
-      <Field id="cst-invpre" label="Invoice number prefix" optional hint="Shown before the invoice number Finance types (Suman, 18 Nov).">
+      {/* Jovial, 10 Dec: no subtext on the number fields */}
+      <Field id="cst-invpre" label="Invoice number prefix" optional>
         <TextInput id="cst-invpre" value={t.invPrefix} onChange={up('invPrefix')} />
       </Field>
-      <Field id="cst-cnpre" label="Credit note number prefix" optional hint="Shown before the credit note number Finance types: its own sequence, like invoices' (Suman, 7 Dec).">
+      <Field id="cst-cnpre" label="Credit note number prefix" optional>
         <TextInput id="cst-cnpre" value={t.cnPrefix} onChange={up('cnPrefix')} />
       </Field>
-      <Field id="cst-billpre" label="Bill number prefix (RP lines)" optional hint="An RP line's bill number: this, then the number of the university invoice it follows. Finance only.">
+      <Field id="cst-billpre" label="Bill number prefix (RP lines)" optional>
         <TextInput id="cst-billpre" value={t.billPrefix} onChange={up('billPrefix')} />
       </Field>
-      <FormSec title="Reminders to Finance" note="Days, separated by commas. Bell and email; no escalation. The RP gets no reminders about its invoice." />
-      {/* Suman, 7 Dec: reminders while a line is Ready to invoice, until it's invoiced (the task, T86, stays open too) */}
-      <Field id="cst-r1" label="Remind Finance to invoice a university (days)" required error={show('days')} hint="From the day a line is Ready to invoice, until it’s invoiced.">
-        <TextInput id="cst-r1" value={t.raise} invalid={!!show('days')} onChange={up('raise')} />
-      </Field>
-      <Field id="cst-r2" label="Remind Finance of a university payment (days)" required error={show('days')} hint="From the line’s due date.">
-        <TextInput id="cst-r2" value={t.uniPayment} invalid={!!show('days')} onChange={up('uniPayment')} />
-      </Field>
-      <Field id="cst-r3" label="Remind Finance to pay an RP (days)" required error={show('days')} hint="After Pay within, for Approved lines.">
-        <TextInput id="cst-r3" value={t.rpPayment} invalid={!!show('days')} onChange={up('rpPayment')} />
-      </Field>
-      {/* Jovial, 3 Dec: a university's chat mention is a notification, not a task (T104 is off) */}
-      <FormSec title="A university’s chat message" note="When a university writes in an application’s chat with any of these words, the people in the queue are notified on the bell. No task." />
-      <Field id="cst-chatw" label="Words" optional hint="Separated by commas. Whole words, any case; a plural counts too. Empty: nobody is notified.">
-        <TextInput id="cst-chatw" value={t.chatWords} onChange={up('chatWords')} />
-      </Field>
-      <Field id="cst-chatq" label="Notify the people in" required={wordsOf(t.chatWords).length > 0} error={show('chatQueue')}>
-        <SelectInput id="cst-chatq" value={t.chatQueue} placeholder="Choose a queue" invalid={!!show('chatQueue')} onChange={(e) => setT((x) => ({ ...x, chatQueue: e.target.value }))}>
-          {QUEUE_REFS.map((q) => (
-            <option key={q.id} value={q.id}>
-              {q.name}
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
+      {/* Jovial, 10 Dec: no Reminders to Finance and no university chat message notification */}
     </FormSheet>
   );
 }

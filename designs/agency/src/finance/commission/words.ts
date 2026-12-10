@@ -3,7 +3,7 @@
  * master partner's terms says. The Commission tabs show them; Versions compares one version with the one before, so
  * Finance sees what changed without reading two contracts side by side.
  */
-import { COMM_LEVELS, FEE_BASIS_LABEL, addlText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
+import { COMM_LEVELS, FEE_BASIS_LABEL, MP_MODEL_LABEL, addlText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
 import { rowLabel } from './pricing';
 
 export type Words = [label: string, value: string][];
@@ -63,11 +63,9 @@ export function agreementWords(a: AgreementTerms): Words {
 /** A master partner's terms, in words. */
 export function mpWords(m: MpTermsBody): Words {
   return [
-    ['How GSP pays it', m.model],
+    ['How GSP pays it', MP_MODEL_LABEL[m.model] ?? m.model],
     ['Its share', `${pct(m.share)} of what GSP earns${m.model === 'MP on top' && m.fromRp ? ', taken from the RP’s share' : ''}`],
     ['Additional commission passed on', m.addl == null ? 'The same %' : pct(m.addl)],
-    ['Payout currency', m.currency || 'The university’s'],
-    ['GST registered', m.gst ? 'Yes' : 'No'],
     ['Pay within', `${m.payDays} days`],
   ];
 }
