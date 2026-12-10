@@ -23,7 +23,10 @@ try {
   const res = engine.compute(s, ctx, extra);
   const ready = res.txs.filter((t) => t.side === 'uni' && t.status === 'Ready to invoice');
   ok('the sample has lines Ready to invoice', ready.length > 0, String(ready.length));
-  const notes = engine.commNotes(s, res, (x) => x, TODAY).filter((n) => n.code === 'N29');
+  // Jovial, 10 Dec: no reminders to Finance in the sample settings, so none; with days set, N29 works as before
+  ok('N29 (10 Dec): no reminders by default', engine.commNotes(s, res, (x) => x, TODAY).filter((n) => n.code === 'N29').length === 0);
+  const sOn = { ...s, settings: { ...s.settings, reminders: { ...s.settings.reminders, raise: [0, 7, 14] } } };
+  const notes = engine.commNotes(sOn, res, (x) => x, TODAY).filter((n) => n.code === 'N29');
   ok('N29 reminds Finance about them', notes.length > 0 && notes.every((n) => n.to === 'finance'), String(notes.length));
   ok('one reminder per university and day', new Set(notes.map((n) => n.id)).size === notes.length);
   ok('each names a university with ready lines', notes.every((n) => ready.some((t) => n.title.includes(t.uniName))));

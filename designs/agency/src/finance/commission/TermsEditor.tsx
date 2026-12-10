@@ -514,7 +514,6 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           {v.bands.length > 0 && <TierRules idp="cut" v={v} set={tier} />}
           {v.bands.length > 0 && (
             <Group title="Band bonuses">
-              <p className="ced__hint">A bonus per student once a band is reached.</p>
               <BandBonusEditor id="cut-bb" items={v.bandBonuses} bands={v.bands.length} onChange={(bandBonuses) => set({ bandBonuses })} cur={cur} tried={tried} />
             </Group>
           )}

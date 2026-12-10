@@ -19,8 +19,8 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
     await click(p, 'Setup'); await wait(1000);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partner terms/ }).first().click(); await wait(600);
     const body = await p.locator('main tbody').innerText();
-    ok(/Himalaya Partner Network/.test(body) && /All through the MP/.test(body) && /85%/.test(body), `${width}px: model A MP listed with its %`);
-    ok(/South Asia Study Alliance/.test(body) && /MP on top/.test(body) && /Horizon Overseas/.test(body), `${width}px: model B MP listed with its RP`);
+    ok(/Himalaya Partner Network/.test(body) && /Only MP/.test(body) && /85%/.test(body), `${width}px: model A MP listed with its %`);
+    ok(/South Asia Study Alliance/.test(body) && /Both MP & RP/.test(body) && /Horizon Overseas/.test(body), `${width}px: model B MP listed with its RP`);
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(over <= 1, `${width}px: nothing wider than the page (${over}px)`);
     if (SHOT) await p.screenshot({ path: `${SHOT}-tab-${width}.png` });

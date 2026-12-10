@@ -84,7 +84,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : '
     await p.keyboard.press('Escape'); await wait(500);
     await nav('Setup'); await wait(800);
     await p.getByRole('tab', { name: /^Settings/ }).click(); await wait(600);
-    ok(/Notifies Commissions: IP lines when it names “commission”, “invoice”, “remittance”/.test(await p.locator('main').innerText()), 'Finance: Setup › Settings says who a university’s chat message notifies, and the words');
+    ok(!/chat message|Reminders/.test(await p.locator('main').innerText()), 'Finance: Setup › Settings has no chat message notification or reminders (Jovial, 10 Dec)');
     ok(!errs.length, 'Finance: no page errors', errs.join(' | '));
     await ctx.close();
   }

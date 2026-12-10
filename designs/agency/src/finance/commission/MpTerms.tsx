@@ -12,11 +12,10 @@ import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms'
 import { MoreMenu } from '../../components/MoreMenu';
 import { NoMatch, useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
-import { CURRENCY } from '../../data/courses';
 import { FormSheet } from './forms';
 import { FormSec } from './editors';
 import { mpOver, mpTermsOn, rpShareOn } from './engine';
-import { MP_MODELS, dayText, pct, type MpModel, type MpTerms, type MpTermsBody } from './model';
+import { MP_MODELS, MP_MODEL_LABEL, dayText, pct, type MpModel, type MpTerms, type MpTermsBody } from './model';
 import { UpcomingNote } from './Versions';
 import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { diffWords, mpWords, nextVersion, versionNow, versionState, versionsOf, versionsUpcoming } from './words';
@@ -74,7 +73,7 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
                   <span className="iw-sub num">{m.code}</span>
                 </td>
                 <td>
-                  {t ? t.model : <span className="cmuted">No terms yet</span>}
+                  {t ? MP_MODEL_LABEL[t.model] : <span className="cmuted">No terms yet</span>}
                   {t?.model === 'MP on top' && <span className="iw-sub">{t.fromRp ? 'Taken from the RP’s share' : 'On top of the RP’s share'}</span>}
                 </td>
                 <td className="num">
@@ -88,7 +87,7 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
                 <td className="iw-nowrap">
                   {cur ? (versionState(cur, today) === 'upcoming' ? <span className="cup">{`From ${dayText(cur.from!)}`}</span> : cur.from ? dayText(cur.from) : '—') : '—'}
                   {up.map((x) => (
-                    <UpcomingNote key={x.n} v={x} detail={`${x.body.model}, ${pct(x.body.share)}`} />
+                    <UpcomingNote key={x.n} v={x} detail={`${MP_MODEL_LABEL[x.body.model]}, ${pct(x.body.share)}`} />
                   ))}
                   {rec && rec.earlier.length > 0 && !up.length && <span className="iw-sub">{`${rec.earlier.length} earlier ${rec.earlier.length === 1 ? 'version' : 'versions'}`}</span>}
                 </td>
@@ -130,7 +129,6 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   }, [form?.mp, form?.seed, !!form]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const free = ctxMps().filter((m) => !(s.mpTerms ?? []).some((t) => t.mp === m.id) || m.id === v.mp);
-  const currencies = [...new Set(Object.values(CURRENCY))].sort();
   const rps = v.mp ? rpsOfMp(v.mp) : [];
   // the RPs whose own share plus this MP's % would be over 100% (model B, on top)
   const overNow = useMemo(() => (v.model === 'MP on top' && !v.fromRp && v.share != null ? rps.map((r) => ({ r, sh: rpShareOn(s, r.id, v.from || today) })).filter((x) => x.sh != null && x.sh + (v.share ?? 0) > 100) : []), [v, rps, s, today]);
@@ -147,7 +145,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: v.addl, fromRp: v.model === 'MP on top' && v.fromRp, currency: v.currency, gst: v.gst, payDays: v.payDays!, from: v.from };
+    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: v.addl, fromRp: v.model === 'MP on top' && v.fromRp, currency: '', gst: false, payDays: v.payDays!, from: v.from };
     let withdraw = false;
     const commit = () => {
       saveMpTerms(next, me, withdraw);
@@ -194,7 +192,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
         <SelectInput id="cmp-model" value={v.model} placeholder="Choose the model" invalid={!!show('model')} onChange={(e) => set({ model: e.target.value as MpModel })}>
           {MP_MODELS.map((m) => (
             <option key={m} value={m}>
-              {m}
+              {MP_MODEL_LABEL[m]}
             </option>
           ))}
         </SelectInput>
@@ -218,23 +216,10 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
         </p>
       )}
       <FormSec title="Paying it" />
-      <Field id="cmp-cur" label="Payout currency" optional hint="Empty: each university’s currency.">
-        <SelectInput id="cmp-cur" value={v.currency} placeholder="The university’s currency" allowEmpty onChange={(e) => set({ currency: e.target.value })}>
-          {currencies.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
+      {/* Jovial, 10 Dec: no payout currency (each university's) and no GST registration on an MP */}
       <Field id="cmp-days" label="Pay within (days)" required error={show('payDays')} hint="Once its invoice is approved.">
         <TextInput id="cmp-days" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) })} />
       </Field>
-      <div className="iform__wide">
-        <Checkbox id="cmp-gst" checked={v.gst} onChange={(x) => set({ gst: x })}>
-          Registered for GST
-        </Checkbox>
-      </div>
       {!was && (
         <Field id="cmp-from" label="Applies to intakes from" required error={show('from')} hint="Students whose intake starts from this day.">
           <DateInput id="cmp-from" value={v.from} invalid={!!show('from')} onChange={({ target: { value: v } }) => set({ from: v })} />

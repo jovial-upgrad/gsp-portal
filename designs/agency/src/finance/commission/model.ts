@@ -67,11 +67,6 @@ export type Settings = {
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
-  /**
-   * Jovial, 2 Dec: days after the course start that an application not enrolled yet stops being payable (its lines Not
-   * payable). Jovial, 3 Dec: with no course start entered, counted from the end of the intake's month.
-   */
-  lapseDays?: number;
   /** Jovial, 3 Dec: Commission lines' To review takes Ready to invoice lines, plus Expected lines due within these days. */
   reviewDueDays?: number;
   /**
@@ -91,8 +86,8 @@ export type Settings = {
   notPayableReasons?: string[];
   /** Lav, 18 Nov: why Finance sends an RP's invoice back; 'Other' asks for a few words. */
   sendBackReasons?: string[];
-  /** Lav, 18 Nov (R158): GST an Australian-registered RP adds to its filled-in invoice, in %. */
-  rpGst?: number;
+  /** Lav, 18 Nov (R158): GST a GST-registered RP adds to its filled-in invoice, in %; Jovial, 10 Dec: by the RP's country. */
+  rpGst?: Partial<Record<string, number>>;
   /** Suman, 18 Nov: the prefix of GSP's invoice numbers to universities (from Xero) and of the matching bill number on the RP's lines. */
   invPrefix?: string;
   billPrefix?: string;
@@ -294,6 +289,8 @@ export type Notice = {
  */
 export const MP_MODELS = ['All through the MP', 'MP on top'] as const;
 export type MpModel = (typeof MP_MODELS)[number];
+/** Jovial, 10 Dec: the models in Finance's words, by who GSP pays (the saved values stay). */
+export const MP_MODEL_LABEL: Record<MpModel, string> = { 'All through the MP': 'Only MP', 'MP on top': 'Both MP & RP' };
 /** An MP's terms as they stand from a day: flat only (an MP has no tiers), % of what GSP earns from the university. */
 export type MpTermsBody = {
   model: MpModel;
@@ -324,7 +321,7 @@ export type MpTerms = MpTermsBody & {
 export const FEE_BASES = ['Tuition before scholarship', 'Tuition after scholarship'] as const;
 export type FeeBasis = (typeof FEE_BASES)[number];
 /** Jovial, 10 Dec: the fee basis in Finance's words, gross or net of the scholarship (the saved values stay). */
-export const FEE_BASIS_LABEL: Record<FeeBasis, string> = { 'Tuition before scholarship': 'Gross tuition', 'Tuition after scholarship': 'Net of scholarship' };
+export const FEE_BASIS_LABEL: Record<FeeBasis, string> = { 'Tuition before scholarship': 'Gross tuition', 'Tuition after scholarship': 'Net tuition' };
 /**
  * When a study period's commission is earned, and which of the application's dates (filled in by Admissions) says
  * when that is, per study period. Enrolment confirmed's study period 1 is the day the application became Student enrolled.

@@ -29,7 +29,8 @@ export const sampleSettings = (): Settings => ({
   invoiceFormat: 'GSP-{code}-{year}-{seq}',
   // Jovial, 10 Nov (C6): 10% GST on GSP's invoices to Australian universities; no GST anywhere else
   gst: { Australia: 10 },
-  regionGroups: { 'South-East Asia': ['Vietnam', 'Malaysia', 'Indonesia', 'Thailand', 'Philippines', 'Singapore', 'Cambodia', 'Myanmar'], 'South Asia': ['India', 'Nepal', 'Bangladesh', 'Sri Lanka', 'Pakistan', 'Bhutan'] },
+  // Jovial, 10 Dec: no region groups; conditions pick countries
+  regionGroups: {},
   annuity: { rule: 'Same as year 1', pct: null },
   // Jovial, 11 Nov: by default an RP sees every kind of line, for its first study period only (the business, 11 Nov)
   // the commissions team, 11 Nov (R105): an RP can claim for 12 months after the study period ends
@@ -39,7 +40,6 @@ export const sampleSettings = (): Settings => ({
   studentTypes: ['New', 'Progression', 'Transfer'],
   studentTypeCountries: ['Australia'],
   forecastFrom: 'acceptrec',
-  lapseDays: 60,
   // Jovial, 3 Dec: To review is Ready to invoice lines, plus Expected lines due within these days
   reviewDueDays: 30,
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
@@ -53,15 +53,17 @@ export const sampleSettings = (): Settings => ({
   notPayableReasons: ['University: student did not pay', 'University: not commissionable', 'Duplicate line', 'Other'],
   // Lav, 18 Nov: why an RP's invoice goes back; R158: GST on a GST-registered Australian RP's invoice
   sendBackReasons: ['Student details', 'Bank details', 'ABN', 'Letterhead', 'Other'],
-  rpGst: 10,
+  rpGst: { Australia: 10 },
   invPrefix: 'INV-',
   cnPrefix: 'CN-',
   billPrefix: 'BIL-',
   // Jovial, 10 Nov (Q47): days after a line's due date (university) and after Pay within (RP payments); no escalation.
   // Jovial, 3 Dec (R280): no reminders to the RP about its invoice
-  reminders: { uniPayment: [0, 7, 14], rpPayment: [0, 7, 14], raise: [0, 7, 14] },
+  // Jovial, 10 Dec: no reminders to Finance
+  reminders: { uniPayment: [], rpPayment: [], raise: [] },
   // Jovial, 3 Dec: a university's chat message about commission notifies Commissions: IP lines (T104's words, now a notification)
-  chatAlert: { words: ['commission', 'invoice', 'remittance'], queue: 'q-comm-ip' },
+  // Jovial, 10 Dec: no notification for a university's chat message
+  chatAlert: { words: [], queue: '' },
   // R202 (Jovial and Suman, 27 Nov): Finance's chart of accounts, tax types, tracking, banks and import files, as Xero has them
   xero: {
     accountRules: [
@@ -419,7 +421,7 @@ export const sampleTerms = (): UniTerms[] => [
   uniTerms('uow', [15, 15, 15, 15, 15, 10], 'Census date', 2, 30, '2024-06-21', {
     rateRows: [
       { course: 'Master of Animation', regions: ['Vietnam'], pct: 18, amt: null },
-      { level: 'Undergraduate', course: 'Bachelor of Electrical Engineering', regions: ['South Asia'], pct: null, amt: 4500 },
+      { level: 'Undergraduate', course: 'Bachelor of Electrical Engineering', regions: ['India', 'Nepal', 'Bangladesh', 'Sri Lanka', 'Pakistan', 'Bhutan'], pct: null, amt: 4500 },
     ],
     bonus: [scheme('bn-uow-2026', 'Volume bonus 2026', { per: 'At a number', value: 1000, threshold: 2, countedPer: 'Calendar year', cond: { from: '2026-01-01', to: '2026-12-31' } })],
     notes: 'The volume bonus is GSP’s: no RP gets a share of it.',
@@ -655,8 +657,8 @@ export const sampleExports = (invoices: UniInvoice[], rpInvoices: RpInvoice[], u
  */
 export function sampleMpTerms(): MpTerms[] {
   return [
-    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: 'AUD', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-18'), updated: by(LAV, '2025-12-18') },
-    { id: 'mpt-1002', mp: 'mp-1002', model: 'MP on top', share: 10, addl: null, fromRp: false, currency: 'INR', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-22'), updated: by(LAV, '2025-12-22') },
+    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: '', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-18'), updated: by(LAV, '2025-12-18') },
+    { id: 'mpt-1002', mp: 'mp-1002', model: 'MP on top', share: 10, addl: null, fromRp: false, currency: '', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-22'), updated: by(LAV, '2025-12-22') },
   ];
 }
 export const sampleComm = (): CommState => {

@@ -69,7 +69,7 @@ export function rpInvoice(state: CommState, rp: { id: string; code: string; name
   const sums = sumBy(txs);
   // R158 (Lav, 18 Nov): a GST-registered Australian RP adds GST at the Settings' rate and shows its ABN
   const abn = state.records.find((r) => r.rp === rp.id)?.abn;
-  const gstPct = abn ? state.settings.rpGst ?? 0 : 0;
+  const gstPct = abn ? state.settings.rpGst?.[rp.country] ?? 0 : 0;
   const totals: InvoiceDoc['totals'] = Object.entries(sums).flatMap(([c, n]) => {
     const gst = roundMoney((n * gstPct) / 100, c);
     return gstPct

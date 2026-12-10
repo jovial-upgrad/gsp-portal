@@ -230,12 +230,15 @@ try {
     const rec = mw.sampleRecords();
     const { chatMentionNotes, mentionWords } = await vite.ssrLoadModule('/src/finance/commission/mentions.ts');
     const S = rec.comm.settings;
-    ok('N28: the words are a commission setting, the queue Commissions: IP lines', S.chatAlert?.words.join() === 'commission,invoice,remittance' && S.chatAlert.queue === 'q-comm-ip');
-    const notes = chatMentionNotes(rec.apps, rec.students, S, 'Rhythm Jain');
-    ok('N28: a university’s chat message about commission notifies a member of the queue', notes.length > 0 && notes.every((n) => n.kind === 'chat' && n.to?.app), notes.map((n) => n.title).join('; '));
-    ok('N28: …and nobody outside it', chatMentionNotes(rec.apps, rec.students, S, 'Monika Shukla').length === 0);
+    // Jovial, 10 Dec: the setting is gone from Settings and the sample has no words, so nobody is notified
+    ok('N28 (10 Dec): off: no words in the settings', !(S.chatAlert?.words ?? []).length);
+    ok('N28 (10 Dec): off: no university chat message notifies anyone', chatMentionNotes(rec.apps, rec.students, S, 'Rhythm Jain').length === 0);
+    const on = { ...S, chatAlert: { words: ['commission', 'invoice', 'remittance'], queue: 'q-comm-ip' } };
+    const notes = chatMentionNotes(rec.apps, rec.students, on, 'Rhythm Jain');
+    ok('N28: with words set, a university’s chat message about commission notifies a member of the queue', notes.length > 0 && notes.every((n) => n.kind === 'chat' && n.to?.app), notes.map((n) => n.title).join('; '));
+    ok('N28: …and nobody outside it', chatMentionNotes(rec.apps, rec.students, on, 'Monika Shukla').length === 0);
     const viaMail = rec.apps.map((a) => ({ ...a, chat: a.chat.map((m) => (m.from === 'uni' ? { ...m, via: 'email' } : m)) }));
-    ok('N28: the same words in an email placed in the chat notify no one', chatMentionNotes(viaMail, rec.students, S, 'Rhythm Jain').length === 0);
+    ok('N28: the same words in an email placed in the chat notify no one', chatMentionNotes(viaMail, rec.students, on, 'Rhythm Jain').length === 0);
     ok('N28: whole words from the settings, plurals too', mentionWords('Two invoices are due', ['invoice']).length === 1 && mentionWords('We reinvoiced it', ['invoice']).length === 0 && mentionWords('commission', []).length === 0);
     ok('N28: no words in the settings, no notification', chatMentionNotes(rec.apps, rec.students, { ...S, chatAlert: { words: [], queue: 'q-comm-ip' } }, 'Rhythm Jain').length === 0);
     const all = mw.runRules(cfg.taskRules, rec, cfg.queues, cfg.regions, cfg.users, cfg.calendars);

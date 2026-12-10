@@ -209,8 +209,9 @@ try {
   const n19 = notes3.filter((n) => n.id.startsWith('n21-rq-t'));
   // Jovial, 3 Dec (R280): no reminders to the RP about its invoice (N21 retired); Finance's own reminders stay
   ok('R280 the RP gets no reminder about its invoice', n19.length === 0 && !notes3.some((n) => n.code === 'N21'), `${n19.length}`);
-  ok('Q47 Finance is reminded of university lines past due', notes3.some((n) => n.code === 'N22'));
-  ok('Q47 Finance’s reminder days are a setting, with none for the RP’s invoice (R280)', !('rpInvoice' in s0.settings.reminders) && s0.settings.reminders.uniPayment.join() === '0,7,14' && s0.settings.reminders.rpPayment.join() === '0,7,14');
+  // Jovial, 10 Dec: no reminders to Finance (the setting is gone; the sample has no days)
+  ok('10 Dec: Finance gets no reminders of university lines past due', !notes3.some((n) => n.code === 'N22'));
+  ok('10 Dec: no reminder days in the settings, none for the RP’s invoice (R280)', !('rpInvoice' in s0.settings.reminders) && !s0.settings.reminders.uniPayment.length && !s0.settings.reminders.rpPayment.length);
   const s4 = { ...s3, rpInvoices: [...s3.rpInvoices, { id: 'ri-t', rp: rp1.rp, file: { name: 'inv.pdf', size: 1 }, txs: [rp1.id], by: 'RP', at: 5, state: 'Sent back', reason: 'The amount doesn’t match.', decided: { by: 'Fin', at: 6 } }] };
   const r4 = run(s4);
   ok('Q50 a sent-back line is Sent back', r4.byId.get(rp1.id).status === 'Sent back');
@@ -292,7 +293,7 @@ try {
   const s6b = { ...s6, rpInvoices: s6.rpInvoices.map((i) => (i.id === 'ri-t2' ? { ...i, decided: { by: 'Fin', at: Date.parse('2026-09-01T09:00:00Z') } } : i)) };
   const r6b = run(s6b);
   ok('D24 an approved line past Pay within is Overdue to pay', r6b.byId.get(rp1.id).status === 'Overdue to pay', r6b.byId.get(rp1.id).status);
-  ok('D24 Finance is reminded to pay it (N23)', engine.commNotes(s6b, r6b, (x) => x, TODAY).some((n) => n.code === 'N23' && n.to === 'finance'));
+  ok('D24 (10 Dec) no reminder to pay it (N23 off)', !engine.commNotes(s6b, r6b, (x) => x, TODAY).some((n) => n.code === 'N23'));
   ok('Q54 the RP is told it was approved', engine.commNotes(s6, r6, (x) => x, TODAY).some((n) => n.code === 'N20' && n.to === 'rp'));
   ok('Q47 no reminder once the line is on an invoice', !engine.commNotes(s6, r6, (x) => x, TODAY).some((n) => n.id.startsWith('n21-rq-t')));
 
