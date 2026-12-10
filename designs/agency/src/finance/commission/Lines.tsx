@@ -97,6 +97,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const extra = useMemo(() => enrolmentsOf(apps, students), [apps, students]);
   // 17 Nov: Key details and Add lines from a line, without leaving the page
   const [keysOf, setKeysOf] = useState<string | null>(null);
+  // Key details opened by Edit along with the line's form: they close together
+  const [keysWith, setKeysWith] = useState(false);
+  // Edit picked from a row's three dots: its record opens for the edit and closes again once the edit is done
+  const [editRow, setEditRow] = useState(false);
   const [addTo, setAddTo] = useState<string | null>(null);
   const [raising, setRaising] = useState<{ title: string; sub: string; body: ReactNode; go: (xero: string) => void } | null>(null);
   const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
@@ -418,8 +422,24 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       : (ACTION_FROM.pay as readonly string[]).includes(t.status)
         ? { id: 'pay1', label: 'Mark paid', icon: 'check', onPick: go(() => startPay([t])) }
         : null;
+    // Jovial, 10 Dec: one Edit for the line and its Key details: the record opens with Key details to edit above the
+    // line's own form (or Key details alone when the line itself can't be changed)
+    const keysEditable = !!setApps && apps.some((a) => a.id === t.app);
+    const editAll = edit || keysEditable
+      ? () => {
+          if (openTx !== t.id) setEditRow(true);
+          setOpenTx(t.id);
+          setRecordAt('');
+          setInPane(true);
+          if (keysEditable) setKeysOf(t.app);
+          if (edit) {
+            setKeysWith(true);
+            edit();
+          }
+        }
+      : null;
     const main: MenuItem[] = [
-      ...(edit ? [{ id: 'edit', label: month ? 'Edit (this month)' : paidLine ? 'Edit (paid)' : 'Edit', icon: 'edit' as const, onPick: go(edit) }] : []),
+      ...(editAll ? [{ id: 'edit', label: month ? 'Edit (this month)' : paidLine ? 'Edit (paid)' : 'Edit', icon: 'edit' as const, onPick: editAll }] : []),
       ...(invoice ? [invoice] : []),
       ...(paid ? [paid] : []),
       ...(canCreditNote([t], payerOf, res0) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: go(() => setCreditNote([t])) }] : []),
@@ -435,7 +455,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
       ...(uni && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: go(() => setLeaving(t.app)) }] : []),
       ...(manual.has(t.id) ? [{ id: 'lift-np', label: 'Lift Not payable', icon: 'refresh' as const, onPick: () => (liftNotPayable(t.id, who.name), say(`${t.id}: Not payable lifted.`)) }] : groupOf(t.side, t.status) === 'paid' || !canTick(t) ? [] : [{ id: 'not-payable', label: 'Mark not payable', icon: 'minus' as const, onPick: go(() => setNoPay(t)) }]),
-      { id: 'keys', label: 'Edit key details', icon: 'edit' as const, onPick: go(() => setKeysOf(t.app)) },
             ...(manualIdOf(t) && !t.frozen
         ? [{ id: 'delete', label: 'Delete line', icon: 'trash' as const, danger: true, onPick: () => (setOpenTx(null), ask(`Delete ${t.id}?`, 'Delete', <p>It was added by hand and isn’t invoiced or requested yet. Deleting it is logged.</p>, () => (deleteManualLine(manualIdOf(t)!, t.id, who.name), say(`${t.id} deleted.`)))) }]
         : []),
@@ -472,6 +491,18 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   useEffect(() => {
     if (!anySheet && inPane) setInPane(false);
   }, [anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (keysWith && !(editing || correcting || over)) {
+      setKeysOf(null);
+      setKeysWith(false);
+    }
+  }, [editing, correcting, over]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (editRow && !keysOf && !editing && !correcting && !over) {
+      setOpenTx(null);
+      setEditRow(false);
+    }
+  }, [keysOf, editing, correcting, over]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!returnTo || anySheet) return;
     const id = returnTo;
@@ -1104,7 +1135,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {(!inPane || !openTx) && sheets}
-      <LineRecord pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
+      <LineRecord pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{

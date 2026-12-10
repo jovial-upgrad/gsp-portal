@@ -32,7 +32,7 @@ const TABS = ['Line', 'Documents', 'Terms', 'Application', 'How it was worked ou
     for (const t of TABS) {
       await p.locator('.lw [role=tab]', { hasText: new RegExp(`^${t}`) }).first().click(); await wait(250);
       const txt = await p.locator('.lw-panel').innerText();
-      const want = { Line: /What it is/, Documents: /Proof of enrolment|No GSP documents/, Terms: /How and when it pays[\s\S]*Agreement|Agreement[\s\S]*How and when it pays/, Application: /Fees and dates/, 'How it was worked out': /How the amount was worked out/, Log: /Nothing done to this line yet|\d/ }[t];
+      const want = { Line: /Key details[\s\S]*What it is/, Documents: /Proof of enrolment|No GSP documents/, Terms: /How and when it pays[\s\S]*Agreement|Agreement[\s\S]*How and when it pays/, Application: /The application/, 'How it was worked out': /How the amount was worked out/, Log: /Nothing done to this line yet|\d/ }[t];
       ok(want.test(txt), `${width}px: ${t} shows its content`);
       if (t === 'Documents') ok((await p.locator('.lw-docs .dpaper').count()) === 1, `${width}px: a GSP document shows as a preview`);
       // Jovial, 3 Dec (R286): every GSP document for the application, grouped by where it came from, with who and when; no destination names
