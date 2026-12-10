@@ -259,7 +259,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       col('bill', 'Bill', 'Dates and documents', (t) => t.bill),
       col('reverses', 'Reverses', 'Dates and documents', (t) => t.reverses),
       col('matches', 'Matches', 'Dates and documents', (t) => t.matches),
-      col('override', 'Overridden', 'Dates and documents', (t) => (t.override ? `${t.override.by}: ${t.override.reason}` : '')),
+      col('override', 'Overridden', 'Dates and documents', (t) => (t.override ? `${t.override.by}${t.override.reason ? `: ${t.override.reason}` : ""}` : '')),
       col('working', 'Working', 'Dates and documents', (t) => workingOf(t)),
     ];
   }, [appOf, s, applied]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -482,7 +482,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.reverses ? `Credit note: reverses ${t.reverses}` : '',
       t.followsWhy ? `Follows ${t.matches} (moved by ${t.followsWhy})` : '',
       t.forecast ? 'Estimate: the student isn’t enrolled yet' : '',
-      t.override && !t.shortPaid && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}: ${t.override.reason}`) : '',
+      t.override && !t.shortPaid && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}${t.override.reason ? `: ${t.override.reason}` : ""}`) : '',
     ].filter((x): x is string => !!x);
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
@@ -1607,7 +1607,8 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
     due: !due && !!t.due ? 'Choose the date.' : null,
     fee: fee !== null && fee < 0 ? 'Enter the fee, or leave it empty.' : null,
     // Jovial, 8 Dec (with Suman): optional for a change this month; still asked for otherwise
-    reason: !month && !reason.trim() ? 'Say why.' : null,
+    // Jovial, 10 Dec: the reason is optional
+    reason: null,
   };
   const desc = (a: number, g: number, d: string, h: boolean, td: string, f: number | null, st: string) =>
     `${money(a, t.currency)}${gstOn && g ? ` + GST ${money(g, t.currency)}` : ''}, due ${dayText(d)}${h ? ', held' : ''}${td ? `, dated ${dayText(td)}` : ''}${f != null ? `, fee ${money(f, t.currency)}` : ''}${st ? `, ${st}` : ''}`;
@@ -1670,7 +1671,7 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
             </SelectInput>
           </Field>
         )}
-        <Field id="cov-reason" label={month ? "Reason (optional)" : "Reason"} required={!month} error={tried ? err.reason : null} className="iform__wide">
+        <Field id="cov-reason" label="Reason" optional error={tried ? err.reason : null} className="iform__wide">
           <TextInput id="cov-reason" value={reason} invalid={tried && !!err.reason} placeholder="Like: the university paid a lower rate for this intake" onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>

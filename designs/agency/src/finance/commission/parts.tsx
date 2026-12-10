@@ -283,7 +283,8 @@ export function RpDue({ t, paidOn, paidRef }: { t: Pick<Tx, 'due' | 'uniName' | 
  * with no fee behind it (a bonus, a fixed amount) says so.
  */
 export const rpFeeText = (t: Pick<Tx, 'fee' | 'amount' | 'currency'>) =>
-  t.fee && t.fee > 0 ? `On a tuition fee of ${money(t.fee, t.currency)}: ${pct(Math.round((Math.abs(t.amount) / t.fee) * 10000) / 100)} of it` : 'A fixed amount, not worked out on the fee';
+  // Jovial, 3 Dec (decision): the RP sees an amount, never a % of the fee
+  t.fee && t.fee > 0 ? `On a tuition fee of ${money(t.fee, t.currency)}` : 'A fixed amount, not worked out on the fee';
 
 export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, paidRef }: { txs: Tx[]; rp?: boolean; rpView?: boolean; amountNote?: string; caption: string; app?: boolean; /** The RP's view: the day GSP paid each line. */ paidOn?: Map<string, string>; /** And the payment's reference. */ paidRef?: Map<string, string> }) {
   const { history } = useComm();
@@ -323,18 +324,18 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, pai
                 <span className="iw-sub">{t.type}</span>
               </td>
               {app && (
-                <td className="cstack__half">
+                <td className="cstack__half ctab__app">
                   <span className="num">{t.app}</span> · {t.student}
                   <span className="iw-sub">{t.uniName}</span>
                 </td>
               )}
-              <td data-k={rpView ? 'What it’s for' : undefined}>
+              <td className="ctab__what" data-k={rpView ? 'What it’s for' : undefined}>
                 {/* the RP's own view: what it's for in plain words, never GSP's rate or amount (9 Nov) */}
                 {rpView ? t.rpWhat : t.what}
                 {/* S15: which year of the course a study period falls in, so the RP can see its first year */}
                 {rpView && t.period != null && <span className="iw-sub">Year {t.year ?? 1} of the course</span>}
                 {rpView && <span className="iw-sub ctab__fee">{rpFeeText(t)}</span>}
-                {t.override && !rpView && <span className="iw-sub">Overridden by {t.override.by}: {t.override.reason}</span>}
+                {t.override && !rpView && <span className="iw-sub">Overridden by {t.override.by}{t.override.reason ? `: ${t.override.reason}` : ""}</span>}
                 {t.heldWhy && !rpView && <span className="iw-sub">Held: {t.heldWhy}</span>}
                 {!rpView && t.side === 'rp' && t.rpSees === false && <span className="iw-sub">Not shown to the RP</span>}
                 {!rpView && t.side === 'uni' && t.amount < 0 && t.status === READY_UNI && <span className="iw-sub">A credit: it goes on GSP’s next invoice to {t.uniName}</span>}

@@ -85,8 +85,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.getByRole('dialog').locator('.lw-foot').getByRole('button', { name: /^Edit/ }).click(); await wait(600);
     const pane = p.getByRole('dialog').locator('.lw-pane');
     ok(await p.getByRole('dialog').count() === 1 && await pane.locator('#cov-status').count() === 1, 'Edit opens inside the record, with the status in it');
-    await pane.getByRole('button', { name: 'Save' }).click(); await wait(300);
-    ok(/Say why/.test(await pane.innerText()), 'Edit: why is required (before it’s invoiced)');
+    ok(/Reason \(optional\)/.test(await pane.innerText()), 'Edit: the reason is optional (Jovial, 10 Dec)');
     await p.selectOption('#cov-status', { label: 'Held' }); await p.fill('#cov-reason', 'Waiting for the university’s statement');
     await pane.getByRole('button', { name: 'Save' }).click(); await wait(900);
     ok(await p.locator('.lw').count() === 1 && !(await p.locator('.lw-pane').count()), 'the record stays open, the form closed');

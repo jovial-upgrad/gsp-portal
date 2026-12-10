@@ -207,6 +207,11 @@
 .clines .itab .iw-tick { width: 1%; min-width: 0; padding-right: var(--sp-8); }
 /* a line table (Commission tabs, Earnings): the ID column only as wide as the ID, the working gets the room (Jovial, 13 Nov) */
 .itab.ctab td.ctab__id, .itab.ctab th:first-child { min-width: 0; width: 1%; white-space: nowrap; }
+/* Jovial, 10 Dec: the type under the transaction ID stays inside its column (it ran into the next one) */
+.itab.ctab td.ctab__id { min-width: 8.5rem; }
+.itab.ctab td.ctab__app { min-width: 11rem; }
+.itab.ctab td.ctab__what { min-width: 13rem; }
+.itab.ctab td.ctab__id .iw-sub { white-space: normal; overflow-wrap: anywhere; }
 .ctab td:nth-last-child(1) .dpill, .ctab td .dpill { white-space: nowrap; }
 .ctab td.num, .ctab td.ctab__num { white-space: nowrap; }
 .itab.ctab td { vertical-align: top; }
@@ -511,6 +516,8 @@
 
 /* cards on the tinted body: two columns where there's room */
 .lw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); align-items: start; }
+/* Jovial, 10 Dec: Key details sit apart from the cards under them (they touched) */
+.lw-keys { margin-bottom: var(--sp-16); }
 .lw-grid--one { grid-template-columns: minmax(0, 1fr); }
 .lw-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--sp-16) var(--sp-20); min-width: 0; display: grid; gap: var(--sp-12); }
 .lw-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
@@ -823,6 +830,9 @@
 .lw-pane {
   margin-bottom: 16px;
   scroll-margin-top: 96px;
+  /* Jovial, 10 Dec: Key details and the line's edit form, stacked, with room between them */
+  display: grid;
+  gap: 16px;
 }
 .lw-pane .iform__grid {
   display: grid;
@@ -949,6 +959,10 @@
 .lw .sheet__head { align-items: center; }
 .lw-id { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; white-space: nowrap; }
 .lw-terms { display: grid; gap: var(--sp-12); }
+/* Jovial, 10 Dec: the terms cards flow down two columns, so a short card doesn't leave a gap beside a tall one */
+.lw-terms .lw-grid { display: block; columns: 2; column-gap: var(--sp-16); }
+.lw-terms .lw-grid > * { break-inside: avoid; margin-bottom: var(--sp-16); }
+@media (max-width: 760px) { .lw-terms .lw-grid { columns: 1; } }
 .lw-terms__h { margin: var(--sp-8) 0 0; font-size: var(--t-body, 15px); font-weight: var(--fw-semi); }
 .lw-terms__h:first-child { margin-top: 0; }
 @media (max-width: 900px) { .lw .sheet__head { flex-wrap: wrap; } .sheet__tools { order: 3; width: 100%; justify-content: flex-start; } }

@@ -172,6 +172,10 @@
 .gedit__cur + .control__input { padding-left: var(--sp-6); }
 .gedit__err { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--bad); }
 .gedit__acts { display: flex; gap: var(--sp-8); }
+/* Jovial, 10 Dec: a select in place stands alone, full width; the buttons sit a little apart from the field */
+.gedit__control--select { display: block; min-width: 0; }
+.gedit__control--select .control { height: 40px; }
+.gedit__form > .gedit__acts { margin-top: var(--sp-4); }
 
 /* ---------- reviewing the RP's documents ---------- */
 /* GSP's own to-do, in GSP's colour, above anything with the RP */
