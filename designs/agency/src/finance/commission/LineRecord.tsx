@@ -85,6 +85,7 @@ export function LineRecord({
   pane,
   rpInvoice,
   focus = '',
+  keysOpen = false,
 }: {
   id: string | null;
   res: Result;
@@ -107,6 +108,8 @@ export function LineRecord({
   rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void };
   /** Open on a part of the line ('invoice': the RP's invoice). */
   focus?: '' | 'invoice';
+  /** Key details are open to edit in the pane (Jovial, 10 Dec), so the read-only card isn't shown too. */
+  keysOpen?: boolean;
 }) {
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;
@@ -206,6 +209,12 @@ export function LineRecord({
       </div>
       <div className="lw-panel" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
         {tab === 'line' && pane && <div className="lw-pane">{pane}</div>}
+        {/* Jovial, 10 Dec: Key details shown by default, above the line (while Edit has them open above, they aren't repeated) */}
+        {tab === 'line' && !keysOpen && (
+          <div className="lw-grid lw-grid--one lw-keys">
+            <KeyDetailsCard t={t} a={a} en={en} res={res} />
+          </div>
+        )}
         {tab === 'line' && <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} />}
         {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
         {tab === 'terms' && (
@@ -216,7 +225,7 @@ export function LineRecord({
             <RpTab t={t} s={s} res={res} />
           </div>
         )}
-        {tab === 'app' && <AppTab t={t} a={a} en={en} res={res} />}
+        {tab === 'app' && <AppTab t={t} a={a} res={res} />}
         {tab === 'working' && <WorkingTab t={t} s={s} res={res} apps={apps} />}
         {tab === 'log' && <LogTab t={t} logs={logs} />}
       </div>
@@ -663,10 +672,32 @@ const agTermsOf = (a: { id: string; name: string; status: unknown; created: unkn
   return body;
 };
 
-function AppTab({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolment; res: Result }) {
+/** Jovial, 10 Dec: the application's Key details, on the line's first tab (Edit changes them with the line). */
+function KeyDetailsCard({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolment; res: Result }) {
   const appRes = res.byApp.get(t.app);
   const f = a?.fees ?? en?.fees;
   const cur = appRes?.summary.currency ?? t.currency;
+  return (
+    <Card title="Key details">
+      {f ? (
+        <dl className="lw-dl">
+          <Row k="Tuition fee a year">{f.tuition != null ? money(f.tuition, cur) : 'Not entered'}</Row>
+          <Row k="Scholarship">{f.scholarship != null ? money(f.scholarship, cur) : 'Not entered'}</Row>
+          {'material' in f && <Row k="Material fee">{(f as { material?: number | null }).material != null ? money((f as { material: number }).material, cur) : 'Not entered'}</Row>}
+          <Row k="Course start">{f.start ? dayText(f.start) : 'Not entered'}</Row>
+          {f.census?.length ? <Row k="Census dates">{f.census.map(dayText).join(', ')}</Row> : null}
+          {f.studentType && <Row k="Student type">{f.studentType}</Row>}
+          {f.campus && <Row k="Campus">{f.campus}</Row>}
+        </dl>
+      ) : (
+        <p className="lw-lead cmuted">No key details entered on the application yet.</p>
+      )}
+    </Card>
+  );
+}
+
+function AppTab({ t, a, res }: { t: Tx; a?: Application; en?: Enrolment; res: Result }) {
+  const appRes = res.byApp.get(t.app);
   const c = a ? courseOf(a) : undefined;
   return (
     <div className="lw-grid">
@@ -681,21 +712,6 @@ function AppTab({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolment; res
           <Row k="RP">{rpName(appRes?.rp ?? t.rp)}</Row>
           {a && STATUS[a.status] && a.uniRef && <Row k="University’s student ID">{a.uniRef}</Row>}
         </dl>
-      </Card>
-      <Card title="Fees and dates">
-        {f ? (
-          <dl className="lw-dl">
-            <Row k="Tuition fee a year">{f.tuition != null ? money(f.tuition, cur) : 'Not entered'}</Row>
-            <Row k="Scholarship">{f.scholarship != null ? money(f.scholarship, cur) : 'Not entered'}</Row>
-            {'material' in f && <Row k="Material fee">{(f as { material?: number | null }).material != null ? money((f as { material: number }).material, cur) : 'Not entered'}</Row>}
-            <Row k="Course start">{f.start ? dayText(f.start) : 'Not entered'}</Row>
-            {f.census?.length ? <Row k="Census dates">{f.census.map(dayText).join(', ')}</Row> : null}
-            {f.studentType && <Row k="Student type">{f.studentType}</Row>}
-            {f.campus && <Row k="Campus">{f.campus}</Row>}
-          </dl>
-        ) : (
-          <p className="lw-lead cmuted">No fees entered on the application yet.</p>
-        )}
       </Card>
     </div>
   );

@@ -26,10 +26,13 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   ok(/Edit/.test(foot) && /More/.test(foot) && /Mark verified/.test(top) && /Raise invoice/.test(top) && /Add lines/.test(top), 'record: Mark verified, Raise invoice and Add lines at the top; Edit and More at the foot: ' + T(top + ' | ' + foot));
   await dlg().last().locator('.lw-foot__acts').getByRole('button', { name: 'Edit' }).click(); await wait(600);
   ok(await dlg().count() === 1 && /Edit /.test(await dlg().locator('.lw-pane').innerText()) && await dlg().locator('#cov-status').count() === 1, 'Edit opens inside the record (Change status is part of it), no second window');
+  ok(await dlg().locator('.lw-pane .sheet-inline').count() === 2 && /Key details/.test(await dlg().locator('.lw-pane .sheet-inline').first().innerText()), 'Edit has Key details to change above the line (Jovial, 10 Dec)');
   await dlg().locator('.lw-pane').getByRole('button', { name: 'Cancel' }).click(); await wait(500);
-  ok(await dlg().count() === 1 && !(await dlg().locator('.lw-pane').count()) && /What it is/.test(await dlg().innerText()), 'Cancel closes the form; the record stays');
-  for (const item of ['Student withdrew', 'Mark not payable', 'Edit key details']) {
+  ok(await dlg().count() === 1 && !(await dlg().locator('.lw-pane').count()) && /What it is/.test(await dlg().innerText()), 'Cancel closes the form (and Key details with it); the record stays');
+  ok(/Key details/.test(await dlg().locator('.lw-keys').innerText()), 'Key details show on the line by default (Jovial, 10 Dec)');
+  for (const item of ['Student withdrew', 'Mark not payable']) {
     await dlg().locator('.lw-foot__acts').getByRole('button', { name: /^More/ }).click(); await wait(300);
+    if (item === 'Student withdrew') ok(!(await p.getByRole('menuitem', { name: 'Edit key details' }).count()), 'no Edit key details in More (Jovial, 10 Dec)');
     await p.getByRole('menuitem', { name: item }).click(); await wait(700);
     ok(await dlg().count() === 1 && await dlg().locator('.lw-pane .sheet-inline').count() === 1, `${item} opens inside the record`);
     await dlg().locator('.lw-pane .sheet-inline__x').first().click(); await wait(400);
