@@ -3,7 +3,7 @@
  * master partner's terms says. The Commission tabs show them; Versions compares one version with the one before, so
  * Finance sees what changed without reading two contracts side by side.
  */
-import { COMM_LEVELS, addlText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
+import { COMM_LEVELS, FEE_BASIS_LABEL, addlText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
 import { rowLabel } from './pricing';
 
 export type Words = [label: string, value: string][];
@@ -19,10 +19,10 @@ export function termsWords(t: TermsBody, cur: string): Words {
   return [
     ['Currency', cur],
     ['By program level', levels.length ? levels.map((l) => `${l} ${t.fixed[l] != null ? money(t.fixed[l]!, cur) : pct(t.rates[l]!)}`).join(', ') : 'None'],
-    ['Rates are on', t.feeBasis],
+    ['Rates are on', FEE_BASIS_LABEL[t.feeBasis] ?? t.feeBasis],
     ['Exceptions', t.rateRows.length ? t.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n') : 'None'],
     ['Cap per student', t.cap == null ? 'None' : `${money(t.cap, cur)}, the whole commission over the course`],
-    ['Commission is paid', t.payUnit],
+    ['Commission frequency', t.payUnit],
     ['Chargeable for', chargeText(t.charge, cur)],
     ['Earned on', t.trigger === 'Withdrawal deadline' ? `${t.trigger}: ${t.triggerWeeks ?? 'Settings’'} weeks after the study period starts` : t.trigger],
     ['Invoiced on', t.invoiceOn ? `${t.invoiceOn}${weeks(t.invoiceWeeks)}` : 'When earned'],

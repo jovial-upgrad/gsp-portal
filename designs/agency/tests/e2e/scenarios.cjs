@@ -65,8 +65,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       await pick('IP6');
       await nav('Setup');
       await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).click(); await wait(400);
+      // 10 Dec: 10 universities a page, so find the case's university first
+      await p.locator('#cset-tm-q').fill('Coastal University'); await wait(400);
       // R518 (8 Dec): English replaced ELICOS, and comes before VET
-      ok(/English 20%.*VET 10%/.test(await p.locator('main').innerText()), 'IP6: the terms list shows English and VET rates');
+      ok(/English 20%.*VET 10%/.test((await p.locator('main tbody tr').first().locator('td[title]').first().getAttribute('title')) ?? ''), 'IP6: the terms list shows English and VET rates (in full on the Rates cell, 8 Dec)');
       await p.locator('main tbody tr').first().locator('button').last().click(); await wait(300);
       await p.getByRole('menuitem', { name: /Edit/ }).first().click(); await wait(700);
       const v = await p.locator('[role=dialog] select').evaluateAll((ss) => Object.fromEntries(ss.map((s) => [s.id, s.value])));
@@ -86,7 +88,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       await p.locator('main tbody tr').first().locator('button').last().click(); await wait(300);
       await p.getByRole('menuitem', { name: /Edit/ }).first().click(); await wait(700);
       const g = await p.locator('[role=dialog] select').evaluateAll((ss) => Object.fromEntries(ss.map((s) => [s.id, s.value])));
-      ok((await p.locator('#cgr-country').getAttribute('aria-checked')) === 'true' && g['cgr-schemes-pc-0'] === 'Yes', 'IP12B: the group tier and its bonus count per source country');
+      ok((await p.locator('#cgr-country').getAttribute('aria-checked')) === 'true' && (await p.locator('#cgr-schemes-pc-0').getAttribute('aria-checked')) === 'true', 'IP12B: the group tier and its bonus count per source country');
       ok((await p.locator('[role=dialog] .ccond__row').count()) === 0, 'IP12B: the group bonus has no empty conditions');
       await p.keyboard.press('Escape'); await wait(400);
       await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => /^(Discard|Leave)/.test(e.textContent.trim())); x && x.click(); }); await wait(300);

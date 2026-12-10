@@ -6,7 +6,7 @@ import { MoreMenu } from '../../components/MoreMenu';
 import { downloadDoc } from '../../components/DocView';
 import { Sheet } from '../../components/Sheet';
 import { CURRENCY } from '../../data/courses';
-import { NoMatch, PageHead, Pill, RecordTabs, TabPanel, useAsk } from '../../institution/records/parts';
+import { Filter, NoMatch, PageHead, Pager, Pill, RecordTabs, TabPanel, passes, useAsk, usePaged } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
@@ -91,6 +91,8 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   useTabLink(page ?? '', page ? tab : '', tabKeys, (t) => pickRef.current(t as SetupTab));
   const [q, setQ] = useState('');
   const [tile, setTile] = useState<'missing' | ''>('');
+  // Jovial, 10 Dec: University terms filters by destination (the university's country)
+  const [dest, setDest] = useState<string[]>([]);
   const [recForm, setRecForm] = useState<{ rp: string | null; preset?: string } | null>(null);
   const [agForm, setAgForm] = useState<{ id: string | null; seed?: { body: AgreementTerms; n: number } } | null>(null);
   const [ntForm, setNtForm] = useState<{ id: string | null } | null>(null);
@@ -441,13 +443,17 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
     </>
   );
 
-  const tmRows = (tile ? withoutTerms : unis).filter((u) => has(q, u.name, ipName(u.ip)));
+  const dests = [...new Set(unis.map((u) => u.country as string))].sort();
+  const tmRows = (tile ? withoutTerms : unis).filter((u) => has(q, u.name, ipName(u.ip)) && passes(dest, u.country));
+  // Jovial, 10 Dec: 10 universities a page
+  const tmPg = usePaged(tmRows, [q, tile, dest.join('|')], 10);
   const tmTab = (
     <>
       <p className="cline">What each university pays GSP. Entered before the university goes live.</p>
       {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`)}
-      <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />} action={addBtn('terms')}>
+      <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<><Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" /><Filter id="cset-tm-dest" label="Destination" all="All destinations" value={dest} options={dests} onChange={setDest} /></>} action={addBtn('terms')}>
         {tmRows.length ? (
+          <>
           <div className="stab-wrap">
             <table className="itab">
               <thead>
@@ -456,7 +462,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                   <th scope="col">Currency</th>
                   <th scope="col">Rates</th>
                   <th scope="col">Trigger</th>
-                  <th scope="col">Paid</th>
+                  <th scope="col">Frequency</th>
                   <th scope="col">Pay within</th>
                   <th scope="col">Status</th>
                   <th scope="col">
@@ -465,7 +471,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                 </tr>
               </thead>
               <tbody>
-                {tmRows.map((u) => {
+                {tmPg.rows.map((u) => {
                   const rec = s.terms.find((x) => x.uni === u.id);
                   // QA r3 (B3): the version in force today; one still to start is shown under it, with its day
                   const vs = rec ? termsVersions(rec) : [];
@@ -512,8 +518,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
               </tbody>
             </table>
           </div>
+          <Pager pg={tmPg} what="universities" />
+          </>
         ) : (
-          <NoMatch what="universities" onClear={() => (setQ(''), setTile(''))} />
+          <NoMatch what="universities" onClear={() => (setQ(''), setTile(''), setDest([]))} />
         )}
       </Card>
       <LogsFold id="cset-tm-logs" logs={logs('terms')} />

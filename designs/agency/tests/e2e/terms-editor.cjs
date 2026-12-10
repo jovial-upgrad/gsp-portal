@@ -45,7 +45,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await p.locator('.sheet').getByRole('button', { name: 'Add exception', exact: true }).first().click(); await wait(500);
     ok((await p.locator('[id^="cut-rows-intakes-"]').count()) > 0 && (await p.locator('[id^="cut-rows-regions-"]').count()) > 0, `${width}px A2/A3: an exception asks for intakes and students’ countries`);
     ok(!(await p.locator('#sec-rows').innerText()).includes('Study period'), `${width}px A2: no study period`);
-    await p.locator('#sec-rows').getByRole('radio', { name: 'Its own tiers' }).first().click(); await wait(300);
+    await p.locator('#sec-rows').getByRole('radio', { name: 'Tier', exact: true }).first().click(); await wait(300);
     ok((await p.locator('[id^="cut-rows-bands-"]').count()) > 0, `${width}px A4: an exception can have its own tiers`);
     await p.locator('.sheet').getByRole('button', { name: 'Add tiers', exact: true }).first().click(); await wait(500);
     ok((await p.locator('#sec-tiers .cunit').count()) > 0, `${width}px A4: a tier band pays a % or an amount`);

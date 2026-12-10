@@ -24,7 +24,7 @@ import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
+import { ACTION_FROM, FEE_BASIS_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
 
 const TABS = [
   { key: 'line', label: 'Line' },
@@ -539,9 +539,9 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
         <dl className="lw-dl">
           <Row k="Rates by level">{ratesText(T, cur) || none}</Row>
           {T.rateRows.length > 0 && <Row k="Exceptions"><span className="cpre">{T.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n')}</span></Row>}
-          <Row k="Fee basis">{T.feeBasis}</Row>
+          <Row k="Fee basis">{FEE_BASIS_LABEL[T.feeBasis] ?? T.feeBasis}</Row>
           <Row k="When earned">{T.trigger}{T.trigger === 'Withdrawal deadline' && T.triggerWeeks != null ? `, ${T.triggerWeeks} weeks after the start` : ''}</Row>
-          <Row k="Paid per">{T.payUnit}</Row>
+          <Row k="Commission frequency">{T.payUnit}</Row>
           <Row k="Chargeable for">{chargeText(T.charge, cur)}</Row>
           <Row k="Pays within">{T.payDays} days</Row>
           {T.claimMonths != null && <Row k="Invoice window">{T.claimMonths} months after the study period</Row>}

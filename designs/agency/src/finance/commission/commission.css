@@ -68,7 +68,7 @@
 .ccond__add { max-width: 240px; }
 /* counts in a By count bonus */
 .ccount { display: grid; gap: var(--sp-8); }
-.ccount__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 40px; gap: var(--sp-8); align-items: end; }
+.ccount__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr) 40px; gap: var(--sp-8); align-items: end; }
 @media (max-width: 700px) {
   .clevels__head { display: none; }
   .clevels__row { grid-template-columns: 1fr 1fr; }
@@ -342,7 +342,9 @@
 .ced__row { display: grid; gap: var(--sp-16); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; min-width: 0; }
 .ced__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ced__row > * { min-width: 0; }
-.ced__pair { display: grid; gap: var(--sp-12); grid-template-columns: minmax(0, 1fr) 128px; align-items: start; min-width: 0; }
+.ced__pair { display: grid; gap: var(--sp-12); grid-template-columns: minmax(0, 1fr) 168px; align-items: start; min-width: 0; }
+/* Jovial, 10 Dec: the pair's labels stay on one line, so both boxes sit level ("Weeks after (optional)" wrapped) */
+.ced__pair .field__label { white-space: nowrap; }
 .ced__pair > :only-child { grid-column: 1 / -1; }
 .ced__group { display: grid; gap: var(--sp-12); min-width: 0; padding-top: var(--sp-16); border-top: 1px solid var(--line); }
 .ced__secb > .ced__group:first-child { padding-top: 0; border-top: 0; }

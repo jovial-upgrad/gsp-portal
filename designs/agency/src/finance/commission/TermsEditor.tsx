@@ -20,9 +20,9 @@ import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, use
 import { AddlEditor, BandBonusEditor, COMM_LEVELS, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
 import { ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
-  CHARGE_CHOICES,
   CHARGE_UNITS,
   FEE_BASES,
+  FEE_BASIS_LABEL,
   INVOICE_ON,
   PAY_UNITS,
   TRIGGER_LABELS,
@@ -240,8 +240,17 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : COMM_LEVELS, s.settings.regionGroups, todayIso(), was ? from : undefined);
   const needWeeks = v.trigger === 'Withdrawal deadline';
   const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
-  const chargeList = CHARGE_CHOICES.map((x) => x.label as string);
+  // Jovial, 10 Dec: Chargeable for follows the commission frequency (PAY_UNITS' charges)
+  const chargesFor = (pu: PayUnit): string[] => [...(PAY_UNITS.find((x) => x.label === pu)?.charges ?? CHARGE_UNITS.map((x) => x.label))];
+  const chargeList = chargesFor(v.payUnit);
   if (!chargeList.includes(v.charge.unit)) chargeList.push(v.charge.unit);
+  const setPayUnit = (pu: PayUnit) => {
+    const ok = chargesFor(pu);
+    if (ok.includes(v.charge.unit)) return set({ payUnit: pu });
+    // the frequency's own count (Semesters for Semester), else the whole course
+    const own = ok.find((c) => c !== 'Whole course' && c.startsWith(PAY_UNITS.find((x) => x.label === pu)!.one));
+    set({ payUnit: pu, charge: (own ? { unit: own, n: v.charge.n ?? 1 } : { unit: CHARGE_UNITS[0].label, n: null }) as Charge });
+  };
   const kindOf = (l: Level) => kinds[l] ?? (v.fixed[l] != null ? 'amt' : 'pct');
   const priced = levels.filter((l) => (kindOf(l) === 'amt' ? v.fixed[l] : v.rates[l]) != null);
 
@@ -388,7 +397,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
 
         <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. A level left empty is held as Rate missing." info={sec('earn')} error={bad('rates', 'cap')}>
           <Field id="cut-basis" label="Rates are on" required>
-            <Segmented id="cut-basis" label="Rates are on" value={v.feeBasis} options={FEE_BASES} onChange={(feeBasis: FeeBasis) => set({ feeBasis })} />
+            <Segmented id="cut-basis" label="Rates are on" value={v.feeBasis} options={FEE_BASES} labels={FEE_BASIS_LABEL} onChange={(feeBasis: FeeBasis) => set({ feeBasis })} />
           </Field>
           {show('rates') && <ErrorText id="cut-rates-error">{show('rates')}</ErrorText>}
           {levels.length ? (
@@ -435,13 +444,13 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
         <ESection id="pay" title="When GSP is paid" lead="When each study period’s commission is earned, when GSP can invoice it, and how long the university has to pay." info={sec('pay')} error={bad('trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst')}>
           <Group title="What it pays for">
             <Row>
-              <Field id="cut-unit" label="Commission is paid per" required hint="A year, semester, trimester or term; a unit of study (Admissions enters the units); or each fee payment.">
-                <SelectInput id="cut-unit" value={v.payUnit} onChange={(e) => set({ payUnit: e.target.value as PayUnit })}>
+              <Field id="cut-unit" label="Commission frequency" required hint="Paid each year, semester, trimester or term; per unit of study (Admissions enters the units); or on each fee payment.">
+                <SelectInput id="cut-unit" value={v.payUnit} onChange={(e) => setPayUnit(e.target.value as PayUnit)}>
                   {options(PAY_UNITS.map((x) => x.label))}
                 </SelectInput>
               </Field>
               <div className="ced__pair">
-                <Field id="cut-charge" label="Chargeable for" required>
+                <Field id="cut-charge" label="Chargeable for" required hint={`The choices follow the frequency (${v.payUnit.toLowerCase()}).`}>
                   <SelectInput id="cut-charge" value={v.charge.unit} onChange={(e) => set({ charge: { unit: e.target.value as ChargeUnit, n: v.charge.n ?? 1 } as Charge })}>
                     {options(chargeList)}
                   </SelectInput>

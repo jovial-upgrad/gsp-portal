@@ -6,7 +6,8 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { COUNTRIES } from '../../data/partners';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
-import { ADDL_KINDS, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, COMM_LEVELS, COURSE_TYPES, PROMO_COMBINES, UNI_COUNTED_PER, YES_NO, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type CourseType, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { Toggle } from './layout';
+import { ADDL_KINDS, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, COURSE_TYPES, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type CourseType, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -118,23 +119,15 @@ const opts = (xs: readonly string[]) =>
       {x}
     </option>
   ));
-/** % or an amount, then the number: one control pair used by every rule. */
-function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid }: { id: string; label: string; kind: AddlKind; value: number | null; cur: string; onKind: (k: AddlKind) => void; onValue: (n: number | null) => void; invalid?: boolean }) {
+/**
+ * % or an amount and the number, in one box (Jovial, 10 Dec): the same control as the rates by level, used by every rule.
+ * `pctOf` says what a % is of ("the first-year fee"), under the box when % is picked.
+ */
+function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid, pctOf = 'the tuition fee', className }: { id: string; label: string; kind: AddlKind; value: number | null; cur: string; onKind: (k: AddlKind) => void; onValue: (n: number | null) => void; invalid?: boolean; pctOf?: string; className?: string }) {
   return (
-    <>
-      <Field id={`${id}-k`} label="Paid as" required>
-        <SelectInput id={`${id}-k`} value={kind} onChange={(e) => onKind(e.target.value as AddlKind)}>
-          {ADDL_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {k === '%' ? '% of the fee' : `An amount${cur ? ` (${cur})` : ''}`}
-            </option>
-          ))}
-        </SelectInput>
-      </Field>
-      <Field id={`${id}-v`} label={label} required>
-        <TextInput id={`${id}-v`} inputMode="decimal" value={numText(value)} invalid={invalid} onChange={(e) => onValue(numOf(e.target.value))} />
-      </Field>
-    </>
+    <Field id={`${id}-v`} label={label} required hint={kind === '%' ? `% of ${pctOf}.` : undefined} className={className}>
+      <UnitInput id={`${id}-v`} label={label} unit={kind === '%' ? 'pct' : 'amt'} cur={cur} value={value != null && Number.isNaN(value) ? null : value} invalid={invalid} onUnit={(u) => onKind(u === 'pct' ? ADDL_KINDS[1] : ADDL_KINDS[0])} onValue={onValue} />
+    </Field>
   );
 }
 
@@ -261,10 +254,10 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
             <p className="crule__part">What it pays</p>
             <div className="crule__wide cseg" role="radiogroup" aria-label={`Exception ${i + 1}: pays`}>
               <button type="button" role="radio" aria-checked={!tiered} onClick={() => tiered && up(i, { bands: undefined })}>
-                One rate or amount
+                Flat
               </button>
               <button type="button" role="radio" aria-checked={tiered} onClick={() => !tiered && up(i, { bands: [{ from: 1, to: null, pct: r.pct ?? NaN, ...(r.amt != null ? { amt: r.amt, pct: 0 } : {}) }] })}>
-                Its own tiers
+                Tier
               </button>
             </div>
             {tiered ? (
@@ -282,7 +275,7 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
                   value={r.amt != null ? r.amt : r.pct}
                   invalid={bad}
                   onUnit={(u) => up(i, u === 'amt' ? { amt: r.pct ?? NaN, pct: null } : { pct: r.amt ?? NaN, amt: null })}
-                  onValue={(n) => up(i, r.amt != null ? { amt: n } : { pct: n })}
+                  onValue={(n) => up(i, r.amt != null ? { amt: n ?? NaN } : { pct: n })}
                 />
               </Field>
             )}
@@ -308,7 +301,7 @@ export function BandBonusEditor({ id, items, bands, onChange, cur, tried }: { id
               {opts(nums)}
             </SelectInput>
           </Field>
-          <KindValue id={`${id}-v-${i}`} label={b.kind === '%' ? '% of the first-year fee, per student' : `Per student${cur ? ` (${cur})` : ''}`} kind={b.kind} value={b.value} cur={cur} invalid={tried && !!bandBonusBad(b, bands)} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
+          <KindValue id={`${id}-v-${i}`} label="Bonus per student" pctOf="the first-year fee" kind={b.kind} value={b.value} cur={cur} invalid={tried && !!bandBonusBad(b, bands)} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
         </RuleCard>
       ))}
     </RuleList>
@@ -329,7 +322,8 @@ export function PromosEditor({ id, items, onChange, o, cur, tried }: { id: strin
             <Field id={`${id}-name-${i}`} label="Name" required className="crule__wide">
               <TextInput id={`${id}-name-${i}`} placeholder="Like: India promotion 2027" value={p.name} invalid={tried && !p.name.trim()} onChange={(e) => up(i, { name: e.target.value })} />
             </Field>
-            <KindValue id={`${id}-rate-${i}`} label={kind === '%' ? 'Rate (%)' : `Amount${cur ? ` (${cur})` : ''}`} kind={kind} value={kind === '%' ? p.pct : p.amt} cur={cur} invalid={tried && !((p.pct ?? p.amt ?? 0) > 0)} onKind={(k) => up(i, k === '%' ? { pct: p.amt, amt: null } : { amt: p.pct, pct: null })} onValue={(n) => up(i, kind === '%' ? { pct: n } : { amt: n })} />
+            {/* Jovial, 10 Dec: Amount didn't stick with no number yet (kind is read from which value is set); an empty amount is NaN */}
+            <KindValue id={`${id}-rate-${i}`} label="Pays" kind={kind} value={kind === '%' ? p.pct : p.amt} cur={cur} invalid={tried && !((p.pct ?? p.amt ?? 0) > 0)} onKind={(k) => up(i, k === '%' ? { pct: p.amt ?? null, amt: null } : { amt: p.pct ?? NaN, pct: null })} onValue={(n) => up(i, kind === '%' ? { pct: n } : { amt: n ?? NaN })} />
             <Field id={`${id}-comb-${i}`} label="With the base rate" required hint="Highest wins: the higher of the two. Replaces the rate: always this one. Additional line: paid on top, as its own line.">
               <SelectInput id={`${id}-comb-${i}`} value={p.combine} onChange={(e) => up(i, { combine: e.target.value as Promo['combine'] })}>
                 {opts(PROMO_COMBINES)}
@@ -357,7 +351,7 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
           <Field id={`${id}-d-${i}`} label="What it’s for" required className="crule__wide">
             <TextInput id={`${id}-d-${i}`} placeholder="Like: Service fee" value={a.desc} invalid={tried && !a.desc.trim()} onChange={(e) => up(i, { desc: e.target.value })} />
           </Field>
-          <KindValue id={`${id}-v-${i}`} label={a.kind === '%' ? 'Rate (%)' : `Amount${cur ? ` (${cur})` : ''}`} kind={a.kind} value={a.value} cur={cur} invalid={tried && !(a.value > 0)} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
+          <KindValue id={`${id}-v-${i}`} label="Pays" kind={a.kind} value={a.value} cur={cur} invalid={tried && !(a.value > 0)} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
           <Field id={`${id}-w-${i}`} label="Earned" required>
             <SelectInput id={`${id}-w-${i}`} value={a.when} onChange={(e) => up(i, { when: e.target.value as Addl['when'] })}>
               {opts(ADDL_WHEN)}
@@ -391,9 +385,13 @@ export function SchemesEditor({ id, items, onChange, o, cur, tried, countedLabel
           <Field id={`${id}-name-${i}`} label="Name" required className="crule__wide">
             <TextInput id={`${id}-name-${i}`} placeholder="Like: Volume bonus 2027" value={b.name} invalid={tried && !b.name.trim()} onChange={(e) => up(i, { name: e.target.value })} />
           </Field>
-          <Field id={`${id}-per-${i}`} label="Paid" required hint="Per student: on every student. At a number: once, on the student who reaches it. By count: per student, by how many enrol.">
+          <Field id={`${id}-per-${i}`} label="How it’s paid" required>
             <SelectInput id={`${id}-per-${i}`} value={b.per} onChange={(e) => up(i, { per: e.target.value as BonusScheme['per'] })}>
-              {opts(BONUS_PER)}
+              {BONUS_PER.map((x) => (
+                <option key={x} value={x}>
+                  {BONUS_PER_LABEL[x]}
+                </option>
+              ))}
             </SelectInput>
           </Field>
           {b.per === 'At a number' && (
@@ -402,9 +400,11 @@ export function SchemesEditor({ id, items, onChange, o, cur, tried, countedLabel
             </Field>
           )}
           {b.per !== 'By count' ? (
-            <KindValue id={`${id}-v-${i}`} label={b.kind === '%' ? '% of the first-year fee' : `Bonus${cur ? ` (${cur})` : ''}`} kind={b.kind} value={b.value} cur={cur} invalid={tried && !(b.value > 0)} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
+            <KindValue id={`${id}-v-${i}`} label={b.per === 'At a number' ? 'Bonus, once' : 'Bonus per student'} pctOf="the first-year fee" kind={b.kind} value={b.value} cur={cur} invalid={tried && !(b.value > 0)} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
           ) : (
             <div className="crule__wide">
+              {/* Jovial, 10 Dec: what "per student" means here */}
+              <p className="cform__hint">Each band is a number of students enrolled in the year. Every student is paid the band’s bonus{b.retro ? ': the band reached sets it for every student in the year' : ': the band they fell in'}.</p>
               <CountBands id={`${id}-cb-${i}`} bands={b.bands} cur={cur} onChange={(bands) => up(i, { bands })} />
             </div>
           )}
@@ -413,16 +413,11 @@ export function SchemesEditor({ id, items, onChange, o, cur, tried, countedLabel
               {opts(UNI_COUNTED_PER)}
             </SelectInput>
           </Field>
-          <Field id={`${id}-retro-${i}`} label="Retrospective" required hint="Yes: students who enrolled before the number was reached get it too.">
-            <SelectInput id={`${id}-retro-${i}`} value={b.retro ? 'Yes' : 'No'} onChange={(e) => up(i, { retro: e.target.value === 'Yes' })}>
-              {opts(YES_NO)}
-            </SelectInput>
-          </Field>
-          <Field id={`${id}-pc-${i}`} label="Counted per student nationality" required>
-            <SelectInput id={`${id}-pc-${i}`} value={b.perCountry ? 'Yes' : 'No'} onChange={(e) => up(i, { perCountry: e.target.value === 'Yes' })}>
-              {opts(YES_NO)}
-            </SelectInput>
-          </Field>
+          {/* Jovial, 10 Dec: switches, as the tiers' Retrospective and nationality are */}
+          <div className="crule__wide ced__toggles">
+            <Toggle id={`${id}-retro-${i}`} label="Retrospective" hint="On: students who enrolled before the number was reached get it too. Off: only those from then on." checked={b.retro} onChange={(retro) => up(i, { retro })} />
+            <Toggle id={`${id}-pc-${i}`} label="Counted per student nationality" hint="On: students of each nationality are counted on their own." checked={b.perCountry} onChange={(perCountry) => up(i, { perCountry })} />
+          </div>
           <div className="crule__wide">
             <CondEditor id={`${id}-cond-${i}`} value={b.cond} o={o} onChange={(cond) => up(i, { cond })} />
           </div>
@@ -443,7 +438,7 @@ function CountBands({ id, bands, cur, onChange }: { id: string; bands: CountBand
           <Field id={`${id}-t-${i}`} label="To" optional>
             <TextInput id={`${id}-t-${i}`} inputMode="numeric" placeholder="and above" value={numText(x.to)} onChange={(e) => up(i, { to: numOf(e.target.value) })} />
           </Field>
-          <KindValue id={`${id}-v-${i}`} label={x.kind === '%' ? '% per student' : `Per student${cur ? ` (${cur})` : ''}`} kind={x.kind} value={x.value} cur={cur} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
+          <KindValue id={`${id}-v-${i}`} label="Bonus per student" pctOf="the first-year fee" kind={x.kind} value={x.value} cur={cur} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
           <button type="button" className="icon-btn ccount__x" aria-label={`Remove count ${i + 1}`} onClick={() => onChange(bands.filter((_, j) => j !== i))}>
             <Icon name="close" size={16} />
           </button>
