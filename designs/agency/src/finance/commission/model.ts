@@ -323,6 +323,8 @@ export type MpTerms = MpTermsBody & {
 
 export const FEE_BASES = ['Tuition before scholarship', 'Tuition after scholarship'] as const;
 export type FeeBasis = (typeof FEE_BASES)[number];
+/** Jovial, 10 Dec: the fee basis in Finance's words, gross or net of the scholarship (the saved values stay). */
+export const FEE_BASIS_LABEL: Record<FeeBasis, string> = { 'Tuition before scholarship': 'Gross tuition', 'Tuition after scholarship': 'Net of scholarship' };
 /**
  * When a study period's commission is earned, and which of the application's dates (filled in by Admissions) says
  * when that is, per study period. Enrolment confirmed's study period 1 is the day the application became Student enrolled.
@@ -335,13 +337,17 @@ export const TRIGGERS = [
   { label: 'Withdrawal deadline', field: 'census', date: 'Withdrawal deadline' },
 ] as const satisfies readonly { label: string; field: keyof Pick<AppFees, 'census' | 'confirmed' | 'paid'>; date: string }[];
 /** How the university pays commission (the sandbox's pay unit): a period of the year, per unit of study, or on each fee payment. */
+/**
+ * `charges` (Jovial, 10 Dec): what Chargeable for offers with each commission frequency: the whole course, or a count
+ * in the frequency's own period (and years); credit points where the fee is per year of study; units only per unit.
+ */
 export const PAY_UNITS = [
-  { label: 'Year', per: 1, one: 'Year' },
-  { label: 'Semester', per: 2, one: 'Semester' },
-  { label: 'Trimester', per: 3, one: 'Trimester' },
-  { label: 'Term', per: 4, one: 'Term' },
-  { label: 'Per unit', per: 0, one: 'Unit' },
-  { label: 'Each fee payment', per: 0, one: 'Fee payment' },
+  { label: 'Year', per: 1, one: 'Year', charges: ['Whole course', 'Years', 'Credit points'] },
+  { label: 'Semester', per: 2, one: 'Semester', charges: ['Whole course', 'Semesters', 'Years', 'Credit points'] },
+  { label: 'Trimester', per: 3, one: 'Trimester', charges: ['Whole course', 'Trimesters', 'Years', 'Credit points'] },
+  { label: 'Term', per: 4, one: 'Term', charges: ['Whole course', 'Terms', 'Years', 'Credit points'] },
+  { label: 'Per unit', per: 0, one: 'Unit', charges: ['Whole course', 'Units'] },
+  { label: 'Each fee payment', per: 0, one: 'Fee payment', charges: ['Whole course', 'Years'] },
 ] as const;
 export type PayUnit = (typeof PAY_UNITS)[number]['label'];
 /** How long commission is chargeable (the sandbox's Chargeable for): the whole course, N periods, the first N credit points, or fees up to an amount. */
@@ -393,6 +399,8 @@ export type BandBonus = { band: number; kind: AddlKind; value: number };
  */
 export const BONUS_PER = ['Per student', 'At a number', 'By count'] as const;
 export type BonusPer = (typeof BONUS_PER)[number];
+/** Jovial, 10 Dec: what each way of paying a bonus scheme means, in the picker. */
+export const BONUS_PER_LABEL: Record<BonusPer, string> = { 'Per student': 'Every student', 'At a number': 'Once, at a number', 'By count': 'By count, per student' };
 export type CountBand = { from: number; to: number | null; value: number; kind: AddlKind };
 export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; retro: boolean; perCountry: boolean; cond: Cond };
 export type Trigger = (typeof TRIGGERS)[number]['label'];

@@ -88,7 +88,7 @@ const openApp = async (p, nav, id) => {
     await p.getByRole('button', { name: 'Add university terms' }).first().click();
     await wait(700);
     const form = await p.locator('body').innerText();
-    for (const f of ['Commission is paid', 'Chargeable for', 'Exceptions', 'Promotions', 'Additional commission', 'GSP’s bonus schemes']) ok(form.includes(f), `University terms form: ${f}`);
+    for (const f of ['Commission frequency', 'Chargeable for', 'Exceptions', 'Promotions', 'Additional commission', 'GSP’s bonus schemes']) ok(form.includes(f), `University terms form: ${f}`);
     ok((await p.locator('.sheet textarea').count()) <= 1, 'University terms form: no typed rules, at most the Notes box');
     await p.getByRole('button', { name: 'Add tiers' }).first().click();
     await wait(300);
