@@ -345,7 +345,8 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
       <Card title={t.side === 'uni' ? 'Invoice and payment' : 'RP invoice and payment'}>
         <dl className="lw-dl">
           {/* UI review, 8 Dec (C12): numbers as chips that never wrap; an RP line shows its bill and the RP's invoice once */}
-          {(t.side === 'uni' || t.invoice) && <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="lw-id">{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>}
+          {/* Jovial, 10 Dec: an RP line's invoice is the RP's file, shown once below as RP's invoice */}
+          {(t.side === 'uni' || (t.invoice && !rpInv)) && <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="lw-id" title={t.invoice}>{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>}
           {t.bill && <Row k="Bill"><span className="lw-id">{t.bill}</span></Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
           {rpInv && (
@@ -372,19 +373,20 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
                 )}
                 {rpInvoice && (
                   <span className="lw-rpinv__acts">
-                    <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(rpInv)}>
-                      Preview
-                    </Button>
+                    {/* Jovial, 10 Dec: Approve first, so it never sits alone on a row */}
                     {rpInv.state === 'To check' && !approving && (
                       <>
-                        <Button size="sm" variant="secondary" onClick={() => rpInvoice.sendBack(rpInv)}>
-                          Send back
-                        </Button>
                         <Button size="sm" onClick={() => setApproving(true)}>
                           Approve
                         </Button>
+                        <Button size="sm" variant="secondary" onClick={() => rpInvoice.sendBack(rpInv)}>
+                          Send back
+                        </Button>
                       </>
                     )}
+                    <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(rpInv)}>
+                      Preview
+                    </Button>
                   </span>
                 )}
               </dd>

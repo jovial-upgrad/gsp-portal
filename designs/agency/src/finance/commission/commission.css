@@ -958,6 +958,9 @@
 .sheet__tools .lw-top { margin: 0; flex-wrap: wrap; justify-content: flex-end; }
 .lw .sheet__head { align-items: center; }
 .lw-id { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; white-space: nowrap; }
+/* Jovial, 10 Dec: a long number or file name stays inside its card, cut short (the full one on hover) */
+.lw-id { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.lw-rpinv__name { overflow-wrap: anywhere; }
 .lw-terms { display: grid; gap: var(--sp-12); }
 /* Jovial, 10 Dec: the terms cards flow down two columns, so a short card doesn't leave a gap beside a tall one */
 .lw-terms .lw-grid { display: block; columns: 2; column-gap: var(--sp-16); }
