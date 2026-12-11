@@ -850,3 +850,45 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [ ] Later (after round 1 UAT): **Raise a request** on records (R427, PLAN › Later).
 - [x] Jovial, 4 Dec 15:44: **University (Institution) ID** GSP fills, the RP reads (R470); **chat dot for every role that sees the chat** (R471); **bulk reassign to anyone who works applications** (R472). (4 Dec 2026, branch app-answers)
 - [x] Jovial, 4 Dec 15:44: **View in Institution** is the one course button (the university's course page) (R460); **first-year fee mandatory** (R461); **city blocks in GSP's eligibility** with the reason, no line on cards (R462). (4 Dec 2026, branch course-answers)
+
+# Demo 2: the engineering build, 11 Dec 2026
+
+Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial reviewed engineering's build of the RP side, IP onboarding, universities, courses, course search and starting an application. Built locally (authentication blocks deploying); email integration merging 11 Dec evening; **UAT targeted for 15 Dec**. Deepesh: "good progress, it is shaping up well"; settle the product thinking on who owns which data, and be open to changes once business teams use it.
+
+## Everywhere (Demo 2)
+
+- [ ] **Data sits with the team that changes it, not with the record it belongs to.** Day-to-day levers (search priority, priority countries, campaigns/notices, opening and closing intakes, short-term blocks) belong to a central business / marketing operations (P&L) team; the IP team brings universities, courses and contracts and keeps territory rules, and sees the levers read-only. To confirm with Nipun, Ali and Matt (data ownership table, 11 Dec).
+- [ ] **Font is too small on laptops**: raise the base size.
+- [ ] **Fixed spacing between fields** (forms spread fields across the full width), and even word spacing (e.g. "Jan  2027").
+- [ ] **Visuals**: university logos (in the old platform's database; served from the CDN) and country flags, as WebP thumbnails.
+- [ ] **Long names** cut short with an ellipsis and shown in full on hover, everywhere.
+- [ ] **Choices look like choices**, not text inputs (e.g. territory Any country / All but / Only; submission method).
+- [ ] **Unsaved changes**: moving to another tab with unsaved edits asks first (as Applications does); the Save button stays visible.
+- [ ] Copy: **Select**, not Pick.
+- [ ] **Design review of the build before every demo** (Nesil).
+- [ ] **Application stages** (the changes since Demo 1) settled once, before engineering builds them; their flows change with them.
+- [ ] **Real data** from the old platform before the next review (mapping done; database access from Gagan, DevOps; Rishi: 1–2 days).
+
+## GSP · Institution (Demo 2)
+
+- [ ] **One Institution role**: Deepesh asked why Institution and Institution Ops are separate ("the Institution team is one team; no central data team"). Decide with the data ownership table.
+- [ ] **A university under two IPs** (same university, different contracts and territory rules): today it's two university records and two sets of courses, which double-counts universities and shows duplicate courses when no country is set. Decide: one university with a contract link per IP, or two records. Open.
+- [ ] **Campus or separate university**: one application across locations = campuses; a separate application per location = separate universities (INSEAD). Today's data mixes both; Jovial to find out why.
+- [ ] **Search priority, priority countries and QS ranking leave the university page**: a separate search relevance module in GSP · Admin (rules can differ by the RP's country); the university shows them read-only. QS comes as a yearly CSV that engineering loads (no upload flow); ranks unique.
+- [ ] University: **Founded** shows the year; explain **Added by hand** (how a course came in: by hand, Excel upload, scraper).
+- [ ] Fee currency **defaults to the university's country's currency**, can be changed (some Malaysian universities charge in USD).
+- [ ] Submission and contact: **Study link** fills the portal address and greys it out; **Email** asks for the email address.
+- [ ] **What can change while an application is in progress**: list, for each university and course field, whether it may change mid-application (name, intake closed, tuition fee…); a name change shows on the application with a notification and a permanent note ("was X, now Y").
+
+## Find courses: search and results (Demo 2)
+
+- [ ] **Open search** (Deepesh's view, to decide): don't make the student's country required to search; show every university, and check eligibility when the application starts (ask for nationality there, block there). Jovial raised why the IP team wants it hidden (escalations, wasted admissions time).
+- [ ] **Filters and the Search button on one level** (filters sat in the second row with the button at the top).
+- [ ] Best match spec reworked: priority rules in the search relevance module, by RP country; QS a yearly load (11 Dec).
+
+## Add an application, Application page (Demo 2)
+
+- [ ] **Start application goes straight into the application** (no "Open application" step).
+- [ ] **What needs doing sits under the 1-2-3 steps**; "Pending on you" isn't strong enough.
+- [ ] **Admissions officer assigned when the application is sent to GSP** (after pre-screening), not at Start, so officers aren't held by applications waiting on documents.
+- [x] Tuition can be shown to RPs; commission can't (confirmed in the call).
