@@ -291,8 +291,8 @@ function BranchDialog({ open, edit, branches, onClose, onSave }: { open: boolean
   const taken = branches.some((x) => x.id !== b.id && x.name.trim().toLowerCase() === b.name.trim().toLowerCase());
   const err = {
     name: b.name.trim().length < 2 ? 'Give the branch a name, like Mysuru.' : taken ? 'There’s already a branch with this name.' : null,
-    country: b.country ? null : 'Pick the country.',
-    state: states.length && !b.state ? 'Pick the state or province.' : null,
+    country: b.country ? null : 'Select the country.',
+    state: states.length && !b.state ? 'Select the state or province.' : null,
     city: b.city.trim().length < 2 ? 'Enter the city.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -384,7 +384,7 @@ function MemberDialog({ open, edit, team, branches, onClose, onSave }: { open: b
     name: m.name.trim().length < 2 ? 'Enter their full name.' : null,
     email: !isEmail(email) ? 'Enter a work email, like name@agency.com.' : taken ? 'Someone on the team already has this email.' : elsewhere ? EMAIL_TAKEN : null,
     phone: (m.phone ?? '').replace(/\D/g, '').length < 7 ? 'Enter their phone number.' : null,
-    branch: m.branch ? null : 'Pick their branch.',
+    branch: m.branch ? null : 'Select their branch.',
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {

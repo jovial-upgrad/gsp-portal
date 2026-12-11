@@ -254,10 +254,10 @@ export function AddUniversity({ open, ips, taken, me, onCancel, onAdd }: { open:
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const err = {
-    ip: !v.ip ? 'Pick its institution partner.' : null,
+    ip: !v.ip ? 'Select its institution partner.' : null,
     name: !v.name.trim() ? 'Enter the university’s name.' : taken(v.name) ? 'That university is already here.' : null,
-    utype: !v.utype ? 'Pick the type.' : null,
-    country: !v.country ? 'Pick the country.' : null,
+    utype: !v.utype ? 'Select the type.' : null,
+    country: !v.country ? 'Select the country.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   return (
@@ -304,7 +304,7 @@ export function AddUniversity({ open, ips, taken, me, onCancel, onAdd }: { open:
           <TextInput id="iu-name" value={v.name} invalid={!!show('name')} onChange={(e) => set({ name: e.target.value })} placeholder="Like: University of Melbourne" />
         </Field>
         <Field id="iu-type" label="University type" required error={show('utype')}>
-          <SelectInput id="iu-type" value={v.utype} placeholder="Pick a type" invalid={!!show('utype')} onChange={(e) => set({ utype: e.target.value as UniType })}>
+          <SelectInput id="iu-type" value={v.utype} placeholder="Select a type" invalid={!!show('utype')} onChange={(e) => set({ utype: e.target.value as UniType })}>
             {UNI_TYPES.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -313,7 +313,7 @@ export function AddUniversity({ open, ips, taken, me, onCancel, onAdd }: { open:
           </SelectInput>
         </Field>
         <Field id="iu-country" label="Country" required error={show('country')}>
-          <SelectInput id="iu-country" value={v.country} placeholder="Pick a country" invalid={!!show('country')} onChange={(e) => set({ country: e.target.value as Destination })}>
+          <SelectInput id="iu-country" value={v.country} placeholder="Select a country" invalid={!!show('country')} onChange={(e) => set({ country: e.target.value as Destination })}>
             {DESTINATIONS.map((d) => (
               <option key={d} value={d}>
                 {d}

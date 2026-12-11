@@ -290,7 +290,7 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
             )}
             {bad && (
               <span id={`${prefix}-${id}-err`} className="gedit__err" role="alert">
-                {kind === 'date' ? 'Pick a date.' : kind === 'select' ? 'Choose one.' : kind === 'lines' ? hint ?? 'Check each line.' : kind === 'number' ? 'Enter a number.' : zero ? 'Enter the amount as a number (0 for none).' : 'Enter the fee as a number.'}
+                {kind === 'date' ? 'Select a date.' : kind === 'select' ? 'Choose one.' : kind === 'lines' ? hint ?? 'Check each line.' : kind === 'number' ? 'Enter a number.' : zero ? 'Enter the amount as a number (0 for none).' : 'Enter the fee as a number.'}
               </span>
             )}
             {hint && !bad && (
@@ -366,7 +366,7 @@ function PeriodDates({ label, n, skipFirst, values, est, onSave }: { label: stri
             <DateInput id="gfee-period" className="gedit__control" value={v} invalid={bad} aria-describedby={bad ? 'gfee-period-err' : undefined} onChange={({ target: { value: x } }) => (setV(x), setBad(false))} />
             {bad && (
               <span id="gfee-period-err" className="gedit__err" role="alert">
-                Pick a date.
+                Select a date.
               </span>
             )}
             <span className="gedit__acts">

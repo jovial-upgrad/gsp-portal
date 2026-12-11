@@ -76,14 +76,14 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await p.getByRole('button', { name: 'Upload a document' }).click(); await wait(p, 500);
     await sheet(p).getByRole('button', { name: 'Upload' }).click(); await wait(p, 300);
     let st = await sheet(p).innerText();
-    ok('upload: the file and the category are required', st.includes('Choose the file.') && st.includes('Pick the category.'));
+    ok('upload: the file and the category are required', st.includes('Choose the file.') && st.includes('Select the category.'));
     ok('…no Sub Category until a category is picked', (await p.locator('#orp-files-sub').count()) === 0);
     await p.setInputFiles('#orp-files-file', PDF('HOR-authorised-partner-certificate-2027.pdf')); await wait(p, 200);
     await p.selectOption('#orp-files-category', 'Agreement'); await wait(p, 300);
     const subs = await p.$$eval('#orp-files-sub option', (o) => o.map((x) => x.textContent).filter(Boolean));
     ok('…Agreement offers its four sub-categories', subs.join('|').endsWith('Executed Agreement|Draft Agreement|Certificate|Agreement Addendum'), subs.join('|'));
     await sheet(p).getByRole('button', { name: 'Upload' }).click(); await wait(p, 300);
-    ok('…and the sub-category is required where it applies', (await sheet(p).innerText()).includes('Pick the sub-category.'));
+    ok('…and the sub-category is required where it applies', (await sheet(p).innerText()).includes('Select the sub-category.'));
     await p.selectOption('#orp-files-category', 'Other'); await wait(p, 300);
     ok('…Other has no sub-category', (await p.locator('#orp-files-sub').count()) === 0);
     await p.selectOption('#orp-files-category', 'Agreement'); await wait(p, 200);

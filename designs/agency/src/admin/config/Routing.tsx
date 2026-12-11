@@ -349,7 +349,7 @@ function ListDialog({ open, regions, rps, onClose, onSave }: { open: boolean; re
     setPicked([]);
     setTried(false);
   }, [open]);
-  const err = { region: !region ? 'Pick the sales region.' : null, rps: !picked.length ? 'Pick at least one RP.' : null };
+  const err = { region: !region ? 'Select the sales region.' : null, rps: !picked.length ? 'Select at least one RP.' : null };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
     setTried(true);

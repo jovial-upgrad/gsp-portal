@@ -71,7 +71,7 @@ function ByRole({ a, users, change, say }: { a: DashAccess; users: Users; change
     <Panel
       flush
       title="By Role"
-      note={draft ? 'Pick each role’s dashboards, then save. Targets and Dashboard settings can be looked at (View) or changed too (Edit).' : `What each GSP role sees under Dashboards. ${a.full} sees every dashboard and can change Targets and Dashboard settings; it can’t be changed.`}
+      note={draft ? 'Select each role’s dashboards, then save. Targets and Dashboard settings can be looked at (View) or changed too (Edit).' : `What each GSP role sees under Dashboards. ${a.full} sees every dashboard and can change Targets and Dashboard settings; it can’t be changed.`}
       action={
         <EditActions
           editing={!!draft}
@@ -190,7 +190,7 @@ function ByTab({ a, change, say }: { a: DashAccess; change: Change; say: (m: str
     <Panel
       flush
       title="Tabs inside each dashboard"
-      note={draft ? `Pick the ${label} tabs each role sees, then save. A role keeps at least one tab.` : `Which tabs each role sees inside a dashboard. Only roles that have the dashboard are listed with tabs; people follow their role. ${a.full} sees every tab.`}
+      note={draft ? `Select the ${label} tabs each role sees, then save. A role keeps at least one tab.` : `Which tabs each role sees inside a dashboard. Only roles that have the dashboard are listed with tabs; people follow their role. ${a.full} sees every tab.`}
       action={
         <EditActions
           editing={!!draft}

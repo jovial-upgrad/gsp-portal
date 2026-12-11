@@ -300,7 +300,7 @@ function Basics({ c, unis, courses, save }: { c: CourseRec; unis: UniRec[]; cour
   const err = {
     name: !v.name.trim() ? 'Enter the course’s name.' : courses.some((x) => same(x) && x.name.toLowerCase() === v.name.trim().toLowerCase()) ? 'That course is already here, at that campus.' : null,
     code: v.code.trim() && courses.some((x) => same(x) && x.code.toLowerCase() === v.code.trim().toLowerCase()) ? 'Another course at this campus has that code.' : null,
-    campus: !campuses.some((k) => k.name === v.campus) ? 'Pick a campus. This university has no active campus yet.' : null,
+    campus: !campuses.some((k) => k.name === v.campus) ? 'Select a campus. This university has no active campus yet.' : null,
     durValue: !v.durValue ? 'Enter the duration.' : !(Number(v.durValue) > 0 && Number(v.durValue) <= 500) ? 'A number, like 24.' : null,
     checked: v.checked && v.checked > isoOf(new Date()) ? 'It can’t be later than today.' : null,
     // 4 Nov: the course page is needed
@@ -814,8 +814,8 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
   const setEntry = (p: Partial<ReturnType<typeof first>>) => setE((x) => ({ ...x, ...p }));
   const upd = (id: string, p: Partial<AcademicRule>) => setRows((l) => l.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const err = {
-    edu: !e.edu ? 'Pick the minimum education.' : null,
-    scale: !e.scale ? 'Pick its grading scale.' : null,
+    edu: !e.edu ? 'Select the minimum education.' : null,
+    scale: !e.scale ? 'Select its grading scale.' : null,
     min: !(num(e.min) > 0) ? 'Enter the minimum score.' : null,
   };
   const error = Object.values(err).some(Boolean) || rows.some((r) => !(r.min > 0)) ? 'Fix what’s marked, then save.' : null;
@@ -878,7 +878,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
         <>
           <div className="iaddform__grid iacentry">
             <Field id="ica-edu" label="Minimum highest education required" required error={tried ? err.edu : null}>
-              <SelectInput id="ica-edu" value={e.edu} placeholder="Pick one" invalid={tried && !!err.edu} onChange={(x) => setEntry({ edu: x.target.value as MinEducation })}>
+              <SelectInput id="ica-edu" value={e.edu} placeholder="Select one" invalid={tried && !!err.edu} onChange={(x) => setEntry({ edu: x.target.value as MinEducation })}>
                 {MIN_EDUCATION.map((q) => (
                   <option key={q} value={q}>
                     {q}
@@ -887,7 +887,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
               </SelectInput>
             </Field>
             <Field id="ica-scale" label="Its grading scale" required error={tried ? err.scale : null}>
-              <SelectInput id="ica-scale" value={e.scale} placeholder="Pick one" invalid={tried && !!err.scale} onChange={(x) => setEntry({ scale: x.target.value as Scale })}>
+              <SelectInput id="ica-scale" value={e.scale} placeholder="Select one" invalid={tried && !!err.scale} onChange={(x) => setEntry({ scale: x.target.value as Scale })}>
                 {SCALES.map((q) => (
                   <option key={q} value={q}>
                     {q}

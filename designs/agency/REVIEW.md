@@ -864,7 +864,7 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [ ] **Long names** cut short with an ellipsis and shown in full on hover, everywhere.
 - [ ] **Choices look like choices**, not text inputs (e.g. territory Any country / All but / Only; submission method).
 - [ ] **Unsaved changes**: moving to another tab with unsaved edits asks first (as Applications does); the Save button stays visible.
-- [ ] Copy: **Select**, not Pick.
+- [x] Copy: **Select**, not Pick. (11 Dec 2026, branch demo2, R549)
 - [ ] **Design review of the build before every demo** (Nesil).
 - [ ] **Application stages** (the changes since Demo 1) settled once, before engineering builds them; their flows change with them.
 - [ ] **Real data** from the old platform before the next review (mapping done; database access from Gagan, DevOps; Rishi: 1–2 days).
@@ -875,20 +875,20 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [ ] **A university under two IPs** (same university, different contracts and territory rules): today it's two university records and two sets of courses, which double-counts universities and shows duplicate courses when no country is set. Decide: one university with a contract link per IP, or two records. Open.
 - [ ] **Campus or separate university**: one application across locations = campuses; a separate application per location = separate universities (INSEAD). Today's data mixes both; Jovial to find out why.
 - [ ] **Search priority, priority countries and QS ranking leave the university page**: a separate search relevance module in GSP · Admin (rules can differ by the RP's country); the university shows them read-only. QS comes as a yearly CSV that engineering loads (no upload flow); ranks unique.
-- [ ] University: **Founded** shows the year; explain **Added by hand** (how a course came in: by hand, Excel upload, scraper).
-- [ ] Fee currency **defaults to the university's country's currency**, can be changed (some Malaysian universities charge in USD).
+- [x] University: **Founded** shows the year (Year founded; 11 Dec 2026, branch demo2, R549); explain **Added by hand** (how a course came in: by hand, Excel upload, scraper).
+- [x] Fee currency **defaults to the university's country's currency**, can be changed (some Malaysian universities charge in USD). The prototype already does.
 - [ ] Submission and contact: **Study link** fills the portal address and greys it out; **Email** asks for the email address.
 - [ ] **What can change while an application is in progress**: list, for each university and course field, whether it may change mid-application (name, intake closed, tuition fee…); a name change shows on the application with a notification and a permanent note ("was X, now Y").
 
 ## Find courses: search and results (Demo 2)
 
 - [ ] **Open search** (Deepesh's view, to decide): don't make the student's country required to search; show every university, and check eligibility when the application starts (ask for nationality there, block there). Jovial raised why the IP team wants it hidden (escalations, wasted admissions time).
-- [ ] **Filters and the Search button on one level** (filters sat in the second row with the button at the top).
+- [x] **Filters and the Search button on one level** (filters sat in the second row with the button at the top). (11 Dec 2026, branch demo2, R549)
 - [ ] Best match spec reworked: priority rules in the search relevance module, by RP country; QS a yearly load (11 Dec).
 
 ## Add an application, Application page (Demo 2)
 
-- [ ] **Start application goes straight into the application** (no "Open application" step).
-- [ ] **What needs doing sits under the 1-2-3 steps**; "Pending on you" isn't strong enough.
-- [ ] **Admissions officer assigned when the application is sent to GSP** (after pre-screening), not at Start, so officers aren't held by applications waiting on documents.
+- [x] **Start application goes straight into the application** (no "Open application" step). (11 Dec 2026, branch demo2, R549)
+- [ ] **What needs doing sits under the 1-2-3 steps** (the prototype already does); "Pending on you" isn't strong enough (wording waits on the statuses sheet: Action required).
+- [x] **Admissions officer assigned when the application is sent to GSP** (after pre-screening), not at Start, so officers aren't held by applications waiting on documents. (11 Dec 2026, branch demo2, R549)
 - [x] Tuition can be shown to RPs; commission can't (confirmed in the call).

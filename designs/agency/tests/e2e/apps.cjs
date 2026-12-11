@@ -282,8 +282,8 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('the right one: Uploaded, Replace', JSON.stringify(await st('10th marksheet')) === JSON.stringify(['Uploaded', 'Uploaded successfully.', 'Replace']), JSON.stringify(await st('10th marksheet')));
   ok('…and it counts', (await txt('.nadocs2__count')) === 'Passport, 10th marksheet added · 2 to add: 12th marksheet, UG marksheet', await txt('.nadocs2__count'));
   await p.click('.naend button:has-text("Start application")'); await p.waitForTimeout(800);
-  ok('started: waiting for the two to re-upload', (await txt('.nadone__text')) === 'Waiting for documents.');
-  await p.click('.nadone button:has-text("Open application"), .asf button:has-text("Open application")'); await p.waitForTimeout(900);
+  ok('started: straight into the new application (Demo 2)', (await p.locator('#atab-documents').count()) === 1);
+  await p.waitForTimeout(900);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   ok('the new application: what wasn’t uploaded is pending on you; what was, in review', (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === '12th marksheet|UG marksheet' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet' && !(await p.$('.adoc.is-approved')) && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Fatima’s profile'), (await p.$$eval('.adoc .adoc__name', (e) => e.map((x) => x.textContent))).join('|'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);

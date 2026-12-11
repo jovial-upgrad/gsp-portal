@@ -384,7 +384,7 @@ function CountryDialog({ open, have, onClose, onSave }: { open: boolean; have: s
   }, [open]);
   const cur = currency.trim().toUpperCase();
   const err = {
-    country: !country ? 'Pick the country.' : null,
+    country: !country ? 'Select the country.' : null,
     currency: !/^[A-Z]{3}$/.test(cur) ? 'Enter its currency’s three-letter code, like EUR.' : null,
     perYear: !(num(perYear) > 0) ? 'Enter a year’s living expenses.' : null,
   };

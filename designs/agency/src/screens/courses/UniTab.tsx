@@ -128,7 +128,7 @@ export function UniTab({
   const facts: [string, string][] = [
     ...(u.kind ? ([["Type", u.kind]] as [string, string][]) : []),
     ...(u.founded
-      ? ([["Founded", String(u.founded)]] as [string, string][])
+      ? ([["Year founded", String(u.founded)]] as [string, string][])
       : []),
     ["QS world ranking", u.qs ? `#${u.qs}` : "Not ranked"],
     ...(u.group ? ([["Group", u.group]] as [string, string][]) : []),

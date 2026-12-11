@@ -521,6 +521,14 @@ export function AppDetail({
         </AnimatePresence>
 
         <aside className="abody__side" aria-label="About this application">
+          {/* Demo 2 (Deepesh, 11 Dec): GSP's admissions contact is assigned when the application is sent to GSP, not at Start,
+              so no one is held by applications still waiting on documents */}
+          {a.status === 'docs' ? (
+            <section className="card acard aperson">
+              <h2 className="acard__title">Your GSP contact</h2>
+              <p className="aperson__role">Assigned when you send the application to GSP.</p>
+            </section>
+          ) : (
           <section className="card acard aperson">
             <h2 className="acard__title">Your GSP contact</h2>
             <div className="aperson__who">
@@ -560,6 +568,7 @@ export function AppDetail({
               </div>
             </dl>
           </section>
+          )}
           {/* Jovial, 3 Dec (from Nesil's 23 Nov work): Key details in two tabs; the RP never has Contract details */}
           <KeyDetails
             tab={keysTab}

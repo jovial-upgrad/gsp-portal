@@ -198,7 +198,7 @@ function UploadSheet({ open, replacing, cats, id, onClose, onSave }: { open: boo
     if (open) (setFile(null), setCategory(replacing?.category ?? ''), setSub(replacing?.sub ?? ''), setFileErr(null), setTried(false));
   }
   const subs = subsOf(cats, category);
-  const err = { file: !file ? 'Choose the file.' : null, category: !category ? 'Pick the category.' : null, sub: subs.length && !sub ? 'Pick the sub-category.' : null };
+  const err = { file: !file ? 'Choose the file.' : null, category: !category ? 'Select the category.' : null, sub: subs.length && !sub ? 'Select the sub-category.' : null };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   return (
     <Sheet
@@ -241,7 +241,7 @@ function UploadSheet({ open, replacing, cats, id, onClose, onSave }: { open: boo
               <SelectInput
                 id={`${id}-category`}
                 value={category}
-                placeholder="Pick a category"
+                placeholder="Select a category"
                 invalid={!!show('category')}
                 onChange={(e) => {
                   setCategory(e.target.value);
@@ -257,7 +257,7 @@ function UploadSheet({ open, replacing, cats, id, onClose, onSave }: { open: boo
             </Field>
             {subs.length > 0 && (
               <Field id={`${id}-sub`} label="Sub Category" required error={show('sub')}>
-                <SelectInput id={`${id}-sub`} value={sub} placeholder="Pick a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
+                <SelectInput id={`${id}-sub`} value={sub} placeholder="Select a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
                   {subs.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -286,7 +286,7 @@ function DetailsSheet({ open, d, cats, id, onClose, onSave }: { open: boolean; d
   }
   const subs = subsOf(cats, category);
   const same = !!d && d.category === category && (d.sub ?? '') === (subs.length ? sub : '');
-  const err = { category: !category ? 'Pick the category.' : null, sub: subs.length && !sub ? 'Pick the sub-category.' : null, same: same ? 'It’s already filed there.' : null };
+  const err = { category: !category ? 'Select the category.' : null, sub: subs.length && !sub ? 'Select the sub-category.' : null, same: same ? 'It’s already filed there.' : null };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   return (
     <Sheet
@@ -315,7 +315,7 @@ function DetailsSheet({ open, d, cats, id, onClose, onSave }: { open: boolean; d
           <SelectInput
             id={`${id}-ed-category`}
             value={category}
-            placeholder="Pick a category"
+            placeholder="Select a category"
             invalid={!!show('category')}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -331,7 +331,7 @@ function DetailsSheet({ open, d, cats, id, onClose, onSave }: { open: boolean; d
         </Field>
         {subs.length > 0 && (
           <Field id={`${id}-ed-sub`} label="Sub Category" required error={show('sub')}>
-            <SelectInput id={`${id}-ed-sub`} value={sub} placeholder="Pick a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
+            <SelectInput id={`${id}-ed-sub`} value={sub} placeholder="Select a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
               {subs.map((x) => (
                 <option key={x} value={x}>
                   {x}

@@ -102,7 +102,7 @@ async function as(b, role) {
     await row.getByRole('button', { name: /^More for/ }).click(); await wait(300);
     ok(!(await p.getByRole('menuitem', { name: 'Issue' }).count()), 'R423: no Issue step');
     ok(!(await p.getByRole('menuitem', { name: 'Edit' }).count()) && !(await p.getByRole('menuitem', { name: 'End now' }).count()), 'RP Ops: no Edit or End now on a notice, only Pick RPs');
-    await p.getByRole('menuitem', { name: 'Pick RPs' }).click(); await wait(600);
+    await p.getByRole('menuitem', { name: 'Select RPs' }).click(); await wait(600);
     await p.locator('#cnt-add').click(); await wait(300);
     await p.locator('.imp__opt', { hasText: 'Horizon Overseas' }).first().click(); await wait(200);
     await p.locator('.imp__acts').getByRole('button', { name: 'Done' }).click(); await wait(300);

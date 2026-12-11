@@ -134,7 +134,7 @@ function ScholarshipForm({ s, currency, onCancel, onSave }: { s: Scholarship | '
   const hi = Number(high);
   const err = {
     name: !v.name.trim() ? 'Enter its name.' : null,
-    expires: !v.expires ? 'Pick the date it expires.' : s === 'new' && v.expires < todayIso() ? 'Pick today or a later date.' : null,
+    expires: !v.expires ? 'Select the date it expires.' : s === 'new' && v.expires < todayIso() ? 'Select today or a later date.' : null,
     amount: !low || !high ? 'Enter both numbers: the same in both for a fixed amount.' : hi < lo ? 'The second number can’t be less than the first.' : pct && hi > 100 ? 'A percentage goes up to 100.' : !(hi > 0) ? 'Enter how much it’s worth.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);

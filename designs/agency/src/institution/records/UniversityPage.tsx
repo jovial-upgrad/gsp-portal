@@ -246,7 +246,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
                     <span className="muted">No institution partner yet</span>
                   )}
                   <EditOnly>
-                    <button type="button" className="icon-btn ipartner__edit" aria-label={p ? 'Change institution partner' : 'Pick an institution partner'} title={p ? 'Change institution partner' : 'Pick an institution partner'} onClick={() => (setIpTo(u.ip), setMoving(true))}>
+                    <button type="button" className="icon-btn ipartner__edit" aria-label={p ? 'Change institution partner' : 'Select an institution partner'} title={p ? 'Change institution partner' : 'Select an institution partner'} onClick={() => (setIpTo(u.ip), setMoving(true))}>
                       <Icon name="edit" size={18} />
                     </button>
                   </EditOnly>
@@ -293,7 +293,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
                       ) : null,
                     ],
                     ...(u.country === 'Australia' ? ([['CRICOS provider code', u.cricos || null]] as [string, string | null][]) : []),
-                    ['Founded', u.founded ? <span key="f" className="num">{u.founded}</span> : null],
+                    ['Year founded', u.founded ? <span key="f" className="num">{u.founded}</span> : null],
                     ['Search priority', <span key="sp" className="num">{u.priority}</span>],
                     ...(noQs ? [] : ([['QS world ranking', u.qs ? <span key="qs" className="num">{u.qs}</span> : 'Not ranked']] as [string, JSX.Element | string][])),
                     ['Applies through StudyLink', u.studylink ? 'Yes' : 'No'],
@@ -707,7 +707,7 @@ function UniCourses({ u, courses, onOpen, onAdd, onImport }: { u: UniRec; course
 }
 
 type Profile = Pick<UniRec, 'name' | 'utype' | 'sector' | 'country' | 'state' | 'website' | 'cricos' | 'founded' | 'priority' | 'logo' | 'mark' | 'about' | 'studylink' | 'pathway'>;
-const LABEL: Partial<Record<keyof Profile, string>> = { name: 'Name', utype: 'Type', sector: 'Public or private', country: 'Country', state: 'State', website: 'Website', cricos: 'CRICOS provider code', founded: 'Founded', priority: 'Search priority', about: 'About', studylink: 'Applies through StudyLink', pathway: 'Pathway provider' };
+const LABEL: Partial<Record<keyof Profile, string>> = { name: 'Name', utype: 'Type', sector: 'Public or private', country: 'Country', state: 'State', website: 'Website', cricos: 'CRICOS provider code', founded: 'Year founded', priority: 'Search priority', about: 'About', studylink: 'Applies through StudyLink', pathway: 'Pathway provider' };
 const shown = (v: unknown) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v === undefined || v === '' ? 'empty' : String(v));
 /** What Edit profile changed, for the Logs tab: "Search priority 5 → 8; Logo replaced; About". */
 function profileChanges(u: UniRec, f: Profile) {
@@ -752,7 +752,7 @@ function EditProfile({ u, onCancel, onSave }: { u: UniRec | null; onCancel: () =
   const pr = Number(prio);
   const err = {
     name: !v.name.trim() ? 'Enter the university’s name.' : null,
-    state: !v.state ? 'Pick its state.' : null,
+    state: !v.state ? 'Select its state.' : null,
     website: !v.website?.trim() ? 'Enter its website.' : null,
     founded: !founded ? 'Enter the year it was founded.' : !(Number.isInteger(year) && year >= 1000 && year <= THIS_YEAR) ? `A year from 1000 to ${THIS_YEAR}.` : null,
     priority: !(Number.isInteger(pr) && pr >= 1 && pr <= 10) ? 'A whole number from 1 to 10.' : null,
@@ -824,7 +824,7 @@ function EditProfile({ u, onCancel, onSave }: { u: UniRec | null; onCancel: () =
           </SelectInput>
         </Field>
         <Field id="iup-state" label="State" required error={show('state')}>
-          <SelectInput id="iup-state" value={v.state} placeholder="Pick its state" invalid={!!show('state')} onChange={(e) => set({ state: e.target.value })}>
+          <SelectInput id="iup-state" value={v.state} placeholder="Select its state" invalid={!!show('state')} onChange={(e) => set({ state: e.target.value })}>
             {states.map((x) => (
               <option key={x} value={x}>
                 {x}
@@ -835,7 +835,7 @@ function EditProfile({ u, onCancel, onSave }: { u: UniRec | null; onCancel: () =
         <Field id="iup-web" label="Website" required error={show('website')}>
           <TextInput id="iup-web" value={v.website ?? ''} invalid={!!show('website')} onChange={(e) => set({ website: e.target.value })} placeholder="Like: https://abertay.ac.uk" />
         </Field>
-        <Field id="iup-founded" label="Founded" required error={show('founded')}>
+        <Field id="iup-founded" label="Year founded" required error={show('founded')}>
           <TextInput id="iup-founded" inputMode="numeric" value={founded} invalid={!!show('founded')} onChange={(e) => setFounded(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Like: 1994" />
         </Field>
         <Field id="iup-priority" label="Search priority" required error={show('priority')}>

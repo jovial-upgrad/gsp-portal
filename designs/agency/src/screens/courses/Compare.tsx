@@ -97,7 +97,7 @@ export function CompareBar({ n, onClear, onCompare, onDownload }: { n: number; o
         <Icon name="close" size={16} />
         Deselect all
       </button>
-      <button type="button" className="cmpbar__btn is-main" onClick={onCompare} disabled={n < 2} title={n < 2 ? 'Pick at least 2 courses to compare' : undefined}>
+      <button type="button" className="cmpbar__btn is-main" onClick={onCompare} disabled={n < 2} title={n < 2 ? 'Select at least 2 courses to compare' : undefined}>
         <Icon name="sliders" size={16} />
         Compare
       </button>

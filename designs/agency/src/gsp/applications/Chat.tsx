@@ -397,8 +397,8 @@ function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: {
       </div>
       <div className="greq__field greq__field--doc">
         <label className="greq__label" htmlFor="greq-cat">Document</label>
-        <SelectInput id="greq-cat" value={cat} placeholder="Pick a document" invalid={tried && !cat} onChange={(e) => setCat(e.target.value)}>
-          <option value="">Pick a document</option>
+        <SelectInput id="greq-cat" value={cat} placeholder="Select a document" invalid={tried && !cat} onChange={(e) => setCat(e.target.value)}>
+          <option value="">Select a document</option>
           {cats.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -427,7 +427,7 @@ function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: {
       {tried && !ok && (
         <p className="gmail__err" role="alert">
           <Icon name="alert" size={14} />
-          {!cat ? 'Pick a document.' : title.trim().length < 2 ? 'Type the document’s name.' : 'Say what’s needed.'}
+          {!cat ? 'Select a document.' : title.trim().length < 2 ? 'Type the document’s name.' : 'Say what’s needed.'}
         </p>
       )}
       <div className="greq__acts">

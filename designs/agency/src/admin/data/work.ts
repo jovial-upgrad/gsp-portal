@@ -254,5 +254,5 @@ export const sampleRules = (): TaskRule[] => [
   // Jovial, 3 Dec: a line whose invoice window has passed, still unclaimed: the university can refuse it, so Finance
   // adjusts it in Xero and marks it Not payable
   r('T106', 'Commission', 'Institution partner', 'Claim window passed', 'A line not yet invoiced is past its university’s invoice window, still unclaimed', 'Adjust {IP}’s lines past the invoice window ({lines})', 'q-comm-ip', d(3), 'pool', 'The lines are marked Not payable, or invoiced'),
-  r('T98', 'Commission', 'Notice', 'Notice with no RPs', 'A notice is saved with no RPs, Master Partners or regions to get it yet (and hasn’t ended); picking them issues it (R423)', 'Pick the RPs for the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'RPs are picked (it’s issued), or it ends'),
+  r('T98', 'Commission', 'Notice', 'Notice with no RPs', 'A notice is saved with no RPs, Master Partners or regions to get it yet (and hasn’t ended); picking them issues it (R423)', 'Select the RPs for the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'RPs are picked (it’s issued), or it ends'),
 ];

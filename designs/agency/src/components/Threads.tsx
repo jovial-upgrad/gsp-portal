@@ -215,7 +215,7 @@ export function Threads({ threads, me, what, onAdd, onReply, place = 'tab', onPo
   const [filter, setFilter] = useState('');
   // 23 Nov (Nesil): the form opens as a bottom sheet in the panel, from Add thread
   const [adding, setAdding] = useState(false);
-  const err = !category ? 'Pick a category.' : !body.trim() ? 'Write the note.' : null;
+  const err = !category ? 'Select a category.' : !body.trim() ? 'Write the note.' : null;
   const shown = useMemo(() => [...threads].sort((a, b) => b.at - a.at).filter((t) => !filter || t.category === filter), [threads, filter]);
   const add = () => {
     setTried(true);

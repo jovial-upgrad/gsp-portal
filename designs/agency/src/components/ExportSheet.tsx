@@ -215,7 +215,7 @@ export function ExportSheet<T>({
           ) : (
             <div className="xsheet__empty">
               <Icon name="sliders" size={24} />
-              <p>Pick at least one column to see the file.</p>
+              <p>Select at least one column to see the file.</p>
             </div>
           )}
           <p className="xsheet__file">

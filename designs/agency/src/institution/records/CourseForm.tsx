@@ -194,11 +194,11 @@ export function CourseForm({ f, unis, courses, lockUni = false, onCancel, onSave
   const campuses = (u?.campuses ?? []).filter((c) => !u?.inactive.includes(c.name));
   const campus = v.campus || campuses[0]?.name || '';
   const err = {
-    uni: !v.uni ? 'Pick the university.' : !campuses.length ? 'Add a campus to the university first.' : null,
+    uni: !v.uni ? 'Select the university.' : !campuses.length ? 'Add a campus to the university first.' : null,
     name: !v.name.trim() ? 'Enter the course’s name.' : courses.some((c) => c.uni.id === v.uni && c.campus.name === campus && c.name.toLowerCase() === v.name.trim().toLowerCase()) ? 'That course is already here, at that campus.' : null,
     code: v.code.trim() && courses.some((c) => c.uni.id === v.uni && c.campus.name === campus && c.code.toLowerCase() === v.code.trim().toLowerCase()) ? 'Another course at this campus has that code.' : null,
-    level: !v.level ? 'Pick the program level.' : null,
-    area: !v.area ? 'Pick the study area.' : null,
+    level: !v.level ? 'Select the program level.' : null,
+    area: !v.area ? 'Select the study area.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   return (
@@ -230,7 +230,7 @@ export function CourseForm({ f, unis, courses, lockUni = false, onCancel, onSave
     >
       <div className="iform__grid">
         <Field id="ic-uni" label="University" required error={show('uni')}>
-          <SelectInput id="ic-uni" value={v.uni} placeholder="Pick a university" invalid={!!show('uni')} disabled={lockUni} onChange={(e) => set({ uni: e.target.value, campus: '' })}>
+          <SelectInput id="ic-uni" value={v.uni} placeholder="Select a university" invalid={!!show('uni')} disabled={lockUni} onChange={(e) => set({ uni: e.target.value, campus: '' })}>
             {unis
               .filter((x) => x.status !== 'Ended' || x.id === v.uni)
               .map((x) => (
@@ -256,7 +256,7 @@ export function CourseForm({ f, unis, courses, lockUni = false, onCancel, onSave
           <TextInput id="ic-code" value={v.code} invalid={!!show('code')} onChange={(e) => set({ code: e.target.value.toUpperCase() })} placeholder="Like: MBA-HAT-01" />
         </Field>
         <Field id="ic-level" label="Program level" required error={show('level')}>
-          <SelectInput id="ic-level" value={v.level} placeholder="Pick a level" invalid={!!show('level')} onChange={(e) => set({ level: e.target.value as Level })}>
+          <SelectInput id="ic-level" value={v.level} placeholder="Select a level" invalid={!!show('level')} onChange={(e) => set({ level: e.target.value as Level })}>
             {LEVELS.map((l) => (
               <option key={l} value={l}>
                 {l}
@@ -265,7 +265,7 @@ export function CourseForm({ f, unis, courses, lockUni = false, onCancel, onSave
           </SelectInput>
         </Field>
         <Field id="ic-area" label="Study area" required error={show('area')}>
-          <SelectInput id="ic-area" value={v.area} placeholder="Pick an area" invalid={!!show('area')} onChange={(e) => set({ area: e.target.value as Area })}>
+          <SelectInput id="ic-area" value={v.area} placeholder="Select an area" invalid={!!show('area')} onChange={(e) => set({ area: e.target.value as Area })}>
             {AREAS.map((a) => (
               <option key={a} value={a}>
                 {a}

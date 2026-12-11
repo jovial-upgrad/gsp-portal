@@ -1065,7 +1065,7 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
   // Jovial, 9 Dec 13:16: the agreement's file is the one Finance uploaded with it in Setup › Agreements; RP Ops doesn't upload it again
   const picked = choices.find((g) => g.id === v.comm);
   const file: FileMeta | null = picked ? picked.doc : (v.file ?? null);
-  const err = { comm: !v.comm ? 'Pick the agreement.' : picked && !picked.doc ? 'This agreement has no file yet. Ask Finance to add it in Setup › Agreements.' : null };
+  const err = { comm: !v.comm ? 'Select the agreement.' : picked && !picked.doc ? 'This agreement has no file yet. Ask Finance to add it in Setup › Agreements.' : null };
   const save = (send: boolean) => {
     setTried(true);
     if (send && Object.values(err).some(Boolean)) return;
@@ -1100,7 +1100,7 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
       </p>
       <div className="ops-form">
         <Field id="ops-agr-comm" label="Agreement" required hint={picked?.doc ? `${picked.doc.name}, from Finance › Setup › Agreements. The RP signs this file and earns on it from the day the signed copy is accepted.` : 'Finance’s agreements in Setup › Agreements, each with its file. The RP signs it and earns on it from the day the signed copy is accepted.'} error={tried ? err.comm : null}>
-          <SelectInput id="ops-agr-comm" value={v.comm} placeholder="Pick one" invalid={tried && !!err.comm} onChange={(e) => setV({ ...v, comm: e.target.value })}>
+          <SelectInput id="ops-agr-comm" value={v.comm} placeholder="Select one" invalid={tried && !!err.comm} onChange={(e) => setV({ ...v, comm: e.target.value })}>
             {choices.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}

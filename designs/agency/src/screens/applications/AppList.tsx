@@ -433,7 +433,7 @@ function Empty({ hasStudents, onAdd, onFindCourses }: { hasStudents: boolean; on
         </h2>
         <p className="sempty__text">
           {hasStudents
-            ? 'Pick a student and a course. GSP Assist checks they can be offered a place first, and reuses the documents on their profile.'
+            ? 'Select a student and a course. GSP Assist checks they can be offered a place first, and reuses the documents on their profile.'
             : 'Add a student first, then pick a course for them. GSP Assist checks they can be offered a place and reuses their documents.'}
         </p>
         <div className="sempty__acts">

@@ -106,7 +106,7 @@ export function Emails({ cfg, change, say }: ConfigProps) {
           >
             {draft && (
               <div className="cfg__foot cfg__addusers">
-                <MultiPick id={`eu-${g.id}`} label="People to add" value={adding} options={notIn.map((u) => u.name)} onChange={setAdding} empty="Pick people" search />
+                <MultiPick id={`eu-${g.id}`} label="People to add" value={adding} options={notIn.map((u) => u.name)} onChange={setAdding} empty="Select people" search />
                 <Button
                   variant="secondary"
                   iconLeft={<Icon name="plus" size={16} />}
@@ -240,7 +240,7 @@ function GroupDialog({ open, group, groups, onClose, onSave }: { open: boolean; 
   const email = v.email.trim().toLowerCase();
   const err = {
     email: !isEmail(email) ? 'Enter the group’s email, like admissions@gsp.upgrad.com.' : groups.some((x) => x.id !== v.id && x.email === email) ? 'There’s already a group with this email.' : null,
-    since: v.sync && !v.since ? 'Pick the date the sync starts from.' : null,
+    since: v.sync && !v.since ? 'Select the date the sync starts from.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   return (

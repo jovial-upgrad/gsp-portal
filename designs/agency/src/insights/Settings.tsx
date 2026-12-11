@@ -34,8 +34,8 @@ export function DashSettings({ s, set, log, me, say, currencies, readOnly = fals
     mps: !(+String(v.marginPerStudent).replace(/,/g, '') >= 0) ? 'A number.' : null,
     prio: !(+v.priorityTarget >= 0 && +v.priorityTarget <= 100) ? '0 to 100.' : null,
     months: !(+v.analysisMonths >= 1) || !(+v.forecastMonths >= 1) ? 'At least 1 month.' : null,
-    direct: !v.direct.length ? 'Pick at least one line type.' : null,
-    cos: !v.cos.length ? 'Pick at least one line type.' : null,
+    direct: !v.direct.length ? 'Select at least one line type.' : null,
+    cos: !v.cos.length ? 'Select at least one line type.' : null,
     bands: !okNums(v.docBands) || nums(v.docBands)[0] !== 0 ? 'Start at 0, then each band’s fewest documents, like 0, 1, 4, 7, 10.' : null,
     ...Object.fromEntries(WHOLE.map((k) => [k, !(Number.isInteger(+v[k]) && +v[k] >= 1) ? 'A whole number, at least 1.' : null])),
   } as Record<string, string | null>;

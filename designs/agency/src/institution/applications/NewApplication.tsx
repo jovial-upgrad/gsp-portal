@@ -209,7 +209,8 @@ export function NewApplication({
         l.map((x) => (x.id === s.id ? { ...x, docs: { ...x.docs, ...Object.fromEntries(keep.map((d) => [d.key, { name: d.level ? eduDocName(d.level) : d.name, file: up[d.key]!.file, status: 'uploaded' as const }])) } } : x)),
       );
     onCreate(a);
-    setMade(a);
+    // Demo 2 (Deepesh, 11 Dec): Start application goes straight into the application, no "Open application" step
+    onOpenApp(a.id);
   };
 
   const ready = !!(s && c && intake && !checking);
@@ -244,9 +245,9 @@ export function NewApplication({
     <div className="asf">
       <p className="asf__note">
         {!s
-          ? 'Pick a student to start.'
+          ? 'Select a student to start.'
           : !c
-            ? 'Pick a course.'
+            ? 'Select a course.'
             : dupe
               ? `${s.first} already has this application.`
               : hard
@@ -274,7 +275,7 @@ export function NewApplication({
       expandable
       className="naw"
       title={made ? 'Application started' : 'Add an application'}
-      sub={made ? undefined : 'Pick the student, the course and the intake. GSP Assist checks eligibility before anything is sent.'}
+      sub={made ? undefined : 'Select the student, the course and the intake. GSP Assist checks eligibility before anything is sent.'}
     >
       <AnimatePresence mode="wait" initial={false}>
         {made && s ? (
@@ -333,7 +334,7 @@ export function NewApplication({
                     <SelectInput
                       id="na-student"
                       value={studentId}
-                      placeholder="Pick a student"
+                      placeholder="Select a student"
                       onChange={(e) => {
                         if (e.target.value === NEW_STUDENT) return setAdding({ key: Date.now(), open: true });
                         setStudentId(e.target.value);
@@ -479,7 +480,7 @@ export function NewApplication({
                     </div>
                   )}
                   {narrowed && found.length === 0 && <p className="nahint">No courses with an open intake match. Try another destination, program level or study area, or fewer words.</p>}
-                  {!narrowed && <p className="nahint">Pick a destination, university, program level or study area, or type the course name.</p>}
+                  {!narrowed && <p className="nahint">Select a destination, university, program level or study area, or type the course name.</p>}
                 </>
               )}
             </Step>

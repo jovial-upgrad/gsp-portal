@@ -44,7 +44,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.keyboard.press('Escape'); await wait(200);
     const rows = await p.locator('.mbx__row').count();
     ok(rows > 0, T('mail in the list'));
-    ok((await p.locator('.mbx__pick').innerText()).includes('Pick a mail'), T('nothing open to start with'));
+    ok((await p.locator('.mbx__pick').innerText()).includes('Select a mail'), T('nothing open to start with'));
     // reading marks it read
     const unread0 = Number((await p.locator('.mbx__folder').first().locator('.mbx__n').innerText().catch(() => '0')).replace(/\D/g, '') || 0);
     const firstUnread = p.locator('.mbx__row.is-unread').first();

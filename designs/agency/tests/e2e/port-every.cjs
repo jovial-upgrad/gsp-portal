@@ -141,7 +141,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await panel.getByRole('button', { name: 'Add thread' }).click(); await wait(p, 500);
     ok('Add thread opens a bottom sheet in the panel', (await p.locator('.thr__sheet').count()) === 1);
     await p.locator('.thr__sheet').getByRole('button', { name: 'Add thread' }).click(); await wait(p, 200);
-    ok('…it asks for a category first', (await p.locator('.thr__err').innerText()).includes('Pick a category'));
+    ok('…it asks for a category first', (await p.locator('.thr__err').innerText()).includes('Select a category'));
     await p.locator('#thr-cat-field').click().catch(() => {}); await wait(p, 300);
     const cats = (await p.locator('[role=listbox] [role=option]').allInnerTexts()).map((x) => x.trim());
     ok('…the categories are the RP list (data/threads.ts)', cats.includes('Due Diligence') && cats.includes('Training') && !cats.includes('Fee Change'), cats.join(', '));

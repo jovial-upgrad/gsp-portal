@@ -347,7 +347,7 @@ function NationalityDialog({ open, rows, regions, onClose, onSave }: { open: boo
   // a country is on the map once
   const have = new Set(rows.map((r) => r.country));
   const countries = COUNTRIES.map((c) => c.name).filter((c) => !have.has(c));
-  const err = { country: !country ? 'Pick the country.' : null, region: !region ? 'Pick its sales region.' : null };
+  const err = { country: !country ? 'Select the country.' : null, region: !region ? 'Select its sales region.' : null };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
     setTried(true);
@@ -416,9 +416,9 @@ function RegionDialog({ open, region, regions, users, queues, onClose, onSave }:
   const recruitmentQueues = ofType('Recruitment');
   const err = {
     name: v.length < 2 ? 'Name the region, like Middle East.' : regions.some((r) => r.name !== region?.name && r.name.toLowerCase() === v.toLowerCase()) ? 'There’s already a region with this name.' : null,
-    countries: !countries.length ? 'Pick its countries.' : null,
-    contact: !contact ? 'Pick its Admission contact.' : null,
-    bdm: !bdm ? 'Pick its BDM contact.' : null,
+    countries: !countries.length ? 'Select its countries.' : null,
+    contact: !contact ? 'Select its Admission contact.' : null,
+    bdm: !bdm ? 'Select its BDM contact.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {

@@ -408,7 +408,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                           label={`More for ${n.name}`}
                           items={[
                             ...(noticeRpsOnly ? [] : [{ id: 'edit', label: 'Edit', icon: 'edit' as const, onPick: () => setNtForm({ id: n.id }) }]),
-                            { id: 'rps', label: noticeRpsOnly ? 'Pick RPs' : 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
+                            { id: 'rps', label: noticeRpsOnly ? 'Select RPs' : 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
                             // R423 (Jovial, 4 Dec): no Issue: saving the RPs issues the notice
                             ...(st !== 'Ended' && !noticeRpsOnly
                               ? [

@@ -610,7 +610,7 @@ function CalendarSheet({ open, cal, cals, regions, onClose, onSave }: { open: bo
   const hrs = from && to ? dayHours(from, to) : 0;
   const err = {
     name: !v ? 'Name the calendar.' : v.length > 40 ? 'Keep it to 40 characters.' : cals.some((x) => x.id !== cal?.id && x.name.toLowerCase() === v.toLowerCase()) ? 'There’s already a calendar with this name.' : null,
-    days: !days.some(Boolean) ? 'Pick at least one working day.' : null,
+    days: !days.some(Boolean) ? 'Select at least one working day.' : null,
     hours: !from || !to ? 'Set when the day starts and ends.' : hrs === 0 ? 'The day can’t start and end at the same time.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -697,7 +697,7 @@ function HolidaySheet({ open, cal, onClose, onSave }: { open: boolean; cal: Cale
   useEffect(() => {
     if (open) (setDate(''), setName(''), setTried(false));
   }, [open]);
-  const err = { date: !date ? 'Pick a date.' : cal?.holidays.some((h) => h.date === date) ? 'That day is a holiday already.' : null, name: !name.trim() ? 'Name the holiday.' : null };
+  const err = { date: !date ? 'Select a date.' : cal?.holidays.some((h) => h.date === date) ? 'That day is a holiday already.' : null, name: !name.trim() ? 'Name the holiday.' : null };
   return (
     <Sheet
       open={open}
