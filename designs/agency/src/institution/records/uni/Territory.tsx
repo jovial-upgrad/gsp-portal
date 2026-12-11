@@ -189,7 +189,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
           {pool.length ? (
             <div className="ipicker">
               <div className="ipicker__pick">
-                <MultiPick id="iut-pr" label="Priority countries" value={t.priority} options={pool} onChange={(priority) => set({ priority: pool.filter((c) => priority.includes(c)) })} empty="Pick countries" search />
+                <MultiPick id="iut-pr" label="Priority countries" value={t.priority} options={pool} onChange={(priority) => set({ priority: pool.filter((c) => priority.includes(c)) })} empty="Select countries" search />
               </div>
               {t.priority.length > 0 && (
                 <div className="itags">
@@ -208,7 +208,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
               )}
             </div>
           ) : (
-            <p className="iempty">Pick the countries that can apply first.</p>
+            <p className="iempty">Select the countries that can apply first.</p>
           )}
         </li>
 
@@ -216,7 +216,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
           <h3 className="isteps__k">Blocked states or cities</h3>
           <div className="iblockform">
             <Field id="iut-bc" label="Country">
-              <SelectInput id="iut-bc" value={bc} placeholder="Pick a country" allowEmpty onChange={(e) => setB({ country: e.target.value, state: '', city: '' })}>
+              <SelectInput id="iut-bc" value={bc} placeholder="Select a country" allowEmpty onChange={(e) => setB({ country: e.target.value, state: '', city: '' })}>
                 {blockable.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -225,7 +225,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
               </SelectInput>
             </Field>
             <Field id="iut-bs" label="State">
-              <SelectInput id="iut-bs" value={bs} placeholder={bc ? 'Pick a state' : 'Pick the country first'} allowEmpty disabled={!bc} onChange={(e) => setB({ state: e.target.value, city: '' })}>
+              <SelectInput id="iut-bs" value={bs} placeholder={bc ? 'Select a state' : 'Select the country first'} allowEmpty disabled={!bc} onChange={(e) => setB({ state: e.target.value, city: '' })}>
                 {states.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -234,7 +234,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
               </SelectInput>
             </Field>
             <Field id="iut-bcity" label="City" optional>
-              <SelectInput id="iut-bcity" value={nb.city ?? ''} placeholder={!bs ? 'Pick the state first' : cities.length ? 'The whole state' : 'No cities listed: the whole state'} allowEmpty disabled={!bs || !cities.length} onChange={(e) => setB({ city: e.target.value })}>
+              <SelectInput id="iut-bcity" value={nb.city ?? ''} placeholder={!bs ? 'Select the state first' : cities.length ? 'The whole state' : 'No cities listed: the whole state'} allowEmpty disabled={!bs || !cities.length} onChange={(e) => setB({ city: e.target.value })}>
                 {cities.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -303,7 +303,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
           <h3 className="isteps__k">Recruitment partners that can’t see it</h3>
           <div className="ipicker">
             <div className="ipicker__pick">
-              <MultiPick id="iut-rp" label="Recruitment partners" value={t.hiddenFrom.map(rpLabel)} options={rps.map((r) => rpLabel(r.id))} onChange={(names) => set({ hiddenFrom: rps.filter((r) => names.includes(rpLabel(r.id))).map((r) => r.id) })} empty="Pick recruitment partners" search />
+              <MultiPick id="iut-rp" label="Recruitment partners" value={t.hiddenFrom.map(rpLabel)} options={rps.map((r) => rpLabel(r.id))} onChange={(names) => set({ hiddenFrom: rps.filter((r) => names.includes(rpLabel(r.id))).map((r) => r.id) })} empty="Select recruitment partners" search />
             </div>
             {t.hiddenFrom.length > 0 && (
               <div className="itags">
@@ -327,7 +327,7 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
 
       {editing && (
         <div className="isave" role="region" aria-label="Editing territory rules">
-          <p className="isave__t">{t.mode === 'only' && !t.countries.length ? 'Pick the countries that can apply, then save.' : changed ? 'Not saved yet.' : 'Nothing changed yet.'}</p>
+          <p className="isave__t">{t.mode === 'only' && !t.countries.length ? 'Select the countries that can apply, then save.' : changed ? 'Not saved yet.' : 'Nothing changed yet.'}</p>
           <Button variant="secondary" size="sm" onClick={cancel}>
             Cancel
           </Button>

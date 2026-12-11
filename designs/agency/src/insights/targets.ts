@@ -546,7 +546,7 @@ export function startRevision(state: St, baseId: string, name: string, by: strin
 export function publish(state: St, id: string, from: string, by: string, at: number, today: string): St & { blocked?: string } {
   const v = state.versions.find((x) => x.id === id);
   if (!v || !isDraft(v)) return { ...state, blocked: v ? `${v.name} is already published.` : 'No such version.' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ...state, blocked: 'Pick the day it’s in use from.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ...state, blocked: 'Select the day it’s in use from.' };
   if (from < today) return { ...state, blocked: 'A version is in use from today or later: the past stays as it was.' };
   if (!v.rows.length) return { ...state, blocked: 'The draft has no targets yet.' };
   const done: TargetVersion = { ...v, status: 'Published', from, published: { by, at: today } };

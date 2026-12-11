@@ -119,7 +119,7 @@ export function Home({
                 <ul className="stiles">
                   <StartTile icon="people" title="Add a student" text="Fill their details once and reuse them for every application." onClick={() => go('students')} />
                   <StartTile icon="search" title="Find a course" text="Search by subject, country and intake, with entry requirements." onClick={() => go('courses')} />
-                  <StartTile icon="doc" title="Start an application" text="Pick a student and a course, and GSP takes it from there." onClick={() => go('applications')} />
+                  <StartTile icon="doc" title="Start an application" text="Select a student and a course, and GSP takes it from there." onClick={() => go('applications')} />
                 </ul>
               </motion.section>
             </>

@@ -92,7 +92,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     ok(!(await p.locator('#achat-input').isVisible()), 'message box hides while requesting');
     // 4 Nov (Nesil): the document is picked from what GSP can ask the RP for; Other takes its name
     await p.getByRole('button', { name: 'Send request' }).click(); await p.waitForTimeout(300);
-    ok((await p.locator('.greq').innerText()).includes('Pick a document.'), 'document required');
+    ok((await p.locator('.greq').innerText()).includes('Select a document.'), 'document required');
     await p.selectOption('#greq-cat', 'Other'); await p.waitForTimeout(300);
     await p.locator('#greq-title').fill('Passport copy, all pages');
     await p.getByRole('button', { name: 'Send request' }).click();

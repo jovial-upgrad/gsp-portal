@@ -186,7 +186,7 @@ export function Personal({ s, list, update }: { s: Student; list: Student[]; upd
               onChange={(v) => set({ city: v })}
               hint={cities ? (
                 <button type="button" className="btn btn--link rlink" onClick={() => (setOtherCity(false), set({ city: '' }))}>
-                  Pick from the list instead
+                  Select from the list instead
                 </button>
               ) : s.state || states.length === 0 ? undefined : 'Choose the state first.'}
               disabled={states.length > 0 && !s.state}

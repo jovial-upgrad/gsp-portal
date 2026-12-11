@@ -128,7 +128,7 @@ export function Summary({
           <Start icon="people" title="Add a student" text="Fill their details once and reuse them for every application." onClick={() => go('students')} />
           <Start icon="search" title="Find a course" text="Search by subject, country and intake, with entry requirements." onClick={() => go('courses')} />
           {/* 9 Dec (audit): a suspended agency can't start one, so it isn't offered */}
-          {!paused && <Start icon="doc" title="Start an application" text="Pick a student and a course, and GSP takes it from there." onClick={() => go('applications')} />}
+          {!paused && <Start icon="doc" title="Start an application" text="Select a student and a course, and GSP takes it from there." onClick={() => go('applications')} />}
         </ul>
       </motion.section>
     </div>

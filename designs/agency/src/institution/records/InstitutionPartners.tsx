@@ -209,10 +209,10 @@ function AddPartner({ open, me, taken, onCancel, onAdd }: { open: boolean; me: s
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const err = {
     name: !v.name.trim() ? 'Enter the partner’s name.' : taken(v.name) ? 'That partner is already here.' : null,
-    type: !v.type ? 'Pick the type.' : null,
-    status: !v.status ? 'Pick where it stands.' : null,
-    rm: !v.rm ? 'Pick who looks after it.' : null,
-    country: !v.country ? 'Pick the country.' : null,
+    type: !v.type ? 'Select the type.' : null,
+    status: !v.status ? 'Select where it stands.' : null,
+    rm: !v.rm ? 'Select who looks after it.' : null,
+    country: !v.country ? 'Select the country.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
@@ -249,7 +249,7 @@ function AddPartner({ open, me, taken, onCancel, onAdd }: { open: boolean; me: s
           <TextInput id="ip-name" value={v.name} invalid={!!show('name')} onChange={(e) => set({ name: e.target.value })} placeholder="Like: Southbridge Pathways" />
         </Field>
         <Field id="ip-type" label="Type" required error={show('type')}>
-          <SelectInput id="ip-type" value={v.type} placeholder="Pick a type" invalid={!!show('type')} onChange={(e) => set({ type: e.target.value as PartnerType })}>
+          <SelectInput id="ip-type" value={v.type} placeholder="Select a type" invalid={!!show('type')} onChange={(e) => set({ type: e.target.value as PartnerType })}>
             {PARTNER_TYPES.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -258,7 +258,7 @@ function AddPartner({ open, me, taken, onCancel, onAdd }: { open: boolean; me: s
           </SelectInput>
         </Field>
         <Field id="ip-status" label="Status" required error={show('status')}>
-          <SelectInput id="ip-status" value={v.status} placeholder="Pick a status" invalid={!!show('status')} onChange={(e) => set({ status: e.target.value as PartnerStatus })}>
+          <SelectInput id="ip-status" value={v.status} placeholder="Select a status" invalid={!!show('status')} onChange={(e) => set({ status: e.target.value as PartnerStatus })}>
             {groups.map((g) => (
               <optgroup key={g} label={g}>
                 {PARTNER_STATUSES.filter((x) => statusGroup(x) === g).map((x) => (
@@ -280,7 +280,7 @@ function AddPartner({ open, me, taken, onCancel, onAdd }: { open: boolean; me: s
           </SelectInput>
         </Field>
         <Field id="ip-country" label="Country" required error={show('country')}>
-          <SelectInput id="ip-country" value={v.country} placeholder="Pick a country" invalid={!!show('country')} onChange={(e) => set({ country: e.target.value as Destination })}>
+          <SelectInput id="ip-country" value={v.country} placeholder="Select a country" invalid={!!show('country')} onChange={(e) => set({ country: e.target.value as Destination })}>
             {DESTINATIONS.map((d) => (
               <option key={d} value={d}>
                 {d}

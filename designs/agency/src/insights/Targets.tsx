@@ -517,8 +517,8 @@ function EditSheet({ open, row, version, names, periods, onClose, onSave }: { op
   const pr = row ? readPeriod(row.period) : per;
   const quarter = pr && pr.months.length === 1 ? version?.rows.find((r) => r.level === lv && r.name === (row?.name ?? name) && r.months.length > 1 && r.months.includes(pr.months[0])) : undefined;
   const e = {
-    name: !name ? 'Pick who the target is for.' : null,
-    period: !per ? 'Pick a quarter or a month.' : taken ? 'This one has targets already: use Change on its row.' : null,
+    name: !name ? 'Select who the target is for.' : null,
+    period: !per ? 'Select a quarter or a month.' : taken ? 'This one has targets already: use Change on its row.' : null,
     vals: cols.find((c) => vals[c.key] && !/^\d+(\.\d+)?$/.test(vals[c.key].replace(/,/g, ''))) ? 'Targets are whole numbers or decimals, no other characters.' : null,
   };
   const save = () => {
@@ -559,7 +559,7 @@ function EditSheet({ open, row, version, names, periods, onClose, onSave }: { op
               </SelectInput>
             </Field>
             <Field id="te-name" label="Name" required error={tried ? e.name : null}>
-              <SelectInput id="te-name" value={name} placeholder="Pick one" allowEmpty onChange={(ev) => setName(ev.target.value)}>
+              <SelectInput id="te-name" value={name} placeholder="Select one" allowEmpty onChange={(ev) => setName(ev.target.value)}>
                 {names[level].map((x) => (
                   <option key={x} value={x}>
                     {x}
@@ -568,7 +568,7 @@ function EditSheet({ open, row, version, names, periods, onClose, onSave }: { op
               </SelectInput>
             </Field>
             <Field id="te-period" label="Period" required error={tried ? e.period : null} hint="A quarter or a month of course start, this financial year.">
-              <SelectInput id="te-period" value={period} placeholder="Pick one" allowEmpty onChange={(ev) => setPeriod(ev.target.value)}>
+              <SelectInput id="te-period" value={period} placeholder="Select one" allowEmpty onChange={(ev) => setPeriod(ev.target.value)}>
                 {periods.map((x) => (
                   <option key={x} value={x}>
                     {x}
@@ -654,7 +654,7 @@ function PublishSheet({ open, version, versions, today, onClose, onSave }: { ope
     setFrom(today);
     setTried(false);
   }, [open, today]);
-  const err = !/^\d{4}-\d{2}-\d{2}$/.test(from) ? 'Pick the day it’s in use from.' : from < today ? 'Today or later: the past stays as it was.' : null;
+  const err = !/^\d{4}-\d{2}-\d{2}$/.test(from) ? 'Select the day it’s in use from.' : from < today ? 'Today or later: the past stays as it was.' : null;
   const latest = latestActive(versions, today);
   const save = () => {
     setTried(true);

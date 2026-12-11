@@ -28,7 +28,7 @@ export function ContactForm({ open, c, country, onCancel, onSave }: { open: bool
   const err = {
     first: !v.first.trim() ? 'Enter their first name.' : null,
     last: !v.last.trim() ? 'Enter their last name.' : null,
-    for: !v.for ? 'Pick what they’re for.' : null,
+    for: !v.for ? 'Select what they’re for.' : null,
     phone: v.phone.trim() && v.phone.replace(/\D/g, '').length < 6 ? 'Enter the whole number, or leave it empty.' : null,
     email: !v.email.trim() ? 'Enter their email.' : !/^\S+@\S+\.\S+$/.test(v.email.trim()) ? 'Enter an email like name@university.edu.' : null,
   };
@@ -78,7 +78,7 @@ export function ContactForm({ open, c, country, onCancel, onSave }: { open: bool
           <TextInput id="ict-title" value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder="Like: Head of International Partnerships" />
         </Field>
         <Field id="ict-for" label="For" required error={show('for')}>
-          <SelectInput id="ict-for" value={v.for} placeholder="Pick one" invalid={!!show('for')} onChange={(e) => set({ for: e.target.value as ContactFor })}>
+          <SelectInput id="ict-for" value={v.for} placeholder="Select one" invalid={!!show('for')} onChange={(e) => set({ for: e.target.value as ContactFor })}>
             {CONTACT_FOR.map((f) => (
               <option key={f} value={f}>
                 {f}

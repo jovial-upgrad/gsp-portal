@@ -251,7 +251,7 @@ function BdmDialog({ open, row, rows, bdms, onClose, onSave }: { open: boolean; 
             )}
           </>
         )}
-        <Field id="bd-bdm" label="BDM" required error={show('bdm')} hint="Pick one, or type a new name.">
+        <Field id="bd-bdm" label="BDM" required error={show('bdm')} hint="Select one, or type a new name.">
           <TextInput id="bd-bdm" list="bd-bdms" value={bdm} invalid={!!show('bdm')} placeholder="Choose or type" onChange={(e) => setBdm(e.target.value)} />
         </Field>
         <datalist id="bd-bdms">

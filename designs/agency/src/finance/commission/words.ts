@@ -152,7 +152,7 @@ export function nextVersion({ latest, count, today, backdate }: { latest: string
   const initial = latest && latest > today ? latest : today;
   const replaces = (from: string) => canReplace && from === latest;
   const error = (from: string): string | null => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return 'Pick the day the new version starts.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return 'Select the day the new version starts.';
     if (!backdate && from < today) return `${dayText(today)} or later: these terms aren’t back-dated.`;
     if (earliest && from < earliest) return `${dayText(earliest)} or later: version ${count} ${latest <= today ? 'started' : 'starts'} on ${dayText(latest)}.`;
     return null;

@@ -293,7 +293,7 @@ function UserDialog({ open, user, start, users, regions, onClose, onSave }: { op
     name: v.name.trim().length < 2 ? 'Enter their full name.' : null,
     email: !isEmail(email) ? 'Enter their email, like name@gsp.upgrad.com.' : users.some((x) => x.id !== v.id && x.email.toLowerCase() === email) ? 'Someone already has this email.' : null,
     phone: v.phone.replace(/\D/g, '').length < 7 ? 'Enter their phone number.' : null,
-    region: !v.regions.length ? 'Pick their sales regions.' : null,
+    region: !v.regions.length ? 'Select their sales regions.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = (andSend: boolean) => {

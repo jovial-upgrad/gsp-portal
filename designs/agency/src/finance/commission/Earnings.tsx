@@ -464,7 +464,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
             <h2 className="irsec__title" id="cearn-apps">
               Your students
             </h2>
-            <p className="irsec__note">Pick one to see its lines.</p>
+            <p className="irsec__note">Select one to see its lines.</p>
           </div>
         </div>
         {cards.length ? (

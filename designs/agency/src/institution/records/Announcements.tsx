@@ -193,12 +193,12 @@ function AnnPage({ a, id, me, unis, onBack, onSave }: { a: Announcement | null; 
   const needsUnis = v.category !== 'System Updates';
   const err = {
     title: !v.title.trim() ? 'Write a title.' : null,
-    category: !v.category ? 'Pick a category.' : null,
-    unis: needsUnis && !v.unis.length ? 'Pick the universities it’s about.' : null,
-    publishDay: !v.publishDay ? 'Pick when it publishes.' : null,
-    expires: !v.expires ? 'Pick when it expires.' : v.expires < v.publishDay ? 'It has to expire after it publishes.' : null,
+    category: !v.category ? 'Select a category.' : null,
+    unis: needsUnis && !v.unis.length ? 'Select the universities it’s about.' : null,
+    publishDay: !v.publishDay ? 'Select when it publishes.' : null,
+    expires: !v.expires ? 'Select when it expires.' : v.expires < v.publishDay ? 'It has to expire after it publishes.' : null,
     body: !textOf(v.body) ? 'Write the description.' : null,
-    userTypes: !v.userTypes.length ? 'Pick who gets it.' : null,
+    userTypes: !v.userTypes.length ? 'Select who gets it.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const uniName = (x: string) => unis.find((u) => u.id === x)?.name ?? x;

@@ -129,7 +129,7 @@ export function DateInput({ value = '', onChange, invalid, className = '', min, 
       {open &&
         pos &&
         createPortal(
-          <div ref={pop} className="dpick" role="dialog" aria-label="Pick a date" style={{ left: pos.left, top: pos.top }}>
+          <div ref={pop} className="dpick" role="dialog" aria-label="Select a date" style={{ left: pos.left, top: pos.top }}>
             <div className="dpick__head">
               <button type="button" className="dpick__nav" aria-label="Previous month" onClick={() => step(-1)}>
                 <Icon name="chevronRight" size={16} className="dpick__back" />

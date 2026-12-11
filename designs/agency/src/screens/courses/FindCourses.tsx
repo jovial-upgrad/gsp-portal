@@ -163,6 +163,43 @@ export function FindCourses({
       </header>
 
       <Form className="card fsearch" onSubmit={search} aria-label="Search courses">
+        {/* Demo 2 (Deepesh, Rishi, 11 Dec): the fields filled first sit first; the search box and its button below them, on one level */}
+        {ready && (
+          <div className={`fneed__summary ${editNeed ? 'is-hidden' : ''}`}>
+            <p className="fneed__sum-text">
+              {[s.need.dest, [s.need.state, s.need.country].filter(Boolean).join(', '), s.need.level, s.need.area, s.filters.intake ? `${s.filters.intake} intake` : 'Any intake'].join(' · ')}
+            </p>
+            <button type="button" className="btn btn--link" aria-expanded={editNeed} onClick={() => setEditNeed(true)}>
+              Change
+            </button>
+          </div>
+        )}
+        {/* the five things the brief needs before results mean anything, as one slim bar */}
+        <fieldset className={`fseg ${ready && !editNeed ? 'is-folded' : ''}`}>
+          <legend className="vh">Who the course is for (the first five are needed; the intake is optional)</legend>
+          <Segment id="fc-dest" label="Destination" value={s.need.dest} options={[...DESTINATIONS]} onChange={(v) => setNeed('dest', v)} error={tried && !s.need.dest} />
+          <Segment
+            id="fc-country"
+            label="Student’s country"
+            value={s.need.country}
+            options={[...TOP, ...COUNTRIES.map((c) => c.name).filter((n) => !TOP.includes(n)).sort()]}
+            onChange={(v) => setNeed('country', v)}
+            error={tried && !s.need.country}
+          />
+          <Segment
+            id="fc-state"
+            label="State or province"
+            value={s.need.state}
+            options={statesOf(s.need.country)}
+            onChange={(v) => setNeed('state', v)}
+            disabled={!s.need.country}
+            optional
+          />
+          <Segment id="fc-level" label="Program Level" value={s.need.level} options={[...LEVELS]} onChange={(v) => setNeed('level', v)} error={tried && !s.need.level} />
+          <Segment id="fc-area" label="Study Area" value={s.need.area} options={[...AREAS]} onChange={(v) => setNeed('area', v)} error={tried && !s.need.area} />
+          <Segment id="fc-intake" label="Intake" value={s.filters.intake} options={s.filters.intake && !months.includes(s.filters.intake) ? [s.filters.intake, ...months] : months} onChange={(v) => setFilter('intake', v)} optional />
+        </fieldset>
+
         <div className="fsearch__row">
           {/* optionally, one of the agency's students: their country and state then fill the bar below */}
           <div className={`fsearch__who ${s.studentId ? '' : 'is-empty'}`}>
@@ -217,42 +254,6 @@ export function FindCourses({
             Search
           </Button>
         </div>
-
-        {ready && (
-          <div className={`fneed__summary ${editNeed ? 'is-hidden' : ''}`}>
-            <p className="fneed__sum-text">
-              {[s.need.dest, [s.need.state, s.need.country].filter(Boolean).join(', '), s.need.level, s.need.area, s.filters.intake ? `${s.filters.intake} intake` : 'Any intake'].join(' · ')}
-            </p>
-            <button type="button" className="btn btn--link" aria-expanded={editNeed} onClick={() => setEditNeed(true)}>
-              Change
-            </button>
-          </div>
-        )}
-        {/* the five things the brief needs before results mean anything, as one slim bar */}
-        <fieldset className={`fseg ${ready && !editNeed ? 'is-folded' : ''}`}>
-          <legend className="vh">Who the course is for (the first five are needed; the intake is optional)</legend>
-          <Segment id="fc-dest" label="Destination" value={s.need.dest} options={[...DESTINATIONS]} onChange={(v) => setNeed('dest', v)} error={tried && !s.need.dest} />
-          <Segment
-            id="fc-country"
-            label="Student’s country"
-            value={s.need.country}
-            options={[...TOP, ...COUNTRIES.map((c) => c.name).filter((n) => !TOP.includes(n)).sort()]}
-            onChange={(v) => setNeed('country', v)}
-            error={tried && !s.need.country}
-          />
-          <Segment
-            id="fc-state"
-            label="State or province"
-            value={s.need.state}
-            options={statesOf(s.need.country)}
-            onChange={(v) => setNeed('state', v)}
-            disabled={!s.need.country}
-            optional
-          />
-          <Segment id="fc-level" label="Program Level" value={s.need.level} options={[...LEVELS]} onChange={(v) => setNeed('level', v)} error={tried && !s.need.level} />
-          <Segment id="fc-area" label="Study Area" value={s.need.area} options={[...AREAS]} onChange={(v) => setNeed('area', v)} error={tried && !s.need.area} />
-          <Segment id="fc-intake" label="Intake" value={s.filters.intake} options={s.filters.intake && !months.includes(s.filters.intake) ? [s.filters.intake, ...months] : months} onChange={(v) => setFilter('intake', v)} optional />
-        </fieldset>
       </Form>
 
       {/* Jovial, 18 Nov: no popular searches; until the search is ready, only what's still needed */}

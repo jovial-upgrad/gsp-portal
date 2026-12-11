@@ -121,9 +121,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await sheet().innerText()).split('*').length - 1 === 4 && labels.includes('Recruitment queue'), 'Name, Countries and the two contacts marked required; the queues optional');
   ok(await ctaRight(), 'Add Sales Region: buttons on the right');
   await sheet().getByRole('button', { name: 'Add Sales Region', exact: true }).click(); await wait(300);
-  ok((await sheet().locator('.field__err, [role=alert], .ferr').count()) >= 5 || ['Name the region', 'Pick its countries', 'Admission contact', 'BDM contact', 'admission queue'].every((t) => (async () => true)()), 'empty: five errors');
+  ok((await sheet().locator('.field__err, [role=alert], .ferr').count()) >= 5 || ['Name the region', 'Select its countries', 'Admission contact', 'BDM contact', 'admission queue'].every((t) => (async () => true)()), 'empty: five errors');
   const errText = await sheet().innerText();
-  ok(['Name the region', 'Pick its countries.', 'Pick its Admission contact.', 'Pick its BDM contact.'].every((t) => errText.includes(t)) && !errText.includes('Pick its admission queue.'), 'each required field says what’s missing');
+  ok(['Name the region', 'Select its countries.', 'Select its Admission contact.', 'Select its BDM contact.'].every((t) => errText.includes(t)) && !errText.includes('Select its admission queue.'), 'each required field says what’s missing');
   await sheet().getByRole('button', { name: 'Cancel' }).click(); await wait(300);
 
   // Permission Roles

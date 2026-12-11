@@ -345,7 +345,7 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
   // only a New agreement or a Renewal can be perpetual
   const perpetual = dated && v.perpetual;
   const err = {
-    type: !v.type ? 'Pick the type.' : null,
+    type: !v.type ? 'Select the type.' : null,
     file: !v.file ? 'Choose the file.' : null,
     start: dated && !v.start ? 'Enter when it starts.' : null,
     end: dated && !perpetual && !v.end ? 'Enter when it ends, or tick Perpetual.' : !perpetual && v.start && v.end && v.end <= v.start ? 'It has to end after it starts.' : null,
@@ -381,7 +381,7 @@ function Documents({ p, me, upd, say }: { p: InstitutionPartner; me: string; upd
         <div className="iaddform" role="group" aria-label={editing ? `Edit ${editing.file}` : 'Add a document'}>
           <div className="iaddform__grid">
             <Field id="ipd-type" label="Type" required error={show('type')}>
-              <SelectInput id="ipd-type" value={v.type} placeholder="Pick a type" invalid={!!show('type')} onChange={(e) => setV({ ...v, type: e.target.value as DocType })}>
+              <SelectInput id="ipd-type" value={v.type} placeholder="Select a type" invalid={!!show('type')} onChange={(e) => setV({ ...v, type: e.target.value as DocType })}>
                 {DOC_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}

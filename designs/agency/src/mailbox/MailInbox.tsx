@@ -596,7 +596,7 @@ export function MailInbox({
                     <span className="gmail__empty-ic" aria-hidden="true">
                       <Icon name="mail" size={22} />
                     </span>
-                    <p className="gmail__empty-t">Pick a mail to read it</p>
+                    <p className="gmail__empty-t">Select a mail to read it</p>
                     <p className="acard__text">{unread() ? `${unread()} unread in ${group ? groupOf(group)?.name : 'your inboxes'}.` : 'You’re all caught up.'}</p>
                   </motion.div>
                 )}
@@ -981,7 +981,7 @@ function Facts({
             <span className={`mbx__pill ${current ? '' : 'is-none'}`}>{current?.name ?? 'No category yet'}</span>
           ) : (
             <div className="mbx__topic">
-              <SelectMenu id={`${id}-topic`} label="Category" value={current?.id ?? ''} placeholder="Pick a category" options={[...topics.map((x) => ({ value: x.id, label: x.name, note: x.source === 'Outlook' ? 'From Outlook' : undefined })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
+              <SelectMenu id={`${id}-topic`} label="Category" value={current?.id ?? ''} placeholder="Select a category" options={[...topics.map((x) => ({ value: x.id, label: x.name, note: x.source === 'Outlook' ? 'From Outlook' : undefined })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
             </div>
           )}
           {hint && !viewOnly && (

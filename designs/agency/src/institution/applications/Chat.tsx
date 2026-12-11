@@ -393,7 +393,7 @@ function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: {
   const noName = (r: Row) => r.type === OTHER && r.name.trim().length < 2;
   const twice = titles.find((_, i) => again(i));
   const err = rows.some((r) => !r.type)
-    ? 'Pick a document for each row.'
+    ? 'Select a document for each row.'
     : rows.some(noName)
       ? 'Type the name of each other document.'
       : twice
@@ -445,7 +445,7 @@ function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: {
                 label={`Document ${i + 1}`}
                 value={r.type}
                 options={types}
-                placeholder="Pick a document type"
+                placeholder="Select a document type"
                 invalid={tried && (!r.type || (r.type !== OTHER && again(i)))}
                 onChange={(v) => set(i, { type: v })}
               />
