@@ -25,7 +25,7 @@ const TABS = ['Line', 'Documents', 'Terms', 'Application', 'How it was worked ou
     const head = await p.locator('.lw .sheet__title').innerText();
     ok(head.startsWith(ID), `${width}px: #line/${ID} opens that line’s window (${head})`);
     const hero = await p.locator('.lw-hero').innerText();
-    ok(/AUD/.test(hero) && /Calculation ID/.test(hero) && /Earned on/.test(hero), `${width}px: the top shows the amount, status path and key facts`);
+    ok(/AUD/.test(hero) && !/Calculation ID/.test(hero) && /Earned on/.test(hero), `${width}px: the top shows the amount, status path and key facts`);
     ok((await p.locator('.lw-path li').count()) === 4, `${width}px: the path has the four steps`);
     const tabs = (await p.locator('.lw [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
     ok(TABS.every((t) => tabs.includes(t)), `${width}px: the tabs (${tabs.join(', ')})`);

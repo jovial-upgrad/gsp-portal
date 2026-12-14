@@ -249,7 +249,6 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
     ['Due', t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
     // UI review, 8 Dec (C10): the invoice is in the Line tab's Invoice and payment card, not repeated here; its date stays
     ...(txDate && !t.txDateSet ? [['Transaction date', dayText(txDate)] as [string, ReactNode]] : []),
-    ['Calculation ID', t.calc ? <span className="num">{t.calc}</span> : none],
     // Suman, 7 Dec (R492, R494): what Finance set by hand: the transaction date, the fee, the AUD from Xero
     ...(t.txDateSet ? [['Transaction date', <>{dayText(t.txDateSet)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
     ...(t.feeSet != null ? [['Course fee', <>{money(t.feeSet, t.currency)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
