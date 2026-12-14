@@ -5,15 +5,17 @@ import { Icon } from '../../components/Icon';
 import { EditOnly, useViewOnly } from '../../proto/viewOnly';
 import { Lines } from './Lines';
 import { Facts, Pill, Section } from '../../institution/records/parts';
-import { DocButtons } from '../../components/DocView';
+import { DocButtons, PreviewSheet } from '../../components/DocView';
+import { Button } from '../../components/Button';
+import './appcomm-n.css';
 import { mpName, rpName, uniName } from './store';
 import { CURRENCY } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
-import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
+import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, uniCurrency, useComm } from './store';
-import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
+import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
@@ -53,9 +55,25 @@ export function noticeFacts(n: Notice): ([string, React.ReactNode] | [string, Re
     // Jovial, 14 Dec: every notice is paid on top; a tiered one says whether its students count toward the RP's own tier
     ...(n.benefit === 'Tiered share' ? ([['Counts toward the RP’s own tier', countsToTier(n) ? 'Yes' : 'No']] as [string, string][]) : []),
     ...(n.benefit === 'Tiered share' ? ([['Retrospective', n.retro ? 'Yes' : 'No']] as [string, string][]) : []),
-    ['Notice document', <DocLine key="d" file={n.doc} label={n.name} />, 'wide'],
+    ['Notice document', fileText(n.doc), 'wide'],
   ];
 }
+
+/** Nesil's Preview button for a document in a section's head (an agreement or a notice). */
+function PreviewButton({ file, label }: { file: FileRef | null | undefined; label: string }) {
+  const [open, setOpen] = useState(false);
+  if (!file) return null;
+  return (
+    <>
+      <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} className="rpc-prev" onClick={() => setOpen(true)}>
+        Preview<span className="vh"> {file.name}</span>
+      </Button>
+      <PreviewSheet d={{ name: label, file: file.name }} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+/** A document as Nesil names it in a field: its file and size. */
+const fileText = (file: FileRef | null | undefined) => (file ? <span className="num">{`${file.name} · ${sizeText(file.size)}`}</span> : 'Not added');
 
 /**
  * A recruitment partner's Commission tab, GSP side (Jovial, 9 Nov): what the RP earns, for every GSP team that sees
@@ -103,13 +121,20 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
       mpSec
     ) : (
       <Section title="Commission" id="crp-none" action={<SetupButton tab="rps" open={`new:${rp.id}`}>Add RP record</SetupButton>}>
-        <p className="iempty">No commission record yet.</p>
+        <p className="rpc-none">No commission record yet. Commissions adds {rp.name}’s record in Setup, with the agreement it was issued.</p>
       </Section>
     );
   return (
     <>
       {mpSec}
-      <Section title="Agreement" id="crp-ag" note={`Set by ${rec.updated.by} on ${dayText(new Date(rec.updated.at).toISOString())}`} action={<SetupButton tab="rps" open={rp.id} />}>
+      <Section title="Agreement" id="crp-ag" note={`Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${rec.updated.by} on ${dayText(new Date(rec.updated.at).toISOString())}.`}
+        action={
+          <span className="rpc-acts">
+            <PreviewButton file={A.doc ?? ag.doc} label={ag.name} />
+            <SetupButton tab="rps" open={rp.id} />
+          </span>
+        }
+      >
         <Facts
           items={[
             ['Agreement', ag.name],
@@ -126,37 +151,49 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
             ...(rec.ownFlat != null ? ([['Own flat share', `${pct(rec.ownFlat)} of GSP’s commission, instead of the agreement’s`]] as [string, string][]) : []),
             ['Pay within', `${A.payDays} days of GSP receiving the approved invoice`],
             ['Can claim for', `${A.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${A.claimMonths == null ? ' (Settings)' : ''}`],
-            ['Agreement document', <DocLine key="d" file={A.doc ?? ag.doc} label={ag.name} />, 'wide'],
+            ['Agreement document', fileText(A.doc ?? ag.doc), 'wide'],
           ]}
         />
       </Section>
       {/* Jovial, 18 Nov: no per-RP What the RP sees or share after year 1; fixed in the product */}
       {/* Finance, 2 Dec: the active notices with their own fields, so nobody opens a PDF; the rest in a line each */}
-      <Section title="Active notices" id="crp-notices" note={active.length ? `${active.length} in force today` : undefined}>
+      <Section title="Active notices" id="crp-notices" note={active.length ? `${active.length} in force today, granted in Commission Setup.` : 'Offers for a time, granted in Commission Setup.'}>
         {active.length ? (
-          <ul className="cnotes">
+          <ul className="rpc-notices">
             {active.map((n) => (
               <li key={n.id}>
-                <div className="cnotes__top">
-                  <span className="cnotes__name">{n.name}</span>
-                  <span className="dpill idpill--ok">{noticeStatus(n, today)}</span>
+                <div className="rpc-notices__row">
+                  <span className="rpc-notices__t">
+                    <span className="rpc-notices__name">
+                      {n.name} <Pill tone="ok">{noticeStatus(n, today)}</Pill>
+                    </span>
+                  </span>
+                  <PreviewButton file={n.doc} label={`Notice: ${n.name}`} />
                 </div>
                 <Facts items={noticeFacts(n)} />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="iempty">No notice in force today.</p>
+          <p className="rpc-none">No notice in force today for {rp.name}.</p>
         )}
       </Section>
       {others.length > 0 && (
-        <Section title="Other notices" id="crp-notices-other" note="Upcoming and ended">
-          <ul className="cnotes cnotes--brief">
+        <Section title="Other notices" id="crp-notices-other" note={`Upcoming and ended: ${others.length}.`}>
+          <ul className="rpc-notices">
             {others.map((n) => (
               <li key={n.id}>
-                <details className="cnotes__more">
+                <details>
                   <summary>
-                    <span className="cnotes__name">{n.name}</span> <span className="dpill idpill--grey">{noticeStatus(n, today)}</span> <span className="cmuted num">{dayText(n.starts)} to {dayText(n.ends)}</span>
+                    <span className="rpc-notices__t">
+                      <span className="rpc-notices__name">
+                        {n.name} <Pill tone={noticeStatus(n, today) === 'Upcoming' ? 'uni' : 'grey'}>{noticeStatus(n, today)}</Pill>
+                      </span>
+                      <span className="rpc-notices__sub num">
+                        {dayText(n.starts)} to {dayText(n.ends)} · {appliesText(n)}
+                      </span>
+                    </span>
+                    <Icon name="chevronDown" size={16} className="rpc-notices__chev" />
                   </summary>
                   <Facts items={noticeFacts(n)} />
                 </details>
@@ -223,32 +260,56 @@ export function UniCommissionTab({ uni }: { uni: { id: string; name: string; cou
   );
 }
 
-/** One commission item: its totals, then its transactions. */
+/** "University → GSP" with Nesil's arrow between the two sides. */
+const Dir = ({ label }: { label: string }) => {
+  const [a, b] = label.split(' → ');
+  return b === undefined ? (
+    <>{label}</>
+  ) : (
+    <>
+      {a} <Icon name="arrowRight" size={18} />
+      <span className="vh"> to </span> {b}
+    </>
+  );
+};
+
+/** Nesil's two totals over a side's lines. */
+const Totals = ({ items }: { items: [string, string][] }) => (
+  <dl className="apc__facts">
+    {items.map(([k, v]) => (
+      <div key={k}>
+        <dt>{k}</dt>
+        <dd className="num">{v}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** One commission item, as Nesil's card: its title, what it is, its totals, then its transactions edge to edge. */
 function ItemCard({ item, rp, rpView, sumOnly }: { item: Item; rp?: boolean; rpView?: boolean; sumOnly?: boolean }) {
   const s = useComm();
   // the RP never sees GSP's rate, GSP's amount or its share of GSP's commission (9 Nov)
   const hidden = item.side === 'rp' && !rpView ? item.txs.filter((t) => t.rpSees === false).length : 0;
   const note = item.side === 'uni' ? 'What the university pays GSP.' : rpView ? 'What GSP pays you for this application, line by line.' : `What GSP pays the RP: its share of the university’s base lines at its own band, and its own bonuses.${hidden ? ` The RP isn’t shown ${hidden} of these ${item.txs.length} lines (its record’s What the RP sees).` : ''}`;
+  const hid = `citem-${item.side}`;
   return (
-    <Section title={item.label} id={`citem-${item.side}`} note={note}>
-      {item.note ? (
-        <p className="iempty">{item.note}</p>
-      ) : (
-        <>
-          <dl className="citem__sum">
-            <div>
-              <dt>{item.side === 'uni' ? 'Total expected' : rpView ? 'Total you earn' : 'Total the RP earns'}</dt>
-              <dd className="num">{totalsText(item.totals)}</dd>
-            </div>
-            <div>
-              <dt>{item.side === 'uni' ? 'Received so far' : 'Paid so far'}</dt>
-              <dd className="num">{totalsText(item.settled)}</dd>
-            </div>
-          </dl>
-          {!sumOnly && <TxTable txs={item.txs} rp={rp} rpView={rpView} caption={item.label} amountNote={rp ? `To question an amount, email ${s.settings.disputeEmail} with the transaction ID.` : undefined} />}
-        </>
-      )}
-    </Section>
+    <section className="card apc" aria-labelledby={hid}>
+      <div className="apc__head">
+        <h2 className="apc__h apc__dir" id={hid}>
+          <Dir label={item.label} />
+        </h2>
+        <p className="apc__lead">{note}</p>
+        {!item.note && (
+          <Totals
+            items={[
+              [item.side === 'uni' ? 'Total expected' : rpView ? 'Total you earn' : 'Total the RP earns', totalsText(item.totals)],
+              [item.side === 'uni' ? 'Received so far' : 'Paid so far', totalsText(item.settled)],
+            ]}
+          />
+        )}
+      </div>
+      {item.note ? <p className="apc__none">{item.note}</p> : !sumOnly && <TxTable txs={item.txs} rp={rp} rpView={rpView} caption={item.label} amountNote={rp ? `To question an amount, email ${s.settings.disputeEmail} with the transaction ID.` : undefined} />}
+    </section>
   );
 }
 
@@ -268,29 +329,36 @@ function AppTerms({ lines, rpOnly }: { lines: AppLines; rpOnly?: boolean }) {
   // Q139 (Jovial, 16 Nov): folded to one row, the numbers the lines below are worked out from; the rest on request
   const row = [money(m.fee, cur) + ' a year', m.payUnit === 'Year' ? 'once a year' : `each ${m.payUnit?.toLowerCase()}`, ...(rpOnly ? [] : [m.uniRate ? `GSP ${m.uniRate}` : '']), rpOnly ? (m.rpShare ? `you ${m.rpShare.replace(/ of GSP’s.*$/, '')}` : '') : m.rpShare ? `RP ${m.rpShare.replace(/ of GSP’s.*$/, '')}` : ''].filter(Boolean).join(' · ');
   return (
-    <section className="card irsec capp-terms" aria-labelledby="capp-terms">
-      <div className="capp-terms__row">
-        <h2 className="irsec__title" id="capp-terms">
+    <section className="card apc-terms capp-terms" aria-labelledby="capp-terms">
+      <div className="apc-terms__row">
+        <h2 className="apc__h" id="capp-terms">
           {rpOnly ? 'Your terms' : 'Terms'}
         </h2>
-        <span className="capp-terms__sum num">{row}</span>
-        <button type="button" className="btn btn--link" aria-expanded={open} aria-controls="capp-terms-more" onClick={() => setOpen((x) => !x)}>
+        <p className="apc-terms__sum num">{row}</p>
+        <button type="button" className="btn btn--link apc-terms__btn" aria-expanded={open} aria-controls="capp-terms-more" onClick={() => setOpen((x) => !x)}>
           {open ? 'Hide' : 'Show all'}
           <Icon name="chevronDown" size={16} />
         </button>
       </div>
       {open && (
-        <div id="capp-terms-more" className="capp-terms__more">
-          <p className="irsec__note">{rpOnly ? 'What your commission on this student is worked out from.' : 'What every line below is worked out from. The RP sees the fee, how it’s paid and its own terms, never GSP’s rate.'}</p>
-          <Facts
-            items={[
-              ['Final tuition fee', fee],
-              ['Commission is paid', paid],
-              ...(rpOnly ? [] : ([['Earned on', m.trigger ?? '—'], ['University pays GSP', m.uniRate ? `${m.uniRate}${m.uniRateWhy ? ` (${m.uniRateWhy})` : ''}` : '—']] as [string, string][])),
-              [rpOnly ? 'Your terms' : 'GSP pays the RP', rpTerms, 'wide'],
-              ...(rpOnly ? [] : ([['Terms in force', lines.terms ?? 'None', 'wide']] as [string, string, 'wide'][])),
-            ]}
-          />
+        <div id="capp-terms-more" className="apc-terms__all">
+          <p className="apc__lead">{rpOnly ? 'What your commission on this student is worked out from.' : 'What every line below is worked out from. The RP sees the fee, how it’s paid and its own terms, never GSP’s rate.'}</p>
+          <dl className="apc-terms__grid">
+            {(
+              [
+                ['Final tuition fee', fee],
+                ['Commission is paid', paid],
+                ...(rpOnly ? [] : ([['Earned on', m.trigger ?? '—'], ['University pays GSP', m.uniRate ? `${m.uniRate}${m.uniRateWhy ? ` (${m.uniRateWhy})` : ''}` : '—']] as [string, string][])),
+                [rpOnly ? 'Your terms' : 'GSP pays the RP', rpTerms, 'wide'],
+                ...(rpOnly ? [] : ([['Terms in force', lines.terms ?? 'None', 'wide']] as [string, string, 'wide'][])),
+              ] as ([string, string] | [string, string, 'wide'])[]
+            ).map(([k, v, w]) => (
+              <div key={k} className={w ? 'is-wide' : undefined}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       )}
     </section>
@@ -301,8 +369,8 @@ function AppTerms({ lines, rpOnly }: { lines: AppLines; rpOnly?: boolean }) {
 function Exceptions({ lines }: { lines: AppLines }) {
   if (!lines.exceptions.length) return null;
   return (
-    <section className="card capp-exc" aria-labelledby="capp-exc" role="region">
-      <h2 className="capp-exc__t" id="capp-exc">
+    <section className="card apc-exc capp-exc" aria-labelledby="capp-exc" role="region">
+      <h2 className="apc-exc__t" id="capp-exc">
         <Icon name="alert" size={18} />
         {lines.exceptions.length === 1 ? 'Exception' : `${lines.exceptions.length} exceptions`}
       </h2>
@@ -336,8 +404,14 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
   const work = !rpOnly && !viewOnly;
   if (!lines)
     return (
-      <Section title="Commission" id="capp-none">
-        <p className="iempty">Commission is worked out from {forecastName()}, once the tuition fee is in, as an estimate until {fullName(s)} enrols.</p>
+      <section className="card apc apc--empty" aria-labelledby="capp-none">
+        <span className="apc__icon" aria-hidden="true">
+          <Icon name="wallet" size={22} />
+        </span>
+        <h2 className="apc__h" id="capp-none">
+          No commission yet
+        </h2>
+        <p className="apc__lead">Commission is worked out from {forecastName()}, once the tuition fee is in, as an estimate until {fullName(s)} enrols.</p>
         <EarlyEstimate a={a} rpOnly={rpOnly} />
         {/* E32 (Jovial, 2 Dec): Finance can add a line by hand at any stage, even when the application doesn't earn */}
         {!rpOnly && (
@@ -345,10 +419,10 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
             <AppActions app={a.id} res={res} by={FIN_USER.name} addOnly currency={uniCurrency(ctxOf().course(a.courseId)?.uni ?? '')} />
           </EditOnly>
         )}
-      </Section>
+      </section>
     );
   return (
-    <div className="capp">
+    <div className="capp apc-wrap">
       {!rpOnly && <Exceptions lines={lines} />}
       <CommissionSummary uni={lines.uniItem} rp={lines.rpItem} rpOnly={rpOnly} />
       {/* Jovial, 8 Dec: Add lines and Student withdrew come after the summary */}
@@ -436,15 +510,15 @@ export function CommissionSummary({ uni, rp, rpOnly }: { uni?: Item; rp: Item; r
   };
   const cell = (x?: Sums) => <td className="num">{x && Object.keys(x).length ? totalsText(x) : '—'}</td>;
   return (
-    <section className="card capp-sum" aria-labelledby="capp-sum-t">
-      <h2 className="irsec__title" id="capp-sum-t">
+    <section className="card rpc__card capp-sum" aria-labelledby="capp-sum-t">
+      <h2 className="rpc__title" id="capp-sum-t">
         {rpOnly ? 'Your commission by kind' : 'Commission by kind'}
       </h2>
-      <div className="capp-sum__wrap">
-        <table className="capp-sum__t">
+      <div className="rpc-kind__wrap">
+        <table className="rpc-kind">
           <thead>
             {!rpOnly && (
-              <tr className="capp-sum__groups">
+              <tr className="rpc-kind__groups">
                 <td />
                 <th scope="colgroup" colSpan={2}>
                   University → GSP
@@ -458,12 +532,12 @@ export function CommissionSummary({ uni, rp, rpOnly }: { uni?: Item; rp: Item; r
               <th scope="col">Kind</th>
               {!rpOnly && (
                 <>
-                  <th scope="col" className="num">Expected</th>
-                  <th scope="col" className="num">Received</th>
+                  <th scope="col">Expected</th>
+                  <th scope="col">Received</th>
                 </>
               )}
-              <th scope="col" className="num">{rpOnly ? 'Earned' : 'Payable'}</th>
-              <th scope="col" className="num">Paid</th>
+              <th scope="col">{rpOnly ? 'Earned' : 'Payable'}</th>
+              <th scope="col">Paid</th>
             </tr>
           </thead>
           <tbody>
@@ -497,7 +571,7 @@ export function CommissionSummary({ uni, rp, rpOnly }: { uni?: Item; rp: Item; r
         </table>
       </div>
       {[!rpOnly && uni?.note ? `${uni.label}: ${uni.note}` : '', rp.note ? `${rpOnly ? 'Your commission' : rp.label}: ${rp.note}` : ''].filter(Boolean).map((n) => (
-        <p key={n} className="capp-sum__note">
+        <p key={n} className="rpc__lead">
           {n}
         </p>
       ))}

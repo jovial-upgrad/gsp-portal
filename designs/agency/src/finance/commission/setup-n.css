@@ -1,0 +1,111 @@
+/* Commissions › Setup in Nesil's layout (15 Dec): her cset-* classes, carrying our content. Lining figures only. */
+
+/* the page: a lead under the tabs, then the tab's note, card and Logs */
+.cset__main { display: grid; gap: var(--sp-16); min-width: 0; }
+.cset__main > .ifold { margin-top: 0; }
+.cset-head__lead { font-size: var(--t-body); color: var(--text-2); }
+
+/* a calm amber note for what's missing */
+.cset-note { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--you-line); border-radius: var(--r-card); background: var(--you-bg); color: var(--text); }
+.cset-note > svg { flex: none; color: var(--you); }
+.cset-note p { flex: 1 1 260px; min-width: 0; }
+.cset-note b { font-weight: var(--fw-semi); }
+
+/* the card's tools and count */
+.cset-card .stools { padding: var(--sp-16) var(--sp-20); }
+.cset-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); }
+.cset-search { flex: 1 1 260px; max-width: 360px; }
+.cset-filter { flex: 0 1 220px; min-width: 180px; }
+.cset-n { display: inline; }
+.cset-chip { display: inline-flex; align-items: center; gap: var(--sp-6); height: 36px; padding: 0 var(--sp-12); border: 1px solid var(--gsp-line); border-radius: var(--r-pill); background: var(--gsp-bg); color: var(--gsp); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); cursor: pointer; }
+.cset-pad { margin: 0 var(--sp-20) var(--sp-16); }
+
+/* the table */
+.cset-tab td { vertical-align: top; }
+.cset-tab th { white-space: normal; }
+.cset-tab td:first-child { min-width: 170px; }
+.cset-tab .iw-acts > * { margin-top: -6px; }
+.cset-tab td.cset-viz { min-width: 200px; }
+.cset-ag { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-6); }
+.cset-list { display: block; }
+.cset-list + .cset-list { margin-top: var(--sp-6); }
+.cset-file { display: flex; align-items: center; gap: 4px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.cset-file > svg { flex: none; }
+.cset-file:hover { color: var(--focus); text-decoration: underline; }
+.cset-link { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: var(--fw-medium); cursor: pointer; }
+.cset-link:hover { text-decoration: underline; }
+.cset-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+/* pictures of a share */
+.cset-split { display: grid; gap: 6px; width: 100%; min-width: 150px; max-width: 280px; }
+.cset-split__bar { display: flex; gap: 2px; height: 10px; border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); }
+.cset-split__seg { display: block; min-width: 4px; }
+.cset-split__seg--rp, .cset-dot--rp { background: var(--gsp); }
+.cset-split__seg--mp, .cset-dot--mp { background: var(--uni); }
+.cset-split__seg--gsp, .cset-dot--gsp { background: var(--line-strong); }
+.cset-split__keys { display: flex; flex-wrap: wrap; gap: 2px var(--sp-12); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.cset-split__key { display: inline-flex; align-items: center; gap: 5px; }
+.cset-split__key b { font-weight: var(--fw-semi); color: var(--text); }
+.cset-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.cset-steps { display: inline-flex; align-items: flex-end; gap: var(--sp-10); }
+.cset-step { display: grid; justify-items: center; gap: 2px; }
+.cset-step__bar { display: flex; align-items: flex-end; width: 22px; height: 30px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.cset-step__bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--gsp); }
+.cset-step__v { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-semi); color: var(--text); }
+.cset-step__k { font-size: var(--t-micro); line-height: var(--lh-micro); color: var(--text-3); }
+.cset-time { display: block; width: 100%; max-width: 120px; height: 4px; margin-top: var(--sp-6); border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.cset-time i { display: block; height: 100%; background: var(--ok-dot); }
+
+/* notices */
+.cset-which { display: grid; gap: 4px; }
+.cset-which__line { display: block; color: var(--text); }
+.cset-which__k { display: block; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.cset-benefit { display: grid; gap: 2px; margin-bottom: var(--sp-6); }
+.cset-benefit__k { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.cset-benefit__v { color: var(--text); }
+
+/* rate chips */
+.cset-rates { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
+.cset-rate { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 3px 10px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.cset-rate b { flex: none; white-space: nowrap; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+.cset-layers { display: flex; flex-wrap: wrap; gap: 4px var(--sp-8); width: 100%; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.cset-layers span::before { content: '+ '; }
+
+/* settings */
+.cset-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); }
+.cset-scard { display: grid; align-content: start; gap: var(--sp-12); padding: var(--sp-20); }
+.cset-scard__title { display: flex; align-items: center; gap: var(--sp-10); margin: 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
+.cset-scard__icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); }
+.cset-scard__dl { display: grid; margin: 0; }
+.cset-scard__dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-12); padding: var(--sp-10) 0; border-top: 1px solid var(--line); font-size: var(--t-label); }
+.cset-scard__dl dt { color: var(--text-3); }
+.cset-scard__dl dd { margin: 0; color: var(--text); overflow-wrap: break-word; }
+@media (max-width: 900px) { .cset-settings { grid-template-columns: minmax(0, 1fr); } }
+
+/* the master partner form (Nesil's MpSheet): numbered parts */
+.cset-part { display: grid; gap: var(--sp-12); }
+.cset-part + .cset-part { padding-top: var(--sp-20); border-top: 1px solid var(--line); }
+.cset-part__head { display: flex; align-items: flex-start; gap: var(--sp-12); }
+.cset-part__n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-2); }
+.cset-part__title { margin: 2px 0 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
+.cset-part__text { margin-top: 2px; font-size: var(--t-label); color: var(--text-2); }
+.cset-part__body { padding-left: 38px; min-width: 0; }
+.cset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); align-items: start; }
+.cset-grid__wide { grid-column: 1 / -1; }
+.cset-stack { display: grid; gap: var(--sp-12); justify-items: stretch; }
+.cset-stack > .sseg { justify-self: start; }
+.cset-switch { display: grid; gap: 4px; align-content: center; }
+.cset-switch__hint { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.cset-err { margin: 0; }
+.cset-peek { display: grid; gap: var(--sp-8); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
+.cset-peek .cset-split { max-width: none; }
+.cset-peek .cset-split__bar { background: var(--surface); }
+.cset-peek__k { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.cset-who { display: grid; gap: 2px; padding: var(--sp-12) var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
+.cset-who__name { font-weight: var(--fw-medium); color: var(--text); }
+.cset-who__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+@media (max-width: 640px) {
+  .cset-grid { grid-template-columns: minmax(0, 1fr); }
+  .cset-part__body { padding-left: 0; }
+  .cset-search, .cset-filter { flex: 1 1 100%; max-width: none; }
+}

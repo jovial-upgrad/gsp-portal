@@ -29,15 +29,15 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(await p.locator('#cl-in').isVisible(), 'overview: Money in, from universities');
   ok(await p.locator('#cl-out').isVisible(), 'overview: Money out, to RPs');
   // 14 Dec (late): redrawn: three figures, two ledgers, a chart of the next six months (a table one click away)
-  const kpis = await p.locator('.cov2__kpi').allInnerTexts();
+  const kpis = await p.locator('.ovn-fig').allInnerTexts();
   ok(kpis.length === 3 && kpis.every((k) => /AUD/.test(k)) && /Difference/.test(kpis[2]), `overview: owed to GSP, owed by GSP, the difference (${kpis.map((k) => k.split('\n')[0]).join(', ')})`);
-  ok(await p.locator('.cov2__month').count() === 6, 'overview: the next six months as a chart');
-  await p.getByRole('button', { name: 'Show as a table' }).click(); await wait(300);
-  const six = await p.locator('.clanding__six tbody tr').count();
+  ok(await p.locator('.ovn-month').count() === 6, 'overview: the next six months as a chart');
+  await p.getByRole('button', { name: 'Table', exact: true }).click(); await wait(300);
+  const six = await p.locator('.ovn-sixtab tbody tr').count();
   ok(six === 6, `overview: …and as a table (${six} rows)`);
-  await p.getByRole('button', { name: 'Show chart' }).click(); await wait(300);
+  await p.getByRole('button', { name: 'Chart', exact: true }).click(); await wait(300);
   await shot('overview');
-  await p.locator('.cov2__row', { hasText: 'Ready to invoice' }).first().click(); await wait(900);
+  await p.locator('.ovn-row', { hasText: 'Ready to invoice' }).first().click(); await wait(900);
   ok(/commission-lines/.test(await p.evaluate(() => location.hash)), 'overview: a figure opens Commission lines');
 
   /* ---------- University terms ---------- */
@@ -75,7 +75,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok((await p.locator('#cnt-tier').count()) === 0, 'notice: a Share asks nothing about tiers');
   await p.locator('#cnt-benefit').selectOption('Tiered share').catch(() => {}); await wait(300);
   ok(await p.locator('#cnt-tier').isVisible(), 'notice: a Tiered share asks whether its students count toward the RP’s tier');
-  ok(/tiered/.test(await p.locator('#cnt-tier').locator('xpath=ancestor::*[contains(@class,"field")][1]').innerText().catch(async () => (await p.locator('main, [role=dialog]').last().innerText()))), 'notice: it says which RPs it affects');
+  ok(/tiered/.test(await p.locator('#cnt-tier').locator('xpath=ancestor::*[contains(@class,"field") or contains(@class,"ced__toggle")][1]').innerText().catch(async () => (await p.locator('main, [role=dialog]').last().innerText()))), 'notice: it says which RPs it affects');
   await p.locator('#cnt-tier').scrollIntoViewIfNeeded(); await wait(200);
   await shot('notice-tiered');
   await p.keyboard.press('Escape'); await wait(500);

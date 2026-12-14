@@ -37,6 +37,7 @@ import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, Wit
 import { LineRecord, audSource } from './LineRecord';
 import { SendBack } from './Worklists';
 import '../../institution/work/work.css';
+import './lines-n.css';
 
 type Who = { name: string; email: string; role: string; region: string };
 
@@ -148,6 +149,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setPage('lines');
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ask, dialog } = useAsk();
+  /** 15 Dec (Nesil's layout): an open line is its own page, in place of the list (whose filters stay for the way back). */
+  const asPage = !!openTx && !windowOnly && !onlyApp && res0.byId.has(openTx);
+  useEffect(() => {
+    if (asPage) window.scrollTo(0, 0);
+  }, [asPage, openTx]);
   const set = (p: Partial<LineView>) => setV((x) => ({ ...x, ...p }));
   const side = v.side;
   // 17 Nov (Jovial): show the working: the terms that priced each line, its fee, and each student's fee invoiced so far
@@ -207,6 +213,27 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const hiddenSel = sel.filter((t) => t.side === 'rp' && t.rpKind === false);
   const request = all(ACTION_FROM.request) && onlyOne('rp') && !hiddenSel.length;
 
+  /**
+   * 15 Dec (Nesil's ticked-lines bar): one hint under the buttons when one of them can't be used now, then ours where a
+   * rule says more (a credit on its own, a kind of line the RP isn't shown, an invoice waited for).
+   */
+  const bulkHint = !sel.length
+    ? ''
+    : side === 'uni'
+      ? sel.every((t) => t.amount < 0)
+        ? 'A credit goes on GSP’s next invoice to the university, not on its own: tick a line to invoice and it’s added.'
+        : !raise || !record || !canCreditNote(sel, payerOf, res0)
+          ? 'Raise invoice: lines to invoice from one institution partner, in one currency. Mark paid: its invoiced lines.'
+          : ''
+      : hiddenSel.length
+        ? `${hiddenSel.map((t) => t.id).join(', ')} ${hiddenSel.length === 1 ? 'is a kind' : 'are kinds'} of commission ${sel[0].rpName} isn’t shown (What the RP sees), so ${hiddenSel.length === 1 ? 'it' : 'they'} can’t be asked for.`
+        : !request && !pay && sel.every((t) => t.status === ASKED_RP) && onlyOne('rp')
+          ? `Waiting for ${sel[0].rpName}’s invoice, asked for on ${dayText(sel.map((t) => t.requested ?? '').sort()[0])}. No reminders go to the RP; when it arrives, it’s in To do › Invoices to check.`
+          : !request || !pay
+            ? `Request invoice: ${ACTION_FROM.request.join(' or ')} lines of one RP. Mark paid: its ${ACTION_FROM.pay.join(' or ')} lines.`
+            : '';
+  // 15 Dec (Nesil's tiles): each stage's share of every line in view
+  const allN = tabCount('all');
   const whoOptions = side === 'uni' ? [...new Set(res.txs.filter((t) => t.side === 'uni').map((t) => t.uni))] : [...new Set(res.txs.filter((t) => t.side === 'rp').map((t) => t.rp))];
   const regions = [...new Set(ctxRps().map((r) => r.region))].sort();
   // Suman, 7 Dec (R497): the other party, the intake and the RP's BDM, from the lines there are (every RP with a line is listed)
@@ -382,7 +409,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       fn();
     };
     const apart = (fn: () => void) => () => {
-      if (openTx === t.id) {
+      // 15 Dec: a line open as its page stays open under the action's window
+      if (openTx === t.id && !asPage) {
         setOpenTx(null);
         setReturnTo(t.id);
       }
@@ -468,7 +496,13 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     return { main, more, app, top, foot, hands: live && !kept && !t.received ? hands : [] };
   };
   /** Jovial, 8 Dec: the three dots: Open, then the line's few actions (five at most, the same for every line). */
-  const dotsOf = (t: Tx): MenuItem[] => [{ id: 'open', label: 'Open', icon: 'eye', onPick: () => setOpenTx(t.id) }, ...menuOf(t).main];
+  // 15 Dec (Nesil's order): Open, Edit, its invoice, Mark paid, Credit note; then ours that a line's state allows
+  // (Reopen claim, Lift Not payable), which are otherwise only in its record
+  const DOTS_MORE = ['reopen', 'lift-np'];
+  const dotsOf = (t: Tx): MenuItem[] => {
+    const m = menuOf(t);
+    return [{ id: 'open', label: 'Open', icon: 'eye', onPick: () => setOpenTx(t.id) }, ...m.main, ...m.more.filter((x) => DOTS_MORE.includes(x.id))];
+  };
 
   /** What the Status cell says under the pill, most important first (the table shows the first; all are its title). */
   const statusNotes = (t: Tx) =>
@@ -732,7 +766,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   );
   return (
     <div className={windowOnly ? 'clines-host' : onlyApp ? 'clines clines--app' : 'ipage clines'}>
-      {!onlyApp && !windowOnly && (
+      {!onlyApp && !windowOnly && !asPage && (
       <PageHead title="Commission lines" lead="Every transaction GSP gets from universities and pays to RPs. The work on them is in My work.">
         {/* UI review, 8 Dec (C4): an action's name, on the title row; the two exports under one Export menu */}
         <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setBulkOut(true)}>
@@ -768,9 +802,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {/* Jovial, 8 Dec: no All lines / Tiers to unlock tabs (Tiers to unlock is phase 2): the lines show at once */}
-      {page === 'lines' && !windowOnly && (
+      {page === 'lines' && !windowOnly && !asPage && (
         <>
-      {/* UI review, 8 Dec (C2): which lines is a segmented switch; the stages under it are lighter filter chips */}
+      {/* UI review, 8 Dec (C2): which lines is a segmented switch (kept, 15 Dec) */}
       <div className="clines__switch clines__seg" role="group" aria-label="Lines">
         {(['uni', 'rp'] as Side[]).map((k) => (
           <button key={k} type="button" className="clines__segb" aria-pressed={side === k} onClick={() => (setV(blankView(k)))}>
@@ -779,93 +813,113 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         ))}
       </div>
 
-      {!onlyApp && (
-      <div className="clines__switch clines__stages" role="group" aria-label="Status">
-        {LINE_TABS.map((t) => (
-          <button key={t.key} type="button" className="ichip ichip--soft" aria-pressed={v.tab === t.key} onClick={() => set({ tab: t.key })}>
-            {side === 'uni' ? t.label : t.rpLabel} <span className="num">{tabCount(t.key)}</span>
-          </button>
-        ))}
-      </div>
-      )}
-
-      <section className="card stable" aria-labelledby="clines-count">
-        <div className="stools">
+      <section className={`card stable${onlyApp ? '' : ' cln'}`} aria-labelledby="clines-count">
+        {/* 15 Dec (Nesil's layout): the stages as tiles in the card, each with its count and its share of the lines */}
+        {!onlyApp && (
+          <div className="cln-pipe" role="group" aria-label="Status">
+            {LINE_TABS.map((k) => {
+              const n = tabCount(k.key);
+              const share = allN ? n / allN : 0;
+              return (
+                <div key={k.key} className={`cln-pipe__cell ${k.key === 'all' ? 'cln-pipe__cell--all' : ''}`}>
+                  <button type="button" id={`clines-stage-${k.key}`} className={`cln-stage cln-stage--${STAGE_TONE[k.key] ?? 'all'}`} aria-pressed={v.tab === k.key} onClick={() => set({ tab: k.key })}>
+                    <span className="cln-stage__top">
+                      <span className="cln-stage__dot" aria-hidden="true" />
+                      <span className="cln-stage__label">{side === 'uni' ? k.label : k.rpLabel}</span>
+                    </span>
+                    <span className="cln-stage__n num">{n}</span>
+                    <span className="cln-stage__bar" aria-hidden="true">
+                      <span style={{ width: `${Math.round(share * 100)}%` }} />
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="stools cln-tools">
           {!onlyApp && (
-          <>
-          {/* Jovial, 8 Dec: fewer filters at once: the four used most, then More filters for the rest (the dashboards' way) */}
-          <div className="stools__row">
-            <label className="ssearch">
+          // Jovial, 8 Dec: the four used most, then More filters for the rest; 15 Dec: on one row, as Nesil's
+          <div className="cln-filters">
+            <label className="ssearch cln-search">
               <Icon name="search" size={18} />
               <span className="vh">Search lines</span>
-              <input id="clines-q" type="search" placeholder="Student, GSP ID, transaction ID or invoice number" value={v.q} onChange={(e) => set({ q: e.target.value })} />
+              <input id="clines-q" type="search" placeholder="Student, GSP ID, line or invoice" value={v.q} onChange={(e) => set({ q: e.target.value })} />
             </label>
-            <Filter id="clines-who" label={side === 'uni' ? 'University' : 'RP'} all={side === 'uni' ? 'All universities' : 'All RPs'} value={v.who} options={whoOptions} labels={side === 'uni' ? uniName : rpName} onChange={(who) => set({ who })} search />
+            <Filter id="clines-who" label={side === 'uni' ? 'Universities' : 'RPs'} all={side === 'uni' ? 'All universities' : 'All RPs'} value={v.who} options={whoOptions} labels={side === 'uni' ? uniName : rpName} onChange={(who) => set({ who })} search />
             {/* Suman, 8 Dec: the other side in view too (an RP's students at some universities, or the reverse) */}
-            <Filter id="clines-other" label={side === 'uni' ? 'RP' : 'University'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
-            <Filter id="clines-status" label="Status" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
-            <Filter id="clines-intake" label="Intake" all="All intakes" value={v.intakes ?? []} options={intakeOptions} onChange={(x) => set({ intakes: x })} />
+            <Filter id="clines-other" label={side === 'uni' ? 'RPs' : 'Universities'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
+            <Filter id="clines-status" label="Statuses" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
+            <Filter id="clines-intake" label="Intakes" all="All intakes" value={v.intakes ?? []} options={intakeOptions} onChange={(x) => set({ intakes: x })} />
             {/* UI review, 8 Dec (C3): the rest of the filters in a pop-over under More filters, so the toolbar stays one row */}
-            <span className="clines__morewrap">
-              <button type="button" id="clines-more" className={`aadv__toggle clines__more ${advN ? 'is-set' : ''}`} aria-expanded={advOpen} aria-controls="clines-adv" onClick={() => setAdvOpen((x) => !x)}>
+            <span className="clines__morewrap cln-mf">
+              <button type="button" id="clines-more" className={`aadv__toggle cln-mf__btn ${advN ? 'is-set' : ''}`} aria-expanded={advOpen} aria-controls="clines-adv" onClick={() => setAdvOpen((x) => !x)}>
                 <Icon name="sliders" size={18} />
                 More filters
                 {advN > 0 && <span className="aadv__n num">{advN}</span>}
-                <Icon name="chevronDown" size={16} className="aadv__chev" />
               </button>
               {advOpen && (
-                <div className="clines__pop" id="clines-adv" ref={(el) => { if (!el) return; el.style.left = '0px'; const r = el.getBoundingClientRect(); const over = r.right - (window.innerWidth - 16); if (over > 0) el.style.left = `${-over}px`; }} role="group" aria-label="More filters" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAdvOpen(() => false); document.getElementById('clines-more')?.focus(); } }}>
-                <Filter id="clines-region" label="Sales region" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
-                {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDM" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
-                <Filter id="clines-type" label="Type" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
-                {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotion" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
-                {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partner" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
-                <div className="ifilter ifilter--one">
-                  <SelectInput id="clines-review" aria-label="Review" aria-describedby={v.review?.[0] === REVIEW_STATES[0] ? 'clines-review-hint' : undefined} value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
-                    <option value="">{REVIEW_ALL}</option>
-                    {REVIEW_STATES.map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </SelectInput>
+                <div className="cln-mf__pop" id="clines-adv" role="group" aria-label="More filters" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAdvOpen(() => false); document.getElementById('clines-more')?.focus(); } }}>
+                  <div className="cln-mf__grid">
+                    <Filter id="clines-region" label="Sales regions" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
+                    {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDMs" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
+                    <Filter id="clines-type" label="Types" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
+                    {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotions" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
+                    {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partners" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
+                    <div className="ifilter ifilter--one">
+                      <SelectInput id="clines-review" aria-label="Review" aria-describedby={v.review?.[0] === REVIEW_STATES[0] ? 'clines-review-hint' : undefined} value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
+                        <option value="">{REVIEW_ALL}</option>
+                        {REVIEW_STATES.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </SelectInput>
+                    </div>
+                    {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
+                  </div>
+                  <div className="cln-mf__dates" role="group" aria-labelledby="clines-due-k">
+                    <span className="cln-mf__k" id="clines-due-k">Due between</span>
+                    <DateInput id="clines-from" aria-label="Due from" value={v.from} max={v.to || undefined} onChange={({ target: { value: from } }) => set({ from })} />
+                    <span className="cln-mf__and">and</span>
+                    <DateInput id="clines-to" aria-label="Due to" value={v.to} min={v.from || undefined} onChange={({ target: { value: to } }) => set({ to })} />
+                  </div>
+                  <div className="cln-mf__foot">
+                    {advN > 0 && (
+                      <button type="button" className="cln-linkbtn" onClick={() => set({ regions: [], bdms: [], types: [], promos: [], mps: [], review: [], applied: [], from: '', to: '' })}>
+                        Clear these
+                      </button>
+                    )}
+                    <Button size="sm" id="clines-mf-done" onClick={() => (setAdvOpen(() => false), document.getElementById('clines-more')?.focus())}>
+                      Done
+                    </Button>
+                  </div>
                 </div>
-                {side === 'rp' && <Filter id="clines-applied" label="Terms applied" all="All terms" value={v.applied ?? []} options={appliedOptions(s)} onChange={(x) => set({ applied: x })} search />}
-                <div className="clines__dates" role="group" aria-label="Due between">
-                  <span className="cmuted">Due between</span>
-                  <DateInput id="clines-from" aria-label="Due from" value={v.from} max={v.to || undefined} onChange={({ target: { value: from } }) => set({ from })} />
-                  <span className="cmuted">and</span>
-                  <DateInput id="clines-to" aria-label="Due to" value={v.to} min={v.from || undefined} onChange={({ target: { value: to } }) => set({ to })} />
-                </div>
-                <div className="clines__popfoot">
-                  <Button size="sm" variant="secondary" onClick={() => (setAdvOpen(() => false), document.getElementById('clines-more')?.focus())}>
-                    Done
-                  </Button>
-                </div>
-              </div>
               )}
             </span>
             {filtered && (
-              <button type="button" className="btn btn--link" onClick={clear}>
+              <button type="button" className="cln-linkbtn cln-clear" onClick={clear}>
                 Clear filters
               </button>
             )}
           </div>
-          </>
           )}
-          <p className="stools__count" id="clines-count" role="status">
-            <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
+          {/* our totals per currency stay, on the count line under the filters */}
+          <p className="stools__count cln-count" id="clines-count" role="status">
+            <span className="cln-count__n">
+              <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
+            </span>
             {shown.some(canTick) ? (
               <span className="clines__tots" aria-label={`Totals: ${totalsText(sumBy(shown.filter(canTick)))}`}>
                 {Object.entries(sumBy(shown.filter(canTick)))
                   .sort(([x], [y]) => x.localeCompare(y))
                   .map(([c, n]) => (
-                    <span key={c} className="clines__tot">
+                    <span key={c} className="clines__tot cln-tot">
                       {money(n, c)}
                     </span>
                   ))}
               </span>
-            ) : shown.length ? ` · ${statusCounts(shown)} · nothing owed on ${shown.length === 1 ? 'it' : 'them'}` : ''}
+            ) : shown.length ? <span className="cmuted">{statusCounts(shown)} · nothing owed on {shown.length === 1 ? 'it' : 'them'}</span> : null}
           </p>
           {/* QA r3b (S3): what To review means, said where it's picked; Jovial, 3 Dec: from Commission settings */}
           {!onlyApp && v.review?.[0] === REVIEW_STATES[0] && (
@@ -876,81 +930,74 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         </div>
 
         {sel.length > 0 && (
-          <div className="iw-bulk clines__acts" role="status">
-            <span>
-              <span className="num iw-strong iw-inline">{sel.length}</span> ticked · {totalsText(sumBy(sel))}
+          <div className="iw-bulk cln-bulk clines__acts" role="status">
+            <span className="cln-bulk__n">
+              <span className="num">{sel.length}</span> ticked · <span className="num">{totalsText(sumBy(sel))}</span>
             </span>
-            {side === 'uni' ? (
-              <>
-                <Button size="sm" disabled={!raise} onClick={() => doRaise()}>
-                  Raise invoice
-                </Button>
-                <Button size="sm" variant="secondary" disabled={!record} onClick={() => setMarking(sel)}>
-                  Mark paid
-                </Button>
-                <Button size="sm" variant="secondary" disabled={!canCreditNote(sel, payerOf, res0)} onClick={() => setCreditNote(sel)}>
-                  Credit note
-                </Button>
-                {!raise && !record && (
-                  <span className="cmuted">
-                    {sel.length && sel.every((t) => t.amount < 0) ? 'A credit goes on GSP’s next invoice to the university, not on its own: tick a line to invoice and it’s added.' : `Tick ${ACTION_FROM.raise.join(' or ')} lines of one institution partner (one currency) to raise an invoice, or its ${ACTION_FROM.record.join(' or ')} lines to mark them paid.`}
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                <Button size="sm" disabled={!request} onClick={() => doRequest()}>
-                  Request invoice
-                </Button>
-                <Button size="sm" variant="secondary" disabled={!pay} onClick={() => startPay()}>
-                  Mark paid
-                </Button>
-                {hiddenSel.length > 0 ? (
-                  <span className="cmuted">
-                    {hiddenSel.map((t) => t.id).join(', ')} {hiddenSel.length === 1 ? 'is a kind' : 'are kinds'} of commission {sel[0].rpName} isn’t shown (What the RP sees), so {hiddenSel.length === 1 ? 'it' : 'they'} can’t be asked for.
-                  </span>
-                ) : (
-                  !request &&
-                  !pay && (
-                    <span className="cmuted">
-                      {sel.every((t) => t.status === ASKED_RP) && onlyOne('rp')
-                        ? `Waiting for ${sel[0].rpName}’s invoice, asked for on ${dayText(sel.map((t) => t.requested ?? '').sort()[0])}. No reminders go to the RP; when it arrives, it’s in To do › Invoices to check.`
-                        : `Tick ${ACTION_FROM.request.join(' or ')} lines of one RP to ask for its invoice, or its ${ACTION_FROM.pay.join(' or ')} lines to mark them paid.`}
-                    </span>
-                  )
-                )}
-              </>
-            )}
-            <button type="button" className="btn btn--link" onClick={() => setTicked([])}>
-              Clear
-            </button>
+            <span className="cln-bulk__acts">
+              {side === 'uni' ? (
+                <>
+                  <Button size="sm" disabled={!raise} onClick={() => doRaise()}>
+                    {sel.some(beforeEarned) ? 'Raise invoice early' : 'Raise invoice'}
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={!record} onClick={() => setMarking(sel)}>
+                    Mark paid
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={!canCreditNote(sel, payerOf, res0)} onClick={() => setCreditNote(sel)}>
+                    Credit note
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button size="sm" disabled={!request} onClick={() => doRequest()}>
+                    Request invoice
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={!pay} onClick={() => startPay()}>
+                    Mark paid
+                  </Button>
+                </>
+              )}
+              <button type="button" className="cln-linkbtn" onClick={() => setTicked([])}>
+                Clear
+              </button>
+            </span>
+            {bulkHint && <span className="cln-bulk__hint">{bulkHint}</span>}
           </div>
         )}
 
         {shown.length && !onlyApp ? (
-          // QA round 3 (S2): the table fits 1440 with Status in view: one column per thing, two short lines at most a cell;
-          // the rest (what the line is for, terms, working, calculation ID) is in the line's window and the CSV
+          // QA round 3 (S2): the table fits 1440 with Status in view; 15 Dec: Nesil's columns, our Invoice after
+          // University and course
           <div className="stab-wrap">
-            <table className={`itab clines__tab clines__tab--${side}`}>
+            <table className={`itab cln-tab cln-tab--${side}`}>
+              <colgroup>
+                <col className="cln-c-tick" />
+                <col className="cln-c-line" />
+                <col className="cln-c-stu" />
+                <col className="cln-c-who" />
+                <col className="cln-c-inv" />
+                <col className="cln-c-amt" />
+                <col className="cln-c-due" />
+                <col className="cln-c-st" />
+                <col className="cln-c-act" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th scope="col" className="iw-tick">
+                  <th scope="col" className="cln-tick">
                     <Checkbox id="clines-all" checked={pg.rows.some(canTick) && pg.rows.filter(canTick).every((t) => ticked.includes(t.id))} onChange={(on) => setTicked(on ? [...new Set([...ticked, ...pg.rows.filter(canTick).map((t) => t.id)])] : ticked.filter((x) => !pg.rows.some((t) => t.id === x)))}>
                       <span className="vh">Tick every line on this page</span>
                     </Checkbox>
                   </th>
-                  <th scope="col" className="c-line">Line</th>
-                  <th scope="col" className="c-stu">Student</th>
-                  <th scope="col" className="c-uni">{side === 'uni' ? 'University and course' : 'RP and course'}</th>
-                  <th scope="col" className="c-inv">{side === 'uni' ? 'Invoice' : 'RP invoice'}</th>
-                  {/* Suman, 8 Dec: the transaction date in the list; UI review, 8 Dec (C1): under the due date, not a column */}
-                  <th scope="col" className="c-due">Due and dated</th>
+                  <th scope="col">Line</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">{side === 'uni' ? 'University and course' : 'RP and course'}</th>
+                  <th scope="col">{side === 'uni' ? 'Invoice' : 'RP invoice'}</th>
                   {/* UI review, 8 Dec (C6): one Amount column; the total with GST under it where there is GST */}
-                  <th scope="col" className="ctab__num c-amt">
-                    Amount
-                  </th>
-                  <th scope="col" className="c-st">Status</th>
-                  <th scope="col" className="iw-acts">
+                  <th scope="col">Amount</th>
+                  {/* Suman, 8 Dec: the transaction date in the list; UI review, 8 Dec (C1): under the due date */}
+                  <th scope="col">Due and dated</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">
                     <span className="vh">Actions</span>
                   </th>
                 </tr>
@@ -961,9 +1008,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   const txDate = txDateOf(t, s);
                   const notes = statusNotes(t);
                   const sent = side === 'uni' && t.invoice ? s.invoices.find((i) => i.number === t.invoice)?.sent : undefined;
+                  const kind = typeOf(t);
+                  const late = t.status === 'Overdue' || t.status === 'Overdue to pay';
+                  const inv = side === 'uni' ? t.invoice : t.bill;
                   return (
                     <tr key={t.id} className={[ticked.includes(t.id) ? 'is-ticked' : '', recordClass(t.status)].filter(Boolean).join(' ')}>
-                      <td className="iw-tick">
+                      <td className="cln-tick">
                         {canTick(t) && (
                           <Checkbox id={`clines-t-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))}>
                             <span className="vh">Tick {t.id}</span>
@@ -971,17 +1021,20 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         )}
                       </td>
                       <td className="td-line">
-                        {/* QA r3b (N3): the line's type, then its study period ("Year 1, S2") on its own line, and the
-                            promotion's pill under them at its full size: nothing in the cell is cut */}
-                        <span className="cl-1">
-                          <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>
-                            {t.id}
-                          </button>
+                        <button type="button" className="cln-id iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>
+                          {t.id}
+                        </button>
+                        {/* QA r3b (N3): the line's type, then its study period ("Year 1, S2"), the promotion's pill under them */}
+                        <span className="cln-sub clines__kind" title={`${kindOf(t)}: ${t.what}`}>
+                          {kind === TX_TYPES[0] ? kind : <span className="cln-tag">{kind}</span>}
+                          {periodOf(t) && <span className="clines__period"> · {periodOf(t)}</span>}
                         </span>
-                        <span className="cl-2 clines__kind" title={`${kindOf(t)}: ${t.what}`}>
-                          {typeOf(t)}
-                          {periodOf(t) && <span className="clines__period"><span className="vh"> · </span>{periodOf(t)}</span>}
-                        </span>
+                        {verifiedApps.has(t.app) && (
+                          <span className="cln-ver">
+                            <Icon name="checkCircle" size={14} />
+                            {REVIEW_STATES[1]}
+                          </span>
+                        )}
                         {t.promo && (
                           <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
                             {t.promo}
@@ -989,65 +1042,54 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         )}
                       </td>
                       <td className="td-stu">
-                        <span className="cl-1 cl-wrap" title={t.student}>
-                          {t.student}
-                        </span>
+                        <span className="cln-strong" title={t.student}>{t.student}</span>
                         {/* Q16 (Jovial, 8 Dec): the application ID on its own line, never cut */}
-                        <span className="cl-2 cl-appid">
-                          {canOpen || t.app ? (
-                            <button type="button" className="btn btn--link num" onClick={() => (canOpen ? onOpenApp!(t.app) : setPeekApp(t.app))}>
-                              {t.app}
-                            </button>
-                          ) : (
-                            <span className="num">{t.app}</span>
-                          )}
-                        </span>
+                        {t.app ? (
+                          <button type="button" className="cln-app cln-link num" onClick={() => (canOpen ? onOpenApp!(t.app) : setPeekApp(t.app))}>
+                            {t.app}
+                          </button>
+                        ) : null}
                       </td>
                       <td className="td-uni">
-                        <span className="cl-1 cl-wrap" title={side === 'uni' ? t.uniName : t.rpName}>
-                          {side === 'uni' ? t.uniName : t.rpName}
-                        </span>
-                        <span className="cl-2" title={t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : t.course}>
-                          {t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : t.course || '—'}
-                        </span>
+                        <span className="cln-strong">{side === 'uni' ? t.uniName : t.rpName}</span>
+                        {(() => {
+                          const sub = t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : side === 'rp' ? `${t.uniName}${t.course ? ` · ${t.course}` : ''}` : t.course || '—';
+                          return <span className="cln-sub cln-clamp" title={sub}>{sub}</span>;
+                        })()}
                       </td>
                       <td className="td-inv" data-k={side === 'uni' ? 'Invoice' : 'RP invoice'}>
-                        <span className="cl-1 cl-sm cl-id" title={(side === 'uni' ? t.invoice : t.bill) ?? undefined}>{(side === 'uni' ? t.invoice : t.bill) ?? <span className="cmuted">Not invoiced</span>}</span>
-                        {sent && <span className="cl-2" title={`Sent to ${sent.to}`}>Sent to {sent.to}</span>}
+                        {inv ? <span className="cln-inv num">{inv}</span> : <span className="cl-muted">Not invoiced</span>}
+                        {sent && <span className="cln-sub">Sent to {sent.to}</span>}
                       </td>
-                      <td className="num iw-nowrap td-due" data-k="Due">
-                        <span className="cl-1">
-                          {isCreditLine(t) || (side === 'uni' && !t.invoice) || !t.due ? (
-                            <span className="cmuted" title={side === 'uni' && !t.invoice ? 'Due once it’s invoiced' : undefined}>
-                              —
-                            </span>
-                          ) : (
-                            dayText(t.due)
-                          )}
-                        </span>
-                        {txDate && <span className="cl-2">Dated {dayText(txDate)}</span>}
-                        {side === 'uni' && !t.invoice && t.claimEnds && <span className="cl-2">Invoice by {dayText(t.claimEnds)}</span>}
+                      <td className="td-amt">
+                        <span className="num cln-money">{money(t.amount, t.currency)}</span>
+                        {!!t.gst && <span className="cln-sub num" title={`GST ${money(t.gst, t.currency)}`}>incl. GST {money(roundMoney(t.amount + t.gst, t.currency), t.currency)}</span>}
                       </td>
-                      <td className="num ctab__num td-amt">
-                        <span className="cl-1"><Money v={t.amount} cur={t.currency} /></span>
-                        {!!t.gst && (
-                          <span className="cl-2" title={`GST ${money(t.gst, t.currency)}`}>
-                            incl. GST {money(roundMoney(t.amount + t.gst, t.currency), t.currency).replace(` ${t.currency} `, '').replace(`${t.currency} `, '').replace(/^([−-])\s+/, '$1')}
-                          </span>
+                      <td className="td-due" data-k="Due">
+                        {isCreditLine(t) ? (
+                          <span className="cl-muted cln-date">—</span>
+                        ) : side === 'uni' && !t.invoice ? (
+                          <span className="cl-muted cln-date" title="Due once it’s invoiced">Not set yet</span>
+                        ) : t.due ? (
+                          <span className={`num cln-date ${late ? 'cln-late' : ''}`}>{dayText(t.due)}</span>
+                        ) : (
+                          <span className="cl-muted cln-date">Not set yet</span>
                         )}
+                        <span className="cln-sub cln-date">{txDate ? `Dated ${dayText(txDate)}` : 'Not dated yet'}</span>
+                        {side === 'uni' && !t.invoice && t.claimEnds && <span className="cln-sub">Invoice by {dayText(t.claimEnds)}</span>}
                       </td>
                       <td className="clines__st td-st">
                         {/* UI review, 8 Dec (C5): what's behind the status in a tip on an (i), never a cut sentence */}
-                        <span className="cl-1 cl-flex">
+                        <span className="cln-st">
                           <StatusPill s={t.status} />
                           {notes.length > 0 && (
-                            <span className="clines__why" tabIndex={0} role="note" aria-label={notes.join('. ')} title={notes.join('\n')}>
+                            <span className="cln-info clines__why" tabIndex={0} role="note" aria-label={notes.join('. ')} data-tip={notes.join('\n')}>
                               <Icon name="info" size={16} />
                             </span>
                           )}
                         </span>
                       </td>
-                      <td className="iw-acts">
+                      <td className="cln-acts">
                         <MoreMenu id={`clines-m-${t.id}`} label={`More for ${t.id}`} items={dotsOf(t)} />
                       </td>
                     </tr>
@@ -1137,11 +1179,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {(!inPane || !openTx) && sheets}
-      <LineRecord pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
+      <LineRecord asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{
-          preview: (i) => (setReturnTo(openTx), setOpenTx(null), setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })),
+          preview: (i) => (asPage ? null : (setReturnTo(openTx), setOpenTx(null)), setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })),
           accept: (i) => (acceptRpInvoice(i.id, who.name), say(`${i.file.name} approved: its ${i.txs.length === 1 ? 'line is' : `${i.txs.length} lines are`} Approved, to pay. ${rpName(i.rp)} is told.`)),
           sendBack: (i) => (setInPane(true), setBack(i.id)),
         }} onPeekApp={onlyApp ? undefined : setPeekApp} />
@@ -1164,24 +1206,13 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
  * QA round 3 (S1, S4): the line window keeps itself open while an action's sheet opens over it, and shows the result in
  * place. It leaves out what it already shows: the line itself, its log (History) and its application (a link at the top).
  */
-/** QA r3b (N3): an amount with its currency as a quiet unit ("AUD 1,900.80"), so the figure reads first and fits its column. */
-function Money({ v, cur }: { v: number; cur: string }) {
-  const m = money(v, cur);
-  const at = m.indexOf(cur);
-  if (at < 0) return <>{m}</>;
-  return (
-    <>
-      {m.slice(0, at)}
-      <span className="cl-cur">{cur}</span>
-      {m.slice(at + cur.length)}
-    </>
-  );
-}
 /** Finance, 1 Dec: a university line paid before it was invoiced (Expected or Ready to invoice, the student enrolled). */
 /** E33: a line not yet at its earned date (its trigger is still ahead). */
 const beforeEarned = (t: Tx) => t.status !== READY_UNI && (RAISE_FROM as readonly string[]).includes(t.status);
 const canPayEarly = (t: Tx) => t.side === 'uni' && !t.invoice && !t.forecast && t.amount > 0 && !t.adjusts && (PAY_EARLY_FROM as readonly string[]).includes(t.status);
 type AskFn = ReturnType<typeof useAsk>['ask'];
+/** 15 Dec (Nesil's tiles): each stage's colour: grey not ready, orange GSP's move, blue with the other side, green paid. */
+const STAGE_TONE: Record<string, string> = { estimate: 'grey', ready: 'you', invoiced: 'uni', paid: 'ok', all: 'all' };
 
 function Foot({ onClose, label, onGo }: { onClose: () => void; label: string; onGo: () => void }) {
   return (

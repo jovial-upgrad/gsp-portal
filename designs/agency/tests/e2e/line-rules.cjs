@@ -122,7 +122,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await closeAll();
     await p.fill('#clines-q', ''); await wait(300);
     await p.evaluate(() => [...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Clear filters')?.click()); await wait(600);
-    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
+    await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
     const gRow = p.locator('main tbody tr').filter({ hasText: /GST \d/ }).filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) }).first();
     if (await gRow.count()) {
       const gid = await idOf(gRow);
@@ -135,13 +135,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       ok(ptext.replace(/,/g, '').includes(total.replace(/[^\d.]/g, '')) && /including GST/.test(ptext) && !(await p.locator('#cpay-bank').count()), `${width}px B4: what’s paid is the total including GST (table ${total}), no bank account`);
       if (SHOT) await p.screenshot({ path: `${SHOT}-payment-gst-${width}.png` });
       await p.locator('.lw-pane').getByRole('button', { name: 'Mark paid', exact: true }).click(); let toast = ''; for (let i = 0; i < 6 && !toast; i++) { await wait(200); toast = await p.evaluate(() => [...document.querySelectorAll('.toast-wrap')].map((w) => w.innerText).join(' ')); } await wait(400);
-      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B4, S1: the record comes back and shows ${gid} Paid`);
+      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.clr-hero__pill .dpill').first().innerText()).trim()), `${width}px B4, S1: the record comes back and shows ${gid} Paid`);
       const tst = toast; ok(/ is Paid: /.test(tst), `${width}px S1: a toast confirms it (${(tst.match(/T\d+ is Paid[^\n]*/) || ['none'])[0]})`);
       await closeAll();
     } else ok(false, `${width}px B4: an invoiced AUD line with GST to pay`);
 
     // QA round 3 (B5, S1): an exported line credited in full reads Credited, in place
-    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
+    await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
     let cid = '';
     for (const r of await p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Overdue$/ }) }).all()) {
       const id = await idOf(r);
@@ -161,15 +161,16 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       await p.fill('#ccn2-why', 'The student withdrew before the census date');
       await p.fill('#ccn2-no', `T${width}`);
       await p.locator('.lw-pane').getByRole('button', { name: 'Raise credit note', exact: true }).click(); await wait(1500);
-      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.lw-hero__status .dpill').first().innerText()).trim()), `${width}px B5 (R491), S1: credited in full, the window stays open and reads Paid (settled by the credit note)`);
-      ok(new RegExp(`Settled by credit note CN-T${width}`).test(await p.locator('.lw-hero').innerText()), `${width}px B5, R491: it says which credit note, numbered with the CN prefix`);
+      ok((await p.locator('.lw').count()) === 1 && /^Paid$/.test((await p.locator('.clr-hero__pill .dpill').first().innerText()).trim()), `${width}px B5 (R491), S1: credited in full, the window stays open and reads Paid (settled by the credit note)`);
+      ok(new RegExp(`Settled by credit note CN-T${width}`).test(await p.locator('.clr-hero').innerText()), `${width}px B5, R491: it says which credit note, numbered with the CN prefix`);
       const acts = await winActs();
       ok(!acts.some((x) => /^Mark paid/.test(x)) && !acts.includes('Credit note'), `${width}px B5: nothing left to pay or credit (${acts.join(', ')})`);
       if (SHOT) await p.screenshot({ path: `${SHOT}-credited-${width}.png` });
-      const capp = (await p.locator('.lw-hero .lw-applink, .lw-hero .num').first().innerText()).trim();
+      await p.locator('.lw [role=tab]', { hasText: /^Overview/ }).first().click(); await wait(250);
+      const capp = (await p.locator('.lw .lw-applink, .lw .clr-fact .num').first().innerText()).trim();
       await closeAll();
       // QA r3b (N11): the credit-note line is a Credit note in the table as in its window, and the summary says what the lines are
-      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^All/ }).evaluate((e) => e.click()); await wait(400);
+      await p.locator('main .cln-pipe .cln-stage', { hasText: /^All/ }).evaluate((e) => e.click()); await wait(400);
       await p.fill('#clines-q', capp); await wait(700);
       const kinds = (await p.locator('main tbody .clines__kind').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
       ok(kinds.some((k) => /^Credit note/.test(k)) && !kinds.some((k) => /^Adjustment/.test(k)), `${width}px N11: the credit-note line reads Credit note in the table, as in its window (${kinds.join(' | ')})`);

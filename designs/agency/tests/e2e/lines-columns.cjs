@@ -12,9 +12,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const ctx = await b.newContext({ viewport: { width, height: 900 }, acceptDownloads: true });
     await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(URL + '#home', { timeout: 120000 }); await p.waitForSelector('main', { timeout: 120000 }); await wait(2500);
-    if (width < 900) { await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Commission lines')?.click()); }
-    else await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click();
+    // 15 Dec: the menu groups Commission lines under Commissions; its address opens it
+    await p.goto(URL + '#home/commission-lines', { timeout: 120000 }); await p.waitForSelector('main table', { timeout: 300000 }); await wait(1500);
     await wait(1000);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^All lines/ }).first().click({ timeout: 1500 }).catch(() => {}); await wait(800);
     // QA round 3 (S2): one column per thing, two short lines a cell; course under the university, the invoice's date
@@ -22,9 +21,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const heads = (await p.locator('main table thead th').evaluateAll((hs) => hs.map((h) => [...h.childNodes].filter((n) => !(n.classList && (n.classList.contains('vh') || n.querySelector?.('.vh')))).map((n) => n.textContent).join('').trim()))).filter(Boolean);
     // UI review, 8 Dec (C1): the transaction date sits under the due date (Suman's date kept, "Dated …"), the total
     // with GST under the amount, so the table fits 1280 and 1440
-    ok(heads.join('|') === 'Line|Student|University and course|Invoice|Due and dated|Amount|Status', `${width}px columns: ${heads.join(', ')}`);
+    ok(heads.join('|') === 'Line|Student|University and course|Invoice|Amount|Due and dated|Status', `${width}px columns: ${heads.join(', ')}`);
     const body = await p.locator('main tbody').innerText();
-    ok(/GST \d/.test(body) && /GSP-\d+/.test(body), `${width}px GST and the application show in their cells`);
+    ok(/GST ([A-Z]{3} )?\d/.test(body) && /GSP-\d+/.test(body), `${width}px GST and the application show in their cells`);
     if (width === 1440) {
       const fit = await p.evaluate(() => {
         const w = document.querySelector('main .stab-wrap'); const t = w.querySelector('table');
@@ -37,14 +36,14 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       // QA r3b (N3): nothing in a cell is cut: pills keep their size, the line says its study period, totals their currency
       for (const sideName of ['Universities', 'RPs']) {
         await p.locator('main button', { hasText: new RegExp('^' + sideName) }).first().click(); await wait(800);
-        const cut = await p.evaluate(() => [...document.querySelectorAll('main tbody tr')].flatMap((tr) => [...tr.querySelectorAll('.dpill, .td-due, .td-amt .cl-1, .td-amt .cl-2, .clines__kind')].filter((x) => { const td = x.closest('td').getBoundingClientRect(), r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > td.right + 0.5; }).map((x) => x.textContent.trim())));
+        const cut = await p.evaluate(() => [...document.querySelectorAll('main tbody tr')].flatMap((tr) => [...tr.querySelectorAll('.dpill, .td-due .cln-date, .td-amt .cln-money, .td-amt .cln-sub, .clines__kind')].filter((x) => { const td = x.closest('td').getBoundingClientRect(), r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > td.right + 0.5; }).map((x) => x.textContent.trim())));
         ok(!cut.length, `1440px ${sideName}: no pill, date, amount or line kind is cut (${cut.slice(0, 4).join(' | ')})`);
       }
       await p.locator('main button', { hasText: /^Universities/ }).first().click(); await wait(800);
       const kinds = await p.locator('main tbody .clines__kind').allInnerTexts();
       ok(kinds.some((k) => /Course commission[\s·]+Year \d, S\d/.test(k)), `1440px: a line says its study period (${kinds[0]?.replace(/\s+/g, ' ')})`);
-      const tots = (await p.locator('main tbody .td-amt .cl-2').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
-      ok(tots.length > 0 && tots.every((x) => /^incl\. GST −?[\d,.]+$/.test(x)), `1440px: the total incl. GST shows under the amount (${tots[0]})`);
+      const tots = (await p.locator('main tbody .td-amt .cln-sub').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
+      ok(tots.length > 0 && tots.every((x) => /^incl\. GST ([A-Z]{3} )?−?[\d,.]+$/.test(x)), `1440px: the total incl. GST shows under the amount (${tots[0]})`);
       const dated = await p.locator('main tbody .td-due').allInnerTexts();
       ok(dated.some((x) => /Dated \d/.test(x)), `1440px: the transaction date shows under Due (${dated.find((x) => /Dated/.test(x))?.replace(/\s+/g, ' ')})`);
     }
@@ -88,7 +87,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       // put it back for the next run
       await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export CSV' }).click()); await wait(400); await p.getByRole('dialog').locator('.xsheet__all').getByRole('button', { name: 'Select all' }).click().catch(() => {}); await p.keyboard.press('Escape'); await wait(300);
       // Suman, 8 Dec: the other side's filter is in the main row
-      ok(await p.locator('.stools__row:not(.stools__row--adv) #clines-other').count() === 1, 'RP (the other side) is a main filter on the Universities view');
+      ok(await p.locator('.cln-filters #clines-other').count() === 1, 'RP (the other side) is a main filter on the Universities view');
       if (dl) {
         const head = fs.readFileSync(await dl.path(), 'utf8').split('\n')[0];
         ok(['Calculation ID', 'Promotion', 'Course', 'Transaction date', 'GST', 'Total incl. GST'].every((c) => head.includes(c)), 'the CSV has the table’s columns: ' + head.slice(0, 160));
@@ -97,7 +96,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     if (width === 1440) {
       // RP lines: the application opens from the line, like on university lines
       await p.locator('main [role=tab], main button', { hasText: /^RPs/ }).first().click(); await wait(800);
-      const links = p.locator('main tbody tr td:nth-child(3) button.btn--link');
+      const links = p.locator('main tbody tr td.td-stu button');
       const rowsN = await p.locator('main tbody tr').count();
       ok(rowsN > 0 && (await links.count()) === rowsN, `RP lines: every application is a link (${await links.count()} of ${rowsN})`);
       await links.first().click(); await wait(1200);

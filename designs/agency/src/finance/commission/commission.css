@@ -25,7 +25,6 @@
 .clogs li:first-child { border-top: 0; }
 .clogs__at { flex: none; font-size: var(--t-caption); color: var(--text-3); }
 
-.csetup .ifold { margin-top: var(--sp-16); }
 .cline { margin: 0 0 var(--sp-12); color: var(--text-2); font-size: var(--t-label); }
 .cmuted { color: var(--text-3); }
 .camber { color: var(--warn-text, #8a5a00); }
@@ -88,21 +87,7 @@
 .cform__ro { grid-column: 1 / -1; padding: var(--sp-12); border-radius: var(--r-sm); background: var(--surface-2); }
 .cform__ro .ifacts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
 
-.cnotes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-12); min-width: 0; }
-/* a notice's file name or long benefit never widens the page on a phone (grid items shrink below their content) */
-.cnotes > li, .cnotes__more, .cnotes .ifacts { min-width: 0; }
-/* Finance, 2 Dec: upcoming and ended notices, one line each, opening to their fields */
-.cnotes--brief > li { padding: var(--sp-10) var(--sp-16); }
-.cnotes--brief summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); cursor: pointer; overflow-wrap: anywhere; }
-.cnotes--brief details[open] summary { margin-bottom: var(--sp-10); }
-.cnotes > li { padding: var(--sp-14, 14px) var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-sm); display: grid; gap: var(--sp-10); }
-.cnotes__top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-12); flex-wrap: wrap; }
-.cnotes__name { font-weight: var(--fw-semi); color: var(--text); }
 
-.citem__sum { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-24); margin: 0 0 var(--sp-12); }
-.citem__sum div { display: grid; }
-.citem__sum dt { font-size: var(--t-caption); color: var(--text-3); }
-.citem__sum dd { margin: 0; font-weight: var(--fw-semi); color: var(--text); }
 
 /* Commission lines */
 .clines__switch { display: inline-flex; flex-wrap: wrap; gap: var(--sp-6); }
@@ -226,16 +211,6 @@
 /* Q138 (16 Nov): the student's campus stands in for the course's campuses on the line after it, so Campus shows once */
 .cfee--campus + .cdl__row { display: none; }
 
-/* An application's Commission tab (Q139, 16 Nov): exceptions on top, the terms folded to one row */
-.capp-exc { padding: var(--sp-16, 16px) var(--sp-20, 20px); border-left: 4px solid var(--warn-text, #8a5a00); }
-.capp-exc__t { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--t-body, 15px); font-weight: 600; color: var(--warn-text, #8a5a00); }
-.capp-exc ul { margin: 0; padding-left: 26px; display: grid; gap: 4px; color: var(--text-2); }
-.capp-terms__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.capp-terms__row .irsec__title { margin: 0; }
-.capp-terms__sum { flex: 1 1 260px; color: var(--text-2); }
-.capp-terms__row .btn--link { display: inline-flex; align-items: center; gap: 4px; }
-.capp-terms__row [aria-expanded='true'] svg { transform: rotate(180deg); }
-.capp-terms__more { margin-top: var(--sp-12, 12px); }
 
 /* 17 Nov: an application's own commission actions, and Add lines' rows */
 .capp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -256,21 +231,6 @@
 .capp .irsec { padding: var(--sp-16, 16px) var(--sp-20, 20px); gap: var(--sp-8, 8px); }
 .capp .irsec__note { margin: 0; }
 .capp .iempty { margin: 0; padding: var(--sp-8, 8px) 0; }
-.capp .card.capp-terms { padding: var(--sp-12, 12px) var(--sp-20, 20px); }
-/* Jovial and Suman, 8 Dec: the application's commission by kind, both sides, in one small table */
-.capp-sum { display: grid; gap: var(--sp-8, 8px); padding: var(--sp-16, 16px) var(--sp-20, 20px); min-width: 0; }
-.capp-sum .irsec__title { margin: 0; }
-.capp-sum__wrap { overflow-x: auto; }
-.capp-sum__t { width: 100%; border-collapse: collapse; font-size: var(--t-small, 14px); }
-.capp-sum__t th, .capp-sum__t td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: bottom; white-space: nowrap; }
-.capp-sum__t th:first-child { padding-left: 0; }
-.capp-sum__t .num { text-align: right; font-variant-numeric: lining-nums; }
-.capp-sum__t thead th { font-size: var(--t-caption, 12px); font-weight: var(--fw-medium, 500); color: var(--text-3); }
-.capp-sum__groups th, .capp-sum__groups td { border-bottom: 0; padding-bottom: 0; text-align: center; color: var(--text-2); font-weight: var(--fw-semi, 600); }
-.capp-sum__groups th + th { border-left: 0; }
-.capp-sum__t tbody th { font-weight: var(--fw-regular, 400); color: var(--text); }
-.capp-sum__t tfoot th, .capp-sum__t tfoot td { font-weight: var(--fw-semi, 600); border-bottom: 0; }
-.capp-sum__note { margin: 0; font-size: var(--t-caption, 12px); color: var(--text-2); }
 .capp-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-16, 16px); }
 .clines--app { display: grid; gap: var(--sp-12, 12px); min-width: 0; }
 /* Not payable: struck through in red; credited lines and credit notes: muted, a record only */
@@ -298,62 +258,20 @@
 .spay { width: 100%; border-collapse: collapse; }
 .spay th, .spay td { padding: var(--sp-8); border-bottom: 1px solid var(--line, #dfe3ec); text-align: left; }
 .spay .ctab__num { text-align: right; }
-/* Where everything is (1 Dec): the supervisor's stages, one row a side */
-.cov__row + .cov__row { margin-top: var(--sp-16); }
-.cov__side { font-size: var(--t-label); font-weight: 600; color: var(--text-2); margin: 0 0 var(--sp-8); }
 
 /* Master partner terms (Jovial, 2 Dec): a share over 100% of what GSP earns */
 .cmp-warn { margin: 0 0 var(--sp-12); padding: var(--sp-8) var(--sp-12); border-radius: var(--r-8, 8px); background: var(--warning-bg, #fff7e0); color: var(--text); font-size: var(--t-small, 14px); }
 .cmp-warn__inline { color: var(--warning-text, #8a5a00); }
 .cmp-note { margin: 0 0 var(--sp-16); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-8, 8px); background: var(--surface-2, #f4f6fa); color: var(--text); }
 
-/* ---------- Setup editors (Jovial, 2 Dec, A11): a section map, sections as cards, versions ---------- */
-.sheet.sheet--center.ced { width: min(1120px, 100%); height: min(880px, 100%); }
-.ced .sheet__body { padding: 0; }
-.ced .asf { width: 100%; flex-wrap: nowrap; }
-.ced__note { margin: 0; font-size: var(--t-label); color: var(--text-3); }
-.ced__errs { display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; border-radius: var(--r-pill); padding: var(--sp-6) var(--sp-12); background: var(--bad-bg); color: var(--bad); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); cursor: pointer; }
-.ced__errs:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ced__frame { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100%; background: linear-gradient(to right, var(--surface-2) 252px, var(--surface) 252px); }
+/* ---------- Setup editors: the frame is in editors-n.css (Nesil’s layout, 15 Dec); content pieces below ---------- */
 
-.ced__map { position: sticky; top: 0; align-self: start; padding: var(--sp-20) var(--sp-12) var(--sp-24) var(--sp-16); }
-.ced__map ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.ced__link { display: flex; align-items: flex-start; gap: var(--sp-10); width: 100%; padding: var(--sp-8) var(--sp-10); border: 0; border-radius: var(--r-sm); background: none; font: inherit; text-align: left; color: var(--text-2); cursor: pointer; transition: background var(--dur-1) var(--ease-out); }
-.ced__link:hover { background: var(--surface-3); }
-.ced__link.is-active { background: var(--surface); box-shadow: var(--shadow-xs); }
-.ced__link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.ced__lt { display: grid; min-width: 0; }
-.ced__ln { font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-medium); color: var(--text); }
-.ced__ls { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ced__link--error .ced__ls { color: var(--bad); }
-.ced__dot { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line-strong); font-size: 11px; font-weight: var(--fw-semi); line-height: 1; color: var(--surface); }
-.ced__link--todo .ced__dot { border-color: var(--text-3); }
-.ced__link--none .ced__dot { border-style: dashed; }
-.ced__link--done .ced__dot { border-color: var(--ok-dot); background: var(--ok-dot); }
-.ced__link--error .ced__dot { border-color: var(--bad-dot); background: var(--bad-dot); }
 
-.ced__main { display: grid; gap: var(--sp-16); align-content: start; min-width: 0; padding: var(--sp-24) var(--sp-32) var(--sp-48); }
-.ced__sec { scroll-margin-top: var(--sp-16); display: grid; gap: var(--sp-16); min-width: 0; padding: var(--sp-20) var(--sp-24); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
-.ced__sec--opt:not(.is-open) { padding: var(--sp-16) var(--sp-20) var(--sp-16) var(--sp-24); background: var(--surface); border-style: dashed; border-color: var(--line-strong); }
-.ced__sech { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
-.ced__sect { display: grid; gap: var(--sp-4); min-width: 0; }
-.ced__sect h3 { margin: 0; font-size: var(--t-subtitle); line-height: var(--lh-subtitle); font-weight: var(--fw-semi); color: var(--text); }
-.ced__sect p { margin: 0; max-width: 70ch; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-3); }
-.ced__sech > .btn { flex: none; }
-.ced__fold { flex: none; font-size: var(--t-label); }
-.ced__secb { display: grid; gap: var(--sp-16); min-width: 0; }
-.ced .field { grid-template-columns: minmax(0, 1fr); }
 .ced__secb > .field, .ced__secb .ced__group > .field { max-width: 640px; }
-.ced__row { display: grid; gap: var(--sp-16); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; min-width: 0; }
-.ced__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ced__row > * { min-width: 0; }
 .ced__pair { display: grid; gap: var(--sp-12); grid-template-columns: minmax(0, 1fr) 168px; align-items: start; min-width: 0; }
 /* Jovial, 10 Dec: the pair's labels stay on one line, so both boxes sit level ("Weeks after (optional)" wrapped) */
 .ced__pair .field__label { white-space: nowrap; }
 .ced__pair > :only-child { grid-column: 1 / -1; }
-.ced__group { display: grid; gap: var(--sp-12); min-width: 0; padding-top: var(--sp-16); border-top: 1px solid var(--line); }
-.ced__secb > .ced__group:first-child { padding-top: 0; border-top: 0; }
-.ced__gt { margin: 0; font-size: var(--t-micro); line-height: var(--lh-micro); letter-spacing: 0.06em; text-transform: uppercase; font-weight: var(--fw-semi); color: var(--text-3); }
 .ced__hint { margin: 0; font-size: var(--t-label); color: var(--text-3); }
 .ced__static { margin: 0; min-height: var(--h-input); display: flex; align-items: center; font-size: var(--t-input); font-weight: var(--fw-medium); color: var(--text); }
 .ced__empty { margin: 0; padding: var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--t-label); color: var(--text-3); }
@@ -394,12 +312,6 @@
 .crule__part:first-child { margin-top: 0; }
 .crule__wide { grid-column: 1 / -1; min-width: 0; }
 
-.ced__toggles { display: grid; gap: var(--sp-12); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ced__toggle { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); padding: var(--sp-12) var(--sp-14, 14px); border: 1px solid var(--line); border-radius: var(--r-sm); }
-.ced__tt { display: grid; gap: 2px; min-width: 0; }
-.ced__tt label { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
-.ced__tt p { margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
-.ced__toggle .switch__track { flex: none; margin-top: 2px; }
 
 .ced__doc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); padding: var(--sp-12) var(--sp-14, 14px); border-radius: var(--r-sm); background: var(--surface-2); }
 .ced__docic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); color: var(--text-3); box-shadow: var(--shadow-xs); }
@@ -408,46 +320,16 @@
 .ced__docs { margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .ced__docacts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 
-/* the version an edit makes: a badge, what stays, and the date it applies from */
-.ced__ver { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(190px, 240px); align-items: center; gap: var(--sp-12) var(--sp-16); padding: var(--sp-16) var(--sp-20); border-radius: var(--r-card); background: var(--primary-soft); }
-.ced__vbadge { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--primary); color: var(--on-primary); font-size: var(--t-label); font-weight: var(--fw-semi); font-variant-numeric: lining-nums; }
-.ced__vtext { min-width: 0; }
-.ced__vtitle { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-12); font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
-.ced__vlink { font-size: var(--t-label); font-weight: var(--fw-medium); }
-.ced__vsub { margin: 2px 0 0; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
-.ced__vfield { min-width: 0; }
-.ced__confirm { display: grid; gap: var(--sp-6); }
-.ced__confirm ul { margin: 0 0 var(--sp-8); padding-left: var(--sp-20); display: grid; gap: var(--sp-4); }
-.ced__was { color: var(--text-3); }
-.ced__cl { margin: 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
 
 @container app (max-width: 900px) {
-  .sheet.sheet--center.ced { height: 92%; }
-  .ced__frame { grid-template-columns: minmax(0, 1fr); background: none; }
-  .ced__map { z-index: 2; padding: var(--sp-8) var(--sp-16); border-bottom: 1px solid var(--line); background: var(--surface); overflow-x: auto; scrollbar-width: none; }
-  .ced__map ol { display: flex; gap: var(--sp-6); width: max-content; }
-  .ced__link { align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-12) var(--sp-6) var(--sp-8); border: 1px solid var(--line); border-radius: var(--r-pill); white-space: nowrap; }
-  .ced__link.is-active { border-color: var(--primary); box-shadow: none; }
-  .ced__ls { display: none; }
-  .ced__dot { width: 16px; height: 16px; margin: 0; }
-  .ced__main { padding: var(--sp-16) var(--sp-16) var(--sp-32); gap: var(--sp-12); }
-  .ced__sec { padding: var(--sp-16); scroll-margin-top: 64px; }
-  .ced__sec--opt:not(.is-open) { padding: var(--sp-14, 14px) var(--sp-16); }
-  .ced__sech { flex-wrap: wrap; }
-  .ced__row, .ced__row--3, .ced__toggles { grid-template-columns: minmax(0, 1fr); }
-  .ced__ver { grid-template-columns: auto minmax(0, 1fr); padding: var(--sp-14, 14px) var(--sp-16); }
-  .ced__vfield { grid-column: 1 / -1; }
   .ced__level { grid-template-columns: minmax(0, 1fr) 168px; }
   .ced__year { grid-template-columns: minmax(0, 1fr) 168px; }
-  .ced .cseg { display: grid; width: 100%; border-radius: 14px; }
-  .ced .cseg > button { border-radius: 12px; }
   /* a band on a phone: From and To side by side, what it pays under them */
   .cbands--kinds .cbands__head, .cbands--kinds .cbands__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
   .cbands--kinds .cbands__head > :nth-child(3) { display: none; }
   .cbands--kinds .cbands__row > .cunit { grid-column: 1 / 3; grid-row: 2; }
   .cbands--kinds .cbands__row > .icon-btn { grid-column: 3; grid-row: 1; }
   .cbands--kinds .cbands__row + .cbands__row { padding-top: var(--sp-10); border-top: 1px solid var(--line); }
-  .ced .asf { flex-wrap: wrap; }
 }
 
 /* a record's versions: a timeline, newest first */
@@ -616,9 +498,6 @@
 .wl-line { color: var(--link); font-weight: var(--fw-medium); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; border-radius: 4px; transition: text-decoration-color var(--dur-2, 0.15s) ease; }
 .wl-line:hover { text-decoration-color: currentColor; }
 .wl-line:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* QA r3 (B2): saving on the day of a version that hasn't started yet replaces it */
-.ced__ver.is-replace { background: var(--you-bg); }
-.ced__ver.is-replace .ced__vbadge { background: var(--you); color: var(--on-primary); }
 /* QA r3 (B3): a version that starts after today: "From {date}", in the uni blue, never "In force" */
 .cver__now--up { background: var(--uni-bg); color: var(--uni); }
 .cver__item.is-upcoming .cver__dot { border-color: var(--uni-dot); border-style: dashed; }
@@ -987,20 +866,10 @@
 /* UI review, 8 Dec (C17–C23): Setup. The tab's action on its toolbar; what's missing as a banner; rows open their record;
    files as icon links; settings as two columns */
 .csetup .stools__row { align-items: center; }
-.cset__act { margin-left: auto; display: inline-flex; }
-.cset__banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); margin: 0 0 var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--you-line, #f5c98b); border-radius: 14px; background: var(--you-bg, #fff6e8); color: var(--text); }
-.cset__banner > svg { color: var(--you, #b45309); flex: none; }
-.cset__bt { flex: 1 1 260px; display: block; }
-.cset__bt > .iw-strong { display: inline; }
 .cset__row { cursor: pointer; }
 .cset__row:hover td { background: var(--surface-2); }
 .cset__open { padding: 0; min-height: 0; text-align: left; color: var(--text); }
 .cset__open:hover { color: var(--focus); text-decoration: underline; }
-.cset__file { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--t-caption); cursor: pointer; }
-.cset__file:hover { color: var(--focus); }
-.cset__lead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
-.cset__lead .cline { flex: 1 1 auto; }
-@media (min-width: 900px) { .cset__facts .ifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* UI review, 8 Dec (E1–E5): the RP's Commission page */
 .cchart__wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); }
 .cchart__axis { display: flex; flex-direction: column; justify-content: space-between; height: 180px; padding: var(--sp-8) 0 22px; font-size: var(--t-micro); color: var(--text-3); text-align: right; font-variant-numeric: lining-nums; }
@@ -1014,94 +883,8 @@
 /* the GST line under an amount is never cut: it wraps under the amount if it must */
 .clines__tab td.td-amt .cl-2 { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
 @media (min-width: 1100px) { .clines__tab th.c-amt { width: 148px; } .clines__tab--uni th.c-inv, .clines__tab--rp th.c-inv { width: 124px; } }
-/* Setup's add button stays on phones too (the students list hides its toolbar buttons there) */
-.csetup .stools__row .cset__act { grid-column: 1 / -1; }
-.csetup .stools__row .cset__act .btn { display: inline-flex; }
 
 /* 9 Dec (audit): the RP's monthly statement, beside Commission lines' title */
 .cearn__stmt { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 
-/* Commission overview (Jovial, 14 Dec): Finance's first Commissions page */
-.clanding { display: grid; gap: var(--sp-16); }
-.clanding .itiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
-.clanding__scroll { overflow-x: auto; }
-.clanding__six th, .clanding__six td { padding: var(--sp-10) var(--sp-12); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.clanding__six .num { text-align: right; white-space: nowrap; }
-.clanding__six thead th { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); }
-.clanding__by { display: block; font-size: var(--t-caption); color: var(--text-3); }
 
-/* money tiles: the amount on one line */
-.clanding .atile__n { font-size: 1.375rem; line-height: 1.75rem; white-space: nowrap; }
-
-/* ---------- Commission overview, redrawn (Jovial, 14 Dec late) ---------- */
-.cov2 { --cov-in: var(--uni-dot); --cov-out: var(--you-dot); gap: var(--sp-16); }
-:root[data-theme="dark"] .cov2 { --cov-out: #E08A00; }
-.cov2 .stu__head { margin-bottom: 0; }
-.cov2__kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-16); }
-.cov2__kpi { display: grid; gap: var(--sp-4); padding: var(--sp-20) var(--sp-24); }
-.cov2__kpi-k { font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
-.cov2__kpi-n { font-size: 1.75rem; line-height: 2.25rem; font-weight: var(--fw-medium); white-space: nowrap; }
-.cov2__kpi-s { font-size: var(--t-caption); color: var(--text-3); }
-.cov2__kpi--net .cov2__kpi-n { color: var(--ok, inherit); }
-
-.cov2__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); align-items: start; }
-.cov2__side, .cov2__six, .cov2__look { padding: var(--sp-20) var(--sp-24); }
-.cov2__side { border-top: 3px solid var(--cov-in); }
-.cov2__side--out { border-top-color: var(--cov-out); }
-.cov2__head { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-12); }
-.cov2__head--row { display: flex; justify-content: space-between; gap: var(--sp-16); align-items: flex-start; flex-wrap: wrap; }
-.cov2__title { font-size: var(--t-subtitle); line-height: var(--lh-subtitle); font-weight: var(--fw-medium); margin: 0; }
-.cov2__lead { margin: 0; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); max-width: 60ch; }
-.cov2__total { display: flex; align-items: baseline; gap: var(--sp-8); margin: 0 0 var(--sp-8); flex-wrap: wrap; }
-.cov2__total-n { font-size: 1.375rem; line-height: 1.75rem; font-weight: var(--fw-medium); }
-.cov2__total-k { font-size: var(--t-caption); color: var(--text-3); }
-.cov2__sub-h { margin: var(--sp-16) 0 var(--sp-4); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); text-transform: none; }
-.cov2__rows { list-style: none; margin: 0; padding: 0; display: grid; }
-.cov2__rows > li + li { border-top: 1px solid var(--line); }
-.cov2__row { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 16px; gap: var(--sp-12); align-items: center; padding: var(--sp-12) var(--sp-8); margin: 0 calc(-1 * var(--sp-8)); background: none; border: 0; border-radius: 10px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
-.cov2__row:hover, .cov2__row:focus-visible { background: var(--surface-2); }
-.cov2__row.is-empty .cov2__label, .cov2__row.is-empty .cov2__aud { color: var(--text-3); }
-.cov2__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); }
-.cov2__dot--bad { background: var(--bad-dot); }
-.cov2__dot--you { background: var(--you-dot); }
-.cov2__dot--uni { background: var(--uni-dot); }
-.cov2__dot--gsp { background: var(--gsp-dot); }
-.cov2__dot--grey { background: var(--line); box-shadow: inset 0 0 0 1px var(--text-3); }
-.cov2__what { display: grid; gap: 2px; min-width: 0; }
-.cov2__label { font-weight: var(--fw-medium); }
-.cov2__sub { font-size: var(--t-caption); color: var(--text-3); }
-.cov2__amt { display: grid; justify-items: end; gap: 2px; min-width: 0; }
-.cov2__aud { white-space: nowrap; font-weight: var(--fw-medium); }
-.cov2__by { font-size: var(--t-caption); color: var(--text-3); text-align: right; max-width: 28ch; }
-.cov2__go { color: var(--text-3); }
-.cov2__row:hover .cov2__go { color: var(--text); }
-.cov2__none { margin: 0; color: var(--text-2); font-size: var(--t-label); }
-.cov2__foot { margin: 0; font-size: var(--t-caption); color: var(--text-3); }
-
-.cov2__legend { display: flex; gap: var(--sp-16); align-items: center; font-size: var(--t-caption); color: var(--text-2); flex-wrap: wrap; }
-.cov2__legend span { display: inline-flex; align-items: center; gap: var(--sp-6, 6px); }
-.cov2__key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--cov-in); }
-.cov2__key--out { background: var(--cov-out); }
-.cov2__switch { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font: inherit; color: var(--text-2); cursor: pointer; }
-.cov2__switch:hover { background: var(--surface-2); color: var(--text); }
-.cov2__chart { position: relative; }
-.cov2__chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-.cov2__grid { stroke: var(--line); stroke-width: 1; }
-.cov2__base { stroke: var(--text-3); stroke-width: 1; }
-.cov2__tick, .cov2__xm { font-size: 12px; fill: var(--text-3); }
-.cov2__xm { fill: var(--text-2); }
-.cov2__xnet { font-size: 12px; fill: var(--text); font-weight: 500; }
-.cov2__xnet.is-neg { fill: var(--bad); }
-.cov2__bar--in { fill: var(--cov-in); }
-.cov2__bar--out { fill: var(--cov-out); }
-.cov2__hit { fill: transparent; }
-.cov2__month { outline: none; cursor: default; }
-.cov2__month.is-on .cov2__hit, .cov2__month:focus-visible .cov2__hit { fill: var(--surface-2); }
-.cov2__tip { position: absolute; top: 0; transform: translateX(-50%); display: grid; gap: 2px; padding: var(--sp-8) var(--sp-12); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(11, 15, 25, 0.12); font-size: var(--t-caption); pointer-events: none; white-space: nowrap; z-index: 2; }
-.cov2__tip span { display: inline-flex; align-items: center; gap: 6px; }
-.cov2__tip-by { color: var(--text-3); padding-left: 16px; }
-.cov2__tip-net { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; font-weight: 500; }
-.cov2__axis-note { margin: var(--sp-4) 0 0; font-size: var(--t-caption); color: var(--text-3); }
-
-@media (max-width: 1100px) { .cov2__sides { grid-template-columns: 1fr; } }
-@media (max-width: 720px) { .cov2__kpis { grid-template-columns: 1fr; } }

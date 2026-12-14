@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { NoMatch, Toast, Tiles } from '../../institution/records/parts';
+import { NoMatch, PageHead, Toast, Tiles } from '../../institution/records/parts';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { rpToSend, sumBy, totalsText, type Tx } from './engine';
@@ -16,6 +16,7 @@ import { StatusPill } from './parts';
 import { UploadSheet } from './Earnings';
 import { mpName, uploadRpInvoice, useComm, useLines } from './store';
 import '../../institution/work/work.css';
+import './earnings-n.css';
 
 type MpTile = GroupKey | 'send';
 /** The MP's lines and its tiles (Expected, Ready to invoice, Paid, Invoices to send), from the engine's MP lines: one code path for Earnings and Home. */
@@ -48,66 +49,77 @@ export function MpEarnings({ mp, me = '', apps = [], students = [], start = '' }
   const shown = tile === 'send' ? toSend : tile ? of(tile) : mine;
   const rps = [...new Set(mine.map((t) => t.viaRpName ?? ''))].filter(Boolean).sort();
   return (
-    <div className="ipage cearn cmp-earn">
-      <header className="stu__head ihead">
-        <div className="stu__titles">
-          <h1 className="page__title">Commission</h1>
-          <p className="stu__lead">{`What GSP pays ${name} on its RPs’ students${rps.length ? ` (${rps.join(', ')})` : ''}, and when. In each university’s currency.`}</p>
-        </div>
+    <div className="ipage cearn cmp-earn ern">
+      {/* Nesil's layout (15 Dec): her page head, the tiles, and the lines in a card with its heading */}
+      <PageHead title="Commission" lead={`What GSP pays ${name} on its RPs’ students${rps.length ? ` (${rps.join(', ')})` : ''}, and when. In each university’s currency.`}>
         {toSend.length > 0 && (
           <Button iconLeft={<Icon name="upload" size={18} />} onClick={() => setUpload(true)}>
             Upload invoice
           </Button>
         )}
-      </header>
+      </PageHead>
       <Tiles label="Commission" value={tile} onPick={setTile} items={tiles} />
-      {shown.length ? (
-        <div className="stab-wrap">
-          <table className="itab ctab">
-            <caption className="vh">{`${name}: commission lines`}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Transaction ID</th>
-                <th scope="col">Student</th>
-                <th scope="col">RP</th>
-                <th scope="col">University and course</th>
-                <th scope="col">What it’s for</th>
-                <th scope="col" className="num">
-                  Amount
-                </th>
-                <th scope="col">Due</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((t: Tx) => (
-                <tr key={t.id}>
-                  <td className="num">{t.id}</td>
-                  <td>
-                    {t.student}
-                    <span className="iw-sub num">{t.app}</span>
-                  </td>
-                  <td>{t.viaRpName}</td>
-                  <td>
-                    {t.uniName}
-                    <span className="iw-sub">{t.course}</span>
-                  </td>
-                  <td>{t.rpWhat}</td>
-                  <td className="num iw-nowrap">{money(t.amount, t.currency)}</td>
-                  <td className="num iw-nowrap">{t.due ? dayText(t.due) : '—'}</td>
-                  <td>
-                    <StatusPill s={t.status} rpView />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <section className="card stable ern-lines" aria-labelledby="cmp-lines">
+        <div className="ern-lines__head">
+          <h2 className="ern-h2" id="cmp-lines">
+            {tile ? tiles.find((x) => x.key === tile)?.label : 'Commission lines'}
+          </h2>
+          <p className="ern-lead">What GSP pays you, line by line, with the RP and the student each is for. In the university’s currency.</p>
         </div>
-      ) : tile ? (
-        <NoMatch what="lines" onClear={() => setTile('')} />
-      ) : (
-        <p className="iempty">{`No commission lines for ${name} yet: they appear when its RPs’ students enrol.`}</p>
-      )}
+        {shown.length ? (
+          <div className="stab-wrap">
+            <table className="itab ern-tab cstack">
+              <caption className="vh">{`${name}: commission lines`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Student and course</th>
+                  <th scope="col">RP</th>
+                  <th scope="col">What it’s for</th>
+                  <th scope="col" className="ern-r">
+                    Amount
+                  </th>
+                  <th scope="col">Due</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((t: Tx) => (
+                  <tr key={t.id}>
+                    <td>
+                      <span className="ern-strong">
+                        {t.student} · <span className="num">{t.app}</span>
+                      </span>
+                      <span className="ern-sub ern-course">
+                        {t.course} · {t.uniName}
+                      </span>
+                    </td>
+                    <td className="cstack__half" data-k="RP">
+                      {t.viaRpName}
+                    </td>
+                    <td className="ern-for cstack__half" data-k="What it’s for">
+                      {t.rpWhat}
+                      <span className="ern-sub num">{t.id}</span>
+                    </td>
+                    <td className="num ern-r cstack__half" data-k="Amount">
+                      {money(t.amount, t.currency)}
+                    </td>
+                    <td className="num ern-date cstack__half" data-k="Due">
+                      {t.due ? dayText(t.due) : '—'}
+                    </td>
+                    <td className="cstack__half" data-k="Status">
+                      <StatusPill s={t.status} rpView />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : tile ? (
+          <NoMatch what="lines" onClear={() => setTile('')} />
+        ) : (
+          <p className="ern-none">{`No commission lines for ${name} yet: they appear when its RPs’ students enrol.`}</p>
+        )}
+      </section>
       <UploadSheet
         open={upload}
         lines={toSend}

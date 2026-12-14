@@ -22,23 +22,24 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const t = await p.locator('main').innerText();
     for (const k of ['Last quarter', 'This quarter', 'Next quarter', 'Your terms', 'Month by month']) ok(t.includes(k), `${width}px: Overview: ${k}`);
     // Jovial, 13 Nov: what the RP's next enrolments unlock, from its agreement's bands
-    ok(/\d+ more enrolments? to reach \d+%|top band/.test(t) && (await p.locator('.cunlock__bands li').count()) > 1, `${width}px: Overview: how many more enrolments reach the next band`);
+    ok(/\d+ more enrolments? to reach \d+%|top band/.test(t) && (await p.locator('.clt-bands li').count()) > 1, `${width}px: Overview: how many more enrolments reach the next band`);
     // Jovial, 13 Nov: no Coming to you (Still to come) section on the Overview
     ok(!t.includes('Coming to you') && !t.includes('Still to come'), `${width}px: no Coming to you section`);
     ok(!/GSP’s [A-Z]{3} /.test(t) && !t.includes('How it’s worked out'), `${width}px: no GSP amount or working`);
     await p.getByRole('button', { name: 'Quarter', exact: true }).click(); await wait(300);
-    ok((await p.locator('main').innerText()).includes('Quarter by quarter') && (await p.locator('.cchart__col').count()) === 6, `${width}px: quarter by quarter, 6 bars`);
+    ok((await p.locator('main').innerText()).includes('Quarter by quarter') && (await p.locator('.ern-chart__col').count()) === 6, `${width}px: quarter by quarter, 6 bars`);
     await tab('Invoices to send').click(); await wait(300);
     ok((await p.locator('main').innerText()).includes('Download GSP') || (await p.locator('main').innerText()).includes('Nothing to invoice now'), `${width}px: Invoices to send`);
     await tab('Commission lines').click(); await wait(400);
     ok((await p.locator('main').innerText()).includes('Your students'), `${width}px: Commission lines: Your students`);
-    const card = p.locator('.cearn__card').first();
-    const who = (await card.locator('.iw-strong').innerText()).trim();
-    await card.click(); await wait(300);
+    const card = p.locator('.ern-card').first();
+    const see = card.locator('.ern-card__acts button[aria-pressed]');
+    const who = (await card.locator('.ern-card__top .ern-strong').innerText()).trim();
+    await see.click(); await wait(300);
     const rows = await p.locator('main table tbody tr').allInnerTexts();
     ok(rows.length > 0 && rows.every((r) => r.includes(who)), `${width}px: a student card narrows the lines to ${who}`);
     // QA round 3 (S15): the RP's own view of its lines
-    await card.click(); await wait(300);
+    await see.click(); await wait(300);
     const lead = await p.locator('main .stu__lead').first().innerText();
     const acct = await p.evaluate(() => document.body.innerText);
     ok(/Horizon Overseas/.test(lead) && /Horizon Overseas/.test(acct) && !/GSP test agency/.test(lead + acct), `${width}px Jovial 3 Dec: one agency name, Horizon Overseas, on Earnings and the account (${lead.slice(0, 50)}…)`);
@@ -52,7 +53,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!past.length, `${width}px S15: no "About" date in the past (${past.length})`);
     const waiting = all.filter((r) => /When .+ pays GSP/.test(r));
     ok(waiting.every((r) => /Was expected about/.test(r)), `${width}px S15: an estimate past its date says it waits for the university to pay GSP (${waiting.length})`);
-    const est = all.filter((r) => /\bEstimate\b/.test(r.split('\t').slice(-2).join(' ')));
+    const est = all.filter((r) => /\tEstimate\b/.test(r));
     ok(est.every((r) => /Estimate, can change until GSP is paid/.test(r) !== /this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is: it can change, or (GSP paid) it stands (${est.length})`);
     // QA r3b (N1): one story from each line's status. A line whose amount stands isn't an Estimate; a line to invoice
     // says so; a past date never reads as one to wait for
@@ -64,7 +65,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const dayOf = (t) => { const m = t.match(/(\d{1,2}) (\w{3,4}) (\d{4})/); return m ? new Date(Number(m[3]), monthIx(m[2]), Number(m[1])).getTime() : null; };
     const pastPlain = all.filter((r) => !/\bPaid\b/.test(r)).filter((r) => { const when = r.split('\t').find((c) => /\d{4}/.test(c) && /About|By |\d{1,2} \w{3} \d{4}/.test(c) && !/Was |asked on/.test(c)); const d = when && dayOf(when); return d && d < today; });
     ok(!pastPlain.length, `${width}px N1: no unpaid line shows a past date as when it’s due (${pastPlain.slice(0, 2).join(' | ')})`);
-    const cardTexts = await p.locator('.cearn__card').allInnerTexts();
+    const cardTexts = await p.locator('.ern-card').allInnerTexts();
     const ids = Object.fromEntries(all.map((r) => [r.split(/\s/)[0], r]));
     const lyingCards = cardTexts.filter((c) => /pays GSP/.test(c) && all.some((r) => r.includes(c.split('\n')[0]) && /\bTo invoice\b/.test(r)) && !/send your invoice/.test(c));
     ok(!lyingCards.length && cardTexts.some((c) => /send your invoice now/.test(c)), `${width}px N1: a student with a line to invoice is told to send the invoice, not to wait for the university (${lyingCards.length})`);

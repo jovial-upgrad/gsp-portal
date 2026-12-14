@@ -3,24 +3,35 @@
  * the task rules' run over the page's own records, in the queues Finance's person is in (queue settings); the money is
  * Where everything is, read from the commission lines as the engine works them out. Nothing here is counted by hand:
  * every number opens the tasks or the lines it counts.
+ * 15 Dec (Jovial: Nesil's design language): her Home's layout (greeting, her tiles, the tasks as her queue table with
+ * a filter, whose and 20 a page), carrying ours: the four SLA tiles open My work, then Your queues as a table and
+ * Where everything is.
  */
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { CommOverview } from '../commission/Overview';
 import type { Result } from '../commission/engine';
 import type { Side } from '../commission/model';
+import { Filter, Pager, Pill, passes, usePaged, type Tone } from '../../institution/records/parts';
 import { QUEUES, STANDING, TEAM_OF, onTaskEdits, slaLine, standingOf, taskEdits, type IwTask, type Standing } from './data';
 import '../../institution/work/work.css';
-import './mywork.css';
+import '../commission/overview-n.css';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 };
-const Pill = ({ s }: { s: Standing }) => <span className={`iw-pill iw-pill--${s}`}>{STANDING[s]}</span>;
+/** A task's SLA status as Nesil's pill. */
+const TONE_OF: Record<Standing, Tone> = { late: 'bad', soon: 'you', track: 'ok', done: 'grey' };
+type Whose = 'all' | 'mine' | 'free';
+const WHOSE: [Whose, string][] = [
+  ['all', 'Everyone'],
+  ['mine', 'Yours'],
+  ['free', 'Unassigned'],
+];
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
 /** What Home asks My work to show: a queue, a view, breached only, or one task's panel. */
@@ -55,27 +66,27 @@ export function FinanceHome({
   const soon = open.filter((t) => standingOf(t) === 'soon');
   const free = open.filter((t) => !t.assignee);
   const mine = open.filter((t) => t.assignee === me);
-  // what to do first: mine and the unassigned, breached first, then soonest due
-  const first5 = open
-    .filter((t) => !t.assignee || t.assignee === me)
-    .sort((a, b) => a.due - b.due)
-    .slice(0, 5);
+  // the table: breached first, then the soonest due; filtered by queue and whose
+  const [qs, setQs] = useState<string[]>([]);
+  const [whose, setWhose] = useState<Whose>('all');
+  const rows = open
+    .filter((t) => passes(qs, t.queue) && (whose === 'all' || (whose === 'mine' ? t.assignee === me : !t.assignee)))
+    .sort((a, b) => a.due - b.due);
+  const pg = usePaged(rows, [qs, whose]);
   const lead = open.length
     ? `${plural(open.length, 'task')} waiting on Finance in your queues${late.length ? `, ${late.length} past the SLA` : ''}. ${free.length ? `${free.length.toLocaleString('en-GB')} ${free.length === 1 ? 'is' : 'are'} unassigned: anyone in the queue can take one.` : 'Every one has someone on it.'}`
     : 'Nothing is waiting on Finance in your queues.';
-  const tiles: { k: string; n: number; sub: string; cls: string; go: Omit<WorkStart, 'key'> }[] = [
-    { k: 'Breached', n: late.length, sub: 'Past the SLA', cls: late.length ? 'is-bad' : '', go: { view: 'open', standing: 'late' } },
-    { k: 'Due soon', n: soon.length, sub: 'Less than a working day left', cls: '', go: { view: 'open', standing: 'soon' } },
-    { k: 'Unassigned', n: free.length, sub: 'Anyone in the queue can take one', cls: free.length ? 'is-you' : '', go: { view: 'free' } },
-    { k: 'Assigned to you', n: mine.length, sub: mine.filter((t) => standingOf(t) === 'late').length ? `${mine.filter((t) => standingOf(t) === 'late').length} breached` : 'None breached', cls: '', go: { view: 'mine' } },
+  // Nesil's Home tiles (her Tiles, after the Institution Team's Home): each opens My work on what it counts
+  const tiles: { k: string; n: number; sub: string; tone: Tone; go: Omit<WorkStart, 'key'> }[] = [
+    { k: 'Breached', n: late.length, sub: 'Past the SLA', tone: 'bad', go: { view: 'open', standing: 'late' } },
+    { k: 'Due soon', n: soon.length, sub: 'Less than a working day left', tone: 'you', go: { view: 'open', standing: 'soon' } },
+    { k: 'Unassigned', n: free.length, sub: 'Anyone in the queue can take one', tone: 'gsp', go: { view: 'free' } },
+    { k: 'Assigned to you', n: mine.length, sub: mine.filter((t) => standingOf(t) === 'late').length ? `${mine.filter((t) => standingOf(t) === 'late').length} breached` : 'None breached', tone: 'uni', go: { view: 'mine' } },
   ];
-  const card = (delay: number, children: ReactNode, label: string, cls = '') => (
-    <motion.section className={`card fh-card ${cls}`} aria-labelledby={label} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease, delay }}>
-      {children}
-    </motion.section>
-  );
+  const fade = (delay: number) => ({ initial: reduce ? false : { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.3, ease, delay } });
+  const who = (t: IwTask) => (t.assignee === me ? 'You' : t.assignee ? t.assignee : <span className="muted">Anyone in the queue</span>);
   return (
-    <div className="ipage fh">
+    <div className="ipage ihome ovn-home">
       <header className="stu__head">
         <div className="stu__titles">
           <h1 className="page__title">
@@ -85,111 +96,130 @@ export function FinanceHome({
         </div>
       </header>
 
-      <div className="fw-tiles fh-tiles" role="group" aria-label="Your queues’ work">
+      <div className="atiles itiles" role="group" aria-label="Your queues’ work">
         {tiles.map((t) => (
-          <button key={t.k} type="button" className={`fw-tile ${t.cls}`} onClick={() => onWork(t.go)}>
-            <span className="fw-tile__n num">{t.n.toLocaleString('en-GB')}</span>
-            <span className="fw-tile__k">{t.k}</span>
-            <span className="fw-tile__sub">{t.sub}</span>
+          <button key={t.k} type="button" className={`atile itile itile--${t.tone}`} onClick={() => onWork(t.go)}>
+            <span className="atile__n num">{t.n.toLocaleString('en-GB')}</span>
+            <span className="atile__label">{t.k}</span>
+            <span className="itile__sub">{t.sub}</span>
           </button>
         ))}
       </div>
 
-      <div className="fh-grid">
-        {card(
-          0.04,
-          <>
-            <div className="irsec__head">
-              <div className="irsec__t">
-                <h2 className="irsec__title" id="fh-next">
-                  Do these first
-                </h2>
-                <p className="irsec__note">Yours and the unassigned, breached first, then the soonest due.</p>
-              </div>
+      {/* the tasks, as Nesil's Home queue: a filter, whose, the count, the table, 20 a page */}
+      <motion.section className="card stable" aria-labelledby="fh-count" {...fade(0.04)}>
+        <div className="stools">
+          <div className="stools__row">
+            <Filter id="fh-queue" label="Queue" all="All your queues" value={qs} options={scope} onChange={setQs} />
+            <div className="iseg" role="group" aria-label="Whose tasks">
+              {WHOSE.map(([k, label]) => (
+                <button key={k} type="button" className="ichip" aria-pressed={whose === k} onClick={() => setWhose(k)}>
+                  {label}
+                </button>
+              ))}
             </div>
-            {first5.length ? (
-              <ul className="fh-tasks">
-                {first5.map((t) => (
-                  <li key={t.id}>
-                    <button type="button" className="fh-task" onClick={() => onWork({ queue: t.queue, open: t.id })}>
-                      <span className="fh-task__t">
-                        <span className="iw-strong">{t.title}</span>
-                        <span className="iw-sub">
-                          {t.rp} · {t.queue} · {t.assignee === me ? 'You' : 'Not assigned'}
-                        </span>
+          </div>
+          <p className="stools__count" id="fh-count" role="status">
+            <span>
+              <span className="num">{rows.length === open.length ? open.length : `${rows.length} of ${open.length}`}</span> {open.length === 1 ? 'task' : 'tasks'}, breached first, then the soonest due
+            </span>
+          </p>
+        </div>
+        {rows.length === 0 ? (
+          <div className="snone">
+            <p className="snone__title">{open.length ? 'Nothing here' : 'Nothing waiting on you'}</p>
+            <p className="snone__text">{open.length ? 'No tasks match. Try all your queues, or everyone’s.' : 'A task appears the moment a task rule’s condition holds.'}</p>
+          </div>
+        ) : (
+          <div className="stab-wrap">
+            <table className="itab itab--queue">
+              <thead>
+                <tr>
+                  <th scope="col">Task</th>
+                  <th scope="col">Queue</th>
+                  <th scope="col">Assigned to</th>
+                  <th scope="col">SLA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pg.rows.map((t) => (
+                  <tr key={t.id} className="irow" onClick={() => onWork({ queue: t.queue, open: t.id })}>
+                    <td>
+                      <button type="button" className="irow__open" onClick={(e) => (e.stopPropagation(), onWork({ queue: t.queue, open: t.id }))}>
+                        {t.title}
+                      </button>
+                      <span className="irow__sub">{t.rp}</span>
+                    </td>
+                    <td>{t.queue}</td>
+                    <td>{who(t)}</td>
+                    <td>
+                      <span className="ovn-home__sla">
+                        <Pill tone={TONE_OF[standingOf(t)]}>{STANDING[standingOf(t)]}</Pill>
+                        <span className="irow__sub">{slaLine(t)}</span>
                       </span>
-                      <span className="fh-task__sla">
-                        <Pill s={standingOf(t)} />
-                        <span className="iw-sub">{slaLine(t)}</span>
-                      </span>
-                      <Icon name="arrowRight" size={16} className="fh-task__go" />
-                    </button>
-                  </li>
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-            ) : (
-              <div className="snone">
-                <p className="snone__title">Nothing waiting on you</p>
-                <p className="snone__text">A task appears the moment a task rule’s condition holds.</p>
-              </div>
-            )}
-            <div className="fh-foot">
-              <Button variant="secondary" iconRight={<Icon name="arrowRight" size={16} />} onClick={() => onWork({ view: 'open' })}>
-                All of My work
-              </Button>
-            </div>
-          </>,
-          'fh-next',
-          'irsec fh-next',
+              </tbody>
+            </table>
+          </div>
         )}
-        {card(
-          0.08,
-          <>
-            <div className="irsec__head">
-              <div className="irsec__t">
-                <h2 className="irsec__title" id="fh-queues">
-                  Your queues
-                </h2>
-                <p className="irsec__note">Each queue’s open tasks. Anyone in a queue sets who has a task, from My work.</p>
-              </div>
-            </div>
-            <ul className="fh-queues">
+        <Pager pg={pg} what="tasks" />
+      </motion.section>
+      <div className="ovn-home__foot">
+        <p className="ihome__foot">
+          <Icon name="info" size={16} /> Tasks come from the task rules: do the work and the task goes.
+        </p>
+        <Button variant="secondary" iconRight={<Icon name="arrowRight" size={16} />} onClick={() => onWork({ view: 'open' })}>
+          All of My work
+        </Button>
+      </div>
+
+      <h2 className="iover__sect">Your queues</h2>
+      <motion.section className="card stable" aria-label="Your queues" {...fade(0.08)}>
+        <div className="stab-wrap">
+          <table className="itab">
+            <thead>
+              <tr>
+                <th scope="col">Queue</th>
+                <th scope="col">Lead</th>
+                <th scope="col">Open</th>
+                <th scope="col">Unassigned</th>
+                <th scope="col">Breached</th>
+              </tr>
+            </thead>
+            <tbody>
               {scope.map((q) => {
                 const qt = open.filter((t) => t.queue === q);
                 const ql = qt.filter((t) => standingOf(t) === 'late').length;
                 const qf = qt.filter((t) => !t.assignee).length;
                 const leader = TEAM_OF[q]?.leader;
                 return (
-                  <li key={q}>
-                    <button type="button" className="fh-q" onClick={() => onWork({ queue: q, view: 'open' })}>
-                      <span className="fh-q__t">
-                        <span className="iw-strong">{q}</span>
-                        <span className="iw-sub">{leader ? (leader === me ? 'You lead it' : `Led by ${leader}`) : 'No lead set'}</span>
-                      </span>
-                      <span className="fh-q__n">
-                        <span className="num iw-strong">{qt.length}</span>
-                        <span className="iw-sub">open</span>
-                      </span>
-                      <span className="fh-q__n">
-                        <span className={`num iw-strong ${qf ? 'fh-you' : ''}`}>{qf}</span>
-                        <span className="iw-sub">unassigned</span>
-                      </span>
-                      <span className="fh-q__n">
-                        <span className={`num iw-strong ${ql ? 'fh-bad' : ''}`}>{ql}</span>
-                        <span className="iw-sub">breached</span>
-                      </span>
-                    </button>
-                  </li>
+                  <tr key={q} className="irow ovn-home__q" onClick={() => onWork({ queue: q, view: 'open' })}>
+                    <td>
+                      <button type="button" className="irow__open" onClick={(e) => (e.stopPropagation(), onWork({ queue: q, view: 'open' }))}>
+                        {q}
+                      </button>
+                    </td>
+                    <td>{leader ? (leader === me ? 'You lead it' : leader) : <span className="muted">No lead set</span>}</td>
+                    <td>
+                      <span className="num">{qt.length}</span>
+                    </td>
+                    <td>
+                      <span className={`num ${qf ? 'ovn-home__you' : ''}`}>{qf}</span>
+                    </td>
+                    <td>
+                      <span className={`num ${ql ? 'ovn-home__bad' : ''}`}>{ql}</span>
+                    </td>
+                  </tr>
                 );
               })}
-            </ul>
-          </>,
-          'fh-queues',
-          'irsec fh-qs',
-        )}
-      </div>
+            </tbody>
+          </table>
+        </div>
+      </motion.section>
 
-      <motion.div initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease, delay: 0.12 }}>
+      <motion.div {...fade(0.12)}>
         <CommOverview res={res} toCheck={toCheck} onOpen={onLines} />
       </motion.div>
     </div>

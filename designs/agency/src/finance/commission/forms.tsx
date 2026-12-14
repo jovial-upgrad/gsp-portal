@@ -3,10 +3,10 @@ import { Sheet, SheetCancel } from '../../components/Sheet';
 import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
 import { DateInput } from '../../components/DateInput';
-import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
+import { Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
-import { ErrorText, Facts, useAsk } from '../../institution/records/parts';
+import { ErrorText, useAsk } from '../../institution/records/parts';
 import { sampleFx } from '../../admin/data/config';
 /** The currencies a bonus can be in: Admin › Currency exchange's (18 Nov). */
 const fxCodes = () => (sampleFx()[0]?.rows ?? []).map((r) => r.code);
@@ -16,9 +16,9 @@ import { rpsBlockedByMp } from './mp';
 import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
 import { SALES_REGIONS } from '../../institution/data/announcements';
-import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
+import { Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
-import { RuleCard, RuleList, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
+import { RuleCard, RuleList, IntakePick, MilestonesEditor, milestoneBad } from './editors';
 import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
@@ -31,7 +31,7 @@ import {
   DESTINATIONS,
   SHARE_TYPES,
   countsToTier,
-  YES_NO,
+
   dayText,
   type Agreement,
   type AgreementTerms,
@@ -43,7 +43,7 @@ import {
   type Notice,
 } from './model';
 
-/** A Setup form: a centred sheet with Cancel and Save on the right. */
+/** A Setup form, in Nesil's pop-up layout: a centred sheet that can be widened, its parts one under another, Cancel and Save. */
 export function FormSheet({ open, title, sub, onClose, onSave, children, saveLabel = 'Save', dirty = false }: { open: boolean; title: string; sub?: ReactNode; onClose: () => void; onSave: () => void; children: ReactNode; saveLabel?: string; /** Unsaved changes: closing asks first (QA r3b N5). */ dirty?: boolean }) {
   return (
     <Sheet
@@ -51,7 +51,8 @@ export function FormSheet({ open, title, sub, onClose, onSave, children, saveLab
       onClose={onClose}
       dirty={dirty}
       center
-      className="iform"
+      expandable
+      className="iform ndf"
       title={title}
       sub={sub}
       footer={
@@ -63,8 +64,30 @@ export function FormSheet({ open, title, sub, onClose, onSave, children, saveLab
         </div>
       }
     >
-      <div className="iform__grid">{children}</div>
+      <div className="ndf__form">{children}</div>
     </Sheet>
+  );
+}
+/** One part of a form (her Part): a number (or none), a title, a short line on what it's for, then its fields two across. */
+function NPart({ n, title, text, children, grid = true }: { n?: number; title: string; text?: ReactNode; children: ReactNode; /** Lay the fields out two across (else stacked). */ grid?: boolean }) {
+  const id = `npart-${title.replace(/\W+/g, '-').toLowerCase()}`;
+  return (
+    <section className={`npart${n ? '' : ' npart--plain'}`} aria-labelledby={id}>
+      <header className="npart__head">
+        {n ? (
+          <span className="npart__n num" aria-hidden="true">
+            {n}
+          </span>
+        ) : null}
+        <div>
+          <h3 className="npart__title cform__sech" id={id}>
+            {title}
+          </h3>
+          {text && <p className="npart__text">{text}</p>}
+        </div>
+      </header>
+      <div className="npart__body">{grid ? <div className="iform__grid">{children}</div> : <div className="nstack">{children}</div>}</div>
+    </section>
   );
 }
 /** January to December, as the locale names them (for an academic year's start). */
@@ -152,80 +175,76 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   };
   return (
     <>
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : undefined} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Save'} dirty={dirty}>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : 'An agreement GSP issues to RPs. Each RP record uses one.'} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Add agreement'} dirty={dirty}>
       {edit && (
-        <div className="iform__wide">
-          <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
-            <Field id="cag-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
-              <DateInput id="cag-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
-            </Field>
-          </VersionLead>
+        <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
+          <Field id="cag-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
+            <DateInput id="cag-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
+          </Field>
+        </VersionLead>
+      )}
+      <NPart n={1} title="The agreement">
+        <Field id="cag-name" label="Name" required error={show('name')} className="iform__wide">
+          <TextInput id="cag-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: Standard agreement 2026" onChange={(e) => set({ name: e.target.value })} />
+        </Field>
+        {/* Jovial, 13 Nov: the agreement document is required, and there are no free-text details */}
+        <Field id="cag-doc" label="Agreement document" required error={show('doc')} hint={`PDF, up to ${s.settings.maxFileMb} MB. Shown to preview on the RP’s Commission tab.`} className="iform__wide">
+          <FilePick id="cag-doc" value={v.doc} accept=".pdf,application/pdf" maxMb={s.settings.maxFileMb} invalid={!!show('doc')} onTooBig={setBig} onChange={(doc) => set({ doc })} />
+        </Field>
+      </NPart>
+      <NPart n={2} title="The RP’s share" text="A share of GSP’s base commission on each student: flat, or by how many students the RP enrols." grid={false}>
+        <div className="nlab">
+          <span className="nlab__k" id="cag-type-k">
+            Share type
+          </span>
+          <Segmented id="cag-type" label="Share type" value={v.shareType} options={SHARE_TYPES} onChange={(shareType) => set({ shareType })} />
         </div>
-      )}
-      <FormSec title="The agreement" />
-      <Field id="cag-name" label="Name" required error={show('name')} className="iform__wide">
-        <TextInput id="cag-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: Standard agreement 2026" onChange={(e) => set({ name: e.target.value })} />
-      </Field>
-      {/* Jovial, 13 Nov: the agreement document is required, and there are no free-text details */}
-      <Field id="cag-doc" label="Agreement document" required error={show('doc')} hint={`PDF, up to ${s.settings.maxFileMb} MB. Shown to preview on the RP’s Commission tab.`} className="iform__wide">
-        <FilePick id="cag-doc" value={v.doc} accept=".pdf,application/pdf" maxMb={s.settings.maxFileMb} invalid={!!show('doc')} onTooBig={setBig} onChange={(doc) => set({ doc })} />
-      </Field>
-      <FormSec title="The RP’s share" note="A share of GSP’s base commission on each student: flat, or by how many students the RP enrols." />
-      <Field id="cag-type" label="Share type" required>
-        <SelectInput id="cag-type" value={v.shareType} onChange={(e) => set({ shareType: e.target.value as AgDraft['shareType'] })}>
-          {options(SHARE_TYPES)}
-        </SelectInput>
-      </Field>
-      {flat && (
-        <Field id="cag-share" label="Share of GSP’s commission (%)" required error={show('share')}>
-          <TextInput id="cag-share" inputMode="decimal" value={numText(v.share)} invalid={!!show('share')} onChange={(e) => set({ share: numOf(e.target.value) })} />
+        <div className="iform__grid">
+          {flat && (
+            <Field id="cag-share" label="Share of GSP’s commission (%)" required error={show('share')}>
+              <TextInput id="cag-share" inputMode="decimal" value={numText(v.share)} invalid={!!show('share')} onChange={(e) => set({ share: numOf(e.target.value) })} />
+            </Field>
+          )}
+          {/* Jovial, 18 Nov: a flat share counts nothing, so no Retrospective; Counted per only for a bonus at an enrolment number */}
+          {!flat && (
+            <Field id="cag-bands" label="Bands" required error={show('bands')} className="iform__wide" hint="Enrolments from and to; the last band’s To can be empty (and above).">
+              <BandsEditor id="cag-bands" bands={v.bands} invalid={!!show('bands')} onChange={(bands) => set({ bands })} />
+            </Field>
+          )}
+          {!flat && (
+            <Field id="cag-counted" label="Counted per" required hint={v.countedPer === 'Financial year' ? `GSP’s financial year: 1 ${MONTH_NAMES[s.settings.fyStart - 1]} to the end of ${MONTH_NAMES[(s.settings.fyStart + 10) % 12]}.` : undefined}>
+              <SelectInput id="cag-counted" value={v.countedPer} onChange={(e) => set({ countedPer: e.target.value as AgDraft['countedPer'] })}>
+                {options(COUNTED_PER)}
+              </SelectInput>
+            </Field>
+          )}
+          {v.countedPer === 'Academic year' && (
+            <Field id="cag-ystart" label="Academic year starts in" required>
+              <SelectInput id="cag-ystart" value={String(v.yearStart ?? 1)} onChange={(e) => set({ yearStart: Number(e.target.value) })}>
+                {MONTH_NAMES.map((m, i) => (
+                  <option key={m} value={String(i + 1)}>
+                    {m}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+          )}
+        </div>
+        {!flat && (
+          <div className="ced__toggles">
+            <Toggle id="cag-retro" label="Retrospective" hint={v.retro ? 'On: reaching a higher band raises the share of every earlier enrolment in the same period.' : 'Off: each enrolment keeps the band it fell in.'} checked={!!v.retro} onChange={(retro) => set({ retro })} />
+            {v.retro && <Toggle id="cag-retrotop" label="Only once the top band is reached" hint="On: earlier enrolments are raised only when the last band is reached." checked={!!v.retroTop} onChange={(retroTop) => set({ retroTop })} />}
+          </div>
+        )}
+      </NPart>
+      <NPart n={3} title="Payment">
+        <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s approved invoice.">
+          <TextInput id="cag-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) ?? NaN })} />
         </Field>
-      )}
-      {/* Jovial, 18 Nov: a flat share counts nothing, so no Retrospective; Counted per only for a bonus at an enrolment number */}
-      {!flat && (
-        <Field id="cag-counted" label="Counted per" required hint={v.countedPer === 'Financial year' ? `GSP’s financial year: 1 ${MONTH_NAMES[s.settings.fyStart - 1]} to the end of ${MONTH_NAMES[(s.settings.fyStart + 10) % 12]}.` : undefined}>
-          <SelectInput id="cag-counted" value={v.countedPer} onChange={(e) => set({ countedPer: e.target.value as AgDraft['countedPer'] })}>
-            {options(COUNTED_PER)}
-          </SelectInput>
+        <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it the line stays and Finance adjusts the books; the RP isn’t told.`}>
+          <TextInput id="cag-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
         </Field>
-      )}
-      {v.countedPer === 'Academic year' && (
-        <Field id="cag-ystart" label="Academic year starts in" required>
-          <SelectInput id="cag-ystart" value={String(v.yearStart ?? 1)} onChange={(e) => set({ yearStart: Number(e.target.value) })}>
-            {MONTH_NAMES.map((m, i) => (
-              <option key={m} value={String(i + 1)}>
-                {m}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-      )}
-      {!flat && (
-        <Field id="cag-bands" label="Bands" required error={show('bands')} className="iform__wide" hint="Enrolments from and to; the last band’s To can be empty (and above).">
-          <BandsEditor id="cag-bands" bands={v.bands} invalid={!!show('bands')} onChange={(bands) => set({ bands })} />
-        </Field>
-      )}
-      {!flat && (
-        <Field id="cag-retro" label="Retrospective" optional hint="Yes: reaching a higher band raises the share of every earlier enrolment in the same period.">
-          <SelectInput id="cag-retro" value={v.retro ? 'Yes' : 'No'} onChange={(e) => set({ retro: e.target.value === 'Yes' })}>
-            {options(YES_NO)}
-          </SelectInput>
-        </Field>
-      )}
-      {v.retro && !flat && (
-        <Field id="cag-retrotop" label="Only once the top band is reached" optional hint="Yes: earlier enrolments are raised only when the last band is reached.">
-          <SelectInput id="cag-retrotop" value={v.retroTop ? 'Yes' : 'No'} onChange={(e) => set({ retroTop: e.target.value === 'Yes' })}>
-            {options(YES_NO)}
-          </SelectInput>
-        </Field>
-      )}
-      <FormSec title="Payment" />
-      <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s approved invoice.">
-        <TextInput id="cag-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) ?? NaN })} />
-      </Field>
-      <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it the line stays and Finance adjusts the books; the RP isn’t told.`}>
-        <TextInput id="cag-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
-      </Field>
+      </NPart>
       {/* 1 Dec (Finance): no additional commission or bonus on an agreement; notices cover both */}
     </FormSheet>
     {dialog}
@@ -293,81 +312,73 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
   };
   return (
     <>
-      <FormSheet open={open} title={was ? `Edit ${name}’s record` : 'Add RP record'} onClose={onClose} onSave={save} dirty={dirty}>
-        <FormSec title="The RP and its agreement" />
-        <Field id="crec-rp" label="RP" required error={show('rp')} className="iform__wide">
+      <FormSheet open={open} title={was ? `${name}’s record` : 'Add RP record'} sub="The agreement an RP is on, from when to when." onClose={onClose} onSave={save} saveLabel={was ? 'Save' : 'Add record'} dirty={dirty}>
+        <div className="iform__grid">
           {was ? (
-            <p className="cline">
-              {name} <span className="cmuted">({info?.code})</span>
-            </p>
+            <div className="iform__wide nwho">
+              <span className="nwho__name">{name}</span>
+              <span className="nwho__sub">
+                <span className="num">{info?.code}</span> · {info?.region}
+              </span>
+            </div>
           ) : (
-            <SearchPick
-              id="crec-rp"
-              label="RPs with an accepted agreement and no record yet"
-              placeholder="Search by name or RP ID"
-              value={rp}
-              invalid={!!show('rp')}
-              options={pool.map((r) => ({ value: r.id, label: r.name, note: r.code }))}
-              onChange={(id) => {
-                setRp(id);
-                setFrom(acceptedOn(id));
-              }}
-            />
-          )}
-        </Field>
-        <Field
-          id="crec-ag"
-          label="Agreement"
-          required
-          error={show('agreement')}
-          hint={
-            <>
-              Not in the list?{' '}
-              <button type="button" className="btn btn--link" onClick={onAgreements}>
-                Add it in Agreements first.
-              </button>
-            </>
-          }
-        >
-          <SelectInput id="crec-ag" value={agreement} placeholder="Choose the agreement" invalid={!!show('agreement')} onChange={(e) => setAgreement(e.target.value)}>
-            {active.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-        <Field id="crec-from" label="From" required error={show('from')} hint="The RP’s accepted agreement’s effective date, to start with.">
-          <DateInput id="crec-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
-        </Field>
-        <Field id="crec-to" label="To" optional error={show('to')} hint="The last day this agreement applies. Empty: until it’s changed.">
-          <DateInput id="crec-to" value={to} invalid={!!show('to')} onChange={({ target: { value: v } }) => setTo(v)} />
-        </Field>
-        {gstCountry && (
-          <>
-            <Field id="crec-gst" label="GST" optional className="iform__wide" hint={`Ticked: GSP’s filled-in invoice adds ${s.settings.rpGst?.[info?.country ?? ''] ?? 0}% GST and shows the ABN; an invoice without the ABN is sent back.`}>
-              <Checkbox id="crec-gst" checked={gst} onChange={setGst}>
-                GST registered (ABN)
-              </Checkbox>
+            <Field id="crec-rp" label="RP" required error={show('rp')} className="iform__wide" hint={info ? `${info.code} · ${info.region}` : undefined}>
+              <SearchPick
+                id="crec-rp"
+                label="RPs with an accepted agreement and no record yet"
+                placeholder="Search by name or RP ID"
+                value={rp}
+                invalid={!!show('rp')}
+                options={pool.map((r) => ({ value: r.id, label: r.name, note: r.code }))}
+                onChange={(id) => {
+                  setRp(id);
+                  setFrom(acceptedOn(id));
+                }}
+              />
             </Field>
-            {gst && (
-              <Field id="crec-abn" label="ABN" required error={show('abn')}>
-                <TextInput id="crec-abn" inputMode="numeric" value={abn} invalid={!!show('abn')} onChange={(e) => setAbn(e.target.value)} />
-              </Field>
-            )}
-          </>
-        )}
-        {info && (
-          <div className="cform__ro">
-            <Facts
-              items={[
-                ['Business name', info.name],
-                ['RP ID', <span key="c" className="num">{info.code}</span>],
-                ['Sales region', info.region],
-              ]}
-            />
-          </div>
-        )}
+          )}
+          <Field
+            id="crec-ag"
+            label="Agreement"
+            required
+            error={show('agreement')}
+            className="iform__wide"
+            hint={
+              <>
+                Not in the list?{' '}
+                <button type="button" className="btn btn--link" onClick={onAgreements}>
+                  Add it in Agreements first.
+                </button>
+              </>
+            }
+          >
+            <SelectInput id="crec-ag" value={agreement} placeholder="Choose the agreement" invalid={!!show('agreement')} onChange={(e) => setAgreement(e.target.value)}>
+              {active.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+          <Field id="crec-from" label="From" required error={show('from')} hint="The RP’s accepted agreement’s effective date, to start with.">
+            <DateInput id="crec-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
+          </Field>
+          <Field id="crec-to" label="To" optional error={show('to')} hint="The last day this agreement applies. Empty: until it’s changed.">
+            <DateInput id="crec-to" value={to} invalid={!!show('to')} onChange={({ target: { value: v } }) => setTo(v)} />
+          </Field>
+          {gstCountry && (
+            <>
+              <div className="iform__wide">
+                <Toggle id="crec-gst" label="GST registered (ABN)" hint={`On: GSP’s filled-in invoice adds ${s.settings.rpGst?.[info?.country ?? ''] ?? 0}% GST and shows the ABN; an invoice without the ABN is sent back.`} checked={gst} onChange={setGst} />
+              </div>
+              {gst && (
+                <Field id="crec-abn" label="ABN" required error={show('abn')}>
+                  <TextInput id="crec-abn" inputMode="numeric" value={abn} invalid={!!show('abn')} onChange={(e) => setAbn(e.target.value)} />
+                </Field>
+              )}
+            </>
+          )}
+        </div>
       </FormSheet>
       {dialog}
     </>
@@ -417,7 +428,9 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
         onSaved();
       }}
     >
-      <RpViewFields idp="cview" v={v} set={setV} hint="GSP sees every line." />
+      <div className="iform__grid">
+        <RpViewFields idp="cview" v={v} set={setV} hint="GSP sees every line." />
+      </div>
     </FormSheet>
   );
 }
@@ -546,8 +559,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     : 'The notice is paid on top either way. This changes only RPs whose agreement is tiered; choose who it’s for to see how many.';
   // the partners the universities belong to; a partner counts as picked when all its universities are in
   return (
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, paid on top of their agreement." onClose={onClose} onSave={save} dirty={dirty}>
-      <FormSec title="The notice" />
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, paid on top of their agreement." onClose={onClose} onSave={save} saveLabel={edit ? 'Save' : 'Add notice'} dirty={dirty}>
+      <NPart n={1} title="The notice">
       <Field id="cnt-name" label="Name" required error={show('name')} className="iform__wide">
         <TextInput id="cnt-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: UK Promotion 2026" onChange={(e) => set({ name: e.target.value })} />
       </Field>
@@ -561,9 +574,10 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <Field id="cnt-ends" label="Applications created until" required>
         <DateInput id="cnt-ends" value={v.ends} invalid={!!show('dates')} onChange={({ target: { value: v } }) => set({ ends: v })} />
       </Field>
+      </NPart>
 
       {/* Jovial, 2 Dec: sales regions and specific RPs, either or both (replaces 13 Nov's RPs only) */}
-      <FormSec title="Who it’s for" note="Every RP in the sales regions, plus the RPs you list." />
+      <NPart n={2} title="Who gets it" text="Every RP in the sales regions, the RPs you list, and the master partners.">
       <Field id="cnt-regions" label="Sales regions" optional error={show('who')} className="iform__wide" hint="Every RP in these regions, now and any that join while it runs.">
         <MultiPick id="cnt-regions" label="Sales regions" value={v.regions ?? []} options={[...SALES_REGIONS]} onChange={(regions) => set({ regions })} empty="No region" search />
       </Field>
@@ -573,8 +587,15 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <Field id="cnt-mps" label="Master partners" optional className="iform__wide" hint="It raises only the MP’s own lines, on its RPs’ students. A milestone counts the enrolments of all its RPs.">
         <MultiPick id="cnt-mps" label="Master partners" value={(v.mps ?? []).map(mpName)} options={ctxMps().map((m) => m.name)} onChange={(x) => set({ mps: x.map((n) => ctxMps().find((m) => m.name === n)?.id ?? n) })} empty="None" />
       </Field>
+      {!show('who') && (
+        <p className="iform__wide nreach" role="status">
+          Reaches <b className="num">{reach.length}</b> {reach.length === 1 ? 'RP' : 'RPs'}
+          {(v.mps ?? []).length ? `, plus the RPs of ${(v.mps ?? []).length === 1 ? mpName((v.mps ?? [])[0]) : `${(v.mps ?? []).length} master partners`}` : ''}.
+        </p>
+      )}
+      </NPart>
 
-      <FormSec title="Which enrolments" note="Leave a field empty for every one." />
+      <NPart n={3} title="Which enrolments count" text="Leave a field empty for every one.">
       <Field id="cnt-dests" label="Destinations" optional>
         <MultiPick id="cnt-dests" label="Destinations" value={v.dests} options={[...DESTINATIONS]} onChange={(x) => set({ dests: x as NtDraft['dests'] })} empty="Every destination" />
       </Field>
@@ -588,8 +609,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <Field id="cnt-intakes" label="Intake months" optional>
         <IntakePick id="cnt-intakes" label="Intake months" value={v.intakes ?? []} onChange={(intakes) => set({ intakes })} today={todayIso()} />
       </Field>
+      </NPart>
 
-      <FormSec title="What the RP gets" />
+      <NPart n={4} title="What the RP gets">
       <Field id="cnt-benefit" label="Benefit" required error={show('benefit')}>
         <SelectInput id="cnt-benefit" value={v.benefit} placeholder="Choose the benefit" invalid={!!show('benefit')} onChange={(e) => set({ benefit: e.target.value as Benefit })}>
           {options(BENEFITS)}
@@ -643,20 +665,12 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         </Field>
       )}
       {use.bands && (
-        <Field id="cnt-retro" label="Retrospective" optional hint="Yes: reaching a higher band raises the earlier enrolments it covers, as on agreements.">
-          <SelectInput id="cnt-retro" value={v.retro ? 'Yes' : 'No'} onChange={(e) => set({ retro: e.target.value === 'Yes' })}>
-            {options(YES_NO)}
-          </SelectInput>
-        </Field>
-      )}
-      {use.bands && (
         // Jovial, 14 Dec: the notice is paid on top either way; this only says whether its students also count toward
         // the RP's own tier, which matters only for RPs whose agreement is tiered (the hint says which of the chosen are)
-        <Field id="cnt-tier" label="Count these students toward the RP’s own tier" required hint={tierHint}>
-          <SelectInput id="cnt-tier" value={countsToTier(v as Notice) ? 'Yes' : 'No'} onChange={(e) => set({ countsToTier: e.target.value === 'Yes' })}>
-            {options(YES_NO)}
-          </SelectInput>
-        </Field>
+        <div className="iform__wide ced__toggles">
+          <Toggle id="cnt-retro" label="Retrospective" hint={v.retro ? 'On: reaching a higher band raises the earlier enrolments it covers, as on agreements.' : 'Off: each enrolment keeps the band it fell in.'} checked={!!v.retro} onChange={(retro) => set({ retro })} />
+          <Toggle id="cnt-tier" label="Count these students toward the RP’s own tier" hint={tierHint} checked={countsToTier(v as Notice)} onChange={(countsToTier) => set({ countsToTier })} />
+        </div>
       )}
       {use.milestones && (
         <div className="cform__wide">
@@ -665,6 +679,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           <MilestonesEditor id="cnt-ms" items={v.milestones ?? []} onChange={(milestones) => set({ milestones })} tried={tried} />
         </div>
       )}
+      </NPart>
     </FormSheet>
   );
 }
@@ -724,7 +739,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   };
   return (
     <FormSheet open={open} title="Edit Commission settings" sub="Lines not yet invoiced follow the new settings; kept lines don’t change." onClose={onClose} onSave={save} dirty={dirty}>
-      <FormSec title="Counting and dates" />
+      <NPart title="Counting and dates">
       <Field id="cst-fy" label="Financial year starts in" required>
         <SelectInput id="cst-fy" value={String(v.fyStart)} onChange={(e) => set({ fyStart: Number(e.target.value) })}>
           {MONTH_NAMES.map((m, i) => (
@@ -741,7 +756,8 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       <Field id="cst-review" label="To review: Expected lines due within (days)" required error={show('review')} hint="Commission lines’ To review takes Ready to invoice lines, plus Expected lines due within these days.">
         <TextInput id="cst-review" inputMode="numeric" value={numText(v.reviewDueDays ?? 30)} invalid={!!show('review')} onChange={(e) => set({ reviewDueDays: numOf(e.target.value) ?? NaN })} />
       </Field>
-      <FormSec title="RPs" note="The defaults for every RP; an RP’s record can change them." />
+      </NPart>
+      <NPart title="RPs" text="The defaults for every RP; an RP’s record can change them.">
       {/* Jovial, 10 Dec: no subtext on these two */}
       <Field id="cst-claim" label="RPs can claim for (months)" required error={show('claim')}>
         <TextInput id="cst-claim" inputMode="numeric" value={numText(v.rpClaimMonths)} invalid={!!show('claim')} onChange={(e) => set({ rpClaimMonths: numOf(e.target.value) ?? NaN })} />
@@ -750,7 +766,8 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         <TextInput id="cst-chase" inputMode="numeric" value={numText(v.recoveryChaseDays ?? 90)} invalid={!!show('chase')} onChange={(e) => set({ recoveryChaseDays: numOf(e.target.value) ?? NaN })} />
       </Field>
       {/* Jovial, 10 Dec: no region groups; a condition picks countries */}
-      <FormSec title="GST" />
+      </NPart>
+      <NPart title="GST">
       <div className="cform__wide">
         <p className="cform__label">GST on GSP’s invoices to universities</p>
         <p className="cform__hint">By destination. Nowhere else.</p>
@@ -788,7 +805,8 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         </RuleList>
       </div>
       {/* Jovial, 18 Nov: notice document types, student types and their countries, live-from and forecast-from dates and the part payment, not payable and send-back reasons are fixed in the product: no settings */}
-      <FormSec title="Invoice numbers" />
+      </NPart>
+      <NPart title="Invoice numbers">
       {/* Jovial, 10 Dec: no subtext on the number fields */}
       <Field id="cst-invpre" label="Invoice number prefix" optional>
         <TextInput id="cst-invpre" value={t.invPrefix} onChange={up('invPrefix')} />
@@ -800,6 +818,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         <TextInput id="cst-billpre" value={t.billPrefix} onChange={up('billPrefix')} />
       </Field>
       {/* Jovial, 10 Dec: no Reminders to Finance and no university chat message notification */}
+      </NPart>
     </FormSheet>
   );
 }

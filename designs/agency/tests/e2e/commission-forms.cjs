@@ -7,10 +7,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const FORMS = [
-  ['RP records', 'Add RP record', ['The RP and its agreement']],
+  ['RP records', 'Add RP record', []],
   ['Agreements', 'Add agreement', ['The agreement', 'The RP’s share', 'Payment']],
-  ['Notices', 'Add Notice', ['The notice', 'Who it’s for', 'Which enrolments', 'What the RP gets']],
-  // 2 Dec (A11): University and IP terms are one editor with a section map; optional sections fold until used
+  ['Notices', 'Add Notice', ['The notice', 'Who gets it', 'Which enrolments count', 'What the RP gets']],
+  // 2 Dec (A11): optional sections fold until used (15 Dec: Nesil's layout, no section map)
   ['University terms', 'Add university terms', ['University', 'What GSP earns', 'Exceptions', 'When GSP is paid', 'Volume tiers', 'Promotions', 'Additional commission', 'GSP’s bonus schemes', 'Notes']],
   ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'IP bonus schemes', 'Notes']],
   ['Settings', 'Edit settings', ['Counting and dates', 'RPs', 'GST', 'Invoice numbers']],
@@ -20,10 +20,10 @@ async function open(b, width) {
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await wait(1500);
-  await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup'); b && b.click(); }); await wait(900);
+  await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200); // Commissions › Setup (the side menu is folded on phones)
   return { ctx, p, errs };
 }
-const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.ced__map')) return false; // the section map scrolls sideways on phones
+const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { 
  const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
 const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); const d = p.getByRole('button', { name: /^Discard/ }); if (await d.count()) { await d.first().click(); await wait(300); } };
 (async () => {

@@ -17,7 +17,8 @@ const click = (p, text) => p.evaluate((t) => { const x = [...document.querySelec
     p.setDefaultTimeout(60000);
     await p.goto(URL + '#home'); await p.waitForSelector('main', { timeout: 60000 }); await wait(1500);
     await click(p, 'Setup'); await wait(1000);
-    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partner terms/ }).first().click(); await wait(600);
+    if (!(await p.locator('main [role=tab]').count())) { await p.goto(URL + '#home/setup'); await p.locator('main [role=tab]').first().waitFor({ timeout: 120000 }); await wait(600); } // Setup sits under Commissions (15 Dec): its address opens it
+    await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partners/ }).first().click(); await wait(600);
     const body = await p.locator('main tbody').innerText();
     ok(/Himalaya Partner Network/.test(body) && /Only MP/.test(body) && /85%/.test(body), `${width}px: model A MP listed with its %`);
     ok(/South Asia Study Alliance/.test(body) && /Both MP & RP/.test(body) && /Horizon Overseas/.test(body), `${width}px: model B MP listed with its RP`);

@@ -14,7 +14,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.goto(URL + '#home'); await p.waitForSelector('.shell__side', { timeout: 240000 }); await wait(1500);
   // 2 Dec (F44): the stages are on My work's Where everything is
   await p.locator('.shell__side nav button', { hasText: /^My work$/ }).first().click(); await wait(1000); 
-  await p.locator('main .cov .itile', { hasText: /Overdue/ }).first().click();
+  await p.locator('main .cov .ovn-stage', { hasText: /Overdue/ }).first().click();
   await p.waitForSelector('main tbody tr .dpill', { timeout: 60000 }); await wait(1500);
   const rows = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) });
   ok(await rows.count() > 1, 'two invoiced university lines');
