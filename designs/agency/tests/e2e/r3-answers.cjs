@@ -114,7 +114,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : '
     await nav('Inbox'); await wait(800);
     await p.locator('.mbx__row').first().click(); await wait(600);
     await p.locator('.mbx__topic .smenu__btn').first().click(); await wait(300); await pick(p, 'Visa');
-    await go('User Roles', 'Emails');
+    await go('User Roles', 'Inbox');
     const panel = p.locator('.cfg__panel', { hasText: 'Mail Categories' });
     ok(await panel.count() === 1, 'Emails: a Mail Categories panel');
     const rowsOf = async () => (await panel.locator('.cfg__topic .cfg__topic-name .cfg__strong').allInnerTexts()).map((x) => x.trim());
