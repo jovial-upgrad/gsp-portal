@@ -102,7 +102,7 @@ function world(cfg, apps, today) {
   for (const r of cfg.rps) {
     const sch = r.scheme && cfg.schemes.find((x) => x.id === r.scheme);
     const id = `ag-${r.id}`;
-    agreements.push({ id, name: sch?.name ?? `${r.flat}% flat`, status: 'Active', shareType: sch ? 'Tiered by enrolments' : 'Flat', share: sch ? null : r.flat ?? S.defaultPct, bands: sch ? bands(sch.bands) : [], countedPer: sch ? WINDOW[sch.window ?? 'CY'] : 'Calendar year', retro: sch ? sch.retro === 'yes' : false, retroTop: sch?.retro === 'top', addl: null, bonuses: [], payDays: 30, details: '', doc: null, created: stamp, updated: stamp, earlier: [] });
+    agreements.push({ id, name: sch?.name ?? `${r.flat}% flat`, status: 'Active', shareType: sch ? 'Tier' : 'Flat', share: sch ? null : r.flat ?? S.defaultPct, bands: sch ? bands(sch.bands) : [], countedPer: sch ? WINDOW[sch.window ?? 'CY'] : 'Calendar year', retro: sch ? sch.retro === 'yes' : false, retroTop: sch?.retro === 'top', addl: null, bonuses: [], payDays: 30, details: '', doc: null, created: stamp, updated: stamp, earlier: [] });
     // the RP's terms from its first student's intake (the case doesn't date them)
     const firstIntake = Object.values(apps).filter((a) => a.rp === r.id).map((a) => a.intake).sort()[0];
     records.push({ rp: r.id, agreement: id, from: firstIntake ? `${firstIntake.slice(0, 7)}-01` : today, annuityPct: r.annuityPct ?? null, moves: [], created: stamp, updated: stamp });

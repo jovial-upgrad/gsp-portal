@@ -157,7 +157,8 @@ export type AnnuityRule = (typeof ANNUITY_RULES)[number];
 
 /* ---------- agreements ---------- */
 
-export const SHARE_TYPES = ['Flat', 'Tiered by enrolments'] as const;
+/** Jovial, 14 Dec: "Tier" (was Tiered by enrolments). */
+export const SHARE_TYPES = ['Flat', 'Tier'] as const;
 export type ShareType = (typeof SHARE_TYPES)[number];
 /** How an agreement's (or a notice's) bands count enrolments (Jovial, 10 Nov, D14: the same options as university terms; 13 Nov: no two intakes). */
 export const COUNTED_PER = ['Financial year', 'Calendar year', 'Academic year', 'Intake'] as const;

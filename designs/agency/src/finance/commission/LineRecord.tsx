@@ -619,7 +619,6 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
           <dl className="lw-dl">
             <Row k="How GSP pays">{MP_MODEL_LABEL[mpOn.T.model]}</Row>
             <Row k="Share">{pct(mpOn.T.share)} of what GSP earns{mpOn.T.fromRp ? ', taken from the RP’s share' : ''}</Row>
-            {mpOn.T.addl != null && <Row k="Additional commission passed on">{pct(mpOn.T.addl)}</Row>}
             {mpV && <Row k="This version">{spanText(mpV)}</Row>}
           </dl>
         </Card>

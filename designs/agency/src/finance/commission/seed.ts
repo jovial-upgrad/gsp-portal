@@ -107,11 +107,11 @@ export const sampleAgreements = (): Agreement[] => [
     id: 'ag-std-2026',
     name: 'Standard agreement 2026',
     status: 'Active',
-    ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Standard-Agreement-2026-v2-Jun-2026.pdf', 1025) }),
+    ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Standard-Agreement-2026-v2-Jun-2026.pdf', 1025) }),
     created: by(LAV, '2026-06-02'),
     updated: by(RHYTHM, '2026-06-20'),
     // edited on 20 Jun: the top band was 82% before
-    earlier: [{ ...terms({ shareType: 'Tiered by enrolments', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Standard-Agreement-2026-v1-Jun-2026.pdf', 1002) }), until: '2026-06-20' }],
+    earlier: [{ ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Standard-Agreement-2026-v1-Jun-2026.pdf', 1002) }), until: '2026-06-20' }],
   },
   {
     id: 'ag-vietnam',
