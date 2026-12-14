@@ -110,6 +110,7 @@ export function LineRecord({
   focus?: '' | 'invoice';
   /** Key details are open to edit in the pane (Jovial, 10 Dec), so the read-only card isn't shown too. */
   keysOpen?: boolean;
+  /** 15 Dec (contract with Lines.tsx): render as a full page with a back link calling onClose; LineRecord's rebuild implements it. */ asPage?: boolean;
 }) {
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;

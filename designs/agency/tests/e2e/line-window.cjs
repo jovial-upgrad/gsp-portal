@@ -66,9 +66,9 @@ const TABS = ['Line', 'Documents', 'Terms', 'Application', 'How it was worked ou
       await p.keyboard.press('Escape'); await wait(500);
       { const h = await p.evaluate(() => location.hash); ok(/^#home(\/commission-lines)?$/.test(h), `closing the window puts back the page’s address (${h})`); }
       ok(!(await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Review/ }).count()), 'no Review tab any more');
-      const quick = (await p.locator('main .clines__switch[aria-label="Status"] .ichip').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
+      const quick = (await p.locator('main .cln-pipe .cln-stage').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
       ok(quick.join('|') === 'Not ready yet|Ready to invoice|Invoiced|Paid|All', `quick filters ${quick.join(', ')}`);
-      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^All/ }).click(); await wait(300);
+      await p.locator('main .cln-pipe .cln-stage', { hasText: /^All/ }).click(); await wait(300);
       // QA round 3 (S3): Review is one choice: all, To review or Verified
       const pickReview = async (label) => { await p.locator('#clines-more[aria-expanded=false]').click({ timeout: 1500 }).catch(() => {}); await wait(200); await p.locator('#clines-review-field').click(); await wait(300); const o = p.locator('[role=option]', { hasText: new RegExp(`^${label}$`) }); const opts = (await p.locator('[role=option]').allInnerTexts()).map((x) => x.trim()); await o.first().click(); await wait(700); return opts; };
       const allN = Number((await p.locator('#clines-count .num').innerText()).replace(/,/g, ''));
@@ -84,12 +84,12 @@ const TABS = ['Line', 'Documents', 'Terms', 'Application', 'How it was worked ou
       ok(/To review: Ready to invoice lines, plus Expected lines due within 30 days \(Commission settings\)/.test(await p.locator('#clines-review-hint').innerText().catch(() => '')), '3 Dec: the filter’s hint says what To review means, with the days from Commission settings');
       ok(toSt.every((x) => /^(Ready to invoice|Expected)$/.test(x.trim())), `3 Dec: To review holds only Ready to invoice and Expected lines (${[...new Set(toSt)].join(', ')})`);
       await pickReview('Verified');
-      const ids = await p.locator('main tbody tr td .iw-strong.num').allInnerTexts().catch(() => []);
+      const ids = await p.locator('main tbody tr td .cln-id').allInnerTexts().catch(() => []);
       const body = await p.locator('main tbody').innerText();
       ok(body.includes(ID) && body.includes('GSP-23318') && !/GSP-23305/.test(body), `Verified filter shows the verified application’s lines (${ids.length})`);
       // the Invoiced quick filter holds invoiced lines not paid yet
       await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(300);
-      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).click(); await wait(400);
+      await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).click(); await wait(400);
       const st = await p.locator('main tbody .dpill').allInnerTexts();
       ok(st.length > 0 && st.every((x) => /Invoiced|Overdue|Held/.test(x)), `Invoiced shows invoiced lines not paid yet (${[...new Set(st)].join(', ')})`);
       // QA r3b (N4): a held line that isn't on an invoice isn't in Invoiced
@@ -106,8 +106,8 @@ const TABS = ['Line', 'Documents', 'Terms', 'Application', 'How it was worked ou
       // QA round 3 (S1): the window stays open through its actions. Change status › Cancel goes back to it; Raise
       // invoice and Edit amount save and show the result in place, with a toast
       await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(300);
-      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Ready to invoice/ }).click(); await wait(500);
-      const rid = (await p.locator('main tbody tr').first().locator('td').nth(1).locator('.iw-strong').innerText()).trim();
+      await p.locator('main .cln-pipe .cln-stage', { hasText: /^Ready to invoice/ }).click(); await wait(500);
+      const rid = (await p.locator('main tbody tr').first().locator('td').nth(1).locator('.cln-id').innerText()).trim();
       await p.locator('main tbody tr').first().getByRole('button', { name: `Open ${rid}` }).click(); await wait(700);
       // a footer button, or an item under More (Jovial, 8 Dec)
       // Jovial, 8 Dec: the record's top (Mark verified, its invoice, Add lines), its foot (Edit, Mark paid, Credit note), or More

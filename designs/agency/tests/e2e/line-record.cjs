@@ -95,7 +95,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/Held/.test(st) && /Status set to Held by/.test(st), `${idR2}: status set by hand to Held, and says by whom and why`);
     // 4. on an invoiced line, Override is only its due date or hold, and says the amount doesn't change
     await search(p, ''); await p.getByRole('button', { name: 'Clear filters' }).first().click().catch(() => {}); await wait(400);
-    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).click(); await wait(500);
+    await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).click(); await wait(500);
     const idK = await idOf(rowOf(p, '(Invoiced|Overdue)').first());
     // Jovial, 8 Dec: Edit on an invoiced line goes where its state allows: edited in place until exported (E38) or this
     // month (R493); otherwise its due date or hold only, the amount locked
