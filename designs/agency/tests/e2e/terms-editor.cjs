@@ -1,6 +1,6 @@
-// University terms and IP terms, redesigned (Jovial, 2 Dec, A1–A12): one editor with a section map, optional
+// University terms and IP terms, redesigned (Jovial, 2 Dec, A1–A12; Nesil's layout 15 Dec, no section map): optional
 // sections folded until used, every edit a new version from a date, and Versions with what changed and Restore.
-// At desktop and phone width: nothing wider than the sheet, the map works, a saved change shows in Versions.
+// At desktop and phone width: nothing wider than the sheet, the footer finds an error, a saved change shows in Versions.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -11,10 +11,10 @@ async function open(b, width) {
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await p.waitForSelector('.shell__side, .shell', { timeout: 120000 }); await wait(800);
-  await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup'); b && b.click(); }); await wait(900);
+  await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200); // Commissions › Setup (the side menu is folded on phones)
   return { ctx, p, errs };
 }
-const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.ced__map')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
+const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => {  const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
 // QA r3b (N5): Esc on a sheet with changes asks "Discard your changes?"; these closes mean to discard
 const esc = async (p, ms = 400) => { await p.keyboard.press('Escape'); await wait(ms); const d = p.locator('[role=alertdialog]', { hasText: 'Discard your changes?' }); if (await d.count()) { await d.getByRole('button', { name: 'Discard', exact: true }).click(); await wait(500); } };
 const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr', { hasText: name }).first(); await row.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: item }).first().click(); await wait(900); };
@@ -25,8 +25,9 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
     const uni = (await p.locator('main tbody tr').first().locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, uni, /^Edit/);
-    const map = await p.locator('.ced__map .ced__link').count();
-    ok(map === 9, `${width}px: the map lists the 9 sections (${map})`);
+    // 15 Dec (Nesil's layout): no section map; the 9 sections one under another
+    const heads = await p.locator('.sheet .ced__sect h3').count();
+    ok(heads === 9 && (await p.locator('.ced__map').count()) === 0, `${width}px: the 9 sections, no map (${heads})`);
     ok((await p.locator('.ced__ver').innerText()).includes('Saving makes version'), `${width}px: an edit says which version it makes`);
     ok((await p.locator('#cut-from').count()) === 1, `${width}px: and the date it applies from`);
     ok((await p.locator('.sheet input[type=file]').count()) === 0, `${width}px A1: no contract upload; the contract is with the IP`);
@@ -36,11 +37,6 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const folded = await p.locator('.ced__sec--opt:not(.is-open)').count();
     ok(folded >= 3, `${width}px: optional sections fold until used (${folded})`);
     ok(/No changes yet/.test(await p.locator('.sheet__foot').innerText()), `${width}px: the footer says nothing changed yet`);
-    // the map scrolls to a section
-    await p.locator('.ced__map .ced__link', { hasText: 'Volume tiers' }).click(); await wait(900);
-    const inView = await p.evaluate(() => { const b = document.querySelector('.ced .sheet__body').getBoundingClientRect(); const s = document.getElementById('sec-tiers').getBoundingClientRect(); return s.top >= b.top - 2 && s.top < b.top + b.height / 2; });
-    ok(inView, `${width}px: the map brings Volume tiers into view`);
-    ok((await p.locator('.ced__link.is-active').innerText()).includes('Volume tiers'), `${width}px: and lights it up`);
     // Add opens a section with its first item
     await p.locator('.sheet').getByRole('button', { name: 'Add exception', exact: true }).first().click(); await wait(500);
     ok((await p.locator('[id^="cut-rows-intakes-"]').count()) > 0 && (await p.locator('[id^="cut-rows-regions-"]').count()) > 0, `${width}px A2/A3: an exception asks for intakes and students’ countries`);
@@ -53,7 +49,10 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok(!ov, `${width}px: nothing wider than the editor ${ov}`);
     // an empty exception is an error: the map and the footer say where
     await p.locator('.sheet__foot').getByRole('button', { name: 'Save version' }).click(); await wait(500);
-    ok((await p.locator('.ced__link--error').count()) > 0 && (await p.locator('.ced__errs').count()) === 1, `${width}px: errors show on the map and in the footer`);
+    ok((await p.locator('.ced__errs').count()) === 1, `${width}px: the footer says which section needs a look`);
+    await p.locator('.ced__errs').click(); await wait(900);
+    const errIn = await p.evaluate(() => { const b = document.querySelector('.nde .sheet__body').getBoundingClientRect(); const s = document.getElementById('sec-rows').getBoundingClientRect(); return s.top >= b.top - 2 && s.top < b.top + b.height / 2; });
+    ok(errIn, `${width}px: and takes you to it`);
     await esc(p, 400);
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
     await ctx.close();
@@ -158,7 +157,6 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     const pan = await p.evaluate(() => { const x = document.querySelector('.imp__panel'); if (!x) return 'none'; const r = x.getBoundingClientRect(); return [...x.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right - 1).length; });
     ok(pan === 0, `P1: nothing in the picker touches its right edge (${pan})`);
     await esc(p, 300);
-    ok((await p.locator('#sec-rows .ced__link, .ced__map .ced__link', { hasText: 'Exceptions' }).first().getAttribute('class')).includes('done') === false, 'S11: an exception with no Pays isn’t ticked done');
     await esc(p, 500);
     // MP terms: Edit (not Change terms), today valid, a confirm, and a version from tomorrow shown as From
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Master partner/ }).first().click(); await wait(500);

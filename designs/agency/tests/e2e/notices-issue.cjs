@@ -18,7 +18,7 @@ async function as(b, role) {
   const b = await chromium.launch();
   {
     const { ctx, p, errs } = await as(b, 'gsp-finance');
-    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
+    await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr', { hasText: 'New Zealand bonus 2027' });
     ok((await row.innerText()).includes('Not issued'), 'Finance › Setup › Notices: a notice with no RPs isn’t issued yet');
@@ -28,7 +28,7 @@ async function as(b, role) {
   // B9 (QA round 3): a notice's RPs are its listed RPs and every RP in its sales regions, as the engine counts them
   {
     const { ctx, p, errs } = await as(b, 'gsp-finance');
-    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
+    await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const name = 'New Zealand bonus 2027';
     const more = () => p.getByRole('button', { name: `More for ${name}` }).first();
@@ -63,7 +63,7 @@ async function as(b, role) {
   // QA r3b (N8): only RPs whose status can earn are on a notice, in its list, its count and the table; the others are named apart
   {
     const { ctx, p, errs } = await as(b, 'gsp-finance');
-    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Setup'); x && x.click(); }); await wait(800);
+    await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     ok((await p.getByRole('button', { name: 'Add notice', exact: true }).count()) > 0 && !(await p.getByRole('button', { name: 'Add Notice', exact: true }).count()), 'P4: “Add notice”, in sentence case');
     ok(/every RP in its sales regions/.test(await p.locator('main').innerText()), 'P-b: the tab says regions add RPs too');
