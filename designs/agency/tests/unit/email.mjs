@@ -28,9 +28,9 @@ try {
   // 3 Dec (Jovial): Admin › Emails keeps the mail categories: add, rename, reorder, remove (the mails in use move or lose it)
   {
     const t0 = mb.mailTopics();
-    ok('categories: the mailbox setting starts with GSP’s own', t0.length > 0 && t0.every((t) => ['Portal', 'Outlook'].includes(t.source)));
-    mb.saveMailTopics([...t0, { id: 't-sch', name: 'Scholarship', source: 'Portal', words: ['scholarship'] }]);
-    ok('categories: an added one is offered and suggested', mb.mailTopics().some((t) => t.id === 't-sch') && mb.suggestTopic({ subject: 'Scholarship for Priya', body: '', id: 'x' }, mb.mailTopics())?.id === 't-sch');
+    ok('14 Dec: categories are the portal’s own: a name each, no Outlook source and no suggestion words', t0.length > 0 && t0.every((t) => Object.keys(t).join() === 'id,name') && !('suggestTopic' in mb));
+    mb.saveMailTopics([...t0, { id: 't-sch', name: 'Scholarship' }]);
+    ok('categories: an added one is offered', mb.mailTopics().some((t) => t.id === 't-sch'));
     mb.saveMailTopics([mb.mailTopics().find((t) => t.id === 't-sch'), ...mb.mailTopics().filter((t) => t.id !== 't-sch')]);
     ok('categories: reordered', mb.mailTopics()[0].id === 't-sch');
     mb.noteTopicUse('m1', 't-sch'); mb.noteTopicUse('m2', 't-sch'); mb.noteTopicUse('m3', 'visa');
@@ -41,7 +41,7 @@ try {
     ok('categories: removed with none picked, its mails have none', mb.liveTopic('t-sch') === undefined && mb.liveTopic('visa') === undefined && mb.topicUses('visa') === 0);
   }
   const inbox = readFileSync(new URL('../../src/mailbox/MailInbox.tsx', import.meta.url), 'utf8');
-  ok('the Inbox nudge offers Not needed', /onClick=\{onNotNeeded\}/.test(inbox));
+  ok('14 Dec: the nudge’s close asks “Move this mail to Others?” before it goes there', inbox.includes('Close: this mail isn’t about an application') && inbox.includes('title="Move this mail to Others?"') && !inbox.includes('mbx__hint'));
 } finally {
   await vite.close();
 }

@@ -8,7 +8,7 @@ import { SelectMenu } from '../components/SelectMenu';
 import { SelectInput } from '../components/forms';
 import { MultiPick } from '../components/MultiPick';
 import { Toast, type ToastMsg } from '../components/Toast';
-import { useConfirm } from '../components/ConfirmDialog';
+import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog';
 import { Paper, downloadDoc, openDoc } from '../components/DocView';
 import { AssistMark, Thinking } from '../screens/applications/parts';
 import { shortDate } from '../data/dates';
@@ -22,7 +22,6 @@ import {
   liveTopic,
   noteTopicUse,
   topicStore,
-  suggestTopic,
   type MailTopic,
   SINCE,
   connect,
@@ -110,7 +109,7 @@ export function MailInbox({
   const [withFiles, setWithFiles] = useState(false);
   // 5 Nov: the categories GSP sorts mail into (All, Not linked, Linked to an application, Forwarded, Others)
   const [cat, setCat] = useState<MailCategory | ''>('');
-  // Jovial with Finance, 2 Dec: what each mail is about (a setting of the mailbox: GSP's own and Outlook's)
+  // Jovial with Finance, 2 Dec: what each mail is about (a setting of the portal, GSP · Admin › Emails)
   const [topic, setTopic] = useState('');
   // 3 Dec: the categories GSP · Admin keeps (Admin › Emails), live; a removed category's mails follow where it went
   const tstore = useTopicStore();
@@ -220,11 +219,12 @@ export function MailInbox({
     say(`Forwarded to ${g?.name}`, box.connected.some((c) => c.group === to) ? 'It’s in that inbox now, as well as here under Forwarded.' : 'Its team has it now. It stays here under Forwarded.', 'forward');
   };
 
-  // 10 Nov (Q31): spam or junk is marked Not needed, logged on the mail, and goes to Others
+  // 10 Nov (Q31): a mail that isn't about an application goes to Others, with who moved it and when; 14 Dec: as
+  // Nesil's, the nudge's close asks first, and says so
   const notNeeded = (m: BoxMail) => {
     const now = Date.now();
     setBox((b) => ({ ...b, mails: b.mails.map((x) => (x.id === m.id ? { ...x, notNeeded: { by: me.name, at: now } } : x)) }));
-    say('Marked Not needed', 'It’s in Others now, with who marked it and when.', 'check');
+    say('Moved to Others', 'It isn’t linked to an application. Find it under Others.', 'archive');
   };
 
   // what the composer starts with: blank, a reply quoting the mail, a forward carrying its files, or a saved draft
@@ -851,9 +851,9 @@ function Reader({
       )}
       {m.notNeeded && (
         <p className="mbx__note">
-          <Icon name="check" size={16} />
+          <Icon name="archive" size={16} />
           <span>
-            Marked <strong>Not needed</strong> by {m.notNeeded.by === me.name ? 'you' : m.notNeeded.by}, {when(m.notNeeded.at)}
+            Moved to <strong>Others</strong> by {m.notNeeded.by === me.name ? 'you' : m.notNeeded.by}, {when(m.notNeeded.at)}
           </span>
         </p>
       )}
@@ -923,20 +923,28 @@ function Reader({
   );
 }
 
-/** Applications to link a mail to, labelled for the picker; those whose student the mail names first. */
+/**
+ * Applications to link a mail to, for the picker (as Nesil's, 14 Dec): the student and university, the GSP ID under
+ * them, and those whose student the mail names first, in a group of their own and marked "named in the mail".
+ */
+const NAMED = 'The mail names this student';
+const ALL_APPS = 'All applications';
 function appOptions(apps: Application[], students: Student[], text: string) {
   return apps
     .map((a) => {
       const s = students.find((x) => x.id === a.studentId);
       const name = s ? fullName(s) : 'Student';
-      return { id: a.id, label: `${a.id} · ${name} · ${courseOf(a).uni.name}`, named: !!s && text.includes(name.toLowerCase()) };
+      const named = !!s && text.includes(name.toLowerCase());
+      return { id: a.id, label: `${name} · ${courseOf(a).uni.name} · ${a.id}`, named, group: named ? NAMED : ALL_APPS, note: named ? `${a.id} · named in the mail` : a.id };
     })
     .sort((a, b) => Number(b.named) - Number(a.named) || a.label.localeCompare(b.label));
 }
+/** The picker's group and note for each option, by its label. */
+const pickMeta = (opts: ReturnType<typeof appOptions>) => ({ groups: Object.fromEntries(opts.map((o) => [o.label, o.group])), notes: Object.fromEntries(opts.map((o) => [o.label, o.note])) });
 
 /**
- * What a mail is (Jovial with Finance, 2 Dec), above its text: its category, picked from the mailbox's categories
- * (GSP Assist offers one when the mail's words suggest it; a person picks), and the applications it's linked to, each
+ * What a mail is (Jovial with Finance, 2 Dec), above its text: its category, picked by a person from GSP · Admin's
+ * categories (14 Dec: no suggestion), and the applications it's linked to, each
  * opening it, with more to link or one to unlink.
  */
 function Facts({
@@ -962,7 +970,6 @@ function Facts({
 }) {
   const id = `mb-facts-${m.id}`;
   const current = topics.find((x) => x.id === liveTopic(m.topic, { topics, moved: topicStore().moved, uses: {} }));
-  const hint = !current ? suggestTopic(m, topics) : undefined;
   const text = [m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase();
   const opts = appOptions(apps, students, text);
   const nameOf = (appId: string) => {
@@ -981,18 +988,8 @@ function Facts({
             <span className={`mbx__pill ${current ? '' : 'is-none'}`}>{current?.name ?? 'No category yet'}</span>
           ) : (
             <div className="mbx__topic">
-              <SelectMenu id={`${id}-topic`} label="Category" value={current?.id ?? ''} placeholder="Select a category" options={[...topics.map((x) => ({ value: x.id, label: x.name, note: x.source === 'Outlook' ? 'From Outlook' : undefined })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
+              <SelectMenu id={`${id}-topic`} label="Category" value={current?.id ?? ''} placeholder="Select a category" options={[...topics.map((x) => ({ value: x.id, label: x.name })), ...(current ? [{ value: '', label: 'No category' }] : [])]} onChange={onTopic} />
             </div>
-          )}
-          {hint && !viewOnly && (
-            <button type="button" className="mbx__hint" onClick={() => onTopic(hint.id)} title={`From the words ${hint.why.map((w) => `“${w}”`).join(', ')}${hint.inSubject ? ', in the subject' : ''}`}>
-              <AssistMark size={14} />
-              <span>
-                Looks like <strong>{hint.name}</strong>
-                <span className="mbx__hint-why"> · {hint.why.slice(0, 2).map((w) => `“${w}”`).join(', ')}{hint.inSubject ? ' in the subject' : ''}</span>
-              </span>
-              <span className="mbx__hint-go">Use it</span>
-            </button>
           )}
           {m.topicBy && current && <span className="mbx__fact-by">{m.topicBy.by}, {when(m.topicBy.at)}</span>}
         </div>
@@ -1027,7 +1024,7 @@ function Facts({
             {!viewOnly && (
               <div className="mbx__linkmore">
                 {/* each one ticked links at once; the linked ones are the chips above */}
-                <MultiPick id={`${id}-more`} label="Link another application" value={[]} options={opts.filter((o) => !linked.includes(o.id)).map((o) => o.label)} onChange={(ls) => onLink([...linked, ...opts.filter((o) => ls.includes(o.label)).map((o) => o.id)])} empty="Link another application" search />
+                <MultiPick id={`${id}-more`} label="Link another application" value={[]} options={opts.filter((o) => !linked.includes(o.id)).map((o) => o.label)} {...pickMeta(opts)} onChange={(ls) => onLink([...linked, ...opts.filter((o) => ls.includes(o.label)).map((o) => o.id)])} empty="Link another application" search />
               </div>
             )}
           </div>
@@ -1043,6 +1040,7 @@ function Facts({
  */
 function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: BoxMail; apps: Application[]; students: Student[]; onLink: (ids: string[]) => void; onForward: (group: string) => void; onNotNeeded: () => void }) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [closing, setClosing] = useState(false);
   const [to, setTo] = useState('');
   const [tried, setTried] = useState<'' | 'link' | 'forward'>('');
   const text = [m.subject, ...messagesOf(m).map((x) => x.body)].join(' ').toLowerCase();
@@ -1062,8 +1060,8 @@ function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: Bo
           </h3>
           <p className="mbx__nudge-text">GSP couldn’t match this mail to an application. Do one of these: link it to an application, or forward it to the inbox it belongs in.</p>
         </div>
-        {/* Jovial, 18 Nov: Not needed is the cross (spam or junk: it goes to Others, with who and when) */}
-        <button type="button" className="icon-btn mbx__nudge-x" aria-label="Not needed: spam or junk (moves it to Others)" title="Not needed: spam or junk" onClick={onNotNeeded}>
+        {/* 14 Dec, as Nesil's: the close says the mail isn't about an application, and asks before it goes to Others */}
+        <button type="button" className="icon-btn mbx__nudge-x" aria-label="Close: this mail isn’t about an application" title="This mail isn’t about an application" onClick={() => setClosing(true)}>
           <Icon name="close" size={18} />
         </button>
       </div>
@@ -1073,7 +1071,7 @@ function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: Bo
             Link it to applications
           </label>
           <div className="mbx__nudge-row">
-            <MultiPick id={`${id}-app`} label="Applications" value={opts.filter((o) => picked.includes(o.id)).map((o) => o.label)} options={opts.map((o) => o.label)} onChange={(ls) => setPicked(opts.filter((o) => ls.includes(o.label)).map((o) => o.id))} empty="Choose one or more" search />
+            <MultiPick id={`${id}-app`} label="Applications" value={opts.filter((o) => picked.includes(o.id)).map((o) => o.label)} options={opts.map((o) => o.label)} {...pickMeta(opts)} onChange={(ls) => setPicked(opts.filter((o) => ls.includes(o.label)).map((o) => o.id))} empty="Choose one or more" search />
             <Button iconLeft={<Icon name="attach" size={16} />} onClick={() => (picked.length ? onLink(picked) : setTried('link'))}>
               Link
             </Button>
@@ -1108,6 +1106,18 @@ function Unlinked({ m, apps, students, onLink, onForward, onNotNeeded }: { m: Bo
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={closing}
+        title="Move this mail to Others?"
+        confirm="Move to Others"
+        onCancel={() => setClosing(false)}
+        onConfirm={() => {
+          setClosing(false);
+          onNotNeeded();
+        }}
+      >
+        <p>It isn’t linked to an application, and it goes to the Others category. You can still find it there, and link or forward it later.</p>
+      </ConfirmDialog>
     </section>
   );
 }

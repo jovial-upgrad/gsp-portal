@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import './multipick.css';
@@ -9,7 +9,7 @@ import './multipick.css';
  * opens in the overlay layer, so a table or a dialog never clips it. With `all` (29 Oct, 7th round), the list starts
  * with that option ("All countries"), ticked while nothing else is; ticking it clears the rest.
  */
-export function MultiPick({ id, label, value, options, onChange, empty = 'Any (empty = all)', search, all }: { id: string; label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; empty?: string; search?: boolean; all?: string }) {
+export function MultiPick({ id, label, value, options, onChange, empty = 'Any (empty = all)', search, all, groups, notes }: { id: string; label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; empty?: string; search?: boolean; all?: string; /** a heading over the options of each group, by option */ groups?: Record<string, string>; /** a smaller line under an option */ notes?: Record<string, string> }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -95,15 +95,31 @@ export function MultiPick({ id, label, value, options, onChange, empty = 'Any (e
                 </label>
               </li>
             )}
-            {shown.map((o) => {
+            {shown.map((o, i) => {
               const on = value.includes(o);
+              const g = groups?.[o];
+              const head = g && (i === 0 || g !== groups?.[shown[i - 1]]);
               return (
-                <li key={o}>
-                  <label className="imp__opt">
-                    <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])} />
-                    <span>{o}</span>
-                  </label>
-                </li>
+                <Fragment key={o}>
+                  {head && (
+                    <li className="imp__group" role="presentation">
+                      {g}
+                    </li>
+                  )}
+                  <li>
+                    <label className="imp__opt">
+                      <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])} />
+                      {notes?.[o] ? (
+                        <span className="imp__opt-t">
+                          <span>{o}</span>
+                          <span className="imp__opt-note">{notes[o]}</span>
+                        </span>
+                      ) : (
+                        <span>{o}</span>
+                      )}
+                    </label>
+                  </li>
+                </Fragment>
               );
             })}
             {!shown.length && <li className="imp__none">Nothing matches “{q}”</li>}

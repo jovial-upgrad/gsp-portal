@@ -14,3 +14,8 @@
 .imp__none { padding: var(--sp-6); font-size: var(--t-caption); color: var(--text-3); }
 .imp__acts { display: flex; align-items: center; justify-content: space-between; padding-top: var(--sp-6); border-top: 1px solid var(--line); }
 .imp__acts .btn--link { padding: 0; height: auto; font-size: var(--t-label); }
+/* groups and notes (14 Dec, the mail's application picker, as Nesil's) */
+.imp__group { padding: var(--sp-8) var(--sp-6) var(--sp-4); font-size: var(--t-caption); font-weight: 600; color: var(--text-3); }
+.imp__opt:has(.imp__opt-t) { min-height: 44px; padding-block: var(--sp-4); }
+.imp__opt-t { display: flex; flex-direction: column; min-width: 0; }
+.imp__opt-note { font-size: var(--t-caption); color: var(--text-3); }

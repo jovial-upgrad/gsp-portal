@@ -236,8 +236,7 @@ export const sampleRules = (): TaskRule[] => [
   r('T91', 'Commission', 'RP', 'To pay', 'Lines of the RP’s are Approved or Overdue to pay', 'Pay {RP} ({lines})', 'q-comm-rp', d(3), 'pool', 'No line for the RP is Approved or Overdue to pay'),
   r('T92', 'Commission', 'RP', 'To recover', 'A recovery from the RP is To recover', 'Recover from {RP} ({lines})', 'q-comm-rp', d(10), 'pool', 'No recovery from the RP is left'),
   // R160, R157 (Jovial, 18 Nov; built 30 Nov after the Finance checklist found them missing): commission mail and escalations
-  r('T93', 'Email', 'Email', 'Commission mail', 'A new mail thread comes into the GSP Commission mailbox', 'Answer a mail: {subject}', 'q-comm-mail', d(1), 'pool', 'Done: the person marks it done', { on: false }),
-  r('T94', 'Email', 'Email', 'Commission reply', 'A new mail arrives on a thread someone at GSP answered', 'Reply to {sender}: {subject}', 'q-comm-mail', d(1), 'owner', 'Done: the person marks it done', { on: false }),
+  // Jovial, 14 Dec: commission mail makes no tasks: T93 and T94 are gone (were off since 2 Dec)
   r('T95', 'Commission', 'Institution partner', 'Escalated invoice', 'Finance marks an invoice Escalate (Receivables ageing › Follow up)', 'Escalated: {IP} invoice {invoice}', 'q-comm-ip', d(2), 'leader', 'The lead clears the escalation, or the invoice is paid'),
   // 1 Dec (Jovial with the commissions team): everything commission-related comes to My work, renewals and notices too
   r('T96', 'Commission', 'Institution partner', 'Contract ends', '{days} days before the agreement of an IP whose universities have commission terms ends', 'Renew commission terms for {IP} (agreement ends {date})', 'q-comm-ip', d(5), 'pool', 'A new agreement is uploaded for the IP', { param: { label: 'Days before the agreement ends', n: 60 } }),
@@ -247,7 +246,7 @@ export const sampleRules = (): TaskRule[] => [
   // Jovial with the commissions team, 2 Dec: My work holds all of Finance's commission work, in queues, unassigned
   r('T102', 'Commission', 'Application', 'Check lines', 'An application becomes Student enrolled', 'Check all lines created for {student} ({app})', 'q-comm-ip', d(2), 'pool', 'Done: the person marks all lines checked'),
   r('T103', 'Commission', 'RP', 'RP terms to fix', 'An RP’s lines are held because its commission terms aren’t in force for the intake', 'Fix {RP}’s commission record: {problem} ({lines})', 'q-comm-rp', d(2), 'pool', 'The RP’s terms cover the intake'),
-  // Jovial, 3 Dec ("mentions should just be a notification perhaps"): off, like T93 and T94 (T27 is on since 9 Dec). A university's chat
+  // Jovial, 3 Dec ("mentions should just be a notification perhaps"): off (T27 is on since 9 Dec). A university's chat
   // message about commission notifies Commissions: IP lines instead (Finance › Setup › Settings › chat words, N28)
   r('T104', 'Commission', 'Application', 'University message', 'A university writes in an application’s chat about {words}', 'Answer {university} about {student}’s commission', 'q-comm-ip', d(1), 'pool', 'Done: the person marks it answered', { words: ['commission', 'invoice', 'remittance'], on: false }),
   r('T105', 'Commission', 'Institution partner', 'Invoice window closing', '{days} days before the invoice window of a line not yet invoiced closes', 'Invoice {IP} before the window closes ({lines})', 'q-comm-ip', d(2), 'pool', 'The lines are invoiced, or the window closes', { param: { label: 'Days before', n: 30 } }),
