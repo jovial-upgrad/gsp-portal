@@ -1,6 +1,6 @@
 // Jovial, 14 Dec (Deepesh's commission demo): Finance's Commission overview; University terms with every program level,
 // a rate by year and a start date for first terms; a notice with no combine dropdown (a tiered share asks whether its
-// students count toward the RP's tier); a line's AUD at Admin's rate; Who sees what on an application.
+// students count toward the RP's tier); a line's AUD at Admin's rate; no Who sees what on an application (removed the same evening).
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const SHOTS = process.env.SHOTS || '';
@@ -12,7 +12,16 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('i')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('i', '1'); } });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const shot = async (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: false });
-  const menu = async (label) => { await p.evaluate((l) => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === l)?.click(), label); await wait(900); };
+  // 14 Dec: Finance's Commissions and Partners pages sit in groups: open the group first when the page isn't in the menu
+  const GROUP = { 'Commission overview': 'Commissions', 'Commission lines': 'Commissions', Setup: 'Commissions', 'Recruitment partners': 'Partners', 'Master Partners': 'Partners', 'Institution partners': 'Partners', Universities: 'Partners' };
+  const menu = async (label) => {
+    const direct = await p.evaluate((l) => { const x = [...document.querySelectorAll('.shell__side .pnav__item')].find((e) => e.textContent.trim() === l); x?.click(); return !!x; }, label);
+    if (!direct && GROUP[label]) {
+      await p.locator('.shell__side .pnav__group', { hasText: GROUP[label] }).click(); await wait(300);
+      await p.locator('.pfly [role=menuitem]', { hasText: label }).first().click();
+    } else if (!direct) await p.evaluate((l) => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === l)?.click(), label);
+    await wait(900);
+  };
   await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(800);
 
   /* ---------- Commission overview ---------- */
@@ -67,17 +76,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.keyboard.press('Escape'); await wait(500);
   if (await p.getByRole('button', { name: /Discard|Leave/ }).first().isVisible().catch(() => false)) { await p.getByRole('button', { name: /Discard|Leave/ }).first().click(); await wait(400); }
 
-  /* ---------- an application: Who sees what ---------- */
+  /* ---------- an application: no Who sees what (Jovial, 14 Dec, evening: removed) ---------- */
   await menu('Applications');
   await p.locator('main input[type=search]').first().fill('GSP-23510').catch(() => {}); await wait(600);
   await p.locator('main tbody tr', { hasText: 'Simran' }).first().click(); await wait(1200);
   await p.locator('[role=tab]', { hasText: /^Commission/ }).first().click(); await wait(1200);
-  ok(await p.locator('#capp-who').isVisible().catch(() => false) || (await p.getByText('Who sees what').count()) > 0, 'application: Who sees what');
-  const who = await p.locator('.cwho').innerText().catch(() => '');
-  ok(/GSP · Finance/.test(who) && /\(the RP\)/.test(who) && /BDM/.test(who), 'application: Finance, the RP and the BDM side by side');
-  ok(/Notice:/.test(who), 'application: Finance sees the notice’s lines by name');
-  await p.locator('.cwho').scrollIntoViewIfNeeded().catch(() => {}); await wait(300);
-  await shot('who-sees');
+  ok((await p.getByText('Who sees what').count()) === 0 && (await p.locator('.cwho').count()) === 0, 'application: no Who sees what');
 
   ok(errs.length === 0, `no page errors ${errs.slice(0, 2).join(' | ')}`);
   await b.close();
