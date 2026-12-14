@@ -66,7 +66,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await rows.first().getByRole('button', { name: `Open ${id}` }).click(); await wait(1000);
   ok(!(await p.locator('main .cln-pipe').count()) && !(await p.locator('main .cln-tab').count()), 'an open line replaces the list');
   ok(new RegExp(id).test(await p.evaluate(() => location.hash)), 'the line has its own address');
-  if (await p.locator('.lw-back, [data-back]').count()) await p.locator('.lw-back, [data-back]').first().click(); else await p.keyboard.press('Escape');
+  if (await p.locator('.clr-back, .lw-back, [data-back]').count()) await p.locator('.clr-back, .lw-back, [data-back]').first().click(); else await p.keyboard.press('Escape');
   await wait(800);
   ok(await p.locator('main .cln-tab').count() === 1 && (await p.locator('#clines-q').inputValue()) === 'GSP-', 'back on the list, the search is kept');
   ok(!errs.length, `no page errors ${errs.join(' | ')}`);

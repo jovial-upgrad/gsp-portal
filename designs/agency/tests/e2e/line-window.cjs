@@ -22,7 +22,7 @@ const TABS = ['Overview', 'Line', 'Documents', 'Terms', 'Application', 'How it w
     // the first open works out every line: give a busy machine time
     await p.waitForSelector('.lw', { timeout: 300000 }); await wait(600);
     await p.addStyleTag({ content: '.proto{display:none!important}' });
-    const head = await p.locator('.lw .sheet__title').innerText();
+    const head = await p.locator('.lw .sheet__title, .lw--page .clr-head__kicker').innerText();
     ok(head.startsWith(ID), `${width}px: #line/${ID} opens that line’s window (${head})`);
     // Jovial, 15 Dec (Nesil's layout): the Amount and Where it is cards on top; the line's facts on Overview, the first tab
     const hero = await p.locator('.clr-hero').innerText();
@@ -48,6 +48,8 @@ const TABS = ['Overview', 'Line', 'Documents', 'Terms', 'Application', 'How it w
     }
     const sov = await p.evaluate(() => { const s = document.querySelector('.lw'); const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.className).join(' | '); });
     ok(!sov, `${width}px: nothing wider than the window ${sov}`);
+    // Jovial, 15 Dec: from Commission lines a line is its own page (Nesil's layout); that page is checked in nd-linepage.cjs
+    if (await p.locator('.lw--page').count()) { ok(true, `${width}px: page mode, the rest is checked in nd-linepage.cjs`); await ctx.close(); continue; }
     // Copy link puts the line's own address on the clipboard
     await p.locator('.lw-foot button', { hasText: /Copy link/ }).first().click().catch(() => p.locator('.lw-foot__left button').first().click()); await wait(400);
     const clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
@@ -120,7 +122,7 @@ const TABS = ['Overview', 'Line', 'Documents', 'Terms', 'Application', 'How it w
       const stOpts = await p.locator('.lw-pane #cov-status option').allInnerTexts();
       ok(!stOpts.some((x) => /^(Invoiced|Overdue|Part paid|Paid|Credited)$/.test(x.trim())), `S19: Edit's status offers no status a record must stand behind (${stOpts.join(', ')})`);
       await p.locator('.lw-pane').getByRole('button', { name: 'Cancel' }).click(); await wait(600);
-      ok((await p.locator('.lw').count()) === 1 && !(await p.locator('.lw-pane').count()) && (await p.locator('.lw .sheet__title').innerText()).startsWith(rid), `S1: Cancel on Edit closes the form; ${rid}’s record stays`);
+      ok((await p.locator('.lw').count()) === 1 && !(await p.locator('.lw-pane').count()) && (await p.locator('.lw .sheet__title, .lw--page .clr-head__kicker').innerText()).startsWith(rid), `S1: Cancel on Edit closes the form; ${rid}’s record stays`);
       await act('Raise invoice');
       await p.locator('[role=dialog] input').last().fill('S1-0001');
       await p.getByRole('dialog').last().getByRole('button', { name: /Raise invoice|Record|Raise/ }).last().click(); await wait(600);
@@ -152,7 +154,7 @@ const TABS = ['Overview', 'Line', 'Documents', 'Terms', 'Application', 'How it w
       const link = p.getByRole('dialog').last().locator('a.wl-line').first();
       const lid = (await link.innerText().catch(() => '')).replace(/\(open the line\)/, '').trim();
       await link.click(); await wait(2500);
-      ok((await p.locator('.lw').count()) === 1 && (await p.locator('.lw .sheet__title').innerText()).startsWith(lid) && (await p.locator('.fw-list').count()) === 1, `N2: ${lid} opens over My work`);
+      ok((await p.locator('.lw').count()) === 1 && (await p.locator('.lw .sheet__title, .lw--page .clr-head__kicker').innerText()).startsWith(lid) && (await p.locator('.fw-list').count()) === 1, `N2: ${lid} opens over My work`);
       ok(/My work/.test(await p.locator('.shell__side nav [aria-current], .shell__side nav .is-active').first().innerText().catch(() => 'My work')), 'N2: My work stays the page');
       await p.locator('.lw button[aria-label="Close"]').first().click().catch(() => p.keyboard.press('Escape')); await wait(800);
       ok((await p.locator('.lw').count()) === 0 && /^Check .+’s invoice/.test((await p.getByRole('dialog').last().innerText().catch(() => '')).trim()), 'N2: closing the line window goes back to the task’s panel');

@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
-import { MoreMenu } from '../../components/MoreMenu';
+import { Icon, type IconName } from '../../components/Icon';
+import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { downloadDoc } from '../../components/DocView';
 import { Sheet } from '../../components/Sheet';
+import { SelectMenu } from '../../components/SelectMenu';
 import { CURRENCY } from '../../data/courses';
-import { Filter, NoMatch, PageHead, Pager, Pill, RecordTabs, TabPanel, passes, useAsk, usePaged } from '../../institution/records/parts';
+import { Seg } from '../../admin/dashboards/shared';
+import { NoMatch, PageHead, Pager, Pill, RecordTabs, TabPanel, useAsk, usePaged } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
-import { appliesText, whoText } from './tabs';
+import { whoText } from './tabs';
 import { UpcomingNote, VersionsSheet } from './Versions';
-import { agreementWords, changesText, chargeText, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
-import { MpTermsForm, MpTermsTab, type MpForm } from './MpTerms';
+import { agreementWords, chargeText, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
+import { AgreementShare, MpTermsForm, MpTermsTab, ShareSteps, mpsWithoutTerms, type MpForm } from './MpTerms';
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
 import { nextInvoiceNumber, noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
@@ -20,42 +22,43 @@ import { ctxOf, mpName } from './store';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
 import { acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
-import { benefitText, bonusText, dayText, pct, ratesShort, ratesText, shareText, bandsText, type AgreementTerms, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
-import { Facts } from '../../institution/records/parts';
+import { COMM_LEVELS, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, intakeText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
+import './setup-n.css';
 
-const TABS: { key: SetupTab; label: string }[] = [
-  { key: 'rps', label: 'RP records' },
-  { key: 'agreements', label: 'Agreements' },
-  { key: 'notices', label: 'Notices' },
-  { key: 'terms', label: 'University terms' },
-  { key: 'groups', label: 'Institution partners' },
-  // Jovial, 2 Dec
-  { key: 'mps', label: 'Master partner terms' },
-  { key: 'settings', label: 'Settings' },
+/**
+ * 15 Dec (Jovial: Nesil's layout, our features): her tab order, labels and a short lead under the tabs for each. Each
+ * tab's main button sits in the page head and changes with the tab.
+ */
+const TABS: { key: SetupTab; label: string; lead: string }[] = [
+  { key: 'rps', label: 'RP records', lead: 'The agreement each RP is on, and the notices it may use. One record per RP.' },
+  { key: 'agreements', label: 'Agreements', lead: 'What GSP issues to RPs: the RP’s share of GSP’s commission, and when GSP pays it. Each RP record uses one.' },
+  { key: 'notices', label: 'Notices', lead: 'Offers for a time, on top of an RP’s agreement: to the RPs listed on each and every RP in its sales regions.' },
+  // Jovial, 2 Dec; Nesil's name for the tab
+  { key: 'mps', label: 'Master partners', lead: 'What GSP pays on the students of a master partner’s RPs: only the MP (its RPs get nothing from GSP), or both the MP and each RP. A flat %, of what GSP earns; it changes from a day and never ends.' },
+  { key: 'terms', label: 'University terms', lead: 'What each university pays GSP. A university goes live once its terms are in.' },
+  { key: 'groups', label: 'Institution partners', lead: 'Institution partners whose universities count together for a tier and GSP’s bonuses: all of a partner’s universities, or some. Their students earn the IP’s lines on top of each university’s own terms.' },
+  { key: 'settings', label: 'Settings', lead: 'The rules every commission line follows, for every university and RP. Each change is logged below.' },
 ];
 export type SetupStart = { tab: SetupTab; open?: string; key: number };
 
 /** A tab's search box. */
 function Search({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="ssearch">
+    <label className="ssearch cset-search">
       <Icon name="search" size={18} />
-      <span className="vh">Search</span>
+      <span className="vh">{placeholder}</span>
       <input id={id} type="search" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
-function Card({ count, tools, action, children }: { count: ReactNode; tools: ReactNode; action?: ReactNode; children: ReactNode }) {
+/** A tab's card: its tools (search, filters), its count, then its table. */
+function Card({ count, tools, label, children }: { count: ReactNode; tools?: ReactNode; label: string; children: ReactNode }) {
   return (
-    <section className="card stable">
+    <section className="card stable cset-card" aria-label={label}>
       <div className="stools">
-        {/* UI review, 8 Dec (C17): the tab's own action on its toolbar, right of the search */}
-        <div className="stools__row">
-          {tools}
-          {action && <span className="cset__act">{action}</span>}
-        </div>
+        {tools && <div className="stools__row cset-tools">{tools}</div>}
         <p className="stools__count" role="status">
           {count}
         </p>
@@ -64,21 +67,51 @@ function Card({ count, tools, action, children }: { count: ReactNode; tools: Rea
     </section>
   );
 }
-/** A document as a small icon link that downloads it (UI review, 8 Dec: C21). */
+/** "8 records": the count, its number in lining figures. */
+const Count = ({ n, one, many }: { n: number; one: string; many: string }) => (
+  <span>
+    <span className="num iw-strong cset-n">{n}</span> {n === 1 ? one : many}
+  </span>
+);
+/** A document: its icon and name, a link that downloads it (UI review, 8 Dec: C21). */
 function FileLink({ name }: { name: string }) {
   return (
-    <button type="button" className="cset__file" title={name} aria-label={`Download ${name}`} onClick={() => downloadDoc({ name, file: name })}>
+    <button type="button" className="cset-file" title={`Download ${name}`} onClick={() => downloadDoc({ name, file: name })}>
       <Icon name="file" size={14} />
-      <span>File</span>
+      <span>{name}</span>
     </button>
   );
 }
+const Muted = ({ children }: { children: ReactNode }) => <span className="cmuted">{children}</span>;
 const has = (q: string, ...xs: (string | undefined)[]) => !q.trim() || xs.some((x) => (x ?? '').toLowerCase().includes(q.trim().toLowerCase()));
+/** "Version 2 · from 1 Jan 2026". */
+const versionFrom = (v: Version<unknown>) => `Version ${v.n} · ${v.from ? `from ${dayText(v.from)}` : 'from the start'}`;
+/** A band's range: "1–14", "15+". */
+/** A notice's benefit, short (Nesil's "What the RP gets"): its value in our model's words; the kind sits above it. */
+const benefitShort = (n: Notice) => {
+  const amt = (x: number | null | undefined) => `${n.currency ? `${n.currency} ` : ''}${(x ?? 0).toLocaleString('en-GB')}`;
+  const each = n.currency ? '' : ', in each university’s currency';
+  switch (n.benefit) {
+    case 'Bonus per enrolment':
+      return `${amt(n.amount)} per enrolment${each}`;
+    case 'Share':
+      return pct(n.share ?? 0);
+    case 'Tiered share':
+      return n.bands.length ? `${pct(Math.min(...n.bands.map((b) => b.pct)))} to ${pct(Math.max(...n.bands.map((b) => b.pct)))}, by enrolments` : 'No bands yet';
+    case 'Share plus amount per enrolment':
+      return `${pct(n.share ?? 0)} and ${amt(n.amount)} per enrolment${each}`;
+    case 'Milestone':
+      return (n.milestones ?? []).map((m) => `${amt(m.amount)} at ${m.count}`).join(', ') + each;
+    default:
+      return tuitionText(n, uniName);
+  }
+};
+const range = (b: Band) => `${b.from}${b.to === null ? '+' : `–${b.to}`}`;
 
 /**
- * Finance › Setup (Jovial, 9 Nov: the PRD's Commissions tab): one page with four tabs, **RP records**, **Agreements**,
- * **Notices** and **University terms**, each with a search box, a table, an Add button and **Logs ({n})** at its foot.
- * Commissions keeps every record the commission engine reads here. `start` opens a tab (and a record's form) from a
+ * Commissions › Setup (Jovial, 9 Nov; Nesil's layout, 15 Dec): one page with tabs for RP records, Agreements, Notices,
+ * Master partners, University terms, Institution partners and Settings, each with its lead, an amber note for what's
+ * missing, its search and filters, a table and Logs folded at its foot. `start` opens a tab (and a record's form) from a
  * Commission tab's Edit in Setup.
  */
 export function Setup({ me, say, start, openRp, apps, students, only, page, noticeRpsOnly }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** Jovial, 9 Dec: the portal may only pick a notice's RPs and master partners (no adding, editing or ending notices). */ noticeRpsOnly?: boolean; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
@@ -90,8 +123,14 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   useTabLink(page ?? '', page ? tab : '', tabKeys, (t) => pickRef.current(t as SetupTab));
   const [q, setQ] = useState('');
   const [tile, setTile] = useState<'missing' | ''>('');
-  // Jovial, 10 Dec: University terms filters by destination (the university's country)
-  const [dest, setDest] = useState<string[]>([]);
+  // Jovial, 10 Dec: University terms filters by destination (the university's country); Nesil's single pick
+  const [dest, setDest] = useState('');
+  // Nesil: RP records filter by sales region, and by agreement from an agreement's "RPs on it"
+  const [region, setRegion] = useState('');
+  const [agFilter, setAgFilter] = useState('');
+  // Nesil: Agreements shows the active ones, or all with the retired
+  const [agShow, setAgShow] = useState<'active' | 'all'>('active');
+  const [ntSt, setNtSt] = useState('');
   const [recForm, setRecForm] = useState<{ rp: string | null; preset?: string } | null>(null);
   const [agForm, setAgForm] = useState<{ id: string | null; seed?: { body: AgreementTerms; n: number } } | null>(null);
   const [ntForm, setNtForm] = useState<{ id: string | null } | null>(null);
@@ -123,62 +162,86 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
     setTab(k);
     setQ('');
     setTile('');
+    setAgFilter('');
   };
   pickRef.current = pick;
   const today = todayIso();
   const logs = (area: string) => s.logs.filter((l) => l.area === area);
   const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, mps: (s.mpTerms ?? []).length, settings: undefined };
-  const add: Record<SetupTab, [string, () => void, 'plus' | 'edit']> = {
+  // UI review, 8 Dec (C17) → Nesil, 15 Dec: the tab's main button in the page head, changing with the tab
+  const add: Record<SetupTab, [string, () => void, IconName] | null> = {
     rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
     agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
-    notices: ['Add notice', () => setNtForm({ id: null }), 'plus'],
+    notices: noticeRpsOnly ? null : ['Add notice', () => setNtForm({ id: null }), 'plus'],
     terms: ['Add university terms', () => setTmForm({ uni: null }), 'plus'],
     groups: ['Add IP terms', () => setGrForm({ id: null }), 'plus'],
-    mps: ['Add MP terms', () => setMpForm({ mp: null }), 'plus'],
+    mps: ['Add master partner terms', () => setMpForm({ mp: null }), 'plus'],
     settings: ['Edit settings', () => setStForm(true), 'edit'],
   };
-  const addBtn = (k: SetupTab) => (
-    <Button size="sm" iconLeft={<Icon name={add[k][2]} size={16} />} onClick={add[k][1]}>
-      {add[k][0]}
-    </Button>
-  );
-  /** UI review, 8 Dec (C18): what's missing as a banner with what to do about it, not a big number. */
-  const missing = (n: number, words: string) =>
+  const act = add[tab];
+  /** UI review, 8 Dec (C18), in Nesil's calm amber note: what's missing, and a button that shows those rows. */
+  const missing = (n: number, words: ReactNode, back: string) =>
     n > 0 && (
-      <div className="cset__banner" role="status">
+      <div className="cset-note" role="status">
         <Icon name="info" size={18} />
-        <span className="cset__bt">
-          <span className="iw-strong">{n}</span> {words}
-        </span>
+        <p>
+          <b className="num">{n}</b> {words}
+        </p>
         <Button size="sm" variant="secondary" aria-pressed={!!tile} onClick={() => setTile(tile ? '' : 'missing')}>
-          {tile ? 'Show all' : 'Show them'}
+          {tile ? back : 'Show them'}
         </Button>
       </div>
     );
 
-  /* RP records */
+  /* ---------- RP records ---------- */
+  const allRps = ctxRps();
   const rpRows = useMemo(() => {
-    const rps = ctxRps();
-    return s.records.map((r) => ({ r, rp: rps.find((x) => x.id === r.rp)!, ag: s.agreements.find((a) => a.id === r.agreement), notices: ((rp) => (rp ? s.notices.filter((n) => noticeHasRp(n, rp, s.settings.regionGroups)).length : 0))(rps.find((x) => x.id === r.rp)) })).filter((x) => x.rp);
-  }, [s]);
+    return s.records
+      .map((r) => {
+        const rp = allRps.find((x) => x.id === r.rp)!;
+        return { r, rp, ag: s.agreements.find((a) => a.id === r.agreement), notices: rp ? s.notices.filter((n) => noticeHasRp(n, rp, s.settings.regionGroups)).map((n) => n.name) : [] };
+      })
+      .filter((x) => x.rp);
+  }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   const withoutRecord = rpsWithoutRecord(s, acceptedRps());
-
-  /* University terms: every university, its terms or Missing */
-  const unis = ctxUnis();
-  const withoutTerms = unisWithoutTerms(s, unis);
+  const regions = [...new Set([...rpRows.map((x) => x.rp.region), ...withoutRecord.map((r) => r.region)].filter(Boolean) as string[])].sort();
+  const recShown = rpRows.filter((x) => has(q, x.rp.name, x.rp.code) && (!region || x.rp.region === region) && (!agFilter || x.r.agreement === agFilter));
+  const waitShown = withoutRecord.filter((r) => has(q, r.name, r.code) && (!region || r.region === region));
+  const recPg = usePaged(recShown, [q, region, agFilter]);
+  /** The agreement's version in force today: its share in words. */
+  const agNow = (id: string) => {
+    const rec = s.agreements.find((a) => a.id === id);
+    if (!rec) return undefined;
+    const vs = versionsOf<AgreementTerms>(agTermsOf(rec), rec.earlier);
+    return { rec, vs, cv: versionNow(vs, today) ?? vs[vs.length - 1] };
+  };
 
   const rpsTab = (
     <>
-      <p className="cline">One record per RP: the agreement it was issued and the notices it may use.</p>
-      {missing(withoutRecord.length, `${withoutRecord.length === 1 ? 'RP has' : 'RPs have'} an accepted agreement and no record yet.`)}
+      {missing(withoutRecord.length, `${withoutRecord.length === 1 ? 'RP has' : 'RPs have'} accepted an agreement and ${withoutRecord.length === 1 ? 'has' : 'have'} no record yet. Their students earn nothing until one is added.`, 'Show records')}
       <Card
-        count={tile ? `${withoutRecord.length} without a record` : `${rpRows.length} records`}
-        tools={<Search id="cset-rp-q" value={q} onChange={setQ} placeholder="RP name or RP ID" />} action={addBtn('rps')}
+        label={tile ? 'RPs without a record' : 'RP records'}
+        count={tile ? <Count n={waitShown.length} one="RP without a record" many="RPs without a record" /> : <Count n={recShown.length} one="record" many="records" />}
+        tools={
+          <>
+            <Search id="cset-rp-q" value={q} onChange={setQ} placeholder="RP name or RP ID" />
+            <div className="cset-filter">
+              <SelectMenu id="cset-rp-region" label="Sales region" value={region} onChange={setRegion} placeholder="Every sales region" options={[{ value: '', label: 'Every sales region' }, ...regions.map((r) => ({ value: r, label: r }))]} />
+            </div>
+            {agFilter && !tile && (
+              <button type="button" className="cset-chip" onClick={() => setAgFilter('')}>
+                {s.agreements.find((a) => a.id === agFilter)?.name ?? agFilter}
+                <Icon name="close" size={14} />
+                <span className="vh">: show every agreement</span>
+              </button>
+            )}
+          </>
+        }
       >
         {tile ? (
-          withoutRecord.filter((r) => has(q, r.name, r.code)).length ? (
+          waitShown.length ? (
             <div className="stab-wrap">
-              <table className="itab">
+              <table className="itab cset-tab">
                 <thead>
                   <tr>
                     <th scope="col">RP</th>
@@ -190,188 +253,227 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                   </tr>
                 </thead>
                 <tbody>
-                  {withoutRecord
-                    .filter((r) => has(q, r.name, r.code))
-                    .map((r) => (
-                      <tr key={r.id}>
-                        <td>
-                          <span className="iw-strong">{r.name}</span>
-                          <span className="iw-sub num">{r.code}</span>
-                        </td>
-                        <td>{r.region}</td>
-                        <td className="num">{dayText(ctxRps().find((x) => x.id === r.id)!.agreements.find((a) => a.status === 'accepted')?.effective ?? today)}</td>
-                        <td className="iw-acts">
-                          <button type="button" className="btn btn--link" onClick={() => setRecForm({ rp: null, preset: r.id })}>
-                            Add RP record<span className="vh"> for {r.name}</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                  {waitShown.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <span className="iw-strong">{r.name}</span>
+                        <span className="iw-sub num">{r.code}</span>
+                      </td>
+                      <td>{r.region}</td>
+                      <td className="num iw-nowrap">{dayText(allRps.find((x) => x.id === r.id)!.agreements.find((a) => a.status === 'accepted')?.effective ?? today)}</td>
+                      <td className="iw-acts">
+                        <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setRecForm({ rp: null, preset: r.id })}>
+                          Add record<span className="vh"> for {r.name}</span>
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <NoMatch what="RPs" onClear={() => setQ('')} />
+            <NoMatch what="RPs" onClear={() => (setQ(''), setRegion(''))} />
           )
-        ) : rpRows.filter((x) => has(q, x.rp.name, x.rp.code)).length ? (
-          <div className="stab-wrap">
-            <table className="itab">
-              <thead>
-                <tr>
-                  <th scope="col">RP</th>
-                  <th scope="col">Sales region</th>
-                  <th scope="col">Agreement</th>
-                  <th scope="col">Notices</th>
-                  <th scope="col">From</th>
-                  <th scope="col">To</th>
-                  <th scope="col">
-                    <span className="vh">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rpRows
-                  .filter((x) => has(q, x.rp.name, x.rp.code))
-                  .map(({ r, rp, ag, notices }) => (
-                    <tr key={r.rp}>
-                      <td>
-                        <span className="iw-strong">{rp.name}</span>
-                        <span className="iw-sub num">{rp.code}</span>
-                      </td>
-                      <td>{rp.region}</td>
-                      <td>
-                        {ag?.name}
-                        {ag?.status === 'Retired' && <span className="iw-sub">Retired</span>}
-                      </td>
-                      <td className="num">{notices}</td>
-                      <td className="num iw-nowrap">{dayText(r.from)}</td>
-                      <td className="num iw-nowrap">{r.to ? dayText(r.to) : <span className="cmuted">—</span>}</td>
-                      <td className="iw-acts">
-                        <MoreMenu
-                          id={`cset-rp-${r.rp}`}
-                          label={`More for ${rp.name}`}
-                          items={[
-                            { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setRecForm({ rp: r.rp }) },
-                            ...(openRp ? [{ id: 'open', label: 'Open RP', icon: 'external' as const, onPick: () => openRp(r.rp) }] : []),
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+        ) : recShown.length ? (
+          <>
+            <div className="stab-wrap">
+              <table className="itab cset-tab">
+                <thead>
+                  <tr>
+                    <th scope="col">RP</th>
+                    <th scope="col">Sales region</th>
+                    <th scope="col">Agreement</th>
+                    <th scope="col">Notices</th>
+                    <th scope="col">In force</th>
+                    <th scope="col">
+                      <span className="vh">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recPg.rows.map(({ r, rp, ag, notices }) => {
+                    const now = ag ? agNow(ag.id) : undefined;
+                    const items: MenuItem[] = [{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setRecForm({ rp: r.rp }) }, ...(openRp ? [{ id: 'open', label: 'Open RP', icon: 'external' as const, onPick: () => openRp(r.rp) }] : [])];
+                    return (
+                      <tr key={r.rp}>
+                        <td>
+                          <span className="iw-strong">{rp.name}</span>
+                          <span className="iw-sub num">{rp.code}</span>
+                        </td>
+                        <td>{rp.region}</td>
+                        <td>
+                          <span className="cset-ag">
+                            {ag?.name}
+                            {ag?.status === 'Retired' && <Pill tone="grey">Retired</Pill>}
+                          </span>
+                          <span className="iw-sub">{r.ownFlat != null ? `Own terms: ${pct(r.ownFlat)} flat` : now ? shareText(now.cv.body) : ''}</span>
+                        </td>
+                        <td>
+                          {notices.length ? (
+                            <span className="cset-list" title={notices.join('\n')}>
+                              {notices[0]}
+                              {notices.length > 1 && <span className="iw-sub num">and {notices.length - 1} more</span>}
+                            </span>
+                          ) : (
+                            <Muted>None</Muted>
+                          )}
+                        </td>
+                        <td className="iw-nowrap">
+                          <span className="num">{dayText(r.from)}</span>
+                          <span className="iw-sub num">{r.to ? `to ${dayText(r.to)}` : 'No end date'}</span>
+                        </td>
+                        <td className="iw-acts">
+                          <MoreMenu id={`cset-rp-${r.rp}`} label={`More for ${rp.name}`} items={items} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pager pg={recPg} what="records" />
+          </>
         ) : (
-          <NoMatch what="RP records" onClear={() => setQ('')} />
+          <NoMatch what="RP records" onClear={() => (setQ(''), setRegion(''), setAgFilter(''))} />
         )}
       </Card>
-      <LogsFold id="cset-rp-logs" logs={logs('rps')} />
     </>
   );
 
-  const agRows = s.agreements.filter((a) => has(q, a.name));
+  /* ---------- Agreements ---------- */
+  const retiredN = s.agreements.filter((a) => a.status === 'Retired').length;
+  const agRows = s.agreements.filter((a) => (agShow === 'all' || a.status !== 'Retired') && has(q, a.name, a.doc?.name));
   const agTab = (
-    <>
-      <p className="cline">The agreement variants GSP issues to RPs. Each RP record uses one.</p>
-      <Card count={`${agRows.length} agreements`} tools={<Search id="cset-ag-q" value={q} onChange={setQ} placeholder="Agreement" />} action={addBtn('agreements')}>
-        {agRows.length ? (
-          <div className="stab-wrap">
-            <table className="itab">
-              <thead>
-                <tr>
-                  <th scope="col">Agreement</th>
-                  <th scope="col">Share</th>
-                  {/* UI review, 8 Dec (C22): what the columns are */}
-                  <th scope="col">Tiers counted per</th>
-                  <th scope="col">Retrospective</th>
-                  <th scope="col">RPs on it</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">
-                    <span className="vh">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {agRows.map((rec) => {
-                  // QA r3 (B3): the version in force today; one still to start under it
-                  const vs = versionsOf<AgreementTerms>(agTermsOf(rec), rec.earlier);
-                  const cv = versionNow(vs, today) ?? vs[0];
-                  const a = { ...rec, ...cv.body };
-                  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
-                  return (
+    <Card
+      label="Agreements"
+      count={<Count n={agRows.length} one="agreement" many="agreements" />}
+      tools={
+        <>
+          <Seg label="Agreements to show" id="cset-ag-show" value={agShow} onChange={setAgShow} opts={[['active', 'Active'], ['all', `All, with ${retiredN} retired`]]} />
+          <Search id="cset-ag-q" value={q} onChange={setQ} placeholder="Agreement or its file" />
+        </>
+      }
+    >
+      {agRows.length ? (
+        <div className="stab-wrap">
+          <table className="itab cset-tab">
+            <thead>
+              <tr>
+                <th scope="col">Agreement</th>
+                <th scope="col">The RP’s share of GSP’s commission</th>
+                <th scope="col">Pays within</th>
+                <th scope="col">RPs on it</th>
+                <th scope="col">Status</th>
+                <th scope="col">
+                  <span className="vh">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {agRows.map((rec) => {
+                // QA r3 (B3): the version in force today; one still to start under it
+                const vs = versionsOf<AgreementTerms>(agTermsOf(rec), rec.earlier);
+                const cv = versionNow(vs, today) ?? vs[0];
+                const a = { ...rec, ...cv.body };
+                const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
+                const n = s.records.filter((r) => r.agreement === a.id).length;
+                const items: MenuItem[] = [
+                  { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setAgForm({ id: a.id }) },
+                  ...(a.earlier.length ? [{ id: 'versions', label: `Versions (${a.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'ag', id: a.id }) }] : []),
+                  ...(a.status === 'Active'
+                    ? [
+                        {
+                          id: 'retire',
+                          label: 'Retire',
+                          icon: 'archive' as const,
+                          danger: true,
+                          onPick: () =>
+                            ask(`Retire ${a.name}?`, 'Retire', <p>RPs on it keep it. New RP records can’t pick it.</p>, () => {
+                              retireAgreement(a.id, me);
+                              say(`${a.name} retired.`);
+                            }),
+                        },
+                      ]
+                    : []),
+                ];
+                return (
                   <tr key={a.id}>
                     <td>
                       <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => setAgForm({ id: a.id })}>
                         {a.name}
                       </button>
-                      {a.doc && <FileLink name={a.doc.name} />}
+                      <span className="iw-sub num">{versionFrom(cv)}</span>
+                      {a.doc ? <FileLink name={a.doc.name} /> : <span className="iw-sub">No document</span>}
                     </td>
-                    <td>
-                      {shareText(a)}
+                    <td className="cset-viz">
+                      <AgreementShare a={a} name={a.name} />
+                      {a.shareType !== 'Flat' && (
+                        <span className="iw-sub">
+                          {`Counted per ${a.countedPer.toLowerCase()}`}
+                          {a.retro ? (a.retroTop ? ', retrospective at the top band' : ', retrospective') : ''}
+                        </span>
+                      )}
                       {up.map((x) => (
                         <UpcomingNote key={x.n} v={x} detail={shareText(x.body)} />
                       ))}
                     </td>
-                    <td>{a.shareType === 'Flat' ? <span className="cmuted">No tiers</span> : a.countedPer}</td>
-                    <td>{a.retro ? (a.retroTop ? 'Yes, at the top band' : 'Yes') : 'No'}</td>
-                    <td className="num">{s.records.filter((r) => r.agreement === a.id).length}</td>
+                    <td className="num iw-nowrap">{`${a.payDays} days`}</td>
+                    <td>
+                      {n ? (
+                        <button type="button" className="cset-link num" onClick={() => (pick('rps'), setAgFilter(a.id))}>
+                          {`${n} ${n === 1 ? 'RP' : 'RPs'}`}
+                          <span className="vh"> on {a.name}: show them</span>
+                        </button>
+                      ) : (
+                        <Muted>None yet</Muted>
+                      )}
+                    </td>
                     <td>
                       <Pill tone={a.status === 'Active' ? 'ok' : 'grey'}>{a.status}</Pill>
                     </td>
                     <td className="iw-acts">
-                      <MoreMenu
-                        id={`cset-ag-${a.id}`}
-                        label={`More for ${a.name}`}
-                        items={[
-                          { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setAgForm({ id: a.id }) },
-                          ...(a.earlier.length ? [{ id: 'versions', label: `Versions (${a.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'ag', id: a.id }) }] : []),
-                          ...(a.status === 'Active'
-                            ? [
-                                {
-                                  id: 'retire',
-                                  label: 'Retire',
-                                  icon: 'archive' as const,
-                                  danger: true,
-                                  onPick: () =>
-                                    ask(`Retire ${a.name}?`, 'Retire', <p>RPs on it keep it. New RP records can’t pick it.</p>, () => {
-                                      retireAgreement(a.id, me);
-                                      say(`${a.name} retired.`);
-                                    }),
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
+                      <MoreMenu id={`cset-ag-${a.id}`} label={`More for ${a.name}`} items={items} />
                     </td>
                   </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <NoMatch what="agreements" onClear={() => setQ('')} />
-        )}
-      </Card>
-      <LogsFold id="cset-ag-logs" logs={logs('agreements')} />
-    </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <NoMatch what="agreements" onClear={() => (setQ(''), setAgShow('all'))} />
+      )}
+    </Card>
   );
 
-  const ntRows = s.notices.filter((n) => has(q, n.name, n.doc.name));
+  /* ---------- Notices ---------- */
+  const ntStatuses = ['Not issued', ...NOTICE_STATUSES] as string[];
+  const ntOrder = ['Not issued', 'Active', 'Upcoming', 'Ended'].filter((x) => ntStatuses.includes(x));
+  const ntBy = (st: string) => s.notices.filter((n) => noticeStatus(n, today) === st).length;
+  const ntRows = s.notices.filter((n) => has(q, n.name, n.doc.name) && (!ntSt || noticeStatus(n, today) === ntSt));
+  const ntPg = usePaged(ntRows, [q, ntSt]);
   const ntTab = (
-    <>
-      <p className="cline">{noticeRpsOnly ? 'Finance sets up each notice; you pick the RPs and master partners who get it. Saving them issues it.' : 'Offers for a time, to the RPs listed on each and every RP in its sales regions.'}</p>
-      <Card count={`${ntRows.length} notices`} tools={<Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />} action={noticeRpsOnly ? undefined : addBtn('notices')}>
-        {ntRows.length ? (
+    <Card
+      label="Notices"
+      count={<Count n={ntRows.length} one="notice" many="notices" />}
+      tools={
+        <>
+          <Search id="cset-nt-q" value={q} onChange={setQ} placeholder="Notice or its file" />
+          <Seg label="Status" id="cset-nt-status" value={ntSt} onChange={setNtSt} opts={[['', `All ${s.notices.length}`], ...ntOrder.filter((x) => ntBy(x)).map((x) => [x, `${x} ${ntBy(x)}`] as [string, string])]} />
+        </>
+      }
+    >
+      {ntRows.length ? (
+        <>
           <div className="stab-wrap">
-            <table className="itab cstack">
+            <table className="itab cset-tab">
               <thead>
                 <tr>
                   <th scope="col">Notice</th>
                   <th scope="col">Applications created</th>
-                  <th scope="col">Applies to</th>
-                  <th scope="col">Benefit</th>
-                  <th scope="col">RPs</th>
+                  <th scope="col">Who gets it</th>
+                  <th scope="col">Which enrolments</th>
+                  <th scope="col">What the RP gets</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="vh">Actions</span>
@@ -379,54 +481,94 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                 </tr>
               </thead>
               <tbody>
-                {ntRows.map((n) => {
+                {ntPg.rows.map((n) => {
                   const st = noticeStatus(n, today);
+                  const span = (Date.parse(n.ends) - Date.parse(n.starts)) / 864e5;
+                  const done = span > 0 ? Math.min(1, Math.max(0, (Date.parse(today) - Date.parse(n.starts)) / 864e5 / span)) : 0;
+                  const which = ([
+                    ['Where', n.dests],
+                    ['Levels', n.levels],
+                    ['Universities', n.unis.map(uniName)],
+                    ['Intakes', (n.intakes ?? []).map(intakeText)],
+                  ] as [string, string[]][]).filter(([, v]) => v.length);
+                  const who = whoText(n, rpName, mpName, rpCanUse).split('; ');
+                  const items: MenuItem[] = [
+                    ...(noticeRpsOnly ? [] : [{ id: 'edit', label: 'Edit', icon: 'edit' as const, onPick: () => setNtForm({ id: n.id }) }]),
+                    { id: 'rps', label: noticeRpsOnly ? 'Select RPs' : 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
+                    // R423 (Jovial, 4 Dec): no Issue: saving the RPs issues the notice
+                    ...(st !== 'Ended' && !noticeRpsOnly
+                      ? [
+                          {
+                            id: 'end',
+                            label: 'End now',
+                            icon: 'close' as const,
+                            danger: true,
+                            onPick: () =>
+                              ask(`End ${n.name} today?`, 'End now', <p>Enrolments after today don’t get it. Earlier ones keep it.</p>, () => {
+                                endNotice(n.id, me);
+                                say(`${n.name} ends today.`);
+                              }),
+                          },
+                        ]
+                      : []),
+                  ];
                   return (
                     <tr key={n.id}>
                       <td>
                         <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => (noticeRpsOnly ? setNtRps(n.id) : setNtForm({ id: n.id }))}>
                           {n.name}
                         </button>
-                        {/* UI review, 8 Dec (C21): the file as an icon link, not its name across three lines */}
                         <FileLink name={n.doc.name} />
                       </td>
-                      <td className="num iw-nowrap cstack__half" data-k="Applications created">
-                        {dayText(n.starts)} to {dayText(n.ends)}
+                      <td className="iw-nowrap">
+                        <span className="num">{dayText(n.starts)}</span>
+                        <span className="iw-sub num">{`to ${dayText(n.ends)}`}</span>
+                        {st === 'Active' && span > 0 && (
+                          <span className="cset-time" role="img" aria-label={`${Math.round(done * 100)}% of its time gone`}>
+                            <i style={{ width: `${done * 100}%` }} />
+                          </span>
+                        )}
                       </td>
-                      <td data-k="Applies to">{appliesText(n)}</td>
-                      <td data-k="Benefit">{benefitText(n, uniName)}</td>
-                      <td data-k="RPs">{whoText(n, rpName, mpName, rpCanUse)}</td>
-                      <td className="cstack__half" data-k="Status">
+                      <td>
+                        {who.map((w, i) => (i ? <span key={i} className="iw-sub">{w}</span> : <span key={i} className="cset-list">{w}</span>))}
+                      </td>
+                      <td>
+                        {which.length ? (
+                          <span className="cset-which">
+                            {which.map(([k, v]) => (
+                              <span key={k} className="cset-which__line">
+                                <span className="cset-which__k">{k}</span> {v.join(', ')}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          <Muted>Every enrolment</Muted>
+                        )}
+                      </td>
+                      <td>
+                        <span className="cset-benefit">
+                          <span className="cset-benefit__k">{n.benefit}</span>
+                          <span className="cset-benefit__v num">{benefitShort(n)}</span>
+                        </span>
+                        {n.benefit === 'Tiered share' && n.bands.length > 0 && <ShareSteps label={n.name} bands={n.bands} />}
+                        {/* Jovial, 14 Dec: every notice is paid on top; a tiered one says whether it counts toward the RP's tier; % of tuition is paid alone */}
+                        <span className="iw-sub">
+                          {n.benefit === 'Tiered share'
+                            ? `${countsToTier(n) ? 'Counts' : 'Doesn’t count'} toward the RP’s own tier${n.retro ? ', retrospective' : ''}`
+                            : n.benefit === '% of tuition'
+                              ? 'Paid alone: in place of the RP’s agreement on that student'
+                              : 'On top of the RP’s agreement'}
+                        </span>
+                      </td>
+                      <td>
                         {/* Jovial, 4 Dec: who issued it shows here; UI review, 8 Dec (C21): in the pill's tip */}
                         <span title={n.issued ? `Issued by ${n.issued.by} on ${dayText(new Date(n.issued.at).toISOString())}` : 'Saving its RPs issues it'}>
                           <Pill tone={!n.issued ? 'you' : st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
                         </span>
+                        {!n.issued && <span className="iw-sub">RP Ops issues it</span>}
                       </td>
                       <td className="iw-acts">
-                        <MoreMenu
-                          id={`cset-nt-${n.id}`}
-                          label={`More for ${n.name}`}
-                          items={[
-                            ...(noticeRpsOnly ? [] : [{ id: 'edit', label: 'Edit', icon: 'edit' as const, onPick: () => setNtForm({ id: n.id }) }]),
-                            { id: 'rps', label: noticeRpsOnly ? 'Select RPs' : 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
-                            // R423 (Jovial, 4 Dec): no Issue: saving the RPs issues the notice
-                            ...(st !== 'Ended' && !noticeRpsOnly
-                              ? [
-                                  {
-                                    id: 'end',
-                                    label: 'End now',
-                                    icon: 'close' as const,
-                                    danger: true,
-                                    onPick: () =>
-                                      ask(`End ${n.name} today?`, 'End now', <p>Enrolments after today don’t get it. Earlier ones keep it.</p>, () => {
-                                        endNotice(n.id, me);
-                                        say(`${n.name} ends today.`);
-                                      }),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                        />
+                        <MoreMenu id={`cset-nt-${n.id}`} label={`More for ${n.name}`} items={items} />
                       </td>
                     </tr>
                   );
@@ -434,181 +576,260 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
               </tbody>
             </table>
           </div>
-        ) : (
-          <NoMatch what="notices" onClear={() => setQ('')} />
-        )}
-      </Card>
-      <LogsFold id="cset-nt-logs" logs={logs('notices')} />
-    </>
+          <Pager pg={ntPg} what="notices" />
+        </>
+      ) : (
+        <NoMatch what="notices" onClear={() => (setQ(''), setNtSt(''))} />
+      )}
+    </Card>
   );
 
+  /* ---------- University terms ---------- */
+  const unis = ctxUnis();
+  const withoutTerms = unisWithoutTerms(s, unis);
   const dests = [...new Set(unis.map((u) => u.country as string))].sort();
-  const tmRows = (tile ? withoutTerms : unis).filter((u) => has(q, u.name, ipName(u.ip)) && passes(dest, u.country));
+  const tmMatch = (u: (typeof unis)[number]) => has(q, u.name, ipName(u.ip)) && (!dest || u.country === dest);
+  const tmRows = unis.filter((u) => s.terms.some((t) => t.uni === u.id)).filter(tmMatch);
+  const tmNone = withoutTerms.filter(tmMatch);
   // Jovial, 10 Dec: 10 universities a page
-  const tmPg = usePaged(tmRows, [q, tile, dest.join('|')], 10);
+  const tmPg = usePaged(tmRows, [q, dest], 10);
   const tmTab = (
     <>
-      <p className="cline">What each university pays GSP. Entered before the university goes live.</p>
-      {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`)}
-      <Card count={tile ? `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'} without terms` : `${tmRows.length} ${tmRows.length === 1 ? 'university' : 'universities'}, ${tmRows.filter((u) => s.terms.some((t) => t.uni === u.id)).length} with terms`} tools={<><Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" /><Filter id="cset-tm-dest" label="Destination" all="All destinations" value={dest} options={dests} onChange={setDest} /></>} action={addBtn('terms')}>
-        {tmRows.length ? (
+      {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`, 'Show terms')}
+      <Card
+        label={tile ? 'Universities without terms' : 'University terms'}
+        count={tile ? <Count n={tmNone.length} one="university without terms" many="universities without terms" /> : <Count n={tmRows.length} one="university" many="universities" />}
+        tools={
           <>
-          <div className="stab-wrap">
-            <table className="itab">
-              <thead>
-                <tr>
-                  <th scope="col">University</th>
-                  <th scope="col">Currency</th>
-                  <th scope="col">Rates</th>
-                  <th scope="col">Trigger</th>
-                  <th scope="col">Frequency</th>
-                  <th scope="col">Pay within</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">
-                    <span className="vh">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {tmPg.rows.map((u) => {
-                  const rec = s.terms.find((x) => x.uni === u.id);
-                  // QA r3 (B3): the version in force today; one still to start is shown under it, with its day
-                  const vs = rec ? termsVersions(rec) : [];
-                  const cv = versionNow(vs, today) ?? vs[0];
-                  const t = cv?.body;
-                  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
-                  const cur = t?.currency || CURRENCY[u.country];
-                  const ip = ipName(u.ip);
-                  return (
-                    // UI review, 8 Dec (C20): the row opens the university's terms (or adds them); ⋯ has the rest
-                    <tr key={u.id} className="cset__row" onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a')) (rec ? setTmForm({ uni: u.id }) : setTmForm({ uni: null, preset: u.id })); }}>
-                      <td>
-                        <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => (rec ? setTmForm({ uni: u.id }) : setTmForm({ uni: null, preset: u.id }))}>
-                          {u.name}
-                        </button>
-                        {/* UI review, 8 Dec (C19): the partner only when it's another organisation */}
-                        {ip && ip !== u.name && <span className="iw-sub">{ip}</span>}
-                      </td>
-                      <td>{cur}</td>
-                      <td title={t ? ratesText(t, cur) : undefined}>{t ? ratesShort(t, cur) : <span className="cmuted">—</span>}</td>
-                      <td>{t?.trigger ?? <span className="cmuted">—</span>}</td>
-                      <td>{t ? `${t.payUnit}, ${chargeText(t.charge, cur).replace(/^The /, '').toLowerCase()}` : '—'}</td>
-                      <td className="num iw-nowrap">{t ? `${t.payDays} days` : '—'}</td>
-                      <td>
-                        {t ? <Pill tone="ok">Entered</Pill> : <Pill tone="you">Missing</Pill>}
-                        {cv && vs.length > 1 && <span className="iw-sub">{versionLine(cv, vs.length)}</span>}
-                        {up.map((x) => (
-                          <UpcomingNote key={x.n} v={x} text={changesText(x.n, cv.body, x.body, cur)} />
-                        ))}
-                      </td>
-                      <td className="iw-acts">
-                        <MoreMenu
-                          id={`cset-tm-${u.id}`}
-                          label={`More for ${u.name}`}
-                          items={[
-                            rec ? { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) } : { id: 'add', label: 'Add university terms', icon: 'plus', onPick: () => setTmForm({ uni: null, preset: u.id }) },
-                            ...(rec?.earlier.length ? [{ id: 'versions', label: `Versions (${rec.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'terms', id: u.id }) }] : []),
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <Pager pg={tmPg} what="universities" />
+            <Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />
+            <div className="cset-filter">
+              <SelectMenu id="cset-tm-dest" label="Destination" value={dest} onChange={setDest} placeholder="Every destination" options={[{ value: '', label: 'Every destination' }, ...dests.map((d) => ({ value: d, label: d }))]} />
+            </div>
+          </>
+        }
+      >
+        {tile ? (
+          tmNone.length ? (
+            <div className="stab-wrap">
+              <table className="itab cset-tab">
+                <thead>
+                  <tr>
+                    <th scope="col">University</th>
+                    <th scope="col">Destination</th>
+                    <th scope="col">Currency</th>
+                    <th scope="col">
+                      <span className="vh">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tmNone.map((u) => {
+                    const ip = ipName(u.ip);
+                    return (
+                      <tr key={u.id}>
+                        <td>
+                          <span className="iw-strong">{u.name}</span>
+                          {ip && ip !== u.name && <span className="iw-sub">{ip}</span>}
+                        </td>
+                        <td>{u.country}</td>
+                        <td>{CURRENCY[u.country]}</td>
+                        <td className="iw-acts">
+                          <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setTmForm({ uni: null, preset: u.id })}>
+                            Enter terms<span className="vh"> for {u.name}</span>
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <NoMatch what="universities" onClear={() => (setQ(''), setDest(''))} />
+          )
+        ) : tmRows.length ? (
+          <>
+            <div className="stab-wrap">
+              <table className="itab cset-tab">
+                <thead>
+                  <tr>
+                    <th scope="col">University</th>
+                    <th scope="col">What GSP earns</th>
+                    <th scope="col">Paid</th>
+                    <th scope="col">Pays within</th>
+                    <th scope="col">In force</th>
+                    <th scope="col">
+                      <span className="vh">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tmPg.rows.map((u) => {
+                    const rec = s.terms.find((x) => x.uni === u.id)!;
+                    // QA r3 (B3): the version in force today; one still to start is shown under it, with its day
+                    const vs = termsVersions(rec);
+                    const cv = versionNow(vs, today) ?? vs[0];
+                    const t = cv.body;
+                    const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
+                    const cur = t.currency || CURRENCY[u.country];
+                    const ip = ipName(u.ip);
+                    const from = cv.from ?? rec.startsFrom ?? null;
+                    return (
+                      // UI review, 8 Dec (C20): the row opens the university's terms; ⋯ has the rest
+                      <tr key={u.id} className="cset__row" onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a')) setTmForm({ uni: u.id }); }}>
+                        <td>
+                          <button type="button" className="btn btn--link iw-strong cset__open" onClick={() => setTmForm({ uni: u.id })}>
+                            {u.name}
+                          </button>
+                          {/* UI review, 8 Dec (C19): the partner only when it's another organisation */}
+                          <span className="iw-sub">{[ip && ip !== u.name ? ip : '', u.country, cur].filter(Boolean).join(' · ')}</span>
+                        </td>
+                        <td title={ratesText(t, cur)}>
+                          <Rates t={t} cur={cur} />
+                        </td>
+                        <td>
+                          {`${t.payUnit}, ${chargeText(t.charge, cur).replace(/^The /, '').toLowerCase()}`}
+                          <span className="iw-sub">{`Earned on ${t.trigger.toLowerCase()}`}</span>
+                        </td>
+                        <td className="num iw-nowrap">{`${t.payDays} days`}</td>
+                        <td className="iw-nowrap">
+                          <span className="num">{from ? dayText(from) : 'Every intake'}</span>
+                          <span className="iw-sub num">{`Version ${cv.n}`}</span>
+                          {up.map((x) => (
+                            <UpcomingNote key={x.n} v={x} />
+                          ))}
+                        </td>
+                        <td className="iw-acts">
+                          <MoreMenu
+                            id={`cset-tm-${u.id}`}
+                            label={`More for ${u.name}`}
+                            items={[
+                              { id: 'edit', label: 'Edit terms', icon: 'edit', onPick: () => setTmForm({ uni: u.id }) },
+                              ...(rec.earlier.length ? [{ id: 'versions', label: `Versions (${rec.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'terms', id: u.id }) }] : []),
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pager pg={tmPg} what="universities" />
           </>
         ) : (
-          <NoMatch what="universities" onClear={() => (setQ(''), setTile(''), setDest([]))} />
+          <NoMatch what="universities" onClear={() => (setQ(''), setDest(''))} />
         )}
       </Card>
-      <LogsFold id="cset-tm-logs" logs={logs('terms')} />
     </>
   );
 
+  /* ---------- Institution partners ---------- */
   const grRows = s.groups.filter((g) => has(q, g.name, ...g.members.map(uniName)));
   const grTab = (
-    <>
-      <p className="cline">Institution partners whose universities count together for a tier and GSP’s bonuses: all of a partner’s universities, or some. Their students earn the IP’s lines on top of each university’s own terms.</p>
-      <Card count={`${grRows.length} ${grRows.length === 1 ? "institution partner" : "institution partners"}`} tools={<Search id="cset-gr-q" value={q} onChange={setQ} placeholder="Institution partner or university" />} action={addBtn('groups')}>
-        {grRows.length ? (
-          <div className="stab-wrap">
-            <table className="itab">
-              <thead>
-                <tr>
-                  <th scope="col">Institution partner</th>
-                  <th scope="col">Universities that count</th>
-                  <th scope="col">Tier</th>
-                  <th scope="col">Counted per</th>
-                  <th scope="col">Bonus schemes</th>
-                  <th scope="col">
-                    <span className="vh">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {grRows.map((rec) => {
-                  // QA r3 (B3): the version in force today; one still to start under it
-                  const vs = versionsOf<GroupTerms>(groupTermsOf(rec), rec.earlier);
-                  const cv = versionNow(vs, today) ?? vs[0];
-                  const g = { ...rec, ...cv.body };
-                  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
-                  const home = ctxUnis().find((u) => u.id === g.members[0])?.country;
-                  const cur = home ? CURRENCY[home] : '';
-                  return (
-                    <tr key={g.id}>
-                      <td>
-                        <span className="iw-strong">{g.name}</span>
-                      </td>
-                      <td>
-                        {g.members.map(uniName).join(', ')}
-                        {ctxUnis().filter((u) => u.ip === g.ip).length > g.members.length && <span className="iw-sub">{`${g.members.length} of ${ctxUnis().filter((u) => u.ip === g.ip).length}`}</span>}
-                      </td>
-                      <td>
-                        {g.bands.length ? bandsText(g.bands, '%', cur) : <span className="cmuted">—</span>}
-                        {up.map((x) => (
-                          <UpcomingNote key={x.n} v={x} detail={x.body.bands.length ? bandsText(x.body.bands, '%', cur) : 'no tier'} />
-                        ))}
-                      </td>
-                      <td>
-                        {g.countedPer}
-                        {g.tierPerCountry && <span className="iw-sub">Per student nationality</span>}
-                      </td>
-                      <td>{g.bonus.length ? g.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('; ') : <span className="cmuted">—</span>}</td>
-                      <td className="iw-acts">
-                        <MoreMenu
-                          id={`cset-gr-${g.id}`}
-                          label={`More for ${g.name}`}
-                          items={[
-                            { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setGrForm({ id: g.id }) },
-                            ...(g.earlier?.length ? [{ id: 'versions', label: `Versions (${g.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'group', id: g.id }) }] : []),
-                            {
-                              id: 'delete',
-                              label: 'Delete',
-                              icon: 'trash',
-                              danger: true,
-                              onPick: () =>
-                                ask(`Delete ${g.name}’s terms?`, 'Delete', <p>Its universities are counted on their own from now. Lines already invoiced don’t change.</p>, () => {
-                                  deleteGroup(g.id, me);
-                                  say(`${g.name} deleted.`);
-                                }),
-                            },
-                          ]}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <NoMatch what="institution partners" onClear={() => setQ('')} />
-        )}
-      </Card>
-      <LogsFold id="cset-gr-logs" logs={logs('groups')} />
-    </>
+    <Card label="Institution partners’ terms" count={<Count n={grRows.length} one="institution partner" many="institution partners" />} tools={<Search id="cset-gr-q" value={q} onChange={setQ} placeholder="Institution partner or university" />}>
+      {grRows.length ? (
+        <div className="stab-wrap">
+          <table className="itab cset-tab">
+            <thead>
+              <tr>
+                <th scope="col">Institution partner</th>
+                <th scope="col">Universities that count</th>
+                <th scope="col">IP tier</th>
+                <th scope="col">GSP’s bonus schemes</th>
+                <th scope="col">
+                  <span className="vh">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {grRows.map((rec) => {
+                // QA r3 (B3): the version in force today; one still to start under it
+                const vs = versionsOf<GroupTerms>(groupTermsOf(rec), rec.earlier);
+                const cv = versionNow(vs, today) ?? vs[0];
+                const g = { ...rec, ...cv.body };
+                const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
+                const home = ctxUnis().find((u) => u.id === g.members[0])?.country;
+                const cur = home ? CURRENCY[home] : '';
+                const ofIp = ctxUnis().filter((u) => u.ip === g.ip).length;
+                return (
+                  <tr key={g.id}>
+                    <td>
+                      <span className="iw-strong">{g.name}</span>
+                      <span className="iw-sub num">{versionFrom(cv)}</span>
+                    </td>
+                    <td>
+                      <span className="num">{g.members.length}</span> {g.members.length === 1 ? 'university' : 'universities'}
+                      {ofIp > g.members.length && <span className="num">{` of ${ofIp}`}</span>}
+                      <span className="iw-sub">{g.members.map(uniName).join(', ')}</span>
+                    </td>
+                    <td>
+                      {g.bands.length ? (
+                        <>
+                          <span className="cset-rates">
+                            {g.bands.map((b, i) => (
+                              <span key={i} className="cset-rate">
+                                <b className="num">{b.amt != null ? money(b.amt, cur) : pct(b.pct)}</b>
+                                <span className="num">{`${range(b)} students`}</span>
+                              </span>
+                            ))}
+                          </span>
+                          <span className="iw-sub">
+                            {`Counted per ${g.countedPer.toLowerCase()}`}
+                            {g.tierRetro ? ', retrospective' : ''}
+                            {g.tierPerCountry ? ', per student nationality' : ''}
+                          </span>
+                        </>
+                      ) : (
+                        <Muted>No tier</Muted>
+                      )}
+                      {up.map((x) => (
+                        <UpcomingNote key={x.n} v={x} detail={x.body.bands.length ? bandsText(x.body.bands, '%', cur) : 'no tier'} />
+                      ))}
+                    </td>
+                    <td>
+                      {g.bonus.length ? (
+                        g.bonus.map((b) => (
+                          <span key={b.name} className="cset-list">
+                            {b.name}
+                            <span className="iw-sub">{bonusText(b, cur)}</span>
+                          </span>
+                        ))
+                      ) : (
+                        <Muted>None</Muted>
+                      )}
+                    </td>
+                    <td className="iw-acts">
+                      <MoreMenu
+                        id={`cset-gr-${g.id}`}
+                        label={`More for ${g.name}`}
+                        items={[
+                          { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setGrForm({ id: g.id }) },
+                          ...(g.earlier?.length ? [{ id: 'versions', label: `Versions (${g.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'group', id: g.id }) }] : []),
+                          {
+                            id: 'delete',
+                            label: 'Delete',
+                            icon: 'trash',
+                            danger: true,
+                            onPick: () =>
+                              ask(`Delete ${g.name}’s terms?`, 'Delete', <p>Its universities are counted on their own from now. Lines already invoiced don’t change.</p>, () => {
+                                deleteGroup(g.id, me);
+                                say(`${g.name} deleted.`);
+                              }),
+                          },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <NoMatch what="institution partners" onClear={() => setQ('')} />
+      )}
+    </Card>
   );
 
   // the Versions sheet of whichever record asked for it (Jovial, 2 Dec, A11)
@@ -625,8 +846,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
     if (gr) {
       const home = ctxUnis().find((u) => u.id === gr.members[0])?.country;
       const cur = home ? CURRENCY[home as keyof typeof CURRENCY] : '';
-      const { members, bands, countedPer, yearStart, tierRetro, tierPerCountry, tierLevels, bandBonuses, bonus, notes } = gr;
-      const vs = versionsOf<GroupTerms>({ members, bands, countedPer, yearStart, tierRetro, tierPerCountry, tierLevels, bandBonuses, bonus, notes }, gr.earlier);
+      const vs = versionsOf<GroupTerms>(groupTermsOf(gr), gr.earlier);
       return <VersionsSheet open title={`${gr.name}’s IP terms: versions`} versions={vs} words={(b) => groupWords(b, cur, uniName)} saved={(v) => (v.until ? gr.earlier?.find((e) => e.until === v.until)?.saved : gr.updated)} onRestore={(b, n) => (close(), setGrForm({ id: gr.id, seed: { body: b, n } }))} onClose={close} />;
     }
     const ag = ver?.kind === 'ag' ? s.agreements.find((a) => a.id === ver.id) : undefined;
@@ -644,70 +864,93 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
     return null;
   })();
 
-  // Jovial, 2 Dec: how GSP pays each master partner for its RPs' students
+  /* ---------- Master partners (Jovial, 2 Dec) ---------- */
+  const mpMissing = mpsWithoutTerms(s);
   const mpTab = (
     <>
-      <p className="cline">How GSP pays each master partner for its RPs’ students: only the MP (its RPs get nothing from GSP), or both the MP and each RP. A flat %, of what GSP earns; it changes from a day and never ends.</p>
-      <Card count={`${(s.mpTerms ?? []).length} with terms`} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />} action={addBtn('mps')}>
-        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ("")} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} />
+      {mpMissing.length > 0 && (
+        <div className="cset-note" role="status">
+          <Icon name="info" size={18} />
+          <p>
+            <b className="num">{mpMissing.length}</b> {`${mpMissing.length === 1 ? 'master partner has' : 'master partners have'} no terms yet: ${mpMissing.map((m) => m.name).join(', ')}.`}
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setMpForm({ mp: null })}>
+            Add terms
+          </Button>
+        </div>
+      )}
+      <Card label="Master partners’ terms" count={<Count n={(s.mpTerms ?? []).length} one="master partner" many="master partners" />} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />}>
+        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ('')} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} />
       </Card>
-      <LogsFold id="cset-mp-logs" logs={logs('mps')} />
     </>
   );
 
+  /* ---------- Settings: Nesil's cards ---------- */
   const S = s.settings;
   const stTab = (
-    <>
-      <div className="cset__lead">
-        <p className="cline">The rules every commission line follows, for every university and RP. Finance changes them with Edit settings; each change is logged below.</p>
-        {addBtn('settings')}
-      </div>
+    <div className="cset-settings">
       {(
         [
-          ['cset-st-dates', 'Dates and claims', 'How periods are counted, and what to use when a date is missing.', [
+          ['clock', 'Dates and claims', [
             ['Financial year starts', new Date(Date.UTC(2000, S.fyStart - 1, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })],
             ['Census fallback', `${S.fallbackWeeks} weeks after the study period starts (an estimated date)`],
             ['To review takes', `Ready to invoice lines, plus Expected lines due within ${S.reviewDueDays ?? 30} days`],
             ['RPs can claim for', `${S.rpClaimMonths} months after the study period ends`],
             ['Chase a recovery after', `${S.recoveryChaseDays ?? 90} days with nothing to set it against`],
           ]],
-          ['cset-st-invoices', 'Invoices and tax', 'What goes on GSP’s invoices to universities, and the file size allowed for uploads.', [
+          ['wallet', 'Invoices and tax', [
             ['GST on invoices to universities', Object.entries(S.gst).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
             // UI review, 8 Dec (C23): an example, with the pattern in its tip
             ['GSP’s invoice number', <span title={`Pattern: ${S.invoiceFormat}`}>{s.terms[0] ? `Like ${nextInvoiceNumber(s, s.terms[0].uni, today)}` : S.invoiceFormat}</span>],
             ['Invoices to universities go from', S.invoiceFrom],
             ['Largest file', `${S.maxFileMb} MB`],
           ]],
-          ['cset-st-lists', 'RP invoices and numbers', 'GST on RP invoices, by the RP’s country, and the invoice and bill number prefixes.', [
+          ['doc', 'RP invoices and numbers', [
             ['GST on RP invoices', Object.entries(S.rpGst ?? {}).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
             ['Invoice, credit note and bill number prefixes', `${S.invPrefix || 'None'} · ${S.cnPrefix || 'None'} · ${S.billPrefix || 'None'}`],
           ]],
-        ] as [string, string, string, ([string, ReactNode] | [string, ReactNode, 'wide'])[]][]
-      ).map(([id, title, note, items]) => (
-        <section key={id} className="card irsec cset__facts" aria-labelledby={id}>
-          <div className="irsec__head">
-            <div className="irsec__t">
-              <h2 className="irsec__title" id={id}>
-                {title}
-              </h2>
-              <p className="irsec__note">{note}</p>
-            </div>
-          </div>
-          <Facts items={items} />
+        ] as [IconName, string, [string, ReactNode][]][]
+      ).map(([icon, title, rows]) => (
+        <section key={title} className="card cset-scard" aria-label={title}>
+          <h2 className="cset-scard__title">
+            <span className="cset-scard__icon" aria-hidden="true">
+              <Icon name={icon} size={18} />
+            </span>
+            {title}
+          </h2>
+          <dl className="cset-scard__dl">
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       ))}
-      <LogsFold id="cset-st-logs" logs={logs('settings')} />
-    </>
+    </div>
   );
 
   const notice = ntRps ? s.notices.find((n) => n.id === ntRps) ?? null : null;
+  const lead = tab === 'notices' && noticeRpsOnly ? 'Finance sets up each notice; you pick the RPs and master partners who get it. Saving them issues it.' : TABS.find((t) => t.key === tab)?.lead;
+  const logArea: Record<SetupTab, [string, string]> = { rps: ['cset-rp-logs', 'rps'], agreements: ['cset-ag-logs', 'agreements'], notices: ['cset-nt-logs', 'notices'], mps: ['cset-mp-logs', 'mps'], terms: ['cset-tm-logs', 'terms'], groups: ['cset-gr-logs', 'groups'], settings: ['cset-st-logs', 'settings'] };
   return (
     <div className="ipage csetup">
-      <PageHead title="Setup" lead="Every RP’s and every university’s commission terms, the agreements GSP issues, its notices, institution partners’ terms and the settings." />
+      <PageHead title="Setup" lead="What universities pay GSP, what GSP pays RPs and master partners, and the rules every commission line follows.">
+        {act && (
+          <Button iconLeft={<Icon name={act[2]} size={18} />} onClick={act[1]}>
+            {act[0]}
+          </Button>
+        )}
+      </PageHead>
       {/* Jovial, 18 Nov: RP Ops sets up RP records and agreements (a part of what Finance edits) */}
-      <RecordTabs id="csetup" label="Setup" tab={tab} setTab={pick} tabs={TABS.filter((t) => !only || only.includes(t.key)).map((t) => ({ ...t, n: counts[t.key] }))} />
+      <RecordTabs id="csetup" label="Setup" tab={tab} setTab={pick} tabs={TABS.filter((t) => !only || only.includes(t.key)).map((t) => ({ key: t.key, label: t.label, n: counts[t.key] }))} />
       <TabPanel id="csetup" tab={tab}>
-        {{ rps: rpsTab, agreements: agTab, notices: ntTab, terms: tmTab, groups: grTab, mps: mpTab, settings: stTab }[tab]}
+        <div className="cset__main">
+          <p className="cset-head__lead">{lead}</p>
+          {{ rps: rpsTab, agreements: agTab, notices: ntTab, terms: tmTab, groups: grTab, mps: mpTab, settings: stTab }[tab]}
+          <LogsFold id={logArea[tab][0]} logs={logs(logArea[tab][1])} />
+        </div>
       </TabPanel>
 
       <RecordForm
@@ -799,6 +1042,46 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
       <NoticeRps notice={notice} me={me} onClose={() => setNtRps(null)} say={say} ask={ask} />
       {dialog}
     </div>
+  );
+}
+
+/**
+ * What GSP earns (Nesil's chips): each rate once, with the program levels on it, then "+ Tiers", "+ Exceptions" and the
+ * other layers the terms have. A level's year-1 rate shows; rates by year of the course stay in the editor (and the tip).
+ */
+function Rates({ t, cur }: { t: TermsBody; cur: string }) {
+  const order = COMM_LEVELS as readonly string[];
+  const levels = (Object.keys({ ...t.rates, ...t.fixed }) as (keyof TermsBody['rates'])[]).filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+  const groups = new Map<string, string[]>();
+  levels.forEach((l) => {
+    const v = t.fixed[l] !== undefined ? money(t.fixed[l]!, cur) : pct(t.rates[l]!);
+    groups.set(v, [...(groups.get(v) ?? []), l]);
+  });
+  if (!groups.size) return <Muted>No rates yet</Muted>;
+  const layers = [
+    levels.some((l) => byYear(t, l)) && 'Rates by year',
+    t.bands.length && 'Tiers',
+    t.rateRows.length && 'Exceptions',
+    t.promos.length && 'Promotions',
+    t.addl.length && 'Additional commission',
+    t.bonus.length && 'Bonus schemes',
+  ].filter(Boolean) as string[];
+  return (
+    <span className="cset-rates">
+      {[...groups].map(([v, ls]) => (
+        <span key={v} className="cset-rate">
+          <b className="num">{v}</b>
+          <span>{groups.size === 1 ? `${ls.length} ${ls.length === 1 ? 'level' : 'levels'}` : ls.join(', ')}</span>
+        </span>
+      ))}
+      {layers.length > 0 && (
+        <span className="cset-layers">
+          {layers.map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -904,8 +1187,6 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
   );
 }
 
-/** "Version 2 of 3, in force since 1 Jan 2026": a list row's version in force today (QA r3, B3). */
-const versionLine = (v: Version<unknown>, total: number) => `Version ${v.n} of ${total}, ${v.from ? `in force since ${dayText(v.from)}` : 'in force from the start'}`;
 /** An agreement's or IP terms' body, without the record's keys and stamps. */
 const agTermsOf = (a: { id: string; name: string; status: unknown; created: unknown; updated: unknown; earlier: unknown } & AgreementTerms): AgreementTerms => {
   const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;

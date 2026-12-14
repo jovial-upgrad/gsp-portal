@@ -102,7 +102,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     const confirm = async (name) => { await dlg().getByRole('button', { name, exact: true }).click(); await wait(900); };
     const save = async () => { await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700); };
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
-    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Entered' }).first();
+    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Version' }).first(); // 15 Dec: the list holds only universities with terms (Nesil's layout), each with its version
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     // B2: the default day is today and it's valid
     await rowMenu(p, uni, /^Edit/);
