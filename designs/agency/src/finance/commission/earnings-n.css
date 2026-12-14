@@ -1,0 +1,205 @@
+/* RP's (and MP's) Commission page in Nesil's layout (15 Dec): her earnings.css, for our Earnings.tsx and MpEarnings.tsx */
+.ern-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-16); margin-top: var(--sp-16); }
+.ern-stages { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-16); }
+.ern-stages .ichip { height: 40px; }
+.ern-tile { display: grid; gap: var(--sp-6); align-content: start; padding: var(--sp-20); }
+.ern-tile__k { font-size: var(--t-label); color: var(--text-2); }
+.ern-tile__v { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); color: var(--text); overflow-wrap: anywhere; }
+.ern-tile__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+/* 17 Nov: this quarter's card is outlined */
+.ern-tile.is-now { border: 2px solid var(--text); padding: calc(var(--sp-20) - 1px); }
+.ern-h2 { font-size: var(--t-subtitle); font-weight: var(--fw-semi); color: var(--text); }
+.ern-lead { margin-top: var(--sp-4); font-size: var(--t-label); color: var(--text-2); max-width: 70ch; }
+.ern-strong { display: block; font-weight: var(--fw-medium); color: var(--text); }
+.ern-sub { display: block; margin-top: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.ern-send { margin-top: var(--sp-16); padding: var(--sp-20); }
+.ern-send__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--sp-16); }
+.ern-send__acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.ern-send__list { margin: var(--sp-16) 0 0; padding: 0; list-style: none; }
+.ern-send__list li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); padding: var(--sp-12) 0; border-top: 1px solid var(--line); }
+.ern-send__list li:first-child { border-top: 0; }
+.ern-lines { margin-top: var(--sp-16); }
+.ern-lines__head { padding: var(--sp-20) var(--sp-20) var(--sp-16); }
+.ern-tab td { vertical-align: top; }
+/* 10 Nov (Nesil): every column as wide as what it holds, with the same 24 between each (12 either side); the last takes what's left */
+
+.ern-date { white-space: nowrap; }
+.ern-inv { overflow-wrap: anywhere; font-size: var(--t-label); }
+.ern-invlink { margin-top: -6px; white-space: nowrap; overflow-wrap: normal; }
+.ern-invlink svg { flex: none; }
+.ern-amt-k { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.ern-tip { position: relative; display: inline-grid; place-items: center; color: var(--text-3); cursor: help; }
+.ern-tip__box { position: absolute; top: calc(100% + 6px); left: 50%; z-index: 5; width: 240px; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-sm); background: var(--text); color: var(--surface); font-size: var(--t-caption); font-weight: var(--fw-regular, 400); line-height: var(--lh-caption); white-space: normal; text-transform: none; letter-spacing: 0; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out); }
+.ern-tip:hover .ern-tip__box, .ern-tip:focus-visible .ern-tip__box { opacity: 1; }
+.ern-tip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 50%; }
+/* pop-ups */
+.ern-sheet { width: min(620px, 100%); }
+.ern-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-16) var(--sp-20); }
+.ern-wide { grid-column: 1 / -1; }
+.ern-form { display: grid; gap: var(--sp-16); }
+.ern-cover { display: grid; gap: var(--sp-8); }
+.ern-cover .req { color: var(--bad); }
+/* GSP's filled-in tax invoice: a sheet of paper */
+.sheet.sheet--center.ern-invsheet { width: min(940px, 100%); }
+.ern-paper { display: grid; gap: var(--sp-24); padding: var(--sp-32); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
+.ern-paper__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-16); }
+.ern-paper__title { font-size: var(--t-title); font-weight: var(--fw-semi); }
+.ern-paper__meta { display: grid; gap: var(--sp-4); margin: 0; text-align: right; }
+.ern-paper__meta div { display: flex; justify-content: flex-end; gap: var(--sp-8); }
+.ern-paper__meta dt, .ern-paper__k { font-size: var(--t-caption); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.ern-paper__meta dd { margin: 0; }
+.ern-paper__parties { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-24); }
+.ern-paper__parties p { margin: 0; line-height: 1.6; }
+.ern-paper__tab { width: 100%; border-collapse: collapse; font-size: var(--t-label); }
+.ern-paper__tab th { padding: var(--sp-8); border-bottom: 1px solid var(--line); font-size: var(--t-caption); font-weight: var(--fw-semi); letter-spacing: 0.04em; text-align: left; text-transform: uppercase; color: var(--text-3); }
+.ern-paper__tab td { padding: var(--sp-12) var(--sp-8); border-bottom: 1px solid var(--line); vertical-align: top; }
+.ern-r { text-align: right !important; white-space: nowrap; }
+.ern-paper__sums { display: grid; gap: var(--sp-16); justify-self: end; width: min(380px, 100%); margin: 0; }
+.ern-paper__cur { display: grid; gap: var(--sp-6); }
+.ern-paper__cur div { display: flex; justify-content: space-between; gap: var(--sp-16); }
+.ern-paper__cur dd { margin: 0; }
+.ern-paper__total { padding-top: var(--sp-8); border-top: 1px solid var(--text); font-weight: var(--fw-semi); }
+.ern-paper__pay { font-size: var(--t-label); color: var(--text-2); }
+@media (max-width: 900px) {
+  .ern-tiles { grid-template-columns: 1fr; }
+  .ern-send__head { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .ern-grid, .ern-paper__parties { grid-template-columns: 1fr; }
+    .ern-paper { padding: var(--sp-16); }
+}
+
+/* ---------- 17 Nov (Nesil's reference): three tabs; Overview's tier, terms and chart; the students' cards; the lines' filters ---------- */
+.ern-tabs { margin-top: var(--sp-16); }
+.ern-panel { display: grid; gap: var(--sp-16); margin-top: var(--sp-16); }
+.ern-panel > .ern-tiles, .ern-panel > .ern-send, .ern-panel > .ern-lines { margin-top: 0; }
+.ern-panel .irsec { display: grid; gap: var(--sp-16); padding: var(--sp-20); }
+.ern-unlock__note { font-size: var(--t-label); color: var(--text-2); }
+.ern-unlock__bonus { display: grid; gap: var(--sp-4); }
+.ern-terms { margin: 0; padding: 0; list-style: none; }
+.ern-terms li { display: grid; gap: var(--sp-4); padding: var(--sp-12) 0; border-top: 1px solid var(--line); }
+.ern-terms li:first-child { border-top: 0; padding-top: 0; }
+.ern-terms__v { font-size: var(--t-label); color: var(--text-2); }
+.ern-terms__old { font-size: var(--t-label); color: var(--text-3); }
+.ern-chart__acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.ern-chart__acts .sseg__label { position: relative; }
+.ern-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-12); height: 224px; }
+/* 14 Dec (the guide): an axis of round amounts, with faint lines across */
+.ern-chart__axis { display: flex; flex-direction: column; justify-content: space-between; height: calc(100% - 26px); margin-top: -7px; padding-bottom: 0; font-size: var(--t-caption); line-height: 14px; color: var(--text-3); text-align: right; }
+.ern-chart__plot { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--sp-8); min-width: 0; }
+.ern-chart__grid { position: absolute; inset: 0 0 26px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.ern-chart__grid span { display: block; height: 1px; background: var(--line); opacity: 0.7; }
+.ern-chart__grid span:last-child { opacity: 1; }
+.ern-chart__col { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) 18px; gap: var(--sp-8); height: 100%; min-width: 0; }
+.ern-chart__bar { display: flex; flex-direction: column; justify-content: flex-end; width: min(36px, 100%); justify-self: center; }
+.ern-chart__bar > span:first-child { border-radius: 4px 4px 0 0; }
+.ern-chart__exp { display: block; background: var(--line-strong); }
+.ern-chart__inv { display: block; background: var(--you-dot); }
+.ern-chart__sw--inv { margin-left: var(--sp-8); background: var(--you-dot); }
+.ern-chart__paid { display: block; background: var(--primary); }
+.ern-chart__x { font-size: var(--t-caption); color: var(--text-3); text-align: center; }
+.ern-chart__col.is-now .ern-chart__x { font-weight: var(--fw-semi); color: var(--text); }
+.ern-chart__key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); font-size: var(--t-caption); color: var(--text-2); }
+.ern-chart__sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.ern-chart__sw--paid { background: var(--primary); }
+.ern-chart__sw--exp { margin-left: var(--sp-8); background: var(--line-strong); }
+.ern-chart__top { color: var(--text-3); }
+.ern-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--sp-12); margin: 0; padding: 0; list-style: none; }
+.ern-card { display: flex; flex-direction: column; gap: var(--sp-6); width: 100%; height: 100%; padding: var(--sp-16); text-align: left; color: inherit; }
+.ern-card__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-8); }
+.ern-card__top .ern-sub { margin-top: 0; }
+.ern-card__acts { display: flex; flex-wrap: wrap; gap: var(--sp-16); margin-top: auto; padding-top: var(--sp-8); border-top: 1px solid var(--line); }
+.ern-card__acts .btn--link { font-size: var(--t-label); }
+.ern-card__prog { display: block; height: 6px; margin: var(--sp-4) 0; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.ern-card__prog > span { display: block; height: 100%; border-radius: inherit; background: var(--ok-dot); }
+.ern-card__k { font-size: var(--t-label); color: var(--text); }
+.ern-every { margin-left: var(--sp-4); }
+.ern-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8); margin-top: var(--sp-16); }
+.ern-none { padding: var(--sp-20); font-size: var(--t-label); color: var(--text-2); }
+.ern-unlock__bonus .ern-strong { font-size: var(--t-body); }
+.ern-paper__sign { width: min(260px, 100%); margin-top: var(--sp-24); padding-top: var(--sp-8); border-top: 1px solid var(--text); font-size: var(--t-caption); color: var(--text-2); }
+@media (max-width: 900px) { .ern-filters { grid-template-columns: minmax(0, 1fr); } }
+/* 17 Nov: the estimate's note and what a line is for wrap in a set width, so the lines fit without scrolling at 1,440 */
+
+/* ---------- 14 Dec (Jovial's guide): what's due this quarter leads; recoveries; invoices to send by request; the statement ---------- */
+.ern-tiles--lead { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+.ern-tile__v--big { font-size: 32px; line-height: 1.15; }
+.ern-tile__foot { margin-top: var(--sp-6); padding-top: var(--sp-10); border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--text-2); }
+.ern-rec__none { display: inline-flex; align-items: center; gap: var(--sp-8); font-size: var(--t-label); color: var(--ok); }
+.ern-req { margin-top: var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.ern-req__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16); background: var(--surface-2); }
+.ern-req__t { font-weight: var(--fw-medium); color: var(--text); }
+.ern-req__s { font-size: var(--t-caption); color: var(--text-3); }
+.ern-req table { margin: 0; }
+.itab.ern-sendtab th, .itab.ern-sendtab td { vertical-align: middle; }
+.itab.ern-sendtab td.ern-tick, .itab.ern-sendtab th.ern-tick { width: 40px; padding-right: 0; }
+.ern-sendtab tr.is-review td { color: var(--text-3); }
+.ern-send__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12); margin-top: var(--sp-16); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
+.ern-send__bar .ern-send__acts { margin-left: auto; }
+.ern-ref { font-size: var(--t-caption); color: var(--text-3); }
+.ern-stmt { display: grid; gap: var(--sp-16); }
+.ern-stmt__sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-12); margin: 0; }
+.ern-stmt__sum div { display: grid; gap: var(--sp-4); padding: var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.ern-stmt__sum dt { font-size: var(--t-caption); color: var(--text-3); }
+.ern-stmt__sum dd { margin: 0; font-weight: var(--fw-medium); color: var(--text); }
+@media (max-width: 900px) { .ern-tiles--lead, .ern-stmt__sum { grid-template-columns: minmax(0, 1fr); } }
+.ern-filters--4 { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .ern-filters--4 { grid-template-columns: minmax(0, 1fr); } }
+.ern-up-total { display: grid; align-content: center; gap: var(--sp-4); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
+.ern-card.is-on { border: 2px solid var(--text); padding: calc(var(--sp-16) - 1px); }
+.ern-gives { font-size: var(--t-label); color: var(--text-2); }
+.ern-gives summary { width: max-content; cursor: pointer; color: var(--text-2); }
+.ern-gives summary:hover { color: var(--text); }
+.ern-gives p { margin: var(--sp-4) 0 0; }
+.ern-send.stable { padding: 0; }
+.ern-send.stable .ern-send__head { padding: var(--sp-20) var(--sp-20) var(--sp-16); }
+.ern-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.ern-send__foot { padding: var(--sp-12) var(--sp-20); border-top: 1px solid var(--line); font-size: var(--t-label); color: var(--text-2); }
+.clt-bar { height: 8px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.clt-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ok-dot); }
+.clt-bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 300px)); gap: var(--sp-12); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+/* 17 Nov (Nesil): each band is a coupon: the value on the left, a dashed tear line with a notch top and bottom, the range and where it stands on the right */
+.clt-band { display: grid; grid-template-columns: auto minmax(0, 1fr); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); }
+.clt-band__v { display: flex; align-items: center; min-width: 72px; padding: var(--sp-12) var(--sp-16); font-size: var(--t-subtitle); font-weight: var(--fw-semi); line-height: 1.2; }
+.clt-band__info { position: relative; display: grid; align-content: center; gap: 2px; padding: var(--sp-12) var(--sp-16); border-left: 2px dashed var(--line); }
+.clt-band__info::before, .clt-band__info::after { content: ''; position: absolute; left: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); }
+.clt-band__info::before { top: -8px; }
+.clt-band__info::after { bottom: -8px; }
+.clt-band.is-here { background: var(--ok-bg); color: var(--ok); }
+.clt-band.is-here .clt-band__info { border-left-color: var(--ok-line); }
+.clt-band.is-here .clt-band__r, .clt-band.is-here .clt-band__s { color: var(--ok); }
+.clt-band.is-reached { opacity: 0.7; }
+.clt-band__r { font-size: var(--t-label); color: var(--text-2); }
+.clt-band__s { font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+
+/* 15 Dec: her column widths on a wide page only; under 700 the lines are a block of labelled values (.cstack) */
+@container app (min-width: 701px) {
+  .itab.ern-tab th, .itab.ern-tab td { width: 1%; padding-left: var(--sp-10); padding-right: var(--sp-10); white-space: nowrap; }
+  .itab.ern-tab th:first-child, .itab.ern-tab td:first-child { min-width: 0; padding-left: var(--sp-20); }
+  .itab.ern-tab th:last-child, .itab.ern-tab td:last-child { width: auto; padding-right: var(--sp-20); }
+  .itab.ern-tab td.ern-for { min-width: 120px; max-width: 130px; white-space: normal; }
+  .itab.ern-tab .ern-r .ern-sub { width: 150px; margin-left: 0; white-space: normal; text-align: left; }
+  .itab.ern-tab .ern-course { max-width: 240px; white-space: normal; }
+}
+/* ours, in her style: amber for what the RP has to do; a sent-back invoice's reason; debit notes */
+.ern-card .ern-todo { color: var(--you); font-weight: var(--fw-medium); }
+.ern-back { margin: 0 var(--sp-20) var(--sp-16); }
+.ern-terms li.ern-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12); }
+.ern-terms li.ern-note > span:first-child { display: grid; gap: var(--sp-4); }
+.ern-lines__head .cearn__view { margin-top: var(--sp-8); }
+@container app (min-width: 701px) { .ern .ihead { align-items: center; } }
+.ern .ern-tabs { margin-top: 0; }
+@container app (min-width: 701px) {
+  .itab.ern-tab td:first-child { min-width: 220px; overflow-wrap: normal; }
+  .itab.ern-tab td.ern-for { overflow-wrap: normal; }
+  .itab.ern-tab td.ern-date .ern-sub { max-width: 130px; white-space: normal; overflow-wrap: anywhere; }
+}
+.ern-chart__acts .sseg { justify-self: auto; }
+@container app (max-width: 700px) {
+  .ern-tiles, .ern-stmt__sum, .ern-grid { grid-template-columns: minmax(0, 1fr); }
+  .ern-send__head { grid-template-columns: minmax(0, 1fr); }
+  .ern-filters, .ern-filters--4 { grid-template-columns: minmax(0, 1fr); }
+  .cstack.ern-tab td .ern-sub { width: auto; }
+}
+.ern, .ern-panel { grid-template-columns: minmax(0, 1fr); }
+.ern-panel > * { min-width: 0; }
