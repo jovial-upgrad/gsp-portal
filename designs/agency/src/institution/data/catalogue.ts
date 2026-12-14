@@ -154,8 +154,10 @@ function territoryOf(u: University): Territory {
   };
 }
 
+/** Jovial, 14 Dec: StudyLink's portal address, which a university sent through StudyLink takes (it can't be edited). */
+export const STUDYLINK_ADDRESS = 'studylink.com';
 const SUB: Record<string, [Channel, string]> = {
-  Australia: ['StudyLink', 'studylink.com'],
+  Australia: ['StudyLink', STUDYLINK_ADDRESS],
   UK: ['Own portal', 'apply'],
   Canada: ['Own portal', 'apply'],
   'New Zealand': ['Email', 'international'],
@@ -199,7 +201,7 @@ function record(u: University, i: number): UniRec {
     scholarships: scholarshipsOf(u),
     territory: territoryOf(u),
     channel,
-    link: channel === 'StudyLink' ? 'studylink.com' : channel === 'Email' ? `${part}@${domain}` : `${part}.${domain}`,
+    link: channel === 'StudyLink' ? STUDYLINK_ADDRESS : channel === 'Email' ? `${part}@${domain}` : `${part}.${domain}`,
     forms: [],
     contacts: withPhones([{ id: nid('ct'), first: ADMISSIONS[i % ADMISSIONS.length].split(' ')[0], last: ADMISSIONS[i % ADMISSIONS.length].split(' ')[1], title: 'International admissions', for: 'Admissions', dial: '', phone: '', email: `international@${domain}` }], u.country),
     logins: channel === 'Email' ? [] : [{ id: nid('lg'), region: 'All regions', username: `gsp.${u.id}`, secret: 'Kq7#mT2v!pL9', added: '2025-09-01', by: 'Kavya Menon' }],
@@ -430,11 +432,11 @@ export function withSearchFields(c: CourseRec): CourseRec {
     const r = c.englishRules.find((x) => x.test === t && !x.countries.length) ?? c.englishRules.find((x) => x.test === t);
     return r ? [r.overall, r.min] : was[0] && !c.englishRules.length ? was : [0, 0];
   };
-  const back = c.academicRules.find((r) => r.backlogs !== '');
   // 4 Nov: the course's academic entry first, when it's a percentage; then its rules
   const e = c.entry;
   const academic = e.scale === 'Percentage' && e.min > 0 ? e.min : pct?.min ?? 0;
-  const backlogs = e.backlogs !== '' ? Number(e.backlogs) : back ? Number(back.backlogs) : undefined;
+  // Jovial, 14 Dec: a course no longer says how many backlogs it allows, so none is checked
+  const backlogs = undefined;
   // Course search shows tuition a year: the full course fee over the years it takes (one, for a course under a year)
   const tuition = c.fullFee > 0 ? Math.round(c.fullFee / Math.max(1, months / 12)) : c.tuition;
   return { ...c, months, tuition, academic, backlogs, ielts: test('IELTS Academic', c.ielts), toefl: test('TOEFL iBT', c.toefl), pte: test('PTE Academic', c.pte) };

@@ -15,7 +15,7 @@ import type { Section as InstitutionSection } from '../../institution/portal/mod
 export type ConfigSection = 'mywork' | 'users' | 'regions' | 'permissions' | 'queues' | 'tasks' | 'emails' | 'bdm' | 'currency' | 'living' | 'tags' | 'levels' | 'grades' | 'english' | 'routing' | 'documents' | 'closing' | 'logs';
 /** 9 Nov (Jovial): Commission lines, where Admin can override a line and export (the PRD's Commissions tab). */
 /** 18 Nov (Jovial): Dashboards, round 1: the Overview and Targets. */
-export type Section = InstitutionSection | ConfigSection | 'commlines' | 'commsetup' | 'dash' | 'targets' | 'dadm' | 'dsales' | 'dfin' | 'dlead' | 'dset';
+export type Section = InstitutionSection | ConfigSection | 'commlines' | 'commsetup' | 'commoverview' | 'dash' | 'targets' | 'dadm' | 'dsales' | 'dfin' | 'dlead' | 'dset';
 
 /** `dash` (3 Dec): the dashboard section a Dashboards page shows; the menu lists it only for those who may open it. */
 export type NavItem = { key: Section; label: string; short: string; icon: IconName; dash?: DashKey };
@@ -73,9 +73,11 @@ export const GROUPS: NavGroup[] = [
     label: 'Commissions',
     icon: 'wallet',
     // 18 Nov (Jovial): Commission lines and Setup, as in GSP · Finance
+    // Jovial, 14 Dec: Setup, Overview, Commission lines (the overview as GSP · Finance has it)
     items: [
-      { key: 'commlines', label: 'Commission lines', short: 'Lines', icon: 'wallet' },
       { key: 'commsetup', label: 'Setup', short: 'Setup', icon: 'sliders' },
+      { key: 'commoverview', label: 'Commission overview', short: 'Overview', icon: 'chart' },
+      { key: 'commlines', label: 'Commission lines', short: 'Lines', icon: 'wallet' },
     ],
   },
   {
@@ -138,7 +140,9 @@ export const GROUPS: NavGroup[] = [
   },
 ];
 
-export const NAV: NavItem[] = [HOME, INBOX, MY_WORK, ...GROUPS.flatMap((g) => g.items)];
+/** Jovial, 14 Dec: Inbox sits after Partners (Home, My work, User Modules, Partners, Inbox, Dashboards…). */
+export const INBOX_AFTER = 'institution';
+export const NAV: NavItem[] = [HOME, MY_WORK, ...GROUPS.flatMap((g) => (g.key === INBOX_AFTER ? [...g.items, INBOX] : g.items))];
 export const groupOf = (k: Section) => GROUPS.find((g) => g.items.some((i) => i.key === k));
 
 /** On phones the tab bar has room for five. */

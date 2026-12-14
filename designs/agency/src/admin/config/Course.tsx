@@ -32,15 +32,21 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
   const setRow = (code: string, v: number) => setDraft((d) => ({ ...d!, rows: d!.rows.map((r) => (r.code === code ? { ...r, aud: v } : r)) }));
   const save = () => {
     const d = draft!;
-    const moved = d.rows.filter((r) => r.aud !== saved.rows.find((x) => x.code === r.code)?.aud).map((r) => `${r.code} ${aud(saved.rows.find((x) => x.code === r.code)!.aud)} → ${aud(r.aud)} AUD`);
+    // Jovial, 14 Dec: a currency added in this edit reads as added
+    const moved = d.rows
+      .filter((r) => r.aud !== saved.rows.find((x) => x.code === r.code)?.aud)
+      .map((r) => {
+        const was = saved.rows.find((x) => x.code === r.code);
+        return was ? `${r.code} ${aud(was.aud)} → ${aud(r.aud)} AUD` : `Added ${r.code} (${r.name}) at ${aud(r.aud)} AUD`;
+      });
     if (d.inrPerAud !== saved.inrPerAud) moved.unshift(`AUD ${rupees(saved.inrPerAud)} → ${rupees(d.inrPerAud)}`);
     const now = Date.now();
     const next: FxWeek = {
       ...d,
       week: thisWeek,
       rows: d.rows.map((r) => {
-        const was = saved.rows.find((x) => x.code === r.code)!;
-        const changed = r.aud !== was.aud || (r.code === 'AUD' && d.inrPerAud !== saved.inrPerAud);
+        const was = saved.rows.find((x) => x.code === r.code);
+        const changed = !was || r.aud !== was.aud || (r.code === 'AUD' && d.inrPerAud !== saved.inrPerAud);
         return changed ? { ...r, updated: now, by: me } : r;
       }),
     };
@@ -48,6 +54,22 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
     change('Currency exchange', moved.join('; '), (c) => ({ ...c, fx: c.fx[0]?.week === thisWeek ? [next, ...c.fx.slice(1)] : [next, ...c.fx] }));
     say(`Rates saved: ${moved.length} ${moved.length === 1 ? 'change' : 'changes'}.`);
     setDraft(null);
+  };
+  // Jovial, 14 Dec: Add currency, while editing: its code, name and one unit in AUD
+  const [adding, setAdding] = useState(false);
+  const [nc, setNc] = useState({ code: '', name: '', aud: '' });
+  const [ncTried, setNcTried] = useState(false);
+  const ncCode = nc.code.trim().toUpperCase();
+  const ncErr = {
+    code: !/^[A-Z]{3}$/.test(ncCode) ? 'Enter the three-letter code, like SGD.' : w?.rows.some((r) => r.code === ncCode) ? `${ncCode} is already in the table.` : null,
+    name: !nc.name.trim() ? 'Enter the currency’s name.' : null,
+    aud: !(num(nc.aud) > 0) ? 'Enter one unit’s value in AUD.' : null,
+  };
+  const addCur = () => {
+    setNcTried(true);
+    if (Object.values(ncErr).some(Boolean)) return;
+    setDraft((d) => ({ ...(d ?? saved), rows: [...(d ?? saved).rows, { code: ncCode, name: nc.name.trim(), aud: num(nc.aud), updated: Date.now(), by: me }] }));
+    setAdding(false);
   };
   return (
     <>
@@ -130,9 +152,42 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
             </tbody>
           </table>
         </div>
+        {draft && (
+          <p className="cfg__foot">
+            <Button variant="secondary" size="sm" iconLeft={<Icon name="plus" size={16} />} onClick={() => (setNc({ code: '', name: '', aud: '' }), setNcTried(false), setAdding(true))}>
+              Add currency
+            </Button>
+          </p>
+        )}
         <p className="cfg__foot cfg__note">Finance prices each commission line at the rate of the week it’s paid. Course search works out budgets in lakhs from the rupee column.</p>
       </Panel>
       <History log={cfg.log} area="Currency exchange" />
+      <Sheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        center
+        className="iform"
+        title="Add currency"
+        sub="It’s added to the table; Save keeps it."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+            <Button onClick={addCur}>Add</Button>
+          </>
+        }
+      >
+        <Field id="fx-new-code" label="Code" required error={ncTried ? ncErr.code : null}>
+          <TextInput id="fx-new-code" maxLength={3} value={nc.code} invalid={ncTried && !!ncErr.code} onChange={(e) => setNc({ ...nc, code: e.target.value.toUpperCase() })} />
+        </Field>
+        <Field id="fx-new-name" label="Name" required error={ncTried ? ncErr.name : null}>
+          <TextInput id="fx-new-name" maxLength={40} value={nc.name} invalid={ncTried && !!ncErr.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
+        </Field>
+        <Field id="fx-new-aud" label="1 unit in AUD" required error={ncTried ? ncErr.aud : null}>
+          <TextInput id="fx-new-aud" inputMode="decimal" value={nc.aud} invalid={ncTried && !!ncErr.aud} onChange={(e) => setNc({ ...nc, aud: e.target.value })} />
+        </Field>
+      </Sheet>
     </>
   );
 }

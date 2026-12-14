@@ -835,7 +835,6 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
               ['Minimum highest education required', c.entry.edu || null],
               ['Its grading scale', c.entry.scale || null],
               ['Minimum score in it', c.entry.min > 0 ? <span key="m" className="num">{c.entry.min}</span> : null],
-              ['Backlogs allowed in it', c.entry.backlogs === '' ? 'No limit' : <span key="b" className="num">{c.entry.backlogs}</span>],
             ]}
           />
           <div className="iblock iacrules">
@@ -847,10 +846,9 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                     <tr>
                       <th scope="col">Countries</th>
                       <th scope="col">Qualification</th>
-                      <th scope="col">Board (Grade 12)</th>
+                      <th scope="col">Board</th>
                       <th scope="col">Grading scale</th>
                       <th scope="col">Minimum</th>
-                      <th scope="col">Backlogs allowed</th>
                       <th scope="col">Note</th>
                     </tr>
                   </thead>
@@ -862,7 +860,6 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                         <td>{r.board || <Dash />}</td>
                         <td>{r.scale}</td>
                         <td className="num">{r.min}</td>
-                        <td className="num">{r.backlogs === '' ? 'No limit' : r.backlogs}</td>
                         <td>{r.note || <Dash />}</td>
                       </tr>
                     ))}
@@ -898,9 +895,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
             <Field id="ica-min" label="Minimum score in it" required error={tried ? err.min : null}>
               <TextInput id="ica-min" inputMode="decimal" value={e.min} invalid={tried && !!err.min} onChange={(x) => setEntry({ min: x.target.value.replace(/[^\d.]/g, '') })} />
             </Field>
-            <Field id="ica-back" label="Backlogs allowed in it" optional>
-              <TextInput id="ica-back" inputMode="numeric" value={e.backlogs} placeholder="No limit" onChange={(x) => setEntry({ backlogs: x.target.value.replace(/\D/g, '') })} />
-            </Field>
+            {/* Jovial, 14 Dec: no Backlogs allowed */}
           </div>
           <div className="iblock iacrules">
             <h3 className="iblock__title">Rules</h3>
@@ -914,7 +909,9 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                         Qualification
                         <Req />
                       </th>
-                      <th scope="col">Board (Grade 12)</th>
+                      <th scope="col">
+                        Board <span className="field__opt">(optional)</span>
+                      </th>
                       <th scope="col">
                         Grading scale
                         <Req />
@@ -923,7 +920,6 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                         Minimum
                         <Req />
                       </th>
-                      <th scope="col">Backlogs allowed</th>
                       <th scope="col">Note</th>
                       <th scope="col">
                         <span className="vh">Remove</span>
@@ -937,13 +933,16 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                           <MultiPick id={`ica-${r.id}-c`} label={`Countries, rule ${n + 1}`} value={r.countries} options={COUNTRY_LIST} onChange={(countries) => upd(r.id, { countries })} empty="All countries" all="All countries" search />
                         </td>
                         <td>
-                          <CellSelect aria-label={`Qualification, rule ${n + 1}`} value={r.qual} onChange={(x) => upd(r.id, { qual: x.target.value as Qualification, board: x.target.value === 'Grade 12' ? r.board : '' })}>
+                          <CellSelect aria-label={`Qualification, rule ${n + 1}`} value={r.qual} onChange={(x) => upd(r.id, { qual: x.target.value as Qualification })}>
                             {QUALIFICATIONS.map((q) => (
                               <option key={q}>{q}</option>
                             ))}
                           </CellSelect>
                         </td>
-                        <td>{r.qual === 'Grade 12' ? <input aria-label={`Board, rule ${n + 1}`} className="icell" value={r.board} onChange={(x) => upd(r.id, { board: x.target.value })} placeholder="Like: CBSE" /> : <Dash />}</td>
+                        {/* Jovial, 14 Dec: Board is free text, optional, for any qualification */}
+                        <td>
+                          <input aria-label={`Board, rule ${n + 1} (optional)`} className="icell" maxLength={80} value={r.board} onChange={(x) => upd(r.id, { board: x.target.value })} />
+                        </td>
                         <td>
                           <CellSelect aria-label={`Grading scale, rule ${n + 1}`} value={r.scale} onChange={(x) => upd(r.id, { scale: x.target.value as Scale })}>
                             {SCALES.map((q) => (
@@ -955,10 +954,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                           <input aria-label={`Minimum, rule ${n + 1}`} inputMode="decimal" className={`icell icell--num ${tried && !(r.min > 0) ? 'is-invalid' : ''}`} value={r.min || ''} onChange={(x) => upd(r.id, { min: Number(x.target.value.replace(/[^\d.]/g, '')) || 0 })} />
                         </td>
                         <td>
-                          <input aria-label={`Backlogs allowed, rule ${n + 1}`} inputMode="numeric" className="icell icell--num" value={r.backlogs} placeholder="No limit" onChange={(x) => upd(r.id, { backlogs: x.target.value.replace(/\D/g, '') })} />
-                        </td>
-                        <td>
-                          <input aria-label={`Note, rule ${n + 1}`} className="icell" value={r.note} onChange={(x) => upd(r.id, { note: x.target.value })} />
+                          <textarea aria-label={`Note, rule ${n + 1}`} className="icell icell--note" rows={3} value={r.note} onChange={(x) => upd(r.id, { note: x.target.value })} />
                         </td>
                         <td>
                           <EditOnly>
@@ -1084,7 +1080,7 @@ function English({ c, save }: { c: CourseRec; save: Save }) {
                         <input aria-label={`${TEST_MIN[r.test]}, rule ${n + 1}`} title={TEST_MIN[r.test]} inputMode="decimal" className="icell icell--num" value={r.min || ''} onChange={(e) => upd(r.id, { min: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} />
                       </td>
                       <td>
-                        <input aria-label={`Note, rule ${n + 1}`} className="icell" value={r.note} onChange={(e) => upd(r.id, { note: e.target.value })} />
+                        <textarea aria-label={`Note, rule ${n + 1}`} className="icell icell--note" rows={3} value={r.note} onChange={(e) => upd(r.id, { note: e.target.value })} />
                       </td>
                       <td>
                         <EditOnly>
