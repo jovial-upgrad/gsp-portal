@@ -122,7 +122,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await closeAll();
     await p.fill('#clines-q', ''); await wait(300);
     await p.evaluate(() => [...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Clear filters')?.click()); await wait(600);
-    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
+    await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
     const gRow = p.locator('main tbody tr').filter({ hasText: /GST \d/ }).filter({ has: p.locator('.dpill', { hasText: /^(Invoiced|Overdue)$/ }) }).first();
     if (await gRow.count()) {
       const gid = await idOf(gRow);
@@ -141,7 +141,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     } else ok(false, `${width}px B4: an invoiced AUD line with GST to pay`);
 
     // QA round 3 (B5, S1): an exported line credited in full reads Credited, in place
-    await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
+    await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).evaluate((e) => e.click()); await wait(600);
     let cid = '';
     for (const r of await p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Overdue$/ }) }).all()) {
       const id = await idOf(r);
@@ -170,7 +170,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       const capp = (await p.locator('.lw .lw-applink, .lw .clr-fact .num').first().innerText()).trim();
       await closeAll();
       // QA r3b (N11): the credit-note line is a Credit note in the table as in its window, and the summary says what the lines are
-      await p.locator('main .clines__switch[aria-label="Status"] .ichip', { hasText: /^All/ }).evaluate((e) => e.click()); await wait(400);
+      await p.locator('main .cln-pipe .cln-stage', { hasText: /^All/ }).evaluate((e) => e.click()); await wait(400);
       await p.fill('#clines-q', capp); await wait(700);
       const kinds = (await p.locator('main tbody .clines__kind').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
       ok(kinds.some((k) => /^Credit note/.test(k)) && !kinds.some((k) => /^Adjustment/.test(k)), `${width}px N11: the credit-note line reads Credit note in the table, as in its window (${kinds.join(' | ')})`);

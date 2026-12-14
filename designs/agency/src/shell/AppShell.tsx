@@ -7,7 +7,8 @@ import './lined.css';
 /** The list tables that get column lines (R342): not the dashboards' (R306), not form tables. */
 const LINED = 'table.itab:not(.itab--form):not(.ins-tab), table.stab, table.atab, table.ttable';
 /** Tables whose columns are sized by their own rules: they get the lines between columns, not the grid (R342). */
-const OWN_WIDTHS = '.clines__tab';
+// 15 Dec: Commission lines in Nesil's layout (.cln-tab) sets its own column widths too
+const OWN_WIDTHS = '.clines__tab, .cln-tab';
 
 /**
  * The portal frame. Wide screens: a floating glass sidebar beside the page. Phones: a glass top bar and a
