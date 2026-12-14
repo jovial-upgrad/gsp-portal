@@ -88,20 +88,23 @@ const ctxFor = async (b, role, width) => {
     const { ctx, p, errs } = await ctxFor(b, 'master-partner', width);
     await p.waitForSelector('main', { timeout: T });
     const nav = width > 900 ? (await p.locator('.shell__side nav').innerText()) : (await p.locator('.tabbar').innerText());
-    ok(/Home/.test(nav) && /(Recruitment partners|RPs)/.test(nav) && /Commission/.test(nav) && !/Earnings/.test(nav) && /Users/.test(nav) && /Profile/.test(nav) && !/Students|Applications|Find courses|Course search/.test(nav), `${width}px: the menu is Home, Recruitment partners, Earnings, Users, Profile`);
+    // Jovial, 14 Dec: Students, Applications and Find courses for its RPs; Team under Profile (no Users page)
+    ok(/Home/.test(nav) && /Commission/.test(nav) && !/Earnings/.test(nav) && !/Users|Team/.test(nav) && /Students/.test(nav) && /(Applications|Apps)/.test(nav) && (width < 900 || (/Recruitment partners/.test(nav) && /Find courses/.test(nav) && /Documents/.test(nav) && /Profile/.test(nav))), `${width}px: the menu has Students, Applications and Commission, and no Users`);
     ok(/Hello, Ramesh/.test(await p.locator('main').innerText()), `${width}px: signed in as the Master Partner’s user`);
     // Jovial, 2 Dec: Home's commission tiles, from the Earnings code path; a tile opens Earnings on it
     const homeTiles = await p.locator('main').innerText();
     ok(/Your commission[\s\S]*Not yet ready[\s\S]*In progress[\s\S]*Paid[\s\S]*Invoices to send/.test(homeTiles), `${width}px: Home shows the commission tiles`);
     await p.locator('main button', { hasText: /In progress/ }).first().click(); await p.waitForTimeout(500);
     ok(/Commission/.test(await p.locator('main h1').first().innerText()), `${width}px: a Home tile opens Earnings`);
-    await p.locator(width > 900 ? '.shell__side nav button' : '.tabbar button', { hasText: width > 900 ? /^Recruitment partners$/ : /^RPs$/ }).first().click();
-    await p.waitForTimeout(500);
-    const rows = await p.locator('main tbody tr').allInnerTexts();
-    ok(rows.length >= 1 && rows.every((r) => /Himalayan Study Centre/.test(r)), `${width}px: only its own linked RPs (${rows.length})`);
+    if (width > 900) {
+      await p.locator('.shell__side nav button', { hasText: /^Recruitment partners$/ }).first().click();
+      await p.waitForTimeout(500);
+      const rows = await p.locator('main tbody tr').allInnerTexts();
+      ok(rows.length >= 1 && rows.every((r) => /Himalayan Study Centre/.test(r)), `${width}px: only its own linked RPs (${rows.length})`);
+    }
     if (width === 1440) {
       // Jovial, 2 Dec: after GSP's first user, the Master Partner's users add more themselves
-      await p.locator('.shell__side nav button', { hasText: /^Users$/ }).first().click(); await p.waitForTimeout(400);
+      await p.locator('.shell__side nav button', { hasText: /^Profile$/ }).first().click(); await p.waitForTimeout(400);
       await p.getByRole('button', { name: 'Add user' }).click();
       await p.fill('#mpu-name', 'Sita Gurung'); await p.fill('#mpu-email', 'sita@himalayapartners.com.np');
       await p.locator('#mpu-phone').locator('input').last().fill('98460 11111').catch(async () => p.fill('#mpu-phone', '98460 11111'));

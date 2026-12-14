@@ -36,6 +36,7 @@ export function RecordDocs({
   onReplace,
   onMove,
   onDelete,
+  owners,
 }: {
   id: string;
   title?: string;
@@ -48,13 +49,20 @@ export function RecordDocs({
   /** Edit details: the document filed under another category (and sub-category). */
   onMove: (d: RecordDoc, to: { category: string; sub?: string }) => void;
   onDelete: (d: RecordDoc) => void;
+  /**
+   * Jovial, 14 Dec (Master Partner portal): documents of several records in one list: whose each is (a Belongs to
+   * column and filter), and which can be changed (only the record's own; the others are to look at).
+   */
+  owners?: { of: (d: RecordDoc) => string; canChange: (d: RecordDoc) => boolean };
 }) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [whose, setWhose] = useState<string[]>([]);
+  const ownerNames = owners ? [...new Set(docs.map(owners.of))] : [];
   const [pop, setPop] = useState<{ kind: 'upload' } | { kind: 'replace'; d: RecordDoc } | { kind: 'details'; d: RecordDoc } | { kind: 'preview'; d: RecordDoc } | null>(null);
   const { ask, dialog } = useAsk();
   const subs = hasSubs(cats);
-  const rows = useMemo(() => newestFirst(docs).filter((d) => passes(picked, d.category)), [docs, picked]);
-  const pg = usePaged(rows, [picked.join('|')]);
+  const rows = useMemo(() => newestFirst(docs).filter((d) => passes(picked, d.category) && (!owners || passes(whose, owners.of(d)))), [docs, picked, whose, owners]);
+  const pg = usePaged(rows, [picked.join('|'), whose.join('|')]);
   const ref = (d: RecordDoc) => ({ name: docKind(d), file: d.file.name });
   const close = () => setPop(null);
   const edit = canEdit;
@@ -76,6 +84,7 @@ export function RecordDocs({
     >
       {docs.length > 0 && (
         <div className="recdocs__filters">
+          {owners && <Filter id={`${id}-whose`} label="Belongs to" all="Everyone’s" value={whose} options={ownerNames} onChange={setWhose} />}
           <Filter id={`${id}-cat`} label="Category" all="All categories" value={picked} options={cats.map((c) => c.name)} onChange={setPicked} />
         </div>
       )}
@@ -84,7 +93,7 @@ export function RecordDocs({
       ) : rows.length === 0 ? (
         <div className="snone">
           <p className="snone__title">No documents in that category</p>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setPicked([])}>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => (setPicked([]), setWhose([]))}>
             Clear filters
           </button>
         </div>
@@ -93,6 +102,7 @@ export function RecordDocs({
           <table className="itab recdocs">
             <thead>
               <tr>
+                {owners && <th scope="col">Belongs to</th>}
                 <th scope="col">File Name</th>
                 <th scope="col">Category</th>
                 {subs && <th scope="col">Sub Category</th>}
@@ -106,6 +116,11 @@ export function RecordDocs({
             <tbody>
               {pg.rows.map((d) => (
                 <tr key={d.id}>
+                  {owners && (
+                    <td className="recdocs__nw" data-label="Belongs to">
+                      {owners.of(d)}
+                    </td>
+                  )}
                   <td className="recdocs__file">
                     <button type="button" className="btn btn--link recdocs__name" onClick={() => setPop({ kind: 'preview', d })}>
                       <Icon name="file" size={16} />
@@ -125,7 +140,7 @@ export function RecordDocs({
                       <button type="button" className="icon-btn" aria-label={`Download ${d.file.name}`} title="Download" onClick={() => downloadDoc(ref(d))}>
                         <Icon name="download" size={18} />
                       </button>
-                      {edit && (
+                      {edit && (!owners || owners.canChange(d)) && (
                         <EditOnly>
                           <button type="button" className="icon-btn" aria-label={`Edit details of ${d.file.name}`} title="Edit details" onClick={() => setPop({ kind: 'details', d })}>
                             <Icon name="edit" size={18} />

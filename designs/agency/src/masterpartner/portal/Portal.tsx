@@ -19,7 +19,22 @@ import { Facts, Pill, Section as Block, type Tone } from '../../institution/reco
 import { useComm } from '../../finance/commission/store';
 import { MpEarningTiles, MpEarnings } from '../../finance/commission/MpEarnings';
 type MpTileKey = Parameters<Parameters<typeof MpEarningTiles>[0]['onPick']>[0];
-import { NAV, type NavItem, type Section } from './model';
+import { HIDE, NAV, TABS, type NavItem, type Section } from './model';
+import { Students } from '../../screens/students/Students';
+import { Applications, type AppsStart } from '../../screens/applications/Applications';
+import { FindCourses } from '../../screens/courses/FindCourses';
+import { newSearch, type CourseSearch } from '../../screens/courses/search';
+import { fullName, type Member, type Student } from '../../data/students';
+import type { Application } from '../../data/applications';
+import type { RecordTab } from '../../screens/students/StudentRecord';
+import { gspApplications, gspStudents } from '../../data/partnerApps';
+import { useLinkedData } from '../../proto/link';
+import { AccessProvider } from '../../proto/viewOnly';
+import { RecordDocs } from '../../components/RecordDocs';
+import { PARTNER_DOC_CATEGORIES, movedDoc, newRecordDoc, type RecordDoc } from '../../data/recordDocs';
+import { PartnerScopeProvider, appInScope, studentInScope, type PartnerScope } from '../scope';
+import '../../screens/students/students.css';
+import '../../screens/applications/applications.css';
 import '../../rpops/records/rpops.css';
 import '../../institution/institution.css';
 import '../../screens/portal/portal.css';
@@ -49,6 +64,12 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
   const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
   const say = (text: string) => setMsg({ text, key: Date.now() });
   const [rps] = useState<OpsRp[]>(sampleOps);
+  // Jovial, 14 Dec: its RPs' students and applications, from the day each RP was linked (shared with GSP when connected)
+  const [students, setStudents] = useState<Student[]>(() => gspStudents(''));
+  const [apps, setApps] = useState<Application[]>(gspApplications);
+  const [search, setSearch] = useState<CourseSearch>(() => newSearch('India', ''));
+  const [jump, setJump] = useState<{ key: string; section: Section; open?: string; tab?: RecordTab; app?: Omit<AppsStart, 'key'> } | undefined>();
+  const [navKey, setNavKey] = useState(0);
   // the signed-in user: the first active user on a record (kept by id once found)
   const [who] = useState(() => mpOfUser(sampleMps())?.user.email);
   const me = useMemo(() => mpOfUser(mps, who), [mps, who]);
@@ -56,9 +77,34 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
   const [section, setSection] = useState<Section>(start && keys.includes(start.section) ? (start.section as Section) : 'home');
   const comm = useComm();
   const go = (k: Section) => {
+    setJump(undefined);
     setSection(k);
+    setNavKey((n) => n + 1);
     scrollTop();
   };
+  const jumpTo = (p: { section: Section; open?: string; tab?: RecordTab; app?: Omit<AppsStart, 'key'> }) => {
+    setJump({ ...p, key: `jump-${Date.now()}` });
+    setSection(p.section);
+    scrollTop();
+  };
+  // the scope: its linked RPs, their branches and team, from the RP records
+  const linked = rps.filter((r) => r.mp === me0()?.mp.id);
+  function me0() {
+    return mpOfUser(mps, who);
+  }
+  const scope: PartnerScope = {
+    org: me0()?.mp.name ?? '',
+    rps: linked.map((r) => ({
+      name: r.name,
+      since: r.mpSince ?? '',
+      branches: r.branches.map((b) => ({ id: b.id, name: b.head ? `${b.name} (head office)` : b.name })),
+      team: r.team.map((m) => ({ id: m.id, name: m.name, role: m.role, email: m.email, branch: m.branch ?? r.branches[0]?.id }) as Member & { branch?: string }),
+    })),
+  };
+  const myApps = apps.filter((a) => appInScope(scope, a));
+  // a student added before the link is in scope once an application of theirs is (so the application has its student)
+  const myStudents = students.filter((s) => studentInScope(scope, s) || myApps.some((a) => a.studentId === s.id));
+  useLinkedData(apps, setApps, students, setStudents, undefined, { app: (a) => appInScope(scope, a), student: (s) => studentInScope(scope, s) });
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
   if (!me) return <p className="ipage">No Master Partner has a user yet: the GSP team adds one on the Master Partner’s Users tab.</p>;
@@ -67,6 +113,9 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
   const enrolled = (id: string) => comm.enrolments.filter((e) => e.rp === id && !e.estimate).length;
   const total = mine.reduce((n, r) => n + enrolled(r.id), 0);
   const org = `${mp.name} · Master Partner`;
+  // Jovial, 14 Dec: its own documents and its linked RPs' (kept on their records), each with whose it is
+  const ownerOf = new Map<string, string>([...mp.docs.map((d) => [d.id, mp.name] as [string, string]), ...linked.flatMap((r) => (r.files ?? []).map((d) => [`${r.id}:${d.id}`, r.name] as [string, string]))]);
+  const allDocs: RecordDoc[] = [...mp.docs, ...linked.flatMap((r) => (r.files ?? []).map((d) => ({ ...d, id: `${r.id}:${d.id}` })))];
   const initials = user.name.split(' ').map((p) => p[0]).slice(0, 2).join('');
 
   const item = (n: NavItem) => {
@@ -90,7 +139,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
     <nav className="tabbar glass" aria-label="Main">
       <GlassRim />
       <ul className="tabbar__list">
-        {NAV.map((n) => {
+        {NAV.filter((n) => TABS.includes(n.key)).map((n) => {
           const active = section === n.key;
           return (
             <li key={n.key}>
@@ -148,7 +197,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         <header className="stu__head">
           <div className="stu__titles">
             <h1 className="page__title">Hello, {user.name.split(' ')[0]}</h1>
-            <p className="stu__lead">{mp.name}: your RPs and your commission.</p>
+            <p className="stu__lead">{mp.name}: your RPs’ students and applications, and your commission.</p>
           </div>
         </header>
         <div className="atiles itiles" role="group" aria-label="At a glance">
@@ -159,6 +208,14 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           <button type="button" className="atile itile itile--gsp" onClick={() => go('rps')}>
             <span className="atile__n num">{total}</span>
             <span className="atile__label">Enrolments</span>
+          </button>
+          <button type="button" className="atile itile itile--uni" onClick={() => go('students')}>
+            <span className="atile__n num">{myStudents.length}</span>
+            <span className="atile__label">Students</span>
+          </button>
+          <button type="button" className="atile itile itile--you" onClick={() => go('applications')}>
+            <span className="atile__n num">{myApps.length}</span>
+            <span className="atile__label">Applications</span>
           </button>
         </div>
         <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Commission</Button>}>
@@ -175,11 +232,112 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         </header>
         {mine.length ? rpTable : <p className="muted ops-empty">No RPs are linked to {mp.name} yet.</p>}
       </div>
-    ) : section === 'users' ? (
+    ) : section === 'students' ? (
+      <Students
+        list={myStudents}
+        set={setStudents}
+        team={scope.rps.flatMap((r) => r.team)}
+        me={`${user.name} (${mp.name})`}
+        nationality={mp.countries[0] || 'India'}
+        start={jump?.section === 'students' ? { key: jump.key, open: jump.open, tab: jump.tab } : undefined}
+        navKey={navKey}
+        scrollTop={scrollTop}
+        onFindCourses={(s) => {
+          setSearch((p) => ({ ...p, need: { ...p.need, country: s.country || s.nationality, state: s.state }, student: fullName(s), studentId: s.id, shortlist: s.shortlist ?? [], shown: 20 }));
+          go('courses');
+        }}
+        onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })}
+        onNewApp={(s, courseId) => jumpTo({ section: 'applications', app: { add: { studentId: s.id, courseId } } })}
+        appList={myApps}
+        onCreateApp={(a) => setApps((l) => [a, ...l])}
+      />
+    ) : section === 'applications' ? (
+      <Applications
+        apps={myApps}
+        setApps={setApps}
+        students={myStudents}
+        setStudents={setStudents}
+        team={scope.rps.flatMap((r) => r.team)}
+        me={`${user.name} (${mp.name})`}
+        start={jump?.section === 'applications' && jump.app ? { key: jump.key, ...jump.app } : undefined}
+        navKey={navKey}
+        scrollTop={scrollTop}
+        onOpenStudent={(id, tab) => jumpTo({ section: 'students', open: id, tab: tab ?? 'personal' })}
+        nationality={mp.countries[0] || 'India'}
+        onFindCourses={() => go('courses')}
+      />
+    ) : section === 'courses' ? (
+      <FindCourses
+        s={search}
+        set={setSearch}
+        canApply
+        agency={mp.name}
+        onApply={(c) => jumpTo({ section: 'applications', app: { add: { courseId: c.id, studentId: search.studentId } } })}
+        students={myStudents}
+        home={{ country: mp.countries[0] || 'India', state: '' }}
+        onShortlist={(id, ids) => setStudents((l) => l.map((x) => (x.id === id ? { ...x, shortlist: ids } : x)))}
+        onOpenShortlist={(id) => jumpTo({ section: 'students', open: id, tab: 'shortlist' })}
+        from={{ org: mp.name, name: user.name, email: user.email }}
+      />
+    ) : section === 'documents' ? (
       <div className="ipage">
         <header className="stu__head">
           <div className="stu__titles">
-            <h1 className="page__title">Users</h1>
+            <h1 className="page__title">Documents</h1>
+            <p className="stu__lead">{mp.name}’s documents and its RPs’. Upload yours here; an RP’s are to look at.</p>
+          </div>
+        </header>
+        <RecordDocs
+          id="mp-docs"
+          note="Your documents and your RPs’, from the old platform and filed since. Belongs to says whose each is; only yours can be changed."
+          docs={allDocs}
+          cats={PARTNER_DOC_CATEGORIES}
+          canEdit
+          owners={{ of: (d) => ownerOf.get(d.id) ?? mp.name, canChange: (d) => ownerOf.get(d.id) === mp.name }}
+          onAdd={(v) => {
+            const d = newRecordDoc(v, `${user.name} (${mp.name})`);
+            setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: [...x.docs, d] } : x)));
+            say(`${v.file.name} uploaded.`);
+          }}
+          onReplace={(d, file) => {
+            setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, `${user.name} (${mp.name})`), id: y.id } : y)) } : x)));
+            say(`${d.file.name} replaced.`);
+          }}
+          onMove={(d, to) => setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.map((y) => (y.id === d.id ? movedDoc(y, to) : y)) } : x)))}
+          onDelete={(d) => setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.filter((y) => y.id !== d.id) } : x)))}
+        />
+      </div>
+    ) : section === 'earnings' ? (
+      <div className="ipage">
+        <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} start={earnStart?.tile ?? ''} />
+      </div>
+    ) : (
+      <div className="ipage">
+        <header className="stu__head">
+          <div className="stu__titles">
+            <h1 className="page__title">Profile</h1>
+            <p className="stu__lead">To change these, ask your BDM at GSP ({mp.recruitment}). Your team is below.</p>
+          </div>
+        </header>
+        <Block title="Business details" id="mp-prof-details">
+          <Facts
+            items={[
+              ['Name', mp.name],
+              ['Code', <span key="c" className="num">{mp.code}</span>],
+              ['Country', mp.countries.join(', ')],
+              ['State or province', mp.states.join(', ') || '—'],
+              ['City', mp.cities.join(', ') || '—'],
+              ['Contact', `${mp.contact.name} · ${mp.contact.email}`],
+              ['BDM', mp.recruitment],
+              ['Sales region', regionsOf(mp).join(', ')],
+            ]}
+          />
+        </Block>
+        {/* Jovial, 14 Dec: the team sits under Profile (no branches, no counsellors) */}
+      <div className="mp-team">
+        <header className="stu__head" id="mp-team">
+          <div className="stu__titles">
+            <h2 className="page__title page__title--sub">Team</h2>
             <p className="stu__lead">Everyone who signs in to {mp.name}’s portal. Each gets an email with a link to sign in with their email and a code.</p>
           </div>
           <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setPop({ kind: 'add' })}>
@@ -234,32 +392,6 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           </table>
         </div>
       </div>
-    ) : section === 'earnings' ? (
-      <div className="ipage">
-        <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} start={earnStart?.tile ?? ''} />
-      </div>
-    ) : (
-      <div className="ipage">
-        <header className="stu__head">
-          <div className="stu__titles">
-            <h1 className="page__title">Profile</h1>
-            <p className="stu__lead">To change these, ask your BDM at GSP ({mp.recruitment}). Your users are on Users.</p>
-          </div>
-        </header>
-        <Block title="Business details" id="mp-prof-details">
-          <Facts
-            items={[
-              ['Name', mp.name],
-              ['Code', <span key="c" className="num">{mp.code}</span>],
-              ['Country', mp.countries.join(', ')],
-              ['State or province', mp.states.join(', ') || '—'],
-              ['City', mp.cities.join(', ') || '—'],
-              ['Contact', `${mp.contact.name} · ${mp.contact.email}`],
-              ['BDM', mp.recruitment],
-              ['Sales region', regionsOf(mp).join(', ')],
-            ]}
-          />
-        </Block>
         <p>
           <Button variant="secondary" onClick={onSignOut}>
             Sign out
@@ -286,7 +418,10 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={section} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }} transition={{ duration: 0.22, ease }}>
-          {content}
+          {/* Jovial, 14 Dec: the RP pages work for its RPs (the scope), with no commission on a course or an application */}
+          <AccessProvider hide={[...HIDE]}>
+            <PartnerScopeProvider scope={scope}>{content}</PartnerScopeProvider>
+          </AccessProvider>
         </motion.div>
       </AnimatePresence>
       <UserSheet

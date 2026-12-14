@@ -1,3 +1,4 @@
+import { usePartnerScope } from '../../masterpartner/scope';
 import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -83,7 +84,11 @@ export function AppList({
   const paused = usePaused();
   const reduce = useReducedMotion();
   const stu = (a: Application) => students.find((s) => s.id === a.studentId);
-  const counsellorOf = (a: Application) => team.find((m) => m.id === stu(a)?.counsellor);
+  // Jovial, 14 Dec: a Master Partner's applications are its RPs': whose each is, an RP filter, the RPs' counsellors
+  const scope = usePartnerScope();
+  const [rpPick, setRpPick] = useState('');
+  const rpOfApp = (a: Application) => a.rp ?? stu(a)?.rp ?? '';
+  const counsellorOf = (a: Application) => (scope ? scope.rps.flatMap((r) => r.team) : team).find((m) => m.id === stu(a)?.counsellor);
   const owners = { '': apps.length, you: 0, gsp: 0, uni: 0 } as Record<OwnerView, number>;
   for (const a of apps) {
     const o = ownerOf(a);
@@ -98,6 +103,7 @@ export function AppList({
       if (st.progress && !PROGRESS.find((m) => m[0] === st.progress)![3](a)) return false;
       if (st.dest && destOf(a) !== st.dest) return false;
       if (st.who && s?.counsellor !== st.who) return false;
+      if (rpPick && rpOfApp(a) !== rpPick) return false;
       if (st.intake && a.intake !== st.intake) return false;
       if (st.stage && stageOf(a) !== Number(st.stage)) return false;
       if (st.from && a.created < dayStart(st.from)) return false;
@@ -108,9 +114,9 @@ export function AppList({
     // what's pending from the agency first, then the rest by the latest change
     .sort((a, b) => Number(needsYou(b)) - Number(needsYou(a)) || Number(isOpen(b)) - Number(isOpen(a)) || b.since - a.since);
   const advanced = (st.stage ? 1 : 0) + (st.from || st.to ? 1 : 0);
-  const filtered = !!(ql || st.dest || st.who || st.intake || st.progress || advanced);
+  const filtered = !!(ql || st.dest || st.who || st.intake || st.progress || advanced || rpPick);
   const narrowed = filtered || !!st.owner;
-  const clear = () => set((p) => ({ ...p, q: '', dest: '', who: '', intake: '', progress: '', stage: '', from: '', to: '' }));
+  const clear = () => (set((p) => ({ ...p, q: '', dest: '', who: '', intake: '', progress: '', stage: '', from: '', to: '' })), setRpPick(''));
   const dests = [...new Set(apps.map(destOf))].sort();
   const intakes = [...new Set(apps.map((a) => a.intake))];
   // the advanced filters open when one is set, and stay where the agency left them
@@ -196,13 +202,23 @@ export function AppList({
                 </option>
               ))}
             </SelectInput>
-            <SelectInput id="ap-who" aria-label="Counsellor" value={st.who} placeholder="All counsellors" allowEmpty onChange={(e) => set((p) => ({ ...p, who: e.target.value }))}>
-              {team.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.id === 'me' ? 'My students' : m.name}
-                </option>
-              ))}
-            </SelectInput>
+            {scope ? (
+              <SelectInput id="ap-rp" aria-label="Recruitment partner" value={rpPick} placeholder="All RPs" allowEmpty onChange={(e) => setRpPick(e.target.value)}>
+                {scope.rps.map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name}
+                  </option>
+                ))}
+              </SelectInput>
+            ) : (
+              <SelectInput id="ap-who" aria-label="Counsellor" value={st.who} placeholder="All counsellors" allowEmpty onChange={(e) => set((p) => ({ ...p, who: e.target.value }))}>
+                {team.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.id === 'me' ? 'My students' : m.name}
+                  </option>
+                ))}
+              </SelectInput>
+            )}
             <SelectInput id="ap-intake" aria-label="Intake" value={st.intake} placeholder="All intakes" allowEmpty onChange={(e) => set((p) => ({ ...p, intake: e.target.value }))}>
               {intakes.map((i) => (
                 <option key={i} value={i}>
@@ -332,7 +348,7 @@ export function AppList({
                           {a.id}
                         </button>
                         <span className="arow__sub">
-                          {`Started ${shortDate(new Date(a.created))}`}
+                          {`Started ${shortDate(new Date(a.created))}${scope && rpOfApp(a) ? ` · ${rpOfApp(a)}` : ''}`}
                         </span>
                       </td>
                       <td role="cell" className="arow__stu">
