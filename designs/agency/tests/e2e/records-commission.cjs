@@ -35,7 +35,14 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     await wait(800);
     // the page loads slowly when the machine is busy: wait for the page's own heading, not a fixed time
     const go = async (label) => {
-      await p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first().click();
+      // 15 Dec: the records sit under the sidebar's Partners group, opening a flyout
+      const direct = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) });
+      if (await direct.count()) await direct.first().click();
+      else {
+        await p.locator('.shell__side .pnav__group', { hasText: 'Partners' }).first().click();
+        await wait(300);
+        await p.locator('.pfly__item', { hasText: new RegExp(`^${label}$`) }).first().click();
+      }
       await p.locator('main h1', { hasText: new RegExp(`^${label}$`) }).first().waitFor({ timeout: 120000 });
       await wait(400);
     };
@@ -123,7 +130,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     const ct = await p.locator('main').innerText();
     ok(/Agreement/.test(ct) && /Retrospective/.test(ct) && /Pay within/.test(ct), `${width}px RP Commission tab: the agreement's fields`);
     ok(/Active notices/.test(ct), `${width}px RP Commission tab: Active notices`);
-    const hasActive = (await p.locator('#crp-notices .cnotes > li').count()) > 0;
+    const hasActive = (await p.locator('#crp-notices .rpc-notices > li').count()) > 0;
     if (hasActive) ok(/Benefit/.test(ct) && /Applications created/.test(ct) && /Applies to/.test(ct), `${width}px RP Commission tab: each active notice's benefit, dates and where it applies`);
     await shot('rp-commission');
     ok((await overflow()) <= 0, `${width}px RP Commission tab: no page overflow`);

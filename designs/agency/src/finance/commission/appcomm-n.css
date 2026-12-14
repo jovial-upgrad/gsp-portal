@@ -1,0 +1,84 @@
+/*
+ * Commission tabs in Nesil's design (15 Dec, Jovial: "take her layouts, keep our features"): an application's
+ * Commission tab (her AppCommission: Terms folded to one line, University → GSP and GSP → RP cards with their totals
+ * on top and the lines edge to edge), her by-kind table, and the RP's and university's Commission tabs.
+ */
+
+/* ---------- an application ---------- */
+.apc-wrap { display: grid; gap: var(--sp-16); min-width: 0; }
+.apc-wrap > * { margin: 0; }
+.apc { overflow: hidden; min-width: 0; }
+.apc__head { display: grid; gap: var(--sp-4); padding: var(--sp-20) var(--sp-20) var(--sp-16); }
+.apc__h { margin: 0; font-size: var(--t-subtitle); font-weight: var(--fw-semi); color: var(--text); }
+.apc__dir { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.apc__lead { margin: 0; font-size: var(--t-label); color: var(--text-2); }
+.apc__facts { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-32); margin: var(--sp-12) 0 0; }
+.apc__facts dt { font-size: var(--t-caption); color: var(--text-3); }
+.apc__facts dd { margin: 2px 0 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
+.apc__none { margin: 0; padding: 0 var(--sp-20) var(--sp-20); color: var(--text-3); }
+/* the lines run edge to edge in the card, 20 in from its sides */
+.apc .stab-wrap { margin: 0; border-radius: 0; }
+.apc .ctab th, .apc .ctab td { padding-left: var(--sp-10); padding-right: var(--sp-10); vertical-align: top; }
+.apc .ctab th:first-child, .apc .ctab td:first-child { padding-left: var(--sp-20); }
+.apc .ctab th:last-child, .apc .ctab td:last-child { padding-right: var(--sp-20); }
+
+/* no lines yet: her empty card, with our estimate and Add lines under it */
+.apc--empty { display: grid; justify-items: center; gap: var(--sp-8); padding: var(--sp-40) var(--sp-24); text-align: center; }
+.apc--empty .ifacts { justify-self: stretch; margin-top: var(--sp-8); text-align: left; }
+.apc--empty .capp-acts { justify-content: center; margin-top: var(--sp-8); }
+.apc__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+
+/* Terms, folded to one line; Show all opens what every line is worked out from */
+.apc-terms { display: grid; gap: var(--sp-12); padding: var(--sp-16) var(--sp-20); }
+.apc-terms__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-8) var(--sp-16); }
+.apc-terms__sum { flex: 1 1 260px; min-width: 0; margin: 0; font-size: var(--t-label); color: var(--text-2); }
+.apc-terms__btn { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.apc-terms__btn[aria-expanded='true'] svg { transform: rotate(180deg); }
+.apc-terms__all { display: grid; gap: var(--sp-12); padding-top: var(--sp-12); border-top: 1px solid var(--line); }
+.apc-terms__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-12) var(--sp-24); margin: 0; }
+.apc-terms__grid > div { min-width: 0; }
+.apc-terms__grid .is-wide { grid-column: 1 / -1; }
+.apc-terms__grid dt { font-size: var(--t-caption); color: var(--text-3); }
+.apc-terms__grid dd { margin: 2px 0 0; font-size: var(--t-label); color: var(--text); overflow-wrap: anywhere; }
+
+/* Commission by kind: her table, every column left-aligned */
+.rpc__card { display: grid; gap: var(--sp-12); padding: var(--sp-20); min-width: 0; }
+.rpc__title { margin: 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
+.rpc__lead { margin: 0; font-size: var(--t-caption); color: var(--text-2); }
+.rpc-kind__wrap { overflow-x: auto; min-width: 0; }
+.rpc-kind { width: 100%; border-collapse: collapse; font-size: var(--t-label); }
+.rpc-kind th, .rpc-kind td { padding: var(--sp-8) 0; border-top: 1px solid var(--line); text-align: left; font-weight: var(--fw-regular, 400); color: var(--text); white-space: nowrap; }
+.rpc-kind td, .rpc-kind thead th + th { padding-left: var(--sp-16); }
+.rpc-kind thead th, .rpc-kind thead td { border-top: 0; padding-top: 0; font-size: var(--t-caption); color: var(--text-3); }
+.rpc-kind__groups th { padding-left: var(--sp-16); padding-bottom: 2px; font-weight: var(--fw-medium); color: var(--text-2); }
+.rpc-kind tfoot th, .rpc-kind tfoot td { font-weight: var(--fw-semi); }
+.rpc-kind .num { text-align: left; }
+
+/* exceptions, GSP only: a warning card above the money */
+.apc-exc { display: grid; gap: var(--sp-6); padding: var(--sp-16) var(--sp-20); border-left: 4px solid var(--warn-text, #8a5a00); }
+.apc-exc__t { display: flex; align-items: center; gap: var(--sp-8); margin: 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--warn-text, #8a5a00); }
+.apc-exc ul { margin: 0; padding-left: 26px; display: grid; gap: var(--sp-4); font-size: var(--t-label); color: var(--text-2); }
+
+/* ---------- an RP's Commission tab: her agreement and notices ---------- */
+.rpc-none { margin: 0; color: var(--text-3); }
+.rpc-acts { display: inline-flex; flex-wrap: wrap; gap: var(--sp-8); }
+.rpc-notices { display: grid; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.rpc-notices > li { display: grid; gap: var(--sp-10); padding: var(--sp-16) 0; border-top: 1px solid var(--line); min-width: 0; }
+.rpc-notices > li:first-child { border-top: 0; padding-top: 0; }
+.rpc-notices > li:last-child { padding-bottom: 0; }
+.rpc-notices__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); min-width: 0; }
+.rpc-notices__t { display: grid; gap: 2px; min-width: 0; }
+.rpc-notices__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-weight: var(--fw-medium); color: var(--text); }
+.rpc-notices__sub { font-size: var(--t-caption); color: var(--text-3); overflow-wrap: anywhere; }
+.rpc-notices details > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); cursor: pointer; list-style: none; }
+.rpc-notices details > summary::-webkit-details-marker { display: none; }
+.rpc-notices details > summary .rpc-notices__chev { flex: none; color: var(--text-3); transition: transform var(--dur-2, 0.2s) var(--ease-out, ease); }
+.rpc-notices details[open] > summary .rpc-notices__chev { transform: rotate(180deg); }
+.rpc-notices details[open] > summary { margin-bottom: var(--sp-10); }
+.rpc-prev { white-space: nowrap; }
+.rpc-prev svg { flex: none; }
+
+@media (max-width: 640px) {
+  .apc-terms__grid { grid-template-columns: minmax(0, 1fr); }
+  .rpc-notices__row { flex-wrap: wrap; }
+}

@@ -20,7 +20,7 @@ const open = async (b, role, width = 1440) => {
   // 1. the summary and Key details
   let p = await open(b, 'gsp-finance');
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home'); await wait(1500);
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button', { state: 'visible', timeout: 240000 }); await wait(800);
   await p.locator('.shell__side nav button', { hasText: /^Applications$/ }).first().click(); await wait(1200);
   // 3. the stage cell: dots and name apart, in every row
   for (const w of [1440, 1280]) {
@@ -62,8 +62,10 @@ const open = async (b, role, width = 1440) => {
   // 4. a university's applications by status: open and CSV
   p = await open(b, 'gsp-finance');
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL + '#home'); await wait(1500);
-  await p.locator('.shell__side nav button', { hasText: /^Universities$/ }).first().click(); await wait(1200);
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button', { state: 'visible', timeout: 240000 }); await wait(800);
+  // 15 Dec: Universities sits under the sidebar's Partners group
+  await p.locator('.shell__side .pnav__group', { hasText: 'Partners' }).first().click(); await wait(300);
+  await p.locator('.pfly__item', { hasText: /^Universities$/ }).first().click(); await wait(1200);
   await p.locator('main tbody tr', { hasText: 'Flinders University' }).first().click(); await wait(1500);
   const btn = p.locator('.appstrip__btn:not([disabled])').first();
   const label = (await btn.innerText()).replace(/\s+/g, ' ');
