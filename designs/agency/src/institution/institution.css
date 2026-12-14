@@ -351,6 +351,8 @@
 .icell { width: 100%; min-width: 96px; height: 44px; padding: 0 var(--sp-10); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--t-label); }
 .icell:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .icell.is-invalid { border-color: var(--bad); }
+/* Jovial, 14 Dec: a rule's note is a bigger box, three lines, and can be made taller */
+.icell--note { height: auto; min-height: 76px; min-width: 240px; padding: var(--sp-8) var(--sp-10); line-height: 1.4; resize: vertical; }
 .icell--num { width: 90px; min-width: 0; }
 input[type='date'].icell { min-width: 150px; }
 .icell-pair { display: flex; gap: var(--sp-6); }

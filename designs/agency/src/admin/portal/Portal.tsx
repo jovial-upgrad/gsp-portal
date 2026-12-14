@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
 import { gspApplications, gspStudents, withAll } from '../../data/partnerApps';
 import { useLineLink } from '../../finance/commission/lineLink';
 import { Lines } from '../../finance/commission/Lines';
+import { CommLanding } from '../../finance/commission/Landing';
 import { Setup } from '../../finance/commission/Setup';
-import { whoIs } from '../../finance/commission/store';
+import { useComm, useLines, whoIs } from '../../finance/commission/store';
 import { AccessProvider } from '../../proto/viewOnly';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TabMore } from '../../shell/TabMore';
@@ -15,7 +16,7 @@ import { AccountMenu } from '../../components/AccountMenu';
 import { Icon } from '../../components/Icon';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
-import { GROUPS, HOME, INBOX, MY_WORK, NAV, TABS, type ConfigSection, type Focus, type NavItem, type PageProps, type Section, type Target } from './model';
+import { GROUPS, HOME, INBOX, INBOX_AFTER, MY_WORK, NAV, TABS, type ConfigSection, type Focus, type NavItem, type PageProps, type Section, type Target } from './model';
 // User modules and Institution: GSP · Institution's own pages, so a change there shows here too
 import { FindCourses } from '../../institution/courses/FindCourses';
 import { newSearch, runSearch, setCatalogue, type CourseSearch } from '../../institution/courses/search';
@@ -132,6 +133,9 @@ export function Portal({
   const [search, setSearch] = useState<CourseSearch>(() => start?.search ?? newSearch(country, join?.form.state || ''));
   const [students, setStudents] = useState<Student[]>(() => withAll(gspStudents(acc.name), start?.students));
   const [apps, setApps] = useState<Application[]>(() => withAll(gspApplications(), start?.apps));
+  // Jovial, 14 Dec: Commissions › Commission overview, as GSP · Finance has it
+  const comm = useComm();
+  const commRes = useLines(apps, students);
   usePublishApps(apps, students);
   const [desks, setDesks] = useState<Record<string, Desk>>({});
   const studentsView = useMemo(() => students.map((s) => ({ ...s, apps: studentApps(apps, s.id) })), [students, apps]);
@@ -287,13 +291,13 @@ export function Portal({
     <nav aria-label="Main">
       <ul className="pnav">
         {item(HOME)}
-        {item(INBOX)}
         {item(MY_WORK)}
         {groups.map((g) => {
           const here = g.items.some((i) => i.key === section);
           const open = fly?.key === g.key;
           return (
-            <li key={g.key}>
+            <Fragment key={g.key}>
+            <li>
               <button
                 type="button"
                 className={`pnav__item pnav__group ${here ? 'is-active' : ''} ${open ? 'is-open' : ''}`}
@@ -310,6 +314,8 @@ export function Portal({
                 <Icon name="arrowRight" size={14} className="pnav__arrow" />
               </button>
             </li>
+            {g.key === INBOX_AFTER && item(INBOX)}
+            </Fragment>
           );
         })}
       </ul>
@@ -426,6 +432,8 @@ export function Portal({
       <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} onAccess={() => { openPermissionsOn('dash'); go('permissions' as Section); }} />
     ) : section === 'commlines' ? (
       <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
+    ) : section === 'commoverview' ? (
+      <CommLanding res={commRes} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={() => go('commlines')} />
     ) : section === 'commsetup' ? (
       <Setup page="commsetup" me={GSP_USER.name} say={say} apps={apps} students={students} openRp={(id) => openRecord({ section: 'rps', id, tab: 'commission' })} />
     ) : CONFIG.includes(section as ConfigSection) ? (

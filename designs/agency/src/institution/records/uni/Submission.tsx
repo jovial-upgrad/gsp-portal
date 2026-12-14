@@ -3,7 +3,7 @@ import { EditOnly } from '../../../proto/viewOnly';
 import { Button } from '../../../components/Button';
 import { Icon } from '../../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../../components/forms';
-import { CHANNELS, FORM_FOR, REGIONS, type Channel, type FormFor, type UniRec } from '../../data/catalogue';
+import { CHANNELS, FORM_FOR, REGIONS, STUDYLINK_ADDRESS, type Channel, type FormFor, type UniRec } from '../../data/catalogue';
 import { dateText, inDays, type InstitutionPartner } from '../../data/records';
 import { AddButton, ErrorText, Section, Updated, useAsk } from '../parts';
 import { FILE_TYPES } from '../PartnerPage';
@@ -39,22 +39,32 @@ export function Submission({ u, part, say, me }: { u: UniRec; p?: InstitutionPar
     <>
       <Forms u={u} upd={part('forms')} say={say} />
       <Section title="How applications are sent" id="iu-sub" updated={u.stamps.submission}>
-        <div className="itypes itypes--3" role="radiogroup" aria-label="Channel">
-          {CHANNELS.map((c) => (
-            <label key={c} className={`itype ${channel === c ? 'is-on' : ''}`}>
-              <input type="radio" name={`ius-ch-${u.id}`} className="vh" checked={channel === c} onChange={() => (setChannel(c), setLink(c === u.channel || (ON_PORTAL(c) && ON_PORTAL(u.channel)) ? u.link : ''))} />
-              <span className="itype__k">{c}</span>
-              <span className="itype__v">{c === 'Own portal' ? 'GSP applies on the university’s own portal' : c === 'StudyLink' ? 'GSP applies through StudyLink' : 'GSP emails each application'}</span>
-            </label>
-          ))}
-        </div>
-        {channel && (
-          <div className="iaddform__grid">
-            <Field id="ius-link" label={LINK[channel][0]}>
-              <TextInput id="ius-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder={LINK[channel][1]} />
+        {/* Jovial, 14 Dec: a dropdown (the cards didn't look clickable); StudyLink takes StudyLink's address, not editable */}
+        <div className="iaddform__grid">
+          <Field id="ius-channel" label="How GSP sends applications" hint={channel === 'Own portal' ? 'GSP applies on the university’s own portal.' : channel === 'StudyLink' ? 'GSP applies through StudyLink.' : channel === 'Email' ? 'GSP emails each application.' : undefined}>
+            <SelectInput
+              id="ius-channel"
+              value={channel}
+              placeholder="Choose"
+              onChange={(e) => {
+                const c = e.target.value as Channel;
+                setChannel(c);
+                setLink(c === 'StudyLink' ? STUDYLINK_ADDRESS : c === u.channel || (ON_PORTAL(c) && ON_PORTAL(u.channel) && u.channel !== 'StudyLink') ? u.link : '');
+              }}
+            >
+              {CHANNELS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+          {channel && (
+            <Field id="ius-link" label={LINK[channel][0]} hint={channel === 'StudyLink' ? 'StudyLink’s address. It can’t be changed.' : undefined}>
+              <TextInput id="ius-link" value={channel === 'StudyLink' ? STUDYLINK_ADDRESS : link} readOnly={channel === 'StudyLink'} disabled={channel === 'StudyLink'} onChange={(e) => setLink(e.target.value)} placeholder={LINK[channel][1]} />
             </Field>
-          </div>
-        )}
+          )}
+        </div>
         {changed && (
           <div className="isave">
             <p className="isave__t">{noLogin ? `Add at least one portal login for ${channel}, then save.` : 'Not saved yet.'}</p>

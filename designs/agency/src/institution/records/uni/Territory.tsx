@@ -132,24 +132,24 @@ export function Territory({ u, rps, upd, say }: { u: UniRec; rps: RecruitmentPar
       <ol className="isteps">
         <li className="isteps__item">
           <h3 className="isteps__k">Which countries can apply?</h3>
-          <div className="itypes itypes--3" role="radiogroup" aria-label="Which countries can apply">
+          {/* Jovial, 14 Dec: a dropdown (the cards didn't look clickable) */}
+          <SelectInput
+            id={`iut-mode-${u.id}`}
+            aria-label="Which countries can apply"
+            value={t.mode}
+            onChange={(e) => {
+              const mode = e.target.value as T['mode'];
+              // the list means the opposite in the other mode, so it starts again
+              set({ mode, countries: [] });
+              if (mode !== 'all') setPicking(true);
+            }}
+          >
             {MODES.map((m) => (
-              <label key={m.key} className={`itype ${t.mode === m.key ? 'is-on' : ''}`}>
-                <input
-                  type="radio"
-                  name={`iut-mode-${u.id}`}
-                  className="vh"
-                  checked={t.mode === m.key}
-                  onChange={() => {
-                    // the list means the opposite in the other mode, so it starts again
-                    set({ mode: m.key, countries: [] });
-                    if (m.key !== 'all') setPicking(true);
-                  }}
-                />
-                <span className="itype__k">{m.label}</span>
-              </label>
+              <option key={m.key} value={m.key}>
+                {m.label}
+              </option>
             ))}
-          </div>
+          </SelectInput>
           {t.mode !== 'all' && (
             <div className="ipicker">
               <p className="ipicker__k">{t.mode === 'only' ? `${t.countries.length} ${t.countries.length === 1 ? 'country can' : 'countries can'} apply` : `${t.countries.length} left out`}</p>
