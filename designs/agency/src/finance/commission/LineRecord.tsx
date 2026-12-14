@@ -1,13 +1,16 @@
-// Every commission line as one window (Finance, 1 Dec; Suman with Jovial, 2 Dec, replacing the Review tab): what the
+// Every commission line as one record (Finance, 1 Dec; Suman with Jovial, 2 Dec, replacing the Review tab): what the
 // line is and where it stands at the top, then tabs for everything Finance used to open in other pages and PDFs: the
 // application's GSP documents, the university's terms as used, the RP's agreement and notices, the application's
-// details, the working and the log. Each window has its own link (#line/<ID>). Everything is read from the stores and
+// details, the working and the log. Each record has its own link (#line/<ID>). Everything is read from the stores and
 // the engine's result.
+// Jovial, 15 Dec: in Nesil's layout (her line record): her header (the ID chip, side and state, the big title, the
+// route, the actions on the right), her two top cards (Amount, Where it is) and her tabs, Overview first, carrying our
+// content. `asPage` draws it as a page in place of the list; without it, it's the pop-up as before.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
 import { DocButtons, Paper } from '../../components/DocView';
 import { RecordTabs } from '../../institution/records/parts';
 import { MAIL_GROUPS, messagesOf, type BoxMail } from '../../data/mailbox';
@@ -25,11 +28,13 @@ import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './line
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
 import { ACTION_FROM, FEE_BASIS_LABEL, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
+import './linepage.css';
 
+// Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
 const TABS = [
+  { key: 'overview', label: 'Overview' },
   { key: 'line', label: 'Line' },
   { key: 'docs', label: 'Documents' },
-  // UI review, 8 Dec (C11): the university's and the RP's terms under one tab; "Working" says what it is
   { key: 'terms', label: 'Terms' },
   { key: 'app', label: 'Application' },
   { key: 'working', label: 'How it was worked out' },
@@ -38,36 +43,32 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'];
 
 const Row = ({ k, children }: { k: string; children: ReactNode }) => (
-  <div className="lw-row">
+  <div className="clr-row">
+    <dt>{k}</dt>
+    <dd>{children}</dd>
+  </div>
+);
+const Fact = ({ k, children }: { k: string; children: ReactNode }) => (
+  <div className="clr-fact">
     <dt>{k}</dt>
     <dd>{children}</dd>
   </div>
 );
 const at = (ms: number) => dayText(new Date(ms).toISOString().slice(0, 10));
 const none = <span className="cmuted">—</span>;
-/** "AUD 1,750.00" as display type: the currency small, the decimals quiet. */
-function Amount({ v, cur }: { v: number; cur: string }) {
-  const m = /^(\D*?)\s?(-?[\d,]+)(\.\d+)?$/.exec(money(v, cur));
-  if (!m) return <span className="lw-num">{money(v, cur)}</span>;
+function Card({ title, children, aside, wide }: { title: string; children: ReactNode; aside?: ReactNode; wide?: boolean }) {
   return (
-    <span className="lw-num">
-      <span className="lw-num__cur">{m[1] || cur}</span>
-      {m[2]}
-      {m[3] && <span className="lw-num__dec">{m[3]}</span>}
-    </span>
-  );
-}
-function Card({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
-  return (
-    <section className="lw-card">
-      <div className="lw-card__head">
-        <h3 className="lw-card__t">{title}</h3>
+    <section className={`card clr-card${wide ? ' clr-card--wide' : ''}`}>
+      <div className="clr-card__head">
+        <h3 className="clr-card__title">{title}</h3>
         {aside}
       </div>
       {children}
     </section>
   );
 }
+/** The side a line is on, as Nesil's header says it. */
+const sideWord = (t: Tx) => (t.side === 'uni' ? 'University line' : t.mp ? 'Master partner line' : 'RP line');
 
 export function LineRecord({
   id,
@@ -79,6 +80,7 @@ export function LineRecord({
   onClose,
   onOpenApp,
   onPeekApp,
+  onOpenLine,
   main,
   more,
   top,
@@ -86,6 +88,7 @@ export function LineRecord({
   rpInvoice,
   focus = '',
   keysOpen = false,
+  asPage = false,
 }: {
   id: string | null;
   res: Result;
@@ -97,6 +100,8 @@ export function LineRecord({
   onOpenApp?: (app: string) => void;
   /** A line whose application is a commission record only: its record opens over the window. */
   onPeekApp?: (app: string) => void;
+  /** Opens another line's record (its linked lines); without it they're shown, not links. */
+  onOpenLine?: (id: string) => void;
   /** Jovial, 8 Dec: the line's few actions, as buttons (the same as its three dots, but Open), and the rest under More. */
   main: (t: Tx) => MenuItem[];
   more: (t: Tx) => MenuItem[];
@@ -110,16 +115,22 @@ export function LineRecord({
   focus?: '' | 'invoice';
   /** Key details are open to edit in the pane (Jovial, 10 Dec), so the read-only card isn't shown too. */
   keysOpen?: boolean;
+  /** Jovial, 15 Dec: a full page in place of the list (Nesil's layout), with "← Commission lines" calling onClose. */
+  asPage?: boolean;
 }) {
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;
-  const [tab, setTab] = useState<TabKey>('line');
+  const [tab, setTab] = useState<TabKey>('overview');
   const [copied, setCopied] = useState(false);
-  // a new line opens on its first tab
+  // a new line opens on its first tab (the RP's invoice opens on Line, where it is)
   useEffect(() => {
-    setTab('line');
+    setTab(focus === 'invoice' ? 'line' : 'overview');
     setCopied(false);
-  }, [id]);
+    if (asPage && id) window.scrollTo?.({ top: 0 });
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (focus === 'invoice') setTab('line');
+  }, [focus]);
   const mails = useLinkedMails(t?.app ?? '');
   useEffect(() => {
     if (pane) {
@@ -127,13 +138,14 @@ export function LineRecord({
       requestAnimationFrame(() => document.querySelector('.lw-pane')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     }
   }, [!!pane]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!t) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
+  if (!t) return asPage ? null : <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const a = apps.find((x) => x.id === t.app);
   const en = s.enrolments.find((e) => e.app === t.app);
   const review = (s.reviews ?? []).find((r) => r.app === t.app);
   const docs = a ? gspDocsOf(a, apps, students.find((x) => x.id === a.studentId), mails, s) : [];
   const logs = s.logs.filter((l) => l.txs?.includes(t.id));
   const appLines = res.txs.filter((x) => x.app === t.app);
+  const openApp = onOpenApp ?? onPeekApp;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(lineHref(t.id));
@@ -157,6 +169,98 @@ export function LineRecord({
   // UI review, 8 Dec (C9): one primary button per state, wherever it sits: Raise invoice (or Request invoice) when the
   // line is ready for it, Mark paid once it's invoiced (or approved); an RP invoice in review is approved in its own row
   const primary = (ACTION_FROM.raise as readonly string[]).includes(t.status) ? 'raise1' : (ACTION_FROM.request as readonly string[]).includes(t.status) ? 'request1' : [...ACTION_FROM.record, ...ACTION_FROM.pay].includes(t.status as never) ? 'pay1' : '';
+  const kicker = (
+    <p className="clr-head__kicker">
+      <span className="clr-id">{t.id}</span>
+      <span>{sideWord(t)}</span>
+      {review ? (
+        <span className="clr-verified">
+          <Icon name="checkCircle" size={16} />
+          {`Verified by ${review.by}, ${at(review.at)}`}
+        </span>
+      ) : (
+        <span className="clr-review">To review</span>
+      )}
+    </p>
+  );
+  const rpOfApp = rpName(res.byApp.get(t.app)?.rp ?? t.rp);
+  // our route words (SIDES), then the student and who it goes through
+  const route = t.side === 'uni' ? `${SIDES.uni} · ${t.student}${rpOfApp ? ` · through ${rpOfApp}` : ''}` : `${SIDES.rp} · ${t.student} · ${t.rpName}${t.viaRpName ? ` via ${t.viaRpName}` : ''}`;
+  const body = (
+    <>
+      <Hero t={t} s={s} />
+      {pane && <div className="lw-pane clr-pane">{pane}</div>}
+      <div className={asPage ? 'clr-tabs' : 'lw-tabs clr-tabs'}>
+        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.label, n: counts[x.key] || undefined }))} />
+      </div>
+      <div className="lw-panel clr-panelwrap" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
+        {tab === 'overview' && <OverviewTab t={t} s={s} res={res} openApp={openApp} onOpenLine={onOpenLine} />}
+        {/* Jovial, 10 Dec: Key details shown by default, above the line (while Edit has them open above, they aren't repeated) */}
+        {tab === 'line' && (
+          <div className="clr-grid">
+            {!keysOpen && <KeyDetailsCard t={t} a={a} en={en} res={res} />}
+            <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} onOpenLine={onOpenLine} />
+          </div>
+        )}
+        {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
+        {tab === 'terms' && (
+          <div className="lw-terms">
+            <h3 className="lw-terms__h">University terms</h3>
+            <UniTab t={t} s={s} res={res} a={a} en={en} />
+            <h3 className="lw-terms__h">{t.mp ? 'Master partner terms' : 'RP terms'}</h3>
+            <RpTab t={t} s={s} res={res} />
+          </div>
+        )}
+        {tab === 'app' && <AppTab t={t} a={a} res={res} openApp={openApp} />}
+        {tab === 'working' && <WorkingTab t={t} s={s} res={res} apps={apps} />}
+        {tab === 'log' && <LogTab t={t} logs={logs} />}
+      </div>
+    </>
+  );
+
+  if (asPage) {
+    // Nesil's header: Mark verified, then the line's own actions, the one for its state filled, the rest under More
+    const tops = top?.(t) ?? [];
+    const mains = main(t);
+    const seen = new Set<string>();
+    const all = [...tops, ...mains].filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
+    // as buttons: Edit, its invoice (raise, view or request) and Mark paid; Add lines, Credit note and the rest in More
+    const asButton = (x: MenuItem) => x.id === 'edit' || x.id === primary || ['raise1', 'view-inv', 'rp-inv', 'request1', 'pay1'].includes(x.id);
+    const buttons = all.filter(asButton).sort((x, y) => Number(x.id === primary) - Number(y.id === primary));
+    const menu: MenuItem[] = [{ id: 'copy-link', label: copied ? 'Link copied' : 'Copy link', icon: copied ? 'check' : 'copy', onPick: copy }, ...all.filter((x) => !asButton(x)), ...more(t)];
+    return (
+      <div className="clr lw lw--page">
+        <button type="button" className="clr-back" onClick={onClose}>
+          <Icon name="arrowLeft" size={18} />
+          Commission lines
+        </button>
+        <header className="clr-head">
+          <div className="clr-head__titles">
+            {kicker}
+            <h1 className="page__title clr-head__title">{kindOf(t)}</h1>
+            <p className="clr-head__sub">{route}</p>
+          </div>
+          {!pane && (
+            <div className="clr-head__acts lw-top" role="group" aria-label={`${t.id}: actions`}>
+              {who && (
+                <Button variant="secondary" iconLeft={<Icon name={review ? 'refresh' : 'check'} size={18} />} onClick={verify} id="clr-verify">
+                  {review ? 'Back to To review' : 'Mark verified'}
+                </Button>
+              )}
+              {buttons.map((x) => (
+                <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} title={x.note}>
+                  {x.label}
+                </Button>
+              ))}
+              <MoreMenu id={`clr-more-${t.id}`} label={`More for ${t.id}`} text="More" size="md" items={menu} />
+            </div>
+          )}
+        </header>
+        {body}
+      </div>
+    );
+  }
+
   return (
     <Sheet
       open
@@ -179,7 +283,7 @@ export function LineRecord({
         </div>
       }
       title={`${t.id} · ${kindOf(t)}`}
-      sub={`${SIDES[t.side]} · ${t.student} · ${t.side === 'uni' ? t.uniName : t.rpName}`}
+      sub={`${sideWord(t)} · ${route}`}
       footer={
         pane ? undefined : <div className="lw-foot">
           <div className="lw-foot__left">
@@ -203,114 +307,187 @@ export function LineRecord({
         </div>
       }
     >
-      <Hero t={t} s={s} openApp={onOpenApp ?? onPeekApp} />
-      <div className="lw-tabs">
-        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.label, n: counts[x.key] || undefined }))} />
-      </div>
-      <div className="lw-panel" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
-        {tab === 'line' && pane && <div className="lw-pane">{pane}</div>}
-        {/* Jovial, 10 Dec: Key details shown by default, above the line (while Edit has them open above, they aren't repeated) */}
-        {tab === 'line' && !keysOpen && (
-          <div className="lw-grid lw-grid--one lw-keys">
-            <KeyDetailsCard t={t} a={a} en={en} res={res} />
-          </div>
-        )}
-        {tab === 'line' && <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} />}
-        {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
-        {tab === 'terms' && (
-          <div className="lw-terms">
-            <h3 className="lw-terms__h">University terms</h3>
-            <UniTab t={t} s={s} res={res} a={a} en={en} />
-            <h3 className="lw-terms__h">{t.mp ? 'Master partner terms' : 'RP terms'}</h3>
-            <RpTab t={t} s={s} res={res} />
-          </div>
-        )}
-        {tab === 'app' && <AppTab t={t} a={a} res={res} />}
-        {tab === 'working' && <WorkingTab t={t} s={s} res={res} apps={apps} />}
-        {tab === 'log' && <LogTab t={t} logs={logs} />}
-      </div>
+      <div className="clr clr--sheet">{body}</div>
     </Sheet>
   );
 }
 
-/** The top of the window: the amount as the biggest thing, its status and where it is on its way, then its key facts. */
-function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) => void }) {
+/** Nesil's two top cards: the Amount (with GST, total and status) and Where it is (the line's path, our stages). */
+function Hero({ t, s }: { t: Tx; s: CommState }) {
   const steps = QUICK.map((q) => (t.side === 'uni' ? q.label : q.rpLabel));
   const here = QUICK.findIndex((q) => q.key === quickOfTx(t));
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
-  const txDate = txDateOf(t, s);
-  const facts: [string, ReactNode][] = [
-    // QA round 3 (S4): the application opens from here (it's no longer in Actions or the footer too)
-    ['Application', <>{openApp ? <button type="button" className="btn btn--link num lw-applink" onClick={() => openApp(t.app)}>{t.app}</button> : <span className="num">{t.app}</span>} <span className="lw-quiet">{t.student}</span></>],
-    [t.side === 'uni' ? 'University' : t.mp ? 'Master partner' : 'RP', t.side === 'uni' ? t.uniName : <>{t.rpName}{t.viaRpName ? <span className="lw-quiet"> via {t.viaRpName}</span> : null}</>],
-    ['Course', t.course || none],
-    ['Earned on', t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="lw-quiet"> estimated</span> : null}</> : 'Not filled in yet'],
-    // QA round 3 (S20): a university line is due only once it's invoiced
-    ['Due', t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <>Once invoiced{t.claimEnds ? <span className="lw-quiet">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? dayText(t.due) : 'Not filled in yet'],
-    // UI review, 8 Dec (C10): the invoice is in the Line tab's Invoice and payment card, not repeated here; its date stays
-    ...(txDate && !t.txDateSet ? [['Transaction date', dayText(txDate)] as [string, ReactNode]] : []),
-    // Suman, 7 Dec (R492, R494): what Finance set by hand: the transaction date, the fee, the AUD from Xero
-    ...(t.txDateSet ? [['Transaction date', <>{dayText(t.txDateSet)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
-    ...(t.feeSet != null ? [['Course fee', <>{money(t.feeSet, t.currency)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
-    ...(t.audXero ? [['AUD', <>{money(t.audXero.aud, 'AUD')}<span className="lw-quiet">{`Entered by ${t.audXero.by} on ${dayText(new Date(t.audXero.at).toISOString().slice(0, 10))}, in place of the converted amount`}</span></>] as [string, ReactNode]] : []),
-    // Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it, with the working
-    ...(t.shortPaid ? [['Paid less', shortWords(t).replace(/^Paid less: /, '')] as [string, ReactNode]] : []),
-    ...(t.reduced ? [['Reduced', <>{reducedWords(t).replace(/^Reduced /, '')}<span className="lw-quiet">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></>] as [string, ReactNode]] : []),
-  ];
+  const off = here < 0;
+  const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? '';
   return (
-    <div className="lw-hero">
-      <div className="lw-hero__top">
-        <div className="lw-hero__money">
-          <Amount v={t.amount} cur={t.currency} />
-          {!!t.gst && (
-            <span className="lw-quiet">
-              + GST {money(t.gst, t.currency)} · total {money(t.amount + t.gst, t.currency)}
-            </span>
+    <section className="card clr-hero" aria-label="The line at a glance">
+      <div className="clr-hero__money">
+        <span className="clr-k">Amount</span>
+        <span className={`clr-hero__amt num${off ? ' is-void' : ''}`}>{money(t.amount, t.currency)}</span>
+        <span className="clr-hero__gst num">
+          {t.gst ? (
+            <>
+              <span>+ GST {money(t.gst, t.currency)}</span>
+              <span>Total {money(t.amount + t.gst, t.currency)}</span>
+            </>
+          ) : (
+            <span>No GST</span>
           )}
-          {t.base.amount !== t.amount && <span className="lw-quiet">Worked out {money(t.base.amount, t.currency)}, changed by hand</span>}
+          {t.base.amount !== t.amount && <span className="clr-row__note">Worked out {money(t.base.amount, t.currency)}, changed by hand</span>}
           {/* QA round 3 (B4, B5): what's still owed, once something came in or a credit note took some off */}
-          {t.side === 'uni' && !!t.invoice && t.owedGross != null && t.owedGross > 0 && Math.abs(t.owedGross - (t.amount + (t.gst ?? 0))) > 0.005 && (
-            <span className="lw-quiet">Still owed {money(t.owedGross, t.currency)}{t.gst ? ' including GST' : ''}</span>
+          {t.side === 'uni' && !!t.invoice && !inv?.credit && t.owedGross != null && t.owedGross > 0 && Math.abs(t.owedGross - (t.amount + (t.gst ?? 0))) > 0.005 && (
+            <span className="clr-row__note">Still owed {money(t.owedGross, t.currency)}{t.gst ? ' including GST' : ''}</span>
           )}
-        </div>
-        <div className="lw-hero__status">
+        </span>
+        <span className="clr-hero__pill">
           <StatusPill s={t.status} />
           {t.forecast && <span className="lw-tag">Estimate</span>}
           {t.promo && <span className="lw-tag">{t.promo}</span>}
           {t.claimSoon && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ends ${dayText(t.claimEnds)}`}</span>}
           {t.side === 'uni' && t.claimLapsed && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ended ${dayText(t.claimEnds)}`}</span>}
-        </div>
+        </span>
       </div>
-      {here >= 0 ? (
-        <ol className="lw-path" aria-label="Where the line is">
+      <div className="clr-hero__path">
+        <span className="clr-k">Where it is</span>
+        <ol className={`clr-path${off ? ' is-off' : ''}`} aria-label="Where the line is">
           {steps.map((label, i) => (
             <li key={label} className={i < here ? 'is-done' : i === here ? 'is-here' : ''} aria-current={i === here ? 'step' : undefined}>
-              <span className="lw-path__dot" aria-hidden="true">
-                {i < here && <Icon name="check" size={12} strokeWidth={3} />}
+              {i > 0 && <span className="clr-path__seg" aria-hidden="true" />}
+              <span className="clr-path__stop">
+                <span className="clr-path__dot" aria-hidden="true">
+                  {i < here && <Icon name="check" size={12} strokeWidth={3} />}
+                </span>
+                {/* UI review, 8 Dec (C10): where the line is now reads as its status pill does */}
+                <span className="clr-path__t">{i === here && t.status !== label ? t.status : label}</span>
               </span>
-              {/* UI review, 8 Dec (C10): where the line is now reads as its status pill does */}
-              <span className="lw-path__t">{i === here && t.status !== label ? t.status : label}</span>
             </li>
           ))}
         </ol>
-      ) : (
-        <p className="lw-path-off">{t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`)}</p>
-      )}
-      {/* R491: a line settled by its credit note says so under its path */}
-      {here >= 0 && t.nopayWhy && <p className="cmuted lw-settled">{t.nopayWhy}</p>}
-      <dl className="lw-facts">
-        {facts.map(([k, v]) => (
-          <div key={k} className="lw-fact">
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
+        {/* R491: a line settled by its credit note says so under its path */}
+        {note && (
+          <p className="clr-path__note">
+            <Icon name="info" size={16} />
+            {note}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Overview: Nesil's Who pays whom, from our linked lines, then her The line card with our AUD and Earned on. */
+function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; res: Result; openApp?: (app: string) => void; onOpenLine?: (id: string) => void }) {
+  const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
+  const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
+  const txDate = txDateOf(t, s);
+  const late = t.status === 'Overdue' || t.status === 'Overdue to pay';
+  return (
+    <div className="clr-over">
+      <section className="card clr-card">
+        <Flow t={t} res={res} onOpenLine={onOpenLine} />
+      </section>
+      <section className="card clr-card" aria-labelledby={`clr-facts-${t.id}`}>
+        <h2 className="clr-card__title" id={`clr-facts-${t.id}`}>
+          The line
+        </h2>
+        <dl className="clr-facts">
+          {/* QA round 3 (S4): the application opens from here (it's no longer in Actions or the footer too) */}
+          <Fact k="Application">
+            {openApp ? (
+              <button type="button" className="btn btn--link num lw-applink" onClick={() => openApp(t.app)}>
+                {t.app}
+              </button>
+            ) : (
+              <span className="num">{t.app}</span>
+            )}
+            <span className="clr-fact__note">{t.student}</span>
+          </Fact>
+          <Fact k="University">{t.uniName}</Fact>
+          {t.side === 'rp' && <Fact k={t.mp ? 'Master partner' : 'RP'}>{t.rpName}{t.viaRpName ? <span className="clr-fact__note">via {t.viaRpName}</span> : null}</Fact>}
+          <Fact k="Course">{t.course || none}</Fact>
+          {/* Suman, 7 Dec (R492): a transaction date Finance set by hand says so */}
+          <Fact k="Transaction date">{t.txDateSet ? <>{dayText(t.txDateSet)}<span className="clr-fact__note">Set by Finance</span></> : txDate ? dayText(txDate) : <span className="cmuted">Once invoiced</span>}</Fact>
+          {/* QA round 3 (S20): a university line is due only once it's invoiced */}
+          <Fact k="Due">
+            {t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <><span className="cmuted">Once invoiced</span>{t.claimEnds ? <span className="clr-fact__note">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? <span className={late ? 'clr-late' : undefined}>{dayText(t.due)}</span> : <span className="cmuted">Not filled in yet</span>}
+          </Fact>
+          <Fact k={t.side === 'uni' ? (inv?.credit ? 'Credit note' : 'Invoice') : 'RP’s invoice'}>
+            {t.side === 'uni' ? t.invoice ? <span className="clr-id" title={t.invoice}>{t.invoice}</span> : <span className="cmuted">Not invoiced yet</span> : rpInv ? <span className="clr-id" title={rpInv.file.name}>{rpInv.file.name}</span> : t.requested ? <span className="cmuted">Asked {dayText(t.requested)}, not sent yet</span> : <span className="cmuted">Not asked yet</span>}
+          </Fact>
+          <Fact k="Earned on">{t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="clr-fact__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Fact>
+          {/* Jovial, 14 Dec: the line in AUD, at the rate kept for it, or as Finance entered it (R494) */}
+          <Fact k="AUD">{t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="clr-fact__note">{audSource(t).replace(/^./, (c) => c.toUpperCase())}</span></> : <span className="cmuted">No AUD rate for {t.currency} in Admin › Currency exchange</span>}</Fact>
+          {t.feeSet != null && <Fact k="Course fee">{money(t.feeSet, t.currency)}<span className="clr-fact__note">Set by Finance</span></Fact>}
+          {/* Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it, with the working */}
+          {t.shortPaid && <Fact k="Paid less">{shortWords(t).replace(/^Paid less: /, '')}</Fact>}
+          {t.reduced && <Fact k="Reduced">{reducedWords(t).replace(/^Reduced /, '')}<span className="clr-fact__note">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></Fact>}
+        </dl>
+      </section>
     </div>
   );
 }
 
-function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string } }) {
+/**
+ * Who pays whom (Nesil): University → GSP, which keeps its share → the RP, with the amounts of our own linked lines:
+ * the university line and the RP line that follows it, and the master partner's line when there is one.
+ */
+function Flow({ t, res, onOpenLine }: { t: Tx; res: Result; onOpenLine?: (id: string) => void }) {
+  const u = t.side === 'uni' ? t : t.matches ? res.byId.get(t.matches) : undefined;
+  const outs = u ? res.txs.filter((x) => x.side === 'rp' && x.matches === u.id && !x.adjusts && !x.reverses) : [];
+  const rpL = t.side === 'rp' && !t.mp ? t : outs.find((x) => !x.mp);
+  const mpL = t.side === 'rp' && t.mp ? t : outs.find((x) => !!x.mp);
+  const rpWho = rpL?.rpName ?? mpL?.viaRpName ?? rpName(res.byApp.get(t.app)?.rp ?? t.rp);
+  const leg = (x: Tx | undefined, mine: string, other: string, empty: string, on: boolean) => (
+    <span className={`clr-leg${on ? ' is-on' : ''}`}>
+      <span className="clr-leg__amt num">
+        {x && onOpenLine && x !== t ? (
+          <button type="button" className="clr-leg__link" onClick={() => onOpenLine(x.id)} title={`Open ${x.id}`}>
+            {money(x.amount, x.currency)}
+          </button>
+        ) : x ? (
+          money(x.amount, x.currency)
+        ) : (
+          empty
+        )}
+      </span>
+      <span className="clr-leg__line" aria-hidden="true" />
+      <span className="clr-leg__s">{x === t ? 'This line' : x ? other : mine}</span>
+    </span>
+  );
+  const node = (kind: 'uni' | 'gsp' | 'rp' | 'mp', icon: IconName, k: string, name: string, on: boolean) => (
+    <span className={`clr-node clr-node--${kind}${on ? ' is-on' : ''}`}>
+      <span className="clr-node__icon" aria-hidden="true">
+        <Icon name={icon} size={18} />
+      </span>
+      <span className="clr-node__k">{k}</span>
+      <span className="clr-node__t">{name}</span>
+    </span>
+  );
+  return (
+    <div className="clr-flow" aria-label="Who pays whom">
+      <h2 className="clr-card__title">Who pays whom</h2>
+      <div className="clr-flow__row">
+        {node('uni', 'building', 'University', t.uniName, t.side === 'uni')}
+        {leg(u, 'The university line', 'The university line', 'Not worked out yet', t.side === 'uni')}
+        {node('gsp', 'globe', 'GSP', 'Keeps its share', true)}
+        <span className="clr-flow__outs">
+          {mpL && (
+            <span className="clr-flow__out">
+              {leg(mpL, 'The master partner’s share', 'The master partner’s share', '', mpL === t)}
+              {node('mp', 'partner', 'Master partner', mpName(mpL.mp!), mpL === t)}
+            </span>
+          )}
+          <span className="clr-flow__out">
+            {leg(rpL, 'The RP’s share', 'The RP’s share', mpL ? `Paid through ${mpName(mpL.mp!)}` : rpWho ? 'Not worked out yet' : 'No RP', rpL === t)}
+            {node('rp', 'partner', 'RP', rpWho || 'None', rpL === t)}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   const [approving, setApproving] = useState(false);
   useEffect(() => setApproving(false), [t.id]);
@@ -328,9 +505,9 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
   const rpPays = s.rpPayments.filter((p) => p.txs.includes(t.id));
   const related = [...(matched ? [matched] : []), ...follows, ...adjs];
   return (
-    <div className="lw-grid">
+    <>
       <Card title="What it is">
-        <dl className="lw-dl">
+        <dl className="clr-rows">
           <Row k="What it’s for">{t.what}</Row>
           <Row k="Type">{typeOf(t)}</Row>
           <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
@@ -342,14 +519,14 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
         </dl>
       </Card>
       <Card title={t.side === 'uni' ? 'Invoice and payment' : 'RP invoice and payment'}>
-        <dl className="lw-dl">
+        <dl className="clr-rows">
           {/* UI review, 8 Dec (C12): numbers as chips that never wrap; an RP line shows its bill and the RP's invoice once */}
           {/* Jovial, 10 Dec: an RP line's invoice is the RP's file, shown once below as RP's invoice */}
-          {(t.side === 'uni' || (t.invoice && !rpInv)) && <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="lw-id" title={t.invoice}>{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>}
-          {t.bill && <Row k="Bill"><span className="lw-id">{t.bill}</span></Row>}
+          {(t.side === 'uni' || (t.invoice && !rpInv)) && <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="clr-id" title={t.invoice}>{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>}
+          {t.bill && <Row k="Bill"><span className="clr-id">{t.bill}</span></Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
           {rpInv && (
-            <div className="lw-row lw-rpinv" id={`lw-rpinv-${t.id}`}>
+            <div className="clr-row lw-rpinv" id={`lw-rpinv-${t.id}`}>
               <dt>RP’s invoice</dt>
               <dd>
                 <span className="lw-rpinv__name">
@@ -407,24 +584,36 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
       </Card>
       {related.length > 0 && (
         <Card title="Linked lines">
-          <ul className="lw-list">
-            {related.map((x) => (
-              <li key={x.id}>
-                <span>
-                  <span className="num iw-strong">{x.id}</span> <span className="lw-quiet">{x === matched ? `University line it follows${t.followsWhy ? ` (${t.followsWhy})` : ''}` : x.matches === t.id ? `${x.mp ? 'Master partner' : 'RP'} line · ${x.rpName}` : x.adjusts === t.id && docOf(x)?.credit ? `Credit note ${x.invoice}` : x.adjusts === t.id && x.invoice ? `Difference on ${x.invoice}` : x.type}</span>
-                </span>
-                <span className="lw-list__r">
-                  <span className="num">{money(x.amount, x.currency)}</span>
+          {/* Nesil's linked lines: each one a row with its ID chip, what it is, its amount and status */}
+          <ul className="clr-links">
+            {related.map((x) => {
+              const what = x === matched ? `University line it follows${t.followsWhy ? ` (${t.followsWhy})` : ''}` : x.matches === t.id ? `${x.mp ? 'Master partner' : 'RP'} line · ${x.rpName}` : x.adjusts === t.id && docOf(x)?.credit ? `Credit note ${x.invoice}` : x.adjusts === t.id && x.invoice ? `Difference on ${x.invoice}` : x.type;
+              const inner = (
+                <>
+                  <span className="clr-id">{x.id}</span>
+                  <span className="clr-link__t" title={what}>{what}</span>
+                  <span className="num clr-link__amt">{money(x.amount, x.currency)}</span>
                   <StatusPill s={x.status} />
-                </span>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={x.id}>
+                  {onOpenLine ? (
+                    <button type="button" className="clr-link" onClick={() => onOpenLine(x.id)}>
+                      {inner}
+                    </button>
+                  ) : (
+                    <span className="clr-link">{inner}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Card>
       )}
       {overrides.length > 0 && (
         <Card title="Changed by hand">
-          <ul className="lw-list">
+          <ul className="clr-list">
             {overrides.map((o) => (
               <li key={o.id}>
                 <span>
@@ -438,7 +627,7 @@ function LineTab({ t, s, res, rpInvoice, focus, who }: { t: Tx; s: CommState; re
           </ul>
         </Card>
       )}
-    </div>
+    </>
   );
 }
 
@@ -485,18 +674,20 @@ function DocsTab({ t, a, docs, students }: { t: Tx; a?: Application; docs: GspDo
   const cur = docs[Math.min(pick, docs.length - 1)];
   const groups = DOC_SOURCES.filter((g) => docs.some((d) => d.source === g));
   return (
-    <div className="lw-docs">
-      <div className="lw-docs__list" role="listbox" aria-label="GSP documents">
+    <div className="lw-docs clr-docs">
+      <div className="card clr-card clr-docs__list" role="listbox" aria-label="GSP documents">
         {groups.map((g) => (
-          <div key={g} role="group" aria-label={g} className="lw-docs__grp">
-            <p className="lw-docs__src">{g === 'Finance' ? 'Finance’s uploads' : g === 'Deferred from' ? 'The deferred original' : g}</p>
+          <div key={g} role="group" aria-label={g} className="clr-docs__group">
+            <h2 className="clr-k">{g === 'Finance' ? 'Finance’s uploads' : g === 'Deferred from' ? 'The deferred original' : g}</h2>
             {docs.map((f, i) =>
               f.source !== g ? null : (
-                <button key={`${f.file}-${i}`} type="button" role="option" aria-selected={i === pick} className={`lw-doc ${i === pick ? 'is-on' : ''}`} onClick={() => setPick(i)}>
-                  <Icon name="file" size={18} />
-                  <span className="lw-doc__t">
-                    <span className="lw-doc__n">{f.name}</span>
-                    <span className="lw-quiet">{[f.by, f.at ? at(f.at) : '', f.where].filter(Boolean).join(' · ')}</span>
+                <button key={`${f.file}-${i}`} type="button" role="option" aria-selected={i === pick} className="clr-doc" onClick={() => setPick(i)}>
+                  <span className="clr-doc__icon" aria-hidden="true">
+                    <Icon name="file" size={18} />
+                  </span>
+                  <span className="clr-doc__t">
+                    <span className="clr-doc__name">{f.name}</span>
+                    <span className="clr-doc__meta">{[f.by, f.at ? at(f.at) : '', f.where].filter(Boolean).join(' · ')}</span>
                   </span>
                 </button>
               ),
@@ -504,9 +695,9 @@ function DocsTab({ t, a, docs, students }: { t: Tx; a?: Application; docs: GspDo
           </div>
         ))}
       </div>
-      <figure className="lw-docs__view">
-        <div className="lw-docs__bar">
-          <span className="lw-doc__n">{cur.name}</span>
+      <figure className="card clr-card clr-docs__view" aria-label={`Preview: ${cur.name}`}>
+        <div className="clr-docs__bar">
+          <span className="clr-card__title">{cur.name}</span>
           <DocButtons d={{ name: cur.name, file: cur.file }} s={st} />
         </div>
         <Paper d={{ name: cur.name, file: cur.file }} s={st} />
@@ -530,13 +721,13 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
   const cur = T.currency ?? t.currency;
   const sum = appRes?.summary;
   return (
-    <div className="lw-grid">
+    <div className="clr-grid">
       <Card title="As used for this student" aside={<span className={`lw-tag${pick ? ' lw-tag--on' : ''}`}>Version {v.n} of {all.length}</span>}>
-        <p className="lw-lead">
+        <p className="clr-lead">
           {/* QA r3 (B3): the version for the student's intake, never "in force now" for one that starts later */}
           {pick ? `Finance put this application on version ${v.n} (${spanText(v)}): ${pick.reason}.` : `The version for intakes ${spanText(v).replace(/^From/, 'from').replace(/^the start/, 'from the start')}. This student starts on ${dayText(day)}.`}
         </p>
-        <dl className="lw-dl">
+        <dl className="clr-rows">
           {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
           {t.feeSet != null && <Row k="Course fee">{money(t.feeSet, t.currency)}<span className="lw-quiet"> · set by Finance</span></Row>}
           {sum?.fee != null && <Row k="Fee a year">{money(sum.fee, sum.currency)}{sum.scholarship ? <span className="lw-quiet"> · scholarship {money(sum.scholarship, sum.currency)}</span> : null}</Row>}
@@ -546,7 +737,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
         </dl>
       </Card>
       <Card title="How and when it pays">
-        <dl className="lw-dl">
+        <dl className="clr-rows">
           <Row k="Rates by level">{ratesText(T, cur) || none}</Row>
           {T.rateRows.length > 0 && <Row k="Exceptions"><span className="cpre">{T.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n')}</span></Row>}
           <Row k="Fee basis">{FEE_BASIS_LABEL[T.feeBasis] ?? T.feeBasis}</Row>
@@ -562,7 +753,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
       </Card>
       {(T.bands.length > 0 || T.promos.length > 0 || T.addl.length > 0 || T.bonus.length > 0) && (
         <Card title="Tiers, promotions and extras">
-          <dl className="lw-dl">
+          <dl className="clr-rows">
             {T.bands.length > 0 && <Row k="Tier bands">{bandsText(T.bands, '%', cur)}<span className="lw-quiet"> · counted per {T.countedPer.toLowerCase()}{T.tierRetro ? ', retrospective' : ''}</span></Row>}
             {T.promos.map((p) => (
               <Row key={p.id} k={p.name}>{p.pct != null ? pct(p.pct) : p.amt != null ? money(p.amt, cur) : ''}<span className="lw-quiet"> · {p.combine.toLowerCase()}{p.cond.from || p.cond.to ? `, ${p.cond.from ? dayText(p.cond.from) : '…'} to ${p.cond.to ? dayText(p.cond.to) : '…'}` : ''}</span></Row>
@@ -578,7 +769,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
       )}
       {T.notes && (
         <Card title="Notes">
-          <p className="lw-lead">{T.notes}</p>
+          <p className="clr-lead">{T.notes}</p>
         </Card>
       )}
     </div>
@@ -612,10 +803,10 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
     .sort((x, y) => Number(y.n.id === t.notice) - Number(x.n.id === t.notice) || x.n.starts.localeCompare(y.n.starts));
   const verTag = (v: { n: number } | undefined, total: number) => (v && total > 1 ? <span className="lw-tag">{`Version ${v.n} of ${total}`}</span> : undefined);
   return (
-    <div className="lw-grid">
+    <div className="clr-grid">
       {mpOn && (
         <Card title={`Master partner terms · ${mpName(mpOn.mp)}`} aside={verTag(mpV, mpVs.length)}>
-          <dl className="lw-dl">
+          <dl className="clr-rows">
             <Row k="How GSP pays">{MP_MODEL_LABEL[mpOn.T.model]}</Row>
             <Row k="Share">{pct(mpOn.T.share)} of what GSP earns{mpOn.T.fromRp ? ', taken from the RP’s share' : ''}</Row>
             {mpV && <Row k="This version">{spanText(mpV)}</Row>}
@@ -625,8 +816,8 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
       <Card title={`Agreement · ${rpName(rp)}`} aside={ag ? <span className="lw-tag">{ag.name}</span> : undefined}>
         {A && ag ? (
           <>
-            <p className="lw-lead">{`The agreement ${rpName(rp)} was on when this student started, ${dayText(day)}${agV && agVs.length > 1 ? `: version ${agV.n} of ${agVs.length}, ${spanText(agV).replace(/^From/, 'from')}` : ''}.`}</p>
-            <dl className="lw-dl">
+            <p className="clr-lead">{`The agreement ${rpName(rp)} was on when this student started, ${dayText(day)}${agV && agVs.length > 1 ? `: version ${agV.n} of ${agVs.length}, ${spanText(agV).replace(/^From/, 'from')}` : ''}.`}</p>
+            <dl className="clr-rows">
               <Row k="Share">{rec?.ownFlat != null ? `${pct(rec.ownFlat)}, the RP’s own flat share` : shareText(A)}</Row>
               {A.shareType !== 'Flat' && <Row k="Bands counted per">{A.countedPer}{A.retro ? `, retrospective${A.retroTop ? ' at the top band' : ''}` : ''}</Row>}
               {rec?.annuityPct != null && <Row k="After year 1">{pct(rec.annuityPct)}</Row>}
@@ -637,7 +828,7 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
             </dl>
           </>
         ) : (
-          <p className="lw-lead cmuted">{mpOn?.T.model === 'All through the MP' ? `Commission is paid through ${mpName(mpOn.mp)}: ${rpName(rp)} gets no lines from GSP.` : `No agreement on file for ${rpName(rp)} on ${dayText(day)}.`}</p>
+          <p className="clr-lead cmuted">{mpOn?.T.model === 'All through the MP' ? `Commission is paid through ${mpName(mpOn.mp)}: ${rpName(rp)} gets no lines from GSP.` : `No agreement on file for ${rpName(rp)} on ${dayText(day)}.`}</p>
         )}
       </Card>
       <Card title="Notices that cover this student">
@@ -660,7 +851,7 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
             ))}
           </ul>
         ) : (
-          <p className="lw-lead cmuted">No notice covers this student: none of the RP’s notices matches this enrolment’s dates, destination, university and level.</p>
+          <p className="clr-lead cmuted">No notice covers this student: none of the RP’s notices matches this enrolment’s dates, destination, university and level.</p>
         )}
       </Card>
     </div>
@@ -680,7 +871,7 @@ function KeyDetailsCard({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolm
   return (
     <Card title="Key details">
       {f ? (
-        <dl className="lw-dl">
+        <dl className="clr-rows">
           <Row k="Tuition fee a year">{f.tuition != null ? money(f.tuition, cur) : 'Not entered'}</Row>
           <Row k="Scholarship">{f.scholarship != null ? money(f.scholarship, cur) : 'Not entered'}</Row>
           {'material' in f && <Row k="Material fee">{(f as { material?: number | null }).material != null ? money((f as { material: number }).material, cur) : 'Not entered'}</Row>}
@@ -690,23 +881,37 @@ function KeyDetailsCard({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolm
           {f.campus && <Row k="Campus">{f.campus}</Row>}
         </dl>
       ) : (
-        <p className="lw-lead cmuted">No key details entered on the application yet.</p>
+        <p className="clr-lead cmuted">No key details entered on the application yet.</p>
       )}
     </Card>
   );
 }
 
-function AppTab({ t, a, res }: { t: Tx; a?: Application; en?: Enrolment; res: Result }) {
+function AppTab({ t, a, res, openApp }: { t: Tx; a?: Application; res: Result; openApp?: (app: string) => void }) {
   const appRes = res.byApp.get(t.app);
   const c = a ? courseOf(a) : undefined;
   return (
-    <div className="lw-grid">
-      <Card title="The application">
-        <dl className="lw-dl">
-          <Row k="Status">{a ? statusText(a) : appRes?.withdrawn ? `Withdrew ${dayText(appRes.withdrawn)}` : 'Enrolled (commission record)'}</Row>
+    <div className="clr-grid">
+      <Card title="The student and course">
+        <dl className="clr-rows">
           <Row k="Student">{t.student}</Row>
+          <Row k="Application">
+            {openApp ? (
+              <button type="button" className="btn btn--link num lw-applink" onClick={() => openApp(t.app)}>
+                {t.app}
+              </button>
+            ) : (
+              <span className="num">{t.app}</span>
+            )}
+          </Row>
+          <Row k="Course">{t.course || none}</Row>
           <Row k="University">{t.uniName}</Row>
-          <Row k="Course">{t.course || none}{c ? <span className="lw-quiet"> · {c.level}</span> : null}</Row>
+          {c && <Row k="Level">{c.level}</Row>}
+        </dl>
+      </Card>
+      <Card title="The application">
+        <dl className="clr-rows">
+          <Row k="Status">{a ? statusText(a) : appRes?.withdrawn ? `Withdrew ${dayText(appRes.withdrawn)}` : 'Enrolled (commission record)'}</Row>
           <Row k="Intake">{appRes?.intake ?? t.intake ?? none}</Row>
           {appRes?.enrolled && <Row k={a && a.status !== 'enrolled' ? 'Estimate from' : 'Enrolled'}>{dayText(appRes.enrolled)}</Row>}
           <Row k="RP">{rpName(appRes?.rp ?? t.rp)}</Row>
@@ -717,56 +922,72 @@ function AppTab({ t, a, res }: { t: Tx; a?: Application; en?: Enrolment; res: Re
   );
 }
 
+/** How it was worked out (Nesil's card): what it went on, then every step of the engine's working, numbered. */
 function WorkingTab({ t, s, res, apps }: { t: Tx; s: CommState; res: Result; apps: Application[] }) {
   const fee = useMemo(() => lineFees(res, s, apps).get(t.id), [res, s, apps, t.id]);
   const steps = t.trace ?? [];
   return (
-    <div className="lw-grid lw-grid--one">
-      <Card title="How the amount was worked out" aside={t.calc ? <span className="lw-tag num">{t.calc}</span> : undefined}>
-        <dl className="lw-dl">
+    <div className="clr-grid">
+      <section className="card clr-card clr-card--wide clr-how">
+        <h2 className="clr-card__title">How the amount was worked out</h2>
+        {t.base.amount !== t.amount && (
+          <p className="clr-how__edited">
+            <Icon name="edit" size={16} />
+            {`Changed by hand: now ${money(t.amount, t.currency)}.`}
+          </p>
+        )}
+        <dl className="clr-rows">
           <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
           {fee != null && <Row k="Fee it was worked out on">{money(fee, t.currency)}</Row>}
-          <Row k="Amount">{money(t.base.amount, t.currency)}{t.base.amount !== t.amount ? <span className="lw-quiet"> · now {money(t.amount, t.currency)}</span> : null}</Row>
+          <Row k="Amount">{money(t.base.amount, t.currency)}{t.base.amount !== t.amount ? <span className="clr-row__note">Now {money(t.amount, t.currency)}</span> : null}</Row>
         </dl>
         {steps.length ? (
-          <ol className="lw-steps">
+          <ol className="clr-steps">
             {steps.map((x, i) => (
               <li key={i}>
-                <span className="lw-steps__h">{x.h}</span>
-                <span className="lw-steps__t">{x.t}</span>
+                <span className="clr-steps__n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="clr-steps__k">{x.h}</span>
+                <span className="clr-steps__t">{x.t}</span>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="lw-lead cmuted">{workingOf(t) || 'Entered by hand: no working.'}</p>
+          <p className="clr-none">{workingOf(t) || 'Entered by hand: no working.'}</p>
         )}
-      </Card>
+      </section>
     </div>
   );
 }
 
+/** The log (Nesil's timeline): newest first, with who did it. */
 function LogTab({ t, logs }: { t: Tx; logs: CommState['logs'] }) {
   if (!logs.length) return <Empty icon="clock" title="Nothing done to this line yet" text={`Its status comes from ${t.side === 'uni' ? 'its earned date' : 'its university line'}.`} />;
   return (
-    <ol className="lw-log">
-      {[...logs].sort((x, y) => y.at - x.at).map((l) => (
-        <li key={l.id}>
-          <span className="lw-log__at">{at(l.at)}</span>
-          <span>{l.text}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="card clr-card">
+      <ol className="clr-log">
+        {[...logs].sort((x, y) => y.at - x.at).map((l) => (
+          <li key={l.id}>
+            <span className="clr-log__dot" aria-hidden="true" />
+            <span className="clr-log__at">{at(l.at)}</span>
+            <span className="clr-log__text">{l.text}</span>
+            {l.by && <span className="clr-log__by">{l.by}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
 function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; title: string; text: string }) {
   return (
-    <div className="lw-empty">
-      <span className="lw-empty__icon" aria-hidden="true">
+    <div className="card clr-card clr-empty">
+      <span className="clr-empty__icon" aria-hidden="true">
         <Icon name={icon} size={20} />
       </span>
-      <p className="iw-strong">{title}</p>
-      <p className="lw-quiet">{text}</p>
+      <p className="clr-empty__t">{title}</p>
+      <p className="clr-none">{text}</p>
     </div>
   );
 }
@@ -790,7 +1011,7 @@ function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
     setEdit(false);
   };
   return (
-    <div className="lw-row lw-aud">
+    <div className="clr-row lw-aud">
       <dt>
         <label htmlFor={`lw-aud-${t.id}`}>AUD</label>
       </dt>
