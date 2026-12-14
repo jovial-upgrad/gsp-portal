@@ -517,12 +517,13 @@ const paidU = (a) => paid(a, 'ip1', '2026-04-02', '2026-04-30', 4500);
 {
   const L = [paidU(app('rp7-01', { uni: 'SC-RPU', rp: 'SC-R7' }))];
   add({ id: 'RP7', tab: 'RP', sheetNo: 'Scenario 7', title: 'Special Promotional Commission Rates – % on Tution fees ', sheet: 'Temporary or promotional commission rates are offered for specific intakes, seasons, or financial years. Example: A special promotional commission rate applicable on the tution fees paid by student ',
-    terms: ['RP on a flat 70%.', 'Notice “Tuition promotion”: 5% of the student’s final tuition fee, intakes in 2026, paid on top of the RP’s share once GSP is paid.'],
+    terms: ['RP on a flat 70%.', 'Notice “Tuition promotion”: 5% of the student’s final tuition fee, intakes in 2026, paid alone once GSP is paid: no agreement share on the student (R576).'],
     today: '2026-05-10', focus: 'rp7-01',
     cfg: world({ unis: [U15], notices: [{ id: 'SC-N7', name: 'Tuition promotion (sample)', regions: ['India'], doc: 'Flyer', rps: [], start: '2026-01-01', end: '2026-12-31', dest: [], unis: [], kind: 'tuitionPct', flat: 5, combine: 'adds' }], rps: [rp('SC-R7', { name: 'Tuition Promo Partners (sample)', flat: 70 })] }),
     apps: byId(L),
     checks: [
-      { what: 'Standard share', calc: '4,500 × 70% = 3,150', exp: 3150, got: G.rp('rp7-01', 'rp1') },
+      // Jovial, 14 Dec (late, R576): a % of tuition notice is paid alone, so no agreement share line
+      { what: 'No standard share line (the notice is paid alone)', calc: '', exp: 'no line rp1', got: G.rp('rp7-01', 'rp1') },
       { what: 'Promotion on tuition', calc: '30,000 × 5% = 1,500', exp: 1500, got: G.rp('rp7-01', 'tp-SC-N7') },
       { what: 'Promotion is payable (GSP paid)', calc: '', exp: 'Ready for payout', got: G.rp('rp7-01', 'tp-SC-N7', 'st') },
     ] });

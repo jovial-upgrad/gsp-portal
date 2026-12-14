@@ -24,7 +24,7 @@ try {
   // R341: four fields, Demo 1 kept
   const s0 = Su.initialState();
   const e0 = Su.validateRegister({ ...s0, form: { ...s0.form, country: '' } });
-  ok('R341: registering asks business name, country, mobile, email (in that order), nothing else', Su.REGISTER_ORDER.join() === 'biz,country,phone,email' && Object.keys(e0).sort().join() === 'biz,country,email,phone', Object.keys(e0).join());
+  ok('R341: registering asks business name, country, mobile, email (in that order), and a Commissions email only when unticked (R577)', Su.REGISTER_ORDER.join() === 'biz,country,phone,email,commEmail' && Object.keys(e0).sort().join() === 'biz,country,email,phone', Object.keys(e0).join());
   ok('R341: no password in the form', !('pw' in s0.form) && !('pw2' in s0.form));
   const taken = Su.validateRegister({ ...s0, form: { ...s0.form, biz: 'X', phone: '98450 12345', email: 'ananya@horizonoverseas.in' } });
   ok('R341 keeps R313: an email that is already a user’s is refused', /already has a GSP account/.test(taken.email ?? ''));
