@@ -2,7 +2,12 @@
 
 Our own copy (Jovial, 31 Oct), started from NesilNoble/upgrad-gsp at `claude/amazing-bell-c5nboe` (5e73bd2). Built independently of Nesil's repository.
 
-The agency portal prototype lives in `designs/agency/`. `README.md` there describes every screen; `PLAN.md` holds the plan and the recorded design decisions.
+The agency portal prototype lives in `designs/agency/`. `README.md` there describes every screen; `PLAN.md` holds the plan and the recorded design decisions; `DESIGN-SYSTEM.md` (adopted from Nesil's repo, 15 Dec) is the design specification. When a token, a component or a design rule changes, update `DESIGN-SYSTEM.md` in the same commit.
+
+## Nesil's design language (Jovial, 15 Dec)
+
+- Our prototype copies Nesil's design language (her repo `NesilNoble/upgrad-gsp`, `designs/agency/`): her page layouts and components, with every one of our features kept. Where her layout and ours disagree, her layout carries our content.
+- No tabular figures anywhere (`.num` is lining figures only) and no monospaced IDs.
 
 ## Review changes: remind before every page change
 

@@ -67,7 +67,7 @@
   box-shadow: inset 0 0 0 2px var(--line-strong);
   font-size: var(--t-label);
   font-weight: var(--fw-semi);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums;
   transition: box-shadow var(--dur-2) var(--ease-out);
 }
 .vtrack__step.is-done .vtrack__marker { background: linear-gradient(135deg, var(--ok-dot), color-mix(in srgb, var(--ok-dot) 72%, #fff)); color: #fff; box-shadow: none; }

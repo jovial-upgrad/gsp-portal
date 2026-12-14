@@ -26,7 +26,7 @@
 @media (prefers-reduced-motion: reduce) { .wk-moved > td, .wk-moved.wkc { animation: none; } }
 
 /* the queue filter sits with the other filters, as tall as them */
-.wkq .smenu__note { margin-left: auto; padding-left: var(--sp-8); font-variant-numeric: tabular-nums; }
+.wkq .smenu__note { margin-left: auto; padding-left: var(--sp-8); font-variant-numeric: lining-nums; }
 
 /* a phone: each task a card, its assignee in the foot */
 .wkc-list { display: grid; gap: var(--sp-12); margin: 0; padding: 0 var(--sp-16) var(--sp-16); list-style: none; }

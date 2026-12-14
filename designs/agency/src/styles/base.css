@@ -39,7 +39,10 @@ img, svg { display: block; max-width: 100%; }
   border-radius: 6px;
 }
 
-.num { font-variant-numeric: tabular-nums; }
+/* 20 Nov (Nesil; ours from 15 Dec): no tabular figures. CircularXX's tabular setting widens spaces, commas and full
+   stops too, so "with no section below 18", "6.5" or "GBP 1,312.50" read with gaps; .num keeps lining figures at
+   normal spacing. */
+.num { font-variant-numeric: lining-nums; }
 /* a table header's unit, under its name (My work's Waiting: working time) */
 .th-unit { display: block; font-size: var(--t-caption); font-weight: 400; color: var(--text-3); white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .vh {

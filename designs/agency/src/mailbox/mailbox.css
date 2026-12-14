@@ -178,7 +178,7 @@
 
 /* Categories (Nesil, 5 Nov): GSP sorts each mail; a dropdown beside Email group picks one, with each one's count */
 .mbx__tag--todo { background: var(--you-bg); color: var(--you); }
-.mbx__tag--app { font-variant-numeric: tabular-nums; }
+.mbx__tag--app { font-variant-numeric: lining-nums; }
 
 /* where a forwarded mail went, or came from */
 .mbx__note { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-10) var(--sp-14, 14px); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: var(--t-label); line-height: var(--lh-label); }

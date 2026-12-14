@@ -82,15 +82,15 @@
 .ins-stat:hover { border-color: var(--line-strong); box-shadow: 0 6px 18px -12px rgb(0 0 0 / 0.25); }
 .ins-stat:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ins-stat__k { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
-.ins-stat__n { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); color: var(--text); font-variant-numeric: tabular-nums; }
+.ins-stat__n { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); color: var(--text); font-variant-numeric: lining-nums; }
 .ins-stat__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 
 /* numbers that open the students behind them */
-.ins-num { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-semi); font-variant-numeric: tabular-nums; color: var(--uni, var(--link)); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.ins-num { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-semi); font-variant-numeric: lining-nums; color: var(--uni, var(--link)); cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .ins-num:hover { text-decoration-color: currentColor; }
 .ins-num:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ins-num--zero { color: var(--text-3); cursor: default; }
-.ins-tab td.n, .ins-tab th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 72px; }
+.ins-tab td.n, .ins-tab th.n { text-align: right; font-variant-numeric: lining-nums; white-space: nowrap; min-width: 72px; }
 .ins-tab td:first-child { min-width: 160px; }
 /* 4 Dec (Nesil's design language): light lines between the columns, the headings small and muted */
 .ins-tab { width: 100%; }
@@ -103,8 +103,8 @@
 .ins-nil { display: inline-block; min-width: 1ch; }
 /* a main number with its share (or detail) smaller and muted beneath it */
 .ins-split { display: inline-grid; justify-items: end; line-height: 1.25; }
-.ins-split__m { font-variant-numeric: tabular-nums; }
-.ins-split__s { font-size: var(--t-caption); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ins-split__m { font-variant-numeric: lining-nums; }
+.ins-split__s { font-size: var(--t-caption); color: var(--text-3); font-variant-numeric: lining-nums; white-space: nowrap; }
 .ins-pager { padding: 0 var(--sp-16); }
 .ins-pager:empty { display: none; }
 
@@ -114,7 +114,7 @@
 .ins-funnel__bar { position: relative; height: 26px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
 .ins-funnel__fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; background: var(--viz-1); min-width: 2px; }
 .ins-funnel__n { text-align: right; }
-.ins-funnel__share, .ins-funnel__step { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.ins-funnel__share, .ins-funnel__step { text-align: right; font-variant-numeric: lining-nums; color: var(--text-2); }
 .ins-funnel__step { color: var(--text-3); }
 .ins-funnel__head { font-size: var(--t-caption); color: var(--text-3); }
 
@@ -132,7 +132,7 @@
 .ins-chart { position: relative; }
 .ins-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ins-chart__grid { stroke: var(--viz-grid); stroke-width: 1; }
-.ins-chart__axis { fill: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ins-chart__axis { fill: var(--text-2); font-size: 14px; font-variant-numeric: lining-nums; }
 /* D10 (8 Dec): axis text reads at about 11 px once the chart is scaled into its card */
 .ins-chart__year { fill: var(--text-3); font-size: 13px; }
 .ins-chart__bar { fill: var(--viz-1); cursor: pointer; }
@@ -200,7 +200,7 @@
 /* 3 Dec: the one target display (TargetMeter): actual / target in text tokens, a thin bar (6px, 4px in a cell) on a
    lighter step of its own ramp, and a 2px pace marker at the share of the period gone. The words say the state;
    the fill only repeats it (On pace: series blue; Target met: ok; Behind pace: bad). */
-.tgm { display: grid; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.tgm { display: grid; gap: 4px; min-width: 0; font-variant-numeric: lining-nums; }
 .tgm__k { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); }
 .tgm__v { font-size: var(--t-body); color: var(--text); }
 .tgm__v > span { white-space: nowrap; }
@@ -260,7 +260,7 @@
 .ins-flow__label { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-8); min-height: 40px; font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-medium); color: var(--text-2); }
 .ins-flow__go { flex: none; color: var(--text-3); opacity: 0; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
 .ins-flow__step:hover .ins-flow__go, .ins-flow__step:focus-visible .ins-flow__go, .ins-flow__idle .ins-flow__go { opacity: 1; }
-.ins-flow__n { font-size: 28px; line-height: 36px; font-weight: var(--fw-semi); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ins-flow__n { font-size: 28px; line-height: 36px; font-weight: var(--fw-semi); letter-spacing: -0.01em; font-variant-numeric: lining-nums; }
 .ins-flow__line { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .ins-flow__band { display: block; max-width: none; width: calc(100% + 2 * var(--sp-16) + 1px); height: 72px; margin: var(--sp-12) calc(-1 * var(--sp-16)) var(--sp-8); overflow: visible; }
 .ins-flow__band path { fill: color-mix(in srgb, var(--uni-dot) 30%, var(--uni-bg)); transition: fill var(--dur-2) var(--ease-out); }
@@ -292,7 +292,7 @@
 .ins-people__grid button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
 .ins-people__uniq { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0; }
 .ins-people__uniq .ins-flow__label, .ins-people__rt .ins-flow__label { min-height: 0; }
-.ins-people__big { font-size: 40px; line-height: 48px; font-weight: var(--fw-semi); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ins-people__big { font-size: 40px; line-height: 48px; font-weight: var(--fw-semi); letter-spacing: -0.02em; font-variant-numeric: lining-nums; }
 .ins-people__split { display: grid; gap: 14px; align-content: center; }
 .ins-people__stack { display: flex; gap: 2px; height: 14px; }
 .ins-people__seg { min-width: 6px; height: 100%; border-radius: 4px; }
@@ -305,7 +305,7 @@
 .ins-people__dot { width: 10px; height: 10px; border-radius: 50%; }
 .ins-people__kt { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text-2); }
 .ins-people__key .ins-people__kn, .ins-people__key .ins-flow__line { grid-column: 2; }
-.ins-people__kn { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); font-variant-numeric: tabular-nums; }
+.ins-people__kn { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); font-variant-numeric: lining-nums; }
 .ins-people__ring { display: flex; align-items: center; gap: var(--sp-16); }
 .ins-people__ring svg { flex: none; width: 76px; height: 76px; transform: rotate(-90deg); }
 .ins-people__ring circle { fill: none; stroke-width: 4; }
@@ -379,7 +379,7 @@
 .ins-flow__def { display: flex; align-items: baseline; gap: var(--sp-8); padding: var(--sp-12) var(--sp-16); border: 0; border-left: 1px solid var(--line); border-radius: 0 0 12px 0; background: none; font: inherit; font-size: var(--t-label); color: var(--text-2); text-align: left; cursor: pointer; }
 .ins-flow__def:hover { background: var(--surface-2); }
 .ins-flow__def:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ins-flow__defn { font-weight: var(--fw-semi); color: var(--text); font-variant-numeric: tabular-nums; }
+.ins-flow__defn { font-weight: var(--fw-semi); color: var(--text); font-variant-numeric: lining-nums; }
 .ins-flow__def .ins-flow__pct { margin-left: 0; }
 @media (max-width: 900px) { .ins-flow__foot { grid-template-columns: 1fr; } .ins-flow__def { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; } .ins-flow__foot .ins-flow__idle { border-radius: 0; } }
 .ins-flow__foot > * { min-width: 0; }
@@ -502,11 +502,11 @@
 .ds-index a:hover { text-decoration: underline; }
 .ds-sec { scroll-margin-top: 16px; }
 .ds-unit { display: inline-flex; align-items: center; gap: var(--sp-8); }
-.ds-unit .control { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+.ds-unit .control { width: 120px; text-align: right; font-variant-numeric: lining-nums; }
 .ds-unit__u { font-size: var(--t-label); color: var(--text-3); white-space: nowrap; }
 .ds-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; padding: 5px 10px; border: 1px solid var(--line-input); border-radius: 12px; background: var(--surface); }
 .ds-chips:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
-.ds-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--t-label); font-variant-numeric: tabular-nums; }
+.ds-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--t-label); font-variant-numeric: lining-nums; }
 .ds-chip button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
 .ds-chip button:hover { background: var(--line); color: var(--text); }
 .ds-chips__in { flex: 1 0 56px; min-width: 56px; max-width: 90px; height: 30px; border: 0; background: none; font: inherit; font-size: var(--t-label); color: var(--text); outline: none; }

@@ -21,7 +21,7 @@
   font-size: 1.375rem;
   font-weight: var(--fw-medium);
   color: var(--text);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums;
   transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
 }
 .code__box.is-active { border-color: var(--focus); box-shadow: var(--input-glow); }
