@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
+import { Sheet } from '../../components/Sheet';
 import { SelectMenu } from '../../components/SelectMenu';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
 import { CountedFilters, useCounted } from './frame';
@@ -1615,17 +1616,86 @@ function Availability({ courses }: { courses: Rec[] }) {
   );
 }
 
+/**
+ * Jovial, 14 Dec: a waiver report's course count opens the courses behind it (name, campus, level, fee, intakes), which
+ * downloads as a CSV.
+ */
+function CourseSheet({ list, onClose }: { list: { title: string; cs: Rec[] } | null; onClose: () => void }) {
+  const cs = list?.cs ?? [];
+  const pg = usePaged(cs, [list?.title ?? ''], 10);
+  const name = (list?.title ?? 'courses').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const csv = () =>
+    downloadCsv(`${name}.csv`, [
+      ['Course', 'Code', 'University', 'Campus', 'Program level', 'Study area', 'Application fee', 'Intakes', 'Status'],
+      ...cs.map((c) => [c.name, c.code, c.uni.name, c.campus.name, c.level, c.area, c.appFee ? money(c.appFee, c.currency) : 'None', c.intakes.join('; '), c.status]),
+    ]);
+  return (
+    <Sheet
+      open={!!list}
+      onClose={onClose}
+      center
+      className="dov-sheet"
+      title={list?.title ?? ''}
+      sub={`${fmt(cs.length)} ${cs.length === 1 ? 'course' : 'courses'}`}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="download" size={16} />} disabled={!cs.length} onClick={csv}>
+            Download CSV
+          </Button>
+          <Button onClick={onClose}>Done</Button>
+        </>
+      }
+    >
+      <table className="itab dov__table" id="dad-fw-courses">
+        <thead>
+          <tr>
+            <th scope="col">Course</th>
+            <th scope="col">Campus</th>
+            <th scope="col">Program level</th>
+            <th scope="col">Application fee</th>
+            <th scope="col">Intakes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pg.rows.map((c) => (
+            <tr key={c.id}>
+              <td>
+                <span className="dov__strong">{c.name}</span>
+                <span className="dov__sub">{c.code}</span>
+              </td>
+              <td>{c.campus.name}</td>
+              <td>{c.level}</td>
+              <td className="num">{c.appFee ? money(c.appFee, c.currency) : 'None'}</td>
+              <td>{c.intakes.join(', ') || '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Pager pg={pg} what="courses" />
+    </Sheet>
+  );
+}
+
 function Waivers({ courses }: { courses: Rec[] }) {
   const groups = useMemo(
     () =>
       byUni(courses).map((g) => {
         const free = g.live.filter((c) => c.appFee === 0);
         const top = g.live.reduce((m, c) => (c.appFee > m.appFee ? c : m), g.live[0] ?? g.cs[0]);
-        return { ...g, free: free.length, top: top && top.appFee ? money(top.appFee, top.currency) : '–' };
+        return { ...g, freeCs: free, free: free.length, top: top && top.appFee ? money(top.appFee, top.currency) : '–' };
       }),
     [courses],
   );
   const pg = usePaged(groups, [courses.length], 10);
+  const [list, setList] = useState<{ title: string; cs: Rec[] } | null>(null);
+  const nl = (n: number, title: string, cs: Rec[]) =>
+    n ? (
+      <button type="button" className="dov__nlink num" aria-label={`${title}: ${fmt(n)}`} onClick={() => setList({ title, cs })}>
+        {fmt(n)}
+      </button>
+    ) : (
+      <span className="num">0</span>
+    );
   const csv = () => downloadCsv('application-fee-waivers.csv', [['University', 'Destination', 'Live courses', 'No application fee', 'Highest application fee'], ...groups.map((g) => [g.name, g.country, g.live.length, g.free, g.top])]);
   return (
     <section className="card dov__unis" aria-labelledby="dad-fw-h">
@@ -1659,9 +1729,9 @@ function Waivers({ courses }: { courses: Rec[] }) {
                       <span className="dov__uname">{g.name}</span>
                       <span className="dov__sub">{g.country}</span>
                     </th>
-                    <td className="num">{fmt(g.live.length)}</td>
+                    <td>{nl(g.live.length, `${g.name} · Live courses`, g.live)}</td>
                     <td>
-                      <span className="num dad__strongn">{fmt(g.free)}</span>
+                      <span className="dad__strongn">{nl(g.free, `${g.name} · No application fee`, g.freeCs)}</span>
                       <span className="dov__sub">{pct(g.free, g.live.length)} of live courses</span>
                     </td>
                     <td className="num">{g.top}</td>
@@ -1675,6 +1745,7 @@ function Waivers({ courses }: { courses: Rec[] }) {
       ) : (
         <p className="dov__none">No courses with these filters.</p>
       )}
+      <CourseSheet list={list} onClose={() => setList(null)} />
     </section>
   );
 }

@@ -6,7 +6,16 @@ import { Sheet } from '../../components/Sheet';
 import { TextInput } from '../../components/forms';
 import { Filter, Pager, downloadCsv, passes, usePaged } from '../../institution/records/parts';
 import { TODAY, intakesOf, type DashApp } from './data';
-import { platformAppAsOf } from './source';
+import { dashSource, hasDashSource, platformAppAsOf } from './source';
+
+/** Jovial, 14 Dec: the institution partner an application's university comes through, from the platform's partner records; a university GSP works with directly reads as such. */
+export const DIRECT_IP = 'Direct with the university';
+export const ipOfApp = (a: DashApp) => {
+  if (!hasDashSource()) return DIRECT_IP;
+  const src = dashSource();
+  const ip = src.ipOf(a.university);
+  return ip && ip !== a.university ? ip : src.partners.some((p) => p.name === ip) ? ip : DIRECT_IP;
+};
 import { cfgIfBuilt } from '../data/cfg';
 
 /** Pieces the dashboards share (Overview, Admissions): numbers, the filters, and the pop-ups for applications. */
@@ -35,15 +44,16 @@ export function useDashFilters(apps: DashApp[], opt: { dateOf?: ((a: DashApp) =>
   const [managers, setManagers] = useState<string[]>([]);
   const [bdms, setBdms] = useState<string[]>([]);
   const [rps, setRps] = useState<string[]>([]);
+  const [ips, setIps] = useState<string[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [advOpen, setAdvOpen] = useState(false);
   const dated = !!dateOf && !!(from || to);
-  const advanced = [regions, managers, bdms, rps].filter((l) => l.length).length + (dated && !opt.datesApart ? 1 : 0) + (opt.extra ?? 0);
+  const advanced = [regions, managers, bdms, rps, ips].filter((l) => l.length).length + (dated && !opt.datesApart ? 1 : 0) + (opt.extra ?? 0);
   const any = advanced + [intakes, dests, unis, sources].filter((l) => l.length).length + (dated && opt.datesApart ? 1 : 0);
   const badRange = !!from && !!to && to < from;
   const clear = () => {
-    [setIntakes, setDests, setUnis, setSources, setRegions, setManagers, setBdms, setRps].forEach((f) => f([]));
+    [setIntakes, setDests, setUnis, setSources, setRegions, setManagers, setBdms, setRps, setIps].forEach((f) => f([]));
     setFrom('');
     setTo('');
     opt.onClear?.();
@@ -58,9 +68,10 @@ export function useDashFilters(apps: DashApp[], opt: { dateOf?: ((a: DashApp) =>
       passes(managers, a.manager) &&
       passes(bdms, a.bdm) &&
       passes(rps, a.rp) &&
+      (!ips.length || ips.includes(ipOfApp(a))) &&
       (!dateOf || ((!from || dateOf(a) >= from) && (!to || badRange || dateOf(a) <= to))),
   );
-  return { apps, intakes, setIntakes, dests, setDests, unis, setUnis, sources, setSources, regions, setRegions, managers, setManagers, bdms, setBdms, rps, setRps, from, setFrom, to, setTo, advOpen, setAdvOpen, advanced, any, badRange, clear, filtered };
+  return { apps, intakes, setIntakes, dests, setDests, unis, setUnis, sources, setSources, regions, setRegions, managers, setManagers, bdms, setBdms, rps, setRps, ips, setIps, from, setFrom, to, setTo, advOpen, setAdvOpen, advanced, any, badRange, clear, filtered };
 }
 export type DashFilterState = ReturnType<typeof useDashFilters>;
 
@@ -94,6 +105,7 @@ export function DashFilters({ f, id, foot, dates = true, adv }: { f: DashFilterS
           <Filter id={`${id}-manager`} label="Regional managers" all="All regional managers" value={f.managers} options={uniq(apps.map((a) => a.manager))} onChange={f.setManagers} />
           <Filter id={`${id}-bdm`} label="Application BDMs" all="All application BDMs" value={f.bdms} options={uniq(apps.map((a) => a.bdm))} onChange={f.setBdms} />
           <Filter id={`${id}-rp`} label="RPs" all="All RPs" value={f.rps} options={uniq(apps.map((a) => a.rp))} onChange={f.setRps} search />
+          <Filter id={`${id}-ip`} label="Institution partners" all="All institution partners" value={f.ips} options={uniq(apps.map(ipOfApp))} onChange={f.setIps} search />
           {dates && <div className="dov__dates" role="group" aria-labelledby={`${id}-rec-k`} aria-describedby={f.badRange ? `${id}-rec-err` : undefined}>
             <span className="dov__k" id={`${id}-rec-k`}>
               Received
