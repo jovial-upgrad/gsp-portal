@@ -38,7 +38,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('My work').click(); await wait(800);
   ok((await p.locator('.iw-tab tbody tr').count()) >= 1, 'My work: Rhythm’s Finance tasks (from the rules)');
   // 3 Dec (R225): anyone in the queue sets who has a task, with the assignee dropdown; no Pick up
-  ok((await p.getByRole('combobox', { name: /^Assigned to, / }).count()) >= 1 && (await p.getByRole('button', { name: /^Pick up/ }).count()) === 0, 'My work: the assignee dropdown (edit access), no Pick up');
+  ok((await p.getByRole('button', { name: /^(Reassign|Assign) / }).count()) >= 1 && (await p.getByRole('button', { name: /^Pick up/ }).count()) === 0, 'My work: Reassign or Assign (edit access), no Pick up');
   await nav('Students').click(); await wait(800);
   // R528 (8 Dec, roles sheet): Finance only looks at students
   ok((await p.getByRole('button', { name: 'Add student' }).count()) === 0, 'Students: no Add student (view only, R528)');

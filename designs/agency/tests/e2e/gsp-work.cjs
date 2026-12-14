@@ -48,11 +48,11 @@ const wait = (p, ms = 300) => p.waitForTimeout(ms);
   const every = await allRows();
   ok('My team: every task (one on a partner’s application, 2 Dec), every one with the queue’s leader (18 Nov)', every.length === nTeam && every.every((r) => r.includes('India Admissions Ramish')), `${every.length} / ${nTeam}`);
   ok('the record is the application: GSP number, university and region; breached first', /GSP-\d+/.test(rows[0]) && / · India/.test(rows[0]) && rows[0].includes('Breached'), rows[0].slice(0, 160));
-  ok('a task shows its rule’s ID', every.every((r) => /\bT\d+\b/.test(r)));
+  ok('14 Dec: a task shows its rule’s name, not its ID', every.every((r) => !/\bT\d+\b/.test(r)) && every.some((r) => /No decision yet|Course started|Ready to submit|Confirmation letter|Enrolment confirmation|Pre-deposit interview|Post-deposit interview/.test(r)));
   // QA round 3 (B7): due times come from the working calendar: "Due today, 12:30 pm", "Due tomorrow, …", or a day
   ok('a later due date reads as a day and a time', /Due (today|tomorrow|(Mon|Tue|Wed|Thu|Fri) \d+ \w+),? \d{1,2}(:\d\d)? ?(am|pm)/.test(await main()));
   ok('My team: queue, SLA status and Assigned to filters', (await p.locator('.gw-filter').count()) === 3 && (await p.locator('#gw-queue').innerText()).includes('All my queues'));
-  ok('an assignee dropdown on each of the team’s tasks (3 Dec, R225)', (await p.getByRole('combobox', { name: /^Assigned to, / }).count()) === rows.length && (await p.getByRole('button', { name: /^Reassign / }).count()) === 0);
+  ok('14 Dec (Nesil’s): a Reassign or Assign link on each of the team’s tasks, the name as text', (await p.getByRole('button', { name: /^(Reassign|Assign) / }).count()) === rows.length && (await p.getByRole('combobox', { name: /^Assigned to, / }).count()) === 0);
   ok('…a partner’s application’s task names its student', every.some((r) => r.includes('for a decision on Harshita Bose')));
   await p.locator('#gw-assigned').click(); await wait(p); await p.locator('.imp__opt', { hasText: 'Ramish' }).click(); await p.locator('.imp__acts .btn--secondary').click(); await wait(p);
   ok('…Assigned to Ramish: all of them', (await allRows()).length === nTeam);

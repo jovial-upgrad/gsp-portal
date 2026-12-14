@@ -77,9 +77,9 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
     say(`${assignedText(who, me)}: ${t.title}`);
     flash(t.id);
   };
-  const who = (t: WorkTask) => {
+  const who = (t: WorkTask, as?: 'name' | 'link') => {
     const crew = queueMembers(t.queue, cfg.queues, cfg.users);
-    return <AssigneeSelect id={`mw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={qName(t.queue)} me={me} onChange={(v) => setWho(t, v)} readOnly={!!t.done} />;
+    return <AssigneeSelect id={`mw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={qName(t.queue)} me={me} onChange={(v) => setWho(t, v)} readOnly={!!t.done} as={as} />;
   };
   const complete = (t: WorkTask) =>
     !t.done && t.assignee === me ? (
@@ -215,10 +215,10 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                       </>
                     }
                     title={<p className="wkc__t">{t.title}</p>}
-                    sub={`${t.ref} · ${t.about} · ${t.rule} · ${slaLine(t)}`}
+                    sub={`${t.ref} · ${t.about} · ${t.ruleName ?? t.rule} · ${slaLine(t)}`}
                     queue={qName(t.queue)}
-                    assignee={who(t)}
-                    acts={complete(t)}
+                    assignee={who(t, 'name')}
+                    acts={<>{who(t, 'link')}{complete(t)}</>}
                   />
                 ))}
               </ul>
@@ -269,7 +269,7 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                           </td>
                           <td>
                             <span className="cfg__strong">{t.title}</span>
-                            <span className="cfg__sub num">{t.rule}</span>
+                            <span className="cfg__sub">{t.ruleName ?? t.rule}</span>
                           </td>
                           <td>
                             <span className="num">{t.ref}</span>
@@ -278,13 +278,13 @@ export function MyWork({ cfg, change, say, me }: ConfigProps) {
                             </span>
                           </td>
                           <td>{qName(t.queue)}</td>
-                          <td>{who(t)}</td>
+                          <td>{who(t, 'name')}</td>
                           <td className="num">{whShort(t.waited)}</td>
                           <td>
                             <Pill s={s} />
                             <span className="cfg__sub">{slaLine(t)}</span>
                           </td>
-                          <td className="cfg__acts mw-acts">{complete(t)}</td>
+                          <td className="cfg__acts mw-acts">{who(t, 'link')}{complete(t)}</td>
                         </tr>
                       );
                     })}

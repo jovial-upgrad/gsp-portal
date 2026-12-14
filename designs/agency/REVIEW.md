@@ -683,6 +683,11 @@ GSP's shared inboxes, as a page of its own in every GSP role. RP Admin doesn't h
 - [x] Jovial, 14 Dec (Nesil's GSP_Final compared): **Inbox as Nesil's.** No category suggestion and no suggestion words; no "From Outlook" on Mail Categories; Category and Linked or not filters kept. The Not linked nudge's close asks "Move this mail to Others?". The application picker groups the students the mail names first, "named in the mail". Commission mail makes no tasks (T93, T94 removed). (14 Dec, branch inbox-parity, R559–R562)
   - Kept from ours, for Jovial to confirm: a mail's linked applications stay chips you can unlink, with "Link another application" (Nesil's has an "About application … Open application" card).
 
+## My work (every GSP role)
+
+- [x] Jovial, 14 Dec (Nesil's GSP_Final compared): **My work as Nesil's.** Reassign or Assign in the row opens a window with the queue's people; Assigned to is the name; the rule's name under the task, not its ID; the filters on the same row as the switch. (14 Dec, branch mywork-parity, R563)
+  - Not brought over, for Jovial: Nesil's **Paused** SLA status (our tasks don't pause; a request's clock pauses in Waiting on others), and "**Escalated to …**" under a task (needs the escalation levels, still open). "7 wd" stays plain words (8 Dec UI review, a Decision). Finance's own list and Admin's My work stay ours.
+
 ## New pages
 
 - [ ] **End-to-end admissions flow**, including the university states, in the **counsellor** and **GSP admissions** views. Nesil and Jovial, by **Wed 28 Oct**.

@@ -1,5 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Dropdown, type MenuOption } from '../SelectMenu';
+import { Button } from '../Button';
+import { Sheet } from '../Sheet';
+import { Field } from '../forms';
+import { SearchPick } from '../../institution/records/SearchPick';
 import './work.css';
 
 /** Initials for an avatar: "Nandini Sharma" → NS. */
@@ -52,6 +56,7 @@ export function AssigneeSelect({
   me,
   onChange,
   readOnly,
+  as,
 }: {
   id: string;
   /** The task's title, for the field's name. */
@@ -64,6 +69,8 @@ export function AssigneeSelect({
   me: string;
   onChange: (who: string) => void;
   readOnly?: boolean;
+  /** 'name': who has it, as text; 'link': the Reassign link and its window; unset: the dropdown (the task's panel). */
+  as?: 'name' | 'link';
 }) {
   const shown = (v: string): ReactNode => (
     <>
@@ -71,7 +78,10 @@ export function AssigneeSelect({
       <span className={`wka-name ${v ? '' : 'is-none'}`}>{!v ? 'Unassigned' : v === me ? 'Me' : v}</span>
     </>
   );
-  if (readOnly) return <span className="wka wka--read">{shown(value)}</span>;
+  // 14 Dec (Jovial: My work as Nesil's): the Assigned to column says who has it; a Reassign (or Assign) link in the
+  // row's actions opens a window with the people in the task's queue
+  if (as === 'link') return readOnly ? null : <ReassignLink id={id} task={task} value={value} people={people} lead={lead} queue={queue} me={me} onChange={onChange} />;
+  if (readOnly || as === 'name') return <span className="wka wka--read">{shown(value)}</span>;
   return (
     <Dropdown
       id={id}
@@ -130,5 +140,59 @@ export function WorkCard({ top, menu, title, sub, queue, assignee, acts, ticked,
       </div>
       {acts && <div className="wkc__acts">{acts}</div>}
     </li>
+  );
+}
+
+const NONE = '__unassigned';
+/**
+ * Reassign (Nesil's My work, 14 Dec): a link in a task's row that opens **Reassign task** (or **Assign task** when nobody
+ * has it), with the task under the title and the people in its queue to search, the lead and you marked, or Unassigned.
+ * The button is off until someone else is picked.
+ */
+export function ReassignLink({ id, task, value, people, lead, queue, me, onChange }: { id: string; task: string; value: string; people: string[]; lead?: string; queue?: string; me: string; onChange: (who: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(value || NONE);
+  useEffect(() => setWho(value || NONE), [open, value]);
+  const re = !!value;
+  const kept = value && !people.includes(value) ? [value] : [];
+  const options = [{ value: NONE, label: 'Unassigned' }, ...[...people, ...kept].map((p) => ({ value: p, label: p === me ? `${p} (you)` : p === lead ? `${p} (lead)` : p }))];
+  const field = `${id}-pick`;
+  return (
+    <>
+      <button type="button" className="btn btn--link wka-re" onClick={() => setOpen(true)}>
+        {re ? 'Reassign' : 'Assign'}
+        <span className="vh"> {task}</span>
+      </button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        center
+        className="iform wka-sheet"
+        title={re ? 'Reassign task' : 'Assign task'}
+        sub={task}
+        footer={
+          <div className="asf">
+            <div className="asf__acts">
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={who === (value || NONE)}
+                onClick={() => {
+                  setOpen(false);
+                  onChange(who === NONE ? '' : who);
+                }}
+              >
+                {re ? 'Reassign' : 'Assign'}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <Field id={field} label={queue ? `People in ${queue}` : 'Assign to'} required>
+          <SearchPick id={field} label={queue ? `People in ${queue}` : 'Assign to'} value={who} placeholder="Search for a person" options={options} onChange={(v) => setWho(v || NONE)} />
+        </Field>
+      </Sheet>
+    </>
   );
 }

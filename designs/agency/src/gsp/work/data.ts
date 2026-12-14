@@ -6,7 +6,7 @@
  */
 import { queueWork, tasksFor, waitsFor, type WorkTask } from '../../admin/data/mywork';
 import type { Application } from '../../data/applications';
-export type GwTask = { id: string; title: string; rule: string; ref: string; uni: string; region: string; queue: string; assignee: string; waited: number; sla: number; due: number; cal?: string; canComplete: boolean; done?: boolean; note?: string };
+export type GwTask = { id: string; title: string; rule: string; ruleName?: string; ref: string; uni: string; region: string; queue: string; assignee: string; waited: number; sla: number; due: number; cal?: string; canComplete: boolean; done?: boolean; note?: string };
 export type GwWait = { id: string; student: string; ref: string; uni: string; status: string; on: 'RP' | 'University'; what: string; since: number; left: number | null };
 
 export const ME = 'Freddy Forrest';
@@ -21,7 +21,7 @@ export { STANDING, slaLine, whShort, whText, type Standing } from '../../admin/d
 import { taskStanding } from '../../admin/data/mywork';
 export const standingOf = (t: { sla: number; waited: number; due: number; done?: boolean; cal?: string }) => taskStanding(t);
 
-const toGw = (t: WorkTask): GwTask => ({ id: t.id, title: t.title, rule: t.rule, ref: t.ref, uni: t.about, region: t.region, queue: QUEUE, assignee: t.assignee, waited: t.waited, sla: t.sla, due: t.due, cal: t.cal, canComplete: t.canComplete });
+const toGw = (t: WorkTask): GwTask => ({ id: t.id, title: t.title, rule: t.rule, ref: t.ref, uni: t.about, region: t.region, queue: QUEUE, assignee: t.assignee, waited: t.waited, sla: t.sla, due: t.due, cal: t.cal, canComplete: t.canComplete, ruleName: t.ruleName });
 export const sampleGwTasks = (): GwTask[] => WORK.tasks.map(toGw);
 /** 19 Nov: the queue's tasks from the portal's own applications, so a reassigned application shows at once. */
 export const liveGwTasks = (apps: Application[]): GwTask[] => tasksFor(apps).filter((t) => t.queue === WORK.id).map(toGw);

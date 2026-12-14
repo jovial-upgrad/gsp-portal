@@ -5,7 +5,7 @@
  * A queue no rule sends work to has no tasks. Times are working hours (9 a working day).
  */
 import { queueWork } from '../../admin/data/mywork';
-export type RwTask = { id: string; title: string; rule: string; rp: string; region: string; queue: string; assignee: string; waited: number; sla: number; due: number; cal?: string; canComplete: boolean; done?: boolean; note?: string };
+export type RwTask = { id: string; title: string; rule: string; ruleName?: string; rp: string; region: string; queue: string; assignee: string; waited: number; sla: number; due: number; cal?: string; canComplete: boolean; done?: boolean; note?: string };
 
 /** The queue as GSP · Admin seeds it (9 Nov), and the tasks its task rules make from the seeded records. */
 const WORK = queueWork('RP Ops');
@@ -19,4 +19,4 @@ import { taskStanding } from '../../admin/data/mywork';
 export const standingOf = (t: { sla: number; waited: number; due: number; done?: boolean; cal?: string }) => taskStanding(t);
 
 export const sampleRwTasks = (): RwTask[] => 
-  WORK.tasks.map((t) => ({ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: QUEUE, assignee: t.assignee, waited: t.waited, sla: t.sla, due: t.due, cal: t.cal, canComplete: t.canComplete }));
+  WORK.tasks.map((t) => ({ id: t.id, title: t.title, rule: t.rule, rp: t.about, region: t.region, queue: QUEUE, assignee: t.assignee, waited: t.waited, sla: t.sla, due: t.due, cal: t.cal, canComplete: t.canComplete, ruleName: t.ruleName }));

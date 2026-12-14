@@ -135,9 +135,9 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   ok('All work: 20 a page with a pager; Queues, SLA status and Assigned to filters', (await p.locator('.mw-tab tbody tr').count()) === 20 && (await p.locator('.cfg__pager').count()) === 1 && (await p.locator('.mw-filter').count()) === 3);
   // 3 Dec (R225, R226): a queue filter (one choice) and each task's assignee as a dropdown of its queue's people
   ok('…the queue filter is one choice: All queues', (await p.locator('#mw-queue').innerText()).includes('All queues'));
-  ok('…every row’s Assigned to is a dropdown, no Assign or Reassign links', (await p.locator('.mw-tab tbody .wka__btn').count()) === 20 && (await p.locator('.mw-tab tbody button', { hasText: /^(Assign|Reassign)\b/ }).count()) === 0);
+  ok('…14 Dec: every row has Reassign or Assign, Assigned to is the name', (await p.locator('.mw-tab tbody button.wka-re').count()) === 20 && (await p.locator('.mw-tab tbody .wka__btn').count()) === 0);
   const first = (await p.locator('.mw-tab tbody tr').first().innerText()).replace(/\s+/g, ' ');
-  ok('…a task shows its rule’s ID under its title', /\bT\d+\b/.test(first), first.slice(0, 120));
+  ok('…14 Dec: a task shows its rule’s name under its title, not its ID', !/\bT\d+\b/.test(first) && /No new application|Signed agreement|Onboarding documents|Gone dormant/.test(first), first.slice(0, 120));
   ok('Tick boxes: one a row, and one to tick all', (await p.locator('.mw-tab tbody .mw-tick .check').count()) === 20 && (await p.locator('#mw-tick-all').count()) === 1);
   await p.locator('.mw-tab tbody .mw-tick .check').nth(0).click(); await p.locator('.mw-tab tbody .mw-tick .check').nth(1).click(); await wait(p, 300);
   ok('…two ticked: the bar says so, with Assign 2', (await p.locator('.mw-bulk').innerText()).replace(/\s+/g, ' ').includes('2 ticked') && (await p.getByRole('button', { name: 'Assign 2' }).count()) === 1);

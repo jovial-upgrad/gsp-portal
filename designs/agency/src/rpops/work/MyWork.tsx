@@ -73,9 +73,9 @@ export function MyWork() {
     say(assignedText(who, ME), t.title);
     flash(t.id);
   };
-  const who = (t: RwTask) => {
+  const who = (t: RwTask, as?: 'name' | 'link') => {
     const crew = queueMembers(t.queue);
-    return <AssigneeSelect id={`rw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => setWho(t, v)} readOnly={!!t.done || !canSetAssignee(t.queue, ME)} />;
+    return <AssigneeSelect id={`rw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => setWho(t, v)} readOnly={!!t.done || !canSetAssignee(t.queue, ME)} as={as} />;
   };
   const tick = (t: RwTask) => (
     <Checkbox id={`rw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))}>
@@ -185,10 +185,10 @@ export function MyWork() {
                       </>
                     }
                     title={<p className="wkc__t">{t.title}</p>}
-                    sub={`${t.rp} · ${t.region} · ${t.rule} · ${slaLine(t)}`}
+                    sub={`${t.rp} · ${t.region} · ${t.ruleName ?? t.rule} · ${slaLine(t)}`}
                     queue={t.queue}
-                    assignee={who(t)}
-                    acts={complete(t)}
+                    assignee={who(t, 'name')}
+                    acts={<>{who(t, 'link')}{complete(t)}</>}
                   />
                 ))}
               </ul>
@@ -232,7 +232,7 @@ export function MyWork() {
                         <td>
                           <span className="rw-strong">{t.title}</span>
                           <span className="rw-sub">
-                            {t.rule}
+                            {t.ruleName ?? t.rule}
                           </span>
                         </td>
                         <td>
@@ -240,13 +240,13 @@ export function MyWork() {
                           <span className="rw-sub">{t.region}</span>
                         </td>
                         <td>{t.queue}</td>
-                        <td>{who(t)}</td>
+                        <td>{who(t, 'name')}</td>
                         <td className="num rw-nowrap">{whShort(t.waited)}</td>
                         <td>
                           <Pill s={standingOf(t)} />
                           <span className="rw-sub">{slaLine(t)}</span>
                         </td>
-                        <td className="rw-acts">{complete(t)}</td>
+                        <td className="rw-acts">{who(t, 'link')}{complete(t)}</td>
                       </tr>
                     ))}
                   </tbody>

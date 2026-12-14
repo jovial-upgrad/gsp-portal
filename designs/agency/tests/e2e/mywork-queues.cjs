@@ -5,6 +5,21 @@
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 14 Dec (Nesil's My work): a row's Reassign (or Assign) link opens a window; pick a person there and confirm
+const reassignIn = async (p, scope, name) => {
+  await scope.locator('button.wka-re').first().click(); await new Promise((r) => setTimeout(r, 400));
+  const dlg = p.locator('[role=dialog]:visible', { hasText: /(Reassign|Assign) task/ }).last();
+  const box = dlg.getByRole('combobox').first();
+  await box.focus(); await box.fill(''); await new Promise((r) => setTimeout(r, 300));
+  const people = await p.locator('[role=listbox] [role=option]').allInnerTexts();
+  await box.type(name === 'Me' ? '(you)' : name); await new Promise((r) => setTimeout(r, 300));
+  const opt = p.locator('[role=listbox] [role=option]', { hasText: name === 'Me' ? '(you)' : name }).first();
+  await opt.click({ force: true }); await new Promise((r) => setTimeout(r, 200));
+  await dlg.getByRole('button', { name: /^(Reassign|Assign)$/ }).click(); await new Promise((r) => setTimeout(r, 600));
+  return people;
+};
+
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 (async () => {
@@ -45,16 +60,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(free0 > 0 && mine0 === 0, `${width}px: commission tasks start unassigned (${free0} unassigned, ${mine0} mine)`);
     // 3 Dec (R225): no Pick up; the task's Assigned to is a dropdown: Unassigned, Me, then the queue's people
     ok(!(await p.locator('main button', { hasText: /^Pick up/ }).count()), `${width}px: no Pick up`);
-    const who = p.locator('main .wka__btn').first();
-    await who.dispatchEvent('click'); await wait(300);
-    const people = await p.locator('[role=listbox] [role=option] .cbx__name').allInnerTexts();
-    await who.dispatchEvent('click'); await wait(200);
-    ok(people[0] === 'Unassigned' && people[1] === 'Me' && people.includes('Suman Verma') && people.length >= 3, `${width}px: the dropdown lists Unassigned, Me, then the queue (${people.join(', ')})`);
-    await pickIn(who, 'Me');
+    const scope = p.locator('main .fw-list');
+    const people = await reassignIn(p, scope, 'Me');
+    ok(people[0] === 'Unassigned' && people.some((x) => /Suman Verma/.test(x)) && people.length >= 3, `${width}px: the Assign window lists Unassigned, then the queue (${people.join(', ')})`);
     ok((await n(/Unassigned/)) === free0 - 1 && (await n(/Assigned to me/)) === 1, `${width}px: setting it to Me assigns the task to me`);
     ok(/Assigned to you/.test(await p.locator('.toast').last().innerText().catch(() => '')), `${width}px: a toast says who it went to`);
     // a member who isn't the lead passes it to someone else in the queue
-    await pickIn(p.locator('main .wka__btn').first(), 'Suman Verma');
+    await reassignIn(p, p.locator('main .fw-list tbody tr, main .fw-list .wkc', { hasText: /Reassign/ }).first(), 'Suman Verma');
     ok((await n(/Assigned to me/)) === 0 && /Assigned to Suman Verma/.test(await p.locator('.toast').last().innerText().catch(() => '')), `${width}px: Rhythm (not the lead) reassigns to anyone in the queue`);
     // the queue filter narrows the list to that queue
     await pickIn(p.locator('#fw-queue'), 'Commissions: RP lines');
@@ -62,7 +74,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!/Commissions: IP lines/.test(rpOnly) && /Commissions: RP lines/.test(rpOnly), `${width}px: the queue filter shows only that queue’s tasks`);
     await pickIn(p.locator('#fw-queue'), 'All my queues');
     if (width === 390) {
-      ok(await p.locator('.wkc-list .wkc').count() > 0 && await p.locator('.fw-list table').count() === 0 && await p.locator('.wkc .wka__btn').count() > 0, '390px: tasks are cards, each with its assignee dropdown');
+      ok(await p.locator('.wkc-list .wkc').count() > 0 && await p.locator('.fw-list table').count() === 0 && await p.locator('.wkc .wka-re').count() > 0, '390px: tasks are cards, each with Assign or Reassign');
       ok(!(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), '390px: nothing wider than the page');
     }
     // F47: a setup problem is a task, its panel lists what it holds
@@ -114,7 +126,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
         assign += await p.locator('[role="menuitem"]', { hasText: /Assign|Reassign/ }).count();
         await p.keyboard.press('Escape'); await wait(200);
       }
-      ok(assign === 0 && (await p.locator('main .wka__btn').count()) > 0, `${width}px: the dropdown, not Assign or Reassign in a menu`);
+      ok(assign === 0 && (await p.locator('main .wka-re').count()) > 0, `${width}px: Assign or Reassign on the row, not in a menu`);
     }
     // QA round 3 (B7): no task reads "0 working hours" or a due date in the past while On track
     {
