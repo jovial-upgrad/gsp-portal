@@ -28,11 +28,16 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await menu('Commission overview');
   ok(await p.locator('#cl-in').isVisible(), 'overview: Money in, from universities');
   ok(await p.locator('#cl-out').isVisible(), 'overview: Money out, to RPs');
+  // 14 Dec (late): redrawn: three figures, two ledgers, a chart of the next six months (a table one click away)
+  const kpis = await p.locator('.cov2__kpi').allInnerTexts();
+  ok(kpis.length === 3 && kpis.every((k) => /AUD/.test(k)) && /Difference/.test(kpis[2]), `overview: owed to GSP, owed by GSP, the difference (${kpis.map((k) => k.split('\n')[0]).join(', ')})`);
+  ok(await p.locator('.cov2__month').count() === 6, 'overview: the next six months as a chart');
+  await p.getByRole('button', { name: 'Show as a table' }).click(); await wait(300);
   const six = await p.locator('.clanding__six tbody tr').count();
-  ok(six === 6, `overview: the next six months (${six} rows)`);
-  ok(/AUD/.test(await p.locator('.clanding .atile').first().innerText()), 'overview: tiles total in AUD');
+  ok(six === 6, `overview: …and as a table (${six} rows)`);
+  await p.getByRole('button', { name: 'Show chart' }).click(); await wait(300);
   await shot('overview');
-  await p.locator('.clanding .atile', { hasText: 'Ready to invoice' }).first().click(); await wait(900);
+  await p.locator('.cov2__row', { hasText: 'Ready to invoice' }).first().click(); await wait(900);
   ok(/commission-lines/.test(await p.evaluate(() => location.hash)), 'overview: a figure opens Commission lines');
 
   /* ---------- University terms ---------- */
