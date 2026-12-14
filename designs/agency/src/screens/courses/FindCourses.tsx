@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useHides } from '../../proto/viewOnly';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
+import { SearchPick } from '../../institution/records/SearchPick';
 import { Icon } from '../../components/Icon';
 import { Checkbox, Field, Form, SelectInput, Switch } from '../../components/forms';
 import { Sheet } from '../../components/Sheet';
@@ -184,7 +185,7 @@ export function FindCourses({
             value={s.need.country}
             options={[...TOP, ...COUNTRIES.map((c) => c.name).filter((n) => !TOP.includes(n)).sort()]}
             onChange={(v) => setNeed('country', v)}
-            error={tried && !s.need.country}
+            optional
           />
           <Segment
             id="fc-state"
@@ -203,34 +204,15 @@ export function FindCourses({
         <div className="fsearch__row">
           {/* optionally, one of the agency's students: their country and state then fill the bar below */}
           <div className={`fsearch__who ${s.studentId ? '' : 'is-empty'}`}>
-            <Icon name="user" size={20} />
-            <SelectInput
+            {/* Jovial, 14 Dec: the student is searchable (type a name) */}
+            <SearchPick
               id="fc-student"
-              aria-label="Student this search is for (optional)"
+              label="Student this search is for (optional)"
               value={s.studentId ?? ''}
-              onChange={(e) => pickStudent(e.target.value)}
-              wrapClass="fsearch__who-dd"
-              btnClass="fsearch__who-select"
-              nativeClass="fsearch__who-native"
-              anchorTo=".fsearch__who"
-              minListWidth={320}
-              noChevron
-            >
-              <option value="">Select student (optional)</option>
-              {/* with none to pick, the list still opens and says why */}
-              {!students.length && (
-                <option value="none" disabled>
-                  {canApply ? 'No students yet: add them in Students' : 'Students open once GSP verifies your agency'}
-                </option>
-              )}
-              {students.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {fullName(st)} · {st.state ? `${st.state}, ` : ''}
-                  {st.country || st.nationality}
-                </option>
-              ))}
-            </SelectInput>
-            <Icon name="chevronDown" size={18} />
+              placeholder={students.length ? 'Select student (optional)' : canApply ? 'No students yet: add them in Students' : 'Students open once GSP verifies your agency'}
+              options={students.map((st) => ({ value: st.id, label: `${fullName(st)} · ${st.state ? `${st.state}, ` : ''}${st.country || st.nationality}` }))}
+              onChange={(v) => pickStudent(v)}
+            />
           </div>
           <div className="fsearch__box">
             <Icon name="search" size={20} />

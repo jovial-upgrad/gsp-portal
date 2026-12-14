@@ -18,6 +18,16 @@ export const HIGHEST: [Level, string][] = [
   ['g12', 'Grade 12 or equivalent'],
   ['g10', 'Grade 10 or equivalent'],
 ];
+/**
+ * Jovial, 14 Dec: Highest education offers the program levels (the same list as every Program level dropdown), and each
+ * reads as one of the four education levels the profile and the eligibility check work with.
+ */
+import { LEVELS as PROGRAM_LEVELS } from './courses';
+const EDU_OF: Record<(typeof PROGRAM_LEVELS)[number], Level> = { School: 'g12', English: 'g12', 'Certificate / Diploma': 'ug', Foundation: 'g12', Undergraduate: 'ug', Postgraduate: 'pg', Doctorate: 'pg' };
+export const HIGHEST_PROGRAM: string[] = [...PROGRAM_LEVELS];
+export const eduOfProgram = (name: string): Level => EDU_OF[name as (typeof PROGRAM_LEVELS)[number]] ?? 'ug';
+/** The program level a student's highest education reads as: the one picked, else its education level's. */
+export const highestName = (s: { highest: Level | ''; highestName?: string }) => s.highestName ?? (s.highest === 'pg' ? 'Postgraduate' : s.highest === 'ug' ? 'Undergraduate' : s.highest ? 'School' : '');
 /** The highest level and every level below it. */
 export const levelsFor = (h: Level) => LEVELS.slice(LEVELS.indexOf(h));
 export const isSchool = (l: Level) => l === 'g12' || l === 'g10';
@@ -228,6 +238,8 @@ export type Student = {
   phone: string;
   passport: string;
   highest: Level;
+  /** The program level picked as the highest education (14 Dec); `highest` is its education level. */
+  highestName?: string;
   // the profile
   gender: Gender;
   /** DD/MM/YYYY */

@@ -8,7 +8,7 @@ import { Checkbox, Field, Form, SelectInput, TextInput, describedBy } from '../.
 import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { countryByName } from '../../data/partners';
-import { HIGHEST, fullName, readPassport, type Level, type Member, type Student } from '../../data/students';
+import { HIGHEST_PROGRAM, eduOfProgram, highestName, fullName, readPassport, type Member, type Student } from '../../data/students';
 import { FIELD_ORDER, atOtherAgency, isDirty, makeStudent, newAdd, sameStudent, validate, type AddForm, type AddState, type FieldKey } from './form';
 import { ReadBox, readMs } from './ReadBox';
 import { addedLabel } from './parts';
@@ -353,16 +353,17 @@ export function AddStudentSheet({
           <Field id="as-highest" required label="Highest education" error={show('highest')}>
             <SelectInput
               id="as-highest"
-              value={f.highest}
+              value={highestName(f)}
               placeholder="Choose"
               invalid={!!show('highest')}
               aria-describedby={describedBy('as-highest', show('highest'))}
-              onChange={(e) => up({ highest: e.target.value as Level })}
+              onChange={(e) => up({ highestName: e.target.value, highest: eduOfProgram(e.target.value) })}
               onBlur={() => touch('highest')}
             >
-              {HIGHEST.map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
+              {/* Jovial, 14 Dec: the program levels, as every Program level dropdown */}
+              {HIGHEST_PROGRAM.map((n) => (
+                <option key={n} value={n}>
+                  {n}
                 </option>
               ))}
             </SelectInput>

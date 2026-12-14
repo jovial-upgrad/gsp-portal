@@ -15,6 +15,8 @@ export type AddForm = {
   dial: string;
   phone: string;
   highest: '' | Level;
+  /** The program level picked (14 Dec). */
+  highestName?: string;
   /** Whoever adds the student; an admin can reassign them later. */
   counsellor: string;
   /** The recruitment partner the student is with (30 Oct): GSP adds students for them. Required to add one. */
@@ -116,6 +118,7 @@ export function makeStudent(a: AddState, me: string): Student {
     phone: f.phone.trim(),
     passport: norm(f.passport),
     highest: f.highest || 'ug',
+    highestName: f.highestName,
     gender: x?.gender ?? '',
     dob: x?.dob ?? '',
     passportExpiry: x?.passportExpiry ?? '',
