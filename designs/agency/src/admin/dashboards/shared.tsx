@@ -14,8 +14,8 @@ export const DIRECT_IP = 'Direct with the university';
 export const ipOfApp = (a: DashApp) => {
   if (!hasDashSource()) return DIRECT_IP;
   const src = dashSource();
-  const ip = src.ipOf(a.university);
-  return ip && ip !== a.university ? ip : src.partners.some((p) => p.name === ip) ? ip : DIRECT_IP;
+  // 15 Dec: the source names a direct university DIRECT_IP itself, so Leadership's IP columns and this filter agree
+  return src.ipOf(a.university) || DIRECT_IP;
 };
 import { cfgIfBuilt } from '../data/cfg';
 

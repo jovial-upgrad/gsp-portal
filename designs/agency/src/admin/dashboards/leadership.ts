@@ -116,7 +116,9 @@ export const priorityOf = (uni: string): string[] => UNIVERSITIES.find((u) => u.
 export const isPriority = (a: DashApp) => a.priority;
 
 /** The institution partners (the IP team's records). */
-export const PARTNERS = new Proxy([] as InstitutionPartner[], { get: (_, k) => Reflect.get(dashSource().partners, k) });
+// 15 Dec: read as functions, not a Proxy over an empty array: a Proxy without a `has` trap made map and filter skip
+// every record (the IP team's table showed one row of 0s, and no dormant RP was counted)
+export const partnersOf = (): InstitutionPartner[] => dashSource().partners;
 /** The partner a university comes through (14 Dec: the platform's universities and their institution partners). */
 export const ipOf = (uni: string) => dashSource().ipOf(uni);
 
@@ -141,7 +143,7 @@ export function homeRegions(all: DashApp[]): Map<string, string> {
   return home;
 }
 /** Registered RPs that haven't sent an application in the last 12 months (14 Dec: the platform's RPs). */
-export const DORMANT = new Proxy([] as [string, string][], { get: (_, k) => Reflect.get(dashSource().dormant, k) });
+export const dormantOf = (): [string, string][] => dashSource().dormant;
 export const sourceCountryOf = (region: string) => dashSource().rep.regions.find((r) => r.name === region)?.countries[0] ?? region;
 
 /* ---------- Target versions (Targets page; a sample until it's built) ---------- */

@@ -38,6 +38,21 @@ export type DashLine = {
   start?: string;
 };
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/**
+ * 15 Dec: a course start as a month, YYYY-MM, whichever way the record writes it: an ISO date or month ("2026-07-14",
+ * "2026-07") or an intake as the commission lines name it ("Jul 2026", "Sept 2026"); none if it can't be read.
+ */
+export function startMonth(x?: string): string | undefined {
+  if (!x) return undefined;
+  const t = x.trim();
+  if (/^\d{4}-\d{2}/.test(t)) return t.slice(0, 7);
+  const m = /^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})$/.exec(t);
+  if (!m) return undefined;
+  const i = MONTHS.findIndex((x) => x.toLowerCase() === m[1].toLowerCase());
+  return i < 0 ? undefined : `${m[2]}-${String(i + 1).padStart(2, '0')}`;
+}
+
 export type DashSource = {
   rep: Reporting;
   /** Today, ISO (the prototype's clock). */
@@ -51,6 +66,8 @@ export type DashSource = {
   planRate: (uni: string) => number;
   /** The institution partner a university comes through. */
   ipOf: (uni: string) => string;
+  /** The IP team's record a university comes through (its own Direct record, or a third party's); none if it has none. */
+  ipRecordOf: (uni: string) => InstitutionPartner | undefined;
   /** Registered RPs with no application in the last 12 months, and their sales region. */
   dormant: [string, string][];
   /**
@@ -82,6 +99,8 @@ export function shownTabs<T>(section: 'admissions' | 'sales' | 'finance' | 'lead
 }
 
 const DAY = 86_400_000;
+/** The journey's steps, 0 (waiting for documents) to 10 (enrolled), as stepOf counts them. */
+const STEP_COUNT = Array.from({ length: 11 }, (_, i) => i);
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 const order = (s: StatusKey) => STATUS_ORDER.indexOf(s);
 /** Reached a status (or any later one on the main path; a side branch doesn't count as getting further). */
@@ -135,6 +154,15 @@ function toDash(a: RepApp, d: Reporting, mgr: Map<string, string>, at: number): 
   void stageFrom;
   const step = stepOf(a);
   const paid = reached(a, 'paid');
+  // 15 Dec: the day each step of the journey was first reached (from the dated history), so the times between steps
+  // are read by step, never by a history row's position
+  const stepDates: (string | undefined)[] = STEP_COUNT.map(() => undefined);
+  stepDates[0] = iso(a.created);
+  a.moves.forEach((m, i) => {
+    if (m.s === 'closed') return;
+    const k = stepOf({ ...a, moves: a.moves.slice(0, i + 1) });
+    for (let j = 1; j <= k; j++) if (!stepDates[j]) stepDates[j] = iso(m.at);
+  });
   return {
     id: a.id,
     studentId: a.student,
@@ -164,6 +192,7 @@ function toDash(a: RepApp, d: Reporting, mgr: Map<string, string>, at: number): 
     reason: a.end?.reason,
     deferred: a.end?.kind === DEFER_KIND,
     priority: a.priority,
+    stepDates,
     history: a.moves
       .filter((m) => m.s !== 'closed')
       .map((m, i, l) => ({ date: iso(m.at), stage: STAGES[STATUS[m.s]?.stage ?? 0], status: STATUS[m.s]?.text ?? m.s, days: Math.max(0, Math.floor(((l[i + 1]?.at ?? (a.end?.at ?? at)) - m.at) / DAY)) }))
@@ -235,4 +264,6 @@ export type DashApp = {
   /** The university lists the student's country as a priority (kept when the application was made). */
   priority: boolean;
   history: { date: string; stage: string; status: string; days: number }[];
+  /** The day it first reached each step of the journey (index as `step`); none for a step it hasn't reached. */
+  stepDates: (string | undefined)[];
 };
