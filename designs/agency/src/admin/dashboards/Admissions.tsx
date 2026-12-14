@@ -8,7 +8,7 @@ import { CountedFilters, useCounted } from './frame';
 import { TileCards } from './StatCards';
 import { STEPS, STAGE_ROWS, topSlabOf, type DashApp } from './data';
 import type { CourseRec } from '../../institution/data/catalogue';
-import { dashSource } from './source';
+import { dashSource, shownTabs } from './source';
 import { daysTo, intakeState, money } from '../../data/courses';
 import { N, AGES, AppLink, rejectionReasons, courseOf, interviewsOf, officerOf, rejectionOf, type Outcome, AppSheet, ListSheet, Seg, daysBetween, fmt, historyOf, longDate, pct, statusOf } from './shared';
 
@@ -40,7 +40,10 @@ const csvName = (s: string) => `${s.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.c
 export function DashAdmissions() {
   const c = useCounted();
   const { sample, asOf, f } = c;
-  const [tab, setTab] = useState<Tab>('unis');
+  // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
+  const tabs = shownTabs('admissions', TABS);
+  const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'unis');
+  const tab = tabs.some((t) => t.key === tab0) ? tab0 : tabs[0]?.key ?? 'unis';
   const [list, setList] = useState<{ title: string; rows: DashApp[] } | null>(null);
   const [app, setApp] = useState<DashApp | null>(null);
   const { filtered, base } = c;
@@ -52,7 +55,7 @@ export function DashAdmissions() {
 
       <CountedFilters c={c} id="dad" />
 
-      <RecordTabs id="dad-tab" label="Admissions sections" tabs={TABS} tab={tab} setTab={setTab} />
+      <RecordTabs id="dad-tab" label="Admissions sections" tabs={tabs} tab={tab} setTab={setTab} />
       <div id="dad-tab-panel" role="tabpanel" aria-labelledby={`dad-tab-${tab}`} className="dad__panel">
         {tab === 'unis' ? (
           <UniTracker rows={base} open={open} />

@@ -5,7 +5,7 @@ import { SelectMenu } from '../../components/SelectMenu';
 import { Sheet } from '../../components/Sheet';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
 import { CLOSED as IP_CLOSED, EXECUTED, type InstitutionPartner } from '../../institution/data/records';
-import { dashSource, type DashLine as Line } from './source';
+import { dashSource, type DashLine as Line, shownTabs } from './source';
 import { STAGE_ROWS, type DashApp } from './data';
 import { CountedFilters, useCounted } from './frame';
 import { LinesSheet } from './Finance';
@@ -90,7 +90,10 @@ export function DashLeadership() {
     return { lines: all.filter((l) => l.status === 'Paid'), value: (l: Line) => l.aud, startOf: (l: Line) => (l.start ? `${l.start}-01` : undefined) };
   }, []);
 
-  const [tab, setTab] = useState<Tab>('pack');
+  // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
+  const tabs = shownTabs('leadership', TABS);
+  const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'pack');
+  const tab = tabs.some((t) => t.key === tab0) ? tab0 : tabs[0]?.key ?? 'pack';
   const [fy, setFy] = useState(THIS_FY);
   const [view, setView] = useState<View>('q');
   // Targets by level opens on the year view (the video); the other tabs on quarters
@@ -649,7 +652,7 @@ export function DashLeadership() {
       <PageHead title="Leadership" lead="The Leadership pack, targets by level, a country’s report and the IP team’s views, by course start." />
       <CountedFilters c={c} id="dle" />
       <div className="dle__bar">
-        <RecordTabs id="dle-tab" label="Leadership sections" tabs={TABS} tab={tab} setTab={setTab} />
+        <RecordTabs id="dle-tab" label="Leadership sections" tabs={tabs} tab={tab} setTab={setTab} />
         <div className="dle__tools" role="group" aria-label="Year, periods and targets">
           <div className="dle__dd dle__dd--fy">
             <SelectMenu id="dle-fy" label="Financial year" value={String(fy)} options={FYS.map((y) => ({ value: String(y), label: `${fyLabel(y)}${y === THIS_FY ? ' · this year' : ''}` }))} onChange={(x) => setFy(Number(x))} />

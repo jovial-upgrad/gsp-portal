@@ -53,13 +53,18 @@ export type DashSource = {
   ipOf: (uni: string) => string;
   /** Registered RPs with no application in the last 12 months, and their sales region. */
   dormant: [string, string][];
+  /**
+   * Jovial, 14 Dec (late): the tabs this role may see inside a dashboard (Admin › Permission Roles › Dashboards), by
+   * position in that dashboard's tab list; undefined: every tab.
+   */
+  tabs?: (section: 'admissions' | 'sales' | 'finance' | 'leadership') => boolean[] | undefined;
 };
 
 let SRC: DashSource | null = null;
 let VERSION = 0;
 /** The Dashboards page sets the role's records before drawing a section (and again when they change). */
 export function setDashSource(s: DashSource) {
-  if (SRC && SRC.rep === s.rep && SRC.lines === s.lines && SRC.today === s.today) return;
+  if (SRC && SRC.rep === s.rep && SRC.lines === s.lines && SRC.today === s.today && SRC.tabs === s.tabs) return;
   SRC = s;
   VERSION++;
   appsCache = null;
@@ -70,6 +75,11 @@ export const dashSource = (): DashSource => {
   return SRC;
 };
 export const hasDashSource = () => !!SRC;
+/** A dashboard's tabs, only those the role may see (Permission Roles › Dashboards), in order. */
+export function shownTabs<T>(section: 'admissions' | 'sales' | 'finance' | 'leadership', tabs: T[]): T[] {
+  const on = SRC?.tabs?.(section);
+  return on ? tabs.filter((_, i) => on[i] !== false) : tabs;
+}
 
 const DAY = 86_400_000;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);

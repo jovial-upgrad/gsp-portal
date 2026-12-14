@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { OpenAppsContext } from '../../insights/parts';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { GlassRim } from '../../components/GlassRim';
 import { Icon } from '../../components/Icon';
@@ -242,6 +243,14 @@ export function AppSheet({ app, onClose }: { app: DashApp | null; onClose: () =>
 
 /** A count's applications: oldest status change first, 20 at a time; Download CSV takes them all. An ID opens the application. */
 export function ListSheet({ open, title, rows, students, onClose }: { open: boolean; title: string; rows: DashApp[]; students?: number; onClose: () => void }) {
+  // Jovial, 14 Dec (late): a number opens the role's own Applications page, showing those applications (where the page
+  // gives a way to: every GSP role's Dashboards); the list below is the fallback
+  const openApps = useContext(OpenAppsContext);
+  useEffect(() => {
+    if (!open || !openApps || !rows.length) return;
+    onClose();
+    openApps(rows.map((a) => a.id), title);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const sorted = useMemo(() => [...rows].sort((a, b) => b.idle - a.idle || a.id.localeCompare(b.id)), [rows]);
   const pg = usePaged(sorted, [title, rows.length]);
   const [app, setApp] = useState<DashApp | null>(null);
