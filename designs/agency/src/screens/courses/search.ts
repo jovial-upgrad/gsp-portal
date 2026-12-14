@@ -347,6 +347,11 @@ export type Results = {
   alias?: string;
   /** Matches before the filters, for "N courses match so far". */
   before: number;
+  /**
+   * Jovial, 14 Dec (late; Deepesh): a course whose university doesn't take students from where the student lives is
+   * listed, not hidden, with why GSP can't recruit the student there; it can't be applied for. Course id → why.
+   */
+  blockedWhy: Record<string, string>;
 };
 
 function keywordMatch(c: Course, q: string[]) {
@@ -388,7 +393,8 @@ export function results(s: CourseSearch): Results {
   const f = s.filters;
   const { pool, blocked, named } = found(s);
   const before = pool.length;
-  let list = pool.filter(
+  // 14 Dec (late): blocked courses are listed too, flagged, after the open ones
+  let list = [...pool, ...blocked].filter(
     (c) =>
       (!f.unis.length || f.unis.includes(c.uni.id)) &&
       (!f.campuses.length || f.campuses.includes(campusKey(c))) &&
@@ -412,8 +418,9 @@ export function results(s: CourseSearch): Results {
     rank: (a, b) => (a.uni.qs ?? 9999) - (b.uni.qs ?? 9999),
     earn: (a, b) => (earnOf(b) ?? -1) - (earnOf(a) ?? -1),
   };
-  list = [...list].sort(by[s.studentView && s.sort === 'earn' ? 'match' : s.sort]);
-  return { list, hidden: blocked.length, hiddenBy: [...new Set(blocked.map((c) => c.uni.name))], hiddenWhy: [...new Set(blocked.map((c) => blockReason(c, n.country, n.state, s.city)).filter(Boolean))], uni: named?.uni ?? null, alias: named?.alias, before };
+  list = [...list].sort((a, b) => Number(blocked.includes(a)) - Number(blocked.includes(b)) || by[s.studentView && s.sort === 'earn' ? 'match' : s.sort](a, b));
+  const blockedWhy = Object.fromEntries(blocked.map((c) => [c.id, blockReason(c, n.country, n.state, s.city) || `${c.uni.name} doesn’t take students from where this student lives through GSP.`]));
+  return { list, blockedWhy, hidden: 0, hiddenBy: [...new Set(blocked.map((c) => c.uni.name))], hiddenWhy: [...new Set(blocked.map((c) => blockReason(c, n.country, n.state, s.city)).filter(Boolean))], uni: named?.uni ?? null, alias: named?.alias, before };
 }
 
 /** How many courses the fields chosen so far would give, while some are still empty. */

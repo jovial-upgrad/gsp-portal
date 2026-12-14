@@ -53,17 +53,19 @@ const ok = (c, m, extra = '') => (c ? pass++ : fail++, console.log(`${c ? 'PASS'
   {
     const { p, ctx, errs } = await open('gsp-team');
     await nav(p, 'Find courses');
-    const pick = await p.$$eval('#fc-student option', (e) => e.find((x) => /Harshita Bose/.test(x.textContent))?.value);
+    const pick = 'Harshita Bose';
     ok(!!pick, 'Course search: Harshita Bose (Ahmedabad, Gujarat) can be picked');
-    await p.selectOption('#fc-student', pick); await wait(400);
+    await p.fill('#fc-student', pick); await wait(200); await p.press('#fc-student', 'Enter'); await wait(400);
     // Flinders' Bachelor of Business Analytics is Computer Science & IT, in Australia
     const find = async () => { await p.fill('#fc-q', 'flinders'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Undergraduate'); await p.selectOption('#fc-area', 'Computer Science & IT'); await p.press('#fc-q', 'Enter'); await wait(1200); };
     await find();
-    const note = await p.locator('.fnote', { hasText: 'hidden' }).innerText().catch(() => '');
-    ok(/Flinders University doesn’t take Undergraduate students from Ahmedabad, Gujarat, India through GSP\./.test(note), 'Course search: the Flinders bachelor’s courses are hidden, saying why: ' + note.replace(/\s+/g, ' '));
-    const cards = await p.locator('.course').allInnerTexts();
-    ok(!cards.some((t) => /Flinders/.test(t) && /Bachelor/.test(t)), 'Course search: no Flinders bachelor’s card for her');
-    await p.selectOption('#fc-student', ''); await wait(400);
+    // Jovial, 14 Dec (late; Deepesh): listed last, not hidden, saying why GSP can't recruit her there; Apply off
+    const note = await p.locator('.fnote', { hasText: 'listed last' }).innerText().catch(() => '');
+    ok(/Flinders University doesn’t take Undergraduate students from Ahmedabad, Gujarat, India through GSP\./.test(note), 'Course search: the Flinders bachelor’s courses are listed last, saying why: ' + note.replace(/\s+/g, ' '));
+    for (let k = 0; k < 10 && await p.locator('.fmore button').count(); k++) { await p.locator('.fmore button').click(); await wait(200); }
+    const fl = p.locator('.course', { hasText: 'Flinders' }).filter({ hasText: 'Bachelor' });
+    ok((await fl.count()) > 0 && (await fl.first().locator('.course__blocked').count()) === 1 && (await fl.first().locator('.course__acts button').last().isDisabled()), 'Course search: her Flinders bachelor’s cards say GSP can’t recruit her there, Apply off');
+    await p.fill('#fc-student', 'No student'); await wait(200); await p.press('#fc-student', 'Enter'); await wait(400);
     await find();
     ok((await p.locator('.course', { hasText: 'Flinders' }).count()) > 0, 'Course search without a student: the Flinders bachelor’s courses show');
     ok(!/Ahmedabad/.test(await p.locator('main').innerText()), 'Course search without a student: no city line anywhere (cards stay clean)');

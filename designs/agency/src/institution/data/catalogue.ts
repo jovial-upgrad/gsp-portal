@@ -435,8 +435,8 @@ export function withSearchFields(c: CourseRec): CourseRec {
   // 4 Nov: the course's academic entry first, when it's a percentage; then its rules
   const e = c.entry;
   const academic = e.scale === 'Percentage' && e.min > 0 ? e.min : pct?.min ?? 0;
-  // Jovial, 14 Dec: a course no longer says how many backlogs it allows, so none is checked
-  const backlogs = undefined;
+  // Jovial, 14 Dec (late): backlogs allowed sits on the base academic criteria only (optional); regional rules have none
+  const backlogs = e.backlogs !== '' ? Number(e.backlogs) : undefined;
   // Course search shows tuition a year: the full course fee over the years it takes (one, for a course under a year)
   const tuition = c.fullFee > 0 ? Math.round(c.fullFee / Math.max(1, months / 12)) : c.tuition;
   return { ...c, months, tuition, academic, backlogs, ielts: test('IELTS Academic', c.ielts), toefl: test('TOEFL iBT', c.toefl), pte: test('PTE Academic', c.pte) };

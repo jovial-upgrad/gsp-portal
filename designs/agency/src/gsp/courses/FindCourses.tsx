@@ -210,7 +210,7 @@ export function FindCourses({
               label="Student this search is for (optional)"
               value={s.studentId ?? ''}
               placeholder={students.length ? 'Select student (optional)' : canApply ? 'No students yet: add them in Students' : 'Students open once GSP verifies your agency'}
-              options={students.map((st) => ({ value: st.id, label: `${fullName(st)} · ${st.state ? `${st.state}, ` : ''}${st.country || st.nationality}` }))}
+              options={[...(s.studentId ? [{ value: '', label: 'No student' }] : []), ...students.map((st) => ({ value: st.id, label: `${fullName(st)} · ${st.state ? `${st.state}, ` : ''}${st.country || st.nationality}` }))]}
               onChange={(v) => pickStudent(v)}
             />
           </div>
@@ -314,12 +314,13 @@ export function FindCourses({
                 </span>
               </p>
             )}
-            {r.hidden > 0 && (
+            {/* Jovial, 14 Dec (late): blocked courses are listed last, not hidden */}
+            {Object.keys(r.blockedWhy).length > 0 && (
               <p className="fnote">
                 <Icon name="info" size={16} />
                 <span>
                   <strong className="num">
-                    {r.hidden} {r.hidden === 1 ? 'course' : 'courses'} hidden:
+                    {Object.keys(r.blockedWhy).length} {Object.keys(r.blockedWhy).length === 1 ? 'course is' : 'courses are'} listed last and can’t be applied for:
                   </strong>{' '}
                   {r.hiddenWhy.join(' ')}
                 </span>
@@ -374,6 +375,7 @@ export function FindCourses({
                     onPick={() => togglePick(c.id)}
                     onOpen={() => setOpen(c)}
                     canApply={canApply}
+                    blockedWhy={r.blockedWhy[c.id]}
                     agency={agency}
                     onApply={onApply}
                   />
@@ -709,6 +711,7 @@ function CourseCard({
   onPick,
   onOpen,
   canApply,
+  blockedWhy,
   agency,
   onApply,
 }: {
@@ -725,6 +728,8 @@ function CourseCard({
   onPick: () => void;
   onOpen: () => void;
   canApply: boolean;
+  /** Why GSP can't recruit the picked student for this course (its university's territory), if it can't. */
+  blockedWhy?: string;
   agency: string;
   onApply: (c: Course) => void;
 }) {
@@ -812,6 +817,15 @@ function CourseCard({
         ))}
       </dl>
 
+      {/* Jovial, 14 Dec (late; Deepesh): the university shows, but GSP can't recruit this student there */}
+      {blockedWhy && (
+        <p className="course__blocked" id={`blk-${c.id}`}>
+          <Icon name="lock" size={14} />
+          <span>
+            <strong>Can’t recruit this student:</strong> {blockedWhy}
+          </span>
+        </p>
+      )}
       <div className="course__foot">
         <div className="course__tags">
           <CourseTags id={`ct-${c.id}`} tags={tags} />
@@ -821,7 +835,7 @@ function CourseCard({
           <Button variant="secondary" size="sm" onClick={onOpen}>
             Details
           </Button>
-          <Button size="sm" iconLeft={canApply ? undefined : <Icon name="lock" size={14} />} aria-describedby={why ? `why-${c.id}` : undefined} onClick={() => (canApply ? onApply(c) : setWhy((w) => !w))}>
+          <Button size="sm" iconLeft={canApply && !blockedWhy ? undefined : <Icon name="lock" size={14} />} disabled={!!blockedWhy} aria-describedby={blockedWhy ? `blk-${c.id}` : why ? `why-${c.id}` : undefined} onClick={() => (canApply ? onApply(c) : setWhy((w) => !w))}>
             Apply
           </Button>
         </div>

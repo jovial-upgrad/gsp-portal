@@ -1263,3 +1263,7 @@ button.cs-web { padding: 0; border: 0; background: none; font: inherit; cursor: 
 .fsearch__who > .cbx { flex: 1; min-width: 0; }
 .fsearch__who > .cbx > .control { height: 50px; border: 0; background: transparent; box-shadow: none; border-radius: var(--r-pill); padding-left: var(--sp-16); }
 .fsearch__who > .cbx > .control:focus-within { box-shadow: none; }
+
+/* Jovial, 14 Dec (late; Deepesh): a course the picked student can't be recruited for, listed with why */
+.course__blocked { display: flex; gap: var(--sp-8); align-items: flex-start; margin: 0; padding: var(--sp-8) var(--sp-12); border-radius: 10px; background: var(--surface-2); color: var(--text-2); font-size: var(--t-label); line-height: var(--lh-label); }
+.course__blocked svg { flex: none; margin-top: 2px; }

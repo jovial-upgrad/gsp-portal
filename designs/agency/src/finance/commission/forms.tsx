@@ -620,7 +620,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       {use.tuition && v.unis.length > 0 && (
         <div className="cform__wide">
           <p className="cform__label">% of the tuition fee, by university</p>
-          <p className="cform__hint">Of the student’s first-year tuition fee. Give a university its own %, or leave it empty for the notice’s %.</p>
+          <p className="cform__hint">Of the student’s first-year tuition fee, paid in place of the RP’s agreement commission (no share of GSP’s commission on these students). Give a university its own %, or leave it empty for the notice’s %.</p>
           <div className="ctuni" role="group" aria-label="% of the tuition fee, by university">
             {v.unis.map((id) => (
               <label key={id} className="ctuni__row" htmlFor={`cnt-tu-${id}`}>

@@ -19,14 +19,6 @@ async function open(b, role) {
     const { ctx, p, errs } = await open(b, 'gsp-team');
     await p.locator('.shell__side nav button', { hasText: /^Inbox/ }).first().click(); await wait(900);
     ok((await p.locator('#mb-topic').count()) === 1 && /Linked or not/.test(await p.locator('main').innerText()), 'the Category and Linked or not filters stay');
-    // 14 Dec: To sort: not linked, no category, or either
-    await p.locator('#mb-sort').click(); await wait(250);
-    const sortOpts = (await p.locator('[role=listbox] [role=option]').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
-    ok(sortOpts.join('|') === 'Sorted or not|Not linked|No category|Not linked or no category', `To sort offers ${sortOpts.join(', ')}`);
-    await p.locator('[role=listbox] [role=option]', { hasText: 'Not linked or no category' }).click(); await wait(500);
-    const rows = await p.locator('.mbx__row').count();
-    ok(rows > 0, `To sort › Not linked or no category lists ${rows} mails`);
-    await p.locator('#mb-sort').click(); await wait(250); await p.locator('[role=listbox] [role=option]', { hasText: 'Sorted or not' }).click(); await wait(400);
     await p.locator('.mbx__row').first().click(); await wait(600);
     ok((await p.locator('.mbx__facts').count()) === 1 && (await p.locator('.mbx__hint').count()) === 0 && !/Looks like/.test(await p.locator('main').innerText()), 'a mail has its Category, and no “Looks like …” suggestion');
     // a Not linked mail: the picker
@@ -72,7 +64,7 @@ async function open(b, role) {
   {
     const { ctx, p, errs } = await open(b, 'gsp-admin');
     await p.locator('.shell__side nav button', { hasText: /^User Roles/ }).first().click(); await wait(500);
-    await p.locator('.pfly [role=menuitem]', { hasText: /^\s*Inbox\s*$/ }).first().click(); await wait(900);
+    await p.getByRole('menuitem', { name: /Emails/ }).first().click().catch(async () => p.locator('[role=menu] button', { hasText: 'Inbox' }).first().click()); await wait(900);
     const panel = p.locator('.cfg__panel', { hasText: 'Mail Categories' });
     const t = await panel.innerText();
     ok((await panel.count()) === 1 && !/Outlook|Portal|suggestion|Suggestion/.test(t), 'Mail Categories: no “From Outlook”, no Portal tag, no suggestion words');

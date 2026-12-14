@@ -1331,11 +1331,20 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         from = nt0.name;
         rpSteps.push(step('Notice', `${nt0.name} adds ${pct(s)} on top of the standard share: ${pct(share)} (no cap).${countsToTier(nt0) ? '' : ' Its students don’t count toward the RP’s own tier.'}`));
       }
-      const addlShare = A.addl ?? share;
+      // Jovial, 14 Dec (late): a % of tuition notice is paid alone: the RP gets the notice's % of the tuition fee and no
+      // agreement commission on that student (no share of GSP's lines, no agreement bonus)
+      const tpAlone = covering0.find((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null);
+      if (tpAlone) {
+        share = 0;
+        reached = 0;
+        from = tpAlone.name;
+        rpSteps.push(step('Notice', `${tpAlone.name} pays ${pct(tuitionPctAt(tpAlone, u.id) ?? 0)} of the tuition fee in place of the RP’s agreement: no share of GSP’s commission on this student.`));
+      }
+      const addlShare = tpAlone ? 0 : A.addl ?? share;
       // after the first year (annuity): the RP's own %, else Settings' rule
-      const ann = rec.annuityPct ?? (S.annuity?.rule === 'Flat %' ? S.annuity.pct ?? 0 : S.annuity?.rule === 'None' ? 0 : null);
+      const ann = tpAlone ? 0 : rec.annuityPct ?? (S.annuity?.rule === 'Flat %' ? S.annuity.pct ?? 0 : S.annuity?.rule === 'None' ? 0 : null);
       const agName = from ? `notice: ${from}` : own ? 'own flat share' : ag.name;
-      summary.rpShare = `${pct(share)} of GSP’s base commission`;
+      summary.rpShare = tpAlone ? `${pct(tuitionPctAt(tpAlone, u.id) ?? 0)} of the tuition fee` : `${pct(share)} of GSP’s base commission`;
       summary.rpShareWhy = own ? 'its own flat share' : from ? `notice ${from}` : A.shareType === 'Flat' ? `${ag.name}, flat` : `${ag.name}, band of enrolment ${n}${retroOn && reached > share ? ` (raised to ${pct(reached)} by the retrospective band)` : ''}`;
       summary.rpTerms = from ? `Notice: ${from}` : own ? 'Own flat share' : A.shareType === 'Flat' ? ag.name : `${ag.name}, enrolment ${n} in ${windowWords(A.countedPer as never, A.yearStart ?? 1)}`;
       summary.rpLater = ann != null ? `${pct(ann)} after year 1` : undefined;
@@ -1385,7 +1394,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       covering0
         .filter((nt) => nt.benefit === 'Bonus per enrolment' || (nt.benefit === 'Share plus amount per enrolment' && nt === nt0))
         .forEach((nt) => drafts.push({ slot: `nt:${nt.id}`, type: 'Bonus', what: `Notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment, ${nt.currency ? 'in the notice’s currency' : 'in the university’s currency'}.`)] }));
-      // % of tuition (the sandbox's RP7): its own line; in a separate box it replaces the RP's share
+      // % of tuition (the sandbox's RP7): its own line, in place of the RP's agreement (14 Dec, late)
       covering0
         .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null)
         .forEach((nt) => {
@@ -1394,9 +1403,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const own = (nt.tuitionByUni ?? []).some((r) => r.uni === u.id);
           const v = (round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur) * tp) / 100;
           // Q151 (Jovial, 16 Nov): if the RP gets more than GSP earns on a student, it gets more: no exception
-          drafts.push({ fee: round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur), slot: `tp:${nt.id}`, type: 'Bonus', what: `${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: v, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}: ${pct(tp)} of the student’s final tuition fee${own ? ` (${u.name}’s own rate in the notice)` : ''}. Paid on top of the RP’s share.`)] });
+          drafts.push({ fee: round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur), slot: `tp:${nt.id}`, type: 'Bonus', what: `${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: v, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}: ${pct(tp)} of the student’s final tuition fee${own ? ` (${u.name}’s own rate in the notice)` : ''}. Paid in place of the RP’s agreement commission.`)] });
         });
-      (A.bonuses ?? []).forEach((b) => {
+      (tpAlone ? [] : A.bonuses ?? []).forEach((b) => {
         if (b.when === 'Every enrolment' || n === b.nth) drafts.push({ slot: `ab:${b.id}`, type: 'Bonus', what: `${b.desc} (${ag.name})${b.when === 'Every enrolment' ? '' : `: enrolment ${b.nth}`}`, rpWhat: `Bonus: ${b.desc}`, amount: b.amount, trigger: firstT?.trigger ?? e.enrolled, currency: b.currency || undefined, trace: [step('Agreement bonus', `${b.desc}: ${money(b.amount, b.currency || cur)}${b.when === 'Every enrolment' ? ' on every enrolment' : `, on the ${b.nth}th enrolment GSP is paid for in the window`}.`)] });
       });
       shrink(drafts, /^(nt|tp|ab):/);

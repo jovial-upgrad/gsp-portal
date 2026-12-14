@@ -160,10 +160,7 @@ export function MailInbox({
   );
   const NO_TOPIC = '-';
   const topicIs = (m: BoxMail, k: string) => (k === NO_TOPIC ? !tp(m) : tp(m) === k);
-  // Jovial, 14 Dec: one more field for the mail still to sort: not linked to an application, no category yet, or either
-  const [sort, setSort] = useState<'' | 'unlinked' | 'nocat' | 'either'>('');
-  const needs = (m: BoxMail, k: typeof sort) => (k === 'unlinked' ? categoryOf(m) === 'unlinked' : k === 'nocat' ? !tp(m) : k === 'either' ? categoryOf(m) === 'unlinked' || !tp(m) : true);
-  const list = shown.filter((m) => (!cat || categoryOf(m) === cat) && (!topic || topicIs(m, topic)) && needs(m, sort));
+  const list = shown.filter((m) => (!cat || categoryOf(m) === cat) && (!topic || topicIs(m, topic)));
   const inTopic = (k: string) => shown.filter((m) => (!cat || categoryOf(m) === cat) && topicIs(m, k)).length;
   const topicName = (id?: string) => topics.find((x) => x.id === id)?.name;
   const inCat = (k: MailCategory) => shown.filter((m) => categoryOf(m) === k).length;
@@ -428,26 +425,6 @@ export function MailInbox({
                   options={[{ value: '', label: 'Linked or not', note: String(shown.length) }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label, note: String(inCat(c.key)) }))]}
                   onChange={(v) => {
                     setCat(v as MailCategory | '');
-                    setSel(null);
-                  }}
-                />
-              </div>
-              <div className="mbx__group mbx__cat">
-                <label htmlFor="mb-sort" className="vh">
-                  To sort
-                </label>
-                <SelectMenu
-                  id="mb-sort"
-                  label="To sort"
-                  value={sort}
-                  options={[
-                    { value: '', label: 'Sorted or not', note: String(shown.length) },
-                    { value: 'unlinked', label: 'Not linked', note: String(shown.filter((m) => needs(m, 'unlinked')).length) },
-                    { value: 'nocat', label: 'No category', note: String(shown.filter((m) => needs(m, 'nocat')).length) },
-                    { value: 'either', label: 'Not linked or no category', note: String(shown.filter((m) => needs(m, 'either')).length) },
-                  ]}
-                  onChange={(v) => {
-                    setSort(v as typeof sort);
                     setSel(null);
                   }}
                 />
