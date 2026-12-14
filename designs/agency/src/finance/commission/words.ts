@@ -64,7 +64,6 @@ export function mpWords(m: MpTermsBody): Words {
   return [
     ['How GSP pays it', MP_MODEL_LABEL[m.model] ?? m.model],
     ['Its share', `${pct(m.share)} of what GSP earns${m.model === 'MP on top' && m.fromRp ? ', taken from the RP’s share' : ''}`],
-    ['Additional commission passed on', m.addl == null ? 'The same %' : pct(m.addl)],
     ['Pay within', `${m.payDays} days`],
   ];
 }

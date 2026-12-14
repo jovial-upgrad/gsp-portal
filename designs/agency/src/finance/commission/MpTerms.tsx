@@ -78,7 +78,6 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
                 </td>
                 <td className="num">
                   {t ? pct(t.share) : '—'}
-                  {t && t.addl != null && t.addl !== t.share && <span className="iw-sub">{`Additional commission ${pct(t.addl)}`}</span>}
                 </td>
                 <td>
                   {rps.length ? rps.map((r) => r.name).join(', ') : <span className="cmuted">None linked</span>}
@@ -136,7 +135,6 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
     mp: !v.mp ? 'Choose the master partner.' : null,
     model: !v.model ? 'Choose how GSP pays it.' : null,
     share: v.share === null || !(v.share > 0 && v.share <= 100) ? 'A number from 0 to 100.' : null,
-    addl: v.addl !== null && !(v.addl >= 0 && v.addl <= 100) ? 'A number from 0 to 100, or empty for the MP’s %.' : null,
     payDays: v.payDays === null || !Number.isInteger(v.payDays) || v.payDays < 0 || v.payDays > 365 ? 'Whole days, 0 to 365.' : null,
     from: !v.from ? 'Choose the day.' : was ? nv.error(v.from) : null,
   };
@@ -145,7 +143,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: v.addl, fromRp: v.model === 'MP on top' && v.fromRp, currency: '', gst: false, payDays: v.payDays!, from: v.from };
+    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: null, fromRp: v.model === 'MP on top' && v.fromRp, currency: '', gst: false, payDays: v.payDays!, from: v.from };
     let withdraw = false;
     const commit = () => {
       saveMpTerms(next, me, withdraw);
@@ -200,9 +198,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
       <Field id="cmp-share" label="MP’s %" required error={show('share')} hint="Flat, of what GSP earns from the university (an MP has no tiers).">
         <TextInput id="cmp-share" inputMode="decimal" value={numText(v.share)} invalid={!!show('share')} onChange={(e) => set({ share: numOf(e.target.value) })} />
       </Field>
-      <Field id="cmp-addl" label="Additional commission passed on (%)" optional error={show('addl')} hint="Of a university’s additional commission. Empty: the MP’s %.">
-        <TextInput id="cmp-addl" inputMode="decimal" value={numText(v.addl)} invalid={!!show('addl')} placeholder={v.share != null ? String(v.share) : ''} onChange={(e) => set({ addl: numOf(e.target.value) })} />
-      </Field>
+      {/* Jovial, 14 Dec: no separate % for additional commission; it's passed on at the MP's % */}
       {v.model === 'MP on top' && (
         <div className="iform__wide">
           <Checkbox id="cmp-fromrp" checked={v.fromRp} onChange={(x) => set({ fromRp: x })} hint="Off: the MP’s % is paid on top of the RP’s share. On: the RP’s line is lower by the MP’s %.">
