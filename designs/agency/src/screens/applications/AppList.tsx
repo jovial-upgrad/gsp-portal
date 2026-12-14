@@ -38,8 +38,8 @@ export type OwnerView = '' | 'you' | 'gsp' | 'uni';
 /** A stage's index (as text), 'closed', or '' for all. */
 export type Progress = string;
 /** The list's filters. stage, from and to are the advanced ones: a stage, and when the application started (yyyy-mm-dd). */
-export type ListState = { owner: OwnerView; progress: Progress; q: string; dest: string; who: string; intake: string; stage: string; from: string; to: string };
-export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', who: '', intake: '', stage: '', from: '', to: '' };
+export type ListState = { owner: OwnerView; progress: Progress; q: string; dest: string; who: string; intake: string; stage: string; from: string; to: string; status?: string };
+export const NEW_LIST: ListState = { owner: '', progress: '', q: '', dest: '', who: '', intake: '', stage: '', from: '', to: '', status: '' };
 
 /**
  * The primary filters: how far an application has got, read from the status it's at (and so its stage).
@@ -106,6 +106,7 @@ export function AppList({
       if (rpPick && rpOfApp(a) !== rpPick) return false;
       if (st.intake && a.intake !== st.intake) return false;
       if (st.stage && stageOf(a) !== Number(st.stage)) return false;
+      if (st.status && statusText(a) !== st.status) return false;
       if (st.from && a.created < dayStart(st.from)) return false;
       if (st.to && a.created > dayEnd(st.to)) return false;
       if (ql && !`${a.id}${a.uniRef ?? ''}${s ? fullName(s) : ''}${c.name}${c.uni.name}`.toLowerCase().replace(/\s+/g, '').includes(ql)) return false;
@@ -113,10 +114,12 @@ export function AppList({
     })
     // what's pending from the agency first, then the rest by the latest change
     .sort((a, b) => Number(needsYou(b)) - Number(needsYou(a)) || Number(isOpen(b)) - Number(isOpen(a)) || b.since - a.since);
-  const advanced = (st.stage ? 1 : 0) + (st.from || st.to ? 1 : 0);
+  const advanced = (st.stage ? 1 : 0) + (st.status ? 1 : 0) + (st.from || st.to ? 1 : 0);
+  // Jovial, 14 Dec: Status is an advanced filter in every role; its options are the statuses the applications are at
+  const optStatus = [...new Set(apps.map(statusText))].sort();
   const filtered = !!(ql || st.dest || st.who || st.intake || st.progress || advanced || rpPick);
   const narrowed = filtered || !!st.owner;
-  const clear = () => (set((p) => ({ ...p, q: '', dest: '', who: '', intake: '', progress: '', stage: '', from: '', to: '' })), setRpPick(''));
+  const clear = () => (set((p) => ({ ...p, q: '', dest: '', who: '', intake: '', progress: '', stage: '', status: '', from: '', to: '' })), setRpPick(''));
   const dests = [...new Set(apps.map(destOf))].sort();
   const intakes = [...new Set(apps.map((a) => a.intake))];
   // the advanced filters open when one is set, and stay where the agency left them
@@ -257,6 +260,16 @@ export function AppList({
                       ))}
                     </SelectInput>
                   </label>
+                  <label className="aadv__field" htmlFor="ap-status">
+                    <span className="aadv__label">Status</span>
+                    <SelectInput id="ap-status" value={st.status ?? ''} placeholder="Any status" allowEmpty onChange={(e) => set((p) => ({ ...p, status: e.target.value }))}>
+                      {optStatus.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </label>
                   <div className="aadv__field aadv__dates" role="group" aria-labelledby="ap-dates-label" aria-describedby={badRange ? 'ap-dates-err' : undefined}>
                     <span className="aadv__label" id="ap-dates-label">
                       Started between
@@ -275,7 +288,7 @@ export function AppList({
                     )}
                   </div>
                   {advanced > 0 && (
-                    <button type="button" className="btn btn--link aadv__clear" onClick={() => set((p) => ({ ...p, stage: '', from: '', to: '' }))}>
+                    <button type="button" className="btn btn--link aadv__clear" onClick={() => set((p) => ({ ...p, stage: '', status: '', from: '', to: '' }))}>
                       Clear these
                     </button>
                   )}

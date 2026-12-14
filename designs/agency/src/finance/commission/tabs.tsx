@@ -317,45 +317,6 @@ function Exceptions({ lines }: { lines: AppLines }) {
   );
 }
 
-/** GSP's views of an application: where it stands in its tiers and bonus progress (its exceptions are on top). */
-function Standing({ lines }: { lines: AppLines }) {
-  if (!lines.tiers.length && !lines.progress.length) return null;
-  return (
-    <Section title="Tiers" id="capp-standing" note="GSP’s view only. The RP never sees this.">
-      {(lines.tiers.length > 0 || lines.progress.length > 0) && (
-        <div className="cmeter">
-          {lines.tiers.map((t) => (
-            <div key={`${t.who}-${t.name}`} className="cmeter__row">
-              <div className="cmeter__t">
-                <span>
-                  {t.who === 'group' ? 'IP tier' : 'University tier'}: {t.name}, {t.window}
-                </span>
-                <span className="num">
-                  Student {t.rank} of {t.total} · band {t.band} · {pct(t.pct)}
-                  {t.retro ? ' (retrospective)' : ''}
-                </span>
-              </div>
-            </div>
-          ))}
-          {lines.progress.map((p) => (
-            <div key={p.name} className="cmeter__row">
-              <div className="cmeter__t">
-                <span>{p.name}</span>
-                <span className="num">
-                  {p.have} of {p.need}
-                </span>
-              </div>
-              <div className="cmeter__bar" role="progressbar" aria-label={p.name} aria-valuemin={0} aria-valuemax={p.need} aria-valuenow={Math.min(p.have, p.need)}>
-                <span style={{ width: `${Math.min(100, (p.have / Math.max(1, p.need)) * 100)}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Section>
-  );
-}
-
 /**
  * An application's Commission tab (Jovial, 9 Nov): the money on one application, as two commission items, University →
  * GSP and GSP → RP, each with its transactions. GSP's roles see both; the RP (`rpOnly`) sees only GSP → RP.
@@ -397,7 +358,7 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
         </EditOnly>
       )}
       <AppTerms lines={lines} rpOnly={rpOnly} />
-      {!rpOnly && <Standing lines={lines} />}
+      {/* Jovial, 14 Dec: no Tiers section on an application record (tiers show on Commission lines) */}
       {work ? (
         <>
           {msg && (

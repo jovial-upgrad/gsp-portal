@@ -6,7 +6,8 @@ import { Checkbox, SelectInput, TextInput } from '../../components/forms';
 import { FLAG } from '../../data/courses';
 import { fullName, type Member, type Student } from '../../data/students';
 import { shortDate } from '../../data/dates';
-import { STAGES, courseOf, destOf, gspUnread, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application, PROGRESS as STEPS, STATUS, progressOf } from '../../data/applications';
+import { STAGE_HINT } from '../../data/stages';
+import { STAGES, courseOf, destOf, gspUnread, isOpen, ownerOf, stageOf, statusText, rankOf, type AppOwner, type Application, STATUS } from '../../data/applications';
 import { RankTag } from '../../components/RankTag';
 import { OWNER_WORD, pendingFromGsp } from './owners';
 import { StageMeter } from './parts';
@@ -24,7 +25,8 @@ import { Pager, usePaged } from '../../institution/records/parts';
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
 export type OwnerView = '' | 'you' | 'gsp' | 'uni';
-export type Progress = '' | 'new' | 'applied' | 'offer' | 'deposit' | 'enrolled' | 'closed';
+/** A stage's index (as text), 'closed', or '' for all. */
+export type Progress = string;
 /** The list's filters. stage, from and to are the advanced ones: a stage, and when the application started (yyyy-mm-dd). */
 /** Jovial, 9 Dec (audit answers): the advanced filters add RP, university, Allocated to, queue, status, SLA and sales region. */
 export type ListState = { owner: OwnerView; progress: Progress; q: string; dest: string; who: string; intake: string; stage: string; from: string; to: string; rp?: string; uni?: string; alloc?: string; queue?: string; status?: string; sla?: string; region?: string };
@@ -36,8 +38,8 @@ const MORE_KEYS = ['rp', 'uni', 'alloc', 'queue', 'status', 'sla', 'region'] as 
  * Each open application is in exactly one; closed ones are in none.
  */
 const PROGRESS: [Progress, string, string, (a: Application) => boolean][] = [
-  // 2 Dec: from the data module's progress steps, each from the status it starts at
-  ...STEPS.map((p): [Progress, string, string, (a: Application) => boolean] => [p.key, p.label, p.hint, (a) => progressOf(a) === p.key]),
+  // Jovial, 14 Dec: the nine stages, by name, in every role (as the RP's list), from the application model
+  ...STAGES.map((name, i): [Progress, string, string, (a: Application) => boolean] => [String(i), name, STAGE_HINT[i] ?? '', (a) => a.status !== 'closed' && stageOf(a) === i]),
   // 3 Nov (Nesil): the ones that ended (withdrawn, rejected, refused, declined, deferred…)
   ['closed', 'Closed', 'Ended before enrolment: withdrawn, declined, rejected, refused or deferred', (a) => a.status === 'closed'],
 ];
@@ -215,8 +217,8 @@ export function AppList({
         <div className="stools">
           {/* the primary filters: how far each application has got */}
           <div className="amiles" role="group" aria-label="How far it has got">
-            {/* UI review A2 (8 Dec): these are groups of stages, so say so */}
-            <span className="amiles__k" aria-hidden="true">Progress</span>
+            {/* Jovial, 14 Dec: the nine stages, as every role's list */}
+            <span className="amiles__k" aria-hidden="true">Stage</span>
             {PROGRESS.map(([k, label, hint, test]) => (
               <button key={k} type="button" className="amile" title={hint} aria-pressed={st.progress === k} onClick={() => set((p) => ({ ...p, progress: p.progress === k ? '' : k }))}>
                 {label} <span className="num">{apps.filter(test).length}</span>
