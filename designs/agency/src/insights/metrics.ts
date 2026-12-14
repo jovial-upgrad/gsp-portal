@@ -124,7 +124,7 @@ export const sampleInsightSettings = (): InsightSettings => ({
   forecastMonths: 3,
   cosTypes: ['Course commission', 'Additional commission'],
   cosOptional: 'Additional commission',
-  registeredStatuses: ['Activated', 'Agreement signed'],
+  registeredStatuses: ['Verified', 'Active'],
   docBands: [0, 1, 4, 7, 10],
   rpActivityMonths: 2,
   chartDays: 60,

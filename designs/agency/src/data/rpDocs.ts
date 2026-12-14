@@ -17,10 +17,11 @@ export type RpDocState = 'review' | 'verified' | 'rejected' | 'missing';
 export type RpDocTone = 'gsp' | 'ok' | 'bad' | 'grey';
 
 export const RP_DOC_STATE: Record<RpDocState, { label: string; tone: RpDocTone }> = {
-  review: { label: 'Under review', tone: 'gsp' },
+  // 14 Dec (tech's Statuses sheet): Pending review, Verified, Re-upload requested, Yet to Upload
+  review: { label: 'Pending review', tone: 'gsp' },
   verified: { label: 'Verified', tone: 'ok' },
-  rejected: { label: 'Rejected', tone: 'bad' },
-  missing: { label: 'Missing', tone: 'grey' },
+  rejected: { label: 'Re-upload requested', tone: 'bad' },
+  missing: { label: 'Yet to Upload', tone: 'grey' },
 };
 export const rpDocLabel = (s: RpDocState) => RP_DOC_STATE[s].label;
 

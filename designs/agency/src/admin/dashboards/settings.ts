@@ -52,7 +52,7 @@ export const DEFAULTS: DashSettings = {
   incentiveCurrency: 'INR',
   incentivePer: 5000,
   admissionMeans: 'Tuition or deposit paid',
-  registeredStatuses: ['Activated', 'Agreement signed'],
+  registeredStatuses: ['Verified', 'Active'],
   forecastMonths: 3,
   financeWindow: 12,
   goodGp: 1400,

@@ -13,7 +13,7 @@ import type { Cfg, ConfigProps } from './ConfigPage';
 import { History, Pager, usePaged } from './parts';
 import { copyText } from '../../institution/students/parts';
 
-const STATUSES: UserStatus[] = ['Not sent', 'Link sent', 'Active', 'Deactivated'];
+const STATUSES: UserStatus[] = ['Not invited', 'Invitation sent', 'Active', 'Deactivated'];
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 const ago = (at?: number) => {
   if (!at) return '';
@@ -57,7 +57,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
   // the row's three dots: Edit, the login mail, deactivate or reactivate, delete (the only Admin can't go)
   const itemsFor = (u: User): MenuItem[] => {
     const out: MenuItem[] = [{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setEdit(u) }];
-    if (u.status !== 'Deactivated') out.push({ id: 'mail', label: u.status === 'Not sent' ? 'Send Login Mail' : 'Resend Login Mail', icon: 'mail', onPick: () => setAsk({ kind: 'mail', user: u }) });
+    if (u.status !== 'Deactivated') out.push({ id: 'mail', label: u.status === 'Not invited' ? 'Send Login Mail' : 'Resend Login Mail', icon: 'mail', onPick: () => setAsk({ kind: 'mail', user: u }) });
     if (u.status === 'Deactivated') out.push({ id: 'on', label: 'Reactivate User', icon: 'refresh', onPick: () => setAsk({ kind: 'reactivate', user: u }) });
     else if (!onlyAdmin(u)) out.push({ id: 'off', label: 'Deactivate User', icon: 'lock', onPick: () => setAsk({ kind: 'deactivate', user: u }) });
     if (!onlyAdmin(u)) out.push({ id: 'remove', label: 'Delete User', icon: 'close', danger: true, onPick: () => setAsk({ kind: 'delete', user: u }) });
@@ -70,7 +70,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
     setStatus('');
   };
   const send = (u: User) => {
-    change('Create roles', `Sent a login mail to ${u.name} (${u.email})`, (c) => ({ ...c, users: c.users.map((x) => (x.id === u.id ? { ...x, status: x.status === 'Active' ? 'Active' : 'Link sent', sentAt: Date.now() } : x)) }));
+    change('Create roles', `Sent a login mail to ${u.name} (${u.email})`, (c) => ({ ...c, users: c.users.map((x) => (x.id === u.id ? { ...x, status: x.status === 'Active' ? 'Active' : 'Invitation sent', sentAt: Date.now() } : x)) }));
     say(`Login mail sent to ${u.email}. Its link works for 7 days.`);
   };
   return (
@@ -162,7 +162,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
                     <td className="cfg__muted">{regionsText(u) || 'Not set'}</td>
                     <td>
                       <span className={`cfg__login cfg__login--${u.status.replace(' ', '-').toLowerCase()}`}>{u.status}</span>
-                      {u.status === 'Link sent' && <span className="cfg__sub">Sent {ago(u.sentAt)}</span>}
+                      {u.status === 'Invitation sent' && <span className="cfg__sub">Sent {ago(u.sentAt)}</span>}
                     </td>
                     <td className="cfg__acts">
                       <MoreMenu
@@ -190,7 +190,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
         onClose={() => (setEdit(null), setDraft(null))}
         onSave={(u, andSend) => {
           const was = cfg.users.find((x) => x.id === u.id);
-          const next: User = andSend ? { ...u, status: 'Link sent', sentAt: Date.now() } : u;
+          const next: User = andSend ? { ...u, status: 'Invitation sent', sentAt: Date.now() } : u;
           if (!was) {
             change('Create roles', `Created ${u.name}: ${u.role}, ${regionsText(u)}${andSend ? ', and sent a login mail' : ''}`, (c) => ({ ...c, users: [next, ...c.users] }));
             say(andSend ? `${u.name} added. Login mail sent to ${u.email}; its link works for 7 days.` : `${u.name} added.`);
@@ -264,14 +264,14 @@ export function Users({ cfg, change, say }: ConfigProps) {
 
 const ASK_TITLE: Record<Ask['kind'], (u: User) => string> = {
   edit: (u) => `Save changes to ${u.name}?`,
-  mail: (u) => `${u.status === 'Not sent' ? 'Send' : 'Resend'} the login mail to ${u.name}?`,
+  mail: (u) => `${u.status === 'Not invited' ? 'Send' : 'Resend'} the login mail to ${u.name}?`,
   deactivate: (u) => `Deactivate ${u.name}?`,
   reactivate: (u) => `Reactivate ${u.name}?`,
   delete: (u) => `Delete ${u.name}?`,
 };
 const ASK_CTA: Record<Ask['kind'], string> = { edit: 'Save Changes', mail: 'Send Login Mail', deactivate: 'Deactivate User', reactivate: 'Reactivate User', delete: 'Delete User' };
 const ASK_TEXT: Record<Exclude<Ask['kind'], 'edit'>, (u: User) => string> = {
-  mail: (u) => `It goes to ${u.email}, with a link to sign in with their email and a 6-digit code. The link works for 7 days${u.status === 'Link sent' ? '; the one sent before stops working' : ''}.`,
+  mail: (u) => `It goes to ${u.email}, with a link to sign in with their email and a 6-digit code. The link works for 7 days${u.status === 'Invitation sent' ? '; the one sent before stops working' : ''}.`,
   deactivate: () => 'They can’t sign in until you reactivate them. Their queues, email groups and what they did stay as they are.',
   reactivate: () => 'They can sign in again with their email and a code, with the same role, queues and email groups.',
   delete: () => 'They can no longer sign in, and come off every queue and email group they’re in. What they did stays in the log. This can’t be undone.',
@@ -279,7 +279,7 @@ const ASK_TEXT: Record<Exclude<Ask['kind'], 'edit'>, (u: User) => string> = {
 
 /** Create or edit a role: name, email, phone with the country code, role, title and sales region. */
 function UserDialog({ open, user, start, users, regions, onClose, onSave }: { open: boolean; user: User | null; start?: User | null; users: User[]; regions: string[]; onClose: () => void; onSave: (u: User, andSend: boolean) => void }) {
-  const blank = (): User => ({ id: `u${Date.now()}`, name: '', email: '', dial: '+91', phone: '', role: 'GSP · Admissions', title: '', regions: [], status: 'Not sent' });
+  const blank = (): User => ({ id: `u${Date.now()}`, name: '', email: '', dial: '+91', phone: '', role: 'GSP · Admissions', title: '', regions: [], status: 'Not invited' });
   const [v, setV] = useState<User>(blank);
   const [tried, setTried] = useState(false);
   useEffect(() => {

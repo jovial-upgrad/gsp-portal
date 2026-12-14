@@ -21,9 +21,9 @@ try {
   const Su = await vite.ssrLoadModule('/src/screens/signup/model.ts');
 
   // the words for a document's state
-  ok('states read Under review, Verified, Rejected, Missing', ['review', 'verified', 'rejected', 'missing'].map(D.rpDocLabel).join() === 'Under review,Verified,Rejected,Missing');
+  ok('14 Dec (tech’s sheet): states read Pending review, Verified, Re-upload requested, Yet to Upload', ['review', 'verified', 'rejected', 'missing'].map(D.rpDocLabel).join() === 'Pending review,Verified,Re-upload requested,Yet to Upload');
   ok('both sides map onto them: the RP’s slots and GSP’s records', D.fromSlot('checking') === 'review' && D.fromSlot('sent-back') === 'rejected' && D.fromRecord('With BAP') === 'review' && D.fromRecord('Sent back') === 'rejected');
-  ok('the partner status Verifying reads Under review; its key stays (the earning rule is unchanged)', Rec.rpStatusLabel('Verifying') === 'Under review' && Rec.RP_STATUS_EARNING.Verifying === 'none');
+  ok('14 Dec: the partner statuses are tech’s (Under review earns nothing; Active earns)', Rec.rpStatusLabel('Under review') === 'Under review' && Rec.RP_STATUS_EARNING['Under review'] === 'none' && Rec.RP_STATUS_EARNING.Active === 'earns' && Rec.RP_STATUSES.join() === 'Not Activated,Under review,Re-upload requested,Verified,Active,Rejected,Suspended,Dormant');
   // undo verify = send back, until the agreement is signed
   ok('send back: under review always; verified only until the agreement is signed', D.canSendBack('review', true) && D.canSendBack('verified', false) && !D.canSendBack('verified', true) && !D.canSendBack('rejected', false));
   const rps = R.sampleOps();

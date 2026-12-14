@@ -14,7 +14,7 @@ type Tone = 'bad' | 'warn';
 type Stat = { key: Section; icon: IconName; label: string; n: number; parts: [string, number, Tone?][] };
 /** Which breakdowns are worth a colour: an agreement ending or ended, a university setting up, a draft course. */
 const STAGE_TONE: Partial<Record<Stage, Tone>> = { ending: 'warn', ended: 'bad' };
-const UNI_TONE: Partial<Record<string, Tone>> = { 'Setting up': 'warn' };
+const UNI_TONE: Partial<Record<string, Tone>> = { Onboarding: 'warn' };
 const COURSE_TONE: Partial<Record<string, Tone>> = { Draft: 'warn' };
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 

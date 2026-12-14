@@ -27,9 +27,9 @@ export type Held = { was: RpStatus; by: string; at: number; reason: string };
 export type Rejection = { by: string; at: number; reason: string };
 
 /** Suspend is offered on an RP that has signed its agreement, or gone dormant. */
-export const canSuspend = (s: RpStatus) => s === 'Agreement signed' || s === 'Dormant';
+export const canSuspend = (s: RpStatus) => s === 'Active' || s === 'Dormant';
 /** Reject is offered while the agency's onboarding is still open. */
-export const canReject = (s: RpStatus) => s === 'Not activated' || s === 'Verifying' || s === 'Documents sent back';
+export const canReject = (s: RpStatus) => s === 'Not Activated' || s === 'Under review' || s === 'Re-upload requested';
 
 /* ---------- Dormant, by rule ---------- */
 
@@ -54,10 +54,10 @@ export const signedAt = (r: Pick<RecruitmentPartner, 'activity' | 'since'>) => a
  * agreement (or one the rule made dormant) moves; every other status is GSP's or onboarding's and stays.
  */
 export function standingOf(stored: RpStatus, lastActive: number, months: number, now: number): { status: RpStatus; since?: number } {
-  if (stored !== 'Agreement signed' && stored !== 'Dormant') return { status: stored };
-  if (!(months > 0)) return { status: 'Agreement signed' };
+  if (stored !== 'Active' && stored !== 'Dormant') return { status: stored };
+  if (!(months > 0)) return { status: 'Active' };
   const since = addMonths(lastActive, months);
-  return now >= since ? { status: 'Dormant', since } : { status: 'Agreement signed' };
+  return now >= since ? { status: 'Dormant', since } : { status: 'Active' };
 }
 
 let lastByRp: Map<string, number> | null = null;
@@ -101,7 +101,7 @@ type WithStanding = { status: RpStatus; held?: Held; rejected?: Rejection };
 /** Suspend: the status it returns to is kept. */
 export const suspendRp = <T extends WithStanding>(r: T, by: string, reason: string, at: number): T => ({ ...r, status: 'Suspended', held: { was: r.status, by, at, reason } });
 /** Reactivate: back to the status it had before it was suspended. */
-export const reactivateRp = <T extends WithStanding>(r: T): T => ({ ...r, status: r.held?.was ?? 'Agreement signed', held: undefined });
+export const reactivateRp = <T extends WithStanding>(r: T): T => ({ ...r, status: r.held?.was ?? 'Active', held: undefined });
 /** Reject: final. */
 export const rejectRp = <T extends WithStanding>(r: T, by: string, reason: string, at: number): T => ({ ...r, status: 'Rejected', rejected: { by, at, reason } });
 

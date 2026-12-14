@@ -1544,7 +1544,7 @@ function Availability({ courses }: { courses: Rec[] }) {
     () =>
       byUni(courses).map((g) => {
         const ints = g.live.flatMap((c) => c.intakes.map(intakeState));
-        return { ...g, draft: g.cs.filter((c) => c.status === 'Draft').length, hidden: g.cs.filter((c) => c.status === 'Hidden').length, open: ints.filter((x) => x === 'open').length, likely: ints.filter((x) => x === 'likely').length, closed: ints.filter((x) => x === 'closed').length };
+        return { ...g, draft: g.cs.filter((c) => c.status === 'Draft').length, hidden: g.cs.filter((c) => c.status === 'Unpublished').length, open: ints.filter((x) => x === 'open').length, likely: ints.filter((x) => x === 'likely').length, closed: ints.filter((x) => x === 'closed').length };
       }),
     [courses],
   );
@@ -1584,7 +1584,7 @@ function Availability({ courses }: { courses: Rec[] }) {
                   <th scope="col">Draft</th>
                   <th scope="col">Hidden</th>
                   <th scope="col">Open</th>
-                  <th scope="col">Likely</th>
+                  <th scope="col">Tentative</th>
                   <th scope="col">Closed</th>
                 </tr>
               </thead>

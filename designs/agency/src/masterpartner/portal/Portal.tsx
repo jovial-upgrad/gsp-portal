@@ -45,7 +45,7 @@ const PAGES: readonly string[] = [...new Set([...NAV.map((n) => n.key as string)
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 const lensSpring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.9 } as const;
-const RP_TONE: Record<string, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
+const RP_TONE: Record<string, Tone> = { 'Not Activated': 'you', 'Under review': 'gsp', 'Re-upload requested': 'you', Verified: 'uni', 'Active': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
 
 /** Other roles' review states can name pages the Master Partner doesn't have: they open Home. */
 export type PortalStart = { key: string; section: string };
@@ -431,7 +431,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         onClose={() => setPop(null)}
         onSave={(v) => {
           const at = nowIso();
-          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invited', added: { by: user.name, at }, sent: at };
+          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invitation sent', added: { by: user.name, at }, sent: at };
           setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, users: [...x.users, u], last: { by: user.name, at }, log: [...x.log, { id: `mpl-${Date.now()}`, at, by: user.name, part: 'users', what: `Added user ${u.name} (${u.email}); invite sent` }] } : x)));
           say(`${u.name} added. The invite went to ${u.email}.`);
           setPop(null);

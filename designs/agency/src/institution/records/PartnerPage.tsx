@@ -47,7 +47,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
   const [editing, setEditing] = useState(false);
   const unis = db.unis.filter((u) => u.ip === p.id);
   const unisPg = usePaged(unis);
-  const active = unis.filter((u) => u.status !== 'Ended');
+  const active = unis.filter((u) => u.status !== 'Discontinued');
   const a = agreementOf(p);
   const live = unis.reduce((n, u) => n + (u.status === 'Live' ? coursesOf(db.courses, u.id).filter(searchable).length : 0), 0);
   const apps = unis.reduce((n, u) => n + (appsByUni[u.id] ?? 0), 0);
@@ -70,7 +70,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
     set((d) => ({
       ...d,
       ips: patch(d.ips, p.id, (x) => ({ ...x, status: s, stamps: { ...x.stamps, status: stampBy(me) }, log: [logLine(me, 'status', `Status: ${x.status} → ${s}; its universities ended`), ...(x.log ?? [])] })),
-      unis: d.unis.map((u) => (u.ip === p.id && u.status !== 'Ended' ? { ...u, status: 'Ended', stamps: { ...u.stamps, status: stampBy(me) } } : u)),
+      unis: d.unis.map((u) => (u.ip === p.id && u.status !== 'Discontinued' ? { ...u, status: 'Discontinued', stamps: { ...u.stamps, status: stampBy(me) } } : u)),
     }));
     setStatus(s);
     setEnding(null);
@@ -194,7 +194,7 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
               {a && (
                 <Facts
                   items={[
-                    ['In force', <AgreementPill key="s" p={p} />],
+                    ['Agreement', <AgreementPill key="s" p={p} />],
                     ['Starts', dateText(a.start)],
                     ['Ends', a.perpetual ? PERPETUAL : <span key="e">{dateText(a.end)}<span className={`ifacts__sub ${p.status === EXECUTED && endsText(a.end).startsWith('Ended') ? 'is-bad' : ''}`}>{endsText(a.end)}</span></span>],
                     ['Agreement', <span key="f" className="ifile" title={a.file}><Icon name="file" size={16} /><span className="ifile__t">{a.file}</span></span>],

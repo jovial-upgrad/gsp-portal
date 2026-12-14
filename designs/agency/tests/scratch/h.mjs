@@ -1,0 +1,14 @@
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
+const engine = await vite.ssrLoadModule('/src/finance/commission/engine.ts');
+const store = await vite.ssrLoadModule('/src/finance/commission/store.ts');
+const appsMod = await vite.ssrLoadModule('/src/data/applications.ts');
+const studentsMod = await vite.ssrLoadModule('/src/data/students.ts');
+const extra = store.enrolmentsOf(appsMod.sampleApplications(), studentsMod.sampleStudents(''));
+store.setComm((s) => engine.settleAll(s, store.ctxOf(), extra));
+const r = engine.compute(store.commState(), store.ctxOf(), extra);
+r.txs.filter((t) => t.app === 'GSP-23545').forEach((t) => console.log(t.id, t.side, t.type, t.status, t.amount, '| held:', t.heldWhy, '| why:', t.statusWhy, '| nopay:', t.nopayWhy, '| what:', t.what?.slice(0, 90)));
+console.log((r.exceptions ?? []).filter((e) => e.app === 'GSP-23545').map((e) => JSON.stringify(e).slice(0, 300)));
+await vite.close();

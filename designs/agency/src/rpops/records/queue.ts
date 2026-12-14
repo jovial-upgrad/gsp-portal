@@ -47,8 +47,8 @@ export function tasksOf(rps: OpsRp[]): OpsTask[] {
     const lastDecision = Math.max(0, ...r.docs.map((d) => d.at ?? 0));
 
     if (toVerify.length) add(r, 'verify', 'Verify documents', `${plural(toVerify.length, 'document')} to verify`, day(uploaded?.at ?? r.since));
-    if (r.status === 'Not activated' && missing.length) add(r, 'new', 'Not activated', `${plural(missing.length, 'document')} still to upload`, day(r.since), 'overview');
-    if (back.length) add(r, 'rp', 'Documents sent back', `${back.map((d) => d.name).join(', ')}: waiting for a new copy`, Math.max(...back.map((d) => d.at ?? day(r.since))));
+    if (r.status === 'Not Activated' && missing.length) add(r, 'new', 'Not Activated', `${plural(missing.length, 'document')} still to upload`, day(r.since), 'overview');
+    if (back.length) add(r, 'rp', 'Re-upload requested', `${back.map((d) => d.name).join(', ')}: waiting for a new copy`, Math.max(...back.map((d) => d.at ?? day(r.since))));
     if (allVerified(r) && !active && !moving) add(r, 'send', 'Send the agreement', 'Every document is verified', lastDecision || day(r.since));
     if (moving?.status === 'draft') add(r, 'send', 'Send the agreement', 'A draft agreement is saved', lastDecision || day(r.since));
     if (moving?.status === 'signed' && moving.signed) add(r, 'check', 'Check the signed copy', `${agreementName(moving)}, uploaded by ${moving.signed.by}`, moving.signed.at);

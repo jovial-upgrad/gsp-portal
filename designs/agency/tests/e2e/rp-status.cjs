@@ -37,7 +37,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('Logs: suspended, and who was notified and emailed', /Suspended by .+: Two applications under review\. Notified and emailed/.test(await p.locator('main').innerText()));
     await p.getByRole('button', { name: /^Reactivate/ }).click(); await wait(p, 400);
     await p.getByRole('button', { name: 'Reactivate', exact: true }).last().click(); await wait(p, 800);
-    ok('Reactivate returns it to Agreement signed', (await p.locator('main').innerText()).includes('Agreement signed') && (await p.getByRole('button', { name: /^Suspend/ }).count()) === 1);
+    ok('Reactivate returns it to Agreement signed', (await p.locator('main').innerText()).includes('Active') && (await p.getByRole('button', { name: /^Suspend/ }).count()) === 1);
     /* Reject: final */
     await openRp(p, 'Dhaka Global Education');
     ok('Dhaka (Verifying): Reject the agency shown, no Suspend', (await p.getByRole('button', { name: 'Reject the agency' }).count()) === 1 && (await p.getByRole('button', { name: /^Suspend/ }).count()) === 0);

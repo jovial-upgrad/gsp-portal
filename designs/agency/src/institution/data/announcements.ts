@@ -24,7 +24,7 @@ export const USER_TYPES = ['GSP', 'RP', 'MP'] as const;
 export const PERMISSION_ROLES = ['Admissions', 'Admissions Head', 'BAP', 'Data', 'IP', 'Recruitment', 'Recruitment Head', 'Commissions & Finance', 'Super Admin', 'Leadership', 'Master Partner admin', 'RP Admin', 'RP branch manager', 'RP counsellor'] as const;
 export const SALES_REGIONS = ['India', 'Bangladesh', 'Nepal', 'Sri Lanka', 'Vietnam', 'Pakistan', 'Indonesia, Malaysia and Thailand', 'Myanmar and Bhutan', 'Australia Onshore', 'Philippines', 'Africa', 'Latin America and Europe', 'China', 'Rest of world', 'Direct', 'Global'] as const;
 export type AnnCategory = (typeof ANN_CATEGORIES)[number];
-export const ANN_STATUSES = ['Draft', 'Scheduled', 'Live', 'Expired', 'Withdrawn'] as const;
+export const ANN_STATUSES = ['Draft', 'Scheduled', 'Published', 'Expired', 'Withdrawn'] as const;
 export type AnnStatus = (typeof ANN_STATUSES)[number];
 
 export type Announcement = {
@@ -74,7 +74,7 @@ export function statusOf(a: Announcement, now = Date.now()): AnnStatus {
   if (a.withdrawn) return 'Withdrawn';
   if (new Date(`${a.expires}T23:59:59`).getTime() < now) return 'Expired';
   if (new Date(`${a.publish.slice(0, 10)}T00:00:00`).getTime() > now) return 'Scheduled';
-  return 'Live';
+  return 'Published';
 }
 
 

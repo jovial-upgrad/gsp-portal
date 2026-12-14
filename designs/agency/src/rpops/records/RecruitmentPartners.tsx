@@ -33,7 +33,7 @@ import { sampleAppCountGroups } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
 import { HOME_RP } from '../../institution/rps';
 
-const TONE: Record<RpStatus, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
+const TONE: Record<RpStatus, Tone> = { 'Not Activated': 'you', 'Under review': 'gsp', 'Re-upload requested': 'you', Verified: 'uni', 'Active': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
 const RpPill = ({ s }: { s: RpStatus }) => <Pill tone={TONE[s]}>{rpStatusLabel(s)}</Pill>;
 /** Demo 1: each document's state in the words both sides use (src/data/rpDocs.ts), next to its name. */
 const DocPill = ({ d }: { d: OpsDoc }) => {
@@ -41,11 +41,11 @@ const DocPill = ({ d }: { d: OpsDoc }) => {
   return <Pill tone={st.tone}>{st.label}</Pill>;
 };
 const TILES: { key: RpStatus; label: string; tone: Tone }[] = [
-  { key: 'Verifying', label: rpStatusLabel('Verifying'), tone: 'gsp' },
-  { key: 'Not activated', label: 'Not activated', tone: 'you' },
-  { key: 'Documents sent back', label: 'Sent back', tone: 'you' },
-  { key: 'Activated', label: 'Not signed yet', tone: 'uni' },
-  { key: 'Agreement signed', label: 'Agreement signed', tone: 'ok' },
+  { key: 'Under review', label: rpStatusLabel('Under review'), tone: 'gsp' },
+  { key: 'Not Activated', label: 'Not Activated', tone: 'you' },
+  { key: 'Re-upload requested', label: 'Re-upload requested', tone: 'you' },
+  { key: 'Verified', label: 'Verified', tone: 'uni' },
+  { key: 'Active', label: 'Active', tone: 'ok' },
 ];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -304,13 +304,13 @@ function RpPage({
   const signed = agreementSigned(r);
   const statusAfterDocs = (docs: OpsDoc[], was: RpStatus): RpStatus =>
     docs.some((d) => d.state === 'Sent back')
-      ? 'Documents sent back'
+      ? 'Re-upload requested'
       : docs.every((d) => d.state === 'Verified')
-        ? was === 'Agreement signed'
+        ? was === 'Active'
           ? was
-          : 'Activated'
-        : was === 'Documents sent back' || was === 'Activated'
-          ? 'Verifying'
+          : 'Verified'
+        : was === 'Re-upload requested' || was === 'Verified'
+          ? 'Under review'
           : was;
   const docLog = (x: OpsRp, doc: string, action: DocAction, by: string, reason?: string): OpsRp => ({ ...x, log: [...x.log, { at: now(), what: docLogLine(doc, action, by, reason), doc, action }] });
   // Jovial, 3 Dec: a line for the Documents tab names the category and sub-category, never the file
@@ -346,7 +346,7 @@ function RpPage({
         if (y.id === a.id) return { ...y, status: 'accepted', effective, decision: { by: me, at: now() } };
         return y.status === 'accepted' && effective <= todayIso() && (y.effective ?? '') <= effective ? { ...y, status: 'replaced' } : y;
       });
-      return log({ ...x, agreements, status: first ? 'Agreement signed' : x.status }, `${agreementName(a)} accepted by ${me}${effective > todayIso() ? `, active from ${dayOf(effective)}` : ''}${first ? '; partner approved' : ''}`);
+      return log({ ...x, agreements, status: first ? 'Active' : x.status }, `${agreementName(a)} accepted by ${me}${effective > todayIso() ? `, active from ${dayOf(effective)}` : ''}${first ? '; partner approved' : ''}`);
     });
     // Jovial, 9 Dec (audit answers): its commission record is made from the agreement Finance's list it was sent on
     if (a.commAgreement && !commState().records.some((x) => x.rp === r.id)) saveRecord({ rp: r.id, agreement: a.commAgreement, from: effective }, me);
@@ -901,13 +901,13 @@ function RpPage({
         onCancel={close}
         onConfirm={() => {
           const at = now();
-          const was = rpStatusLabel(r.held?.was ?? 'Agreement signed');
+          const was = rpStatusLabel(r.held?.was ?? 'Active');
           update((x) => ({ ...reactivateRp(x), log: [...x.log, { at, what: standingLog('reactivated', { rp: x.name, by: me, contact: x.contact.name, bdm: x.recruitment, was }), standing: 'reactivated' }] }));
           say(`${r.name} is back to ${was}. New applications are open again.`);
           close();
         }}
       >
-        It goes back to {rpStatusLabel(r.held?.was ?? 'Agreement signed')}: new applications open again and held commission is released. {r.contact.name} and {r.recruitment} are told.
+        It goes back to {rpStatusLabel(r.held?.was ?? 'Active')}: new applications open again and held commission is released. {r.contact.name} and {r.recruitment} are told.
       </Confirm>
       <ReasonSheet
         open={pop?.kind === 'reject'}
@@ -949,11 +949,11 @@ const openText = (a: OpsAgreement) =>
 function AgrPill({ a }: { a: OpsAgreement }) {
   const later = a.status === 'accepted' && (a.effective ?? '') > todayIso();
   const [tone, label]: [Tone, string] =
-    a.status === 'accepted' ? ['ok', later ? 'Accepted' : 'Accepted (active)'] : a.status === 'signed' ? ['you', 'Signed copy in'] : a.status === 'sent' ? ['gsp', 'With the RP'] : a.status === 'sent-back' ? ['you', 'Sent back'] : a.status === 'replaced' ? ['grey', 'Replaced'] : ['grey', 'Draft'];
+    // 14 Dec (tech's Statuses sheet): Draft, Pending signature, Pending review, Re-upload requested, Active, Signed, effective [date], Replaced
+    a.status === 'accepted' ? ['ok', later ? `Signed, effective ${dayOf(a.effective!)}` : 'Active'] : a.status === 'signed' ? ['you', 'Pending review'] : a.status === 'sent' ? ['gsp', 'Pending signature'] : a.status === 'sent-back' ? ['you', 'Re-upload requested'] : a.status === 'replaced' ? ['grey', 'Replaced'] : ['grey', 'Draft'];
   return (
     <span className="ops-stack">
       <Pill tone={tone}>{label}</Pill>
-      {later && <span className="muted">Active from {dayOf(a.effective!)}</span>}
     </span>
   );
 }

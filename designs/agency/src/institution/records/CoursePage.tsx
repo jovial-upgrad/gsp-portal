@@ -28,7 +28,7 @@ const PARTS: Record<string, string> = { threads: 'Threads', status: 'Status', ba
 const CHANGED: Record<string, string> = { basics: 'Changed the basics', intakes: 'Changed the intakes', fees: 'Changed the fees', academic: 'Changed the academic entry and rules', english: 'Changed the English rules' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const YEARS = Array.from({ length: 4 }, (_, i) => String(new Date().getFullYear() + i));
-const STATUS: Record<IntakeStatus, string> = { open: 'Open', likely: 'Likely', closed: 'Closed' };
+const STATUS: Record<IntakeStatus, string> = { open: 'Open', likely: 'Tentative', closed: 'Closed' };
 const COUNTRY_LIST = [...TOP_MARKETS, ...COUNTRIES.map((c) => c.name).filter((n) => !TOP_MARKETS.includes(n))];
 
 /**
@@ -70,7 +70,7 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
           </Button>
         </EditOnly>
       </>
-    ) : c.status === 'Hidden' ? (
+    ) : c.status === 'Unpublished' ? (
       <EditOnly>
         <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Live' }), `${c.name} is back in Course search.`, 'status', 'Shown again: Hidden → Live')}>
           Show again
@@ -78,7 +78,7 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
       </EditOnly>
     ) : (
       <EditOnly>
-        <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Hidden' }), `${c.name} is hidden from Course search.`, 'status', 'Hidden: Live → Hidden')}>
+        <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Unpublished' }), `${c.name} is hidden from Course search.`, 'status', 'Hidden: Live → Hidden')}>
           Hide
         </Button>
       </EditOnly>
@@ -122,7 +122,7 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
               ? missing.length
                 ? `A draft. To publish it, add its ${missing.join(', ')}.`
                 : 'A draft: not in Course search until it’s published.'
-              : c.status === 'Hidden'
+              : c.status === 'Unpublished'
                 ? 'Hidden: not in Course search. Applications already made carry on.'
                 : u && u.status !== 'Live'
                   ? `Live, and in Course search once ${u.name} goes live.`
@@ -365,7 +365,7 @@ function Basics({ c, unis, courses, save }: { c: CourseRec; unis: UniRec[]; cour
             }}
           >
             {[...unis]
-              .filter((x) => x.status !== 'Ended' || x.id === c.uni.id)
+              .filter((x) => x.status !== 'Discontinued' || x.id === c.uni.id)
               .sort((a, b) => a.name.localeCompare(b.name))
               .map((x) => (
                 <option key={x.id} value={x.id}>

@@ -9,7 +9,7 @@ import { sampleRps } from './data/records';
 export type Rp = { name: string; city: string; country: string };
 
 export const RPS: Rp[] = sampleRps()
-  .filter((r) => r.status === 'Agreement signed')
+  .filter((r) => r.status === 'Active')
   .map((r) => ({ name: r.name, city: r.city, country: r.country }))
   .sort((a, b) => a.name.localeCompare(b.name));
 /**

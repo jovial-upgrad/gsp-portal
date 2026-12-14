@@ -34,7 +34,7 @@ export function tasksFor(ips: InstitutionPartner[], unis: UniRec[], courses: Cou
 
   for (const u of unis) {
     const p = ip.get(u.ip);
-    if (u.status === 'Setting up' && canGoLive(p)) out.push({ id: `t-live-${u.id}`, type: 'Get a university live', item: u.name, sub: `Under ${p!.name}: add its courses and submission, then go live`, who: rmOf(u), since: u.added, late: daysAgo(u.added) > 14, open: { section: 'universities', id: u.id } });
+    if (u.status === 'Onboarding' && canGoLive(p)) out.push({ id: `t-live-${u.id}`, type: 'Get a university live', item: u.name, sub: `Under ${p!.name}: add its courses and submission, then go live`, who: rmOf(u), since: u.added, late: daysAgo(u.added) > 14, open: { section: 'universities', id: u.id } });
     const drafts = courses.filter((c) => c.uni.id === u.id && c.status === 'Draft');
     if (drafts.length) out.push({ id: `t-draft-${u.id}`, type: 'Finish draft courses', item: u.name, sub: drafts.length === 1 ? `${drafts[0].name}: add its details and publish` : `${drafts.length} drafts: add their details and publish`, who: ANYONE, since: isoOf(new Date(checkedAt(drafts[0].checked))), late: false, open: { section: 'universities', id: u.id, tab: 'courses' } });
   }

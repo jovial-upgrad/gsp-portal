@@ -1,0 +1,27 @@
+const { chromium } = require('playwright');
+const URL = require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('i')) { localStorage.clear(); localStorage.setItem('gsp-proto-role','gsp-finance'); localStorage.setItem('gsp-theme','light'); localStorage.setItem('gsp-proto-link', JSON.stringify({mode:'off',app:''})); sessionStorage.setItem('i','1'); } });
+  const p = await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(800);
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Commission lines')?.click()); await wait(900);
+  await p.fill('#clines-q', 'T00492003'); await wait(500);
+  const row = p.locator('main tbody tr').first(); console.log('row:', (await row.innerText()).replace(/\s+/g,' ').slice(0,160));
+  await row.locator('button[aria-label^="Open "]').click(); await wait(800);
+  await p.locator('.lw-foot__acts').getByRole('button', { name: /^More/ }).click(); await wait(300);
+  console.log('more:', (await p.getByRole('menuitem').allInnerTexts()).join(' | '));
+  await p.getByRole('menuitem', { name: 'Record clawback' }).click(); await wait(600);
+  await p.fill('#ccb-amount', '500'); const why = p.locator('#ccb-why'); if (await why.count()) await why.fill('Student withdrew in week 6');
+  const dt = p.locator('#ccb-date'); console.log('date val', await dt.inputValue().catch(()=>'?'));
+  await p.locator('.sheet-inline').getByRole('button', { name: 'Record clawback', exact: true }).click(); await wait(600); await p.locator('[role=alertdialog]').getByRole('button', { name: 'Record clawback', exact: true }).click(); await wait(1200);
+  console.log('after:', (await p.locator('.lw-pane, [role=alert], .field__msg--error').allInnerTexts()).join(' | ').slice(0,200));
+  await p.keyboard.press('Escape'); await wait(500);
+  await p.fill('#clines-q', 'Arjun Malhotra'); await wait(500);
+  console.log('uni rows:', (await p.locator('main tbody tr').allInnerTexts()).map(x=>x.replace(/\s+/g,' ').slice(0,130)).join('\n  '));
+  await p.locator('.clines__switch').first().getByRole('button', { name: /RPs/ }).click(); await wait(700);
+  await p.fill('#clines-q', 'Arjun Malhotra'); await wait(500);
+  console.log('rp rows:', (await p.locator('main tbody tr').allInnerTexts()).map(x=>x.replace(/\s+/g,' ').slice(0,150)).join('\n  '));
+  console.log('errs', errs);
+  await b.close();
+})();

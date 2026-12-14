@@ -12,7 +12,7 @@ const OK_TYPES = /\.(pdf|jpe?g|png)$/i;
 const MAX = 20 * 1024 * 1024;
 const STATUS: Record<Doc['status'], [string, string]> = {
   uploaded: ['Uploaded', 'dstat--up'],
-  checking: ['GSP checking', 'dstat--gsp'],
+  checking: ['Pending review', 'dstat--gsp'], // 14 Dec: tech's Statuses sheet
   verified: ['Verified', 'dstat--ok'],
 };
 

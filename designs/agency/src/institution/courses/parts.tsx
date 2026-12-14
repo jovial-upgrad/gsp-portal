@@ -7,7 +7,7 @@ export function IntakePill({ i }: { i: Intake }) {
   return (
     <span className={`ipill ipill--${st} ${st === 'open' && d <= 21 ? 'is-soon' : ''}`}>
       {i.month}
-      <span className="ipill__note">{st === 'open' ? (d <= 45 ? ` · closes in ${d} ${d === 1 ? 'day' : 'days'}` : ' · open') : st === 'likely' ? ' · likely' : ' · closed'}</span>
+      <span className="ipill__note">{st === 'open' ? (d <= 45 ? ` · closes in ${d} ${d === 1 ? 'day' : 'days'}` : ' · open') : st === 'likely' ? ' · tentative' : ' · closed'}</span>
     </span>
   );
 }

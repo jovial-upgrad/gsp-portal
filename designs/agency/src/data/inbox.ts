@@ -136,7 +136,7 @@ export function noticesFor(role: 'rp' | 'gsp', list: Announcement[], names: Reco
     role === 'gsp' ||
     (a.userTypes.includes('RP') && (!a.roles.length || a.roles.includes('RP Admin')) && (!a.countries.length || a.countries.includes(country)) && (!a.regions.length || a.regions.includes(country) || a.regions.includes('Global')));
   return list
-    .filter((a) => statusOf(a) === 'Live' && forMe(a))
+    .filter((a) => statusOf(a) === 'Published' && forMe(a))
     .map((a) => ({
       id: a.id,
       kind: a.category,

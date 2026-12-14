@@ -15,7 +15,7 @@ import { UNI_TONE, UniPill } from './pills';
 import { UniversityPage } from './UniversityPage';
 import type { PageProps } from '../portal/model';
 
-const SUB: Record<UniStatus, string> = { Live: 'In Course search', 'Setting up': 'Not live yet', Paused: 'Out of search for now', Ended: 'No longer with GSP' };
+const SUB: Record<UniStatus, string> = { Live: 'In Course search', 'Onboarding': 'Not live yet', Paused: 'Out of search for now', Discontinued: 'No longer with GSP' };
 
 /**
  * Universities (29 Oct; 2nd round from the PM prototype's IP team): every university GSP recruits for. Each sits

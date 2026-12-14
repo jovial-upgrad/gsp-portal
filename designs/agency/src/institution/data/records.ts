@@ -118,7 +118,7 @@ export const PARTNER_TYPES = ['Direct', 'Third-party'] as const;
 export type PartnerType = (typeof PARTNER_TYPES)[number];
 
 /** Where a partner is with GSP. The team sets it by hand, in any order; nothing moves it on its own. */
-export const BEFORE = ['Prospect', 'Met with', 'Proposal sent', 'Application submitted', 'Application received', 'Verbal approval', 'Agreement received'] as const;
+export const BEFORE = ['Prospect', 'Meeting held', 'Proposal sent', 'Application submitted', 'Application received', 'Verbal approval', 'Agreement received'] as const;
 export const EXECUTED = 'Agreement executed';
 export const CLOSED = ['Not interested', 'Did not proceed', 'Terminated by GSP', 'Terminated by the institution', 'Merged with another partner'] as const;
 export const PARTNER_STATUSES = [...BEFORE, EXECUTED, ...CLOSED] as const;
@@ -196,16 +196,16 @@ export const agreementEndText = (a: { end: string; perpetual?: boolean } | null)
  * Whether the agreement is in force today (Finance, 2 Dec: start, end and active as columns and in the export). Read
  * from the New agreement or Renewal that ends last: Not started, In force, Ending (within 60 days), Ended, or none.
  */
-export const AGREEMENT_STATES = ['In force', 'Ending', 'Not started', 'Ended', 'No agreement'] as const;
+export const AGREEMENT_STATES = ['Active', 'Ending', 'Not started', 'Ended', 'No agreement'] as const;
 export type AgreementState = (typeof AGREEMENT_STATES)[number];
 export function agreementState(p: InstitutionPartner): AgreementState {
   const a = agreementOf(p);
   if (!a) return 'No agreement';
   if (a.start && daysTo(a.start) > 0) return 'Not started';
   // a perpetual agreement is in force from its start, with no end
-  if (a.perpetual) return 'In force';
+  if (a.perpetual) return 'Active';
   const n = daysTo(a.end);
-  return n < 0 ? 'Ended' : n <= 60 ? 'Ending' : 'In force';
+  return n < 0 ? 'Ended' : n <= 60 ? 'Ending' : 'Active';
 }
 /** Where each partner sits for the page's tiles; an executed agreement can also be ending or have ended. */
 export type Stage = 'executed' | 'before' | 'ending' | 'ended' | 'closed';
@@ -364,7 +364,7 @@ const rawPartners = (): InstitutionPartner[] => [
     stamps: {},
   },
   { id: 'ip-kingsway', name: 'Kingsway Pathway Colleges', type: 'Third-party', country: 'UK', website: 'kingswaypathways.co.uk', rm: 'Arjun Mehta', status: 'Proposal sent', docs: [], commission: null, contacts: [], added: inDays(-21), created: { by: 'Arjun Mehta', at: `${inDays(-21)}T10:00` }, stamps: {} },
-  { id: 'ip-edvance', name: 'Edvance Network', type: 'Third-party', country: 'Australia', website: 'edvancenetwork.com', rm: 'Kavya Menon', status: 'Met with', docs: [], commission: null, contacts: [], added: inDays(-9), created: { by: 'Kavya Menon', at: `${inDays(-9)}T10:00` }, stamps: {} },
+  { id: 'ip-edvance', name: 'Edvance Network', type: 'Third-party', country: 'Australia', website: 'edvancenetwork.com', rm: 'Kavya Menon', status: 'Meeting held', docs: [], commission: null, contacts: [], added: inDays(-9), created: { by: 'Kavya Menon', at: `${inDays(-9)}T10:00` }, stamps: {} },
   { id: 'ip-harbour', name: 'Pacific Harbour Group', type: 'Third-party', country: 'New Zealand', website: 'pacificharbour.ac.nz', rm: 'Leena Thomas', status: 'Did not proceed', docs: [], commission: null, contacts: [], added: '2025-11-03', closedNote: 'Wanted exclusivity in India.', created: { by: 'Leena Thomas', at: '2025-11-03T10:00' }, stamps: {} },
 ];
 
@@ -389,18 +389,19 @@ export const partnerIdOf = (uniId: string) => PARTNER_OF[uniId] ?? `ip-${uniId}`
  * As the PM prototype's IP team sees them (29 Oct, 6th round): every recruitment partner and where it is in onboarding.
  * BAP works the Verifying ones; the Institution Team looks and exports, and changes nothing. No automated checks.
  */
-export const RP_STATUSES = ['Not activated', 'Verifying', 'Documents sent back', 'Activated', 'Agreement signed', 'Rejected', 'Suspended', 'Dormant'] as const;
+export const RP_STATUSES = ['Not Activated', 'Under review', 'Re-upload requested', 'Verified', 'Active', 'Rejected', 'Suspended', 'Dormant'] as const;
 export type RpStatus = (typeof RP_STATUSES)[number];
 /**
- * How each status reads (Demo 1, 30 Nov: "Verifying" reads **Under review**, as its documents do; src/data/rpDocs.ts).
- * The keys stay, so the rules on them (earning, notices) don't change.
+ * How each status reads. 14 Dec (Jovial; tech's Statuses sheet): the statuses are named as tech implemented them, Not
+ * Activated, Under review, Re-upload requested, Verified, Active, Rejected, Suspended, Dormant (were Not activated,
+ * Verifying, Documents sent back, Activated, Agreement signed); the rules on them (earning, notices) are unchanged.
  */
 export const RP_STATUS_LABEL: Record<RpStatus, string> = {
-  'Not activated': 'Not activated',
-  Verifying: 'Under review',
-  'Documents sent back': 'Documents sent back',
-  Activated: 'Activated',
-  'Agreement signed': 'Agreement signed',
+  'Not Activated': 'Not Activated',
+  'Under review': 'Under review',
+  'Re-upload requested': 'Re-upload requested',
+  Verified: 'Verified',
+  'Active': 'Active',
   Rejected: 'Rejected',
   Suspended: 'Suspended',
   Dormant: 'Dormant',
@@ -415,11 +416,11 @@ export const rpStatusLabel = (s: string) => RP_STATUS_LABEL[s as RpStatus] ?? s;
 export type RpEarning = 'earns' | 'enrolled' | 'held' | 'none';
 /** Jovial, 3 Dec (Suman's doc): `enrolled` = a Dormant partner keeps earning on the students it has already enrolled (worked out and paid), but no new notice takes it on. */
 export const RP_STATUS_EARNING: Record<RpStatus, RpEarning> = {
-  'Not activated': 'none',
-  Verifying: 'none',
-  'Documents sent back': 'none',
-  Activated: 'none',
-  'Agreement signed': 'earns',
+  'Not Activated': 'none',
+  'Under review': 'none',
+  'Re-upload requested': 'none',
+  Verified: 'none',
+  'Active': 'earns',
   Rejected: 'none',
   Suspended: 'held',
   Dormant: 'enrolled',
@@ -454,20 +455,20 @@ const docs = (state: RpDoc['state'], missing = 0): RpDoc[] => DOCS.map((name, i)
 const rp = (id: string, code: number, name: string, city: string, country: string, status: RpStatus, since: string, contact: RecruitmentPartner['contact'], foundUs: string, bdm: string, admissions: string, d: RpDoc[], activity: RecruitmentPartner['activity'], masterPartner = 'None'): RecruitmentPartner => ({ id, code: `AG-${code}`, name, city, country, status, since, contact, foundUs, bdm, admissions, masterPartner, docs: d, activity });
 
 export const sampleRps = (): RecruitmentPartner[] => [
-  rp('rp-dhaka', 1042, 'Dhaka Global Education', 'Dhaka', 'Bangladesh', 'Verifying', inDays(-8), { name: 'Nusrat Jahan', email: 'nusrat@dhakaglobaledu.com', phone: '+880 1711 552 019' }, 'Event or fair', 'Rafiq Ahmed', 'Sania Akter', docs('With BAP'), [{ at: inDays(-7), what: 'All documents uploaded' }, { at: inDays(-8), what: 'Signed up' }]),
-  rp('rp-eduvista', 1043, 'EduVista Consultants', 'Hyderabad', 'India', 'Verifying', inDays(-9), { name: 'Kiran Reddy', email: 'kiran@eduvista.in', phone: '+91 98490 11220' }, 'Google search', 'Aditya Rao', 'Megha Malhotra', docs('With BAP'), [{ at: inDays(-8), what: 'All documents uploaded' }, { at: inDays(-9), what: 'Signed up' }]),
-  rp('rp-lanka', 1044, 'Lanka Study Hub', 'Colombo', 'Sri Lanka', 'Not activated', inDays(-12), { name: 'Ruwan Silva', email: 'ruwan@lankastudyhub.lk', phone: '+94 77 220 5531' }, 'Another agency', 'Dilini Perera', 'Nimali Fernando', docs('With BAP', 3), [{ at: inDays(-12), what: 'Signed up' }]),
-  rp('rp-colombo', 1045, 'Colombo EduConnect', 'Colombo', 'Sri Lanka', 'Documents sent back', inDays(-20), { name: 'Shanika Perera', email: 'shanika@colomboeduconnect.lk', phone: '+94 77 410 8821' }, 'Social media', 'Dilini Perera', 'Nimali Fernando', [...docs('Verified').slice(0, 2), { name: 'Owner’s ID', state: 'Sent back', file: 'Owners_ID.pdf' }, { name: 'Business reference', state: 'Verified', file: 'Business_reference.pdf' }], [{ at: inDays(-15), what: 'Owner’s ID sent back: the photo page is cut off' }, { at: inDays(-18), what: 'All documents uploaded' }, { at: inDays(-20), what: 'Signed up' }]),
-  rp('rp-kathmandu', 1031, 'Kathmandu Study Link', 'Kathmandu', 'Nepal', 'Activated', inDays(-26), { name: 'Bikash Thapa', email: 'bikash@kathmandustudylink.com.np', phone: '+977 980 221 4410' }, 'GSP team member', 'Sujan Shrestha', 'Supriya Shrestha', docs('Verified'), [{ at: inDays(-20), what: 'Activated: agreement sent to sign' }, { at: inDays(-24), what: 'All documents verified' }, { at: inDays(-26), what: 'Signed up' }]),
-  rp('rp-brightpath', 1029, 'BrightPath Overseas', 'Bengaluru', 'India', 'Activated', inDays(-31), { name: 'Asha Menon', email: 'asha.menon@brightpathoverseas.com', phone: '+91 98872 44114' }, 'A university', 'Aditya Rao', 'Megha Malhotra', docs('Verified'), [{ at: inDays(-27), what: 'Activated: agreement sent to sign' }, { at: inDays(-29), what: 'All documents verified' }, { at: inDays(-31), what: 'Signed up' }]),
-  rp('rp-horizon', 1003, 'Horizon Overseas', 'Mumbai', 'India', 'Agreement signed', '2024-08-04', { name: 'Ananya Rao', email: 'ananya@horizonoverseas.in', phone: '+91 98200 11873' }, 'GSP team member', 'Sneha Kulkarni', 'Megha Malhotra', docs('Verified'), [{ at: '2024-08-19', what: 'Agreement signed' }, { at: '2024-08-12', what: 'Activated' }, { at: '2024-08-04', what: 'Signed up' }]),
-  rp('rp-saigon', 1011, 'Saigon Bridge Education', 'Ho Chi Minh City', 'Vietnam', 'Agreement signed', '2025-01-19', { name: 'Lan Tran', email: 'lan@saigonbridge.vn', phone: '+84 90 811 2044' }, 'Event or fair', 'Tina Huynh', 'Thi Tuyet Hoa Nguyen', docs('Verified'), [{ at: '2025-02-02', what: 'Agreement signed' }, { at: '2025-01-19', what: 'Signed up' }]),
-  rp('rp-delhi', 1007, 'Capital Career Abroad', 'Delhi', 'India', 'Agreement signed', '2024-11-10', { name: 'Manish Gupta', email: 'manish@capitalcareerabroad.in', phone: '+91 98110 77310' }, 'Another agency', 'Rohit Malhotra', 'Megha Malhotra', docs('Verified'), [{ at: '2024-11-25', what: 'Agreement signed' }, { at: '2024-11-10', what: 'Signed up' }]),
-  rp('rp-hanoi', 1015, 'Lotus Study Abroad', 'Hanoi', 'Vietnam', 'Agreement signed', '2025-04-08', { name: 'Mai Pham', email: 'mai@lotusstudy.vn', phone: '+84 90 812 7731' }, 'Social media', 'Tina Huynh', 'Thi Tuyet Hoa Nguyen', docs('Verified'), [{ at: '2025-04-20', what: 'Agreement signed' }, { at: '2025-04-08', what: 'Signed up' }], 'Saigon Bridge Education'),
-  rp('rp-pokhara', 1019, 'Himalayan Study Centre', 'Pokhara', 'Nepal', 'Agreement signed', '2025-03-12', { name: 'Anjali Gurung', email: 'anjali@himalayanstudy.com.np', phone: '+977 985 612 3301' }, 'GSP team member', 'Sujan Shrestha', 'Supriya Shrestha', docs('Verified'), [{ at: '2025-03-28', what: 'Agreement signed' }, { at: '2025-03-12', what: 'Signed up' }]),
-  rp('rp-manila', 1021, 'Manila Study Link', 'Manila', 'Philippines', 'Agreement signed', '2025-03-12', { name: 'Paolo Reyes', email: 'paolo@manilastudylink.ph', phone: '+63 917 555 0142' }, 'Google search', 'Arielle Santos', 'Joy Castillo', docs('Verified'), [{ at: '2025-03-30', what: 'Agreement signed' }, { at: '2025-03-12', what: 'Signed up' }]),
-  rp('rp-pune', 1009, 'Global Reach Education', 'Pune', 'India', 'Agreement signed', '2025-08-04', { name: 'Sameer Joshi', email: 'sameer@globalreachedu.in', phone: '+91 98220 44190' }, 'Another agency', 'Sneha Kulkarni', 'Megha Malhotra', docs('Verified'), [{ at: '2025-08-20', what: 'Agreement signed' }, { at: '2025-08-04', what: 'Signed up' }]),
-  rp('rp-lagos', 1024, 'Lagos Edu Partners', 'Lagos', 'Nigeria', 'Suspended', '2025-05-06', { name: 'Chidi Okafor', email: 'chidi@lagosedupartners.ng', phone: '+234 803 555 0199' }, 'Event or fair', 'Faisal Ahmed', 'Ifeoma Nwosu', docs('Verified'), [{ at: inDays(-40), what: 'Suspended while GSP looks into two applications' }, { at: '2025-05-20', what: 'Agreement signed' }, { at: '2025-05-06', what: 'Signed up' }]),
+  rp('rp-dhaka', 1042, 'Dhaka Global Education', 'Dhaka', 'Bangladesh', 'Under review', inDays(-8), { name: 'Nusrat Jahan', email: 'nusrat@dhakaglobaledu.com', phone: '+880 1711 552 019' }, 'Event or fair', 'Rafiq Ahmed', 'Sania Akter', docs('With BAP'), [{ at: inDays(-7), what: 'All documents uploaded' }, { at: inDays(-8), what: 'Signed up' }]),
+  rp('rp-eduvista', 1043, 'EduVista Consultants', 'Hyderabad', 'India', 'Under review', inDays(-9), { name: 'Kiran Reddy', email: 'kiran@eduvista.in', phone: '+91 98490 11220' }, 'Google search', 'Aditya Rao', 'Megha Malhotra', docs('With BAP'), [{ at: inDays(-8), what: 'All documents uploaded' }, { at: inDays(-9), what: 'Signed up' }]),
+  rp('rp-lanka', 1044, 'Lanka Study Hub', 'Colombo', 'Sri Lanka', 'Not Activated', inDays(-12), { name: 'Ruwan Silva', email: 'ruwan@lankastudyhub.lk', phone: '+94 77 220 5531' }, 'Another agency', 'Dilini Perera', 'Nimali Fernando', docs('With BAP', 3), [{ at: inDays(-12), what: 'Signed up' }]),
+  rp('rp-colombo', 1045, 'Colombo EduConnect', 'Colombo', 'Sri Lanka', 'Re-upload requested', inDays(-20), { name: 'Shanika Perera', email: 'shanika@colomboeduconnect.lk', phone: '+94 77 410 8821' }, 'Social media', 'Dilini Perera', 'Nimali Fernando', [...docs('Verified').slice(0, 2), { name: 'Owner’s ID', state: 'Sent back', file: 'Owners_ID.pdf' }, { name: 'Business reference', state: 'Verified', file: 'Business_reference.pdf' }], [{ at: inDays(-15), what: 'Owner’s ID sent back: the photo page is cut off' }, { at: inDays(-18), what: 'All documents uploaded' }, { at: inDays(-20), what: 'Signed up' }]),
+  rp('rp-kathmandu', 1031, 'Kathmandu Study Link', 'Kathmandu', 'Nepal', 'Verified', inDays(-26), { name: 'Bikash Thapa', email: 'bikash@kathmandustudylink.com.np', phone: '+977 980 221 4410' }, 'GSP team member', 'Sujan Shrestha', 'Supriya Shrestha', docs('Verified'), [{ at: inDays(-20), what: 'Verified: agreement sent to sign' }, { at: inDays(-24), what: 'All documents verified' }, { at: inDays(-26), what: 'Signed up' }]),
+  rp('rp-brightpath', 1029, 'BrightPath Overseas', 'Bengaluru', 'India', 'Verified', inDays(-31), { name: 'Asha Menon', email: 'asha.menon@brightpathoverseas.com', phone: '+91 98872 44114' }, 'A university', 'Aditya Rao', 'Megha Malhotra', docs('Verified'), [{ at: inDays(-27), what: 'Verified: agreement sent to sign' }, { at: inDays(-29), what: 'All documents verified' }, { at: inDays(-31), what: 'Signed up' }]),
+  rp('rp-horizon', 1003, 'Horizon Overseas', 'Mumbai', 'India', 'Active', '2024-08-04', { name: 'Ananya Rao', email: 'ananya@horizonoverseas.in', phone: '+91 98200 11873' }, 'GSP team member', 'Sneha Kulkarni', 'Megha Malhotra', docs('Verified'), [{ at: '2024-08-19', what: 'Active' }, { at: '2024-08-12', what: 'Verified' }, { at: '2024-08-04', what: 'Signed up' }]),
+  rp('rp-saigon', 1011, 'Saigon Bridge Education', 'Ho Chi Minh City', 'Vietnam', 'Active', '2025-01-19', { name: 'Lan Tran', email: 'lan@saigonbridge.vn', phone: '+84 90 811 2044' }, 'Event or fair', 'Tina Huynh', 'Thi Tuyet Hoa Nguyen', docs('Verified'), [{ at: '2025-02-02', what: 'Active' }, { at: '2025-01-19', what: 'Signed up' }]),
+  rp('rp-delhi', 1007, 'Capital Career Abroad', 'Delhi', 'India', 'Active', '2024-11-10', { name: 'Manish Gupta', email: 'manish@capitalcareerabroad.in', phone: '+91 98110 77310' }, 'Another agency', 'Rohit Malhotra', 'Megha Malhotra', docs('Verified'), [{ at: '2024-11-25', what: 'Active' }, { at: '2024-11-10', what: 'Signed up' }]),
+  rp('rp-hanoi', 1015, 'Lotus Study Abroad', 'Hanoi', 'Vietnam', 'Active', '2025-04-08', { name: 'Mai Pham', email: 'mai@lotusstudy.vn', phone: '+84 90 812 7731' }, 'Social media', 'Tina Huynh', 'Thi Tuyet Hoa Nguyen', docs('Verified'), [{ at: '2025-04-20', what: 'Active' }, { at: '2025-04-08', what: 'Signed up' }], 'Saigon Bridge Education'),
+  rp('rp-pokhara', 1019, 'Himalayan Study Centre', 'Pokhara', 'Nepal', 'Active', '2025-03-12', { name: 'Anjali Gurung', email: 'anjali@himalayanstudy.com.np', phone: '+977 985 612 3301' }, 'GSP team member', 'Sujan Shrestha', 'Supriya Shrestha', docs('Verified'), [{ at: '2025-03-28', what: 'Active' }, { at: '2025-03-12', what: 'Signed up' }]),
+  rp('rp-manila', 1021, 'Manila Study Link', 'Manila', 'Philippines', 'Active', '2025-03-12', { name: 'Paolo Reyes', email: 'paolo@manilastudylink.ph', phone: '+63 917 555 0142' }, 'Google search', 'Arielle Santos', 'Joy Castillo', docs('Verified'), [{ at: '2025-03-30', what: 'Active' }, { at: '2025-03-12', what: 'Signed up' }]),
+  rp('rp-pune', 1009, 'Global Reach Education', 'Pune', 'India', 'Active', '2025-08-04', { name: 'Sameer Joshi', email: 'sameer@globalreachedu.in', phone: '+91 98220 44190' }, 'Another agency', 'Sneha Kulkarni', 'Megha Malhotra', docs('Verified'), [{ at: '2025-08-20', what: 'Active' }, { at: '2025-08-04', what: 'Signed up' }]),
+  rp('rp-lagos', 1024, 'Lagos Edu Partners', 'Lagos', 'Nigeria', 'Suspended', '2025-05-06', { name: 'Chidi Okafor', email: 'chidi@lagosedupartners.ng', phone: '+234 803 555 0199' }, 'Event or fair', 'Faisal Ahmed', 'Ifeoma Nwosu', docs('Verified'), [{ at: inDays(-40), what: 'Suspended while GSP looks into two applications' }, { at: '2025-05-20', what: 'Active' }, { at: '2025-05-06', what: 'Signed up' }]),
   rp('rp-chittagong', 1046, 'Chittagong Edu Point', 'Chittagong', 'Bangladesh', 'Rejected', inDays(-45), { name: 'Tanvir Hasan', email: 'tanvir@ctgedupoint.com', phone: '+880 1819 220 433' }, 'Social media', 'Rafiq Ahmed', 'Sania Akter', docs('Sent back'), [{ at: inDays(-38), what: 'Rejected: the registration couldn’t be confirmed' }, { at: inDays(-45), what: 'Signed up' }]),
   // 4 Dec (R430): the seeded partners, whose students and applications every page and the dashboards read
   ...bulkRps().map(({ region: _r, state: _s, quietFrom: _q, ...x }) => ({ ...x, docs: x.docs.map((d) => ({ ...d })), activity: [...x.activity] })),
