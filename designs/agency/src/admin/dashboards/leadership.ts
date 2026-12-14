@@ -1,0 +1,174 @@
+/**
+ * Dashboards › Leadership's data (Nesil, 9 Dec; Jovial's design guide, 9 Dec): financial years, periods by course
+ * start, the target versions (a sample until the Targets page is built), plan rates, priority countries, institution
+ * partners and where each RP recruits. Everything else is counted from the dashboards' 1,900 applications.
+ */
+import { UNIVERSITIES } from '../../data/courses';
+import type { InstitutionPartner } from '../../institution/data/records';
+import { dashSource } from './source';
+import { STEPS, TODAY, type DashApp } from './data';
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/* ---------- Financial years and periods (April to March; FY27 is Apr 2026 to Mar 2027) ---------- */
+
+export const fyOfDate = (y: number, m: number) => (m >= 3 ? y + 1 : y);
+/** This financial year, from today. */
+export const THIS_FY = fyOfDate(Number(TODAY.slice(0, 4)), Number(TODAY.slice(5, 7)) - 1);
+export const FYS = [THIS_FY - 1, THIS_FY, THIS_FY + 1];
+export const fyLabel = (fy: number) => `FY${String(fy).slice(2)}`;
+
+/** A month of a financial year: 0 is April, 11 is March. */
+export type FyMonth = { fy: number; i: number };
+const calOf = ({ fy, i }: FyMonth) => {
+  const m = (i + 3) % 12;
+  return { y: m >= 3 ? fy - 1 : fy, m };
+};
+export const monthLabel = (fm: FyMonth) => {
+  const { y, m } = calOf(fm);
+  return `${MON[m]} ${String(y).slice(2)}`;
+};
+/** An intake ("Sep 2026") as a month of its financial year. */
+export function intakeMonth(intake: string): FyMonth {
+  const [mon, yr] = intake.split(' ');
+  const m = MON.indexOf(mon.slice(0, 3));
+  const y = Number(yr);
+  return { fy: fyOfDate(y, m), i: (m + 9) % 12 };
+}
+/** A course-start date ("2026-09-14") as a month of its financial year. */
+export const dateMonth = (iso: string): FyMonth => {
+  const y = Number(iso.slice(0, 4));
+  const m = Number(iso.slice(5, 7)) - 1;
+  return { fy: fyOfDate(y, m), i: (m + 9) % 12 };
+};
+
+/** A column: a quarter or a month of the year, or the year itself. */
+export type Period = { key: string; label: string; tip?: string; months: number[]; q?: number; year?: boolean };
+export const quarterLabel = (fy: number, q: number) => `${monthLabel({ fy, i: q * 3 }).slice(0, 3)}–${monthLabel({ fy, i: q * 3 + 2 })}`;
+export const quarters = (fy: number): Period[] => [0, 1, 2, 3].map((q) => ({ key: `q${q}`, label: quarterLabel(fy, q), tip: `Q${q + 1} ${fyLabel(fy)}`, months: [q * 3, q * 3 + 1, q * 3 + 2], q }));
+export const monthsOf = (fy: number, q: number): Period[] => [0, 1, 2].map((k) => ({ key: `m${q * 3 + k}`, label: monthLabel({ fy, i: q * 3 + k }), months: [q * 3 + k], q }));
+export const yearPeriod = (fy: number): Period => ({ key: 'fy', label: fyLabel(fy), months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], year: true });
+
+/** The month of the year today is in (in this FY), and the quarter. */
+export const TODAY_MONTH = dateMonth(TODAY);
+export const TODAY_Q = Math.floor(TODAY_MONTH.i / 3);
+/** A period in progress: some of its courses haven't started yet (a later month, or this one). */
+export const inProgress = (fy: number, p: Period) => fy > TODAY_MONTH.fy || (fy === TODAY_MONTH.fy && Math.max(...p.months) >= TODAY_MONTH.i);
+
+/** The applications whose course starts in the period. */
+export const inPeriod = (apps: DashApp[], fy: number, p: Period) =>
+  apps.filter((a) => {
+    const fm = intakeMonth(a.intake);
+    return fm.fy === fy && p.months.includes(fm.i);
+  });
+/** Months with an intake in the sample: a month with none has nothing to count ("—"). */
+export const hasIntake = (apps: DashApp[], fy: number, p: Period) => inPeriod(apps, fy, p).length > 0;
+
+/* ---------- Counting ---------- */
+
+export const students = (apps: DashApp[]) => new Set(apps.map((a) => a.studentId)).size;
+export const enrolledOf = (apps: DashApp[]) => apps.filter((a) => a.step === 10);
+export const refusedOf = (apps: DashApp[]) => apps.filter((a) => a.closed === 'Visa refused');
+export const grantedOf = (apps: DashApp[]) => apps.filter((a) => a.visa);
+
+/**
+ * Each step's conversion to enrolment: of the applications that reached the step, the share now enrolled (from the
+ * whole sample, so a filter doesn't make it jump).
+ */
+export function stepConversion(all: DashApp[]): number[] {
+  return STEPS.map((_, s) => {
+    const reached = all.filter((a) => a.step >= s).length;
+    return reached ? all.filter((a) => a.step === 10).length / reached : 0;
+  });
+}
+/** Expected enrolments (unique students): the enrolled, plus each live application's step conversion. */
+export const forecastOf = (apps: DashApp[], conv: number[]) => {
+  const done = new Set(enrolledOf(apps).map((a) => a.studentId));
+  const best = new Map<string, number>();
+  apps.forEach((a) => {
+    if (a.closed || a.step === 10 || done.has(a.studentId)) return;
+    best.set(a.studentId, Math.max(best.get(a.studentId) ?? 0, conv[a.step]));
+  });
+  return done.size + [...best.values()].reduce((t, x) => t + x, 0);
+};
+
+/* ---------- Universities: plan rates, priority countries, institution partners ---------- */
+
+/** What GSP expects an enrolment to earn, in AUD (14 Dec): what the university's paid course commission came to per
+ * student, from the platform's commission lines; a university with none paid yet, the average of those that have. */
+export const planRate = (uni: string) => dashSource().planRate(uni);
+/** Each university's priority countries, from its Territory (the catalogue). */
+export const priorityOf = (uni: string): string[] => UNIVERSITIES.find((u) => u.name === uni)?.priorityFor ?? [];
+/** 14 Dec: an application to a university that lists the student's country as a priority (kept on the application). */
+export const isPriority = (a: DashApp) => a.priority;
+
+/** The institution partners (the IP team's records). */
+export const PARTNERS = new Proxy([] as InstitutionPartner[], { get: (_, k) => Reflect.get(dashSource().partners, k) });
+/** The partner a university comes through (14 Dec: the platform's universities and their institution partners). */
+export const ipOf = (uni: string) => dashSource().ipOf(uni);
+
+/* ---------- RPs: where each recruits; registered RPs with no applications ---------- */
+
+/** An RP's home region: where most of its students are from; an RP recruiting everywhere is registered in one region (sample). */
+export function homeRegions(all: DashApp[]): Map<string, string> {
+  const regions = [...new Set(all.map((a) => a.region))].sort();
+  const by = new Map<string, Map<string, number>>();
+  all.forEach((a) => {
+    const m = by.get(a.rp) ?? new Map<string, number>();
+    m.set(a.region, (m.get(a.region) ?? 0) + 1);
+    by.set(a.rp, m);
+  });
+  const home = new Map<string, string>();
+  by.forEach((m, rp) => {
+    const [top, n] = [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+    const all = [...m.values()].reduce((t, x) => t + x, 0);
+    void n; void all; void regions;
+    home.set(rp, top);
+  });
+  return home;
+}
+/** Registered RPs that haven't sent an application in the last 12 months (14 Dec: the platform's RPs). */
+export const DORMANT = new Proxy([] as [string, string][], { get: (_, k) => Reflect.get(dashSource().dormant, k) });
+export const sourceCountryOf = (region: string) => dashSource().rep.regions.find((r) => r.name === region)?.countries[0] ?? region;
+
+/* ---------- Target versions (Targets page; a sample until it's built) ---------- */
+
+export type Level = 'company' | 'region' | 'bdm' | 'rp' | 'destination' | 'university' | 'ip';
+export const LEVELS: { key: Level; label: string; plural: string; head: string }[] = [
+  { key: 'company', label: 'Company', plural: 'company', head: 'Company' },
+  { key: 'region', label: 'Sales region', plural: 'sales regions', head: 'Sales region' },
+  { key: 'bdm', label: 'BDM', plural: 'BDMs', head: 'Application BDM' },
+  { key: 'rp', label: 'RP', plural: 'RPs', head: 'RP' },
+  { key: 'destination', label: 'Destination', plural: 'destinations', head: 'Destination' },
+  { key: 'university', label: 'University', plural: 'universities', head: 'University' },
+  { key: 'ip', label: 'IP', plural: 'IPs', head: 'Institution partner' },
+];
+/** Revenue is planned only at these levels (guide, 9 Dec). */
+export const HAS_REVENUE: Level[] = ['company', 'region', 'destination', 'university', 'ip'];
+/** Set by the quarter, not the month: a monthly view shows it in the quarter's first month, never split. */
+export const BY_QUARTER: Level[] = ['bdm', 'rp', 'ip'];
+export const COMPANY = 'Global Study Partners';
+export const keyOf = (level: Level, a: DashApp) =>
+  level === 'company' ? COMPANY : level === 'region' ? a.region : level === 'bdm' ? a.bdm : level === 'rp' ? a.rp : level === 'destination' ? a.destination : level === 'university' ? a.university : ipOf(a.university);
+
+
+/** Revenue, in AUD at the plan's rates: enrolled students (invoiced or paid), and what the live ones are expected to add. */
+export function revenueOf(apps: DashApp[], conv: number[]) {
+  const enrolled = new Map<string, DashApp>();
+  enrolledOf(apps).forEach((a) => enrolled.set(a.studentId, a));
+  const actual = [...enrolled.values()].reduce((t, a) => t + planRate(a.university), 0);
+  const best = new Map<string, number>();
+  apps.forEach((a) => {
+    if (a.closed || a.step === 10 || enrolled.has(a.studentId)) return;
+    best.set(a.studentId, Math.max(best.get(a.studentId) ?? 0, conv[a.step] * planRate(a.university)));
+  });
+  return { actual, expected: [...best.values()].reduce((t, x) => t + x, 0) };
+}
+
+/** Monday of the week a day is in. */
+export const weekOf = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+export const shortDay = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]}`;
