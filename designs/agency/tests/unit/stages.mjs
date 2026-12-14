@@ -39,7 +39,7 @@ try {
     ['Verification', ['Background/Financial documents upload pending', 'Finance check in progress', 'Finance and background check done', 'Conditions submitted to university', 'Document re-upload pending'], ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred']],
     ['Deposit', ['Financial documents upload pending', 'Financial document check', 'Post-deposit interview to be given', 'Post-deposit interview outcome awaited', 'Post-deposit interview passed', 'Post-deposit interview resit', 'Post-deposit interview failed', 'Unconditional offer letter received', 'Document re-upload pending'], ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred']],
     ['Confirmation letter', ['Tuition or deposit pending', 'Tuition or deposit paid', 'Awaiting confirmation letter from university', 'Confirmation letter received', 'Deposit refund pending', 'Document re-upload pending'], ['Withdrawn', 'Declined', 'Student withdrawn', 'Deferred']],
-    ['Visa', ['Visa decision pending', 'Visa granted', 'Deposit refund pending', 'Document re-upload pending'], ['Visa refused', 'Student withdrawn', 'Deferred']],
+    ['Visa', ['Visa appointment booked', 'Visa decision pending', 'Visa granted', 'Deposit refund pending', 'Document re-upload pending'], ['Visa refused', 'Student withdrawn', 'Deferred']],
     ['Enrolment', ['Enrolment confirmation pending', 'Student enrolled'], ['Student withdrawn', 'Deferred']],
   ];
   ok('nine stages, named as agreed', A.STAGES.join('|') === TABLE.map((t) => t[0]).join('|'), A.STAGES.join(', '));

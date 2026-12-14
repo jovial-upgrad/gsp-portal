@@ -61,7 +61,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const ac = p.locator('[role=tab]', { hasText: 'Academic' });
   if (await ac.count()) { await ac.first().click(); await wait(600); }
   const t = await p.locator('#ic-academic').innerText();
-  ok(!/Backlogs/.test(t), 'Course Academic: no Backlogs allowed');
+  // 14 Dec (late): Backlogs allowed on the base criteria (optional), none on the regional rules
+  const heads = (await p.locator('main thead th').allInnerTexts()).join('|'); const t2 = await p.locator('main').innerText();
+  ok(/Backlogs allowed in it/.test(t2) && !/Backlogs/.test(heads), `Course Academic: backlogs on the base criteria only (${heads}) ${t.slice(0, 400).replace(/\s+/g, ' ')}`);
   await p.getByRole('button', { name: 'Edit academic' }).first().click(); await wait(400);
   const addRow = p.getByRole('button', { name: 'Add a row' }).first();
   await addRow.click(); await wait(300);

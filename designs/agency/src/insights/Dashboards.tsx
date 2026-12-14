@@ -9,7 +9,8 @@ import { useComm, useLines } from '../finance/commission/store';
 import type { Role } from '../proto/roles';
 import { ViewOnlyNote, ViewOnlyProvider } from '../proto/viewOnly';
 import { SelectInput } from '../components/forms';
-import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effective } from './access';
+import { allowed, canEdit, effectiveAccess, roleName, tabList, tabsFor, type DashKey, type Effective, type TabbedKey } from './access';
+import { setFyStart } from '../admin/dashboards/leadership';
 import { groupOf } from '../finance/commission/model';
 import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
 import { fromPortal } from './fromPortal';
@@ -143,8 +144,15 @@ export function Dashboards({
       },
       ipOf: (uni: string) => ipBy.get(uni) ?? uni,
       dormant,
+      // Jovial, 14 Dec (late): the tabs this role sees inside each dashboard, from Admin › Permission Roles › Dashboards
+      tabs: (k: TabbedKey) => {
+        const shown = new Set(tabsFor(cfg.dashAccess, roleName(role), k).map(([t]) => t as string));
+        return tabList(k).map(([t]) => shown.has(t as string));
+      },
     };
-  }, [rep, cres, comm, cfg.fx, live, ips, courses, f.asOf, liveNow]);
+  }, [rep, cres, comm, cfg.fx, cfg.dashAccess, role, live, ips, courses, f.asOf, liveNow]);
+  // Jovial, 14 Dec (late): the financial year the dashboards count by is Finance › Setup's
+  setFyStart(comm.settings.fyStart);
   setDashSource(src);
   const dv = dashVersion();
 

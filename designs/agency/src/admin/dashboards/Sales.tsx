@@ -1,3 +1,4 @@
+import { shownTabs } from './source';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -963,7 +964,10 @@ function RpView({ rows, day, intakes, open, onApp }: { rows: DashApp[]; day: str
 export function DashSales() {
   const c = useCounted();
   const { base, sample, day } = c;
-  const [tab, setTab] = useState<Tab>('sales');
+  // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
+  const tabs = shownTabs('sales', TABS);
+  const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'sales');
+  const tab = tabs.some((t) => t.key === tab0) ? tab0 : tabs[0]?.key ?? 'sales';
   const [list, setList] = useState<{ title: string; rows: DashApp[] } | null>(null);
   const [app, setApp] = useState<DashApp | null>(null);
   const open: Open = (title, rows) => setList({ title, rows });
@@ -974,7 +978,7 @@ export function DashSales() {
 
       <CountedFilters c={c} id="dsa" />
 
-      <RecordTabs id="dsa-tab" label="Sales sections" tabs={TABS} tab={tab} setTab={setTab} />
+      <RecordTabs id="dsa-tab" label="Sales sections" tabs={tabs} tab={tab} setTab={setTab} />
       <div id="dsa-tab-panel" role="tabpanel" aria-labelledby={`dsa-tab-${tab}`} className="dad__panel">
         {tab === 'sales' ? (
           <SalesTracker rows={base} open={open} />

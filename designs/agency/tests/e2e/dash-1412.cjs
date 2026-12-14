@@ -36,6 +36,13 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.locator('[role=dialog] button:has-text("Download CSV")').click();
   const d = await dl;
   ok(!!d && /\.csv$/.test(d.suggestedFilename()), `Fee waivers: the course list downloads (${d && d.suggestedFilename()})`);
+  // 14 Dec (late): a number opens the role's Applications page with those applications
+  await sec('Overview');
+  const nl = p.locator('main .dov__nlink').first();
+  const want = Number((await nl.innerText()).replace(/\D/g, ''));
+  await nl.click(); await wait(1500);
+  const h = await p.locator('main h1').first().innerText().catch(() => '');
+  ok(/Applications/.test(h) && await p.locator('[role=dialog].dov-sheet').count() === 0, `a number opens Applications (${h}; ${want} wanted)`);
   ok(errs.length === 0, `no page errors (${errs.join('; ')})`);
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);

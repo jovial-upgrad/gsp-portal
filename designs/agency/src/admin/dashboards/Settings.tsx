@@ -7,6 +7,7 @@ import { PageHead } from '../../institution/records/parts';
 import { useViewOnly } from '../../proto/viewOnly';
 import { dayText } from './targets';
 import { fmt } from './shared';
+import { FY_START } from './leadership';
 import { saveSettings, useSettings, useSettingsLog, type DashSettings } from './settings';
 
 /**
@@ -192,7 +193,7 @@ export function DashSettingsPage({ me, say, openAccess }: { me: string; say: (t:
                       <div className="dse__val">
                         <span className="dse__fixed" aria-labelledby="dse-fy-l">
                           <Icon name="lock" size={16} />
-                          April
+                          {MONTHS[FY_START]}
                         </span>
                       </div>
                     </li>

@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { Checkbox } from '../../components/forms';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
 import type { FxWeek } from '../data/config';
-import { dashSource, type DashLine as Line } from './source';
+import { dashSource, type DashLine as Line, shownTabs } from './source';
 import { TODAY } from './data';
 import { Seg, fmt, longDate } from './shared';
 import { useSettings } from './settings';
@@ -76,7 +76,10 @@ type Row = {
 export function DashFinance() {
   // the analysis window (months) and "good" gross profit a student (AUD): Dashboard Settings
   const { financeWindow: WINDOW, goodGp: GOOD_GP } = useSettings();
-  const [tab, setTab] = useState<Tab>('ip');
+  // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
+  const tabs = shownTabs('finance', TABS);
+  const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'ip');
+  const tab = tabs.some((t) => t.key === tab0) ? tab0 : tabs[0]?.key ?? 'ip';
   const [groupBy, setGroupBy] = useState<GroupBy>('uni');
   // 9 Dec (guide): the tick puts additional commission in RP cost of sales %, or leaves it out
   const [withAdd, setWithAdd] = useState(true);
@@ -147,7 +150,7 @@ export function DashFinance() {
   return (
     <div className="ipage dov dad dsa dfi">
       <PageHead title="Finance" lead={`From the paid commission lines of the last ${WINDOW} months, in AUD at Currency Exchange’s rate for the week each line was paid.`} />
-      <RecordTabs id="dfi-tab" label="Finance sections" tabs={TABS} tab={tab} setTab={setTab} />
+      <RecordTabs id="dfi-tab" label="Finance sections" tabs={tabs} tab={tab} setTab={setTab} />
       <div id="dfi-tab-panel" role="tabpanel" aria-labelledby={`dfi-tab-${tab}`} className="dad__panel">
         <TileCards<Line>
           label="Totals"

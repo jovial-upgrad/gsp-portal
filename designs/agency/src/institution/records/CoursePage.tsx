@@ -835,6 +835,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
               ['Minimum highest education required', c.entry.edu || null],
               ['Its grading scale', c.entry.scale || null],
               ['Minimum score in it', c.entry.min > 0 ? <span key="m" className="num">{c.entry.min}</span> : null],
+              ['Backlogs allowed in it', c.entry.backlogs === '' ? 'No limit' : <span key="b" className="num">{c.entry.backlogs}</span>],
             ]}
           />
           <div className="iblock iacrules">
@@ -895,7 +896,10 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
             <Field id="ica-min" label="Minimum score in it" required error={tried ? err.min : null}>
               <TextInput id="ica-min" inputMode="decimal" value={e.min} invalid={tried && !!err.min} onChange={(x) => setEntry({ min: x.target.value.replace(/[^\d.]/g, '') })} />
             </Field>
-            {/* Jovial, 14 Dec: no Backlogs allowed */}
+            {/* Jovial, 14 Dec (late): Backlogs allowed on the base criteria only, optional; regional rules have none */}
+            <Field id="ica-back" label="Backlogs allowed in it" optional>
+              <TextInput id="ica-back" inputMode="numeric" value={e.backlogs} placeholder="No limit" onChange={(x) => setEntry({ backlogs: x.target.value.replace(/\D/g, '') })} />
+            </Field>
           </div>
           <div className="iblock iacrules">
             <h3 className="iblock__title">Rules</h3>

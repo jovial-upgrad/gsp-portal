@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { Field, Form as SubmitForm, TextInput, describedBy } from '../../components/forms';
+import { Checkbox, Field, Form as SubmitForm, TextInput, describedBy } from '../../components/forms';
 import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { Button } from '../../components/Button';
@@ -131,6 +131,27 @@ export function SignupForm({ s, set, onSubmit, onSignIn }: Props) {
             </p>
           )}
         </div>
+
+        {/* Jovial, 14 Dec (late): the Commissions email, the sign-up email unless they give another */}
+        <Checkbox id="su-commsame" checked={f.commSame !== false} onChange={(v) => up({ commSame: v })}>
+          Send commission statements to this email
+        </Checkbox>
+        {f.commSame === false && (
+          <Field id="su-commEmail" required label="Commissions email" hint="Commission statements and remittances go here." error={show('commEmail')}>
+            <TextInput
+              id="su-commEmail"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              placeholder="accounts@youragency.com"
+              value={f.commEmail ?? ''}
+              invalid={!!show('commEmail')}
+              aria-describedby={describedBy('su-commEmail', show('commEmail'), true)}
+              onChange={(e) => up({ commEmail: e.target.value })}
+              onBlur={() => f.commEmail && touch('commEmail')}
+            />
+          </Field>
+        )}
 
         <div className="signup__submit">
           <p className="signup__terms">

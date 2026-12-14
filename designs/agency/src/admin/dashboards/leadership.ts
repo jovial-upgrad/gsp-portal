@@ -10,19 +10,22 @@ import { STEPS, TODAY, type DashApp } from './data';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/* ---------- Financial years and periods (April to March; FY27 is Apr 2026 to Mar 2027) ---------- */
+/* ---------- Financial years and periods (Jovial, 14 Dec: from Finance › Setup › Commission settings' start month) ---------- */
 
-export const fyOfDate = (y: number, m: number) => (m >= 3 ? y + 1 : y);
-/** This financial year, from today. */
-export const THIS_FY = fyOfDate(Number(TODAY.slice(0, 4)), Number(TODAY.slice(5, 7)) - 1);
-export const FYS = [THIS_FY - 1, THIS_FY, THIS_FY + 1];
+/** The month the financial year starts, 0–11 (April, 3, until the Dashboards page reads Setup). */
+export let FY_START = 3;
+/** A financial year is named by the calendar year it ends in (FY27: Apr 2026 to Mar 2027); one starting in January by its own year. */
+export const fyOfDate = (y: number, m: number) => (FY_START > 0 && m >= FY_START ? y + 1 : y);
+/** This financial year, from today, and the ones each side. */
+export let THIS_FY = fyOfDate(Number(TODAY.slice(0, 4)), Number(TODAY.slice(5, 7)) - 1);
+export let FYS = [THIS_FY - 1, THIS_FY, THIS_FY + 1];
 export const fyLabel = (fy: number) => `FY${String(fy).slice(2)}`;
 
-/** A month of a financial year: 0 is April, 11 is March. */
+/** A month of a financial year: 0 is its first month (April by default), 11 its last. */
 export type FyMonth = { fy: number; i: number };
 const calOf = ({ fy, i }: FyMonth) => {
-  const m = (i + 3) % 12;
-  return { y: m >= 3 ? fy - 1 : fy, m };
+  const m = (i + FY_START) % 12;
+  return { y: FY_START > 0 && m >= FY_START ? fy - 1 : fy, m };
 };
 export const monthLabel = (fm: FyMonth) => {
   const { y, m } = calOf(fm);
@@ -33,13 +36,13 @@ export function intakeMonth(intake: string): FyMonth {
   const [mon, yr] = intake.split(' ');
   const m = MON.indexOf(mon.slice(0, 3));
   const y = Number(yr);
-  return { fy: fyOfDate(y, m), i: (m + 9) % 12 };
+  return { fy: fyOfDate(y, m), i: (m - FY_START + 12) % 12 };
 }
 /** A course-start date ("2026-09-14") as a month of its financial year. */
 export const dateMonth = (iso: string): FyMonth => {
   const y = Number(iso.slice(0, 4));
   const m = Number(iso.slice(5, 7)) - 1;
-  return { fy: fyOfDate(y, m), i: (m + 9) % 12 };
+  return { fy: fyOfDate(y, m), i: (m - FY_START + 12) % 12 };
 };
 
 /** A column: a quarter or a month of the year, or the year itself. */
@@ -50,8 +53,18 @@ export const monthsOf = (fy: number, q: number): Period[] => [0, 1, 2].map((k) =
 export const yearPeriod = (fy: number): Period => ({ key: 'fy', label: fyLabel(fy), months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], year: true });
 
 /** The month of the year today is in (in this FY), and the quarter. */
-export const TODAY_MONTH = dateMonth(TODAY);
-export const TODAY_Q = Math.floor(TODAY_MONTH.i / 3);
+export let TODAY_MONTH = dateMonth(TODAY);
+export let TODAY_Q = Math.floor(TODAY_MONTH.i / 3);
+/** The Dashboards page sets Setup's start month (1–12) before drawing; every year, quarter and month follows it. */
+export function setFyStart(month1to12: number) {
+  const m = Math.min(11, Math.max(0, (month1to12 || 4) - 1));
+  if (m === FY_START) return;
+  FY_START = m;
+  THIS_FY = fyOfDate(Number(TODAY.slice(0, 4)), Number(TODAY.slice(5, 7)) - 1);
+  FYS = [THIS_FY - 1, THIS_FY, THIS_FY + 1];
+  TODAY_MONTH = dateMonth(TODAY);
+  TODAY_Q = Math.floor(TODAY_MONTH.i / 3);
+}
 /** A period in progress: some of its courses haven't started yet (a later month, or this one). */
 export const inProgress = (fy: number, p: Period) => fy > TODAY_MONTH.fy || (fy === TODAY_MONTH.fy && Math.max(...p.months) >= TODAY_MONTH.i);
 

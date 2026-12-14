@@ -114,7 +114,12 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   // territory
   await p.fill('#fc-q', 'business'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-country', 'India'); await p.selectOption('#fc-state', 'Punjab'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(500);
   // R462 (4 Dec): a sentence a university, naming where (and the level and city of a city block)
-  ok('Punjab: hidden courses explained, a reason each', /CQUniversity doesn’t take students from Punjab, India through GSP\./.test(await txt('.fnote')) && /Victoria University doesn’t take students from Punjab, India through GSP\./.test(await txt('.fnote')), await txt('.fnote'));
+  // Jovial, 14 Dec (late; Deepesh): the blocked courses are listed, last, each saying GSP can't recruit the student there, Apply off
+  for (let k = 0; k < 10 && await p.locator('.fmore button').count(); k++) { await p.click('.fmore button'); await p.waitForTimeout(200); }
+  const blk = await p.$$eval('.course', (cs) => cs.filter((c) => c.querySelector('.course__blocked')).map((c) => ({ t: c.querySelector('.course__blocked').textContent, off: [...c.querySelectorAll('.course__acts button')].pop().disabled })));
+  ok('Punjab: blocked courses listed with why, Apply off', blk.length > 0 && blk.some((b) => /CQUniversity doesn’t take students from Punjab, India through GSP\./.test(b.t)) && blk.every((b) => /Can’t recruit this student/.test(b.t) && b.off), JSON.stringify(blk.slice(0, 2)));
+  const order = await p.$$eval('.course', (cs) => cs.map((c) => !!c.querySelector('.course__blocked')));
+  ok('Punjab: blocked courses come after the open ones', order.indexOf(true) > 0 && order.slice(order.indexOf(true)).every(Boolean) || order.every(Boolean), order.join(','));
   // a budget in lakhs
   await p.selectOption('#fc-country', 'India'); await p.selectOption('#fc-state', 'Karnataka');
   await p.fill('#fc-q', 'MBA in UK under 25 lakhs'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(500);
@@ -148,10 +153,12 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   // review round (27 Oct): a student to search for, the intake in the bar, cards with logos and "Last updated"
   await p.goto(URL + '#home'); await p.waitForTimeout(1500);
   await p.click('.pnav__item:has-text("Find courses")'); await p.waitForTimeout(900);
-  ok('a student can be picked, optionally', (await p.inputValue('#fc-student')) === '' && (await p.$$('#fc-student option')).length > 2);
+  // Jovial, 14 Dec: the student pick is searchable (a combobox)
+  await p.click('#fc-student'); await p.waitForTimeout(200);
+  ok('a student can be picked, optionally', (await p.inputValue('#fc-student')) === '' && (await p.$$('.cbx.is-open [role=option]')).length > 2);
+  await p.keyboard.press('Escape');
   { const w = await p.locator('.fsearch__who').boundingBox(), x = await p.locator('.fsearch__box').boundingBox(); ok('…on the search row, before the search box', Math.abs(w.y - x.y) < 2 && w.x < x.x); }
-  const pick = await p.$$eval('#fc-student option', (e) => e.find((x) => x.textContent.includes('Karnataka'))?.value);
-  await p.selectOption('#fc-student', pick); await p.waitForTimeout(300);
+  await p.fill('#fc-student', 'Karnataka'); await p.waitForTimeout(200); await p.press('#fc-student', 'Enter'); await p.waitForTimeout(300);
   ok('…their country and state fill the bar', (await p.inputValue('#fc-country')) === 'India' && (await p.inputValue('#fc-state')) === 'Karnataka');
   await p.fill('#fc-q', 'mba uk'); await p.click('.fsearch__go'); await p.waitForTimeout(900);
   ok('the bar has six parts, Intake last and optional', (await p.$$('.fseg__item')).length === 6 && (await p.textContent('label[for=fc-intake]')).trim() === 'Intake' && (await p.inputValue('#fc-intake')) === '');
@@ -160,7 +167,7 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   ok('cards: no IELTS', !dts.includes('IELTS'), JSON.stringify(dts));
   ok('cards: "Last updated on … 26"', /^Last updated on \d{1,2} \w{3} 26$/.test((await p.locator('.course__checked').first().textContent()).trim()));
   ok('cards: every university shows its logo', (await p.locator('.course .umark--logo img').count()) === (await p.locator('.course').count()));
-  await p.selectOption('#fc-student', ''); await p.waitForTimeout(300);
+  await p.fill('#fc-student', 'No student'); await p.waitForTimeout(200); await p.press('#fc-student', 'Enter'); await p.waitForTimeout(300);
   ok('no student: back to the agency’s own country', (await p.inputValue('#fc-student')) === '');
 
   // 3 Dec (Jovial, from Nesil's 20 Nov): course tags on the cards and as the filters, from Admin's Course tags

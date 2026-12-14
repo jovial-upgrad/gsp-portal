@@ -60,25 +60,25 @@ const SHOTS = process.env.SHOTS;
 
   // 4. Admin's own dashboards keep every tab; Dashboard settings links to the setting
   await adminTo('Dashboards', 'Leadership');
-  ok((await tabsShown('Leadership dashboards')).join('|') === 'Leadership pack|Targets by level|Country report|IP team', 'GSP · Admin still sees every Leadership tab');
+  ok((await tabsShown('Leadership sections')).join('|') === 'Leadership pack|Targets by level|Country report|IP team', 'GSP · Admin still sees every Leadership tab');
   await adminTo('Dashboards', 'Admissions');
-  ok((await tabsShown('Admissions dashboards')).length === 9, 'GSP · Admin still sees every Admissions tab');
+  ok((await tabsShown('Admissions sections')).length === 9, 'GSP · Admin still sees every Admissions tab');
   await adminTo('Dashboards', 'Dashboard settings');
-  ok(await p.isVisible('#ds-access'), 'Dashboard settings says where dashboard access is set');
-  await p.click('#ds-access button'); await wait(800);
+  ok(await p.isVisible('#dse-access'), 'Dashboard settings says where dashboard access is set');
+  await p.click('#dse-access button'); await wait(800);
   ok(await p.isVisible('#daxt-matrix') && (await p.getAttribute('#prtab-dash', 'aria-selected')) === 'true', 'the link opens Permission Roles › Dashboards');
 
   // 5. The roles: tabs gone at once
   await role('GSP · View Only');
   const nav = async (key) => { await p.locator('.shell__side .pnav__item', { hasText: 'Dashboards' }).click(); await wait(1200); await p.selectOption('#dash-pick', key); await wait(1200); };
   await nav('leadership');
-  ok((await tabsShown('Leadership dashboards')).join('|') === 'Leadership pack|Targets by level|IP team', 'GSP · View Only: Country report gone');
+  ok((await tabsShown('Leadership sections')).join('|') === 'Leadership pack|Targets by level|IP team', 'GSP · View Only: Country report gone');
   await shot('viewonly-leadership');
   await role('GSP · Admissions');
   await nav('admissions');
-  const adm = await tabsShown('Admissions dashboards');
-  ok(adm.length === 7 && !adm.includes('Reports') && !adm.includes('Deposit → visa'), `GSP · Admissions: Reports and Deposit → visa gone (${adm.join(', ')})`);
-  ok(!(await p.isVisible('#ds-access')), 'no Admin link outside GSP · Admin');
+  const adm = await tabsShown('Admissions sections');
+  ok(adm.length === 7 && !adm.includes('Reports') && !adm.includes('Deposit to visa'), `GSP · Admissions: Reports and Deposit → visa gone (${adm.join(', ')})`);
+  ok(!(await p.isVisible('#dse-access')), 'no Admin link outside GSP · Admin');
 
   ok(!errs.length, `no page errors ${errs.join(' | ')}`);
   await b.close();
