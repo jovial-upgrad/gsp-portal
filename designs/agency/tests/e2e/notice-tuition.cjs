@@ -14,7 +14,7 @@ const SHOT = process.env.SHOT;
     await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.clear(); localStorage.setItem('gsp-proto-role', 'gsp-finance'); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(URL + '#home'); await wait(1500);
-    await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find((y) => y.textContent.trim() === 'Setup'); x && x.click(); }); await wait(900);
+    await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200);
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Notices/ }).first().click(); await wait(500);
     const row = p.locator('main tbody tr', { hasText: 'UK tuition offer, January 2027' }).first();
     const txt = await row.innerText();

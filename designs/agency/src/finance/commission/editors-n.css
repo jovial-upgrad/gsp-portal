@@ -1,0 +1,109 @@
+/*
+ * Commissions › Setup editors in Nesil's pop-up layout (Jovial, 15 Dec): her centred 720px sheet with numbered parts
+ * (Agreement, Notice) or hairline sections (University terms, IP terms, Settings), her version note, her segmented
+ * choice and switch rows. Ported from her commission.css (cset-*, csu-sect*), on our class names.
+ */
+
+/* ---------- The sheet ---------- */
+.sheet.sheet--center.iform.nde,
+.sheet.sheet--center.iform.ndf { width: min(720px, 100%); }
+.sheet-wrap--center.is-full > .sheet.sheet--center.iform.nde,
+.sheet-wrap--center.is-full > .sheet.sheet--center.iform.ndf { width: 100%; }
+.nde .asf { width: 100%; flex-wrap: wrap; }
+.ced__note { margin: 0; font-size: var(--t-label); color: var(--text-3); }
+.ced__errs { display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; border-radius: var(--r-pill); padding: var(--sp-6) var(--sp-12); background: var(--bad-bg); color: var(--bad); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); cursor: pointer; }
+.ced__errs:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nde__form { display: grid; gap: var(--sp-20); min-width: 0; }
+.nde .field { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- Her Sect: a heading, its line, its fields; a hairline between sections ---------- */
+.ced__sec { scroll-margin-top: var(--sp-16); display: grid; gap: var(--sp-16); min-width: 0; padding-top: var(--sp-20); border-top: 1px solid var(--line); }
+.nde__form > .ced__sec:first-child,
+.nde__form > .ced__ver + .ced__sec { padding-top: 0; border-top: 0; }
+.ced__sech { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
+.ced__sect { display: grid; gap: var(--sp-4); min-width: 0; }
+.ced__sect h3 { margin: 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
+.ced__sect p { margin: 0; font-size: var(--t-label); color: var(--text-2); }
+.ced__fold { flex: none; font-size: var(--t-label); }
+.ced__secb { display: grid; gap: var(--sp-16); min-width: 0; }
+.ced__add { display: grid; gap: var(--sp-8); justify-items: start; }
+.ced__none { margin: 0; font-size: var(--t-label); color: var(--text-3); }
+
+/* a row of fields: two or three across, one on phones */
+.ced__row { display: grid; gap: var(--sp-12) var(--sp-16); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; min-width: 0; }
+.ced__row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ced__row > * { min-width: 0; }
+
+/* her Part: a smaller heading inside a section */
+.ced__group { display: grid; gap: var(--sp-12); min-width: 0; padding-top: var(--sp-4); }
+.ced__gt { margin: 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+
+/* her switch row: the switch and its name, what it does under them */
+.ced__toggles { display: grid; gap: var(--sp-12) var(--sp-16); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ced__toggle { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.ced__tline { display: flex; align-items: center; gap: var(--sp-10); }
+.ced__tline label { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); cursor: pointer; }
+.ced__toggle > p { margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+
+/* her segmented choice */
+.nseg { justify-self: start; display: inline-flex; flex-wrap: wrap; gap: 0; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+.nseg > .nseg__btn { position: relative; height: 34px; min-height: 34px; padding: 0 var(--sp-14, 14px); border: 0; border-radius: var(--r-pill); background: none; box-shadow: none; color: var(--text-2); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); cursor: pointer; }
+.nseg > .nseg__btn[aria-checked='true'] { background: none; box-shadow: none; color: var(--text); font-weight: var(--fw-medium); }
+.nseg > .nseg__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.nseg__lens { position: absolute; inset: 0; border-radius: inherit; background: var(--surface); box-shadow: 0 1px 2px rgba(9, 30, 66, 0.1), 0 2px 8px rgba(9, 30, 66, 0.06); }
+.nseg__label { position: relative; white-space: nowrap; }
+
+/* ---------- Her version note: v1 → v2, what saving does, the date ---------- */
+.ced__ver { display: grid; grid-template-columns: auto minmax(0, 1fr) 210px; align-items: center; gap: var(--sp-12) var(--sp-16); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--gsp-line); border-radius: var(--r-sm); background: var(--gsp-bg); }
+.ced__vchips { display: inline-flex; align-items: center; gap: 6px; color: var(--gsp); }
+.ced__vchip { padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface); font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-2); }
+.ced__vchip.ced__vbadge { background: var(--gsp); color: var(--on-primary); }
+.ced__ver.is-replace { border-color: var(--line); background: var(--you-bg); }
+.ced__ver.is-replace .ced__vbadge { background: var(--you); }
+.ced__vtext { min-width: 0; }
+.ced__vtitle { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-12); font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+.ced__vlink { font-size: var(--t-label); font-weight: var(--fw-medium); }
+.ced__vsub { margin: 2px 0 0; font-size: var(--t-label); color: var(--text-2); }
+.ced__vfield { min-width: 0; }
+.ced__vfield .field__label { font-size: var(--t-caption); }
+.ced__confirm { display: grid; gap: var(--sp-6); }
+.ced__confirm ul { margin: 0 0 var(--sp-8); padding-left: var(--sp-20); display: grid; gap: var(--sp-4); }
+.ced__was { color: var(--text-3); }
+.ced__cl { margin: 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
+
+/* ---------- Her numbered parts (Agreement, Notice) and the simple forms ---------- */
+.ndf__form { display: grid; gap: var(--sp-20); min-width: 0; }
+.npart { display: grid; gap: var(--sp-12); min-width: 0; }
+.npart + .npart { padding-top: var(--sp-20); border-top: 1px solid var(--line); }
+.npart__head { display: flex; align-items: flex-start; gap: var(--sp-12); }
+.npart__n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-2); }
+.npart__title { margin: 2px 0 0; font-size: var(--t-body); font-weight: var(--fw-semi); color: var(--text); }
+.npart__text { margin: 2px 0 0; font-size: var(--t-label); color: var(--text-2); }
+.npart__body { padding-left: 38px; min-width: 0; }
+.npart--plain .npart__body { padding-left: 0; }
+.npart__body > .iform__grid { margin: 0; }
+.npart__wide { grid-column: 1 / -1; min-width: 0; }
+.nstack { display: grid; gap: var(--sp-12); min-width: 0; }
+.nlab { display: grid; gap: var(--sp-6); min-width: 0; }
+.nlab__k { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
+.nhint { margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+/* her grey "who" card: the RP an edit is about */
+.nwho { display: grid; gap: 2px; padding: var(--sp-12) var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
+.nwho__name { font-weight: var(--fw-medium); color: var(--text); }
+.nwho__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+/* her preview / reach / summary lines */
+.npeek { display: grid; gap: var(--sp-8); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
+.npeek__k { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.npeek__v { font-size: var(--t-label); color: var(--text); }
+.nreach { display: flex; align-items: center; gap: var(--sp-6); margin: 0; font-size: var(--t-label); color: var(--text-2); }
+.nreach b { color: var(--text); font-weight: var(--fw-semi); }
+.nreach.is-bad { color: var(--bad); }
+
+@media (max-width: 720px) {
+  .ced__ver { grid-template-columns: minmax(0, 1fr); }
+  .ced__row, .ced__row--3, .ced__toggles { grid-template-columns: minmax(0, 1fr); }
+  .ced__sech { flex-wrap: wrap; }
+  .npart__body { padding-left: 0; }
+  .nseg { display: grid; width: 100%; border-radius: 14px; }
+  .nseg > .nseg__btn { border-radius: 12px; }
+}

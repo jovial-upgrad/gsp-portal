@@ -18,7 +18,15 @@ async function role(b, key) {
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home');
   await wait(1800);
-  const nav = (label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+  // 15 Dec: Commissions' pages sit in the side menu's Commissions flyout
+  const nav = (label) => ({
+    click: async () => {
+      const d = p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
+      if ((await d.count()) && (await d.isVisible())) return d.click();
+      await p.locator('.shell__side .pnav__group', { hasText: 'Commissions' }).first().click(); await wait(300);
+      await p.locator('.pfly__item', { hasText: new RegExp(`^${label}$`) }).first().click();
+    },
+  });
   const main = () => p.locator('main').innerText();
   return { ctx, p, errs, nav, main };
 }

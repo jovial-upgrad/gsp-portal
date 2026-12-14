@@ -75,7 +75,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok((await p.locator('#cnt-tier').count()) === 0, 'notice: a Share asks nothing about tiers');
   await p.locator('#cnt-benefit').selectOption('Tiered share').catch(() => {}); await wait(300);
   ok(await p.locator('#cnt-tier').isVisible(), 'notice: a Tiered share asks whether its students count toward the RP’s tier');
-  ok(/tiered/.test(await p.locator('#cnt-tier').locator('xpath=ancestor::*[contains(@class,"field")][1]').innerText().catch(async () => (await p.locator('main, [role=dialog]').last().innerText()))), 'notice: it says which RPs it affects');
+  ok(/tiered/.test(await p.locator('#cnt-tier').locator('xpath=ancestor::*[contains(@class,"field") or contains(@class,"ced__toggle")][1]').innerText().catch(async () => (await p.locator('main, [role=dialog]').last().innerText()))), 'notice: it says which RPs it affects');
   await p.locator('#cnt-tier').scrollIntoViewIfNeeded(); await wait(200);
   await shot('notice-tiered');
   await p.keyboard.press('Escape'); await wait(500);

@@ -1,9 +1,11 @@
 /**
- * The Setup editors' frame (Jovial, 2 Dec, A11: "rethink the setup forms"): one wide sheet with a section map on the
- * left, a summary under each section's name and a dot for its state, and the sections on the right. Required
- * sections are always open; optional ones are folded to one line ("None", or what they hold) until Finance opens
- * them, and open themselves when they hold an error. On phones the map is a row of chips above the sections.
+ * The Setup editors' frame, in Nesil's pop-up layout (Jovial, 15 Dec: "take her layouts, keep our features"): a centred
+ * sheet that can be widened, the version note on top, then the sections one under another, each a heading, a line on
+ * what it's for and its fields, split by a hairline. Required sections are always open; an optional one shows its
+ * heading, "None" and an Add button until Finance adds to it, and opens itself when it holds an error. The footer
+ * names a section with an error (and takes you to it), then Cancel and Save.
  */
+import './editors-n.css';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Sheet, SheetCancel } from '../../components/Sheet';
 import { Button } from '../../components/Button';
@@ -17,7 +19,7 @@ export type SecInfo = { id: string; title: string; summary: string; state: SecSt
 type Ctx = { open: Record<string, boolean>; setOpen: (id: string, v: boolean) => void; active: string };
 const EdCtx = createContext<Ctx>({ open: {}, setOpen: () => {}, active: '' });
 
-/** The sheet: title, the section map, the sections, and Cancel / Save. */
+/** The sheet: title, the version note, the sections, and Cancel / Save. `secs` names the sections, for the footer's error. */
 export function EditorSheet({
   open,
   title,
@@ -35,7 +37,7 @@ export function EditorSheet({
   title: string;
   sub?: ReactNode;
   secs: SecInfo[];
-  /** Above the sections, the full width: the version this edit makes. */
+  /** Above the sections: the version this edit makes. */
   lead?: ReactNode;
   onClose: () => void;
   onSave: () => void;
@@ -46,63 +48,23 @@ export function EditorSheet({
   dirty?: boolean;
 }) {
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
-  const [active, setActive] = useState(secs[0]?.id ?? '');
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) {
-      setOpenMap({});
-      setActive(secs[0]?.id ?? '');
-    }
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (open) setOpenMap({});
+  }, [open]);
   const setOpen = useCallback((id: string, v: boolean) => setOpenMap((m) => (m[id] === v ? m : { ...m, [id]: v })), []);
-  // the section in view lights up in the map: the last one whose top has passed the top of the view
-  const rootOf = () => body.current?.closest('.sheet__body') as HTMLElement | null;
-  /** On phones the map is a sticky row of chips over the sections: scrolling stops below it. */
-  const offset = (root: HTMLElement) => {
-    const map = body.current?.querySelector('.ced__map') as HTMLElement | null;
-    return (map && map.offsetWidth > root.clientWidth * 0.8 ? map.offsetHeight : 0) + 16;
-  };
-  useEffect(() => {
-    if (!open) return;
-    const root = rootOf();
-    if (!root) return;
-    let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const els = [...root.querySelectorAll<HTMLElement>('.ced__sec')];
-        if (!els.length) return;
-        const top = root.getBoundingClientRect().top + offset(root) + 40;
-        const atEnd = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
-        const cur = atEnd && root.scrollTop > 0 ? els[els.length - 1] : els.filter((el) => el.getBoundingClientRect().top <= top).pop() ?? els[0];
-        setActive(cur.id.replace(/^sec-/, ''));
-      });
-    };
-    root.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      root.removeEventListener('scroll', onScroll);
-    };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the active chip stays in view on phones
-  useEffect(() => {
-    const chip = body.current?.querySelector<HTMLElement>('.ced__link.is-active');
-    const map = body.current?.querySelector<HTMLElement>('.ced__map');
-    if (chip && map && map.scrollWidth > map.clientWidth) map.scrollTo({ left: chip.offsetLeft - 16, behavior: 'smooth' });
-  }, [active]);
-  // the map scrolls to a section; an optional one stays folded until its Add (an error opens it by itself)
+  // the footer's error takes you to the section
   const go = (id: string) => {
     requestAnimationFrame(() => {
-      const root = rootOf();
+      const root = body.current?.closest('.sheet__body') as HTMLElement | null;
       const el = document.getElementById(`sec-${id}`);
       if (!root || !el) return;
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      root.scrollTo({ top: el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - offset(root), behavior: reduce ? 'auto' : 'smooth' });
-      setActive(id);
+      root.scrollTo({ top: el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - 16, behavior: reduce ? 'auto' : 'smooth' });
     });
   };
   const errors = secs.filter((s) => s.state === 'error');
-  const ctx = useMemo(() => ({ open: openMap, setOpen, active }), [openMap, setOpen, active]);
+  const ctx = useMemo(() => ({ open: openMap, setOpen, active: '' }), [openMap, setOpen]);
   return (
     <Sheet
       open={open}
@@ -110,7 +72,7 @@ export function EditorSheet({
       dirty={dirty}
       center
       expandable
-      className="ced"
+      className="iform ced nde"
       title={title}
       sub={sub}
       footer={
@@ -130,29 +92,9 @@ export function EditorSheet({
       }
     >
       <EdCtx.Provider value={ctx}>
-        <div className="ced__frame" ref={body}>
-          <nav className="ced__map" aria-label="Sections">
-            <ol>
-              {secs.map((s) => (
-                <li key={s.id}>
-                  <button type="button" className={`ced__link ced__link--${s.state}${active === s.id ? ' is-active' : ''}`} aria-current={active === s.id ? 'true' : undefined} onClick={() => go(s.id)}>
-                    <span className="ced__dot" aria-hidden="true">
-                      {s.state === 'done' && <Icon name="check" size={12} />}
-                      {s.state === 'error' && '!'}
-                    </span>
-                    <span className="ced__lt">
-                      <span className="ced__ln">{s.title}</span>
-                      <span className="ced__ls">{s.state === 'error' ? 'Needs a look' : s.summary}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          <div className="ced__main">
-            {lead}
-            {children}
-          </div>
+        <div className="nde__form" ref={body}>
+          {lead}
+          {children}
         </div>
       </EdCtx.Provider>
     </Sheet>
@@ -160,10 +102,10 @@ export function EditorSheet({
 }
 
 /**
- * One section. Required: always open. Optional: a folded card with its summary and Add (or Open) until it holds
+ * One section (her Sect): a heading, a line under it, then its fields. Optional: "None" and Add until it holds
  * something or Finance opens it; it opens itself on an error.
  */
-export function ESection({ id, title, lead, optional, filled, error, addLabel, autoAdd = true, children }: { id: string; title: string; lead?: ReactNode; /** Its map entry (kept for callers; the map shows the summary). */ info?: SecInfo; optional?: boolean; filled?: boolean; error?: boolean; addLabel?: string; /** Add also adds the section's first item (its own Add button inside). */ autoAdd?: boolean; children: ReactNode }) {
+export function ESection({ id, title, lead, optional, filled, error, addLabel, autoAdd = true, children }: { id: string; title: string; lead?: ReactNode; /** Its entry in the sheet's list (kept for callers). */ info?: SecInfo; optional?: boolean; filled?: boolean; error?: boolean; addLabel?: string; /** Add also adds the section's first item (its own Add button inside). */ autoAdd?: boolean; children: ReactNode }) {
   const { open, setOpen } = useContext(EdCtx);
   const isOpen = !optional || (open[id] ?? !!filled) || !!error;
   useEffect(() => {
@@ -176,14 +118,16 @@ export function ESection({ id, title, lead, optional, filled, error, addLabel, a
           <h3 id={`sech-${id}`}>{title}</h3>
           {lead && <p>{lead}</p>}
         </div>
-        {optional &&
-          (isOpen ? (
-            !filled && (
-              <button type="button" className="btn btn--link ced__fold" aria-expanded="true" aria-controls={`secb-${id}`} onClick={() => setOpen(id, false)}>
-                Hide
-              </button>
-            )
-          ) : (
+        {optional && isOpen && !filled && (
+          <button type="button" className="btn btn--link ced__fold" aria-expanded="true" aria-controls={`secb-${id}`} onClick={() => setOpen(id, false)}>
+            Hide
+          </button>
+        )}
+      </header>
+      {optional && !isOpen && (
+        <div className="ced__add">
+          <p className="ced__none">None.</p>
+          <div>
             <Button
               variant="secondary"
               size="sm"
@@ -203,8 +147,9 @@ export function ESection({ id, title, lead, optional, filled, error, addLabel, a
             >
               {addLabel ?? 'Add'}
             </Button>
-          ))}
-      </header>
+          </div>
+        </div>
+      )}
       {isOpen && (
         <div id={`secb-${id}`} className="ced__secb">
           {children}
@@ -219,15 +164,16 @@ export function Row({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3 
   return <div className={`ced__row ced__row--${cols}`}>{children}</div>;
 }
 
-/** A segmented choice (one of a few): a pill per option, the chosen one raised. */
+/** A segmented choice (one of a few), as Nesil's: a grey pill, the chosen option raised on a white lens. */
 export function Segmented<T extends string>({ id, label, value, options, onChange, labels }: { id: string; label: string; value: T; options: readonly T[]; onChange: (v: T) => void; labels?: Partial<Record<T, string>> }) {
   return (
-    <div className="cseg" role="radiogroup" aria-label={label} id={id}>
+    <div className="cseg nseg" role="radiogroup" aria-label={label} id={id}>
       {options.map((o) => (
         <button
           key={o}
           type="button"
           role="radio"
+          className="nseg__btn"
           aria-checked={value === o}
           tabIndex={value === o ? 0 : -1}
           onClick={() => onChange(o)}
@@ -241,44 +187,51 @@ export function Segmented<T extends string>({ id, label, value, options, onChang
             (e.currentTarget.parentElement?.querySelectorAll('button')[options.indexOf(next)] as HTMLButtonElement | undefined)?.focus();
           }}
         >
-          {labels?.[o] ?? o}
+          {value === o && <span className="nseg__lens" aria-hidden="true" />}
+          <span className="nseg__label">{labels?.[o] ?? o}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/** A yes-or-no rule: its name and what Yes does on the left, a switch on the right. */
+/** A yes-or-no rule, as Nesil's switch: the switch and its name, and under them what On (or Off) does. */
 export function Toggle({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="ced__toggle">
-      <div className="ced__tt">
+      <div className="ced__tline">
+        <button id={id} type="button" role="switch" aria-checked={checked} aria-describedby={hint ? `${id}-hint` : undefined} className="switch__track" onClick={() => onChange(!checked)}>
+          <span className="switch__knob" aria-hidden="true" />
+        </button>
         <label htmlFor={id}>{label}</label>
-        {hint && <p id={`${id}-hint`}>{hint}</p>}
       </div>
-      <button id={id} type="button" role="switch" aria-checked={checked} aria-describedby={hint ? `${id}-hint` : undefined} className="switch__track" onClick={() => onChange(!checked)}>
-        <span className="switch__knob" aria-hidden="true" />
-      </button>
+      {hint && <p id={`${id}-hint`}>{hint}</p>}
     </div>
   );
 }
 
-/** A small heading inside a section, for a group of fields that answer one question. */
+/** A part inside a section (her Part): a smaller heading for a group of fields that answer one question. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="ced__group" role="group" aria-label={title}>
-      <p className="ced__gt">{title}</p>
+      <h4 className="ced__gt">{title}</h4>
       {children}
     </div>
   );
 }
 
-/** "This edit makes version n": the date it applies from, and what stays as it was. */
+/** Her version note: v(n-1) → v(n), what saving does, and the date it applies from. Replacing a version shows vn alone. */
 export function VersionLead({ n, since, children, onVersions, replaces }: { n: number; since: string | null; children: ReactNode; onVersions?: () => void; /** Saving replaces version n (it starts the same day, today or later). */ replaces?: boolean }) {
   return (
     <div className={`ced__ver${replaces ? ' is-replace' : ''}`} role="group" aria-label={replaces ? 'Replace a version' : 'New version'}>
-      <span className="ced__vbadge" aria-hidden="true">
-        v{n}
+      <span className="ced__vchips" aria-hidden="true">
+        {!replaces && n > 1 && (
+          <>
+            <span className="ced__vchip">v{n - 1}</span>
+            <Icon name="arrowRight" size={14} />
+          </>
+        )}
+        <span className="ced__vchip ced__vbadge">v{n}</span>
       </span>
       <div className="ced__vtext">
         <p className="ced__vtitle">
