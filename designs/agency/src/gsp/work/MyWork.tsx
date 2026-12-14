@@ -97,9 +97,9 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
   };
   // Jovial, 3 Dec: anyone in the task's queue sets who has it, to anyone in the queue (or back to Unassigned); an
   // application's task moves the application with it, as Assign did (19 Nov)
-  const who = (t: GwTask) => {
+  const who = (t: GwTask, as?: 'name' | 'link') => {
     const crew = queueMembers(t.queue);
-    return <AssigneeSelect id={`gw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => (assign([t.id], v), flash(t.id))} readOnly={!!t.done || !canSetAssignee(t.queue, ME)} />;
+    return <AssigneeSelect id={`gw-who-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => (assign([t.id], v), flash(t.id))} readOnly={!!t.done || !canSetAssignee(t.queue, ME)} as={as} />;
   };
   const tick = (t: GwTask) => (
     <Checkbox id={`gw-tick-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))}>
@@ -245,10 +245,10 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
                       </>
                     }
                     title={<p className="wkc__t">{t.title}</p>}
-                    sub={`${t.ref} · ${t.uni} · ${t.rule} · ${slaLine(t)}`}
+                    sub={`${t.ref} · ${t.uni} · ${t.ruleName ?? t.rule} · ${slaLine(t)}`}
                     queue={t.queue}
-                    assignee={who(t)}
-                    acts={complete(t)}
+                    assignee={who(t, 'name')}
+                    acts={<>{who(t, 'link')}{complete(t)}</>}
                   />
                 ))}
               </ul>
@@ -292,7 +292,7 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
                         <td>
                           <span className="gw-strong">{t.title}</span>
                           <span className="gw-sub">
-                            {t.rule}
+                            {t.ruleName ?? t.rule}
                           </span>
                         </td>
                         <td>
@@ -302,13 +302,13 @@ export function MyWork({ apps, onReassignApp }: { apps?: Application[]; onReassi
                           </span>
                         </td>
                         <td>{t.queue}</td>
-                        <td>{who(t)}</td>
+                        <td>{who(t, 'name')}</td>
                         <td className="num gw-nowrap">{whShort(t.waited)}</td>
                         <td>
                           <Pill s={standingOf(t)} />
                           <span className="gw-sub">{slaLine(t)}</span>
                         </td>
-                        <td className="gw-acts">{complete(t)}</td>
+                        <td className="gw-acts">{who(t, 'link')}{complete(t)}</td>
                       </tr>
                     ))}
                   </tbody>

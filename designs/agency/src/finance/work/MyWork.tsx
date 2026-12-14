@@ -117,9 +117,9 @@ export function MyWork({
     say(assignedText(who, ME), t.title);
     flash(t.id);
   };
-  const who = (t: IwTask, where = 'row') => {
+  const who = (t: IwTask, where = 'row', as?: 'name' | 'link') => {
     const crew = queueMembers(t.queue);
-    return <AssigneeSelect id={`fw-who-${where}-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => setWho(t, v)} readOnly={t.done || viewOnly || !canSetAssignee(t.queue, ME)} />;
+    return <AssigneeSelect id={`fw-who-${where}-${t.id}`} task={t.title} value={t.assignee} people={crew.names} lead={crew.lead} queue={t.queue} me={ME} onChange={(v) => setWho(t, v)} readOnly={t.done || viewOnly || !canSetAssignee(t.queue, ME)} as={as} />;
   };
   /** A task's title: its panel where it has one, else the page it's about. */
   const openTask = (t: IwTask) => (panelOf?.(t) ? () => setOpenId(t.id) : (onOpen?.(t) ?? null));
@@ -208,7 +208,8 @@ export function MyWork({
                   title={title(t)}
                   sub={`${t.rp} · ${ruleLabel(t)} · ${slaLine(t)}`}
                   queue={t.queue}
-                  assignee={who(t)}
+                  assignee={who(t, 'row', 'name')}
+                  acts={who(t, 'card', 'link')}
                 />
               ))}
             </ul>
@@ -256,13 +257,13 @@ export function MyWork({
                           t.rp
                         )}
                       </td>
-                      <td>{who(t)}</td>
+                      <td>{who(t, 'row', 'name')}</td>
                       <td className="num iw-nowrap">{whShort(t.waited)}</td>
                       <td>
                         <Pill s={standingOf(t)} />
                         <span className="iw-sub">{slaLine(t)}</span>
                       </td>
-                      <td className="iw-acts">{menuOf(t).length > 0 && <MoreMenu id={`fw-m-${t.id}`} label={`More for ${t.title}`} items={menuOf(t)} />}</td>
+                      <td className="iw-acts">{who(t, 'row', 'link')}{menuOf(t).length > 0 && <MoreMenu id={`fw-m-${t.id}`} label={`More for ${t.title}`} items={menuOf(t)} />}</td>
                     </tr>
                   ))}
                 </tbody>

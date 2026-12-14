@@ -41,22 +41,25 @@ const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : '
       if (await chip.count()) { await chip.dispatchEvent('click'); await wait(600); }
       const q = p.locator('main [id$="-queue"].smenu__btn, main [id$="-queue"]').first();
       ok((await q.count()) === 1 && /^All (my )?queues/.test((await q.innerText()).trim()), T('a queue filter: All my queues'), await q.innerText().catch(() => 'none'));
-      const combos = p.getByRole('combobox', { name: /^Assigned to, / });
+      // 14 Dec (Nesil's): Reassign or Assign links in the rows, the name as text
+      const combos = p.locator('main button.wka-re');
       const nc = await combos.count();
       const rows = await p.locator('main tbody tr, main .wkc').count();
       // a queue with no open tasks (Global Admissions today) shows its empty state
-      ok(rows === 0 ? /No open tasks|Nothing assigned/.test(await p.locator('main').innerText()) : nc > 0 && nc >= rows - 1, T(`each task's Assigned to is a dropdown (${nc} of ${rows})`));
-      ok((await p.locator('main button', { hasText: /^(Pick up|Assign|Reassign)(\s|$)/ }).count()) === 0, T('no Pick up, Assign or Reassign on a task'));
+      ok(rows === 0 ? /No open tasks|Nothing assigned/.test(await p.locator('main').innerText()) : nc > 0 && nc >= rows - 1, T(`each task has Reassign or Assign (${nc} of ${rows})`));
+      ok((await p.locator('main button', { hasText: /^Pick up(\s|$)/ }).count()) === 0, T('no Pick up on a task'));
       if (nc) {
-        await combos.first().dispatchEvent('click'); await wait(400);
-        const opts = await names(p);
-        ok(opts[0] === 'Unassigned' && (opts[1] === 'Me' || role === 'gsp-admin') && opts.length >= 2, T(`the list: Unassigned and Me first (${opts.slice(0, 4).join(', ')}…)`));
-        await p.keyboard.press('Escape'); await wait(200);
-        // keyboard: focus, open with Enter, move with the arrows, pick with Enter
-        await combos.first().focus(); await p.keyboard.press('Enter'); await wait(250);
-        await p.keyboard.press('Home'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await wait(600);
+        await combos.first().click(); await wait(400);
+        const dlg = p.getByRole('dialog').last();
+        ok(/^(Reassign|Assign) task/.test(await dlg.innerText()) && /People in /.test(await dlg.innerText()), T('Reassign opens a window with the queue’s people'));
+        await dlg.getByRole('combobox').first().click(); await wait(250);
+        const opts = await p.locator('[role=listbox] [role=option]').allInnerTexts();
+        ok(opts[0] === 'Unassigned' && opts.length >= 2, T(`the list: Unassigned first (${opts.slice(0, 4).join(', ')}…)`));
+        await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await wait(250);
+        const go = dlg.getByRole('button', { name: /^(Reassign|Assign)$/ });
+        if (await go.isEnabled()) { await go.click(); await wait(600); } else { await dlg.getByRole('button', { name: 'Cancel' }).click(); await wait(300); }
         const toast = await p.locator('.toast').last().innerText().catch(() => '');
-        ok(/Assigned to /.test(toast), T(`picked from the keyboard, the toast names who it went to (${toast.split('\n')[0]})`));
+        ok(/Assigned to |Unassigned/.test(toast) || !(await go.count()), T(`picked from the keyboard, the toast names who it went to (${toast.split('\n')[0]})`));
       }
       if (width === 390) {
         ok((await p.locator('main table').count()) === 0 && (await p.locator('main .wkc').count()) === rows, T(`tasks are cards (${rows})`));

@@ -51,3 +51,14 @@
   .iw-filters, .rw-filters, .gw-filters, .mw-filters { width: 100%; }
   .iw-filter, .rw-filter, .gw-filter, .mw-filter { width: 100%; }
 }
+/* 14 Dec: Reassign in the row's actions, as Nesil's */
+.wka-re { white-space: nowrap; }
+.wka-sheet .iform__body, .wka-sheet form { min-height: 220px; }
+/* 14 Dec (as Nesil's): the filters sit on the same row as Assigned to me / My team / Waiting on others, on the right;
+   a narrower window wraps them under it */
+@media (min-width: 761px) {
+  body .gw-tools, body .rw-tools, body .mw-tools, body .iw-tools:not(.fw .iw-tools) { align-items: center; }
+  body .gw-filters, body .rw-filters, body .mw-filters, body .iw-filters:not(.fw .iw-filters) { margin-left: auto; justify-content: flex-end; }
+  body .gw-filter, body .rw-filter, body .mw-filter, body .iw-filter:not(.fw .iw-filter) { width: 156px; }
+  body .gw-filter:first-child, body .rw-filter:first-child, body .mw-filter:first-child, body .iw-filter:not(.fw .iw-filter):first-child { width: 196px; }
+}
