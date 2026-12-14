@@ -1,0 +1,228 @@
+/**
+ * Jovial, 14 Dec: Nesil's dashboards, fed by the platform's own records, not her sample. The Dashboards page (insights/
+ * Dashboards.tsx) puts the role's live records here before it draws a section: the reporting set (the applications on
+ * the role's pages, RP Ops' RPs, Admin's people, queues and regions), the commission lines, the top commission tiers,
+ * the institution partners and the course catalogue. Every number on a dashboard is counted from these; nothing here
+ * is made up.
+ */
+import { DEFER_KIND, STAGES, STATUS, STATUS_ORDER, type EndKind, type StatusKey } from '../../data/applications';
+import type { TxStatus } from '../../finance/commission/model';
+import type { RepApp, Reporting } from '../../insights/data';
+import { regionalManagers, uniOf, courseOf as courseName, intakeText } from '../../insights/metrics';
+import type { InstitutionPartner } from '../../institution/data/records';
+import type { CourseRec } from '../../institution/data/catalogue';
+
+/** A commission line as the money cards read it (Finance, Leadership): one line of the platform's commission engine. */
+export type DashLine = {
+  id: string;
+  key: string;
+  label: string;
+  app: string;
+  side: 'uni' | 'rp';
+  type: string;
+  /** Its status in the commission model (typed, so a status the model doesn't have can't be compared). */
+  status: TxStatus;
+  amount: number;
+  currency: string;
+  /** The AUD the line is worth (its own AUD, else Admin's rate), as the commission pages show it. */
+  aud: number;
+  paidOn?: string;
+  received?: number;
+  uni: string;
+  rp: string;
+  student: string;
+  course: string;
+  level: string;
+  region: string;
+  /** The month the course starts, YYYY-MM. */
+  start?: string;
+};
+
+export type DashSource = {
+  rep: Reporting;
+  /** Today, ISO (the prototype's clock). */
+  today: string;
+  /** Each university's top commission tier (its count to reach), from the commission rules; none without tiers. */
+  slabs: Map<string, number>;
+  lines: DashLine[];
+  partners: InstitutionPartner[];
+  courses: CourseRec[];
+  /** What an enrolment at a university is expected to earn GSP, in AUD (from its paid commission lines). */
+  planRate: (uni: string) => number;
+  /** The institution partner a university comes through. */
+  ipOf: (uni: string) => string;
+  /** Registered RPs with no application in the last 12 months, and their sales region. */
+  dormant: [string, string][];
+};
+
+let SRC: DashSource | null = null;
+let VERSION = 0;
+/** The Dashboards page sets the role's records before drawing a section (and again when they change). */
+export function setDashSource(s: DashSource) {
+  if (SRC && SRC.rep === s.rep && SRC.lines === s.lines && SRC.today === s.today) return;
+  SRC = s;
+  VERSION++;
+  appsCache = null;
+}
+export const dashVersion = () => VERSION;
+export const dashSource = (): DashSource => {
+  if (!SRC) throw new Error('Dashboards: no records set (setDashSource)');
+  return SRC;
+};
+export const hasDashSource = () => !!SRC;
+
+const DAY = 86_400_000;
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const order = (s: StatusKey) => STATUS_ORDER.indexOf(s);
+/** Reached a status (or any later one on the main path; a side branch doesn't count as getting further). */
+const reached = (a: RepApp, k: StatusKey) => a.moves.find((m) => m.s !== 'closed' && (m.s === k || (!STATUS[m.s]?.branch && order(m.s) > order(k))));
+
+/**
+ * Where an application is on the journey, as an index into STEPS: 0 waiting for documents, 1 in the quality check,
+ * 2 ready to submit, 3 with the university, 4 an offer, 5 the unconditional offer letter, 6 tuition or deposit pending,
+ * 7 tuition or deposit paid, 8 the confirmation letter, 9 the visa stage, 10 enrolled.
+ */
+export function stepOf(a: RepApp): number {
+  const now = a.moves[a.moves.length - 1].s;
+  if (now === 'enrolled') return 10;
+  const steps: StatusKey[] = ['visasub', 'acceptrec', 'paid', 'deposit', 'uol'];
+  const idx = [9, 8, 7, 6, 5];
+  for (let i = 0; i < steps.length; i++) if (reached(a, steps[i])) return idx[i];
+  const st = Math.max(...a.moves.filter((m) => m.s !== 'closed').map((m) => STATUS[m.s]?.stage ?? 0));
+  if (st >= 3) return 4;
+  if (st >= 2) return 3;
+  if (reached(a, 'ready')) return 2;
+  if (st >= 1) return 1;
+  return 0;
+}
+
+export type Interview = { kind: 'Pre-deposit' | 'Post-deposit'; outcome: 'Ongoing' | 'Passed' | 'Resit' | 'Failed' };
+/** An application's interviews, from its statuses: the university's pre-deposit and post-deposit interviews. */
+function interviews(a: RepApp): Interview[] {
+  const out: Interview[] = [];
+  const has = (k: StatusKey) => a.moves.some((m) => m.s === k);
+  const now = a.moves[a.moves.length - 1].s;
+  const one = (kind: Interview['kind'], p: string) => {
+    const keys = [`${p}int`, `${p}await`, `${p}pass`, `${p}resit`, `${p}fail`] as StatusKey[];
+    if (!keys.some(has)) return;
+    const outcome: Interview['outcome'] = has(`${p}fail` as StatusKey) ? 'Failed' : now === `${p}resit` ? 'Resit' : now === `${p}int` || now === `${p}await` ? 'Ongoing' : 'Passed';
+    out.push({ kind, outcome });
+  };
+  one('Pre-deposit', 'pre');
+  one('Post-deposit', 'post');
+  return out;
+}
+
+/** The DashApp a dashboard counts, from the platform's application (as it stood at `at`). */
+function toDash(a: RepApp, d: Reporting, mgr: Map<string, string>, at: number): DashApp {
+  const st = d.students.find((s) => s.id === a.student);
+  const rp = d.rps.find((r) => r.id === a.rp);
+  const last = a.moves[a.moves.length - 1];
+  const key = (last.s === 'closed' ? [...a.moves].reverse().find((m) => m.s !== 'closed')?.s : last.s) as StatusKey;
+  const stage = STATUS[key]?.stage ?? 0;
+  const stageFrom = [...a.moves].reverse().find((m, i, l) => m.s !== 'closed' && (STATUS[m.s]?.stage ?? 0) === stage && (i === l.length - 1 || (STATUS[l[i + 1].s]?.stage ?? -1) !== stage));
+  const stageAt = a.moves.find((m) => m.s !== 'closed' && (STATUS[m.s]?.stage ?? 0) === stage)?.at ?? last.at;
+  void stageFrom;
+  const step = stepOf(a);
+  const paid = reached(a, 'paid');
+  return {
+    id: a.id,
+    studentId: a.student,
+    student: st?.name ?? a.student,
+    university: uniOf(a.uni),
+    destination: a.dest,
+    intake: intakeText(a.intake),
+    source: a.country,
+    region: a.region,
+    manager: mgr.get(a.bdm) ?? '',
+    bdm: a.bdm,
+    rp: rp?.name ?? a.rp,
+    counsellor: a.counsellor,
+    step,
+    closed: a.end ? a.end.kind : undefined,
+    visa: !!reached(a, 'startdate'),
+    received: iso(a.created),
+    idle: step === 10 ? 0 : Math.max(0, Math.floor((at - last.at) / DAY)),
+    inStage: step === 10 ? 0 : Math.max(0, Math.floor((at - stageAt) / DAY)),
+    docs: a.docs,
+    deposited: paid ? iso(paid.at) : undefined,
+    stage: STAGES[stage],
+    status: STATUS[key]?.text ?? '',
+    course: courseName(a.course),
+    officer: a.officer,
+    interviews: interviews(a),
+    reason: a.end?.reason,
+    deferred: a.end?.kind === DEFER_KIND,
+    priority: a.priority,
+    history: a.moves
+      .filter((m) => m.s !== 'closed')
+      .map((m, i, l) => ({ date: iso(m.at), stage: STAGES[STATUS[m.s]?.stage ?? 0], status: STATUS[m.s]?.text ?? m.s, days: Math.max(0, Math.floor(((l[i + 1]?.at ?? (a.end?.at ?? at)) - m.at) / DAY)) }))
+      .concat(a.end ? [{ date: iso(a.end.at), stage: STAGES[stage], status: `Closed: ${a.end.kind}`, days: 0 }] : []),
+  };
+}
+
+let appsCache: { at: number; apps: DashApp[] } | null = null;
+/** Every application the role's pages hold, as the dashboards count them (today). */
+export function platformApps(): DashApp[] {
+  const s = dashSource();
+  const at = new Date(`${s.today}T23:59:59`).getTime();
+  if (appsCache && appsCache.at === at) return appsCache.apps;
+  const rms = regionalManagers(s.rep.queues, s.rep.users, s.rep.regions);
+  const mgr = new Map<string, string>();
+  rms.forEach((people, rm) => people.forEach((p) => mgr.set(p, rm)));
+  const apps = s.rep.apps.map((a) => toDash(a, s.rep, mgr, at));
+  appsCache = { at, apps };
+  return apps;
+}
+
+/** One application as it stood at the end of `day`, from its dated history (Data as of); none if it came in later. */
+export function platformAppAsOf(id: string, day: string): DashApp | null {
+  const s = dashSource();
+  const at = new Date(`${day}T23:59:59`).getTime();
+  const a = s.rep.apps.find((x) => x.id === id);
+  if (!a || a.created > at) return null;
+  const end = a.end && a.end.at <= at ? a.end : undefined;
+  const cut: RepApp = { ...a, moves: a.moves.filter((m) => m.at <= at), end };
+  if (!cut.moves.length) return null;
+  const rms = regionalManagers(s.rep.queues, s.rep.users, s.rep.regions);
+  const mgr = new Map<string, string>();
+  rms.forEach((people, rm) => people.forEach((p) => mgr.set(p, rm)));
+  return toDash(cut, s.rep, mgr, at);
+}
+
+/** The DashApp shape Nesil's dashboards read, with what the platform adds (its stage and status by name, its history). */
+export type DashApp = {
+  id: string;
+  studentId: string;
+  student: string;
+  university: string;
+  destination: string;
+  intake: string;
+  source: string;
+  region: string;
+  manager: string;
+  bdm: string;
+  rp: string;
+  counsellor: string;
+  step: number;
+  /** How it closed, as the model's closing kinds (typed). */
+  closed?: EndKind;
+  visa: boolean;
+  received: string;
+  idle: number;
+  inStage: number;
+  docs: number;
+  deposited?: string;
+  /** The platform's stage and status by name (the journey has nine stages). */
+  stage: string;
+  status: string;
+  course: string;
+  officer: string;
+  interviews: Interview[];
+  /** Why it closed, as picked when closing. */
+  reason?: string;
+  deferred: boolean;
+  /** The university lists the student's country as a priority (kept when the application was made). */
+  priority: boolean;
+  history: { date: string; stage: string; status: string; days: number }[];
+};

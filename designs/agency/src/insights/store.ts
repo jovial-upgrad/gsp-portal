@@ -73,3 +73,5 @@ export const resetDashboards = () => {
   state = null;
   subs.forEach((f) => f());
 };
+/** 14 Dec: the target versions and their log as they stand (Nesil's Targets page starts from them). */
+export const targetsSnapshot = () => ({ versions: now().targets, log: now().log });

@@ -3,30 +3,31 @@ import type { Application } from '../data/applications';
 import type { Student } from '../data/students';
 import type { CourseRec } from '../institution/data/catalogue';
 import type { InstitutionPartner } from '../institution/data/records';
-import { todayIso } from '../institution/data/records';
+import { RP_STATUS_EARNING, todayIso } from '../institution/data/records';
 import { useCfg } from '../admin/data/cfg';
-import { commState, useComm, useLines } from '../finance/commission/store';
+import { useComm, useLines } from '../finance/commission/store';
 import type { Role } from '../proto/roles';
 import { ViewOnlyNote, ViewOnlyProvider } from '../proto/viewOnly';
 import { SelectInput } from '../components/forms';
-import { allowed, canEdit, effectiveAccess, roleName, tabsFor, type DashKey, type Effective } from './access';
+import { allowed, canEdit, effectiveAccess, roleName, type DashKey, type Effective } from './access';
 import { groupOf } from '../finance/commission/model';
 import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
 import { fromPortal } from './fromPortal';
 import { OpenAppContext, OpenAppsContext } from './parts';
-import { keysOf, namesFor, periodOf, pickedVersion, ratesFrom, revenueLines, scopeOf, type TargetCtx } from './targets';
-import { invoicedOrPaid } from './money';
-import { targetIps, useDashFilters, useDashLog, useDashSettings, useTargetPick, useTargets } from './store';
-import { asOfAt, asOfSet, stageRates } from './metrics';
-import { VersionPicker } from './TargetMeter';
-import { Overview } from './Overview';
-import { Admissions } from './Admissions';
-import { Sales } from './Sales';
-import { Finance } from './Finance';
-import { Leadership } from './Leadership';
-import { Targets } from './Targets';
-import { DashSettings } from './Settings';
-import { Button } from '../components/Button';
+import { useDashFilters } from './store';
+import { asOfAt, asOfSet } from './metrics';
+// 14 Dec (Jovial): Nesil's dashboards, as she built them, counting the platform's records
+import { DashOverview } from '../admin/dashboards/Overview';
+import { DashAdmissions } from '../admin/dashboards/Admissions';
+import { DashSales } from '../admin/dashboards/Sales';
+import { DashFinance } from '../admin/dashboards/Finance';
+import { DashLeadership } from '../admin/dashboards/Leadership';
+import { DashTargets } from '../admin/dashboards/Targets';
+import { DashSettingsPage } from '../admin/dashboards/Settings';
+import { dashVersion, setDashSource, type DashLine } from '../admin/dashboards/source';
+import '../admin/dashboards/dashboards.css';
+import { audOnDate, lineAud, moneyDate } from './money';
+import { txDateOf } from '../finance/commission/lines';
 import './insights.css';
 
 /**
@@ -77,10 +78,8 @@ export function Dashboards({
 }) {
   const [cfg] = useCfg();
   const eff = useDashAccess(role, email);
-  const [f, setF] = useDashFilters(role);
+  const [f] = useDashFilters(role);
   const open = allowed(eff);
-  // 8 Dec: the tabs inside each dashboard this role sees
-  const tabsOf = <K extends 'admissions' | 'sales' | 'finance' | 'leadership'>(k: K) => tabsFor(cfg.dashAccess, roleName(role), k);
   const [own, setOwn] = useState<DashKey | undefined>(open[0]?.key);
   const want = section ?? own;
   const key = open.some((s) => s.key === want) ? want! : open[0]?.key;
@@ -89,64 +88,94 @@ export function Dashboards({
     if (!section && key !== own) setOwn(key);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [ins0, setIns] = useDashSettings();
-  // Jovial, 9 Dec: one financial year for the whole product, Finance's (Commission settings); the dashboards read it
-  const fyStart = useComm().settings.fyStart;
-  const ins = useMemo(() => ({ ...ins0, fyStartMonth: fyStart }), [ins0, fyStart]);
-  const dlog = useDashLog();
-  const [targets, tlog, setTargets] = useTargets();
-  const [pick, setPick] = useTargetPick();
   // 4 Dec (R431): the portal's own records, as this role's pages hold them: a status changed on an application shows here at once
   const live = useMemo(() => fromPortal({ apps, students, rps: ctxRps(), users: cfg.users, queues: cfg.queues, regions: cfg.regions, me }), [apps, students, cfg.users, cfg.queues, cfg.regions, me]);
   const liveNow = useMemo(() => new Date(`${todayIso()}T12:00:00`).getTime(), []);
-  // 3 Dec: Data as of: the reporting set as it stood at the end of the day picked, from the applications' dated history
   const now = asOfAt(f.asOf, liveNow);
   const rep = useMemo(() => (f.asOf ? asOfSet(live, now) : live), [live, f.asOf, now]);
-  const company = commState().settings.gsp.name;
-  const ipList = useMemo(() => targetIps(), []);
-  const tnames = useMemo(() => namesFor(live, company, ipList), [live, company, ipList]);
-  const rates = useMemo(() => ratesFrom(cfg.fx), [cfg.fx]);
   const cres = useLines(apps, students);
-  // as of a past day, the targets compared with are the ones active then
-  const today = f.asOf || todayIso();
-  // 3 Dec: the version picked for every dashboard, the period (the intake filter, else this financial year) and its pace
-  const version = pickedVersion(targets, pick, today, ins.targetsByLevel);
-  const keys = useMemo(() => keysOf(rep, company, ctxUnis(), ipName), [rep, company]);
-  // v3: revenue by intake, booked (invoiced or paid) or still expected
-  const rev = useMemo(() => revenueLines(cres.txs, (t) => groupOf(t.side, t.status) !== 'none', invoicedOrPaid), [cres.txs]);
-  // the forecast's rates: each stage's conversion to enrolment, as the Country report's
-  const conv = useMemo(() => stageRates(rep.apps, ins, now), [rep.apps, ins, now]);
-  // Jovial, 3 Dec: a BDM sees their own targets and their region's (Admin's queues); whoever can edit Targets sees all
-  const scope = useMemo(() => (canEdit(eff, 'targets') ? null : scopeOf(me, cfg.users, cfg.queues, cfg.regions, rep.rps)), [eff, me, cfg.users, cfg.queues, cfg.regions, rep.rps]);
-  const tg: TargetCtx = useMemo(() => {
-    const p = periodOf(f.intake, now, ins.fyStartMonth);
-    return { v: version, months: p.months, period: p.label, keys, s: ins, rev, conv, rates, scope };
-  }, [version, f.intake, now, ins, keys, rev, conv, rates, scope]);
-  const picker = <VersionPicker versions={targets} pick={pick} setPick={setPick} today={today} byLevel={ins.targetsByLevel} />;
-  const targetsToday = todayIso();
+
+  // 14 Dec: the records Nesil's dashboards count: the role's applications (as of the day picked), the commission lines in
+  // the AUD the commission pages show, the top tiers, the institution partners, the catalogue and the RPs gone quiet
+  const comm = useComm();
+  const src = useMemo(() => {
+    const paidOn = new Map<string, string>();
+    [...comm.receipts, ...comm.rpPayments].forEach((r) => r.txs.forEach((t) => { if (!paidOn.has(t) || r.date < paidOn.get(t)!) paidOn.set(t, r.date); }));
+    const la = (t: (typeof cres.txs)[number]) => lineAud(t, (n, cur) => audOnDate(cfg.fx, n, cur, moneyDate(t, paidOn, (x) => txDateOf(x as typeof t, comm))));
+    const appOf = new Map(live.apps.map((a) => [a.id, a]));
+    const lines: DashLine[] = cres.txs.map((t) => {
+      const a = appOf.get(t.app);
+      const paid = groupOf(t.side, t.status) === 'paid' && !t.creditSettled;
+      return { id: t.id, key: t.key, label: t.what, app: t.app, side: t.side === 'uni' ? 'uni' : 'rp', type: t.type, status: paid ? 'Paid' : t.status, amount: t.amount, currency: t.currency, aud: la(t), paidOn: paidOn.get(t.id) ?? (paid ? t.trigger : undefined), uni: t.uniName, rp: t.rpName, student: t.student, course: t.course, level: t.level, region: a?.region ?? t.region, start: t.intake || a?.intake };
+    });
+    // a university's top tier (its own, else its IP group's), from the commission rules
+    const slabs = new Map<string, number>();
+    ctxUnis().forEach((u) => {
+      const t = cres.unlocks.find((x) => x.kind === 'Tier' && x.who === 'university' && x.unis.includes(u.id)) ?? cres.unlocks.find((x) => x.kind === 'Tier' && x.unis.includes(u.id));
+      const top = t?.bands[t.bands.length - 1];
+      if (top) slabs.set(u.name, top.from);
+    });
+    // what an enrolment earns: a university's paid course commission per student (else the average across universities)
+    const perUni = new Map<string, { aud: number; students: Set<string> }>();
+    lines.filter((l) => l.side === 'uni' && groupOf(l.side, l.status) === 'paid' && l.type === 'Course commission').forEach((l) => {
+      const x = perUni.get(l.uni) ?? { aud: 0, students: new Set<string>() };
+      x.aud += l.aud;
+      x.students.add(l.student);
+      perUni.set(l.uni, x);
+    });
+    const rates = [...perUni.values()].map((x) => x.aud / Math.max(1, x.students.size));
+    const avg = rates.length ? rates.reduce((t, x) => t + x, 0) / rates.length : 0;
+    const ipBy = new Map(ctxUnis().map((u) => [u.name, ipName(u.ip) || u.name]));
+    // registered RPs (a partner that earns, or earned: the status rule) with no application in the last 12 months
+    const yearAgo = liveNow - 365 * 86_400_000;
+    const sent = new Set(live.apps.filter((a) => a.created >= yearAgo).map((a) => a.rp));
+    const dormant: [string, string][] = live.rps.filter((r) => RP_STATUS_EARNING[r.status] !== 'none' && !sent.has(r.id)).map((r) => [r.name, r.region]);
+    return {
+      rep,
+      today: f.asOf || todayIso(),
+      slabs,
+      lines,
+      partners: ips,
+      courses,
+      planRate: (uni: string) => {
+        const x = perUni.get(uni);
+        return x ? x.aud / Math.max(1, x.students.size) : avg;
+      },
+      ipOf: (uni: string) => ipBy.get(uni) ?? uni,
+      dormant,
+    };
+  }, [rep, cres, comm, cfg.fx, live, ips, courses, f.asOf, liveNow]);
+  setDashSource(src);
+  const dv = dashVersion();
 
   if (!key) return <p className="muted">You don’t have any dashboards.</p>;
   const readOnly = !canEdit(eff, key);
   const viewLine = (what: string) => (readOnly ? <ViewOnlyNote page>{`View only: you can look at ${what}, not change them.`}</ViewOnlyNote> : null);
   const body =
     key === 'overview' ? (
-      <Overview d={rep} s={ins} f={f} setF={setF} now={now} />
+      <DashOverview />
     ) : key === 'admissions' ? (
-      <Admissions d={rep} s={ins} f={f} setF={setF} now={now} unlocks={cres.unlocks} courses={courses} closeReasons={cfg.closeReasons} tabs={tabsOf('admissions')} />
+      <DashAdmissions />
     ) : key === 'sales' ? (
-      <Sales d={rep} s={ins} f={f} setF={setF} now={now} bdmRows={cfg.bdm} tabs={tabsOf('sales')} />
+      <DashSales />
     ) : key === 'finance' ? (
-      <Finance res={cres} fx={cfg.fx} s={ins} now={liveNow} levels={cfg.levels} tabs={tabsOf('finance')} />
+      <DashFinance />
     ) : key === 'leadership' ? (
-      <Leadership d={rep} s={ins} f={f} setF={setF} now={now} tg={tg} picker={picker} versions={targets} names={tnames} res={cres} ips={ips} fx={cfg.fx} tabs={tabsOf('leadership')} />
+      <DashLeadership />
     ) : key === 'settings' ? (
-      <DashSettings s={ins} set={(x) => setIns(x, me)} log={dlog} me={me} say={say} readOnly={readOnly} note={viewLine('these settings') ?? (onAccess && <p className="ins-access" id="ds-access">Who sees which dashboard, and which tabs inside it, is set in Admin › Permission Roles › Dashboards. <Button variant="link" size="sm" onClick={onAccess}>Open dashboard access</Button></p>)} currencies={['AUD', ...(cfg.fx[0]?.rows.map((r) => r.code) ?? [])]} />
+      <>
+        {viewLine('these settings')}
+        <DashSettingsPage me={me} say={say} openAccess={onAccess} />
+      </>
     ) : (
-      <Targets fyStart={ins.fyStartMonth} nextFrom={ins.nextFyTemplateFrom} names={tnames} versions={targets} log={tlog} setTargets={setTargets} shown={pickedVersion(targets, pick, targetsToday)?.id} byLevel={ins.targetsByLevel ?? {}} setByLevel={(m) => setIns({ ...ins, targetsByLevel: m }, me)} rates={rates} scope={scope} me={me} say={say} readOnly={readOnly} note={viewLine('the targets')} />
+      <>
+        {viewLine('the targets')}
+        <DashTargets say={say} me={me} />
+      </>
     );
   return (
     // the dashboards decide what can be changed themselves, whatever the page around them is
-    <ViewOnlyProvider on={false}>
+    <ViewOnlyProvider on={readOnly && (key === 'settings' || key === 'targets')}>
       <OpenAppContext.Provider value={onOpenApp ?? null}>
       <OpenAppsContext.Provider value={onOpenApps ?? null}>
       {!section && open.length > 1 && (
@@ -163,7 +192,7 @@ export function Dashboards({
           </SelectInput>
         </div>
       )}
-      <div key={key} className="dash-body" data-dash={key}>
+      <div key={`${key}-${dv}`} className="dash-body" data-dash={key}>
         {body}
       </div>
       </OpenAppsContext.Provider>

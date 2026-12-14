@@ -1,0 +1,740 @@
+/* Dashboards (3 Dec): blank pages for now */
+.dash-blank { display: grid; justify-items: center; align-content: center; gap: var(--sp-10); min-height: 360px; padding: var(--sp-32); text-align: center; color: var(--text-3); }
+.dash-blank__ic { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); color: var(--text-2); }
+.dash-blank__t { font-size: var(--t-label); }
+
+/* Overview (3 Dec): filters in one card, each row on one line (the main four, Advanced filters and Clear filters;
+   then, opened, the advanced four and the Received dates), All / Live / Closed, then a card per
+   step reached: its name, the number, one line. A card opens its applications in a pop-up. */
+.dov__filters { display: grid; gap: var(--sp-12); padding: var(--sp-16) var(--sp-20); }
+/* 7 Dec (Nesil): the filter card on Liquid Glass (Overview, Admissions, Sales). The control layer floating over the
+   page (PLAN decision 9), on the .glass recipe with a lighter tint, a faint blue-to-rose cast and radius 28. The fields
+   are translucent pills without a blur of their own (no glass on glass) and keep a 1px outline so they read as fields.
+   Reduced transparency and more contrast get the solid card (components/glass.css). */
+.card.glass.dov__filters {
+  --glass-tint: linear-gradient(135deg, rgba(255, 255, 255, .58), rgba(236, 240, 255, .4) 50%, rgba(255, 236, 241, .44));
+  --glass-shadow: 0 18px 50px -18px rgba(70, 80, 160, .28), 0 2px 8px rgba(70, 80, 160, .06);
+  --dfg-field: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .44));
+  --dfg-field-in: inset 0 1.5px 0 #fff, inset 0 -2px 3px rgba(120, 130, 190, .14);
+  --dfg-field-ring: rgba(80, 90, 150, .26);
+  --dfg-shade: rgba(60, 70, 140, .1);
+  border: 0; border-radius: 28px;
+  background: linear-gradient(160deg, var(--glass-sheen), transparent 38%), var(--glass-tint);
+}
+:root[data-theme='dark'] .card.glass.dov__filters {
+  --glass-tint: linear-gradient(135deg, rgba(22, 28, 42, .7), rgba(24, 30, 52, .62) 50%, rgba(40, 26, 36, .62));
+  --dfg-field: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .04));
+  --dfg-field-in: inset 0 1px 0 rgba(255, 255, 255, .12);
+  --dfg-field-ring: rgba(255, 255, 255, .18);
+  --dfg-shade: rgba(0, 0, 0, .3);
+}
+.glass.dov__filters > :not(.glass__rim):not(.glass__glint) { position: relative; z-index: 1; }
+.glass.dov__filters .control, .glass.dov__filters .aadv__toggle {
+  border: 0; border-radius: var(--r-pill); background: var(--dfg-field);
+  box-shadow: var(--dfg-field-in), 0 2px 6px var(--dfg-shade), 0 0 0 1px var(--dfg-field-ring);
+}
+.glass.dov__filters .control:focus-within, .glass.dov__filters .aadv__toggle:focus-visible { box-shadow: var(--dfg-field-in), 0 0 0 2px var(--focus, var(--uni-dot)); }
+.glass.dov__filters .dad__foot { border-top-color: var(--dfg-field-ring); }
+.glass.dov__filters .sseg { background: color-mix(in srgb, var(--surface) 30%, transparent); box-shadow: inset 0 1px 2px var(--dfg-shade), 0 0 0 1px var(--dfg-field-ring); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .card.glass.dov__filters { background: var(--surface); } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass.dov__filters .control, .glass.dov__filters .aadv__toggle { background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong); }
+}
+.dov__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.dov__row .ifilter { flex: 1 1 0; min-width: 160px; max-width: 220px; }
+.dov__row > .dov__clear { height: 44px; display: inline-flex; align-items: center; gap: var(--sp-4); margin-left: auto; flex: none; white-space: nowrap; }
+.dov__clear:disabled { color: var(--text-3); cursor: default; text-decoration: none; opacity: 1; }
+.dov__row .control { height: 44px; }
+.dov__row--adv { flex-wrap: nowrap; }
+.dov__row--adv .ifilter { flex: 1 1 auto; min-width: 0; max-width: none; }
+.dov__row--adv .dov__dates { flex: none; }
+@media (max-width: 1279px) { .dov__row--adv { flex-wrap: wrap; } .dov__row--adv .ifilter { flex-basis: 160px; } }
+.dov__row--adv { padding-top: var(--sp-12); border-top: 1px solid var(--line); }
+.dov__dates { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.dov__dates .control { width: 148px; }
+.dov__k, .dov__and { font-size: var(--t-label); color: var(--text-3); }
+.dov__k { margin: 0 var(--sp-4) 0 var(--sp-4); }
+.dov__err { justify-self: end; margin: 0; font-size: var(--t-caption); color: var(--bad); }
+
+/* The journey (3 Dec, 2nd look): one card, a column per step reached (its name, the number, one line), and under them
+   one band flowing left to right, its height the share still on the journey; a column lights up on hover. Then a
+   quiet line for the live ones idle 5+ days. */
+.dov__flow { padding: var(--sp-8); }
+.dov__steps { display: grid; }
+.dov__step { position: relative; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-16) var(--sp-16) 0; border: 0; border-radius: var(--r-md, 12px); background: none; text-align: left; font: inherit; color: var(--text); cursor: pointer; transition: background var(--dur-2) var(--ease-out); }
+.dov__step + .dov__step::before { content: ''; position: absolute; left: 0; top: var(--sp-16); height: 64px; border-left: 1px solid var(--line); }
+.dov__step:hover, .dov__step:focus-visible { background: var(--surface-2); }
+.dov__step:hover::before, .dov__step:hover + .dov__step::before { opacity: 0; }
+.dov__step:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dov__label { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-8); min-height: 40px; font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-medium); color: var(--text-2); }
+.dov__go { flex: none; color: var(--text-3); opacity: 0; transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
+button:hover > .dov__label .dov__go, button:focus-visible > .dov__label .dov__go, button:hover .dov__ringtxt .dov__go, .dov__idle .dov__go { opacity: 1; }
+button:hover > .dov__label .dov__go { transform: translateX(2px); color: var(--text); }
+.dov__n { font-size: 28px; line-height: 36px; font-weight: var(--fw-semi); letter-spacing: -0.01em; }
+.dov__line { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); white-space: nowrap; }
+.dov__band { display: block; max-width: none; width: calc(100% + 2 * var(--sp-16) + 1px); height: 72px; margin: var(--sp-12) calc(-1 * var(--sp-16)) var(--sp-8); overflow: visible; }
+.dov__band path { fill: var(--uni-bg); stroke: none; transition: fill var(--dur-2) var(--ease-out); }
+.dov__step:nth-child(n + 2) .dov__band path { fill: color-mix(in srgb, var(--uni-dot) 34%, var(--uni-bg)); }
+.dov__step:nth-child(n + 3) .dov__band path { fill: color-mix(in srgb, var(--uni-dot) 52%, var(--uni-bg)); }
+.dov__step:nth-child(n + 4) .dov__band path { fill: color-mix(in srgb, var(--uni-dot) 70%, var(--uni-bg)); }
+.dov__step:nth-child(n + 5) .dov__band path { fill: color-mix(in srgb, var(--uni-dot) 86%, var(--uni-bg)); }
+.dov__step:nth-child(n + 6) .dov__band path { fill: var(--uni-dot); }
+.dov__step:hover .dov__band path, .dov__step:focus-visible .dov__band path { fill: var(--uni); }
+.dov__idle { display: flex; align-items: center; gap: var(--sp-10); width: 100%; margin-top: var(--sp-4); padding: var(--sp-12) var(--sp-16); border: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-md, 12px) var(--r-md, 12px); background: none; text-align: left; font: inherit; font-size: var(--t-label); color: var(--text-2); cursor: pointer; }
+.dov__idle:hover { background: var(--you-bg, var(--surface-2)); }
+.dov__idle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dov__idle strong { color: var(--you); font-weight: var(--fw-semi); }
+.dov__idle-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--you-bg, var(--surface-2)); color: var(--you); }
+.dov__idle-pct { margin-left: auto; font-size: var(--t-caption); color: var(--text-3); }
+
+/* Students (3 Dec, 2nd look): one card. Unique applicants big on the left; in the middle one bar split into Safe
+   (--ok), WIP (--uni-dot) and Drop (--bad), 2 apart, with a key under it; on the right a ring for Reached tuition or
+   deposit paid. Each part opens its students' applications. */
+.dov__people { display: grid; gap: var(--sp-16); margin-top: var(--sp-12); padding: var(--sp-20) var(--sp-24) var(--sp-24); }
+.dov__h { margin: 0; font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); }
+.dov__pgrid { display: grid; grid-template-columns: minmax(170px, auto) minmax(0, 1fr) minmax(240px, auto); align-items: stretch; gap: var(--sp-24); }
+.dov__pgrid > * + * { padding-left: var(--sp-24); border-left: 1px solid var(--line); }
+.dov__pgrid button { border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.dov__pgrid button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm, 8px); }
+.dov__uniq { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0; }
+.dov__uniq .dov__label { min-height: 0; }
+.dov__big { font-size: 40px; line-height: 48px; font-weight: var(--fw-semi); letter-spacing: -0.02em; }
+.dov__split { display: grid; gap: var(--sp-14, 14px); align-content: center; }
+.dov__stack { display: flex; gap: 2px; height: 14px; }
+.dov__seg { min-width: 6px; height: 100%; padding: 0; border-radius: 4px; transition: filter var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.dov__seg:hover { transform: scaleY(1.3); }
+.dov__seg.is-safe, .dov__key.is-safe .dov__dot { background: var(--ok); }
+.dov__seg.is-wip, .dov__key.is-wip .dov__dot { background: var(--uni-dot); }
+.dov__seg.is-drop, .dov__key.is-drop .dov__dot { background: var(--bad); }
+.dov__legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
+.dov__key { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; column-gap: var(--sp-8); padding: var(--sp-8) var(--sp-10) !important; border-radius: var(--r-sm, 8px); }
+.dov__key:hover { background: var(--surface-2) !important; }
+.dov__dot { width: 10px; height: 10px; border-radius: 50%; }
+.dov__klabel { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text-2); }
+.dov__key .dov__kn, .dov__key .dov__kline { grid-column: 2; }
+.dov__kn { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); }
+.dov__kline { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.dov__ringbtn { display: flex; align-items: center; gap: var(--sp-16); }
+.dov__ring { flex: none; width: 76px; height: 76px; transform: rotate(-90deg); }
+.dov__ring circle { fill: none; stroke-width: 4; }
+.dov__ring-bg { stroke: var(--surface-2); }
+.dov__ring-fg { stroke: var(--uni-dot); stroke-linecap: round; transition: stroke var(--dur-2) var(--ease-out); }
+.dov__ringbtn:hover .dov__ring-fg { stroke: var(--uni); }
+.dov__ringtxt { display: grid; gap: 2px; }
+.dov__ringtxt .dov__label { min-height: 0; max-width: 170px; }
+@media (max-width: 1100px) {
+  .dov__steps { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; row-gap: var(--sp-8); }
+  .dov__step:nth-child(3n + 1)::before { display: none; }
+  .dov__pgrid { grid-template-columns: 1fr; }
+  .dov__pgrid > * + * { padding: var(--sp-16) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 600px) { .dov__steps { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .dov__step:nth-child(3n + 1)::before { display: block; } .dov__step:nth-child(odd)::before { display: none; } .dov__legend { grid-template-columns: 1fr; } }
+
+/* Application Funnel (3 Dec; no bars, Nesil): a row per stage (a button): name, then the count, the share and the step,
+   left-aligned (Nesil); the lowest step is marked Biggest drop in --you. */
+.dov__funnel, .dov__unis { --dov-col: 170px; }
+.dov__funnel { display: grid; gap: var(--sp-4); margin-top: var(--sp-12); padding: var(--sp-20) var(--sp-24) var(--sp-16); }
+.dov__flist { margin: 0; padding: 0; list-style: none; }
+.dov__frow { display: grid; grid-template-columns: minmax(200px, 1fr) repeat(3, var(--dov-col)); align-items: center; column-gap: 0; width: 100%; padding: 0 var(--sp-12); border: 0; border-radius: var(--r-sm, 8px); background: none; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.dov__frow > * { padding-block: var(--sp-10); }
+/* light vertical lines between the columns (Nesil, 3 Dec), in both tables */
+.dov__frow > :nth-child(n + 2) { align-self: stretch; display: flex; align-items: center; padding-left: var(--sp-12); border-left: 1px solid var(--line); }
+.dov__utab th:not(:first-child), .dov__utab td { border-left: 1px solid var(--line); }
+.dov__frow--head > * { padding-block: var(--sp-6); }
+.dov__frow--head { margin-top: var(--sp-12); cursor: default; font-size: var(--t-caption); color: var(--text-3); border-bottom: 1px solid var(--line); border-radius: 0; }
+.dov__flist li + li .dov__frow { box-shadow: 0 -1px 0 var(--line); border-radius: 0; }
+.dov__flist .dov__frow:hover, .dov__flist .dov__frow:focus-visible { background: var(--surface-2); border-radius: var(--r-sm, 8px); box-shadow: none; }
+.dov__flist li:hover + li .dov__frow { box-shadow: none; }
+.dov__frow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dov__fname { font-size: var(--t-body); line-height: var(--lh-body); }
+.dov__fn { font-weight: var(--fw-semi); }
+.dov__fshare { color: var(--text-2); }
+.dov__fstep { display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--sp-8); color: var(--text-2); }
+.dov__frow.is-worst .dov__fstep { color: var(--you); font-weight: var(--fw-semi); }
+.dov__fdrop { padding: 2px var(--sp-8); border-radius: var(--r-pill); background: var(--you-bg); color: var(--you); font-size: var(--t-micro); font-weight: var(--fw-medium); white-space: nowrap; }
+@media (max-width: 900px) {
+  .dov__frow { grid-template-columns: 1fr repeat(2, var(--dov-col)); }
+  .dov__frow--head { display: none; }
+  .dov__fshare { display: none; }
+}
+
+/* Where applications are stuck (3 Dec, 2nd look): a bar per stage on one scale (the fullest stage fills the track),
+   split by days idle into six parts that warm from pale amber (fresh) to red (31+), 2 apart, the ends rounded. A part
+   shows its count when there's room; hover lifts it with a dark tip. The stage and its count on the left, the average
+   on the right; a key of the six ranges above. */
+.dov__stuck { display: grid; gap: var(--sp-4); margin-top: var(--sp-12); padding: var(--sp-20) var(--sp-24) var(--sp-20); }
+.dov__agekey { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-16); margin: var(--sp-12) 0 var(--sp-8); padding: 0; list-style: none; font-size: var(--t-caption); color: var(--text-2); }
+.dov__agekey li { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.dov__agesw { width: 12px; height: 12px; border-radius: 4px; }
+.a0 { --age: color-mix(in oklab, var(--you-dot) 22%, var(--surface)); }
+.a1 { --age: color-mix(in oklab, var(--you-dot) 42%, var(--surface)); }
+.a2 { --age: color-mix(in oklab, var(--you-dot) 66%, var(--surface)); }
+.a3 { --age: var(--you-dot); }
+.a4 { --age: color-mix(in oklab, var(--you-dot) 45%, var(--bad-dot)); }
+.a5 { --age: var(--bad); }
+.dov__agesw, .dov__ageseg { background: var(--age); }
+.dov__ages { display: grid; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
+.dov__age { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) 96px; align-items: center; gap: var(--sp-20); padding: var(--sp-8) 0; }
+.dov__age + .dov__age { border-top: 1px solid var(--line); }
+.dov__agename { display: grid; font-size: var(--t-body); line-height: var(--lh-body); }
+.dov__agetrack { display: block; }
+.dov__agebar { display: flex; gap: 2px; height: 32px; min-width: 24px; }
+.dov__ageseg { position: relative; display: grid; place-items: center; min-width: 4px; padding: 0; border: 0; border-radius: 3px; font: inherit; font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text); cursor: pointer; transition: transform var(--dur-2) var(--ease-out), filter var(--dur-2) var(--ease-out); }
+.dov__ageseg:first-child { border-radius: 8px 3px 3px 8px; }
+.dov__ageseg:last-child { border-radius: 3px 8px 8px 3px; }
+.dov__ageseg:only-child { border-radius: 8px; }
+.dov__ageseg.a4, .dov__ageseg.a5 { color: #fff; }
+:root[data-theme='dark'] .dov__ageseg.a3, :root[data-theme='dark'] .dov__ageseg.a4, :root[data-theme='dark'] .dov__ageseg.a5 { color: var(--surface); }
+.dov__ageseg:hover, .dov__ageseg.is-hot { transform: scaleY(1.18); z-index: 1; }
+.dov__ageseg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dov__agetip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%) scaleY(0.85); padding: var(--sp-4) var(--sp-8); border-radius: 6px; background: var(--text); color: var(--surface); font-size: var(--t-caption); font-weight: var(--fw-medium); white-space: nowrap; pointer-events: none; }
+.dov__ageavg { display: grid; justify-items: end; font-size: var(--t-body); font-weight: var(--fw-semi); }
+.dov__ageavgv { white-space: nowrap; }
+@media (max-width: 760px) {
+  .dov__age { grid-template-columns: 1fr auto; row-gap: var(--sp-8); }
+  .dov__agetrack { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Top universities (3 Dec): a head with Show all on the right, then a table: rank and name (destination under it),
+   the counts as link buttons in --uni (a click opens their applications), the rate in --text-2; every column left-aligned; rows 1 px apart. */
+.dov__unis { display: grid; gap: var(--sp-4); margin-top: var(--sp-12); padding: var(--sp-20) var(--sp-24) var(--sp-16); }
+.dov__utab { margin-top: var(--sp-12); }
+.dov__uhead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
+.dov__uhead > div:first-child { display: grid; gap: var(--sp-4); }
+.dov__utab { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.dov__utab th:not(:first-child), .dov__utab td { width: var(--dov-col); }
+.dov__utab th, .dov__utab td { padding: var(--sp-10) var(--sp-12); text-align: left; font-weight: var(--fw-regular); border-bottom: 1px solid var(--line); }
+.dov__utab tbody tr:last-child > * { border-bottom: 0; }
+.dov__utab thead th { padding-block: var(--sp-6); font-size: var(--t-caption); color: var(--text-3); }
+.dov__ucell { display: flex; align-items: flex-start; gap: var(--sp-12); }
+.dov__utab tbody tr:hover > * { background: var(--surface-2); }
+.dov__urank { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); }
+.dov__utab tbody tr:hover .dov__urank { background: var(--surface); }
+.dov__uname { display: grid; font-size: var(--t-body); line-height: var(--lh-body); color: var(--text); }
+.dov__nlink { padding: 2px var(--sp-4); margin: -2px calc(-1 * var(--sp-4)); border: 0; border-radius: 6px; background: none; font: inherit; font-weight: var(--fw-semi); color: var(--uni); cursor: pointer; }
+.dov__nlink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dov__nlink:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dov__urate { color: var(--text-2); }
+@media (max-width: 1100px) { .dov__funnel, .dov__unis { --dov-col: 120px; } }
+@media (max-width: 760px) { .dov__funnel, .dov__unis { --dov-col: 76px; } .dov__utab thead th:nth-child(4), .dov__utab td:nth-child(4) { display: none; } .dov__utab th, .dov__utab td { padding-inline: var(--sp-6); } }
+
+/* Applications and Deposits (3 Dec): two chart cards side by side (one column below 1,100 px). Bars in --uni-dot, the
+   hovered or focused one in --uni with a dark tip above it; the axes and grid recessive. */
+.dov__charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); margin-top: var(--sp-12); }
+@media (max-width: 1100px) { .dov__charts { grid-template-columns: 1fr; } }
+.dov__chart { display: grid; gap: var(--sp-4); padding: var(--sp-20); align-content: start; }
+.dov__clead { margin: 0; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-3); }
+.dov__ctrls { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: var(--sp-12) 0 var(--sp-8); }
+.dov__plot { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 200px 24px; column-gap: var(--sp-8); margin-top: var(--sp-24); }
+.dov__y { position: relative; min-width: 28px; }
+.dov__y span { position: absolute; right: 0; transform: translateY(50%); font-size: var(--t-micro); line-height: 1; color: var(--text-3); }
+.dov__area { position: relative; border-bottom: 1px solid var(--line-strong); }
+.dov__grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.dov__bars { position: absolute; inset: 0; display: flex; align-items: stretch; gap: 2px; }
+.dov__bars.is-day { gap: 0; }
+.dov__bar { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; padding: 0; border: 0; background: none; cursor: pointer; }
+.dov__bar:disabled { cursor: default; }
+.dov__bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dov__fill { width: 100%; border-radius: 4px 4px 0 0; background: var(--uni-dot); transition: background var(--dur-1, 120ms) var(--ease-out); }
+.dov__bars.is-day .dov__fill { border-radius: 1px 1px 0 0; }
+.dov__bar.is-hot .dov__fill { background: var(--uni); }
+.dov__tip { position: absolute; bottom: calc(100% + 8px); transform: translateX(-50%); padding: var(--sp-6) var(--sp-10); border-radius: var(--r-sm, 8px); background: var(--text); color: var(--surface); font-size: var(--t-caption); font-weight: var(--fw-medium); white-space: nowrap; pointer-events: none; z-index: 2; }
+.dov__tip.is-end { transform: translateX(calc(-100% + 12px)); }
+.dov__tip.is-start { transform: translateX(-12px); }
+.dov__x { position: relative; grid-column: 2; }
+.dov__x span { position: absolute; top: var(--sp-6); transform: translateX(-50%); font-size: var(--t-micro); color: var(--text-3); white-space: nowrap; }
+.dov__x span.is-end { transform: translateX(-100%); }
+
+/* the list: six columns that fit without scrolling sideways; the ID, destination and status sit under their cell */
+.dov-sheet.sheet--center { width: min(1080px, calc(100% - 48px)); }
+.dov__table td { vertical-align: top; }
+.dov__strong { font-weight: var(--fw-semi); color: var(--text); }
+.dov__sub { display: block; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.dov__sub.is-closed { color: var(--bad); }
+.dov__none { padding: var(--sp-24) 0; text-align: center; color: var(--text-3); }
+@media (max-width: 760px) {
+  .dov__dates { flex-wrap: wrap; }
+}
+
+/* GSP · Admin › Dashboards › Admissions (Nesil, 4 Dec) */
+.dad__foot { padding-top: var(--sp-12); border-top: 1px solid var(--line); gap: var(--sp-12); }
+.dad__asof { margin-left: auto; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.dad__asof strong { font-weight: var(--fw-semi); color: var(--text-2); }
+.dad__panel { display: grid; gap: var(--sp-12); margin-top: var(--sp-12); }
+.dad__panel > .dov__unis { margin-top: 0; }
+.dad__ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); padding: var(--sp-12) var(--sp-20); }
+.dad__k2 { margin-left: var(--sp-12); }
+.dad__dd--on { width: 300px; } .dad__dd--over { width: 140px; }
+@media (max-width: 640px) { .dad__dd--on, .dad__dd--over { width: 100%; } .dad__k2 { margin-left: 0; } }
+.dad__stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-12); margin: 0; padding: 0; list-style: none; }
+.dad__stats--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dad__stat { position: relative; width: 100%; height: 100%; display: grid; align-content: start; gap: var(--sp-4); padding: var(--sp-16) var(--sp-20) var(--sp-16) calc(var(--sp-20) + 4px); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); text-align: left; font: inherit; color: var(--text); cursor: pointer; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.dad__stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stat, var(--uni-dot)); }
+.dad__stat:hover:not(:disabled) { border-color: var(--line-strong); box-shadow: 0 6px 18px -12px rgb(0 0 0 / 0.25); }
+.dad__stat:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dad__stat:disabled { cursor: default; }
+.dad__stat.is-apps { --stat: var(--uni-dot); }
+.dad__stat.is-offers { --stat: color-mix(in srgb, var(--uni-dot) 70%, var(--surface)); }
+.dad__stat.is-deposits { --stat: color-mix(in srgb, var(--uni-dot) 45%, var(--surface)); }
+.dad__stat.is-cas { --stat: color-mix(in srgb, var(--ok) 60%, var(--surface)); }
+.dad__stat.is-enrolled { --stat: var(--ok); }
+.dad__stat.is-deferred { --stat: var(--line-strong); }
+.dad__stat.is-aged { --stat: var(--you-dot); }
+.dad__slabel { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.dad__sn { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); }
+.dad__stats--3 .dad__sn { font-size: calc(var(--t-title) * 1.35); }
+.dad__sline { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+@media (max-width: 1100px) { .dad__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dad__stats, .dad__stats--3 { grid-template-columns: 1fr 1fr; } }
+.dad__scroll { overflow-x: auto; }
+.dad__utab, .dad__ctab { min-width: 860px; }
+.dad__utab th:not(:first-child), .dad__utab td { width: 10%; }
+.dad__utab th:last-child, .dad__utab td:last-child { width: 14%; }
+.dov__uhead > .btn { flex: none; }
+.dad__ctab th:not(:first-child), .dad__ctab td { width: 17%; }
+.dad__ctab th:last-child, .dad__ctab td:last-child { width: 9%; }
+.dad__utab td, .dad__ctab td { vertical-align: top; }
+.dad__utab td > .dov__sub, .dad__ctab td > .dov__sub { display: block; }
+.dad__zero { color: var(--text-3); }
+.dad__slab { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); white-space: nowrap; }
+.dad__slab.is-to { background: var(--you-bg); color: var(--you); }
+.dad__slab.is-done { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok); }
+.dad__slab.is-none { background: var(--surface-2); color: var(--text-3); }
+.dad__utab td .dov__sub { margin-top: 2px; }
+.dad__age { grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) 84px 96px; }
+.dad__aged { display: grid; justify-items: end; font-size: var(--t-body); }
+@media (max-width: 760px) { .dad__age { grid-template-columns: 1fr auto auto; } .dad__age .dov__agetrack { grid-column: 1 / -1; grid-row: 2; } }
+.dad__days { font-weight: var(--fw-semi); }
+.dad__days.is-amber { color: var(--you); }
+.dad__days.is-red { color: var(--bad); }
+/* an application ID opens the application (Admissions, 4 Dec) */
+.dov__idlink { display: block; width: fit-content; padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--uni); cursor: pointer; }
+.dov__idlink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dov__idlink:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.dov__facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-16) var(--sp-24); margin: 0 0 var(--sp-20); }
+.dov__facts dt { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.dov__facts dd { margin: 2px 0 0; font-size: var(--t-body); line-height: var(--lh-body); color: var(--text); }
+.dov__hist td.is-closed { color: var(--bad); }
+@media (max-width: 640px) { .dov__facts { grid-template-columns: 1fr; } }
+/* nine sections: a little less padding, so they fit one line at 1440; narrower screens scroll the row */
+.dad .atabs__tab { padding: 0 var(--sp-12); }
+/* Count by, its dates and Data as of (Nesil, 4 Dec, 2nd look) */
+.dad__countby { flex: none; width: 260px; }
+.dad__count .control { height: 44px; }
+.dad__count .control[type='date'], .dad__count input[type='date'] { width: 168px; }
+.dad__viewrow { gap: var(--sp-12); }
+.dad__asof { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.dad__edit { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; }
+.dad__edit:hover { background: var(--surface-2); color: var(--text); }
+.dad__edit:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dad__count { padding-top: var(--sp-12); border-top: 1px solid var(--line); }
+
+/* Admissions › Pre-submission (Nesil, 4 Dec) */
+.dad__stat.is-none { --stat: var(--bad); }
+.dad__two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-12); }
+@media (max-width: 1100px) { .dad__two { grid-template-columns: 1fr; } }
+.dad__card { display: grid; align-content: start; gap: var(--sp-4); padding: var(--sp-20) var(--sp-24); }
+.dad__flow { display: grid; margin: var(--sp-12) 0 0; padding: 0; list-style: none; }
+.dad__fstep { display: grid; grid-template-columns: minmax(0, 1.3fr) 96px minmax(0, 1.2fr); align-items: center; gap: var(--sp-16); padding: var(--sp-12) 0; }
+.dad__fstep + .dad__fstep { border-top: 1px solid var(--line); }
+.dad__fname { display: flex; align-items: flex-start; gap: var(--sp-12); font-size: var(--t-body); line-height: var(--lh-body); }
+.dad__fname > span:last-child { display: grid; }
+.dad__fno { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--uni-bg); color: var(--uni); font-size: var(--t-caption); font-weight: var(--fw-semi); }
+.dad__fbig { display: grid; }
+.dad__fbig .dov__nlink { font-size: var(--t-title); line-height: var(--lh-title); justify-self: start; }
+.dad__fmeta { display: grid; gap: var(--sp-4); font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
+.dad__strong { font-weight: var(--fw-semi); color: var(--text); }
+.dad__idlebtn { display: inline-flex; align-items: center; gap: var(--sp-6); width: fit-content; padding: 2px 10px 2px 8px; border: 0; border-radius: 999px; background: var(--you-bg); color: var(--you); font: inherit; font-size: var(--t-caption); font-weight: var(--fw-medium); cursor: pointer; }
+.dad__idlebtn:hover { background: color-mix(in srgb, var(--you-dot) 28%, var(--surface)); }
+.dad__idlebtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dad__bins { display: grid; margin: var(--sp-12) 0 0; padding: 0; list-style: none; }
+.dad__bins li + li { border-top: 1px solid var(--line); }
+.dad__bin { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 72px 64px; align-items: center; gap: var(--sp-16); padding: var(--sp-12) var(--sp-8); border: 0; border-radius: 8px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.dad__bin:hover:not(:disabled) { background: var(--surface-2); }
+.dad__bin:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dad__bin:disabled { cursor: default; }
+.dad__binname { display: flex; align-items: center; gap: var(--sp-12); font-size: var(--t-body); line-height: var(--lh-body); }
+.dad__binic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--uni-bg); color: var(--uni); }
+.dad__binn { font-weight: var(--fw-semi); color: var(--uni); }
+.dad__binpct { font-size: var(--t-caption); color: var(--text-3); }
+@media (max-width: 640px) { .dad__fstep { grid-template-columns: 1fr auto; } .dad__fmeta { grid-column: 1 / -1; } .dad__bin { grid-template-columns: minmax(0, 1fr) auto; } .dad__binpct { display: none; } }
+
+/* Admissions › Post-submission (Nesil, 4 Dec) */
+.dad__stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dad__stats--4 .dad__sn { font-size: calc(var(--t-title) * 1.35); }
+@media (max-width: 1100px) { .dad__stats--4 { grid-template-columns: 1fr 1fr; } }
+.dad__stat.is-static { cursor: default; }
+.dad__stat.is-static:hover { border-color: var(--line); box-shadow: none; }
+.dad__gaps { display: grid; margin: var(--sp-12) 0 0; padding: 0; list-style: none; }
+.dad__gap { display: grid; grid-template-columns: minmax(0, 1fr) 104px 168px; align-items: center; gap: var(--sp-16); padding: var(--sp-12) var(--sp-8); border-radius: 8px; }
+.dad__gap + .dad__gap { border-top: 1px solid var(--line); }
+.dad__gapname { display: grid; gap: 2px; font-size: var(--t-body); line-height: var(--lh-body); }
+.dad__gapto { display: flex; align-items: center; gap: var(--sp-6); color: var(--text-2); }
+.dad__gapto .icon, .dad__gapto svg { flex: none; color: var(--text-3); }
+.dad__gapmed { display: grid; justify-items: start; }
+.dad__gapv { font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); white-space: nowrap; }
+.dad__gap.is-slow .dad__gapv { color: var(--you); }
+.dad__slowpill { margin-top: var(--sp-4); padding: 1px 8px; border-radius: 999px; background: var(--you-bg); color: var(--you); font-size: var(--t-micro); line-height: var(--lh-micro); font-weight: var(--fw-medium); }
+.dad__gapmeta { display: grid; gap: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.dad__gapmeta .dov__nlink { font-weight: var(--fw-semi); }
+.dad__stab th:not(:first-child), .dad__stab td { width: 22%; }
+.dad__stab th:last-child, .dad__stab td:last-child { width: 20%; }
+@media (max-width: 640px) { .dad__gap { grid-template-columns: 1fr auto; } .dad__gapmeta { grid-column: 1 / -1; } }
+
+/* Admissions › Offers (Nesil, 4 Dec) */
+.dad__stats--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dad__stats--5 .dad__sn { font-size: calc(var(--t-title) * 1.35); }
+@media (max-width: 1100px) { .dad__stats--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dad__stats--5 { grid-template-columns: 1fr 1fr; } }
+.dad__offhead { flex-wrap: wrap; }
+.dad__offctrls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); }
+.dad__otab { min-width: 860px; }
+.dad__otab th:not(:first-child), .dad__otab td { width: 13%; }
+.dad__otab th:last-child, .dad__otab td:last-child { width: 15%; }
+.dad__otab td, .dad__otab tbody th { vertical-align: top; }
+.dad__otab td > .dov__sub { display: block; margin-top: 2px; }
+.dad__orate { font-weight: var(--fw-semi); color: var(--text); }
+.dad__sublink { padding: 0; border: 0; background: none; font: inherit; color: var(--uni); cursor: pointer; }
+.dad__sublink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dad__sublink:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+/* Admissions › Deposit to visa (Nesil, 4 Dec) */
+.dad__stats--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.dad__stats--6 .dad__sn { font-size: calc(var(--t-title) * 1.35); }
+@media (max-width: 1100px) { .dad__stats--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dad__stats--6 { grid-template-columns: 1fr 1fr; } }
+.dad__stat--split { cursor: default; display: flex; flex-direction: column; align-items: flex-start; }
+.dad__statmain { display: flex; flex-direction: column; align-items: flex-start; gap: inherit; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.dad__statmain:disabled { cursor: default; }
+.dad__statmain:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 8px; }
+.dad__stat--split .dad__sublink { font-size: var(--t-caption); line-height: var(--lh-caption); margin-top: 2px; }
+.dad__vtab { min-width: 900px; }
+.dad__vtab th:not(:first-child), .dad__vtab td { width: 14%; }
+.dad__vtab th:last-child, .dad__vtab td:last-child { width: 11%; white-space: nowrap; }
+.dad__vtab td { vertical-align: top; }
+.dad__vtab td > .dov__sub { display: block; }
+.dad__otab tbody th, .dad__vtab tbody th { vertical-align: top; }
+
+/* Admissions › Interview tracker and Reports (Nesil, 4 Dec) */
+.dad__ivs { margin-bottom: var(--sp-16); }
+.dad__ivgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-8); margin: var(--sp-16) 0 0; padding: 0; list-style: none; }
+.dad__ivtile { width: 100%; height: 100%; display: grid; align-content: start; gap: var(--sp-4); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font: inherit; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.dad__ivtile:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
+.dad__ivtile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dad__ivtile:disabled { cursor: default; }
+.dad__ivlabel { display: inline-flex; align-items: center; gap: var(--sp-8); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.dad__ivdot { width: 8px; height: 8px; border-radius: 50%; background: var(--iv, var(--line-strong)); flex: none; }
+.dad__ivtile.is-ongoing { --iv: var(--uni-dot); }
+.dad__ivtile.is-passed { --iv: var(--ok); }
+.dad__ivtile.is-resit { --iv: var(--you-dot); }
+.dad__ivtile.is-failed { --iv: var(--bad); }
+.dad__ivn { font-size: calc(var(--t-title) * 1.25); line-height: 1.2; font-weight: var(--fw-semi); }
+.dad__ivpct { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+@media (max-width: 640px) { .dad__ivgrid { grid-template-columns: 1fr 1fr; } }
+.dad__resit { color: var(--you); }
+.dad__repbar { margin-bottom: var(--sp-16); }
+.dad__repgrid { display: grid; gap: var(--sp-16); }
+.dad__repgrid > .card { margin: 0; }
+.dad__bin--why { grid-template-columns: minmax(0, 1fr) 48px 56px; }
+.dad__rtab { min-width: 640px; }
+.dad__rtab th:first-child { width: 34%; }
+.dad__rtab th:nth-child(2), .dad__rtab td:nth-child(2) { width: 18%; }
+.dad__rtab td { vertical-align: top; }
+.dad__rtab td > .dov__sub { display: block; }
+.dad__whys { display: flex; flex-wrap: wrap; gap: var(--sp-6, 6px); margin: 0; padding: 0; list-style: none; }
+.dad__why { display: inline-flex; align-items: center; gap: var(--sp-8); padding: 4px 6px 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text); cursor: pointer; }
+.dad__why:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.dad__why:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dad__whyn { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--uni-bg); color: var(--uni); font-weight: var(--fw-semi); text-align: center; }
+.dad__dtab { min-width: 720px; }
+.dad__dtab th:first-child { width: 36%; }
+.dad__atab, .dad__wtab { min-width: 640px; }
+.dad__atab th:first-child, .dad__wtab th:first-child { width: 30%; }
+.dad__atab tbody th > .dov__sub, .dad__wtab tbody th > .dov__sub { display: block; }
+.dad__atab td, .dad__wtab td { vertical-align: top; }
+.dad__wtab td > .dov__sub { display: block; }
+.dad__grp { text-align: left; border-bottom: 1px solid var(--line); }
+.dad__strongn { font-weight: var(--fw-semi); }
+
+.dad__whygrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-8); margin: var(--sp-16) 0 0; padding: 0; list-style: none; }
+@media (max-width: 1100px) { .dad__whygrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dad__whygrid { grid-template-columns: 1fr 1fr; } }
+.dad__whytile .dad__ivlabel { color: var(--text); }
+.dad__rtab tbody th { vertical-align: top; }
+.dad__rtab th:first-child { width: 28%; }
+.dad__rtab th:nth-child(2), .dad__rtab td:nth-child(2) { width: 14%; }
+
+/* Dashboards › Sales (4 Dec) */
+.dsa__tools { display: flex; align-items: center; gap: var(--sp-8); flex: none; }
+.dsa__search { min-width: 260px; }
+/* the Sales tables: a wide name column, the rest even; counts on top, the rate or note under */
+.dsa__stab, .dsa__rtab, .dsa__etab, .dsa__ctab { min-width: 900px; }
+.dsa__stab th:not(:first-child), .dsa__stab td { width: 12%; }
+.dsa__rtab th:not(:first-child), .dsa__rtab td { width: 8%; }
+.dsa__rtab th:nth-child(2), .dsa__rtab td:nth-child(2), .dsa__rtab th:nth-child(3), .dsa__rtab td:nth-child(3) { width: 12%; }
+.dsa__rtab th:nth-child(8), .dsa__rtab td:nth-child(8) { width: 14%; }
+.dsa__rtab td:nth-child(3) .dov__sub { white-space: nowrap; }
+.dsa__etab th:not(:first-child), .dsa__etab td { width: 18%; }
+.dsa__ctab th:not(:first-child), .dsa__ctab td { width: 14%; }
+.dsa [class*='dsa__'] td, .dsa [class*='dsa__'] tbody th { vertical-align: top; }
+.dsa [class*='dsa__'] td > .dov__sub { display: block; margin-top: 2px; }
+.dsa__stab thead th, .dsa__rtab thead th { vertical-align: bottom; }
+.dsa__mgr th, .dsa__mgr td { background: var(--surface-2); }
+.dsa__mgr .dov__uname { font-weight: var(--fw-semi); }
+.dsa__mgr th .dov__uname .dov__sub { font-weight: var(--fw-book); }
+.dsa__mgr .dov__nlink { font-weight: var(--fw-semi); }
+.dsa__bdm th[scope='row'] { padding-left: var(--sp-24); }
+.dsa__act { display: flex; margin-top: var(--sp-4); padding: 0 var(--sp-8); border-radius: var(--r-pill); font-size: var(--t-caption); line-height: 20px; background: var(--neutral-bg); color: var(--neutral); width: max-content; }
+.dsa__act.is-now { background: var(--ok-bg); color: var(--ok); }
+.dsa__act.is-m1 { background: var(--uni-bg); color: var(--uni); }
+.dsa__act.is-m2 { background: var(--you-bg); color: var(--you); }
+.dsa__inc { display: flex; align-items: center; gap: var(--sp-16) var(--sp-24); flex-wrap: wrap; padding: var(--sp-20) var(--sp-24); }
+.dsa__incmain { flex: 1 1 320px; display: grid; gap: var(--sp-4); }
+.dsa__amount { display: inline-flex; align-items: center; gap: var(--sp-8); height: var(--h-btn); padding: 0 var(--sp-12); border: 1px solid var(--line-input); border-radius: var(--r-ctl); background: var(--surface); }
+.dsa__amount:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dsa__cur { color: var(--text-3); font-size: var(--t-caption); font-weight: 600; }
+.dsa__amount input { width: 9ch; border: 0; outline: 0; background: none; font: inherit; font-size: var(--t-subtitle); font-weight: var(--fw-semi); color: var(--text); }
+.dsa .dad__stats--3 .dad__sn, .dsa .dad__stats--6 .dad__sn { white-space: nowrap; }
+@media (max-width: 760px) { .dov__uhead { flex-wrap: wrap; } .dsa__tools { flex-wrap: wrap; } .dsa__search { min-width: 0; flex: 1; } }
+/* App generation: the chart full width, then a day per column for 14 days, with All and a Total row */
+.dsa__chart { margin-top: var(--sp-12); }
+.dsa__dtab { min-width: 980px; }
+.dsa__dtab th:not(:first-child), .dsa__dtab td { width: 5.4%; padding-inline: var(--sp-8); }
+.dsa__dtab thead th:not(:first-child) { white-space: nowrap; }
+.dsa__dtab .dsa__all, .dsa__dtab thead th:last-child { background: var(--surface-2); }
+.dsa__dtab .dsa__all .dov__nlink, .dsa__total .dov__nlink, .dsa__total .dov__uname { font-weight: var(--fw-semi); }
+.dsa__dtab .dsa__total > * { border-top: 1px solid var(--line-strong); }
+/* An RP's view: Preview as RP, the RP's card with five tiles, then who needs action */
+.dsa__preview { display: flex; align-items: center; gap: var(--sp-12); }
+.dsa__preview .smenu, .dsa__preview > div:last-child { min-width: 340px; }
+.dsa__plabel { color: var(--text-3); font-size: var(--t-label); }
+.dsa__rpcard { gap: var(--sp-12); }
+.dsa__rptiles .dad__sn { font-size: calc(var(--t-title) * 1.35); }
+.dsa__atab th:not(:first-child), .dsa__atab td { width: 18%; }
+.dsa__atab th:last-child, .dsa__atab td:last-child { width: 10%; }
+/* App generation and An RP's view, fuller (7 Dec): a change on the period before, two cards side by side, short lists */
+.dsa__chg.is-up { color: var(--ok); }
+.dsa__chg.is-down { color: var(--bad); }
+.dsa__chg.is-flat { color: var(--text-3); }
+.dsa__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); margin-top: var(--sp-12); }
+.dsa__pair > .card { margin-top: 0; align-content: start; }
+@media (max-width: 1100px) { .dsa__pair { grid-template-columns: 1fr; } }
+.dsa__ltab th:not(:first-child), .dsa__ltab td { width: 34%; }
+.dsa__ltab--3 th:not(:first-child), .dsa__ltab--3 td { width: 15%; }
+.dsa__ltab--3 th:nth-child(2), .dsa__ltab--3 td:nth-child(2) { width: 21%; }
+.dsa__good { color: var(--ok); }
+.dsa__vs { margin-top: var(--sp-8); }
+.dsa__vs .dad__sn { font-size: calc(var(--t-title) * 1.35); }
+/* Headline cards as soft tiles (University tracker, 7 Dec): one soft colour each, a line drawing, a round arrow */
+.dst { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-12); margin: 0; padding: 0; list-style: none; }
+.dst--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dst--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .dst--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .dst, .dst--4, .dst--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dst, .dst--3, .dst--4, .dst--5 { grid-template-columns: 1fr 1fr; } }
+.dst .hue-blue { --h: var(--uni-dot); } .dst .hue-violet { --h: var(--gsp-dot); } .dst .hue-cyan { --h: var(--gsp-4); }
+.dst .hue-mint { --h: var(--ok-dot); } .dst .hue-green { --h: var(--ok); } .dst .hue-amber { --h: var(--you-dot); }
+.dst .hue-orange { --h: color-mix(in srgb, var(--you-dot) 55%, var(--bad-dot)); } .dst .hue-red { --h: var(--bad-dot); } .dst .hue-slate { --h: var(--neutral); }
+.dst__tile { position: relative; width: 100%; height: 100%; min-height: 212px; display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--sp-4); padding: var(--sp-16); border: 1px solid color-mix(in srgb, var(--h) 18%, transparent); border-radius: 28px; text-align: left; font: inherit; color: var(--text); cursor: pointer; overflow: hidden;
+  background: radial-gradient(120% 80% at 85% 0%, color-mix(in srgb, var(--h) 26%, var(--surface)) 0%, transparent 60%), linear-gradient(165deg, color-mix(in srgb, var(--h) 16%, var(--surface)), color-mix(in srgb, var(--h) 6%, var(--surface)));
+  transition: transform .2s var(--ease-out), box-shadow .2s var(--ease-out); }
+.dst__tile:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--h) 70%, transparent); }
+.dst__tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dst__tile:disabled { cursor: default; }
+.dst__top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-8); }
+.dst__label { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); line-height: 1.3; }
+.dst--6 .dst__label { min-height: calc(3 * 1.3em); }
+.dst__go { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--text-2); background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid color-mix(in srgb, var(--h) 22%, transparent); transition: transform .2s var(--ease-out); }
+.dst__tile:hover:not(:disabled) .dst__go { transform: rotate(45deg); }
+.dst__art { width: 100%; height: 72px; align-self: center; fill: none; stroke: color-mix(in srgb, var(--h) 70%, var(--text)); stroke-width: 1; opacity: .75; }
+.dst__art .dot { fill: color-mix(in srgb, var(--h) 80%, var(--text)); stroke: none; }
+.dst__n { font-size: calc(var(--t-display) * 1.05); font-weight: var(--fw-book); line-height: 1; letter-spacing: -0.01em; margin-top: var(--sp-4); }
+.dst__line { font-size: var(--t-caption); color: var(--text-3); }
+@media (prefers-reduced-motion: reduce) { .dst__tile, .dst__go { transition: none; } .dst__tile:hover:not(:disabled) { transform: none; } }
+/* a tile with a link of its own, or one that opens nothing: the tile is a box, its main part the button */
+div.dst__tile { cursor: default; }
+.dst__main { display: grid; grid-template-rows: auto 1fr auto auto; gap: var(--sp-4); height: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.dst__main:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 12px; }
+.dst__main:disabled { cursor: default; }
+div.dst__tile:has(.dst__main:hover:not(:disabled)) { transform: translateY(-2px); box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--h) 70%, transparent); }
+div.dst__tile:has(.dst__main:hover:not(:disabled)) .dst__go { transform: rotate(45deg); }
+div.dst__tile:has(.dst__main) { grid-template-rows: 1fr auto; }
+.dst__tile.is-still { grid-template-rows: auto 1fr auto auto; }
+.dst__extra { font-size: var(--t-caption); }
+.dst__art .fill { fill: color-mix(in srgb, var(--h) 45%, transparent); stroke: none; }
+.dst__n .unit { font-size: .5em; color: var(--text-2); }
+.dst--5 .dst__line { min-height: calc(2 * 1.45em); }
+
+/* Finance (9 Dec, Jovial's design guide): five tiles, Group by and the additional-commission tick on one line, then
+   one table with what each amount is made of or its share under it (no sideways scroll, as on Admissions and Sales). */
+.dfi__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-16); margin-top: var(--sp-20); }
+.dfi__card { margin-top: var(--sp-12); }
+.dfi__th { display: inline; }
+.dfi__th .dfi__tip { margin-left: var(--sp-4); vertical-align: -2px; }
+.dfi__tip { position: relative; display: inline-grid; vertical-align: middle; place-items: center; color: var(--text-3); cursor: help; border-radius: 50%; }
+.dfi__tip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dfi__tipbox { position: absolute; top: calc(100% + 6px); right: -8px; z-index: 5; width: 260px; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-sm); background: var(--text); color: var(--surface); font-size: var(--t-caption); font-weight: var(--fw-regular, 400); line-height: var(--lh-caption); text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out); }
+.dfi__tip:hover .dfi__tipbox, .dfi__tip:focus .dfi__tipbox { opacity: 1; }
+.dfi__good { font-weight: var(--fw-medium); }
+.dfi__tab th[scope="row"] { width: 30%; }
+
+/* Leadership (9 Dec, Jovial's design guide and the reference video): the tabs on the left of one row, the year, the
+   periods and the Targets version on the right. Cards are tables with a column per period and the year total; what a
+   number is made of sits under it. A monthly view shows one quarter's months, so nothing scrolls sideways. */
+.dle__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12) var(--sp-20); }
+.dle__bar > .rtabs, .dle__bar > [role="tablist"] { margin: 0; }
+.dle__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); }
+.dle__ver { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.dle__ver .dov__k { margin: 0; }
+.dle__note { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.dle__dd--fy { width: 170px; } .dle__dd--q { width: 150px; } .dle__dd--ver { width: 230px; }
+.dle__dd--level { width: 200px; } .dle__dd--region { width: 240px; } .dle__dd--proj { width: 260px; } .dle__dd--weeks { width: 170px; }
+.dle__sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.dle__sub .dov__k { margin: 0; }
+.dle__cardtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); margin-top: var(--sp-12); }
+.dle__tab th[scope="row"], .dle__tab thead th:first-child { width: 22%; }
+.dle__tab th:not(:first-child), .dle__tab td { width: auto; }
+.dle__tab td { vertical-align: top; }
+.dle__tab td > .dov__sub { display: block; }
+.dle__tab--compact th:not(:first-child), .dle__tab--compact td { padding-inline: var(--sp-8); }
+.dle__tab--compact th[scope="row"], .dle__tab--compact thead th:first-child { width: 18%; }
+.dle__n { display: inline; }
+.dle__none { color: var(--text-3); }
+.dle__ph { text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; cursor: help; }
+.dle__tab td.is-muted .dle__n, .dle__prog { color: var(--text-3); }
+.dle__tab td.is-met .dle__n { font-weight: var(--fw-semi); }
+.dle__fcs { display: grid; gap: var(--sp-12); }
+.dle__fcs > .dle__card { margin-top: 0; }
+.dle__sum { display: flex; flex-wrap: wrap; gap: var(--sp-24); margin: var(--sp-12) 0 0; }
+.dle__sum > div { display: grid; gap: 2px; }
+.dle__sum dt { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.dle__sum dd { margin: 0; font-size: var(--t-title); line-height: var(--lh-title); font-weight: var(--fw-semi); }
+.dle__sum dd.dov__sub { font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); }
+.dle__tab--fc th[scope="row"], .dle__tab--fc thead th:first-child { width: 30%; }
+@media (max-width: 640px) { .dle__dd--fy, .dle__dd--q, .dle__dd--ver, .dle__dd--level, .dle__dd--region, .dle__dd--proj, .dle__dd--weeks { width: 100%; } .dle__tools, .dle__ver { width: 100%; } }
+
+/* ---------- Targets (10 Dec) ---------- */
+.dtg__card { margin-top: 0; }
+.dtg__how { padding: var(--sp-20) var(--sp-24); }
+.dtg__howhead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
+.dtg__steps { list-style: none; margin: var(--sp-16) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-16); counter-reset: none; }
+.dtg__step { position: relative; display: grid; gap: var(--sp-4); align-content: start; padding: var(--sp-16); border-radius: var(--r-lg); background: var(--surface-2); }
+/* the arrow sits in the middle of the gap, level with the step's icon (16 padding + half of 40) */
+.dtg__steparrow { position: absolute; z-index: 1; top: 36px; right: calc(-1 * (var(--sp-16) / 2) - 14px); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); transform: translateY(-50%); }
+.dtg__stepic { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-bottom: var(--sp-8); border-radius: 50%; background: var(--surface); color: var(--gsp); box-shadow: inset 0 0 0 1px var(--line); }
+.dtg__stepn { font-size: var(--t-caption); color: var(--text-3); }
+.dtg__stept { font-weight: var(--fw-semi); color: var(--text); }
+.dtg__stepd { font-size: var(--t-label); line-height: 1.45; color: var(--text-2); }
+.dtg__levels { list-style: none; margin: var(--sp-12) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-32); }
+.dtg__level { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-12) 0; border-bottom: 1px solid var(--line); }
+.dtg__levelt { display: grid; gap: 2px; min-width: 0; }
+.dtg__levelname { font-weight: var(--fw-semi); }
+.dtg__levelsub { font-size: var(--t-caption); color: var(--text-3); }
+.dtg__levelpick { width: 250px; flex: none; }
+.dtg__vtab tr.is-picked > * { background: var(--surface-2); }
+.dtg__vtab th[scope="row"] { width: 28%; }
+.dtg__vtab td { vertical-align: middle; }
+.dtg__vname { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-semi); color: var(--link); cursor: pointer; text-align: left; }
+.dtg__vname:hover { text-decoration: underline; }
+.dtg__vname[aria-current="true"] { color: var(--text); }
+.dtg__detail .dov__h .pill { margin-left: var(--sp-6); vertical-align: 2px; }
+.dtg__acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); justify-content: flex-end; }
+.dtg__lock { display: flex; align-items: center; gap: var(--sp-8); margin: var(--sp-12) 0 0; padding: var(--sp-10) var(--sp-12); border-radius: var(--r-ctl); background: var(--surface-2); font-size: var(--t-label); color: var(--text-2); }
+.dtg__lock.is-draft { background: var(--gsp-bg); color: var(--gsp); }
+.dtg__tiles { list-style: none; margin: var(--sp-16) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--sp-12); }
+.dtg__tile { display: grid; gap: 2px; padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.dtg__tilek { font-size: var(--t-caption); color: var(--text-3); }
+.dtg__tilen { font-size: var(--t-title); font-weight: var(--fw-semi); color: var(--text); }
+.dtg__tiled { font-size: var(--t-caption); color: var(--text-2); }
+.dtg__ttab th, .dtg__ttab td { border-left: 0 !important; }
+.dtg__ttab tr.is-more > * { border-top-color: transparent; }
+.dtg__ttab tr.is-more th, .dtg__ttab tr.is-more td { border-bottom-color: var(--line); }
+.dtg__ttab tr.is-editing > * { background: var(--surface-2); }
+.dtg__rowact { text-align: right !important; width: 170px !important; }
+.dtg__rowbtns { display: inline-flex; gap: var(--sp-4); }
+.dtg__in { max-width: 120px; }
+.dtg__log { list-style: none; margin: var(--sp-12) 0 0; padding: 0; }
+.dtg__log > li { display: grid; grid-template-columns: 170px 1fr; gap: var(--sp-12); padding: var(--sp-10) 0; border-bottom: 1px solid var(--line); font-size: var(--t-label); }
+.dtg__logwhen { color: var(--text-3); }
+.dtg__logt strong { font-weight: var(--fw-semi); }
+.dtg__form { display: grid; gap: var(--sp-16); }
+.dtg__form--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dtg__p { margin: 0; color: var(--text-2); }
+.dtg__preview { display: flex; gap: var(--sp-8); align-items: flex-start; margin: 0; padding: var(--sp-12); border-radius: var(--r-ctl); background: var(--surface-2); font-size: var(--t-label); color: var(--text-2); }
+.dtg__drop { display: grid; justify-items: center; gap: var(--sp-4); width: 100%; padding: var(--sp-24); border: 1.5px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--text-2); font: inherit; cursor: pointer; }
+.dtg__drop:hover { border-color: var(--gsp); color: var(--gsp); }
+.dtg__dropt { font-weight: var(--fw-semi); color: var(--text); }
+.dtg__dropd { font-size: var(--t-caption); color: var(--text-3); }
+.dtg__file { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.dtg__filen { flex: 1; font-weight: var(--fw-medium); }
+.dtg__report { padding: var(--sp-12); border-radius: var(--r-ctl); background: var(--surface-2); font-size: var(--t-label); }
+.dtg__reportt { display: flex; align-items: center; gap: var(--sp-6); margin: 0 0 var(--sp-6); color: var(--text); }
+.dtg__left { margin: 0; padding-left: var(--sp-20); color: var(--text-2); }
+@media (max-width: 900px) {
+  .dtg__steps, .dtg__levels { grid-template-columns: 1fr; }
+  .dtg__steparrow { display: none; }
+  .dtg__level { flex-wrap: wrap; }
+  .dtg__levelpick { width: 100%; }
+  .dtg__form--2 { grid-template-columns: 1fr; }
+  .dtg__log > li { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* ---------- Dashboard settings (10 Dec) ---------- */
+.dse__access { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-lg); background: var(--uni-bg); color: var(--uni); }
+.dse__access p { flex: 1; margin: 0; color: var(--text); }
+.dse__layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--sp-24); align-items: start; }
+.dse__index { position: sticky; top: var(--sp-16); }
+.dse__index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dse__index button { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); width: 100%; padding: var(--sp-8) var(--sp-12); border: 0; border-radius: var(--r-ctl); background: none; font: inherit; font-size: var(--t-label); color: var(--text-2); text-align: left; cursor: pointer; }
+.dse__index button:hover { background: var(--surface-2); color: var(--text); }
+.dse__index button[aria-current="true"] { background: var(--surface); color: var(--text); font-weight: var(--fw-medium); box-shadow: inset 3px 0 0 var(--gsp-dot), var(--shadow-xs); }
+.dse__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gsp-dot); }
+.dse__main { display: grid; gap: var(--sp-20); }
+.dse__card { margin-top: 0; scroll-margin-top: var(--sp-16); }
+.dse__rows { list-style: none; margin: var(--sp-8) 0 0; padding: 0; }
+.dse__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-24); align-items: start; padding: var(--sp-16) 0; border-bottom: 1px solid var(--line); }
+.dse__row:last-child { border-bottom: 0; }
+.dse__row.is-changed { box-shadow: inset 3px 0 0 var(--gsp-dot); padding-left: var(--sp-12); margin-left: calc(-1 * var(--sp-12)); }
+.dse__what { display: grid; gap: 2px; }
+.dse__label { font-weight: var(--fw-semi); color: var(--text); }
+.dse__help { font-size: var(--t-label); color: var(--text-2); }
+.dse__used { font-size: var(--t-caption); color: var(--text-3); }
+.dse__val { display: grid; gap: var(--sp-8); justify-items: start; }
+.dse__num { display: grid; gap: 4px; }
+.dse__numbox { display: flex; align-items: center; gap: var(--sp-8); }
+.dse__numbox .control, .dse__numbox input { width: 110px; }
+.dse__unit, .dse__unitline { font-size: var(--t-label); color: var(--text-3); }
+.dse__err { font-size: var(--t-caption); color: var(--bad); }
+.dse__select { width: 260px; }
+.dse__fixed { display: inline-flex; align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-12); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--text-2); }
+.dse__toggles { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
+.dse__tog { display: inline-flex; align-items: center; gap: var(--sp-4); height: 32px; padding: 0 var(--sp-12); border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); font: inherit; font-size: var(--t-label); color: var(--text-2); cursor: pointer; }
+.dse__tog[aria-pressed="true"] { border-color: var(--gsp-line); background: var(--gsp-bg); color: var(--gsp); }
+.dse__tog:disabled { cursor: not-allowed; }
+.dse__chipsw { display: grid; gap: 4px; }
+.dse__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); }
+.dse__chip { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 var(--sp-4) 0 var(--sp-12); border-radius: var(--r-pill); background: var(--surface-2); font-weight: var(--fw-medium); }
+.dse__chip button { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
+.dse__chip button:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.dse__chip button:disabled { opacity: 0.4; cursor: not-allowed; }
+.dse__chipadd input, .dse__chipadd .control { width: 76px; height: 32px; }
+.dse__bands { display: flex; width: 100%; max-width: 420px; border-radius: var(--r-ctl); overflow: hidden; }
+.dse__band { flex: 1; padding: var(--sp-6) var(--sp-4); text-align: center; font-size: var(--t-caption); color: var(--text); background: color-mix(in srgb, var(--gsp-dot) calc(10% + var(--k) * 45%), var(--surface)); }
+.dse__band + .dse__band { border-left: 2px solid var(--surface); }
+.dse__loglines { margin: var(--sp-4) 0 0; padding-left: var(--sp-20); color: var(--text-2); }
+.dse__bar { position: sticky; bottom: var(--sp-16); z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-12); margin-top: var(--sp-8); padding: var(--sp-12) var(--sp-16); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+.dse__bar > span { margin-right: auto; }
+@media (max-width: 900px) {
+  .dse__layout { grid-template-columns: 1fr; }
+  .dse__index { position: static; }
+  .dse__index ol { display: flex; flex-wrap: wrap; }
+  .dse__index button { width: auto; }
+  .dse__row { grid-template-columns: 1fr; gap: var(--sp-10); }
+  .dse__access { flex-wrap: wrap; }
+}
+
+/* 14 Dec (Nesil): Dashboard in the other GSP roles: which dashboard (a dropdown, not tabs), and the access to it */
+.rdash__pick { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-12); margin: 0 0 var(--sp-16); }
+.rdash__k { font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text-2); }
+.rdash__pick .dd { width: 260px; }
+.rdash__lvl { display: inline-flex; align-items: center; gap: var(--sp-6); font-size: var(--t-caption); color: var(--text-3); }
+.dse__ro { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
+@media (max-width: 599px) { .rdash__pick .dd { width: 100%; } }
