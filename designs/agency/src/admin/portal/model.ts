@@ -86,7 +86,7 @@ export const GROUPS: NavGroup[] = [
       { key: 'users', label: 'Users', short: 'Users', icon: 'user' },
       { key: 'regions', label: 'Sales Regions', short: 'Regions', icon: 'globe' },
       { key: 'permissions', label: 'Permission Roles', short: 'Roles', icon: 'key' },
-      { key: 'emails', label: 'Emails', short: 'Emails', icon: 'mail' },
+      { key: 'emails', label: 'Inbox', short: 'Inbox', icon: 'mail' }, // Jovial, 14 Dec: User Roles › Inbox (its email groups, then Mail Categories)
     ],
   },
   {

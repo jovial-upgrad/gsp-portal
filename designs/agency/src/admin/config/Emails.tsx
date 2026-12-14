@@ -56,7 +56,7 @@ export function Emails({ cfg, change, say }: ConfigProps) {
   };
   return (
     <>
-      <PageHead title="Emails" lead="GSP’s shared mailboxes, who can view each one or send from it, and the categories mail is sorted into.">
+      <PageHead title="Inbox" lead="GSP’s shared mailboxes, who can view each one or send from it, and the categories mail is sorted into.">
         <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setEdit('new')}>
           Add Email Group
         </Button>
