@@ -7,7 +7,9 @@ import { useConfirm } from '../../../components/ConfirmDialog';
 import { countryByName } from '../../../data/partners';
 import {
   GRADING,
-  HIGHEST,
+  HIGHEST_PROGRAM,
+  eduOfProgram,
+  highestName,
   LANGUAGES,
   LEVEL_NAME,
   STUDY_LEVELS,
@@ -60,12 +62,13 @@ export function Education({ s, update, saved }: { s: Student; update: Update; /*
           id="re-highest"
           label="Highest education"
           required
-          value={s.highest}
-          options={HIGHEST}
+          value={highestName(s)}
+          options={HIGHEST_PROGRAM.map((n) => [n, n] as [string, string])}
           hint="The highest education is required. Other levels are optional."
           onChange={(v) => {
-            const h = v as Level;
-            update((p) => ({ ...p, highest: h, edu: { ...p.edu, [h]: p.edu[h] ?? emptyEdu(p.eduCountry) } }));
+            // Jovial, 14 Dec: a program level, read as its education level for the profile
+            const h = eduOfProgram(v);
+            update((p) => ({ ...p, highest: h, highestName: v, edu: { ...p.edu, [h]: p.edu[h] ?? emptyEdu(p.eduCountry) } }));
           }}
         />
       </div>

@@ -150,6 +150,8 @@ export function NewApplication({
 
   const fit = s && c && intake ? checkFit(s, c, intake) : null;
   const hard = fit?.reasons.some((r) => r.ok === 'no' && (r.title === 'Where they live' || r.title === 'Intake'));
+  // Jovial, 14 Dec: a restricted territory stops the application and nudges to another course
+  const hardWhy = fit?.reasons.find((r) => r.ok === 'no' && (r.title === 'Where they live' || r.title === 'Intake'))?.title;
   const dupe = s && c ? apps.find((a) => a.studentId === s.id && a.courseId === c.id && a.intake === intake && a.status !== 'closed') : undefined;
   // what this application asks for: the course's documents, read for the student (required ones first)
   const docs = s && c ? docsFor(s, c).sort((x, y) => Number(y.need === 'required') - Number(x.need === 'required')) : [];
@@ -251,7 +253,7 @@ export function NewApplication({
             : dupe
               ? `${s.first} already has this application.`
               : hard
-                ? 'This one can’t go ahead: see why above.'
+                ? (hardWhy === 'Where they live' ? `${c.uni.name} doesn’t take students from where ${s.first} lives: choose another course${alts.length ? ', like one above' : ''}.` : 'This one can’t go ahead: see why above.')
                 : fit?.verdict === 'Not eligible'
                   ? 'You can still start it, but the university will likely say no.'
                   : ''}
@@ -608,7 +610,7 @@ export function NewApplication({
                     </ul>
                     {alts.length > 0 && (
                       <div className="naalts">
-                        <p className="naalts__k">Close courses {s.first} can be offered</p>
+                        <p className="naalts__k">{hardWhy === 'Where they live' ? `Choose another course: ${s.first} can apply to these` : `Close courses ${s.first} can be offered`}</p>
                         <ul className="naalts__list">
                           {alts.map((m) => (
                             <li key={m.c.id} className="naalt">

@@ -109,7 +109,7 @@ export const NEED_LABEL: Record<keyof Need, string> = {
   area: 'study area',
 };
 /** What the brief still needs; the state or province is optional (Nesil, 3 Nov). */
-export const missingNeed = (n: Need) => (Object.keys(NEED_LABEL) as (keyof Need)[]).filter((k) => k !== 'state' && !n[k]);
+export const missingNeed = (n: Need) => (Object.keys(NEED_LABEL) as (keyof Need)[]).filter((k) => k !== 'state' && k !== 'country' && !n[k]); // Jovial, 14 Dec: the student's country is optional
 
 /* ---------- typo-tolerant matching ---------- */
 

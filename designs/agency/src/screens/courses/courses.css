@@ -1259,3 +1259,7 @@ button.ecard__head:focus-visible { outline: 2px solid var(--focus); outline-offs
 }
 /* 3 Dec: View in Institution is a button that reads as the link beside it */
 button.cs-web { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+/* Jovial, 14 Dec: the student is a search box inside the capsule (SearchPick), borderless, filling it */
+.fsearch__who > .cbx { flex: 1; min-width: 0; }
+.fsearch__who > .cbx > .control { height: 50px; border: 0; background: transparent; box-shadow: none; border-radius: var(--r-pill); padding-left: var(--sp-16); }
+.fsearch__who > .cbx > .control:focus-within { box-shadow: none; }
