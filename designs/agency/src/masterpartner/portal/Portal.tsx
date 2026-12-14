@@ -12,14 +12,14 @@ import { sampleOps, type OpsRp } from '../../rpops/records/data';
 import { mpInvite, mpOfUser, setUserOn, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
 import { USER_TONE, UserOnOff, UserSheet } from '../../rpops/records/MasterPartners';
 import { Sheet } from '../../components/Sheet';
-import { Toast } from '../../institution/records/parts';
+import { RecordTabs, Toast } from '../../institution/records/parts';
 import { dateTimeText, nowIso, rpStatusLabel } from '../../institution/data/records';
 import { dateText } from '../../institution/data/records';
 import { Facts, Pill, Section as Block, type Tone } from '../../institution/records/parts';
 import { useComm } from '../../finance/commission/store';
 import { MpEarningTiles, MpEarnings } from '../../finance/commission/MpEarnings';
 type MpTileKey = Parameters<Parameters<typeof MpEarningTiles>[0]['onPick']>[0];
-import { HIDE, NAV, TABS, type NavItem, type Section } from './model';
+import { HIDE, NAV, TABS, type NavItem, type ProfileTab, type Section } from './model';
 import { Students } from '../../screens/students/Students';
 import { Applications, type AppsStart } from '../../screens/applications/Applications';
 import { FindCourses } from '../../screens/courses/FindCourses';
@@ -76,6 +76,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
   const keys = NAV.map((n) => n.key) as string[];
   const [section, setSection] = useState<Section>(start && keys.includes(start.section) ? (start.section as Section) : 'home');
   const comm = useComm();
+  const [profTab, setProfTab] = useState<ProfileTab>('details');
   const go = (k: Section) => {
     setJump(undefined);
     setSection(k);
@@ -191,6 +192,29 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
     </div>
   );
 
+  // Jovial, 14 Dec: Documents is a tab of Profile
+  const docsTab = (
+    <RecordDocs
+      id="mp-docs"
+      note="Your documents and your RPs’, from the old platform and filed since. Belongs to says whose each is; only yours can be changed."
+      docs={allDocs}
+      cats={PARTNER_DOC_CATEGORIES}
+      canEdit
+      owners={{ of: (d) => ownerOf.get(d.id) ?? mp.name, canChange: (d) => ownerOf.get(d.id) === mp.name }}
+      onAdd={(v) => {
+        const d = newRecordDoc(v, `${user.name} (${mp.name})`);
+        setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: [...x.docs, d] } : x)));
+        say(`${v.file.name} uploaded.`);
+      }}
+      onReplace={(d, file) => {
+        setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, `${user.name} (${mp.name})`), id: y.id } : y)) } : x)));
+        say(`${d.file.name} replaced.`);
+      }}
+      onMove={(d, to) => setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.map((y) => (y.id === d.id ? movedDoc(y, to) : y)) } : x)))}
+      onDelete={(d) => setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.filter((y) => y.id !== d.id) } : x)))}
+    />
+  );
+
   const content =
     section === 'home' ? (
       <div className="ipage mp-home">
@@ -201,11 +225,11 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           </div>
         </header>
         <div className="atiles itiles" role="group" aria-label="At a glance">
-          <button type="button" className="atile itile itile--ok" onClick={() => go('rps')}>
+          <button type="button" className="atile itile itile--ok" onClick={() => (setProfTab('rps'), go('profile'))}>
             <span className="atile__n num">{mine.length}</span>
             <span className="atile__label">Recruitment partners</span>
           </button>
-          <button type="button" className="atile itile itile--gsp" onClick={() => go('rps')}>
+          <button type="button" className="atile itile itile--gsp" onClick={() => (setProfTab('rps'), go('profile'))}>
             <span className="atile__n num">{total}</span>
             <span className="atile__label">Enrolments</span>
           </button>
@@ -221,16 +245,6 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Commission</Button>}>
           <MpEarningTiles mp={mp.id} onPick={(k) => (setEarnStart({ tile: k, key: Date.now() }), go('earnings'))} />
         </Block>
-      </div>
-    ) : section === 'rps' ? (
-      <div className="ipage">
-        <header className="stu__head">
-          <div className="stu__titles">
-            <h1 className="page__title">Recruitment partners</h1>
-            <p className="stu__lead">The RPs linked to {mp.name}. GSP links and unlinks them.</p>
-          </div>
-        </header>
-        {mine.length ? rpTable : <p className="muted ops-empty">No RPs are linked to {mp.name} yet.</p>}
       </div>
     ) : section === 'students' ? (
       <Students
@@ -279,34 +293,6 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         onOpenShortlist={(id) => jumpTo({ section: 'students', open: id, tab: 'shortlist' })}
         from={{ org: mp.name, name: user.name, email: user.email }}
       />
-    ) : section === 'documents' ? (
-      <div className="ipage">
-        <header className="stu__head">
-          <div className="stu__titles">
-            <h1 className="page__title">Documents</h1>
-            <p className="stu__lead">{mp.name}’s documents and its RPs’. Upload yours here; an RP’s are to look at.</p>
-          </div>
-        </header>
-        <RecordDocs
-          id="mp-docs"
-          note="Your documents and your RPs’, from the old platform and filed since. Belongs to says whose each is; only yours can be changed."
-          docs={allDocs}
-          cats={PARTNER_DOC_CATEGORIES}
-          canEdit
-          owners={{ of: (d) => ownerOf.get(d.id) ?? mp.name, canChange: (d) => ownerOf.get(d.id) === mp.name }}
-          onAdd={(v) => {
-            const d = newRecordDoc(v, `${user.name} (${mp.name})`);
-            setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: [...x.docs, d] } : x)));
-            say(`${v.file.name} uploaded.`);
-          }}
-          onReplace={(d, file) => {
-            setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, `${user.name} (${mp.name})`), id: y.id } : y)) } : x)));
-            say(`${d.file.name} replaced.`);
-          }}
-          onMove={(d, to) => setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.map((y) => (y.id === d.id ? movedDoc(y, to) : y)) } : x)))}
-          onDelete={(d) => setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, docs: x.docs.filter((y) => y.id !== d.id) } : x)))}
-        />
-      </div>
     ) : section === 'earnings' ? (
       <div className="ipage">
         <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} start={earnStart?.tile ?? ''} />
@@ -316,9 +302,24 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
         <header className="stu__head">
           <div className="stu__titles">
             <h1 className="page__title">Profile</h1>
-            <p className="stu__lead">To change these, ask your BDM at GSP ({mp.recruitment}). Your team is below.</p>
+            <p className="stu__lead">{mp.name}: its details, team, documents and recruitment partners. To change the details, ask your BDM at GSP ({mp.recruitment}).</p>
           </div>
         </header>
+        {/* Jovial, 14 Dec: Team, Documents and Recruitment partners are Profile's tabs, not menu items */}
+        <RecordTabs
+          id="mp-prof"
+          label="Profile"
+          tab={profTab}
+          setTab={setProfTab}
+          tabs={[
+            { key: 'details', label: 'Details' },
+            { key: 'team', label: 'Team', n: mp.users.length },
+            { key: 'documents', label: 'Documents', n: allDocs.length },
+            { key: 'rps', label: 'Recruitment partners', n: mine.length },
+          ]}
+        />
+        <div id="mp-prof-panel" role="tabpanel" aria-labelledby={`mp-prof-${profTab}`}>
+        {profTab === 'details' && (
         <Block title="Business details" id="mp-prof-details">
           <Facts
             items={[
@@ -333,7 +334,9 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
             ]}
           />
         </Block>
+        )}
         {/* Jovial, 14 Dec: the team sits under Profile (no branches, no counsellors) */}
+        {profTab === 'team' && (
       <div className="mp-team">
         <header className="stu__head" id="mp-team">
           <div className="stu__titles">
@@ -392,6 +395,10 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           </table>
         </div>
       </div>
+        )}
+        {profTab === 'documents' && docsTab}
+        {profTab === 'rps' && (mine.length ? rpTable : <p className="muted ops-empty">No RPs are linked to {mp.name} yet. GSP links and unlinks them.</p>)}
+        </div>
         <p>
           <Button variant="secondary" onClick={onSignOut}>
             Sign out

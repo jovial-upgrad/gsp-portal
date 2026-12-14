@@ -7,16 +7,16 @@ import type { IconName } from '../../components/Icon';
  * partners (to look at); Commission (its own lines and invoices);
  * Documents (its own and its RPs', with whose each is; no onboarding); Profile, with its Team (its users: no branches, no counsellors; Jovial, 14 Dec).
  */
-export type Section = 'home' | 'students' | 'applications' | 'courses' | 'rps' | 'earnings' | 'documents' | 'profile';
+export type Section = 'home' | 'students' | 'applications' | 'courses' | 'earnings' | 'profile';
+/** Jovial, 14 Dec: Team, Documents and Recruitment partners are tabs of Profile, not menu items. */
+export type ProfileTab = 'details' | 'team' | 'documents' | 'rps';
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 export const NAV: NavItem[] = [
   { key: 'home', label: 'Home', short: 'Home', icon: 'home' },
   { key: 'students', label: 'Students', short: 'Students', icon: 'people' },
   { key: 'applications', label: 'Applications', short: 'Apps', icon: 'doc' },
   { key: 'courses', label: 'Find courses', short: 'Courses', icon: 'search' },
-  { key: 'rps', label: 'Recruitment partners', short: 'RPs', icon: 'partner' },
   { key: 'earnings', label: 'Commission', short: 'Commission', icon: 'wallet' },
-  { key: 'documents', label: 'Documents', short: 'Docs', icon: 'file' },
   { key: 'profile', label: 'Profile', short: 'Profile', icon: 'user' },
 ];
 /** On phones the tab bar holds five (Jovial, 14 Dec: the day-to-day pages). */

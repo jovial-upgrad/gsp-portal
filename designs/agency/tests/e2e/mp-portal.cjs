@@ -15,7 +15,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const menu = async (label) => { await p.evaluate((l) => [...document.querySelectorAll('.pnav button')].find((x) => x.textContent.trim() === l)?.click(), label); await wait(900); };
   await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(800);
   const nav = await p.locator('.pnav .pnav__label').allInnerTexts();
-  ok(['Home', 'Students', 'Applications', 'Find courses', 'Recruitment partners', 'Commission', 'Documents'].every((x) => nav.includes(x)) && !nav.includes('Team') && !nav.includes('Users'), `menu: ${nav.join(', ')}`);
+  // Jovial, 14 Dec: Team, Documents and Recruitment partners are Profile's tabs
+  ok(['Home', 'Students', 'Applications', 'Find courses', 'Commission', 'Profile'].every((x) => nav.includes(x)) && !['Team', 'Users', 'Documents', 'Recruitment partners'].some((x) => nav.includes(x)), `menu: ${nav.join(', ')}`);
   await shot('mp-home');
   await menu('Students');
   const rows = await p.locator('tbody tr').count();
@@ -39,14 +40,18 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await shot('mp-app');
   await menu('Find courses');
   ok(!/commission/i.test(await p.locator('main').innerText()), 'find courses: no commission');
-  await menu('Documents');
+  await menu('Profile'); await p.click('#mp-prof-documents'); await wait(600);
   const head = await p.locator('.recdocs thead').innerText();
   ok(/Belongs to/.test(head), 'documents: Belongs to column');
   const owners = new Set(await p.locator('.recdocs tbody td[data-label="Belongs to"]').allInnerTexts());
   ok(owners.size >= 1, `documents: owners ${[...owners].join(', ')}`);
   await shot('mp-docs');
-  await menu('Profile');
-  ok(await p.locator('#mp-team').isVisible(), 'profile: the team');
+  await p.click('#mp-prof-team'); await wait(500);
+  ok(await p.locator('#mp-team').isVisible(), 'profile: the Team tab');
+  await p.click('#mp-prof-rps'); await wait(500);
+  ok(/Himalayan Study Centre/.test(await p.locator('#mp-prof-panel').innerText()), 'profile: the Recruitment partners tab lists the linked RPs');
+  const tabsP = await p.locator('[role=tablist][aria-label="Profile"] [role=tab]').allInnerTexts();
+  ok(tabsP.map((t) => t.replace(/\s*\d+$/, '').trim()).join('|') === 'Details|Team|Documents|Recruitment partners', `profile tabs: ${tabsP.join(', ')}`);
   ok(errs.length === 0, `no page errors ${errs.slice(0, 2).join(' | ')}`);
   await b.close();
   console.log(`\n${pass} passed, ${fail} failed`);
