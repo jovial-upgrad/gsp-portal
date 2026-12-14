@@ -76,6 +76,7 @@ export type StatusKey =
   | 'accrefund'
   | 'reacc'
   // Visa
+  | 'visaappt'
   | 'visasub'
   | 'startdate'
   | 'visarefund'
@@ -183,6 +184,8 @@ export const STATUS: Record<StatusKey, StatusDef> = {
   accrefund: { stage: 6, owner: 'uni', text: 'Deposit refund pending', branch: 'If the student doesn’t go ahead after paying' },
   reacc: { stage: 6, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
   // 8. Visa: lodged by the agency or by GSP, never both; the lodgement proof comes in at Visa decision pending
+  // Jovial, 14 Dec (late): the student's visa appointment (biometrics or interview), booked by whoever lodges the visa
+  visaappt: { stage: 7, owner: 'you', text: 'Visa appointment booked', usual: 14, branch: 'If the visa office gives the student an appointment' },
   visasub: { stage: 7, owner: 'you', text: 'Visa decision pending', usual: 28, doc: { by: 'lodger', name: 'Visa lodgement proof' }, checked: 'uni' },
   startdate: { stage: 7, owner: 'gsp', text: 'Visa granted', doc: { by: 'lodger', name: 'Visa' } },
   visarefund: { stage: 7, owner: 'uni', text: 'Deposit refund pending', branch: 'If the visa is refused after the deposit' },
@@ -197,7 +200,7 @@ export const STATUS_ORDER = Object.keys(STATUS).filter((k) => k !== 'closed') as
 /** Document re-upload pending, in each stage that has one (none at Application initiated, Submitted to university or Enrolment). */
 export const REUPLOAD_AT: (StatusKey | undefined)[] = STAGES.map((_, i) => STATUS_ORDER.find((k) => STATUS[k].stage === i && STATUS[k].reupload));
 /** The status a stage starts at: where an application arrives when GSP moves it into the stage. */
-export const stageEntry = (stage: number) => STATUS_ORDER.find((k) => STATUS[k].stage === stage)!;
+export const stageEntry = (stage: number) => (STATUS_ORDER.find((k) => STATUS[k].stage === stage && !STATUS[k].branch) ?? STATUS_ORDER.find((k) => STATUS[k].stage === stage))!;
 
 /**
  * An application's dated status changes (R431, 4 Dec): the ones it recorded (`moves`), else what its record says for
@@ -562,7 +565,7 @@ export function docChecked(k: StatusKey, a: Pick<Application, 'files' | 'since'>
 export const ownerAt = (k: StatusKey, a: Pick<Application, 'visaBy' | 'files' | 'since'>): AppOwner => {
   const def = STATUS[k];
   if (def.checked && docChecked(k, a)) return def.checked;
-  return k === 'visasub' ? a.visaBy ?? 'you' : def.owner;
+  return k === 'visasub' || k === 'visaappt' ? a.visaBy ?? 'you' : def.owner;
 };
 /** The agency's documents GSP hasn't checked yet: the latest copy of each, sent and not verified. */
 export function toCheck(a: Application) {

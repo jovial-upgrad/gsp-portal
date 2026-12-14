@@ -16,6 +16,9 @@ export type SignupForm = {
   state: string;
   city: string;
   email: string;
+  /** Jovial, 14 Dec (late): where commission statements go; the same as the sign-up email unless they say otherwise. */
+  commSame?: boolean;
+  commEmail?: string;
   dial: string;
   phone: string;
   ownerSame: boolean;
@@ -95,6 +98,8 @@ export const EMPTY_FORM: SignupForm = {
   state: '',
   city: '',
   email: '',
+  commSame: true,
+  commEmail: '',
   dial: '+91',
   phone: '',
   ownerSame: true,
@@ -209,6 +214,10 @@ export function validateRegister(s: SignupState): Errors {
   else if (!isEmail(f.email)) e.email = 'Enter a full email address, like you@youragency.com.';
   // Demo 1 (R313): one email, one account, across every RP's users and GSP's
   else if (emailInUse(f.email)) e.email = EMAIL_TAKEN;
+  if (f.commSame === false) {
+    if (!f.commEmail?.trim()) e.commEmail = 'Enter the email commission statements go to.';
+    else if (!isEmail(f.commEmail)) e.commEmail = 'Enter a full email address, like accounts@youragency.com.';
+  }
   return e;
 }
 
@@ -239,7 +248,7 @@ export function validateDetails(s: SignupState): Errors {
 export const registrantTeam = (f: Pick<SignupForm, 'first' | 'last' | 'email'>) => [{ id: 'me', name: `${f.first} ${f.last}`.trim(), email: f.email.trim(), role: ADMIN_ROLE }];
 
 /** Field order for the error count and focus. */
-export const REGISTER_ORDER: (keyof SignupForm)[] = ['biz', 'country', 'phone', 'email'];
+export const REGISTER_ORDER: (keyof SignupForm)[] = ['biz', 'country', 'phone', 'email', 'commEmail'];
 export const DETAILS_ORDER: (keyof SignupForm)[] = [
   'first', 'last', 'biz', 'country', 'state', 'city', 'phone',
   'ownerName', 'ownerEmail', 'ownerPhone',
