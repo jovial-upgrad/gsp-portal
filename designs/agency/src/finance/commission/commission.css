@@ -1030,16 +1030,5 @@
 .clanding__six thead th { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); }
 .clanding__by { display: block; font-size: var(--t-caption); color: var(--text-3); }
 
-/* Who sees what (Jovial, 14 Dec): an application's RP lines as Finance, the RP and a BDM see them */
-.cwho { display: grid; gap: var(--sp-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-top: var(--sp-8); }
-.cwho__col { min-width: 0; padding: var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
-.cwho__h { margin: 0 0 var(--sp-8); font-size: var(--t-label); font-weight: 600; color: var(--text); }
-.cwho__grp + .cwho__grp { margin-top: var(--sp-10); }
-.cwho__src { margin: 0 0 var(--sp-4, 4px); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); }
-.cwho__list { display: grid; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
-.cwho__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-8); align-items: baseline; font-size: var(--t-caption); }
-.cwho__list li > span:first-child { overflow-wrap: anywhere; color: var(--text); }
-.cwho__list li > :last-child { grid-column: 1 / -1; justify-self: start; }
 /* money tiles: the amount on one line */
 .clanding .atile__n { font-size: 1.375rem; line-height: 1.75rem; white-space: nowrap; }
-.cwho { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
