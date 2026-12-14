@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../../components/Icon';
 import { GlassRim } from '../../components/GlassRim';
-import type { NavGroup, Section } from './model';
+import type { IconName } from '../../components/Icon';
+
+/** A menu group: its pages (any portal's sections). */
+type FlyGroup<K extends string> = { key: string; label: string; icon: IconName; items: { key: K; label: string; icon: IconName }[] };
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -13,7 +16,7 @@ const ease = [0.2, 0.8, 0.2, 1] as const;
  * Enter or Space opens a page, Esc or a click elsewhere closes it and focus goes back to the group. It renders into
  * the overlay layer, so nothing clips it.
  */
-export function Flyout({ group, anchor, section, onPick, onClose }: { group: NavGroup | null; anchor: HTMLElement | null; section: Section; onPick: (k: Section) => void; onClose: (refocus?: boolean) => void }) {
+export function Flyout<K extends string>({ group, anchor, section, onPick, onClose }: { group: FlyGroup<K> | null; anchor: HTMLElement | null; section: K; onPick: (k: K) => void; onClose: (refocus?: boolean) => void }) {
   const reduce = useReducedMotion();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);

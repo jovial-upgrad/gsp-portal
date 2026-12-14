@@ -643,6 +643,9 @@ GSP's Finance team (Nesil, 6 Nov): commission on applications and partners; the 
 - [x] Jovial with Suman, 8 Dec (the last Finance review, R506–R512): **credit notes** take the amount to credit (less or more, paid lines too, the next CN number filled in, Why optional) and save in one window; **CSV downloads** queue and retry, so a second and third export work in the viewer; **every line has the same few actions** (Open, Edit, its invoice, Mark paid, Credit note) and everything else is in its record, one window at a time; **Mark paid** without bank account or date received (AUD from Xero optional); RP invoices **approved or sent back in the line's record**; **Edit (this month)** on invoiced and paid lines; **transaction date** column; no All lines / Tiers to unlock tabs; four filters, the rest under More filters; checkbox centred, cells padded; **additional commission paid like the base** (or once, or each year); **Choose notices** (Lav); **Agent change** closing reason; the application's **Commission by kind**; applications-by-status links and CSV; Admissions' application page names the application's own RP. (8 Dec, branch fin-final)
   - Not built: change of agent's part commission (Suman and Jovial: handled by hand).
 
+- [x] Jovial, 14 Dec: **Finance's sidebar grouped**: Commissions (overview, lines, setup) and Partners (RPs, master partners, institution partners, universities); no Courses. (14 Dec, branch finance-nav, R565)
+  - Open: Commission overview needs rethinking (Jovial, 14 Dec).
+
 ## GSP · View Only
 
 GSP · Institution's pages for people who only need to look (Nesil, 6 Nov).
