@@ -37,8 +37,9 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     ok(await dlg().count() === 1 && await dlg().locator('.lw-pane .sheet-inline').count() === 1, `${item} opens inside the record`);
     await dlg().locator('.lw-pane .sheet-inline__x').first().click(); await wait(400);
   }
-  await dlg().locator('.lw-aud button', { hasText: 'Enter' }).click(); await dlg().locator('.lw-aud input').fill('1234'); await dlg().locator('.lw-aud').getByRole('button', { name: 'Save' }).click(); await wait(500);
-  ok(/AUD 1,234/.test(await dlg().locator('.lw-aud').innerText()), 'AUD from Xero is entered in the record');
+  // 14 Dec: the line has its AUD at Admin's rate already, so the button is Change
+  await dlg().locator('.lw-aud button', { hasText: /^(Enter|Change)$/ }).click(); await dlg().locator('.lw-aud input').fill('1234'); await dlg().locator('.lw-aud').getByRole('button', { name: 'Save' }).click(); await wait(500);
+  ok(/AUD 1,234/.test(await dlg().locator('.lw-aud').innerText()), 'the AUD is entered in the record, in place of the converted amount');
   // raise invoice from the record's top (its own window; the record comes back)
   await dlg().locator('.lw-top').getByRole('button', { name: /^Raise invoice/ }).click(); await wait(600);
   await dlg().last().locator('input').first().fill('8101'); await dlg().last().getByRole('button', { name: 'Raise invoice' }).click(); await wait(1000);

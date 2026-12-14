@@ -63,6 +63,7 @@ import { MailboxContext } from '../../mailbox/LinkedMail';
 import { sampleMailbox, type Mailbox } from '../../data/mailbox';
 // 9 Nov (Jovial): Commissions' own pages, and the commission store every role reads
 import { Setup, type SetupStart } from '../commission/Setup';
+import { CommLanding } from '../commission/Landing';
 import { Lines } from '../commission/Lines';
 import { CommNavProvider, type CommNav } from '../commission/parts';
 import { commNotes } from '../commission/engine';
@@ -437,6 +438,8 @@ export function Portal({
         onOpenLink={openLink}
         start={workStart}
       />
+    ) : section === 'commission' ? (
+      <CommLanding res={lines} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={(sd, st) => (setLinesStart({ side: sd, who: [], statuses: st, key: Date.now() }), go('lines'))} />
     ) : section === 'lines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'dashboards' ? (

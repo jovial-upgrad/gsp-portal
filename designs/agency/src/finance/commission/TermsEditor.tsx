@@ -17,8 +17,8 @@ import { CURRENCY } from '../../data/courses';
 import { sampleFx } from '../../admin/data/config';
 import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso } from '../../institution/data/records';
 import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
-import { AddlEditor, BandBonusEditor, COMM_LEVELS, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
-import { ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
+import { AddlEditor, BandBonusEditor, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
+import { commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   CHARGE_UNITS,
   FEE_BASES,
@@ -104,7 +104,7 @@ function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPe
         <Toggle id={`${idp}-country`} label="Counted per student nationality" hint="On: students of each nationality are counted on their own." checked={v.tierPerCountry} onChange={(tierPerCountry) => set({ tierPerCountry })} />
       </div>
       <Field id={`${idp}-levels`} label="Levels in the tier" optional hint="Empty: every level counts.">
-        <MultiPick id={`${idp}-levels`} label="Levels in the tier" value={v.tierLevels} options={[...COMM_LEVELS]} onChange={(x) => set({ tierLevels: x as Level[] })} empty="Every level" />
+        <MultiPick id={`${idp}-levels`} label="Levels in the tier" value={v.tierLevels} options={commLevels()} onChange={(x) => set({ tierLevels: x as Level[] })} empty="Every level" />
       </Field>
     </>
   );
@@ -234,10 +234,10 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const home = u ? CURRENCY[u.country as keyof typeof CURRENCY] : '';
   const cur = v.currency || home;
   const codes = [...new Set([...(home ? [home] : []), ...(sampleFx()[0]?.rows ?? []).map((r) => r.code), ...(v.currency ? [v.currency] : [])])];
-  const drafted = COMM_LEVELS.filter((l) => v.rates[l] !== undefined || v.fixed[l] !== undefined);
-  // Q147 (Jovial, 16 Nov): the levels are the university's own, from its courses
-  const levels = v.uni ? COMM_LEVELS.filter((l) => levelsOf(v.uni).includes(l) || drafted.includes(l)) : [];
-  const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : COMM_LEVELS, s.settings.regionGroups, todayIso(), was ? from : undefined);
+  const drafted = (Object.keys({ ...v.rates, ...v.fixed }) as Level[]).filter((l) => v.rates[l] !== undefined || v.fixed[l] !== undefined);
+  // Jovial, 14 Dec: every program level Admin has on (not only the university's courses' levels), and any already priced
+  const levels = v.uni ? [...new Set([...levelsOf(v.uni), ...drafted])] : [];
+  const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : commLevels(), s.settings.regionGroups, todayIso(), was ? from : undefined);
   const needWeeks = v.trigger === 'Withdrawal deadline';
   const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
   // Jovial, 10 Dec: Chargeable for follows the commission frequency (PAY_UNITS' charges)
@@ -257,6 +257,8 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const err = {
     uni: !v.uni ? 'Choose the university.' : null,
     rates: !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level, or add an exception.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
+    // Jovial, 14 Dec: a rate by year needs year 1 (the level's rate) and every later year it lists
+    years: Object.entries(v.yearRates ?? {}).some(([l, ys]) => ys?.length && v.rates[l as Level] == null) ? 'Enter year 1’s rate for a level paid by year.' : Object.values(v.yearRates ?? {}).some((ys) => ys?.some((y) => !(y >= 0 && y <= 100))) ? 'Enter each year’s rate, from 0 to 100.' : null,
     cap: v.cap != null && !(v.cap > 0) ? 'An amount more than 0, or empty for no cap.' : null,
     rows: v.rateRows.map(rateRowBad).find(Boolean) ?? null,
     trigger: !v.trigger ? 'Choose when it’s earned.' : null,
@@ -271,7 +273,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     promos: v.promos.map(promoBad).find(Boolean) ?? null,
     addl: v.addl.map(addlBad).find(Boolean) ?? null,
     schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
-    from: was ? nv.error(from) : null,
+    from: was ? nv.error(from) : !from ? 'Choose the first intake these terms apply to.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const bad = (...ks: (keyof typeof err)[]) => tried && ks.some((k) => !!err[k]);
@@ -280,6 +282,11 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
 
   const body = (): TermsBody => ({
     ...termsBody(v),
+    // a rate by year only for levels still priced as a rate (none: no key, so an untouched version saves unchanged)
+    yearRates: (() => {
+      const ys = Object.fromEntries(Object.entries(v.yearRates ?? {}).filter(([l, x]) => x?.length && v.rates[l as Level] != null));
+      return Object.keys(ys).length ? ys : undefined;
+    })(),
     currency: v.currency || undefined,
     trigger: v.trigger as Trigger,
     triggerWeeks: needWeeks ? v.triggerWeeks : null,
@@ -303,7 +310,17 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     delete rates[l];
     delete fixed[l];
     if (n !== null && !Number.isNaN(n)) (kind === 'amt' ? fixed : rates)[l] = n;
-    set({ rates, fixed });
+    // a fixed amount has no rate by year
+    const yearRates = { ...(v.yearRates ?? {}) };
+    if (kind === 'amt') delete yearRates[l];
+    set({ rates, fixed, yearRates });
+  };
+  /** Jovial, 14 Dec: year 2 on of a level's rate by year; [] turns it off. */
+  const setYears = (l: Level, ys: number[] | null) => {
+    const yearRates = { ...(v.yearRates ?? {}) };
+    if (ys) yearRates[l] = ys;
+    else delete yearRates[l];
+    set({ yearRates });
   };
 
   const save = () => {
@@ -368,7 +385,12 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
         saveLabel={was ? 'Save version' : 'Save'}
         footNote={was ? (changes.length ? `${plural(changes.length, 'change')} from version ${vs.length}` : 'No changes yet') : undefined}
         lead={
-          was && (
+          !was ? (
+            // Jovial, 14 Dec: first terms say from which intake they apply, as a later version does
+            <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint="The first intake the contract covers. Students starting before it have no terms (No terms).">
+              <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
+            </Field>
+          ) : (
             <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, start, nv.replaces(from), 'Intakes')} onVersions={was.earlier.length ? onVersions : undefined}>
               <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
                 <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
@@ -395,7 +417,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           {v.uni && <ContractNote ip={u?.ip} file={v.contract} uni={uniName(v.uni)} />}
         </ESection>
 
-        <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. A level left empty is held as Rate missing." info={sec('earn')} error={bad('rates', 'cap')}>
+        <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. A level left empty is held as Rate missing." info={sec('earn')} error={bad('rates', 'cap', 'years')}>
           <Field id="cut-basis" label="Rates are on" required>
             <Segmented id="cut-basis" label="Rates are on" value={v.feeBasis} options={FEE_BASES} labels={FEE_BASIS_LABEL} onChange={(feeBasis: FeeBasis) => set({ feeBasis })} />
           </Field>
@@ -404,12 +426,21 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
             <div className="ced__levels" role="group" aria-label="Commission by program level">
               {levels.map((l) => {
                 const k = kindOf(l);
-                const i = COMM_LEVELS.indexOf(l);
+                const i = levels.indexOf(l);
+                const ys = v.yearRates?.[l];
                 return (
-                  <div key={l} className="ced__level">
-                    <label className="ced__lname" htmlFor={`cut-rate-${i}`}>
-                      {l}
-                    </label>
+                  <div key={l} className={`ced__level${ys ? ' ced__level--years' : ''}`}>
+                    <span className="ced__lhead">
+                      <label className="ced__lname" htmlFor={`cut-rate-${i}`}>
+                        {l}
+                        {ys && <span className="ced__lyear">Year 1</span>}
+                      </label>
+                      {k === 'pct' && !ys && (
+                        <button type="button" className="btn btn--link ced__lby" id={`cut-byyear-${i}`} onClick={() => setYears(l, [NaN])}>
+                          Set rate by year
+                        </button>
+                      )}
+                    </span>
                     <UnitInput
                       id={`cut-rate-${i}`}
                       label={l}
@@ -423,6 +454,28 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
                       }}
                       onValue={(x) => setLevel(l, k, x)}
                     />
+                    {ys && (
+                      <div className="ced__years" role="group" aria-label={`${l}: rate by year of the course`}>
+                        {ys.map((y, j) => (
+                          <div key={j} className="ced__year">
+                            <label className="ced__lname" htmlFor={`cut-year-${i}-${j + 2}`}>
+                              Year {j + 2}
+                            </label>
+                            <span className="ced__yin">
+                              <UnitInput id={`cut-year-${i}-${j + 2}`} label={`${l}, year ${j + 2}`} unit="pct" cur={cur} value={Number.isNaN(y) ? null : y} invalid={!!show('years')} onUnit={() => undefined} onValue={(x) => setYears(l, ys.map((z, m) => (m === j ? x ?? NaN : z)))} fixedUnit />
+                              <button type="button" className="icon-btn" aria-label={`Remove ${l} year ${j + 2}`} onClick={() => setYears(l, ys.length > 1 ? ys.filter((_, m) => m !== j) : null)}>
+                                <Icon name="x" size={16} />
+                              </button>
+                            </span>
+                          </div>
+                        ))}
+                        <button type="button" className="btn btn--link ced__lby" onClick={() => setYears(l, [...ys, NaN])}>
+                          Add year {ys.length + 2}
+                        </button>
+                        {show('years') && <ErrorText id={`cut-years-error-${i}`}>{show('years')}</ErrorText>}
+                        <p className="ced__yhint">A later year pays the last rate here. Chargeable for decides how many years are paid.</p>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -572,7 +625,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   const usedIps = new Set(s.groups.filter((g) => g.id !== v.id).map((g) => g.ip));
   const ipIds = [...new Set(unis.map((x) => x.ip).filter((x): x is string => !!x))].filter((ip) => !usedIps.has(ip) && unis.filter((x) => x.ip === ip).length >= 2).sort((a, b) => ipName(a).localeCompare(ipName(b)));
   const ipUnis = unis.filter((x) => v.ip && x.ip === v.ip);
-  const o = condOpts(v.members.length ? v.members : null, COMM_LEVELS, s.settings.regionGroups, todayIso(), edit ? from : undefined);
+  const o = condOpts(v.members.length ? v.members : null, commLevels(), s.settings.regionGroups, todayIso(), edit ? from : undefined);
   const cur = (() => {
     const cs = [...new Set(v.members.map((m) => s.terms.find((t) => t.uni === m)?.currency || CURRENCY[unis.find((x) => x.id === m)?.country as keyof typeof CURRENCY]).filter(Boolean))];
     return cs.length === 1 ? cs[0]! : '';

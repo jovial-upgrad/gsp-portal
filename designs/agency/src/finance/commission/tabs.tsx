@@ -13,7 +13,7 @@ import type { Application } from '../../data/applications';
 import { ContractButton, DocLine, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, uniCurrency, useComm } from './store';
-import { HIGHER, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
+import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, type CommState, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
@@ -46,12 +46,12 @@ export const datesText = (n: Pick<Notice, 'starts' | 'ends'>) => `Applications c
 
 /** A notice as fields (Finance, 2 Dec: what it gives, when, where and how it combines, without opening its PDF). */
 export function noticeFacts(n: Notice): ([string, React.ReactNode] | [string, React.ReactNode, 'wide'])[] {
-  const shareLike = ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit);
   return [
     ['Benefit', benefitText(n, uniName)],
     ['Applications created', `${dayText(n.starts)} to ${dayText(n.ends)}`],
     ['Applies to', appliesText(n)],
-    ...(shareLike ? ([['How it combines', n.combine ?? HIGHER]] as [string, string][]) : []),
+    // Jovial, 14 Dec: every notice is paid on top; a tiered one says whether its students count toward the RP's own tier
+    ...(n.benefit === 'Tiered share' ? ([['Counts toward the RP’s own tier', countsToTier(n) ? 'Yes' : 'No']] as [string, string][]) : []),
     ...(n.benefit === 'Tiered share' ? ([['Retrospective', n.retro ? 'Yes' : 'No']] as [string, string][]) : []),
     ['Notice document', <DocLine key="d" file={n.doc} label={n.name} />, 'wide'],
   ];
@@ -397,6 +397,7 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
         </EditOnly>
       )}
       <AppTerms lines={lines} rpOnly={rpOnly} />
+      {!rpOnly && <WhoSees lines={lines} notices={st.notices} />}
       {!rpOnly && <Standing lines={lines} />}
       {work ? (
         <>
@@ -564,6 +565,68 @@ function RpInvoices({ ids, invoices }: { ids: string[]; invoices: CommState['rpI
           </li>
         ))}
       </ul>
+    </Section>
+  );
+}
+
+/**
+ * Who sees what (Jovial, 14 Dec, from Deepesh's "show, don't explain"): the same GSP → RP lines as Finance sees them
+ * (every line, by where it comes from: the RP's agreement, or a notice), as the RP sees them (only the lines Finance has
+ * asked it to invoice, or that its view shows, in its own words) and as a BDM sees them (none: 13 Nov). All read from
+ * the lines the engine works out; nothing is written in here but the column names.
+ */
+function WhoSees({ lines, notices }: { lines: AppLines; notices: Notice[] }) {
+  const txs = lines.rpItem.txs.filter((t) => groupOf('rp', t.status) !== 'none');
+  if (!txs.length) return null;
+  const nameOf = (id?: string) => notices.find((n) => n.id === id)?.name;
+  const used = (lines.rpUsed?.notices ?? []).map(nameOf).filter(Boolean) as string[];
+  // where a line comes from: a notice's own line, else the RP's agreement (with any notice share added on top)
+  const sourceOf = (t: (typeof txs)[number]) => (t.notice ? `Notice: ${nameOf(t.notice) ?? t.notice}` : `Agreement${lines.summary?.rpTerms && !lines.summary.rpTerms.startsWith('Notice') ? `: ${lines.summary.rpTerms}` : ''}`);
+  const groups = [...new Set(txs.map(sourceOf))].map((g) => ({ g, xs: txs.filter((t) => sourceOf(t) === g) }));
+  const rpSide = shownToRp(lines.rpItem).txs.filter((t) => groupOf('rp', t.status) !== 'none');
+  return (
+    <Section title="Who sees what" id="capp-who">
+      <p className="cmuted">The RP’s lines for this application, as each side sees them.{used.length ? ` Notices that apply: ${used.join(', ')} (paid on top of the agreement).` : ''}</p>
+      <div className="cwho">
+        <div className="cwho__col">
+          <h4 className="cwho__h">GSP · Finance</h4>
+          {groups.map(({ g, xs }) => (
+            <div key={g} className="cwho__grp">
+              <p className="cwho__src">{g}</p>
+              <ul className="cwho__list">
+                {xs.map((t) => (
+                  <li key={t.id}>
+                    <span>{t.what}</span>
+                    <span className="num">{money(t.amount, t.currency)}</span>
+                    <StatusPill s={t.status} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="cwho__col">
+          <h4 className="cwho__h">{rpName(lines.rp)} (the RP)</h4>
+          {rpSide.length ? (
+            <ul className="cwho__list">
+              {rpSide.map((t) => (
+                <li key={t.id}>
+                  <span>{t.rpWhat}</span>
+                  <span className="num">{money(t.amount, t.currency)}</span>
+                  <StatusPill s={t.status} rpView />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="cmuted">Nothing yet: the RP sees a line once Finance requests its invoice.</p>
+          )}
+          {rpSide.length < txs.length && <p className="cmuted">{`${txs.length - rpSide.length} more ${txs.length - rpSide.length === 1 ? 'line isn’t' : 'lines aren’t'} shown to the RP yet.`}</p>}
+        </div>
+        <div className="cwho__col">
+          <h4 className="cwho__h">BDM</h4>
+          <p className="cmuted">Nothing: BDMs don’t see commission.</p>
+        </div>
+      </div>
     </Section>
   );
 }

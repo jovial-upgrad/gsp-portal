@@ -131,8 +131,12 @@ try {
     const s1m = { ...s0, settings: { ...s0.settings, rpClaimMonths: 1 } };
     const r1m = run(s1m);
     const lapsedRp = r1m.txs.filter((t) => t.side === 'rp' && t.claimLapsed);
-    ok('R105 with a 1-month window, older unclaimed RP lines are flagged', lapsedRp.length > 0 && lapsedRp.every((t) => ['Ready to request', 'Invoice requested', 'Sent back'].includes(t.status)));
-    ok('R105 a flagged line keeps its status and amount (nothing closes)', lapsedRp.every((t) => r0.byId.get(t.id)?.status === t.status && r0.byId.get(t.id)?.amount === t.amount));
+    ok('R105 with a 1-month window, older unclaimed RP lines are flagged', lapsedRp.length > 0 && lapsedRp.every((t) => ['Ready to request', 'Invoice requested', 'Sent back'].includes(r0.byId.get(t.id)?.status)));
+    // Jovial, 14 Dec: a lapsed line is Not payable ("Claim window ended") until Finance reopens it; its amount stays
+    ok('R105 a lapsed line is Not payable, claim window ended, its amount kept', lapsedRp.every((t) => t.status === 'Not payable' && t.nopayWhy?.startsWith('Claim window ended') && r0.byId.get(t.id)?.amount === t.amount), lapsedRp.map((t) => `${t.id} ${t.status}`).slice(0, 3).join('; '));
+    const back = { ...s1m, claimReopened: [{ tx: lapsedRp[0].id, by: 'Tester', at: 1 }] };
+    const rb = run(back).byId.get(lapsedRp[0].id);
+    ok('R105 Finance reopens it: back to its status, marked reopened', rb.status === r0.byId.get(rb.id)?.status && rb.claimReopened?.by === 'Tester', `${rb.status}`);
     ok('R105 the RP hears nothing about it', !engine.commNotes(s1m, r1m, (x) => x, TODAY).some((n) => n.to === 'rp' && /claim/i.test(n.title + n.text)));
     const u = r0.txs.filter((t) => t.side === 'uni' && t.status === 'Ready to invoice').sort((a, b) => a.trigger.localeCompare(b.trigger))[0];
     const sU = { ...s0, terms: s0.terms.map((t) => (t.uni === u.uni ? { ...t, claimMonths: 1 } : t)) };

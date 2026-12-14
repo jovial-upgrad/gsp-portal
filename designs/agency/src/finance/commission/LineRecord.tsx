@@ -253,7 +253,7 @@ function Hero({ t, s, openApp }: { t: Tx; s: CommState; openApp?: (app: string) 
     // Suman, 7 Dec (R492, R494): what Finance set by hand: the transaction date, the fee, the AUD from Xero
     ...(t.txDateSet ? [['Transaction date', <>{dayText(t.txDateSet)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
     ...(t.feeSet != null ? [['Course fee', <>{money(t.feeSet, t.currency)}<span className="lw-quiet">Set by Finance</span></>] as [string, ReactNode]] : []),
-    ...(t.audXero ? [['AUD', <>{money(t.audXero.aud, 'AUD')}<span className="lw-quiet">{`AUD from Xero, entered by ${t.audXero.by} on ${dayText(new Date(t.audXero.at).toISOString().slice(0, 10))}`}</span></>] as [string, ReactNode]] : []),
+    ...(t.audXero ? [['AUD', <>{money(t.audXero.aud, 'AUD')}<span className="lw-quiet">{`Entered by ${t.audXero.by} on ${dayText(new Date(t.audXero.at).toISOString().slice(0, 10))}, in place of the converted amount`}</span></>] as [string, ReactNode]] : []),
     // Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it, with the working
     ...(t.shortPaid ? [['Paid less', shortWords(t).replace(/^Paid less: /, '')] as [string, ReactNode]] : []),
     ...(t.reduced ? [['Reduced', <>{reducedWords(t).replace(/^Reduced /, '')}<span className="lw-quiet">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></>] as [string, ReactNode]] : []),
@@ -773,7 +773,13 @@ function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; titl
   );
 }
 
-/** The AUD as Xero has it, in the line's record: shown, or entered in place (R494). */
+/**
+ * The line in AUD (Jovial, 14 Dec): its amount at the rate kept for it from Admin › Currency exchange (Admin's later
+ * changes don't move it), or the AUD Finance entered by hand (R494: as Xero has it), which replaces it. Changed in place.
+ */
+/** Where a line's AUD comes from, in words. */
+export const audSource = (t: Pick<Tx, 'aud' | 'currency'>) =>
+  !t.aud ? '' : t.aud.src === 'Entered' ? `entered by ${t.aud.by}` : t.currency === 'AUD' ? 'no conversion' : `at ${t.aud.rate} AUD per ${t.currency}, Admin’s rate for the week of ${t.aud.week ? dayText(t.aud.week) : 'this week'}`;
 function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState('');
@@ -781,14 +787,14 @@ function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
   useEffect(() => (setEdit(false), setV(''), setErr('')), [t.id]);
   const save = () => {
     const n = Number(v.replace(/,/g, ''));
-    if (!v.trim() || Number.isNaN(n)) return setErr('Enter the AUD amount from Xero.');
+    if (!v.trim() || Number.isNaN(n)) return setErr('Enter the AUD amount.');
     enterAudFromXero(t.id, n, who.name, t.audXero?.aud);
     setEdit(false);
   };
   return (
     <div className="lw-row lw-aud">
       <dt>
-        <label htmlFor={`lw-aud-${t.id}`}>AUD (from Xero)</label>
+        <label htmlFor={`lw-aud-${t.id}`}>AUD</label>
       </dt>
       <dd>
         {edit ? (
@@ -808,9 +814,9 @@ function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
           </span>
         ) : (
           <>
-            {t.audXero ? <>{money(t.audXero.aud, 'AUD')}<span className="lw-quiet">{` · entered by ${t.audXero.by}`}</span></> : <span className="lw-quiet">Not entered</span>}{' '}
-            <button type="button" className="btn btn--link" onClick={() => (setV(t.audXero ? String(t.audXero.aud) : ''), setEdit(true))}>
-              {t.audXero ? 'Change' : 'Enter'}
+            {t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="lw-quiet">{` · ${audSource(t)}`}</span></> : <span className="lw-quiet">No AUD rate for {t.currency} in Admin › Currency exchange</span>}{' '}
+            <button type="button" className="btn btn--link" onClick={() => (setV(t.aud ? String(t.aud.aud) : ''), setEdit(true))}>
+              {t.aud ? 'Change' : 'Enter'}
             </button>
           </>
         )}

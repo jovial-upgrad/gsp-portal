@@ -143,6 +143,8 @@ let cfg: Cfg | null = null;
 const subs = new Set<() => void>();
 /** The configuration as it stands (seeded the first time it's read). */
 export const cfgState = (): Cfg => (cfg ??= sampleCfg());
+/** The configuration once it's been built, else null: for readers that run while it's being built (Finance's lines, read by My work's task rules). */
+export const cfgIfBuilt = (): Cfg | null => cfg;
 export function setCfg(fn: (c: Cfg) => Cfg) {
   const next = fn(cfgState());
   if (next === cfg) return;

@@ -892,3 +892,20 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [ ] **What needs doing sits under the 1-2-3 steps** (the prototype already does); "Pending on you" isn't strong enough (wording waits on the statuses sheet: Action required).
 - [x] **Admissions officer assigned when the application is sent to GSP** (after pre-screening), not at Start, so officers aren't held by applications waiting on documents. (11 Dec 2026, branch demo2, R549)
 - [x] Tuition can be shown to RPs; commission can't (confirmed in the call).
+
+# Commission demo with Deepesh, 10 Dec 2026 (Jovial's calls, 14 Dec)
+
+## GSP · Finance (Commission demo)
+
+- [x] **No "higher of the two"** on notices (one notice goes to RPs on different contracts, so there's nothing to compare). Every notice is paid **on top of** the RP's agreement. (14 Dec 2026, branch year-rates, R551)
+- [x] **The combine vetted per benefit** (Jovial, 14 Dec): no combine dropdown; only a **Tiered share** asks "Count these students toward the RP's own tier" (Yes / No), and its hint says how many of the RPs it reaches have a tiered agreement (the setting changes nothing for flat-share RPs). A % of tuition no longer replaces the RP's share. (14 Dec 2026, branch year-rates, R552)
+- [ ] Rename "Notices" (Deepesh: "campaigns"?). Jovial, 14 Dec: no change for now.
+- [ ] Who creates notices: Deepesh would have the business team; Finance keeps it (Jovial, Lav). Jovial, 14 Dec: no change.
+- [ ] CSV upload of RPs on a notice (download template, upload). Jovial, 14 Dec: not now.
+- [x] **Show, don't explain**: an application's Commission tab has **Who sees what**, the same RP lines as Finance sees them (by agreement or notice), as the RP sees them (only what it's shown) and for a BDM (nothing). Demo: GSP-23510, Simran Kaur, Coventry. (14 Dec 2026, branch year-rates, R555)
+- [x] **Year-wise rates**: any program level can **Set rate by year** (year 1 is the level's rate; Add year 2, 3…; a later year pays the last one listed; Chargeable for still decides how many years are paid). Seeded: Coventry Undergraduate 15% in year 1, 12% in year 2. A university's volume tier sets year 1's rate only. (14 Dec 2026, branch year-rates, R553)
+- [x] **The seven program levels** in Setup, from Admin › Program levels (School, English, Certificate / Diploma, Foundation, Undergraduate, Postgraduate, Doctorate; no VET or Study Abroad), every one shown on University terms. (14 Dec 2026, branch year-rates, R553)
+- [x] **A Commission overview page** for Finance, first in Commissions: money in from universities, money out to RPs (in AUD, with each currency), the next six months, needs a look; every figure opens its lines. (14 Dec 2026, branch year-rates, R554)
+- [ ] Tier progress on the overview (how close each university's tier is, per window, country and level): recommendation sent 14 Dec, waiting on Jovial. Study-area tiers aren't in the terms yet.
+- [x] **AUD from Admin's rates**: each line keeps Admin › Currency exchange's rate for its currency when it's first worked out; Admin's later changes don't move it; Finance can enter the AUD by hand in its place. (14 Dec 2026, branch year-rates, R556)
+- [x] Open questions from 10 Dec, answered 14 Dec: **first terms ask "Applies to intakes from"**; an RP line past its **claim window is Not payable (Claim window ended)**, and Finance can **Reopen claim**; **Net tuition takes off scholarships, discounts and the material fee** (the fee fields, no setting); promotion vs additional commission on hold; nothing added to additional commission; per-unit first-year lines and year 2+ lines as they are; the "about how much" estimate stays base rate only. (14 Dec 2026, branch year-rates, R557)

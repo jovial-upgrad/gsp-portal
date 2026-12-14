@@ -75,9 +75,9 @@ try {
   const c3 = run().byId.get(c.id);
   ok('R494 the AUD from Xero is on the line, with who entered it', c3.audXero?.aud === 4321.5 && c3.audXero.by === 'Suman');
   const rate = () => 999;
-  ok('R494 the dashboards use it instead of converting', money.lineAud(c3, (n) => n * rate()) === 4321.5 && money.lineAud({ ...c3, audXero: undefined }, (n) => n * 2) === c3.amount * 2);
-  ok('R494 it’s logged', store.commState().logs.some((l) => /entered the AUD from Xero on/.test(l.text ?? l.what ?? JSON.stringify(l))));
-  ok('R492 the CSV has the fee and AUD from Xero', L.csvRows([c3])[0].includes('AUD from Xero') && L.csvRows([c3])[1].includes(4321.5));
+  ok('R494 the dashboards use it instead of converting', money.lineAud(c3, (n) => n * rate()) === 4321.5 && money.lineAud({ ...c3, audXero: undefined, aud: undefined }, (n) => n * 2) === c3.amount * 2);
+  ok('R494 it’s logged', store.commState().logs.some((l) => /entered the AUD on/.test(l.text ?? l.what ?? JSON.stringify(l))));
+  ok('R492 the CSV has the fee and the AUD', L.csvRows([c3])[0].includes('AUD') && L.csvRows([c3])[1].includes(4321.5));
 } catch (err) {
   fail++;
   console.log('FAIL threw', err?.stack ?? err);

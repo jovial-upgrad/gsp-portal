@@ -23,7 +23,8 @@ export const INVOICED_OR_PAID = 'invoiced or paid lines only (estimates, lines n
  * A line in AUD (Suman, 7 Dec, R494): the AUD Finance entered from Xero when there is one (locked, never converted
  * again), else the line converted at the dashboards' rates (`aud`).
  */
-export const lineAud = (t: Pick<Tx, 'amount' | 'currency' | 'audXero'>, aud: (n: number, cur: string) => number) => (t.audXero ? t.audXero.aud : aud(t.amount, t.currency));
+/** Jovial, 14 Dec: a line's own AUD (entered, or at the rate kept for it) wins; else the dashboards' conversion. */
+export const lineAud = (t: Pick<Tx, 'amount' | 'currency' | 'audXero' | 'aud'>, aud: (n: number, cur: string) => number) => (t.aud ? t.aud.aud : t.audXero ? t.audXero.aud : aud(t.amount, t.currency));
 
 /**
  * Jovial, 9 Dec (AUD basis): a line in AUD at the Admin › Currency Exchange rate in force on the date its money moved:

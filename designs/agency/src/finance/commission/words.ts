@@ -3,7 +3,7 @@
  * master partner's terms says. The Commission tabs show them; Versions compares one version with the one before, so
  * Finance sees what changed without reading two contracts side by side.
  */
-import { COMM_LEVELS, FEE_BASIS_LABEL, MP_MODEL_LABEL, addlText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
+import { FEE_BASIS_LABEL, MP_MODEL_LABEL, addlText, ratesText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
 import { rowLabel } from './pricing';
 
 export type Words = [label: string, value: string][];
@@ -15,10 +15,9 @@ const weeks = (n?: number | null) => (n ? `, plus ${n} week${n === 1 ? '' : 's'}
 
 /** A university's terms, in words. */
 export function termsWords(t: TermsBody, cur: string): Words {
-  const levels = COMM_LEVELS.filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined);
   return [
     ['Currency', cur],
-    ['By program level', levels.length ? levels.map((l) => `${l} ${t.fixed[l] != null ? money(t.fixed[l]!, cur) : pct(t.rates[l]!)}`).join(', ') : 'None'],
+    ['By program level', ratesText(t, cur) === 'No rates' ? 'None' : ratesText(t, cur)],
     ['Rates are on', FEE_BASIS_LABEL[t.feeBasis] ?? t.feeBasis],
     ['Exceptions', t.rateRows.length ? t.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n') : 'None'],
     ['Cap per student', t.cap == null ? 'None' : `${money(t.cap, cur)}, the whole commission over the course`],
@@ -107,8 +106,11 @@ export const spanText = (v: { from: string | null; until: string | null }) =>
  * stopped (`until`; null for the version in force), which is how an application's pick names it too.
  */
 export function termsVersions(rec: UniTerms): Version<TermsBody>[] {
-  const { uni: _u, created: _c, updated: _p, earlier, ...body } = rec;
-  return versionsOf<TermsBody>(body as TermsBody, earlier);
+  const { uni: _u, created: _c, updated: _p, earlier, startsFrom, ...body } = rec;
+  const vs = versionsOf<TermsBody>(body as TermsBody, earlier);
+  // Jovial, 14 Dec: version 1 starts on the intake the terms were first added from
+  if (startsFrom && vs[0] && !vs[0].from) vs[0].from = startsFrom;
+  return vs;
 }
 /** The version in force for an intake starting on a day, or the one an application was put on (`pick`: its `until`). */
 export function termsVersionFor(rec: UniTerms, day: string, pick?: { until: string | null }): Version<TermsBody> {
