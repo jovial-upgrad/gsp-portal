@@ -100,19 +100,7 @@ try {
   const allIn = rps.filter((r) => n.rps.includes(r.id) || engine.noticeCovers(nt, { ...e, rp: r.id }, uni, 'Undergraduate', r, seed.sampleComm().settings.regionGroups));
   ok('B9 the list is exactly who the engine covers', allIn.length === who.length && allIn.every((r) => who.some((x) => x.id === r.id)), `${allIn.length} vs ${who.length}`);
 
-  /* ---------- S18 ---------- */
-  const topics = mailbox.sampleTopics();
-  const mail = (subject, body) => ({ id: 'm', group: 'commission', folder: 'inbox', from: { name: 'x', email: 'x@y' }, to: [], subject, body, at: 0, read: true });
-  const sug = (s, b) => mailbox.suggestTopic(mail(s, b), topics);
-  const claim = sug('Commission claim for a July enrolment', 'Our student Sneha Patil enrolled at Flinders University in July, but her commission is not on our statement. Could you check?');
-  ok(`S18 a commission claim suggests Commission inquiry (${claim?.name}, from ${claim?.why.join(', ')})`, claim?.id === 'comm-q' && claim.inSubject);
-  const remit = sug('Remittance advice: commission for Semester 2, 2026', 'Payment of AUD 48,320.00 has been made today for the invoices listed in the attached remittance advice.');
-  ok(`S18 a remittance suggests Invoice / remittance (${remit?.name})`, remit?.id === 'invoice');
-  ok('S18 whole words only: “reclaimed” isn’t “claim”', sug('Hello', 'We reclaimed the room')?.id !== 'comm-q');
-  ok('S18 an offer letter suggests Offer', sug('Your offer letter', 'Please find the conditional offer attached.')?.id === 'offer');
-  ok('S18 no words, no suggestion', !sug('Hello', 'Just checking in.'));
-  const custom = mailbox.suggestTopic(mail('Gala dinner', 'Join us'), [...topics, { id: 'ev', name: 'Events', source: 'Outlook', words: ['gala'] }]);
-  ok('S18 the words come from the categories’ settings (an Outlook one too)', custom?.id === 'ev');
+  /* S18 (mail category suggestions) removed 14 Dec (R559): the Inbox no longer suggests a category */
 } catch (e) {
   fail++;
   console.log('FAIL threw', e?.stack ?? e);

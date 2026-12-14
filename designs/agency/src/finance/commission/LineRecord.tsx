@@ -27,7 +27,7 @@ import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, FEE_BASIS_LABEL, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms } from './model';
+import { ACTION_FROM, FEE_BASIS_LABEL, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -380,7 +380,7 @@ function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; 
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   const txDate = txDateOf(t, s);
-  const late = t.status === 'Overdue' || t.status === 'Overdue to pay';
+  const late = LATE.includes(t.status);
   return (
     <div className="clr-over">
       <section className="card clr-card">

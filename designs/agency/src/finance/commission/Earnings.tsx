@@ -14,7 +14,7 @@ import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStan
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
 import { ctxOf, ctxRps, enrolmentsOf, mpName, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
 import { paidThroughMp } from './mp';
-import { benefitText, GROUPS, RECOVERED, IN_REVIEW, READY_RP, TO_INVOICE, dayText, groupOf, money, pct, recordClass, rpLabel, type FileRef, type RpInvoice } from './model';
+import { benefitText, GROUPS, RECOVERED, RP_INVOICE_STATES, SENT_BACK, IN_REVIEW, READY_RP, TO_INVOICE, dayText, groupOf, money, pct, recordClass, rpLabel, type FileRef, type RpInvoice } from './model';
 import '../../institution/work/work.css';
 import './earnings-n.css';
 
@@ -97,7 +97,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   /** What a line to send comes to on this invoice: a recovery, what this invoice sets off of it. */
   const shownAmount = (t: Tx) => (t.type === 'Recovery' ? -(offNow.get(t.id) ?? 0) : t.amount);
   const myNotes = (s.debitNotes ?? []).filter((d) => d.rp === rp.id);
-  const sentBack = s.rpInvoices.filter((i) => i.rp === rp.id && i.state === 'Sent back' && i.txs.some((t) => toSend.some((x) => x.id === t)));
+  const sentBack = s.rpInvoices.filter((i) => i.rp === rp.id && i.state === RP_INVOICE_STATES[2] && i.txs.some((t) => toSend.some((x) => x.id === t)));
   // Jovial, 12 Nov: three tabs; it opens on Invoices to send when GSP has asked for an invoice
   const [tab, setTab] = useState<'overview' | 'send' | 'lines'>(() => (toSend.length ? 'send' : 'overview'));
   // Q43: where the RP stands in its agreement's bands (a flat share has none)
@@ -402,7 +402,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                   <tbody>
                     {[...toSend, ...reviewing].map((t) => {
                       const review = t.status === IN_REVIEW;
-                      const back = t.status === 'Sent back';
+                      const back = t.status === SENT_BACK;
                       return (
                         <tr key={t.id} className={review ? 'is-review' : ''}>
                           <td className="ern-tick">
@@ -633,7 +633,7 @@ function RpLines({ txs, paidOn, paidRef, invoices, note, onPreview, openApp }: {
         </thead>
         <tbody>
           {txs.map((t) => {
-            const paid = t.status === 'Paid' || t.status === RECOVERED;
+            const paid = groupOf(t.side, t.status) === 'paid' || t.status === RECOVERED;
             const w = rpWhen(t, paidOn.get(t.id));
             const inv = [...invoices].reverse().find((i) => i.txs.includes(t.id));
             return (

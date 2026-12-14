@@ -631,6 +631,9 @@ export const IN_REVIEW: RpStatus = 'Invoice in review';
 /** A university's clawback, the RP's share waiting to be set against its next payment, then set against it (R106). */
 export const TO_RECOVER: RpStatus = 'To recover';
 export const RECOVERED: RpStatus = 'Recovered';
+/** An RP invoice GSP sent back, and a line GSP is late paying (15 Dec: named here so pages don't spell statuses). */
+export const SENT_BACK: RpStatus = 'Sent back';
+export const LATE: readonly TxStatus[] = ['Overdue', 'Overdue to pay'];
 /** Suman, 18 Nov: lines kept only as a record: Not payable (struck through in red). */
 export const NOT_PAYABLE: TxStatus = 'Not payable';
 /** Jovial, 14 Dec: why an RP line past its claim window is Not payable. */
