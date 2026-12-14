@@ -23,10 +23,10 @@ import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
-import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable } from './store';
+import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff, acceptRpInvoice, pickNotices } from './store';
-import { REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
+import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
@@ -34,7 +34,7 @@ import { ShortPaymentSheet, type ShortItem } from './ShortPayment';
 import { shortPathOf, shortPayment } from './store';
 import type { BankAccount } from './model';
 import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCreditNote, withPrefix } from './credit';
-import { LineRecord } from './LineRecord';
+import { LineRecord, audSource } from './LineRecord';
 import { SendBack } from './Worklists';
 import '../../institution/work/work.css';
 
@@ -252,7 +252,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       col('amount', 'Amount', 'Money', (t) => t.amount),
       col('gst', 'GST', 'Money', (t) => gstOf(t)),
       col('total', 'Total incl. GST', 'Money', (t) => totalOf(t)),
-      col('aud', 'AUD from Xero', 'Money', (t) => t.audXero?.aud),
+      col('aud', 'AUD', 'Money', (t) => t.aud?.aud),
       col('txdate', 'Transaction date', 'Dates and documents', (t) => txDateOf(t, s)),
       col('due', 'Due', 'Dates and documents', (t) => t.due),
       col('invoice', 'Invoice', 'Dates and documents', (t) => t.invoice),
@@ -454,6 +454,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(uni && t.type !== 'Clawback' && groupOf(t.side, t.status) === 'paid' ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: go(() => setClawing(t)) }] : []),
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
       ...(uni && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: go(() => setLeaving(t.app)) }] : []),
+      // Jovial, 14 Dec: an RP line Not payable because its claim window ended can be reopened
+      ...(t.side === 'rp' && t.claimLapsed && !t.claimReopened && t.nopayWhy?.startsWith(CLAIM_ENDED) ? [{ id: 'reopen', label: 'Reopen claim', icon: 'refresh' as const, onPick: () => (reopenClaim(t.id, who.name), say(`${t.id} reopened: the RP can be asked to invoice it again.`)) }] : []),
       ...(manual.has(t.id) ? [{ id: 'lift-np', label: 'Lift Not payable', icon: 'refresh' as const, onPick: () => (liftNotPayable(t.id, who.name), say(`${t.id}: Not payable lifted.`)) }] : groupOf(t.side, t.status) === 'paid' || !canTick(t) ? [] : [{ id: 'not-payable', label: 'Mark not payable', icon: 'minus' as const, onPick: go(() => setNoPay(t)) }]),
             ...(manualIdOf(t) && !t.frozen
         ? [{ id: 'delete', label: 'Delete line', icon: 'trash' as const, danger: true, onPick: () => (setOpenTx(null), ask(`Delete ${t.id}?`, 'Delete', <p>It was added by hand and isn’t invoiced or requested yet. Deleting it is logged.</p>, () => (deleteManualLine(manualIdOf(t)!, t.id, who.name), say(`${t.id} deleted.`)))) }]
@@ -708,7 +710,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         onClose={() => setAudOf(null)}
         onSave={(aud) => {
           enterAudFromXero(audOf!.id, aud, who.name, audOf!.audXero?.aud);
-          say(`${audOf!.id}: AUD from Xero saved, ${money(aud, 'AUD')}. It’s locked and won’t be converted again.`);
+          say(`${audOf!.id}: AUD saved, ${money(aud, 'AUD')}. It replaces the converted amount and won’t change with Admin’s rates.`);
           setAudOf(null);
         }}
       />
@@ -1707,15 +1709,15 @@ function AudSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => void; o
   const [aud, setAud] = useState<number | null>(null);
   const [tried, setTried] = useState(false);
   useEffect(() => {
-    setAud(t?.audXero?.aud ?? null);
+    setAud(t?.aud?.aud ?? null);
     setTried(false);
   }, [t]);
   if (!t) return null;
-  const err = aud === null || Number.isNaN(aud) ? 'Enter the AUD amount from Xero.' : null;
+  const err = aud === null || Number.isNaN(aud) ? 'Enter the AUD amount.' : null;
   return (
-    <Sheet open onClose={onClose} center className="iform" title={`AUD from Xero: ${t.id}`} sub={`${SIDES[t.side]} · ${money(t.amount, t.currency)}${t.audXero ? ` · now AUD ${t.audXero.aud} (entered by ${t.audXero.by})` : ''}`} footer={<Foot onClose={onClose} label="Save" onGo={() => (setTried(true), !err && onSave(aud!))} />}>
+    <Sheet open onClose={onClose} center className="iform" title={`AUD amount: ${t.id}`} sub={`${SIDES[t.side]} · ${money(t.amount, t.currency)}${t.aud ? ` · now ${money(t.aud.aud, 'AUD')} (${audSource(t)})` : ''}`} footer={<Foot onClose={onClose} label="Save" onGo={() => (setTried(true), !err && onSave(aud!))} />}>
       <div className="iform__grid">
-        <Field id="caud" label="AUD amount (from Xero)" required error={tried ? err : null} className="iform__wide" hint="The line’s amount in AUD as Xero converted it. Once saved it’s locked: Finance and Leadership dashboards use it and the line is never converted again. Logged.">
+        <Field id="caud" label="AUD amount" required error={tried ? err : null} className="iform__wide" hint="Replaces the amount converted at Admin’s rate, for example with Xero’s figure. Dashboards use it, and Admin’s rate changes never move it. Logged.">
           <TextInput id="caud" inputMode="decimal" value={numText(aud)} invalid={tried && !!err} onChange={(e) => setAud(numOf(e.target.value))} />
         </Field>
       </div>

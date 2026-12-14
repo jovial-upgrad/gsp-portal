@@ -364,6 +364,17 @@
 .ced__levels { display: grid; gap: var(--sp-8) var(--sp-12); grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .ced__level { display: grid; grid-template-columns: minmax(0, 1fr) 196px; align-items: center; gap: var(--sp-12); padding: var(--sp-6) var(--sp-6) var(--sp-6) var(--sp-14, 14px); border-radius: var(--r-sm); background: var(--surface-2); }
 .ced__lname { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
+/* Jovial, 14 Dec: a level's rate by year. The card takes the row's full width, year 1 beside the name, later years under it */
+.ced__lhead { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.ced__lby { font-size: var(--t-caption); }
+.ced__level--years { grid-column: 1 / -1; align-items: start; padding-top: var(--sp-10); padding-bottom: var(--sp-10); }
+.ced__lyear { display: block; font-size: var(--t-caption); font-weight: var(--fw-regular, 400); color: var(--text-3); }
+.ced__years { grid-column: 1 / -1; display: grid; gap: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--line); }
+.ced__year { display: grid; grid-template-columns: minmax(0, 1fr) 196px; align-items: center; gap: var(--sp-12); }
+.ced__yin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4, 4px); }
+.ced__years > .ced__lby { justify-self: start; }
+.ced__yhint { margin: 0; font-size: var(--t-caption); color: var(--text-3); }
+.cunit__fixed { flex: none; min-width: 36px; padding: 0 var(--sp-10); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); text-align: center; }
 
 .cunit { display: flex; align-items: center; height: var(--h-input); min-width: 0; padding-right: 4px; border: 1px solid var(--line-input); border-radius: var(--r-ctl); background: var(--surface); transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out); }
 .cunit:focus-within { border-color: var(--focus); box-shadow: var(--input-glow); }
@@ -427,6 +438,7 @@
   .ced__ver { grid-template-columns: auto minmax(0, 1fr); padding: var(--sp-14, 14px) var(--sp-16); }
   .ced__vfield { grid-column: 1 / -1; }
   .ced__level { grid-template-columns: minmax(0, 1fr) 168px; }
+  .ced__year { grid-template-columns: minmax(0, 1fr) 168px; }
   .ced .cseg { display: grid; width: 100%; border-radius: 14px; }
   .ced .cseg > button { border-radius: 12px; }
   /* a band on a phone: From and To side by side, what it pays under them */
@@ -1008,3 +1020,26 @@
 
 /* 9 Dec (audit): the RP's monthly statement, beside Commission lines' title */
 .cearn__stmt { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
+
+/* Commission overview (Jovial, 14 Dec): Finance's first Commissions page */
+.clanding { display: grid; gap: var(--sp-16); }
+.clanding .itiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.clanding__scroll { overflow-x: auto; }
+.clanding__six th, .clanding__six td { padding: var(--sp-10) var(--sp-12); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.clanding__six .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clanding__six thead th { font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); }
+.clanding__by { display: block; font-size: var(--t-caption); color: var(--text-3); }
+
+/* Who sees what (Jovial, 14 Dec): an application's RP lines as Finance, the RP and a BDM see them */
+.cwho { display: grid; gap: var(--sp-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-top: var(--sp-8); }
+.cwho__col { min-width: 0; padding: var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.cwho__h { margin: 0 0 var(--sp-8); font-size: var(--t-label); font-weight: 600; color: var(--text); }
+.cwho__grp + .cwho__grp { margin-top: var(--sp-10); }
+.cwho__src { margin: 0 0 var(--sp-4, 4px); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); }
+.cwho__list { display: grid; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
+.cwho__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-8); align-items: baseline; font-size: var(--t-caption); }
+.cwho__list li > span:first-child { overflow-wrap: anywhere; color: var(--text); }
+.cwho__list li > :last-child { grid-column: 1 / -1; justify-self: start; }
+/* money tiles: the amount on one line */
+.clanding .atile__n { font-size: 1.375rem; line-height: 1.75rem; white-space: nowrap; }
+.cwho { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }

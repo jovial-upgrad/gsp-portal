@@ -11,10 +11,14 @@ import { DESTINATIONS, LEVELS, type Destination } from '../../data/courses';
 import type { AppFees } from '../../data/applications';
 
 export { DESTINATIONS, LEVELS };
-/** Program levels a university's terms can price (the sandbox's): the catalogue's, plus vocational, English and study abroad. */
-export const COMM_LEVELS = [...LEVELS, 'VET', 'Study Abroad'] as const;
+/**
+ * Program levels a university's terms can price: the seven final levels (R518; Jovial, 14 Dec: School, English,
+ * Certificate / Diploma, Foundation, Undergraduate, Postgraduate, Doctorate; no VET or Study Abroad). Pages list the
+ * levels Admin › Program levels has switched on (`commLevels` in store.ts); this is their type and the fallback order.
+ */
+export const COMM_LEVELS = LEVELS;
 export type { Destination };
-/** A level commission can be priced at: a course's level (R518: English replaced ELICOS), or VET or Study Abroad (the sandbox's sectors). */
+/** A level commission can be priced at (R518: English replaced ELICOS). */
 export type Level = (typeof COMM_LEVELS)[number];
 
 /** A file someone uploaded: its name and size in bytes. */
@@ -231,11 +235,23 @@ export type RpRecord = { rp: string; agreement: string; from: string; /** Jovial
  * ends), or a % of the student's tuition fee.
  */
 export const BENEFITS = ['Bonus per enrolment', 'Share', 'Tiered share', 'Share plus amount per enrolment', 'Milestone', '% of tuition'] as const;
-/** How a share notice combines with the RP's own terms (D12): a separate box (not counted in the RP's tier), the higher wins, or it adds on top. */
-// Q142 (Jovial, 16 Nov): the options in plain words
-export const COMBINES = ['The higher of the two', 'Counted separately (own band)', 'Added to the RP’s share'] as const;
-export const [HIGHER, SEPARATE, ADDS] = COMBINES;
+/**
+ * How a share notice combines with the RP's own terms (D12): it adds on top, or it's a separate box (not counted in the
+ * RP's tier). Q142 (Jovial, 16 Nov): the options in plain words. Jovial, 14 Dec (Deepesh, 10 Dec): no "higher of the two"
+ * (one notice goes to RPs on different contracts, so there's nothing to compare): a notice is worked out on its own and
+ * paid on top of the contract. A notice saved with the old choice is read as Added (`combineOf`).
+ */
+export const COMBINES = ['Added to the RP’s share', 'Counted separately (own band)'] as const;
+export const [ADDS, SEPARATE] = COMBINES;
 export type Combine = (typeof COMBINES)[number];
+/** A notice's combine, read safely: Counted separately, else Added (the default, and what "higher of the two" became). */
+export const combineOf = (c?: string): Combine => (c === SEPARATE ? SEPARATE : ADDS);
+/**
+ * Jovial, 14 Dec (vetting the combine per benefit): every notice is paid on top of the RP's own terms; the one choice
+ * left is a tiered share's: whether its students also count toward the RP's own tier (only RPs whose agreement is
+ * tiered are affected). A notice saved before reads its old "Counted separately" as No. Other benefits: always Yes.
+ */
+export const countsToTier = (n: Pick<Notice, 'benefit' | 'countsToTier' | 'combine'>) => (n.benefit === 'Tiered share' ? n.countsToTier ?? combineOf(n.combine) !== SEPARATE : true);
 /** A milestone: the lump sum due once GSP has been paid for `count` enrolments under the notice. */
 export type Milestone = { count: number; amount: number };
 export type Benefit = (typeof BENEFITS)[number];
@@ -261,7 +277,10 @@ export type Notice = {
   bands: Band[];
   /** A tiered share counted retrospectively: the band reached raises the earlier enrolments it covers (Q57). */
   retro: boolean;
+  /** Replaced 14 Dec by `countsToTier` (kept to read notices saved before). */
   combine?: Combine;
+  /** Jovial, 14 Dec: a tiered share's students also count toward the RP's own tier (default yes). */
+  countsToTier?: boolean;
   milestones?: Milestone[];
   /** % of tuition: the share of the student's first-year tuition fee (with per-university rates: every other university's). */
   tuitionPct?: number | null;
@@ -322,6 +341,14 @@ export const FEE_BASES = ['Tuition before scholarship', 'Tuition after scholarsh
 export type FeeBasis = (typeof FEE_BASES)[number];
 /** Jovial, 10 Dec: the fee basis in Finance's words, gross or net of the scholarship (the saved values stay). */
 export const FEE_BASIS_LABEL: Record<FeeBasis, string> = { 'Tuition before scholarship': 'Gross tuition', 'Tuition after scholarship': 'Net tuition' };
+/**
+ * Jovial, 14 Dec: what Net tuition takes off the tuition fee: everything in the application's fee fields that reduces
+ * it: scholarships and discounts (the scholarship field holds both) and the material fee. No setting: the fields say it.
+ */
+export const netOff = (f: { scholarship?: number | null; material?: number | null } | undefined | null) => (f?.scholarship ?? 0) + (f?.material ?? 0);
+/** "scholarship GBP 2,000 and material fee GBP 300 a year", for the working. */
+export const netOffWords = (f: { scholarship?: number | null; material?: number | null } | undefined | null, money: (n: number, c: string) => string, cur: string) =>
+  [f?.scholarship ? `scholarships and discounts ${money(f.scholarship, cur)}` : '', f?.material ? `material fee ${money(f.material, cur)}` : ''].filter(Boolean).join(' and ');
 /**
  * When a study period's commission is earned, and which of the application's dates (filled in by Admissions) says
  * when that is, per study period. Enrolment confirmed's study period 1 is the day the application became Student enrolled.
@@ -430,6 +457,12 @@ export type TermsBody = {
   /** The currency the university pays in (D20): its country's by default, editable from the contract. */
   currency?: string;
   rates: Partial<Record<Level, number>>;
+  /**
+   * Jovial, 14 Dec (Deepesh, 10 Dec): a level's rate by year of the course, when the contract pays differently each
+   * year (UG: 15% in year 1, 12% in year 2). `rates` is year 1's; this lists year 2 on, in order. A year past the list
+   * pays the last rate listed; Chargeable for still decides how many years are paid. Rates (%) only, not fixed amounts.
+   */
+  yearRates?: Partial<Record<Level, number[]>>;
   feeBasis: FeeBasis;
   fixed: Partial<Record<Level, number>>;
   /** Rows that differ from the rates by level (the most specific match wins). */
@@ -467,7 +500,8 @@ export type TermsBody = {
   notes: string;
 };
 /** `earlier`: each version before an edit, until the day the next one took effect, and who saved it (2 Dec). */
-export type UniTerms = TermsBody & { uni: string; created: Stamp; updated: Stamp; earlier: (TermsBody & { until: string; saved?: Stamp })[] };
+/** `startsFrom` (Jovial, 14 Dec): the first intake the terms apply to, asked when they're first added; empty: every intake (terms saved before). */
+export type UniTerms = TermsBody & { uni: string; startsFrom?: string; created: Stamp; updated: Stamp; earlier: (TermsBody & { until: string; saved?: Stamp })[] };
 
 /**
  * IP terms (Q56; 16 Nov: a group is an institution partner): some or all of an IP's universities counted together for a
@@ -598,6 +632,8 @@ export const TO_RECOVER: RpStatus = 'To recover';
 export const RECOVERED: RpStatus = 'Recovered';
 /** Suman, 18 Nov: lines kept only as a record: Not payable (struck through in red). */
 export const NOT_PAYABLE: TxStatus = 'Not payable';
+/** Jovial, 14 Dec: why an RP line past its claim window is Not payable. */
+export const CLAIM_ENDED = 'Claim window ended';
 export const recordClass = (s: TxStatus) => (s === NOT_PAYABLE ? 'is-void' : '');
 /** University → GSP lines Finance can invoice, and those past due. */
 export const READY_UNI: UniStatus = 'Ready to invoice';
@@ -610,6 +646,10 @@ export const RAISE_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice']
 export const TO_PAY: readonly RpStatus[] = ['Approved', 'Overdue to pay'];
 /** GSP → RP lines whose amount can still change until GSP is paid (D21). */
 export const RP_ESTIMATE: readonly RpStatus[] = ['Expected', 'Waiting for university', 'Ready to request'];
+/** Jovial, 14 Dec (Commission overview): a line not invoiced or due yet, each side; lines kept only as a record. */
+export const EXPECTED_UNI: UniStatus = 'Expected';
+export const EXPECTED_RP: readonly RpStatus[] = ['Expected', 'Waiting for university'];
+export const SETTLED: readonly TxStatus[] = ['Paid', 'Recovered', 'Not payable'];
 /** R112: Finance asks for the RP's invoice on these, with Request invoice. */
 export const READY_RP: RpStatus = 'Ready to request';
 /** R112: Finance has asked for the RP's invoice; the RP hasn't sent it yet. */
@@ -731,6 +771,8 @@ export type NotPayable = { id: string; tx: string; reason: string; by: string; a
  */
 export type Override = { id: string; tx: string; amount: number | null; due: string | null; hold: boolean; reason: string; by: string; at: number; gst?: number | null; txDate?: string | null; fee?: number | null; month?: string; status?: TxStatus | null; /** QA round 3: set by Change amount or Credit note, whose difference is its own line (shown there, not as a change by hand). */ via?: 'Change amount' | 'Credit note' | 'Edit amount' | 'Correct amount' };
 /** Suman, 7 Dec (R494): a line's AUD amount as Xero has it, entered by Finance. */
+/** A line's AUD rate as kept (Jovial, 14 Dec): AUD for one unit of its currency, from Admin's table of that week. */
+export type FxSnap = { rate: number; week: string; at: number };
 export type AudEntry = { id: string; tx: string; aud: number; by: string; at: number; reason?: string };
 /** Finance confirmed the student is still studying, so a study period after the first can be invoiced (Jovial, 10 Nov, D19). */
 export type Confirm = { app: string; period: number; by: string; at: number };
@@ -800,8 +842,16 @@ export type CommState = {
   overrides: Override[];
   /** Suman, 7 Dec (R494): the AUD amount Finance enters from Xero on a line: locked, never converted again. The latest wins. */
   audFromXero?: AudEntry[];
+  /**
+   * Jovial, 14 Dec: the AUD rate each line was converted at: Admin › Currency exchange's rate for its currency when the
+   * line was first kept. Kept, so a later change of Admin's rate never moves a line already worked out; a line's AUD is
+   * its amount at this rate, unless Finance entered the AUD by hand (`audFromXero`, which wins).
+   */
+  fxAt?: Record<string, FxSnap>;
   /** 17 Nov: lines Finance marked Not payable by hand, with its reason. */
   notPayable?: NotPayable[];
+  /** Jovial, 14 Dec: RP lines Finance reopened after their claim window ended (they'd be Not payable otherwise). */
+  claimReopened?: { tx: string; by: string; at: number }[];
   confirms: Confirm[];
   /** Each line's last worked-out amount, and its changes (D21). */
   seen: Record<string, number>;
@@ -850,7 +900,7 @@ export const tuitionText = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, name
 };
 /** The % of tuition a notice gives at a university: its own rate, else the notice's (null: none). */
 export const tuitionPctAt = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, uni: string) => (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
-export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'tuitionByUni' | 'combine' | 'currency'>, nameOf?: (id: string) => string) =>
+export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'tuitionByUni' | 'combine' | 'countsToTier' | 'currency'>, nameOf?: (id: string) => string) =>
   (n.benefit === 'Bonus per enrolment'
     ? `${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} bonus per enrolment${n.currency ? '' : ', in each university’s currency'}`
     : n.benefit === 'Tiered share'
@@ -861,7 +911,7 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
           ? tuitionText(n, nameOf)
           : n.benefit === 'Share plus amount per enrolment'
             ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment`
-            : `Share ${pct(n.share ?? 0)}`) + (n.combine && n.combine !== HIGHER && ['Share', 'Tiered share', 'Share plus amount per enrolment', '% of tuition'].includes(n.benefit) ? ` (${n.combine.charAt(0).toLowerCase()}${n.combine.slice(1).replace(/\s*\((.+)\)$/, ', $1')})` : '');
+            : `Share ${pct(n.share ?? 0)}`) + (n.benefit === 'Tiered share' && !countsToTier(n) ? ' (not counted toward the RP’s own tier)' : '');
 /** "3 Nov 2026". */
 export const dayText = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T00:00`);
@@ -870,15 +920,32 @@ export const dayText = (iso: string) => {
 };
 export const stampText = (s: Stamp) => `${s.by}, ${new Date(s.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')}`;
 export const sizeText = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+/** Jovial, 14 Dec: a level's rate in a year of the course (1 on): year 1 is `rates`, later years `yearRates` (the last one listed carries on). */
+export const yearRateAt = (t: Pick<TermsBody, 'rates' | 'yearRates'>, l: Level, year: number): number | null => {
+  const base = t.rates?.[l];
+  if (base == null) return null;
+  const later = (t.yearRates?.[l] ?? []).filter((n) => n != null && !Number.isNaN(n));
+  return year <= 1 || !later.length ? base : later[Math.min(year - 2, later.length - 1)];
+};
+/** Does a level's rate change by year? */
+export const byYear = (t: Pick<TermsBody, 'rates' | 'yearRates'>, l: Level) => t.rates?.[l] != null && !!t.yearRates?.[l]?.length;
+/** "15%", or by year "15% year 1, 12% year 2", or a fixed amount. */
+export const levelRateText = (t: Pick<TermsBody, 'rates' | 'fixed' | 'yearRates'>, l: Level, cur: string) =>
+  t.fixed[l] !== undefined ? money(t.fixed[l]!, cur) : byYear(t, l) ? [t.rates[l]!, ...t.yearRates![l]!].map((n, i) => `${pct(n)} year ${i + 1}`).join(', ') : pct(t.rates[l]!);
+/** The levels a university's terms price, in the levels' order (one the order doesn't know goes last). */
+const pricedLevels = (t: Pick<TermsBody, 'rates' | 'fixed'>) => {
+  const ls = (Object.keys({ ...t.rates, ...t.fixed }) as Level[]).filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined);
+  return ls.sort((a, b) => ((COMM_LEVELS as readonly string[]).indexOf(a) + 1 || 99) - ((COMM_LEVELS as readonly string[]).indexOf(b) + 1 || 99));
+};
 /** "UG 15%, PG 17.5%": a university's rates by level, in the levels' order. */
-export const ratesText = (t: Pick<TermsBody, 'rates' | 'fixed'>, cur: string) =>
-  COMM_LEVELS.filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined)
-    .map((l) => `${l} ${t.fixed[l] !== undefined ? money(t.fixed[l]!, cur) : pct(t.rates[l]!)}`)
+export const ratesText = (t: Pick<TermsBody, 'rates' | 'fixed' | 'yearRates'>, cur: string) =>
+  pricedLevels(t)
+    .map((l) => `${l} ${levelRateText(t, l, cur)}`)
     .join(', ') || 'No rates';
 /** UI review, 8 Dec (C19): the rates in a few words: "15% all levels" when every level is the same, else the range,
  *  "12–15% by level" (ratesText gives the full list, for a tip). */
 export const ratesShort = (t: Pick<TermsBody, 'rates' | 'fixed'>, cur: string) => {
-  const ls = COMM_LEVELS.filter((l) => t.rates[l] !== undefined || t.fixed[l] !== undefined);
+  const ls = pricedLevels(t);
   if (!ls.length) return 'No rates';
   const pcts = ls.filter((l) => t.fixed[l] === undefined).map((l) => t.rates[l]!);
   const fixed = ls.filter((l) => t.fixed[l] !== undefined).map((l) => t.fixed[l]!);

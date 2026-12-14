@@ -152,8 +152,8 @@ export const workingOf = (t: Tx) => (t.trace ?? []).map((st) => `${st.h}: ${st.t
 /** commission-lines.csv: one row per transaction, with the table's columns (Finance, 1 Dec) and its references. */
 export function csvRows(txs: Tx[], s?: Pick<CommState, 'invoices' | 'rpInvoices'>): (string | number)[][] {
   return [
-    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP', 'Course fee (set by Finance)', 'AUD from Xero', 'Working'],
-    ...txs.map((t) => [t.id, t.calc ?? '', typeOf(t), SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', t.feeSet ?? '', t.audXero?.aud ?? '', workingOf(t)]),
+    ['Transaction ID', 'Calculation ID', 'Type', 'Commission item', 'What it’s for', 'Promotion', 'GSP ID', 'Student', 'University', 'Course', 'Intake', 'RP', 'Sales region', 'Transaction date', 'Due', 'Amount', 'GST', 'Total incl. GST', 'Currency', 'Status', 'Invoice', 'Bill', 'Reverses', 'Matches', 'Overridden', 'Master partner', 'Via RP', 'Course fee (set by Finance)', 'AUD', 'AUD rate', 'Working'],
+    ...txs.map((t) => [t.id, t.calc ?? '', typeOf(t), SIDES[t.side], t.what, t.promo ?? '', t.app, t.student, t.uniName, t.course, t.intake, t.rpName, t.region, s ? txDateOf(t, s) : '', t.due, t.amount, gstOf(t), totalOf(t), t.currency, t.status, t.invoice ?? '', t.bill ?? '', t.reverses ?? '', t.matches ?? '', t.override ? `${t.override.by}: ${t.override.reason}` : '', t.mp ? t.rpName : '', t.viaRpName ?? '', t.feeSet ?? '', t.aud?.aud ?? '', t.aud ? (t.aud.src === 'Entered' ? `Entered by ${t.aud.by}` : t.aud.rate ?? '') : '', workingOf(t)]),
   ];
 }
 

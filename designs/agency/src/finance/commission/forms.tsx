@@ -11,31 +11,32 @@ import { sampleFx } from '../../admin/data/config';
 /** The currencies a bonus can be in: Admin › Currency exchange's (18 Nov). */
 const fxCodes = () => (sampleFx()[0]?.rows ?? []).map((r) => r.code);
 import { todayIso } from '../../institution/data/records';
+import { agreementOn, noticeRpsOf } from './engine';
 import { rpsBlockedByMp } from './mp';
 import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
-import { RuleCard, RuleList, COMM_LEVELS, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
-import { rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
+import { RuleCard, RuleList, FormSec, IntakePick, MilestonesEditor, milestoneBad } from './editors';
+import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
   RP_VIEW_PERIODS,
   type RpView,
   type RpViewKind,
   type RpViewPeriods,
-  COMBINES,
   BENEFITS,
   COUNTED_PER,
   DESTINATIONS,
   SHARE_TYPES,
+  countsToTier,
   YES_NO,
   dayText,
   type Agreement,
   type AgreementTerms,
   type Benefit,
-  type Combine,
+
   type Settings,
   type FileRef,
   type Level,
@@ -455,15 +456,16 @@ export function RpPicker({ id, value, onChange }: { id: string; value: string[];
 /* ---------- Notice ---------- */
 
 type NtDraft = Omit<Notice, 'created' | 'updated' | 'doc' | 'benefit'> & { doc: FileRef | null; benefit: Benefit | '' };
-const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, combine: COMBINES[0], milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
+const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, countsToTier: true, milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
 /** Which fields a benefit uses. */
-const USES: Record<Benefit, { amount?: boolean; share?: boolean; bands?: boolean; milestones?: boolean; tuition?: boolean; combine?: boolean }> = {
+// Jovial, 14 Dec: no "how it combines": every notice is paid on top of the RP's own terms
+const USES: Record<Benefit, { amount?: boolean; share?: boolean; bands?: boolean; milestones?: boolean; tuition?: boolean }> = {
   'Bonus per enrolment': { amount: true },
-  Share: { share: true, combine: true },
-  'Tiered share': { bands: true, combine: true },
-  'Share plus amount per enrolment': { share: true, amount: true, combine: true },
+  Share: { share: true },
+  'Tiered share': { bands: true },
+  'Share plus amount per enrolment': { share: true, amount: true },
   Milestone: { milestones: true },
-  '% of tuition': { tuition: true, combine: true },
+  '% of tuition': { tuition: true },
 };
 
 /** Add and Edit Notice: name, document and its type, dates and intakes, what it applies to, its benefit and how it combines, and who may use it. */
@@ -524,7 +526,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         milestones: u.milestones ? [...(v.milestones ?? [])].sort((a, b) => a.count - b.count) : [],
         tuitionPct: u.tuition && !allOwn ? v.tuitionPct : null,
         tuitionByUni: u.tuition ? [...uniRates].sort((a, b) => v.unis.indexOf(a.uni) - v.unis.indexOf(b.uni)) : [],
-        combine: u.combine ? v.combine : undefined,
+        combine: undefined,
+        countsToTier: u.bands ? countsToTier(v as Notice) : undefined,
         retro: u.bands ? v.retro : false,
       },
       me,
@@ -532,9 +535,18 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     onSaved(name);
   };
   const uniLabel = (id: string) => unis.find((u) => u.id === id)?.name ?? id;
+  // Jovial, 14 Dec: which of the RPs the notice reaches have a tiered agreement (their own records say)
+  const reach = noticeRpsOf({ rps: v.rps, regions: v.regions ?? [] }, ctxRps(), s.settings.regionGroups ?? {}).map((x) => x.id);
+  const tiered = reach.filter((rp) => {
+    const rec = s.records.find((r) => r.rp === rp);
+    return rec?.ownFlat == null && agreementOn(s, rp, todayIso())?.shareType !== 'Flat';
+  });
+  const tierHint = reach.length
+    ? `The notice is paid on top either way. This changes only RPs on a tiered agreement: ${tiered.length} of the ${reach.length} RPs it reaches${tiered.length ? ` (${tiered.slice(0, 4).map(rpName).join(', ')}${tiered.length > 4 ? ` and ${tiered.length - 4} more` : ''})` : ''}. The rest are on a flat share, so it makes no difference to them.`
+    : 'The notice is paid on top either way. This changes only RPs whose agreement is tiered; choose who it’s for to see how many.';
   // the partners the universities belong to; a partner counts as picked when all its universities are in
   return (
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, on top of or instead of their agreement." onClose={onClose} onSave={save} dirty={dirty}>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, paid on top of their agreement." onClose={onClose} onSave={save} dirty={dirty}>
       <FormSec title="The notice" />
       <Field id="cnt-name" label="Name" required error={show('name')} className="iform__wide">
         <TextInput id="cnt-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: UK Promotion 2026" onChange={(e) => set({ name: e.target.value })} />
@@ -567,7 +579,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         <MultiPick id="cnt-dests" label="Destinations" value={v.dests} options={[...DESTINATIONS]} onChange={(x) => set({ dests: x as NtDraft['dests'] })} empty="Every destination" />
       </Field>
       <Field id="cnt-levels" label="Program levels" optional>
-        <MultiPick id="cnt-levels" label="Program levels" value={v.levels} options={[...COMM_LEVELS]} onChange={(x) => set({ levels: x as Level[] })} empty="Every program level" />
+        <MultiPick id="cnt-levels" label="Program levels" value={v.levels} options={commLevels()} onChange={(x) => set({ levels: x as Level[] })} empty="Every program level" />
       </Field>
       {/* Jovial, 4 Dec: notices aren't for institution partners: no partner picker (universities are picked one by one) */}
       <Field id="cnt-unis" label="Universities" optional>
@@ -583,15 +595,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           {options(BENEFITS)}
         </SelectInput>
       </Field>
-      {use.combine ? (
-        <Field id="cnt-combine" label="With the RP’s own share" required hint="Counted separately: the notice’s share stands alone, and these students don’t count toward the RP’s band.">
-          <SelectInput id="cnt-combine" value={v.combine ?? COMBINES[0]} onChange={(e) => set({ combine: e.target.value as Combine })}>
-            {options(COMBINES)}
-          </SelectInput>
-        </Field>
-      ) : (
-        <span aria-hidden="true" />
-      )}
+      <span aria-hidden="true" />
       {use.amount && (
         <Field id="cnt-amount" label="Amount per enrolment" required error={show('amount')} hint="In the currency below. Bonuses from two notices add up.">
           <TextInput id="cnt-amount" inputMode="decimal" value={numText(v.amount)} invalid={!!show('amount')} onChange={(e) => set({ amount: numOf(e.target.value) })} />
@@ -641,6 +645,15 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       {use.bands && (
         <Field id="cnt-retro" label="Retrospective" optional hint="Yes: reaching a higher band raises the earlier enrolments it covers, as on agreements.">
           <SelectInput id="cnt-retro" value={v.retro ? 'Yes' : 'No'} onChange={(e) => set({ retro: e.target.value === 'Yes' })}>
+            {options(YES_NO)}
+          </SelectInput>
+        </Field>
+      )}
+      {use.bands && (
+        // Jovial, 14 Dec: the notice is paid on top either way; this only says whether its students also count toward
+        // the RP's own tier, which matters only for RPs whose agreement is tiered (the hint says which of the chosen are)
+        <Field id="cnt-tier" label="Count these students toward the RP’s own tier" required hint={tierHint}>
+          <SelectInput id="cnt-tier" value={countsToTier(v as Notice) ? 'Yes' : 'No'} onChange={(e) => set({ countsToTier: e.target.value === 'Yes' })}>
             {options(YES_NO)}
           </SelectInput>
         </Field>

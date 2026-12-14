@@ -10,7 +10,7 @@ import type { Feature } from '../../proto/viewOnly';
  * pages Finance looks at; Nesil's earlier commission fields on an application and a partner are replaced by the
  * Commission tabs, read only, with Edit in Setup.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'lines' | 'setup' | 'profile' | 'dashboards';
+export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'commission' | 'lines' | 'setup' | 'profile' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 
@@ -27,6 +27,8 @@ export const NAV: NavItem[] = [
   { key: 'universities', label: 'Universities', short: 'Universities', icon: 'building' },
   { key: 'catalogue', label: 'Courses', short: 'Courses', icon: 'cap' },
   // 9 Nov (Jovial, the PRD's Commissions tab): every commission line, and the records the lines are worked out from
+  // Jovial, 14 Dec (Deepesh, 10 Dec): Commissions opens on what's coming in and going out, before the lines
+  { key: 'commission', label: 'Commission overview', short: 'Overview', icon: 'chart' },
   { key: 'lines', label: 'Commission lines', short: 'Lines', icon: 'wallet' },
   { key: 'setup', label: 'Setup', short: 'Setup', icon: 'sliders' },
 ];
@@ -44,7 +46,7 @@ export const DASH_AFTER: Section = 'setup';
  * The pages Finance can use; every other page is to look at (with its commission still changeable). Jovial, 8 Dec
  * (roles sheet): Students is to look at only; Finance never changes a student.
  */
-export const EDIT: Section[] = ['home', 'inbox', 'work', 'courses', 'lines', 'setup', 'profile', 'dashboards'];
+export const EDIT: Section[] = ['home', 'inbox', 'work', 'courses', 'commission', 'lines', 'setup', 'profile', 'dashboards'];
 
 /**
  * What Finance leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). Finance, 2 Dec: every

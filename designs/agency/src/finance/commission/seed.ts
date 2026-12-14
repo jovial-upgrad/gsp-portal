@@ -8,7 +8,7 @@
 import { idText, lineKey } from './engine';
 import { SEEDED_IDS } from './seedIds';
 import { agreementsOf, sampleOps } from '../../rpops/records/data';
-import { ADDS, HIGHER, SEPARATE } from './model';
+import { ADDS } from './model';
 import type { Addl, Agreement, MpTerms, AgreementTerms, Band, BonusScheme, CommState, Confirm, Enrolment, FileRef, InvoiceRequest, Level, Notice, Override, PayUnit, Receipt, RpInvoice, RpPayment, RpRecord, Settings, Stamp, TermsBody, Trigger, UniGroup, UniInvoice, UniTerms, XeroExport } from './model';
 
 const at = (iso: string, time = '10:30') => new Date(`${iso}T${time}`).getTime();
@@ -218,7 +218,7 @@ const seededNotices = (): Notice[] => [
     unis: [],
     levels: ['Postgraduate'],
     benefit: 'Share',
-    combine: HIGHER,
+    combine: ADDS,
     amount: null,
     share: 85,
     bands: [],
@@ -249,10 +249,10 @@ const seededNotices = (): Notice[] => [
     created: by(JOANA, '2026-10-28'),
     updated: by(JOANA, '2026-10-28'),
   },
-  // Jovial, 10 Nov: the sandbox's notice structures. A separate box: replaces the share, and isn't counted in the RP's tier
+  // Jovial, 10 Nov: the sandbox's notice structures. 14 Dec: a notice adds on (no separate box), so 10% on top
   {
     id: 'nt-uk-ug-box',
-    name: 'UK undergraduate box 2026',
+    name: 'UK undergraduate extra share 2026',
     doc: file('Email-approval-UK-UG-box-2026.pdf', 64),
     starts: '2026-01-01',
     ends: '2026-12-31',
@@ -260,9 +260,8 @@ const seededNotices = (): Notice[] => [
     unis: [],
     levels: ['Undergraduate'],
     benefit: 'Share',
-    combine: SEPARATE,
     amount: null,
-    share: 80,
+    share: 10,
     bands: [],
     retro: false,
     rps: ['rp-delhi'],
@@ -349,7 +348,6 @@ const seededNotices = (): Notice[] => [
     unis: ['coventry', 'herts', 'leeds'],
     levels: [],
     benefit: '% of tuition',
-    combine: SEPARATE,
     tuitionPct: 6,
     tuitionByUni: [
       { uni: 'coventry', pct: 10 },
@@ -432,7 +430,8 @@ export const sampleTerms = (): UniTerms[] => [
   uniTerms('rmit', [15, 12, 10, 10, 10, 10], 'Census date', 2, 30, '2024-02-27', { feeBasis: 'Tuition before scholarship', notes: 'Students moving between RMIT programmes earn 5%: claim by hand.' }),
   uniTerms('feduni', [15, 15, 15, 15, 15, null], 'Withdrawal deadline', 2, 30, '2025-05-06', { triggerWeeks: 4 }),
   uniTerms('abertay', [15, 15, 15, 15, 15, null], 'Enrolment confirmed', 1, 30, '2024-10-01'),
-  uniTerms('coventry', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2024-01-30', { charge: { unit: 'Years', n: 2 }, addl: [addl('ad-coventry-fee', 'Service fee', 'Amount', 500, 'On enrolment')], bands: [band(1, 20, 15), band(21, null, 17.5)], bandBonuses: [{ band: 2, kind: 'Amount', value: 250 }] }),
+  // Jovial, 14 Dec: a 3-year UG course paid for 2 years, 15% in year 1 and 12% in year 2 (a rate by year)
+  uniTerms('coventry', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2024-01-30', { charge: { unit: 'Years', n: 2 }, yearRates: { Undergraduate: [12] }, addl: [addl('ad-coventry-fee', 'Service fee', 'Amount', 500, 'On enrolment')], bands: [band(1, 20, 15), band(21, null, 17.5)], bandBonuses: [{ band: 2, kind: 'Amount', value: 250 }] }),
   uniTerms('herts', [14, 14, 14, 14, 14, null], 'Enrolment confirmed', 2, 30, '2024-07-08'),
   uniTerms('northumbria', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2024-08-14'),
   uniTerms('greenwich', [16, 16, 16, 16, 16, null], 'Census date', 2, 30, '2024-09-19'),

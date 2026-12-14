@@ -169,10 +169,16 @@ export function BandsEditor({ id, bands, onChange, unit = 'Share (%)', invalid, 
  * A number with its unit picked beside it (Jovial, 2 Dec: rates and amounts, the Setup redesign): a % or an amount in
  * the currency, as one control, instead of a separate "Paid as" dropdown.
  */
-export function UnitInput({ id, label, unit, cur, value, invalid, onUnit, onValue }: { id: string; label: string; unit: 'pct' | 'amt'; cur: string; value: number | null; invalid?: boolean; onUnit: (u: 'pct' | 'amt') => void; onValue: (n: number | null) => void }) {
+/** `fixedUnit` (14 Dec, a rate by year): the unit is shown, not chosen. */
+export function UnitInput({ id, label, unit, cur, value, invalid, onUnit, onValue, fixedUnit }: { id: string; label: string; unit: 'pct' | 'amt'; cur: string; value: number | null; invalid?: boolean; onUnit: (u: 'pct' | 'amt') => void; onValue: (n: number | null) => void; fixedUnit?: boolean }) {
   return (
     <div className={`cunit${invalid ? ' cunit--bad' : ''}`}>
       <input id={id} className="cunit__in num" inputMode="decimal" aria-label={`${label}: ${unit === 'pct' ? 'rate (%)' : `amount${cur ? ` (${cur})` : ''}`}`} aria-invalid={invalid || undefined} value={numText(value)} onChange={(e) => onValue(numOf(e.target.value))} />
+      {fixedUnit ? (
+        <span className="cunit__fixed" aria-hidden="true">
+          {unit === 'pct' ? '%' : cur}
+        </span>
+      ) : (
       <div className="cunit__seg" role="radiogroup" aria-label={`${label}: paid as`}>
         <button type="button" role="radio" aria-checked={unit === 'pct'} className="cunit__opt" onClick={() => unit !== 'pct' && onUnit('pct')}>
           %
@@ -181,6 +187,7 @@ export function UnitInput({ id, label, unit, cur, value, invalid, onUnit, onValu
           {cur || 'Amount'}
         </button>
       </div>
+      )}
     </div>
   );
 }
@@ -339,7 +346,7 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, pai
                 {t.heldWhy && !rpView && <span className="iw-sub">Held: {t.heldWhy}</span>}
                 {!rpView && t.side === 'rp' && t.rpSees === false && <span className="iw-sub">Not shown to the RP</span>}
                 {!rpView && t.side === 'uni' && t.amount < 0 && t.status === READY_UNI && <span className="iw-sub">A credit: it goes on GSP’s next invoice to {t.uniName}</span>}
-                {!rpView && t.claimLapsed && t.claimEnds && <span className="iw-sub">Claim window ended {dayText(t.claimEnds)}, not claimed: adjust it in the books</span>}
+                {!rpView && t.claimLapsed && t.claimEnds && <span className="iw-sub">{t.claimReopened ? `Claim window ended ${dayText(t.claimEnds)}; reopened by ${t.claimReopened.by}` : `Claim window ended ${dayText(t.claimEnds)}, not claimed: Not payable until Finance reopens it`}</span>}
                 {!rpView && t.credited && !t.reverses && <span className="iw-sub">Reversed by credit note {t.credited}; a new line takes its place</span>}
                 {!rpView && t.reverses && <span className="iw-sub">Credit note: reverses {t.reverses}</span>}
                 {!rpView && t.nopayWhy && <span className="iw-sub">{t.nopayWhy}</span>}

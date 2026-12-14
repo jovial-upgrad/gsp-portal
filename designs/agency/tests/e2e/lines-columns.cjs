@@ -70,7 +70,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       // Jovial with Suman, 8 Dec: Export CSV picks its columns, every one ticked at first
       await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export CSV' }).click()); await wait(500);
       const sheet = p.getByRole('dialog');
-      const want = ['Line ID', 'Type', 'What it’s for', 'Application', 'Student', 'RP', 'Master partner', 'University', 'Course', 'Destination', 'Sales region', 'BDM', 'Intake', 'Currency', 'Course fee', 'Amount', 'GST', 'Total incl. GST', 'AUD from Xero', 'Transaction date', 'Due', 'Invoice', 'Bill', 'Status', 'Application stage', 'Application status', 'Enrolment status', 'Terms applied', 'Calculation ID'];
+      const want = ['Line ID', 'Type', 'What it’s for', 'Application', 'Student', 'RP', 'Master partner', 'University', 'Course', 'Destination', 'Sales region', 'BDM', 'Intake', 'Currency', 'Course fee', 'Amount', 'GST', 'Total incl. GST', 'AUD', 'Transaction date', 'Due', 'Invoice', 'Bill', 'Status', 'Application stage', 'Application status', 'Enrolment status', 'Terms applied', 'Calculation ID'];
       const sheetText = await sheet.innerText();
       ok(want.every((w) => sheetText.includes(w)), `the picker lists every field${want.filter((w) => !sheetText.includes(w)).length ? ` (missing ${want.filter((w) => !sheetText.includes(w)).join(', ')})` : ''}`);
       let [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), sheet.getByRole('button', { name: 'Download CSV' }).click()]);

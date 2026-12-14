@@ -7,7 +7,7 @@
  */
 import { compute as compute0, settleAll } from '../../finance/commission/engine';
 import { sampleComm } from '../../finance/commission/seed';
-import { ADDS, HIGHER, SEPARATE } from '../../finance/commission/model';
+import { ADDS, SEPARATE } from '../../finance/commission/model';
 import { SCENARIOS } from './cases';
 
 export { SCENARIOS };
@@ -37,7 +37,8 @@ const PAY = { year: 'Year', semester: 'Semester', trimester: 'Trimester', term: 
 const PER = { year: 1, semester: 2, trimester: 3, term: 4 };
 const CHARGE = { course: 'Whole course', year: 'Years', semester: 'Semesters', trimester: 'Trimesters', term: 'Terms', unit: 'Units', fees: 'Fees up to', points: 'Credit points' };
 const WINDOW = { CY: 'Calendar year', AY: 'Academic year', FY: 'Financial year', intake: 'Intake' };
-const COMBINE = { box: SEPARATE, highest: HIGHER, adds: ADDS };
+// Jovial, 14 Dec: no "higher of the two"; the sandbox's highest reads as Added, as a saved notice does
+const COMBINE = { box: SEPARATE, highest: ADDS, adds: ADDS };
 const PROMO = { highest: 'Highest wins', replace: 'Replaces the rate', additional: 'Additional line' };
 const BONUS_PER = { student: 'Per student', threshold: 'At a number', band: 'By count' };
 const KIND = (k) => (k === 'pct' ? '%' : 'Amount');

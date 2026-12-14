@@ -8,7 +8,7 @@
  * Pure functions: engine.ts calls them and turns what they give into lines.
  */
 import type { AddlKind, Band, BonusScheme, Cond, CourseType, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
-import { CHARGE_UNITS, PAY_UNITS, TRIGGERS, dayText, money, pct, roundMoney } from './model';
+import { CHARGE_UNITS, PAY_UNITS, TRIGGERS, dayText, money, netOff, pct, roundMoney } from './model';
 import type { Level } from './model';
 
 /* ---------- dates ---------- */
@@ -186,7 +186,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
   const fb = S.fallbackWeeks || 4;
   const pay = PAY_UNITS.find((x) => x.label === T.payUnit) ?? PAY_UNITS[0];
   const trig = TRIGGERS.find((x) => x.label === T.trigger) ?? TRIGGERS[0];
-  const net = (gross: number) => (T.feeBasis === 'Tuition before scholarship' ? gross : gross - (f.scholarship ?? 0));
+  const net = (gross: number) => (T.feeBasis === 'Tuition before scholarship' ? gross : gross - netOff(f));
   const out: Period[] = [];
   const missing: string[] = [];
   const warn: string[] = [];

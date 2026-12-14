@@ -16,9 +16,11 @@ import { agreementsOf, regionOf, sampleOps, type OpsRp } from '../../rpops/recor
 import { sampleMps } from '../../rpops/records/masters';
 import { sampleComm } from './seed';
 import { sampleUsers } from '../../admin/data/config';
+import { cfgIfBuilt } from '../../admin/data/cfg';
+import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_LEVELS, COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementTerms, type Stamp, type TermsBody, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay } from './model';
+import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
@@ -134,7 +136,13 @@ export const mpName = (id: string) => ctxMps().find((m) => m.id === id)?.name ??
 export const rpsOfMp = (mp: string) => ctxRps().filter((r) => (r as { mp?: string }).mp === mp);
 /** T105's days (Admin › Work rules, "Invoice window closing"): lines that near are flagged claimSoon, one number for the flag and the task. */
 const claimWarnDays = () => sampleRules().find((r) => r.code === COMM_RULES.window)?.param?.n;
-export const ctxOf = (today = todayIso()): Ctx => ({ unis: ctxUnis(), rps: ctxRps(), course, today, mps: ctxMps(), claimWarnDays: claimWarnDays() });
+/** Jovial, 14 Dec: Admin › Currency exchange's latest week, which new lines take their AUD rate from. */
+const fxOf = (): Ctx['fx'] => {
+  // while Admin's settings are still being built (My work's rules read the lines then), the seeded table: the same rows
+  const w = (cfgIfBuilt()?.fx ?? sampleFx())[0];
+  return w ? { week: w.week, rows: w.rows.map((r) => ({ code: r.code, aud: r.aud })) } : undefined;
+};
+export const ctxOf = (today = todayIso()): Ctx => ({ unis: ctxUnis(), rps: ctxRps(), course, today, mps: ctxMps(), claimWarnDays: claimWarnDays(), fx: fxOf() });
 export const uniCurrency = (uni: string) => {
   const u = ctxUnis().find((x) => x.id === uni);
   return u ? CURRENCY[u.country] : '';
@@ -175,11 +183,20 @@ export const catalogue = (): { name: string; level: string; uni: string; campus:
   world
     ? [...world.courses.values()].filter((c): c is CtxCourse => !!c).map((c) => ({ name: c.name, level: c.level, uni: c.uni, campus: '', months: [] }))
     : COURSES.map((c) => ({ name: c.name, level: c.level, uni: c.uni.id, campus: c.campus.name, months: c.intakes.map((i) => new Date(`1 ${i.month}`).getMonth() + 1).filter((m) => m > 0) }));
-/** The levels University terms asks a rate for: the university's courses' levels, and any level its terms already price. */
+/**
+ * The program levels commission can be priced at (Jovial, 14 Dec): Admin › Program levels, the ones switched on, in
+ * Admin's order. Read when a page draws, so a level Admin adds or switches off shows at once.
+ */
+export const commLevels = (): Level[] => (cfgIfBuilt()?.levels ?? sampleLevels()).filter((l) => l.on).map((l) => l.name as Level);
+/**
+ * The levels University terms asks a rate for (Jovial, 14 Dec: every program level, not only the ones the university's
+ * courses use today; Q147's narrower list is gone), and any level its terms already price that Admin has since switched off.
+ */
 export const levelsOf = (uni: string) => {
   const t = state.terms.find((x) => x.uni === uni);
-  const priced = new Set([...Object.keys(t?.rates ?? {}), ...Object.keys(t?.fixed ?? {})]);
-  return COMM_LEVELS.filter((l) => priced.has(l) || catalogue().some((c) => c.uni === uni && c.level === l));
+  const priced = [...Object.keys(t?.rates ?? {}), ...Object.keys(t?.fixed ?? {})] as Level[];
+  const on = commLevels();
+  return [...on, ...priced.filter((l) => !on.includes(l))];
 };
 let ips: { id: string; name: string }[] | null = null;
 /** Institution partners' names, for University terms' list. */
@@ -443,7 +460,10 @@ export function termsSaveKind(uni: string, from: string, body: object, withdraw?
   return nextEarlier<object>(was.earlier, latestOf(was.earlier), {}, was.updated, b, from, withdraw).kind;
 }
 /** `from`: the edit's Effective from date (Q41). The log says how many lines it moved (D15). */
-export function saveTerms(t: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
+export function saveTerms(t0: Omit<UniTerms, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
+  // Jovial, 14 Dec: terms added for the first time apply to intakes from the date picked (a later edit's date starts a version)
+  const first = !state.terms.some((x) => x.uni === t0.uni);
+  const t = first ? { ...t0, startsFrom: from } : t0;
   const fx = termsEffect(t, from, by);
   setComm((s) => {
     const was = s.terms.some((x) => x.uni === t.uni);
@@ -857,7 +877,7 @@ export function overrideLine(tx: string, o: { amount: number | null; due: string
  */
 /** Suman, 7 Dec (R494): the AUD amount Finance enters from Xero on a line; locked (never converted again), logged. */
 export function enterAudFromXero(tx: string, aud: number, by: string, was?: number) {
-  setComm((s) => withLog({ ...s, audFromXero: [...(s.audFromXero ?? []), { id: id('aud'), tx, aud, by, at: Date.now() }] }, lineLog(by, `${by} entered the AUD from Xero on ${tx}: ${was != null ? `${money(was, 'AUD')} → ` : ''}${money(aud, 'AUD')}`, [tx])));
+  setComm((s) => withLog({ ...s, audFromXero: [...(s.audFromXero ?? []), { id: id('aud'), tx, aud, by, at: Date.now() }] }, lineLog(by, `${by} entered the AUD on ${tx}: ${was != null ? `${money(was, 'AUD')} → ` : ''}${money(aud, 'AUD')}`, [tx])));
 }
 /** Lav via Suman, 8 Dec: which of the notices covering an application apply to its RP commission (logged on its RP lines). */
 export function pickNotices(app: string, notices: string[], names: string, why: string, by: string, txs: string[]) {
@@ -865,6 +885,10 @@ export function pickNotices(app: string, notices: string[], names: string, why: 
 }
 export function markNotPayable(txs: string[], reason: string, by: string) {
   setComm((s) => withLog({ ...s, notPayable: [...(s.notPayable ?? []), ...txs.map((tx) => ({ id: id('np'), tx, reason, by, at: Date.now() }))] }, lineLog(by, `${by} marked ${txs.join(', ')} Not payable: ${reason}`, txs)));
+}
+/** Jovial, 14 Dec: reopen an RP line whose claim window ended, so it can be requested and paid again. Logged. */
+export function reopenClaim(tx: string, by: string) {
+  setComm((s) => withLog({ ...s, claimReopened: [...(s.claimReopened ?? []).filter((r) => r.tx !== tx), { tx, by, at: Date.now() }] }, lineLog(by, `${by} reopened ${tx} after its claim window ended`, [tx])));
 }
 export function liftNotPayable(tx: string, by: string) {
   setComm((s) => withLog({ ...s, notPayable: (s.notPayable ?? []).map((n) => (n.tx === tx && !n.lifted ? { ...n, lifted: { by, at: Date.now() } } : n)) }, lineLog(by, `${by} lifted Not payable on ${tx}`, [tx])));
