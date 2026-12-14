@@ -1,0 +1,119 @@
+/* ---------- Commission overview and Where everything is, in Nesil's style (15 Dec) ----------
+   Prefixed ovn-. The page frame, card heads (dov__h, dov__clead), figure steps (dov__steps, dov__label, dov__n,
+   dov__line) and table (dov__utab, dov__sub) are hers, from admin/dashboards/dashboards.css; the stage tiles copy her
+   Commission lines stages (cln-stage). Moved here from commission.css (the .cov2 and .clanding rules). */
+.ovn { --cov-in: var(--uni-dot); --cov-out: var(--you-dot); display: grid; gap: var(--sp-16); }
+:root[data-theme="dark"] .ovn { --cov-out: #E08A00; }
+.ovn > .stu__head { margin-bottom: 0; }
+.ovn-card { margin: 0; padding: var(--sp-20) var(--sp-24) var(--sp-20); display: grid; gap: var(--sp-4); align-content: start; }
+.ovn-h { display: flex; align-items: center; gap: var(--sp-8); }
+
+/* the three figures: her Overview's steps, three across */
+.ovn-figs { margin: 0; }
+.ovn-figs__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ovn-fig { padding-bottom: var(--sp-16); }
+.ovn-fig .dov__label { min-height: 0; }
+.ovn-fig--still { cursor: default; }
+.ovn-fig--still:hover { background: none; }
+.ovn-fig .dov__line { white-space: normal; }
+.ovn-fig__n { white-space: nowrap; }
+.ovn-fig__n.is-net { color: var(--ok); }
+.ovn-fig__n.is-neg, .ovn-neg { color: var(--bad); }
+.ovn .unit { font-size: .5em; font-weight: var(--fw-medium); color: var(--text-2); }
+
+/* Money in / Money out */
+.ovn-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); align-items: start; }
+.ovn-key { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cov-in); }
+.ovn-key--out { background: var(--cov-out); }
+.ovn-total { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; margin: var(--sp-12) 0 var(--sp-4); }
+.ovn-total__n { font-size: 28px; line-height: 36px; font-weight: var(--fw-semi); letter-spacing: -0.01em; white-space: nowrap; }
+.ovn-subh { margin: var(--sp-16) 0 0; font-size: var(--t-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--text-3); }
+.ovn-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.ovn-rows > li + li .ovn-row { box-shadow: 0 -1px 0 var(--line); border-radius: 0; }
+.ovn-rows > li:hover + li .ovn-row { box-shadow: none; }
+.ovn-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 16px; column-gap: var(--sp-12); align-items: center; padding: var(--sp-10) var(--sp-12); margin: 0; background: none; border: 0; border-radius: var(--r-sm, 8px); text-align: left; color: var(--text); font: inherit; cursor: pointer; transition: background var(--dur-2) var(--ease-out); }
+.ovn-row:has(> .ovn-row__what:first-child) { grid-template-columns: minmax(0, 1fr) auto 16px; }
+.ovn-rows .ovn-row:hover, .ovn-rows .ovn-row:focus-visible { background: var(--surface-2); border-radius: var(--r-sm, 8px); box-shadow: none; }
+.ovn-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ovn-row:hover .dov__go, .ovn-row:focus-visible .dov__go { opacity: 1; color: var(--text); transform: translateX(2px); }
+.ovn-row.is-empty .ovn-row__label, .ovn-row.is-empty .ovn-row__aud { color: var(--text-3); }
+.ovn-row__what { display: grid; gap: 2px; min-width: 0; }
+.ovn-row__label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-8); font-size: var(--t-body); line-height: var(--lh-body); font-weight: var(--fw-medium); }
+.ovn-row__amt { display: grid; justify-items: end; gap: 2px; min-width: 0; text-align: right; }
+.ovn-row__aud { white-space: nowrap; font-weight: var(--fw-semi); }
+.ovn-row__by { max-width: 28ch; }
+.ovn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.ovn-dot--bad { background: var(--bad-dot); }
+.ovn-dot--you { background: var(--you-dot); }
+.ovn-dot--uni { background: var(--uni-dot); }
+.ovn-dot--gsp { background: var(--gsp-dot); }
+.ovn-dot--grey { background: var(--line-strong); }
+.ovn-foot { margin: 0; font-size: var(--t-caption); color: var(--text-3); }
+
+/* the next six months */
+.ovn-six .dov__uhead { flex-wrap: wrap; }
+.ovn-six .sseg { flex: none; }
+.ovn-scroll { overflow-x: auto; margin-top: var(--sp-12); }
+.ovn-sixtab { --dov-col: 240px; margin-top: 0; }
+.ovn-sixtab th:first-child { font-weight: var(--fw-medium); }
+.ovn-legend { display: flex; gap: var(--sp-16); flex-wrap: wrap; margin: var(--sp-12) 0 var(--sp-8); padding: 0; list-style: none; font-size: var(--t-caption); color: var(--text-2); }
+.ovn-legend li { display: inline-flex; align-items: center; gap: var(--sp-6, 6px); }
+.ovn-chart { position: relative; }
+.ovn-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.ovn-grid { stroke: var(--line); stroke-width: 1; }
+.ovn-base { stroke: var(--line-strong); stroke-width: 1; }
+.ovn-tick, .ovn-xm { font-size: 12px; fill: var(--text-3); }
+.ovn-xm { fill: var(--text-2); }
+.ovn-xnet { font-size: 12px; fill: var(--text); font-weight: 500; }
+.ovn-xnet.is-neg { fill: var(--bad); }
+.ovn-bar--in { fill: var(--cov-in); }
+.ovn-bar--out { fill: var(--cov-out); }
+.ovn-hit { fill: transparent; }
+.ovn-month { outline: none; cursor: default; }
+.ovn-month.is-on .ovn-hit, .ovn-month:focus-visible .ovn-hit { fill: var(--surface-2); }
+.ovn-tip { position: absolute; top: var(--sp-32); transform: translateX(-50%); display: grid; gap: 2px; padding: var(--sp-8) var(--sp-12); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm, 10px); box-shadow: 0 14px 28px -18px rgba(11, 15, 25, 0.4); font-size: var(--t-caption); pointer-events: none; white-space: nowrap; z-index: 2; }
+.ovn-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.ovn-tip__by { color: var(--text-3); padding-left: 16px; }
+.ovn-tip__net { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; font-weight: 500; }
+.ovn-axis { display: block; margin: var(--sp-4) 0 0; }
+
+/* Where everything is: Nesil's stage tiles (her Commission lines' cln-stage), three a side */
+.cov .cov__row + .cov__row { margin-top: var(--sp-16); }
+.ovn-stages__side { margin: var(--sp-12) 0 var(--sp-8); font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-medium); color: var(--text-2); }
+.ovn-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-12); }
+.ovn-stage { --dot: var(--line-strong); display: grid; align-content: start; gap: var(--sp-4); width: 100%; min-width: 0; padding: var(--sp-12) var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out); }
+.ovn-stage:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.ovn-stage:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ovn-stage--you { --dot: var(--you-dot); }
+.ovn-stage--uni { --dot: var(--uni-dot); }
+.ovn-stage--gsp { --dot: var(--gsp-dot); }
+.ovn-stage--bad { --dot: var(--bad-dot); }
+.ovn-stage__top { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; }
+.ovn-stage__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.ovn-stage__label { overflow: hidden; font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
+.ovn-stage__n { font-size: 24px; line-height: 1.2; font-weight: var(--fw-semi); color: var(--text); }
+.ovn-stage--bad .ovn-stage__n { color: var(--bad); }
+.ovn-stage__bar { display: block; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-3); }
+.ovn-stage__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--dot); transition: width var(--dur-3) var(--ease-out); }
+.ovn-stage__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+
+/* GSP · Finance's Home in Nesil's Home layout: greeting, tiles, the tasks table; then the queues and Where everything is */
+.ovn-home { display: grid; gap: var(--sp-16); }
+.ovn-home > .stu__head { margin-bottom: 0; }
+.ovn-home > .itiles { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ovn-home > .card { margin: 0; }
+.ovn-home .iover__sect { margin: var(--sp-8) 0 0; }
+.ovn-home__sla { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-8); }
+.ovn-home__q .num { font-weight: var(--fw-semi); }
+.ovn-home__you { color: var(--you); }
+.ovn-home__bad { color: var(--bad); }
+.ovn-home__foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-12); }
+
+@media (max-width: 1100px) { .ovn-sides { grid-template-columns: 1fr; } .ovn-home > .itiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .ovn-figs__steps { grid-template-columns: 1fr !important; }
+  .ovn-fig + .ovn-fig::before { display: none; }
+  .ovn-fig + .ovn-fig { border-top: 1px solid var(--line); border-radius: 0; }
+  .ovn-stages { grid-template-columns: 1fr; }
+  .ovn-card { padding: var(--sp-16); }
+}
