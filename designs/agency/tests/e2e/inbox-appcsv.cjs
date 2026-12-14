@@ -37,10 +37,9 @@ const pick = async (p, sel, label) => { await p.locator(sel).click(); await wait
     const row = p.locator('.mbx__row', { hasText: 'Conditional offer' }).first();
     await row.click(); await wait(600);
     ok(await p.locator('.mbx__facts').isVisible(), 'a mail shows its Category and Application');
-    const hint = p.locator('.mbx__hint');
-    ok((await hint.count()) === 1 && /Offer/.test(await hint.innerText()), 'GSP Assist suggests Offer from the mail’s words');
-    await hint.click(); await wait(500);
-    ok((await p.locator('.mbx__row.is-on .mbx__tag--topic', { hasText: 'Offer' }).count()) === 1, 'the suggestion, used, tags the mail Offer in the list');
+    ok((await p.locator('.mbx__hint').count()) === 0, '14 Dec: no category suggestion; a person picks');
+    await pick(p, '.mbx__facts .mbx__topic .smenu__btn', 'Offer');
+    ok((await p.locator('.mbx__row.is-on .mbx__tag--topic', { hasText: 'Offer' }).count()) === 1, 'the category picked tags the mail Offer in the list');
     ok(/Freddy|you|,/.test(await p.locator('.mbx__fact-by').innerText()), 'who set the category and when');
     await pick(p, '#mb-topic', 'Offer');
     const offers = await p.locator('.mbx__row').count();
@@ -54,7 +53,7 @@ const pick = async (p, sel, label) => { await p.locator(sel).click(); await wait
     await p.locator('.imp__panel .imp__opt').nth(0).click(); await wait(300);
     await p.locator('.imp__panel').getByRole('button', { name: 'Done' }).click().catch(() => {}); await wait(400);
     const chips = await p.locator('.mbx__appchip-id').allInnerTexts();
-    const second = other.split(' · ')[0];
+    const second = (other.match(/GSP-\d+/) || [''])[0];
     ok(chips.length === 2 && chips.includes(first) && chips.includes(second), `linked to two applications (${chips.join(', ')})`);
     ok((await p.locator('.mbx__row.is-on .mbx__more', { hasText: '+1' }).count()) === 1, 'the list row shows the second as +1');
     // Reply all is offered on a received mail, and opens Reply all
@@ -128,10 +127,8 @@ const pick = async (p, sel, label) => { await p.locator(sel).click(); await wait
     ok((await p.locator('#mb-topic').count()) === 1, 'Finance’s inbox has the Category filter');
     await p.locator('.mbx__row').first().click(); await wait(500);
     ok(await p.locator('.mbx__facts').isVisible(), 'and a mail shows its Category');
-    // S18 (QA round 3): the suggestion weighs the subject's words, and says which words
     await p.locator('.mbx__row', { hasText: 'Commission claim for a July enrolment' }).first().click(); await wait(600);
-    const hint = await p.locator('.mbx__hint').innerText();
-    ok(/Commission inquiry/.test(hint) && /claim/.test(hint) && /subject/.test(hint), `S18 a commission claim looks like Commission inquiry, from its words (${hint.replace(/\s+/g, ' ')})`);
+    ok((await p.locator('.mbx__hint').count()) === 0, '14 Dec: no suggestion on Finance’s mail either');
     // link it (the student's application at Capital Career Abroad, now on GSP's side) and find it on the application
     await p.locator('.mbx__nudge-row').first().locator('button').first().click(); await wait(300);
     const srch = p.locator('.imp__panel .imp__search input');

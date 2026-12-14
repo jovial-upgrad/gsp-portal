@@ -10,14 +10,11 @@ import type { ConfigProps } from './ConfigPage';
 import { Panel, useAsk } from './parts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
-/** Comma-separated words, trimmed, each once (any case). */
-const wordsOf = (t: string) => [...new Map(t.split(',').map((w) => w.trim()).filter(Boolean).map((w) => [w.toLowerCase(), w] as const)).values()];
 
 /**
  * Mail categories (Jovial, 3 Dec: "Admin › Emails gets category creation"): what a mail is about, picked on each mail in
- * every GSP role's Inbox and filtered by. The admin adds, renames, reorders and removes them, with their suggestion
- * words (GSP Assist offers a category when a mail names one). They're the mailbox's setting (`data/mailbox`), GSP's own
- * (Portal) and ones made in Outlook, which sync in: an Outlook one is renamed or removed in Outlook. Removing one that
+ * every GSP role's Inbox and filtered by. The admin adds, renames, reorders and removes them. They're the portal's own
+ * setting (`data/mailbox`; Jovial, 14 Dec: none from Outlook, and no suggestion: a person picks). Removing one that
  * mails carry asks what happens to them: another category, or none. Every change is logged.
  */
 export function MailCategories({ change, say }: Pick<ConfigProps, 'change' | 'say'>) {
@@ -56,7 +53,7 @@ export function MailCategories({ change, say }: Pick<ConfigProps, 'change' | 'sa
     <>
       <Panel
         title="Mail Categories"
-        note="What a mail is about, picked on each mail in every role’s Inbox and filtered by, in this order. When a mail names a category’s words, GSP Assist suggests it."
+        note="What a mail is about, picked on each mail in every role’s Inbox and filtered by, in this order."
         action={
           <Button variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setEdit('new')}>
             Add Category
@@ -76,19 +73,7 @@ export function MailCategories({ change, say }: Pick<ConfigProps, 'change' | 'sa
                   <span className="cfg__topic-t">
                     <span className="cfg__topic-name">
                       <span className="cfg__strong">{t.name}</span>
-                      <span className={`cfg__src cfg__src--${t.source === 'Outlook' ? 'ol' : 'portal'}`}>{t.source === 'Outlook' ? 'From Outlook' : 'Portal'}</span>
                     </span>
-                    {t.words.length ? (
-                      <span className="cfg__words" aria-label={`Suggestion words: ${t.words.join(', ')}`}>
-                        {t.words.map((w) => (
-                          <span key={w} className="cfg__word">
-                            {w}
-                          </span>
-                        ))}
-                      </span>
-                    ) : (
-                      <span className="cfg__sub">No suggestion words: picked by hand only</span>
-                    )}
                   </span>
                   <span className="cfg__topic-uses cfg__muted">{n ? plural(n, 'mail') : 'Not in use'}</span>
                   <span className="cfg__topic-acts">
@@ -102,8 +87,8 @@ export function MailCategories({ change, say }: Pick<ConfigProps, 'change' | 'sa
                       id={`mc-m-${t.id}`}
                       label={`More for ${t.name}`}
                       items={[
-                        { id: 'edit', label: t.source === 'Outlook' ? 'Edit Suggestion Words' : 'Rename or Edit Words', icon: 'edit', onPick: () => setEdit(t) },
-                        ...(t.source === 'Outlook' ? [] : [{ id: 'remove', label: 'Remove Category', icon: 'trash' as const, danger: true, onPick: () => remove(t) }]),
+                        { id: 'edit', label: 'Rename Category', icon: 'edit', onPick: () => setEdit(t) },
+                        { id: 'remove', label: 'Remove Category', icon: 'trash', danger: true, onPick: () => remove(t) },
                       ]}
                     />
                   </span>
@@ -125,12 +110,11 @@ export function MailCategories({ change, say }: Pick<ConfigProps, 'change' | 'sa
           const was = topics.find((y) => y.id === x.id);
           if (!was) {
             saveMailTopics([...topics, x]);
-            log(`Mail categories: added ${x.name}${x.words.length ? ` (words: ${x.words.join(', ')})` : ''}`);
+            log(`Mail categories: added ${x.name}`);
             say(`${x.name} added. Every role’s Inbox offers it now.`);
           } else {
             saveMailTopics(topics.map((y) => (y.id === x.id ? x : y)));
-            const what = [was.name !== x.name && `renamed ${was.name} to ${x.name}`, was.words.join() !== x.words.join() && `${x.name}'s words: ${x.words.join(', ') || 'none'}`].filter(Boolean);
-            if (what.length) log(`Mail categories: ${what.join('; ')}`);
+            if (was.name !== x.name) log(`Mail categories: renamed ${was.name} to ${x.name}`);
             say(`${x.name} saved.`);
           }
           setEdit(null);
@@ -155,18 +139,15 @@ export function MailCategories({ change, say }: Pick<ConfigProps, 'change' | 'sa
   );
 }
 
-/** Add a category, or rename one and change its words (an Outlook one's name comes from Outlook). */
+/** Add a category, or rename one. */
 function TopicDialog({ open, topic, topics, onClose, onSave }: { open: boolean; topic: MailTopic | null; topics: MailTopic[]; onClose: () => void; onSave: (t: MailTopic) => void }) {
   const [name, setName] = useState('');
-  const [words, setWords] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
     if (!open) return;
     setName(topic?.name ?? '');
-    setWords((topic?.words ?? []).join(', '));
     setTried(false);
   }, [open, topic?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const outlook = topic?.source === 'Outlook';
   const nm = name.trim();
   const err = {
     name: nm.length < 2 ? 'Name the category, like: Scholarship.' : topics.some((x) => x.id !== topic?.id && x.name.toLowerCase() === nm.toLowerCase()) ? 'There’s already a category with this name.' : null,
@@ -175,7 +156,7 @@ function TopicDialog({ open, topic, topics, onClose, onSave }: { open: boolean; 
   const save = () => {
     setTried(true);
     if (err.name) return;
-    onSave({ id: topic?.id ?? `t-${Date.now().toString(36)}`, name: nm, source: topic?.source ?? 'Portal', words: wordsOf(words) });
+    onSave({ id: topic?.id ?? `t-${Date.now().toString(36)}`, name: nm });
   };
   return (
     <Sheet
@@ -183,7 +164,7 @@ function TopicDialog({ open, topic, topics, onClose, onSave }: { open: boolean; 
       onClose={onClose}
       center
       className="iform cfg__sheet"
-      title={topic ? (outlook ? 'Edit Suggestion Words' : 'Edit Category') : 'Add Category'}
+      title={topic ? 'Rename Category' : 'Add Category'}
       sub={topic ? topic.name : 'Every role’s Inbox offers it once it’s added.'}
       footer={
         <div className="asf">
@@ -203,11 +184,8 @@ function TopicDialog({ open, topic, topics, onClose, onSave }: { open: boolean; 
           save();
         }}
       >
-        <Field id="mc-name" label="Name" required={!outlook} error={show('name')} hint={outlook ? 'Named in Outlook: rename it there, and the new name syncs in.' : undefined}>
-          <TextInput id="mc-name" value={name} disabled={outlook} invalid={!!show('name')} placeholder="Like: Scholarship" aria-describedby={describedBy('mc-name', show('name'), outlook)} onChange={(e) => setName(e.target.value)} autoFocus={!outlook} />
-        </Field>
-        <Field id="mc-words" label="Suggestion words" optional hint="Separated by commas. When a mail’s subject or text names one, GSP Assist suggests this category; a person picks.">
-          <TextInput id="mc-words" value={words} placeholder="Like: scholarship, bursary, fee waiver" aria-describedby={describedBy('mc-words', null, true)} onChange={(e) => setWords(e.target.value)} autoFocus={outlook} />
+        <Field id="mc-name" label="Name" required error={show('name')}>
+          <TextInput id="mc-name" value={name} invalid={!!show('name')} placeholder="Like: Scholarship" aria-describedby={describedBy('mc-name', show('name'))} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <button type="submit" className="vh" tabIndex={-1}>
           Save

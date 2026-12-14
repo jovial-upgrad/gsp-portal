@@ -680,6 +680,9 @@ GSP's shared inboxes, as a page of its own in every GSP role. RP Admin doesn't h
 - [x] Jovial, 2 Dec (R210, merge 61796d0): **categories** (the mailbox's settings, a suggestion to accept, a filter), an email **linked to several applications** and shown on each one's Mail tab, **Reply all**; no links to RPs or IPs, no notes, emails make no tasks.
 - [x] Jovial, 3 Dec (R229): the **categories** come from GSP · Admin › Emails › Mail Categories, live: added, renamed, reordered or removed there (a removed category's mails move where the admin chose, or have none). (3 Dec, branch r3-answers-work)
 
+- [x] Jovial, 14 Dec (Nesil's GSP_Final compared): **Inbox as Nesil's.** No category suggestion and no suggestion words; no "From Outlook" on Mail Categories; Category and Linked or not filters kept. The Not linked nudge's close asks "Move this mail to Others?". The application picker groups the students the mail names first, "named in the mail". Commission mail makes no tasks (T93, T94 removed). (14 Dec, branch inbox-parity, R559–R562)
+  - Kept from ours, for Jovial to confirm: a mail's linked applications stay chips you can unlink, with "Link another application" (Nesil's has an "About application … Open application" card).
+
 ## New pages
 
 - [ ] **End-to-end admissions flow**, including the university states, in the **counsellor** and **GSP admissions** views. Nesil and Jovial, by **Wed 28 Oct**.

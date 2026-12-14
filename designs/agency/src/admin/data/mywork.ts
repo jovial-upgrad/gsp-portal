@@ -207,13 +207,13 @@ const calById = (id?: string) => {
 /* ---------- the records the rules read ---------- */
 
 /** The seeded records the task rules read: applications and their students, RPs, institution partners, universities, courses and gsp.admissions@ mail. */
-export type WorkRecords = { apps: Application[]; students: Student[]; rps: RecruitmentPartner[]; ips: InstitutionPartner[]; unis: UniRec[]; courses: CourseRec[]; mails: BoxMail[]; ops: OpsRp[]; comm: CommState; commMails?: BoxMail[] };
+export type WorkRecords = { apps: Application[]; students: Student[]; rps: RecruitmentPartner[]; ips: InstitutionPartner[]; unis: UniRec[]; courses: CourseRec[]; mails: BoxMail[]; ops: OpsRp[]; comm: CommState };
 export function sampleRecords(me: { name: string; email: string } = { name: '', email: '' }): WorkRecords {
   const apps = sampleApplications();
   const students = sampleStudents(me.name);
   const db = sampleDb();
   const now = Date.now();
-  return { apps, students, rps: db.rps, ips: db.ips, unis: db.unis, courses: db.courses, mails: mailsFor('admission', now - 30 * 24 * HOUR, { apps, students, me, now }), ops: sampleOps(), comm: sampleComm(), commMails: mailsFor('commission', now - 30 * 24 * HOUR, { apps, students, me, now }) };
+  return { apps, students, rps: db.rps, ips: db.ips, unis: db.unis, courses: db.courses, mails: mailsFor('admission', now - 30 * 24 * HOUR, { apps, students, me, now }), ops: sampleOps(), comm: sampleComm() };
 }
 
 /** A record a rule's condition holds for: when it started holding, its region, and the words its task fills in. */
@@ -405,19 +405,6 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
       return rec.comm.notices
         .filter((n) => !n.issued && (!n.ends || n.ends >= today))
         .map((n) => ({ key: n.id, since: Math.max(n.created.at, liveOf(rec)), region: 'Global', ref: n.name, about: n.name, vars: { notice: n.name } }));
-    }
-    case 'T93':
-    case 'T94': {
-      // a commission mail thread: answered by someone at GSP (a message from a GSP address in its thread) and written to
-      // again after that → T94 to the person who last replied; not answered yet → T93, left in the queue for a member to take
-      const gsp = (e: string) => /@(gsp\.)?upgrad\.com$/i.test(e);
-      return (rec.commMails ?? [])
-        .filter((m) => m.folder === 'inbox' && !gsp(m.from.email))
-        .flatMap((m): Hit[] => {
-          const replier = [...(m.thread ?? [])].reverse().find((t) => gsp(t.from.email));
-          if ((rule.code === 'T94') !== !!replier) return [];
-          return [{ key: m.id, since: m.at, region: 'Global', ref: m.subject, about: m.from.name, owner: replier?.from.name, vars: { subject: m.subject, sender: m.from.name } }];
-        });
     }
     case 'T95':
       // R156/R160: an unpaid invoice Finance escalated on Receivables ageing, to the lead of Commissions: IP lines

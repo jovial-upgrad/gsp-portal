@@ -115,28 +115,27 @@ export const peopleOf = (m: BoxMail, me: string) => [...new Set(messagesOf(m).ma
 export type Connection = { group: string; since: number };
 /**
  * A mail category (Jovial with Finance, 2 Dec): what a mail is about, picked on the mail and filtered by. Kept as a
- * setting of the mailbox: GSP's own, and the ones its people make in Outlook, which sync in with the mail. `words`:
- * what in a mail's subject or text suggests the category; GSP Assist offers it, a person picks.
+ * setting of the portal, in GSP · Admin › Emails (Jovial, 14 Dec: no Outlook categories, no suggestion: a person picks).
  */
-export type MailTopic = { id: string; name: string; source: 'Portal' | 'Outlook'; words: string[] };
+export type MailTopic = { id: string; name: string };
 export type Mailbox = { connected: Connection[]; mails: BoxMail[]; topics: MailTopic[] };
 
-/** GSP's categories to start with (Jovial, 2 Dec, until Finance and Admissions share theirs); none from Outlook yet. */
+/** GSP's categories to start with (Jovial, 2 Dec, until Finance and Admissions share theirs). */
 export const sampleTopics = (): MailTopic[] => [
-  { id: 'offer', name: 'Offer', source: 'Portal', words: ['offer letter', 'conditional offer', 'unconditional offer', 'letter of offer'] },
-  { id: 'coe', name: 'COE', source: 'Portal', words: ['coe', 'confirmation of enrolment', 'cas ', 'i-20'] },
-  { id: 'visa', name: 'Visa', source: 'Portal', words: ['visa', 'home affairs', 'grant notice'] },
-  { id: 'enrolment', name: 'Enrolment', source: 'Portal', words: ['enrolled', 'enrolment confirmed', 'commenced', 'census'] },
-  { id: 'defer', name: 'Deferral / withdrawal', source: 'Portal', words: ['defer', 'withdraw', 'withdrawn', 'not proceeding'] },
-  { id: 'comm-q', name: 'Commission inquiry', source: 'Portal', words: ['commission rate', 'commission for', 'when will we receive', 'claim'] },
-  { id: 'invoice', name: 'Invoice / remittance', source: 'Portal', words: ['invoice', 'remittance', 'payment advice', 'statement'] },
-  { id: 'rp-q', name: 'RP inquiry', source: 'Portal', words: [] },
-  { id: 'ip-q', name: 'IP inquiry', source: 'Portal', words: [] },
-  { id: 'other', name: 'Other', source: 'Portal', words: [] },
+  { id: 'offer', name: 'Offer' },
+  { id: 'coe', name: 'COE' },
+  { id: 'visa', name: 'Visa' },
+  { id: 'enrolment', name: 'Enrolment' },
+  { id: 'defer', name: 'Deferral / withdrawal' },
+  { id: 'comm-q', name: 'Commission inquiry' },
+  { id: 'invoice', name: 'Invoice / remittance' },
+  { id: 'rp-q', name: 'RP inquiry' },
+  { id: 'ip-q', name: 'IP inquiry' },
+  { id: 'other', name: 'Other' },
 ];
 /**
- * The mail categories as GSP · Admin keeps them (Jovial, 3 Dec: Admin › Emails adds, renames, reorders and removes them
- * and their suggestion words), one setting for every role's mailbox. `moved`: a removed category's mails go to another
+ * The mail categories as GSP · Admin keeps them (Jovial, 3 Dec: Admin › Emails adds, renames, reorders and removes them),
+ * one setting for every role's mailbox. `moved`: a removed category's mails go to another
  * (or to none, ''). `uses`: which category each mail carries, as people set them, so Admin knows a category is in use.
  */
 type TopicStore = { topics: MailTopic[]; moved: Record<string, string>; uses: Record<string, string> };
@@ -149,7 +148,7 @@ const putTopics = (next: TopicStore) => {
 export const topicStore = () => TOPICS;
 export const onTopicStore = (f: () => void) => (topicSubs.add(f), () => void topicSubs.delete(f));
 export const mailTopics = () => TOPICS.topics;
-/** Saves the categories (added, renamed, reordered, their words changed). */
+/** Saves the categories (added, renamed, reordered). */
 export const saveMailTopics = (topics: MailTopic[]) => putTopics({ ...TOPICS, topics });
 /** A mail's category as it stands: a removed one's mails follow where it was moved, or have none. */
 export function liveTopic(id: string | undefined, store: TopicStore = TOPICS): string | undefined {
@@ -171,40 +170,6 @@ export function removeMailTopic(id: string, to: string) {
   const moved = { ...TOPICS.moved, [id]: to };
   const uses = Object.fromEntries(Object.entries(TOPICS.uses).flatMap(([m, t]) => (liveTopic(t) !== id ? [[m, t]] : to ? [[m, to]] : [])));
   putTopics({ topics: TOPICS.topics.filter((x) => x.id !== id), moved, uses });
-}
-
-/**
- * The category a mail's words suggest, if any, and the words that suggest it (S18, QA 2 Dec). Each category scores
- * by its words found in the mail: whole words only (so "claim" isn't found in "reclaimed"), a word in the subject
- * counting three times one in the text, as the subject says what the mail is about. The highest score wins; a tie
- * goes to the category listed first. Only the words in the categories' settings are used.
- */
-export function suggestTopic(m: BoxMail, topics: MailTopic[]): (MailTopic & { why: string[]; inSubject: boolean }) | undefined {
-  const norm = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
-  const subject = norm(m.subject);
-  // the latest message's own words: a reply's quoted mail isn't what it's about
-  const body = norm(messagesOf(m).map((x) => x.body.split(/\n>|\nOn .+ wrote:/)[0]).join(' '));
-  let best: { t: MailTopic; score: number; why: string[]; inSubject: boolean } | undefined;
-  for (const t of topics) {
-    let score = 0;
-    let inSubject = false;
-    const why: string[] = [];
-    for (const w of t.words) {
-      const k = norm(w).trim();
-      if (!k) continue;
-      // a word followed by "s" or "es" counts too (invoice, invoices)
-      const esc = k.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
-      const re = new RegExp('\\s' + esc + '(e?s)?\\s');
-      const sub = re.test(subject);
-      const txt = re.test(body);
-      if (!sub && !txt) continue;
-      score += (sub ? 3 : 0) + (txt ? 1 : 0);
-      inSubject ||= sub;
-      why.push(w.trim());
-    }
-    if (score > 0 && (!best || score > best.score)) best = { t, score, why, inSubject };
-  }
-  return best && { ...best.t, why: best.why, inSubject: best.inSubject };
 }
 
 const MIN = 60_000;
@@ -417,7 +382,7 @@ const SEEDS: Record<string, Seed[]> = {
       subject: 'Invoice INV-2026-0418: query on two students',
       other: true,
       body: 'Hello Nandini,\n\nThanks. Could you also confirm the new total before you send it?\n\nThanks,\nPartnerships Finance\nCoventry University',
-      // R157 (18 Nov): a thread someone at GSP answered; this new mail on it makes T94 for the person who last replied
+      // a thread someone at GSP answered, written to again (14 Dec: it makes no task)
       thread: [
         { ago: 4 * DAY, from: { name: 'Coventry University Partnerships', email: 'partnerships@coventry.ac.uk' }, to: ['commission@gsp.upgrad.com'], body: 'Hello,\n\nTwo students on invoice INV-2026-0418 withdrew before the census date. Could you send a corrected invoice without them?\n\nThanks,\nPartnerships Finance\nCoventry University' },
         { ago: 3 * DAY, from: { name: 'Nandini Sharma', email: 'nandini.sharma@gsp.upgrad.com' }, to: ['partnerships@coventry.ac.uk'], body: 'Hello,\n\nThanks for letting us know. We are crediting the two students and will send the corrected invoice this week.\n\nRegards,\nNandini Sharma\nGSP Commission' },

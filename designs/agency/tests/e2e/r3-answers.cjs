@@ -119,10 +119,10 @@ const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : '
     ok(before.includes('Visa') && /1 mail/.test(await panel.locator('.cfg__topic', { hasText: 'Visa' }).innerText()), `Emails: the categories, Visa carried by 1 mail (${before.join(', ')})`);
     // add
     await panel.getByRole('button', { name: 'Add Category' }).click(); await wait(400);
-    await p.locator('#mc-name').fill('Scholarship'); await p.locator('#mc-words').fill('scholarship, bursary');
+    await p.locator('#mc-name').fill('Scholarship');
     await p.getByRole('dialog').last().getByRole('button', { name: 'Add Category' }).click(); await wait(500);
     const added = await rowsOf();
-    ok(added[added.length - 1] === 'Scholarship' && /bursary/.test(await panel.locator('.cfg__topic', { hasText: 'Scholarship' }).innerText()), 'Emails: a category added, with its words, last');
+    ok(added[added.length - 1] === 'Scholarship' && !/From Outlook|Portal|words/i.test(await panel.innerText()), 'Emails: a category added, last; no Outlook source and no suggestion words (14 Dec)');
     // reorder
     await p.getByRole('button', { name: 'Move Scholarship up' }).click(); await wait(400);
     const moved = await rowsOf();
