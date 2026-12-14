@@ -909,3 +909,16 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [ ] Tier progress on the overview (how close each university's tier is, per window, country and level): recommendation sent 14 Dec, waiting on Jovial. Study-area tiers aren't in the terms yet.
 - [x] **AUD from Admin's rates**: each line keeps Admin › Currency exchange's rate for its currency when it's first worked out; Admin's later changes don't move it; Finance can enter the AUD by hand in its place. (14 Dec 2026, branch year-rates, R556)
 - [x] Open questions from 10 Dec, answered 14 Dec: **first terms ask "Applies to intakes from"**; an RP line past its **claim window is Not payable (Claim window ended)**, and Finance can **Reopen claim**; **Net tuition takes off scholarships, discounts and the material fee** (the fee fields, no setting); promotion vs additional commission on hold; nothing added to additional commission; per-unit first-year lines and year 2+ lines as they are; the "about how much" estimate stays base rate only. (14 Dec 2026, branch year-rates, R557)
+
+# Master Partner portal (Jovial, 14 Dec 2026)
+
+## Master Partner
+
+- [x] **Works its linked RPs' students and applications**, from the day each RP was linked (a student added earlier shows once an application of theirs is in scope); unlinked RPs drop out, their earned commission lines stay. (14 Dec 2026, branch mp-portal, R558)
+- [x] **Add a student for an RP**: Recruitment partner → Branch → Counsellor (the branch's team), all required; the rest as the RP's form; the record says "Added by {user} ({Master Partner})"; the RP sees it as its own. (14 Dec 2026, branch mp-portal, R558)
+- [x] **Applications**: add, edit and act as the RP does; one chat thread for the RP, the Master Partner and GSP (its messages carry its name); **no Commission tab**; GSP's requests go to the RP and its counsellor. RP column and filter on both lists. (14 Dec 2026, branch mp-portal, R558)
+- [x] **Find courses**, with no commission. (14 Dec 2026, branch mp-portal, R558)
+- [x] **Documents**: its own and its RPs', with **Belongs to** (column and filter); only its own can be uploaded or changed; no onboarding. (14 Dec 2026, branch mp-portal, R558)
+- [x] **Team under Profile** (was Users in the menu): no branches, no counsellors. (14 Dec 2026, branch mp-portal, R558)
+- [ ] In the prototype the RP portal is Horizon Overseas, which isn't under a Master Partner, so "the RP sees what the MP added" shows through GSP's roles when connected, not in an RP login.
+- [ ] Summary sent to Nesil (14 Dec) to build in her prototype.

@@ -248,6 +248,8 @@ export type Student = {
   visa: '' | 'yes' | 'no';
   /** The recruitment partner the student is with, when GSP adds them (30 Oct); an agency's own students have none. */
   rp?: string;
+  /** Jovial, 14 Dec: the RP's branch the student is with, when a Master Partner adds them for the RP. */
+  branch?: string;
   /** The refusal in one line (GSP Team's Background); RP Admin's lists each one in `refusals` (4 Nov). */
   visaNote: string;
   disability: '' | 'yes' | 'no' | 'na';

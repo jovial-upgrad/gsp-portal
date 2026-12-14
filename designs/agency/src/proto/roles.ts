@@ -29,7 +29,7 @@ export const ROLES: { key: Role; label: string; note: string; org: 'gsp' | 'part
   { key: 'gsp-recruitment', label: 'GSP · Recruitment', note: 'GSP’s Recruitment team: recruitment partners, branches and teams; applications to look at, with their chat.', org: 'gsp' },
   { key: 'gsp-instops', label: 'GSP · Institution Ops', note: 'GSP’s Institution Ops team: universities, courses and announcements; institution partners to look at.', org: 'gsp' },
   // Jovial, 2 Dec: a Master Partner's own login (its RPs and its commission)
-  { key: 'master-partner', label: 'Master Partner', note: 'A Master Partner’s user: its linked RPs and its commission; no students or applications.', org: 'partner' },
+  { key: 'master-partner', label: 'Master Partner', note: 'A Master Partner’s user: its linked RPs’ students and applications (from the link date), Find courses, its commission, documents and team.', org: 'partner' },
   { key: 'gsp-view', label: 'GSP · View Only', note: 'GSP · Institution’s pages to look at: only Course search can be used.', org: 'gsp' },
 ];
 

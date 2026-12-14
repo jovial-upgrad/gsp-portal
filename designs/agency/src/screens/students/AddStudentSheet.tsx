@@ -1,3 +1,4 @@
+import { counsellorsOf, usePartnerScope } from '../../masterpartner/scope';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Sheet } from '../../components/Sheet';
@@ -59,6 +60,15 @@ export function AddStudentSheet({
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   const keepRef = useRef<HTMLButtonElement>(null);
   const f = a.f;
+  // Jovial, 14 Dec: a Master Partner adds a student for one of its RPs: the RP, its branch and the counsellor, all required
+  const scope = usePartnerScope();
+  const [actFor, setActFor] = useState<{ rp: string; branch: string; counsellor: string }>({ rp: '', branch: '', counsellor: '' });
+  const scopeRp = scope?.rps.find((r) => r.name === actFor.rp);
+  const scopeErr = scope
+    ? { rp: !actFor.rp ? 'Choose the recruitment partner.' : null, branch: !actFor.branch ? 'Choose the branch.' : null, counsellor: !actFor.counsellor ? 'Choose the counsellor.' : null }
+    : { rp: null, branch: null, counsellor: null };
+  const scopeBad = Object.values(scopeErr).some(Boolean);
+  const showScope = (k: keyof typeof scopeErr) => (a.submitted ? scopeErr[k] : null);
   const errors = useMemo(() => validate(f, list), [f, list]);
   const dup = sameStudent(f, list);
   const other = atOtherAgency(f.passport) && !dup.byPassport;
@@ -136,12 +146,13 @@ export function AddStudentSheet({
   };
   const submit = () => {
     if (a.reading || sorting) return;
-    if (Object.keys(errors).length) {
+    if (Object.keys(errors).length || scopeBad) {
       setA((p) => ({ ...p, submitted: true, attempts: p.attempts + 1 }));
       return;
     }
     // the passport read into the form is saved with the student; the rest go to their folders
-    const s = makeStudent(a, me);
+    const s0 = makeStudent(a, me);
+    const s = scope ? { ...s0, rp: actFor.rp, branch: actFor.branch, counsellor: actFor.counsellor, addedBy: `${me} (${scope.org})` } : s0;
     onAdded(fileInto(s, files.map((x) => x.name), a.file?.name));
   };
   const listed = a.submitted ? FIELD_ORDER.filter((k) => errors[k]) : [];
@@ -191,6 +202,38 @@ export function AddStudentSheet({
           </span>{' '}
           Required
         </p>
+
+        {scope && (
+          <div className="grid2 asheet__for">
+            <Field id="as-mprp" required label="Recruitment partner" error={showScope('rp')}>
+              <SelectInput id="as-mprp" value={actFor.rp} placeholder="Choose the RP" invalid={!!showScope('rp')} onChange={(e) => setActFor({ rp: e.target.value, branch: '', counsellor: '' })}>
+                {scope.rps.map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field id="as-mpbranch" required label="Branch" error={showScope('branch')}>
+              <SelectInput id="as-mpbranch" value={actFor.branch} placeholder={actFor.rp ? 'Choose the branch' : 'Choose the RP first'} disabled={!actFor.rp} invalid={!!showScope('branch')} onChange={(e) => setActFor({ ...actFor, branch: e.target.value, counsellor: '' })}>
+                {(scopeRp?.branches ?? []).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field id="as-mpcounsellor" required label="Counsellor" error={showScope('counsellor')} hint={actFor.branch && !counsellorsOf(scope, actFor.rp, actFor.branch).length ? 'This branch has no team yet: the RP adds them on its Profile.' : undefined}>
+              <SelectInput id="as-mpcounsellor" value={actFor.counsellor} placeholder={actFor.branch ? 'Choose the counsellor' : 'Choose the branch first'} disabled={!actFor.branch} invalid={!!showScope('counsellor')} onChange={(e) => setActFor({ ...actFor, counsellor: e.target.value })}>
+                {counsellorsOf(scope, actFor.rp, actFor.branch).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+          </div>
+        )}
 
         <ReadBox
           id="as-file"
@@ -324,10 +367,10 @@ export function AddStudentSheet({
               ))}
             </SelectInput>
           </Field>
-          {/* not a choice here: whoever adds the student is their counsellor */}
-          <Field id="as-counsellor" label="Counsellor" hint="Students start with whoever adds them. An admin can reassign them later.">
+          {/* not a choice here: whoever adds the student is their counsellor (a Master Partner picks one above) */}
+          {!scope && <Field id="as-counsellor" label="Counsellor" hint="Students start with whoever adds them. An admin can reassign them later.">
             <TextInput id="as-counsellor" value={`${team.find((m) => m.id === f.counsellor)?.name ?? me} (you)`} readOnly aria-describedby="as-counsellor-hint" />
-          </Field>
+          </Field>}
         </div>
 
         <AddDocs first={f.first} highest={f.highest} files={files} failed={failed} passport={a.file?.name} onFiles={addFiles} onRemove={removeBulk} />

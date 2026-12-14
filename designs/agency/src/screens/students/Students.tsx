@@ -1,3 +1,4 @@
+import { usePartnerScope } from '../../masterpartner/scope';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -106,13 +107,17 @@ export function Students({
 
   const say = (m: string) => setMsg(m);
   const open = list.find((s) => s.id === openId) ?? null;
-  const memberName = (id: string) => team.find((m) => m.id === id)?.name ?? '';
+  // Jovial, 14 Dec: a Master Partner's students are its RPs': whose each is, and an RP filter
+  const scope = usePartnerScope();
+  const memberName = (id: string) => (scope ? scope.rps.flatMap((r) => r.team) : team).find((m) => m.id === id)?.name ?? '';
   // 4 Nov: Background's required answers count too, as on the profile
   const ready = useMemo(() => new Map(list.map((s) => [s.id, rpReadiness(s)])), [list]);
   // how many students each counsellor has, shown when picking a new one
   const load = useMemo(() => list.reduce<Record<string, number>>((m, s) => ({ ...m, [s.counsellor]: (m[s.counsellor] ?? 0) + 1 }), {}), [list]);
   const counts = { '': list.length, inc: list.filter((s) => !ready.get(s.id)!.complete).length, com: list.filter((s) => ready.get(s.id)!.complete).length };
 
+  const [rpPick, setRpPick] = useState('');
+  const teamOf = (s: Student) => (scope ? scope.rps.find((r) => r.name === s.rp)?.team ?? [] : team);
   const ql = q.trim().toLowerCase().replace(/\s+/g, '');
   const rows = list
     .filter((s) => {
@@ -120,6 +125,7 @@ export function Students({
       if (status === 'inc' && r.complete) return false;
       if (status === 'com' && !r.complete) return false;
       if (who && s.counsellor !== who) return false;
+      if (rpPick && s.rp !== rpPick) return false;
       if (apps === 'none' && s.apps.length) return false;
       if (apps === 'some' && !s.apps.length) return false;
       if (apps === 'you' && !s.apps.some((a) => a.owner === 'you')) return false;
@@ -128,12 +134,13 @@ export function Students({
     })
     .sort((a, b) => (sort === 'name' ? fullName(a).localeCompare(fullName(b)) : sort === 'ready' ? ready.get(a.id)!.pct - ready.get(b.id)!.pct : b.added - a.added));
   // the Incomplete and Complete tabs are views, not filters: "Clear filters" leaves them as they are
-  const filtered = !!(ql || who || apps);
+  const filtered = !!(ql || who || apps || rpPick);
   const narrowed = filtered || !!status;
   const clear = () => {
     setQ('');
     setWho('');
     setApps('');
+    setRpPick('');
   };
 
   const requestAssign = (s: Student, id: string) => {
@@ -276,7 +283,16 @@ export function Students({
                 <span className="vh">Search students</span>
                 <input id="st-q" type="search" placeholder="Name, email, phone or passport" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
-              <SelectInput id="st-who" aria-label="Counsellor" value={who} placeholder="All counsellors" allowEmpty onChange={(e) => setWho(e.target.value)}>
+              {scope && (
+                <SelectInput id="st-rp" aria-label="Recruitment partner" value={rpPick} placeholder="All RPs" allowEmpty onChange={(e) => setRpPick(e.target.value)}>
+                  {scope.rps.map((r) => (
+                    <option key={r.name} value={r.name}>
+                      {r.name}
+                    </option>
+                  ))}
+                </SelectInput>
+              )}
+              {!scope && <SelectInput id="st-who" aria-label="Counsellor" value={who} placeholder="All counsellors" allowEmpty onChange={(e) => setWho(e.target.value)}>
                 <option value="me">My students</option>
                 {team
                   .filter((m) => m.id !== 'me')
@@ -285,7 +301,7 @@ export function Students({
                       {m.name}
                     </option>
                   ))}
-              </SelectInput>
+              </SelectInput>}
               <SelectInput id="st-apps" aria-label="Applications" value={apps} placeholder="Any applications" allowEmpty onChange={(e) => setApps(e.target.value as Apps)}>
                 <option value="you">Has a pending application</option>
                 <option value="some">Has applications</option>
@@ -367,7 +383,7 @@ export function Students({
                           <button type="button" className="srow__open" onClick={(e) => (e.stopPropagation(), openStudent(s.id))}>
                             {fullName(s)}
                           </button>
-                          <span className="srow__sub">{[s.state, s.country].filter(Boolean).join(', ')}</span>
+                          <span className="srow__sub">{scope && s.rp ? `${s.rp} · ` : ''}{[s.state, s.country].filter(Boolean).join(', ')}</span>
                         </span>
                         </div>
                       </td>
@@ -392,7 +408,7 @@ export function Students({
                         </span>
                       </td>
                       <td role="cell" className="srow__counsellor" data-label="Counsellor">
-                        <CounsellorPicker id={`st-c-${s.id}`} value={s.counsellor} team={team} counts={load} label={`Change counsellor for ${fullName(s)}`} onPick={(id) => requestAssign(s, id)} />
+                        <CounsellorPicker id={`st-c-${s.id}`} value={s.counsellor} team={teamOf(s)} counts={load} label={`Change counsellor for ${fullName(s)}`} onPick={(id) => requestAssign(s, id)} />
                       </td>
                       <td role="cell" className="srow__profile" data-label="Profile">
                         <span className="sprof" title={r.complete ? 'Complete' : `To add: ${r.sections.flatMap((x) => x.missing).join(', ')}`}>
