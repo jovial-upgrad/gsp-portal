@@ -10,7 +10,8 @@ import { AccountMenu } from '../../components/AccountMenu';
 import { Icon } from '../../components/Icon';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
-import { DASH_AFTER, EDIT, HIDE, NAV as MENU, SHOW, TABS, type NavItem, type Section } from './model';
+import { DASH_AFTER, EDIT, GROUPS, HIDE, NAV as MENU, SHOW, TABS, groupOf, type NavGroup, type NavItem, type Section } from './model';
+import { Flyout } from '../../admin/portal/Flyout';
 import { Dashboards } from '../../insights/Dashboards';
 import { useDashMenu } from '../../insights/nav';
 import { MyWork } from '../work/MyWork';
@@ -324,6 +325,7 @@ export function Portal({
   const initials = GSP_USER.name.split(' ').map((p) => p[0]).slice(0, 2).join('');
   const org = `${GSP_USER.org} · ${GSP_USER.role}`;
 
+  const [fly, setFly] = useState<{ key: string; el: HTMLElement } | null>(null);
   const item = (n: NavItem) => {
     const active = section === n.key;
     return (
@@ -336,9 +338,56 @@ export function Portal({
       </li>
     );
   };
+  // Jovial, 14 Dec: Commissions and Partners are groups: each opens its pages in a small menu beside the sidebar, and the
+  // group holding the page on screen wears the lens (as GSP · Admin's)
+  const groups: NavGroup[] = GROUPS.map((g) => ({ key: g.key, label: g.label, icon: g.icon, items: NAV.filter((n) => g.keys.includes(n.key)) })).filter((g) => g.items.length);
+  const groupBtn = (g: NavGroup) => {
+    const here = g.items.some((i) => i.key === section);
+    const open = fly?.key === g.key;
+    return (
+      <li key={`g-${g.key}`}>
+        <button
+          type="button"
+          className={`pnav__item pnav__group ${here ? 'is-active' : ''} ${open ? 'is-open' : ''}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            setFly((f) => (f?.key === g.key ? null : { key: g.key, el }));
+          }}
+        >
+          {here && <motion.span layoutId="pnav-lens" className="pnav__lens" transition={reduce ? { duration: 0 } : lensSpring} />}
+          <Icon name={g.icon} size={20} />
+          <span className="pnav__label">{g.label}</span>
+          <Icon name="arrowRight" size={14} className="pnav__arrow" />
+        </button>
+      </li>
+    );
+  };
   const sidebar = (
     <nav aria-label="Main">
-      <ul className="pnav">{NAV.map(item)}</ul>
+      <ul className="pnav">
+        {NAV.map((n) => {
+          const g = groupOf(n.key);
+          if (!g) return item(n);
+          const grp = groups.find((x) => x.key === g.key);
+          return grp && grp.items[0].key === n.key ? groupBtn(grp) : null;
+        })}
+      </ul>
+      <Flyout
+        group={groups.find((g) => g.key === fly?.key) ?? null}
+        anchor={fly?.el ?? null}
+        section={section}
+        onPick={(k) => {
+          setFly(null);
+          go(k);
+        }}
+        onClose={(refocus) => {
+          const el = fly?.el;
+          setFly(null);
+          if (refocus) el?.focus({ preventScroll: true });
+        }}
+      />
     </nav>
   );
   const tabbar = (

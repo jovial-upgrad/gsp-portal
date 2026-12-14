@@ -25,13 +25,24 @@ export const NAV: NavItem[] = [
   { key: 'mps', label: 'Master Partners', short: 'Masters', icon: 'building' },
   { key: 'ips', label: 'Institution partners', short: 'Partners', icon: 'briefcase' },
   { key: 'universities', label: 'Universities', short: 'Universities', icon: 'building' },
-  { key: 'catalogue', label: 'Courses', short: 'Courses', icon: 'cap' },
   // 9 Nov (Jovial, the PRD's Commissions tab): every commission line, and the records the lines are worked out from
   // Jovial, 14 Dec (Deepesh, 10 Dec): Commissions opens on what's coming in and going out, before the lines
   { key: 'commission', label: 'Commission overview', short: 'Overview', icon: 'chart' },
   { key: 'lines', label: 'Commission lines', short: 'Lines', icon: 'wallet' },
   { key: 'setup', label: 'Setup', short: 'Setup', icon: 'sliders' },
 ];
+/**
+ * Jovial, 14 Dec: Finance's sidebar groups its pages, as Nesil's: **Commissions** (overview, lines, setup) and
+ * **Partners** (recruitment partners, master partners, institution partners, universities), each opening its pages in
+ * the small glass menu beside the sidebar (as GSP · Admin's groups). No Courses (the catalogue) for Finance.
+ */
+export type NavGroup = { key: string; label: string; icon: IconName; items: NavItem[] };
+export const GROUPS: { key: string; label: string; icon: IconName; keys: Section[] }[] = [
+  { key: 'comm', label: 'Commissions', icon: 'wallet', keys: ['commission', 'lines', 'setup'] },
+  { key: 'partners', label: 'Partners', icon: 'partner', keys: ['rps', 'mps', 'ips', 'universities'] },
+];
+/** Where each group sits in the menu: before the first of its pages. */
+export const groupOf = (k: Section) => GROUPS.find((g) => g.keys.includes(k));
 
 /**
  * On phones the tab bar has room for five: four pages and More (QA round 3, S14), which holds every other page of the
