@@ -28,7 +28,7 @@ const ok = (ids, c, m) => { c ? pass++ : fail++; out.push({ ids, name: m, pass: 
     ok('CM-019', /Where everything is/.test(todo) && /Ready to invoice/.test(todo), 'My work opens with Where everything is');
 
     // CM-065–CM-069: Raise invoice (from My work's Ready to invoice stage)
-    await p.locator('main .cov .itile', { hasText: /Ready to invoice/ }).first().click(); await wait(800);
+    await p.locator('main .cov .ovn-stage', { hasText: /Ready to invoice/ }).first().click(); await wait(800);
     const rows = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: /^Ready to invoice$/ }) });
     const r1 = rows.first();
     const id1 = (await r1.locator('td').nth(1).locator('.iw-strong').innerText()).trim();

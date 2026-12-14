@@ -169,7 +169,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await nav('Home'); await wait(800);
     const home = await p.locator('main').innerText();
     ok(/waiting on Finance/.test(home) && /Your queues/.test(home) && /Commissions: IP lines/.test(home) && /Where everything is/.test(home) && !/Institution Team/.test(home), `${width}px: Home is Finance’s own`);
-    await p.locator('main .fw-tile', { hasText: 'Unassigned' }).dispatchEvent('click'); await wait(1000);
+    await p.locator('main .ovn-home .itile', { hasText: 'Unassigned' }).dispatchEvent('click'); await wait(1000);
     ok(await p.locator('.fw-list').count() === 1 && (await p.locator('.iw-views .ichip[aria-pressed="true"]').innerText()).startsWith('Unassigned'), `${width}px: a Home tile opens My work on its view`);
     if (width === 390) {
       // QA round 3 (S14): every menu item is reachable on a phone: four tabs and More

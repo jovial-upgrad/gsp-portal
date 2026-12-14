@@ -12,8 +12,11 @@
 import { useState } from 'react';
 import { ACTION_FROM, CHASE, EXPECTED_RP, EXPECTED_UNI, HELD, SETTLED, TO_PAY, TO_RECOVER, IN_REVIEW, money, type Side, type TxStatus } from './model';
 import { sumBy, totalsText, type Result, type Tx } from './engine';
-import { PageHead } from '../../institution/records/parts';
+import { PageHead, Pill, type Tone as PillTone } from '../../institution/records/parts';
 import { Icon } from '../../components/Icon';
+import { Seg } from '../../admin/dashboards/shared';
+import '../../admin/dashboards/dashboards.css';
+import './overview-n.css';
 
 /** What's still owed on a line: its amount less what's already come in. */
 const owed = (t: Tx) => t.amount - (t.received ?? 0);
@@ -51,6 +54,10 @@ type Tone = 'you' | 'bad' | 'uni' | 'gsp' | 'grey';
 type Row = { key: string; label: string; side: Side; statuses: TxStatus[]; xs: Tx[]; tone: Tone; note?: string; count?: string };
 
 const aud = (n: number) => money(Math.round(n * 100) / 100, 'AUD');
+/** The number without its currency, for a figure that sets "AUD" small before it (as Nesil's Finance tiles). */
+const audNum = (n: number) => money(Math.round(n * 100) / 100, '').replace(/^(−?) /, '$1');
+/** A row's colour as one of Nesil's status pills. */
+const PILL_TONE: Record<Tone, PillTone> = { you: 'you', bad: 'bad', uni: 'uni', gsp: 'gsp', grey: 'grey' };
 /** "AUD 66.7k": a compact figure for the chart's labels. */
 const audShort = (n: number) => {
   const a = Math.abs(n);
@@ -113,90 +120,121 @@ export function CommLanding({ res, today, toCheck, onOpen }: { res: Result; toda
     { key: 'look-lapsed', label: 'RP claim windows ended', side: 'rp', statuses: ['Not payable'], xs: lapsed, tone: 'grey', note: 'Not payable until Finance reopens the claim' },
   ].filter((r) => r.xs.length > 0) as Row[];
 
-  const row = (r: Row) => {
+  const row = (r: Row, pill = false) => {
     const t = totals(r.xs);
     const empty = !r.xs.length;
+    const count = r.count ?? `${t.n} ${t.n === 1 ? 'line' : 'lines'}`;
     return (
       <li key={r.key}>
-        <button type="button" className={`cov2__row${empty ? ' is-empty' : ''}`} onClick={() => onOpen(r.side, [...r.statuses])} aria-label={`${r.label}: ${empty ? 'nothing' : `${aud(t.aud)}, ${t.n} ${t.n === 1 ? 'line' : 'lines'}`}. Open the lines`}>
-          <span className={`cov2__dot cov2__dot--${empty ? 'grey' : r.tone}`} aria-hidden="true" />
-          <span className="cov2__what">
-            <span className="cov2__label">{r.label}</span>
-            <span className="cov2__sub">{empty ? 'Nothing' : [r.count ?? `${t.n} ${t.n === 1 ? 'line' : 'lines'}`, r.note].filter(Boolean).join(' · ')}</span>
+        <button type="button" className={`ovn-row${empty ? ' is-empty' : ''}`} onClick={() => onOpen(r.side, [...r.statuses])} aria-label={`${r.label}: ${empty ? 'nothing' : `${aud(t.aud)}, ${t.n} ${t.n === 1 ? 'line' : 'lines'}`}. Open the lines`}>
+          {!pill && <span className={`ovn-dot ovn-dot--${empty ? 'grey' : r.tone}`} aria-hidden="true" />}
+          <span className="ovn-row__what">
+            <span className="ovn-row__label">
+              {r.label}
+              {pill && !empty && <Pill tone={PILL_TONE[r.tone]}>{count}</Pill>}
+            </span>
+            <span className="dov__sub">{empty ? 'Nothing' : [pill ? '' : count, r.note].filter(Boolean).join(' · ')}</span>
           </span>
-          <span className="cov2__amt">
-            <span className="cov2__aud num">{empty ? '—' : aud(t.aud)}</span>
-            {!empty && Object.keys(t.by).length > 1 && <span className="cov2__by num">{totalsText(t.by)}</span>}
+          <span className="ovn-row__amt">
+            <span className="ovn-row__aud num">{empty ? '—' : aud(t.aud)}</span>
+            {!empty && Object.keys(t.by).length > 1 && <span className="dov__sub ovn-row__by num">{totalsText(t.by)}</span>}
           </span>
-          <Icon name="arrowRight" size={16} className="cov2__go" />
+          <Icon name="chevronRight" size={16} className="dov__go ovn-row__go" />
         </button>
       </li>
     );
   };
 
   const side = (id: string, title: string, lead: string, now: Row[], later: Row[], total: ReturnType<typeof totals>, tone: 'in' | 'out') => (
-    <section className={`card cov2__side cov2__side--${tone}`} aria-labelledby={id}>
-      <header className="cov2__head">
-        <h2 className="cov2__title" id={id}>
-          {title}
-        </h2>
-        <p className="cov2__lead">{lead}</p>
-      </header>
-      <p className="cov2__total">
-        <span className="cov2__total-n num">{aud(total.aud)}</span>
-        <span className="cov2__total-k">owed now · {total.n} {total.n === 1 ? 'line' : 'lines'}</span>
+    <section className={`card ovn-card ovn-side ovn-side--${tone}`} aria-labelledby={id}>
+      <div className="dov__uhead">
+        <div>
+          <h2 className="dov__h ovn-h" id={id}>
+            <span className={`ovn-key ovn-key--${tone}`} aria-hidden="true" />
+            {title}
+          </h2>
+          <p className="dov__clead">{lead}</p>
+        </div>
+      </div>
+      <p className="ovn-total">
+        <span className="ovn-total__n num">
+          <span className="unit">AUD</span> {audNum(total.aud)}
+        </span>
+        <span className="dov__line">
+          owed now · {total.n} {total.n === 1 ? 'line' : 'lines'}
+        </span>
       </p>
-      <ul className="cov2__rows" aria-label={`${title}: owed now`}>
-        {now.map(row)}
+      <ul className="ovn-rows" aria-label={`${title}: owed now`}>
+        {now.map((r) => row(r))}
       </ul>
-      <h3 className="cov2__sub-h">Expected later</h3>
-      <ul className="cov2__rows" aria-label={`${title}: expected later`}>
-        {later.map(row)}
+      <h3 className="ovn-subh">Expected later</h3>
+      <ul className="ovn-rows" aria-label={`${title}: expected later`}>
+        {later.map((r) => row(r))}
       </ul>
     </section>
   );
 
+  // the three figures, as her Overview's steps: a label, the number, one line; the first two open their lines
+  const figs = [
+    { k: 'in', label: 'Owed to GSP by universities', n: inT.aud, line: 'Overdue, invoiced and ready to invoice', open: () => onOpen('uni', [...new Set(inNow.flatMap((r) => r.statuses))]) },
+    { k: 'out', label: 'Owed by GSP to RPs', n: outT.aud, line: 'To pay, to approve and to request', open: () => onOpen('rp', [...new Set(outNow.flatMap((r) => r.statuses))]) },
+    { k: 'net', label: 'Difference', n: inT.aud - outT.aud, line: 'What GSP keeps once both are settled' },
+  ];
+
   return (
-    <div className="clanding cov2">
+    <div className="ipage ovn">
       <PageHead title="Commission overview" lead="Where commission money stands today, in AUD at each line’s own rate. Select a row to open its lines." />
 
       {/* 1. where we stand */}
-      <section className="cov2__kpis" aria-label="Where commission money stands">
-        <div className="card cov2__kpi">
-          <span className="cov2__kpi-k">Owed to GSP by universities</span>
-          <span className="cov2__kpi-n num">{aud(inT.aud)}</span>
-          <span className="cov2__kpi-s">Overdue, invoiced and ready to invoice</span>
-        </div>
-        <div className="card cov2__kpi">
-          <span className="cov2__kpi-k">Owed by GSP to RPs</span>
-          <span className="cov2__kpi-n num">{aud(outT.aud)}</span>
-          <span className="cov2__kpi-s">To pay, to approve and to request</span>
-        </div>
-        <div className="card cov2__kpi cov2__kpi--net">
-          <span className="cov2__kpi-k">Difference</span>
-          <span className="cov2__kpi-n num">{aud(inT.aud - outT.aud)}</span>
-          <span className="cov2__kpi-s">What GSP keeps once both are settled</span>
+      <section className="card dov__flow ovn-figs" aria-label="Where commission money stands">
+        <div className="dov__steps ovn-figs__steps">
+          {figs.map((f) => {
+            const body = (
+              <>
+                <span className="dov__label">
+                  {f.label}
+                  {f.open && <Icon name="chevronRight" size={16} className="dov__go" />}
+                </span>
+                <span className={`dov__n num ovn-fig__n${f.k === 'net' ? (f.n < 0 ? ' is-neg' : ' is-net') : ''}`}>
+                  <span className="unit">AUD</span> {audNum(f.n)}
+                </span>
+                <span className="dov__line">{f.line}</span>
+              </>
+            );
+            return f.open ? (
+              <button key={f.k} type="button" className="dov__step ovn-fig" onClick={f.open}>
+                {body}
+              </button>
+            ) : (
+              <div key={f.k} className="dov__step ovn-fig ovn-fig--still">
+                {body}
+              </div>
+            );
+          })}
         </div>
       </section>
 
       {/* 2. what it's made of */}
-      <div className="cov2__sides">
+      <div className="ovn-sides">
         {side('cl-in', 'Money in, from universities', 'What universities owe GSP, by stage.', inNow, inLater, inT, 'in')}
         {side('cl-out', 'Money out, to RPs', 'What GSP owes RPs, by stage.', outNow, outLater, outT, 'out')}
       </div>
 
       {/* 3. what's coming */}
       <SixMonths rows={six} />
-      {noRate && <p className="cov2__foot">Some lines have no AUD rate in Admin › Currency Exchange, so they count in their own currency only.</p>}
+      {noRate && <p className="ovn-foot">Some lines have no AUD rate in Admin › Currency Exchange, so they count in their own currency only.</p>}
 
       {/* 4. what needs a look */}
-      <section className="card cov2__look" aria-labelledby="cl-look">
-        <header className="cov2__head">
-          <h2 className="cov2__title" id="cl-look">
-            Needs a look
-          </h2>
-        </header>
-        {look.length ? <ul className="cov2__rows">{look.map(row)}</ul> : <p className="cov2__none">Nothing is held, owed back or past its claim window.</p>}
+      <section className="card ovn-card ovn-look" aria-labelledby="cl-look">
+        <div className="dov__uhead">
+          <div>
+            <h2 className="dov__h" id="cl-look">
+              Needs a look
+            </h2>
+            <p className="dov__clead">Only what has something in it. A row opens its lines.</p>
+          </div>
+        </div>
+        {look.length ? <ul className="ovn-rows">{look.map((r) => row(r, true))}</ul> : <p className="dov__none">Nothing is held, owed back or past its claim window.</p>}
       </section>
     </div>
   );
@@ -206,11 +244,11 @@ type Six = { m: string; ins: ReturnType<typeof totals>; outs: ReturnType<typeof 
 
 /**
  * The next six months as paired bars (in, out) on one axis, AUD, with the difference under each month; hover or focus
- * a month for its figures and currencies; the same figures as a table one click away.
+ * a month for its figures and currencies; the same figures as a table one click away (Nesil's Chart / Table switch).
  */
 function SixMonths({ rows }: { rows: Six[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const [table, setTable] = useState(false);
+  const [view, setView] = useState<'chart' | 'table'>('chart');
   const max = Math.max(1, ...rows.flatMap((r) => [r.ins.aud, r.outs.aud]));
   // a round top for the axis
   const step = (() => {
@@ -230,72 +268,71 @@ function SixMonths({ rows }: { rows: Six[] }) {
   const y = (v: number) => T + plotH - (v / top) * plotH;
   const h = hover != null ? rows[hover] : null;
   return (
-    <section className="card cov2__six" aria-labelledby="cl-six">
-      <header className="cov2__head cov2__head--row">
+    <section className="card ovn-card ovn-six" aria-labelledby="cl-six">
+      <div className="dov__uhead">
         <div>
-          <h2 className="cov2__title" id="cl-six">
+          <h2 className="dov__h" id="cl-six">
             The next six months
           </h2>
-          <p className="cov2__lead">Lines not yet paid, by the month they’re due (or earned, before they’re invoiced). This month includes anything already late.</p>
+          <p className="dov__clead">Lines not yet paid, by the month they’re due (or earned, before they’re invoiced). This month includes anything already late.</p>
         </div>
-        <div className="cov2__legend">
-          {!table && (
-            <>
-              <span>
-                <i className="cov2__key cov2__key--in" /> In, from universities
-              </span>
-              <span>
-                <i className="cov2__key cov2__key--out" /> Out, to RPs
-              </span>
-            </>
-          )}
-          <button type="button" className="cov2__switch" aria-pressed={table} onClick={() => setTable((t) => !t)}>
-            {table ? 'Show chart' : 'Show as a table'}
-          </button>
-        </div>
-      </header>
-      {table ? (
-        <div className="clanding__scroll">
-          <table className="ttable clanding__six">
+        <Seg
+          id="cl-six-view"
+          label="Show the next six months as"
+          value={view}
+          onChange={(v) => (setView(v), setHover(null))}
+          opts={[
+            ['chart', 'Chart'],
+            ['table', 'Table'],
+          ]}
+        />
+      </div>
+      {view === 'table' ? (
+        <div className="ovn-scroll">
+          <table className="dov__utab ovn-sixtab">
             <thead>
               <tr>
                 <th scope="col">Month</th>
-                <th scope="col" className="num">
-                  In, from universities
-                </th>
-                <th scope="col" className="num">
-                  Out, to RPs
-                </th>
-                <th scope="col" className="num">
-                  Difference
-                </th>
+                <th scope="col">In, from universities</th>
+                <th scope="col">Out, to RPs</th>
+                <th scope="col">Difference</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(({ m, ins, outs }) => (
                 <tr key={m}>
                   <th scope="row">{monthWords(m)}</th>
-                  <td className="num">
-                    {ins.n ? aud(ins.aud) : '—'}
-                    {ins.n > 0 && <span className="clanding__by">{totalsText(ins.by)}</span>}
+                  <td>
+                    <span className="num">{ins.n ? aud(ins.aud) : '—'}</span>
+                    {ins.n > 0 && <span className="dov__sub num">{totalsText(ins.by)}</span>}
                   </td>
-                  <td className="num">
-                    {outs.n ? aud(outs.aud) : '—'}
-                    {outs.n > 0 && <span className="clanding__by">{totalsText(outs.by)}</span>}
+                  <td>
+                    <span className="num">{outs.n ? aud(outs.aud) : '—'}</span>
+                    {outs.n > 0 && <span className="dov__sub num">{totalsText(outs.by)}</span>}
                   </td>
-                  <td className="num">{ins.n || outs.n ? aud(ins.aud - outs.aud) : '—'}</td>
+                  <td>
+                    <span className={`num${ins.aud - outs.aud < 0 ? ' ovn-neg' : ''}`}>{ins.n || outs.n ? aud(ins.aud - outs.aud) : '—'}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : (
-        <div className="cov2__chart">
+        <div className="ovn-chart">
+          <ul className="ovn-legend" aria-label="Key">
+            <li>
+              <span className="ovn-key ovn-key--in" aria-hidden="true" /> In, from universities
+            </li>
+            <li>
+              <span className="ovn-key ovn-key--out" aria-hidden="true" /> Out, to RPs
+            </li>
+          </ul>
           <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`In and out by month, AUD: ${rows.map((r) => `${monthWords(r.m)} in ${aud(r.ins.aud)}, out ${aud(r.outs.aud)}`).join('; ')}`}>
             {[0, 1, 2, 3, 4].map((k) => (
               <g key={k}>
-                <line x1={L} x2={W} y1={y(k * step)} y2={y(k * step)} className={k ? 'cov2__grid' : 'cov2__base'} />
-                <text x={L - 8} y={y(k * step) + 4} textAnchor="end" className="cov2__tick">
+                <line x1={L} x2={W} y1={y(k * step)} y2={y(k * step)} className={k ? 'ovn-grid' : 'ovn-base'} />
+                <text x={L - 8} y={y(k * step) + 4} textAnchor="end" className="ovn-tick">
                   {audShort(k * step)}
                 </text>
               </g>
@@ -313,7 +350,7 @@ function SixMonths({ rows }: { rows: Six[] }) {
               return (
                 <g
                   key={r.m}
-                  className={`cov2__month${hover === i ? ' is-on' : ''}`}
+                  className={`ovn-month${hover === i ? ' is-on' : ''}`}
                   tabIndex={0}
                   role="button"
                   aria-label={`${monthWords(r.m)}: in ${aud(r.ins.aud)}, out ${aud(r.outs.aud)}, difference ${aud(net)}`}
@@ -322,13 +359,13 @@ function SixMonths({ rows }: { rows: Six[] }) {
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                 >
-                  <rect x={L + band * i} y={T} width={band} height={plotH} className="cov2__hit" />
-                  {bar(r.ins.aud, cx - bw - 1, 'cov2__bar cov2__bar--in')}
-                  {bar(r.outs.aud, cx + 1, 'cov2__bar cov2__bar--out')}
-                  <text x={cx} y={H - B + 18} textAnchor="middle" className="cov2__xm">
+                  <rect x={L + band * i} y={T} width={band} height={plotH} rx={8} className="ovn-hit" />
+                  {bar(r.ins.aud, cx - bw - 1, 'ovn-bar ovn-bar--in')}
+                  {bar(r.outs.aud, cx + 1, 'ovn-bar ovn-bar--out')}
+                  <text x={cx} y={H - B + 18} textAnchor="middle" className="ovn-xm">
                     {monthShort(r.m)}
                   </text>
-                  <text x={cx} y={H - B + 34} textAnchor="middle" className={`cov2__xnet${net < 0 ? ' is-neg' : ''}`}>
+                  <text x={cx} y={H - B + 34} textAnchor="middle" className={`ovn-xnet${net < 0 ? ' is-neg' : ''}`}>
                     {r.ins.n || r.outs.n ? `${net < 0 ? '' : '+'}${audShort(net)}` : '—'}
                   </text>
                 </g>
@@ -336,20 +373,22 @@ function SixMonths({ rows }: { rows: Six[] }) {
             })}
           </svg>
           {h && (
-            <div className="cov2__tip" role="status" style={{ left: `${((L + band * (hover ?? 0) + band / 2) / W) * 100}%` }}>
+            <div className="ovn-tip" role="status" style={{ left: `${((L + band * (hover ?? 0) + band / 2) / W) * 100}%` }}>
               <strong>{monthWords(h.m)}</strong>
               <span>
-                <i className="cov2__key cov2__key--in" /> In {aud(h.ins.aud)}
+                <span className="ovn-key ovn-key--in" aria-hidden="true" /> In <span className="num">{aud(h.ins.aud)}</span>
               </span>
-              {Object.keys(h.ins.by).length > 1 && <span className="cov2__tip-by">{totalsText(h.ins.by)}</span>}
+              {Object.keys(h.ins.by).length > 1 && <span className="ovn-tip__by num">{totalsText(h.ins.by)}</span>}
               <span>
-                <i className="cov2__key cov2__key--out" /> Out {aud(h.outs.aud)}
+                <span className="ovn-key ovn-key--out" aria-hidden="true" /> Out <span className="num">{aud(h.outs.aud)}</span>
               </span>
-              {Object.keys(h.outs.by).length > 1 && <span className="cov2__tip-by">{totalsText(h.outs.by)}</span>}
-              <span className="cov2__tip-net">Difference {aud(h.ins.aud - h.outs.aud)}</span>
+              {Object.keys(h.outs.by).length > 1 && <span className="ovn-tip__by num">{totalsText(h.outs.by)}</span>}
+              <span className="ovn-tip__net">
+                Difference <span className="num">{aud(h.ins.aud - h.outs.aud)}</span>
+              </span>
             </div>
           )}
-          <p className="cov2__axis-note">AUD. The figure under each month is in minus out.</p>
+          <p className="dov__line ovn-axis">AUD. The figure under each month is in minus out.</p>
         </div>
       )}
     </section>
