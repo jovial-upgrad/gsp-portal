@@ -12,6 +12,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(800);
   await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup')?.click()); await wait(900);
+  if (!(await p.locator('main [role=tab]').count())) { await p.goto(URL + '#home/setup'); await p.locator('main [role=tab]').first().waitFor({ timeout: 120000 }); await wait(600); } // Setup sits under Commissions (15 Dec): its address opens it
   await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
   ok((await p.locator('main tbody tr').count()) === 10, 'list: 10 universities a page');
   ok(/Showing 1–10 of/.test(await p.locator('.ipager').innerText()), 'list: the pager says which');
@@ -23,6 +24,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(subs.length > 0 && subs.every((c) => /\bUK · GBP$/.test(c.trim())), `list: Destination UK shows only UK universities (${subs.length})`);
   await p.reload(); await wait(1500);
   await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup')?.click()); await wait(900);
+  if (!(await p.locator('main [role=tab]').count())) { await p.goto(URL + '#home/setup'); await p.locator('main [role=tab]').first().waitFor({ timeout: 120000 }); await wait(600); } // Setup sits under Commissions (15 Dec): its address opens it
   await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
   await p.locator('main tbody tr').first().click(); await wait(900);
   const radios = await p.locator('#cut-basis [role=radio]').allInnerTexts();

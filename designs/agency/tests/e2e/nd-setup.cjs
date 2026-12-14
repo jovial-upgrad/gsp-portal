@@ -15,12 +15,9 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
     await ctx.addInitScript(init(), 'gsp-finance');
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     p.setDefaultTimeout(60000);
-    await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(1500);
-    for (let i = 0; i < 10 && !(await p.locator('main [role=tab]', { hasText: /^RP records/ }).count()); i++) {
-      await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup')?.click());
-      if (!(await p.locator('main [role=tab]', { hasText: /^RP records/ }).count())) { await p.locator('.shell__side .pnav__group', { hasText: 'Commissions' }).first().click().catch(() => {}); await wait(400); await p.locator('.pfly__item', { hasText: 'Setup' }).first().click().catch(() => {}); }
-      await wait(1000);
-    }
+    // the page's own address (S23), so phones, whose menu hides Setup under More, open it too
+    await p.goto(URL + '#home/setup'); await p.waitForSelector('.shell', { timeout: 120000 });
+    await p.locator('main [role=tab]', { hasText: /^RP records/ }).first().waitFor({ timeout: 120000 }); await wait(800);
     const tab = async (re) => { await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: re }).first().click(); await wait(600); };
     const head = async () => (await p.locator('main .ihead__acts button').allInnerTexts()).map((x) => x.trim()).join('|');
     const over = async () => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

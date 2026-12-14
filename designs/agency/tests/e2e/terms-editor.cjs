@@ -12,6 +12,7 @@ async function open(b, width) {
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL + '#home'); await p.waitForSelector('.shell__side, .shell', { timeout: 120000 }); await wait(800);
   await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup'); b && b.click(); }); await wait(900);
+  if (!(await p.locator('main [role=tab]').count())) { await p.goto(URL + '#home/setup'); await p.locator('main [role=tab]').first().waitFor({ timeout: 120000 }); await wait(600); } // Setup sits under Commissions (15 Dec): its address opens it
   return { ctx, p, errs };
 }
 const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.ced__map')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
@@ -103,7 +104,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     const confirm = async (name) => { await dlg().getByRole('button', { name, exact: true }).click(); await wait(900); };
     const save = async () => { await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700); };
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
-    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Entered' }).first();
+    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Version' }).first(); // 15 Dec: the list holds only universities with terms (Nesil's layout), each with its version
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     // B2: the default day is today and it's valid
     await rowMenu(p, uni, /^Edit/);
