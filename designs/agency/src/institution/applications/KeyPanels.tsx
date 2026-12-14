@@ -3,7 +3,9 @@ import { FeeRows, KeyEditRow } from '../../finance/commission/AppFees';
 import { dayText } from '../../finance/commission/model';
 import { money } from '../../data/courses';
 import { blankFees, courseOf, type Application, type KeyTab, type Offer } from '../../data/applications';
-import type { Member } from '../../data/students';
+import type { Member, Student } from '../../data/students';
+import { ctxRps } from '../../finance/commission/store';
+import { HOME_RP } from '../rps';
 import { campusLabel, duration } from '../courses/parts';
 import { KeyRow, OfferRows, branchOf, keyDay as day } from '../../screens/applications/KeyDetails';
 
@@ -27,10 +29,11 @@ export function gspKeyPanels({
   intake,
   offer,
   counsellor,
+  student,
   agency,
   people,
   showOffer = true,
-  showCounsellor = true,
+  showCounsellor: _showCounsellor = true,
   baseCommission,
 }: {
   a: Application;
@@ -44,6 +47,8 @@ export function gspKeyPanels({
   intake: ReactNode;
   offer?: Offer;
   counsellor?: Member;
+  /** The student, for the RP's branch and counsellor on the RP's own record (Jovial, 14 Dec). */
+  student?: Student;
   agency: string;
   /** Allocated to and the Application BDM. */
   people: ReactNode;
@@ -59,7 +64,12 @@ export function gspKeyPanels({
     log(line);
     say(`${line}.`);
   };
-  const branch = branchOf(counsellor);
+  // Jovial, 14 Dec: the RP's branch and counsellor, from the RP's own record (RP Ops'): the student's counsellor on its
+  // team, and the branch the student is with (a Master Partner picks it) or that counsellor's branch
+  const rpRec = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
+  const member = (student && rpRec?.team.find((m) => m.id === student.counsellor)) || counsellor;
+  const branchId = student?.branch ?? member?.branch;
+  const branch = (branchId && rpRec?.branches.find((b) => b.id === branchId || b.name === branchId)?.name) || branchOf(counsellor);
   return {
     course: (
       <>
@@ -111,9 +121,9 @@ export function gspKeyPanels({
           }}
         />
         {showOffer && <OfferRows offer={offer} currency={c.currency} />}
-        {showCounsellor && counsellor && <KeyRow k="Counsellor" v={counsellor.name} />}
-        {showCounsellor && branch && <KeyRow k="RP branch" v={branch} />}
         <KeyRow k="RP" v={agency} />
+        <KeyRow k="RP branch" v={branch || <span className="cdl__soft">Not set</span>} />
+        <KeyRow k="RP counsellor" v={member?.name || <span className="cdl__soft">Not set</span>} />
         {people}
       </>
     ),

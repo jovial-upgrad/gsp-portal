@@ -725,6 +725,7 @@ export function AppDetail({
               agency,
               offer,
               counsellor,
+              student: s,
               intake: a.intake,
               showOffer: !noAdmFacts,
               showCounsellor: !noAdmFacts,

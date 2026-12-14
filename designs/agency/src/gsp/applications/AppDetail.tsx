@@ -680,6 +680,7 @@ export function AppDetail({
               agency,
               offer,
               counsellor,
+              student: s,
               intake: deferOk ? (
                 <span className="defer-row">
                   {a.intake}
