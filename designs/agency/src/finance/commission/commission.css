@@ -25,7 +25,6 @@
 .clogs li:first-child { border-top: 0; }
 .clogs__at { flex: none; font-size: var(--t-caption); color: var(--text-3); }
 
-.csetup .ifold { margin-top: var(--sp-16); }
 .cline { margin: 0 0 var(--sp-12); color: var(--text-2); font-size: var(--t-label); }
 .cmuted { color: var(--text-3); }
 .camber { color: var(--warn-text, #8a5a00); }
@@ -987,20 +986,10 @@
 /* UI review, 8 Dec (C17–C23): Setup. The tab's action on its toolbar; what's missing as a banner; rows open their record;
    files as icon links; settings as two columns */
 .csetup .stools__row { align-items: center; }
-.cset__act { margin-left: auto; display: inline-flex; }
-.cset__banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); margin: 0 0 var(--sp-12); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--you-line, #f5c98b); border-radius: 14px; background: var(--you-bg, #fff6e8); color: var(--text); }
-.cset__banner > svg { color: var(--you, #b45309); flex: none; }
-.cset__bt { flex: 1 1 260px; display: block; }
-.cset__bt > .iw-strong { display: inline; }
 .cset__row { cursor: pointer; }
 .cset__row:hover td { background: var(--surface-2); }
 .cset__open { padding: 0; min-height: 0; text-align: left; color: var(--text); }
 .cset__open:hover { color: var(--focus); text-decoration: underline; }
-.cset__file { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--t-caption); cursor: pointer; }
-.cset__file:hover { color: var(--focus); }
-.cset__lead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
-.cset__lead .cline { flex: 1 1 auto; }
-@media (min-width: 900px) { .cset__facts .ifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* UI review, 8 Dec (E1–E5): the RP's Commission page */
 .cchart__wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-8); }
 .cchart__axis { display: flex; flex-direction: column; justify-content: space-between; height: 180px; padding: var(--sp-8) 0 22px; font-size: var(--t-micro); color: var(--text-3); text-align: right; font-variant-numeric: lining-nums; }
@@ -1014,9 +1003,6 @@
 /* the GST line under an amount is never cut: it wraps under the amount if it must */
 .clines__tab td.td-amt .cl-2 { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
 @media (min-width: 1100px) { .clines__tab th.c-amt { width: 148px; } .clines__tab--uni th.c-inv, .clines__tab--rp th.c-inv { width: 124px; } }
-/* Setup's add button stays on phones too (the students list hides its toolbar buttons there) */
-.csetup .stools__row .cset__act { grid-column: 1 / -1; }
-.csetup .stools__row .cset__act .btn { display: inline-flex; }
 
 /* 9 Dec (audit): the RP's monthly statement, beside Commission lines' title */
 .cearn__stmt { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }

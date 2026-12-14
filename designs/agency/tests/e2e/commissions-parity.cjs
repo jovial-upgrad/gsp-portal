@@ -101,8 +101,9 @@ const openApp = async (p, nav, id) => {
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^RP records/ }).click();
     await wait(600);
     ok(!/bank/i.test(await main()), 'Setup › RP records: no bank details');
-    // Jovial, 13 Nov: no own terms on an RP record; a From and a To date
-    ok(!(await main()).includes('Own terms') && /\bTo\b/.test(await main()), 'Setup › RP records: From and To, no Own terms column');
+    // Jovial, 13 Nov: no Own terms column; 15 Dec (Nesil's layout): From and To as one In force column ("No end date" when open)
+    const recHeads = (await p.locator('main thead th').allInnerTexts()).map((x) => x.trim());
+    ok(!recHeads.includes('Own terms') && recHeads.includes('In force') && /No end date|to \d/.test(await main()), 'Setup › RP records: In force (from, and to or No end date), no Own terms column');
     // the application's Commission tab, GSP side: terms in force, exceptions, and the working on each line
     if (await openApp(p, nav, 'GSP-23318')) {
       await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission/ }).first().click().catch(() => {});

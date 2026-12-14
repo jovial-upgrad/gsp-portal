@@ -18,8 +18,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.locator('#cset-tm-dest').click(); await wait(300);
   await p.getByRole('option', { name: 'UK' }).first().click().catch(() => p.getByText('UK', { exact: true }).first().click()); await wait(300);
   await p.keyboard.press('Escape'); await wait(300);
-  const subs = await p.locator('main tbody tr td:nth-child(2)').allInnerTexts();
-  ok(subs.length > 0 && subs.every((c) => c.trim() === 'GBP'), `list: Destination UK shows only UK universities (${subs.length})`);
+  // 15 Dec (Nesil's layout): the country and currency sit under the university's name
+  const subs = await p.locator('main tbody tr td:first-child').allInnerTexts();
+  ok(subs.length > 0 && subs.every((c) => /\bUK · GBP$/.test(c.trim())), `list: Destination UK shows only UK universities (${subs.length})`);
   await p.reload(); await wait(1500);
   await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup')?.click()); await wait(900);
   await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
