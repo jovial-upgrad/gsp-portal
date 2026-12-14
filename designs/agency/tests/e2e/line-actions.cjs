@@ -29,7 +29,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   ok(await dlg().locator('.lw-pane .sheet-inline').count() === 2 && /Key details/.test(await dlg().locator('.lw-pane .sheet-inline').first().innerText()), 'Edit has Key details to change above the line (Jovial, 10 Dec)');
   await dlg().locator('.lw-pane').getByRole('button', { name: 'Cancel' }).click(); await wait(500);
   ok(await dlg().count() === 1 && !(await dlg().locator('.lw-pane').count()) && /What it is/.test(await dlg().innerText()), 'Cancel closes the form (and Key details with it); the record stays');
-  ok(/Key details/.test(await dlg().locator('.lw-keys').innerText()), 'Key details show on the line by default (Jovial, 10 Dec)');
+  ok(/Key details[\s\S]*What it is/.test(await dlg().locator('.lw-panel').innerText()), 'Key details show on the Line tab, above What it is (Jovial, 10 Dec; Overview first since 15 Dec)');
   for (const item of ['Student withdrew', 'Mark not payable']) {
     await dlg().locator('.lw-foot__acts').getByRole('button', { name: /^More/ }).click(); await wait(300);
     if (item === 'Student withdrew') ok(!(await p.getByRole('menuitem', { name: 'Edit key details' }).count()), 'no Edit key details in More (Jovial, 10 Dec)');
@@ -81,7 +81,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     await dlg().getByRole('button', { name: 'Approve', exact: true }).click(); await wait(400);
     ok(/Approve .*\?/.test(await dlg().locator('.lw-rpinv__confirm').innerText()), 'Approve asks first, inside the record');
     await dlg().getByRole('button', { name: 'Confirm approve' }).click(); await wait(800);
-    ok(/Approved/.test(await dlg().innerText()), 'approved in the record: ' + T(await dlg().locator('.lw-hero__status').innerText()));
+    ok(/Approved/.test(await dlg().innerText()), 'approved in the record: ' + T(await dlg().locator('.clr-hero__pill').innerText()));
     await p.keyboard.press('Escape');
   } else ok(false, 'no RP line Invoice in review to test');
   // Lav via Suman: Choose notices on an RP line whose application a notice covers
