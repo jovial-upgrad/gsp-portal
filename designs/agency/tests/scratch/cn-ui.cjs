@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+const URL = require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('i')) { localStorage.clear(); localStorage.setItem('gsp-proto-role','gsp-finance'); localStorage.setItem('gsp-theme','light'); localStorage.setItem('gsp-proto-link', JSON.stringify({mode:'off',app:''})); sessionStorage.setItem('i','1'); } });
+  const p = await ctx.newPage(); await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(800);
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Commission lines')?.click()); await wait(900);
+  const rpRow = async () => { await p.locator('.clines__switch').first().getByRole('button', { name: /RPs/ }).click(); await wait(600); await p.fill('#clines-q', 'T00492031'); await wait(500); const t = (await p.locator('main tbody tr').first().innerText()).replace(/\s+/g, ' '); await p.locator('.clines__switch').first().getByRole('button', { name: /Universities/ }).click(); await wait(600); return t.slice(0, 200); };
+  console.log('RP before:', await rpRow());
+  await p.fill('#clines-q', 'T00492014'); await wait(500);
+  await p.locator('main tbody tr').first().locator('button[aria-label^="More for"]').click(); await wait(300);
+  await p.getByRole('menuitem', { name: 'Credit note' }).click(); await wait(600);
+  const d = p.getByRole('dialog').last();
+  const inp = d.locator('input[id^="ccn2-T"]'); await inp.fill('992.50'); await wait(200);
+  console.log('cn form:', (await d.innerText()).replace(/\s+/g,' ').slice(0, 260));
+  await d.getByRole('button', { name: 'Raise credit note' }).click(); await wait(1200);
+  console.log('RP after:', await rpRow());
+  await b.close();
+})();

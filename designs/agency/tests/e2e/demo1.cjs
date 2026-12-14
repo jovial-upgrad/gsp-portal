@@ -1,5 +1,5 @@
 // Deepesh's Demo 1 review (30 Nov), built 3 Dec (Jovial): admins change and transfer; one email, one account; phone
-// flags; Under review / Rejected next to the name with an upload in each card; Send back until the agreement is
+// flags; Pending review / Re-upload requested next to the name (14 Dec: tech's names) with an upload in each card; Send back until the agreement is
 // signed; document history; the larger preview; toasts top-centre; passport names; More on every GSP role's phone bar.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
@@ -58,11 +58,11 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await p.keyboard.press('Escape'); await wait(p, 300);
     await p.locator('.nstep').getByRole('button', { name: /Go to your documents/ }).click(); await wait(p, 800);
     const card = p.locator('.sdoc.is-rejected').first();
-    ok('Profile › Documents: the rejected one reads “Rejected”, next to its name', (await card.locator('.sdoc__name').innerText()).includes('Rejected'));
+    ok('Profile › Documents: the rejected one reads “Re-upload requested”, next to its name', (await card.locator('.sdoc__name').innerText()).includes('Re-upload requested'));
     ok('…with GSP’s reason', (await card.innerText()).includes('Why it was rejected'));
     ok('…its own “Upload new document” inside the card', (await card.getByText('Upload new document').count()) === 1);
     ok('…the RP can open the rejected file', (await card.getByRole('button', { name: /Open rejected file/ }).count()) === 1);
-    ok('…a verified one reads Verified beside its name; “Under review” and “Verifying” are gone here', (await p.locator('.sdoc__name').allInnerTexts()).some((t) => t.includes('Verified')) && !(await p.locator('main').innerText()).includes('Verifying'));
+    ok('…a verified one reads Verified beside its name; “Under review” and “Verifying” are gone here', (await p.locator('.sdoc__name').allInnerTexts()).some((t) => t.includes('Verified')) && !(await p.locator('main').innerText()).includes('Under review'));
     await card.getByRole('button', { name: /Open rejected file/ }).click(); await wait(p, 600);
     ok('preview: a larger window with zoom and rotate', (await p.locator('.dprev__tools').count()) === 1 && ((await p.locator('.sheet.dprev').boundingBox()).width > 800));
     await p.getByRole('button', { name: 'Zoom in' }).click(); await p.getByRole('button', { name: 'Rotate' }).click(); await wait(p, 300);
@@ -75,9 +75,9 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     // Jovial, 4 Dec: before the agreement is signed the history is open from the start
     ok('…history open before the agreement is signed', (await done.getByRole('button', { name: /History/ }).getAttribute('aria-expanded')) === 'true');
     const hist = await done.locator('.dhist__list').innerText();
-    ok('document history: the earlier file, Rejected, who uploaded it, GSP’s reason (view only)', hist.includes('PAN-card.jpg') && hist.includes('Rejected') && hist.includes('Uploaded by') && hist.includes('blurred') && (await done.locator('.dhist__list input, .dhist__list [type=file]').count()) === 0, hist.replace(/\s+/g, ' ').slice(0, 200));
+    ok('document history: the earlier file, Rejected, who uploaded it, GSP’s reason (view only)', hist.includes('PAN-card.jpg') && hist.includes('Re-upload requested') && hist.includes('Uploaded by') && hist.includes('blurred') && (await done.locator('.dhist__list input, .dhist__list [type=file]').count()) === 0, hist.replace(/\s+/g, ' ').slice(0, 200));
     await p.locator('.pdocs__send').getByRole('button', { name: /Send to GSP again/ }).click(); await wait(p, 1500);
-    ok('…sent again: the document is Under review', (await p.locator('.sdoc', { hasText: 'PAN card' }).first().locator('.sdoc__name').innerText()).includes('Under review'));
+    ok('…sent again: the document is Under review', (await p.locator('.sdoc', { hasText: 'PAN card' }).first().locator('.sdoc__name').innerText()).includes('Pending review'));
     await ctx.close(); }
 
   /* ---------- RP side: change admins (add, remove, transfer), logged ---------- */
@@ -106,12 +106,12 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Colombo' }).click(); await wait(p, 800);
     await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     const owner = p.locator('.ops-doc', { hasText: 'Owner’s ID' });
-    ok('RP Ops: the sent-back one reads “Rejected”, next to its name', (await owner.locator('.ops-doc__name').innerText()).includes('Rejected'));
+    ok('RP Ops: the sent-back one reads “Re-upload requested”, next to its name', (await owner.locator('.ops-doc__name').innerText()).includes('Re-upload requested'));
     ok('…no upload or edit of the RP’s documents', (await p.locator('.ops-doc input[type=file]').count()) === 0 && (await p.locator('.ops-doc').getByRole('button', { name: /^(Upload|Replace|Edit)/ }).count()) === 0);
     ok('…before the agreement is signed, a verified document can be sent back (undo verify)', (await p.getByRole('button', { name: /^Send back Company profile/ }).count()) === 1);
     const reg = p.locator('.ops-doc', { hasText: 'Business registration certificate' });
     await reg.getByRole('button', { name: /History/ }).click(); await wait(p, 300);
-    ok('document history: the earlier file, Rejected, with the reason and who decided', /Shop_licence\.pdf[\s\S]*Rejected[\s\S]*shop licence/.test(await reg.innerText()) && (await reg.innerText()).includes('Garima Bhardwaj'));
+    ok('document history: the earlier file, Rejected, with the reason and who decided', /Shop_licence\.pdf[\s\S]*Re-upload requested[\s\S]*shop licence/.test(await reg.innerText()) && (await reg.innerText()).includes('Garima Bhardwaj'));
     await p.getByRole('button', { name: /^Send back Company profile/ }).click(); await wait(p, 500);
     const st = await sheet(p).innerText();
     ok('Send back: says what it does, and asks the question', st.includes('Rejects this document and sends it to the RP to fix.') && st.includes('What’s wrong, and what should the RP fix?') && st.includes('undoes'), st.replace(/\s+/g, ' ').slice(0, 220));
@@ -121,7 +121,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     const tb = await p.locator('.toast-wrap:has(.toast) .toast').first().boundingBox();
     ok('toast: top centre', !!tb && tb.y < 120 && Math.abs(tb.x + tb.width / 2 - (272 + (1440 - 272) / 2)) < 40, JSON.stringify(tb));
     await owner.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
-    ok('…the RP’s new file: Under review, the rejected one in its history', (await owner.locator('.ops-doc__name').innerText()).includes('Under review') && (await owner.getByRole('button', { name: /History \(1\)/ }).count()) === 1);
+    ok('…the RP’s new file: Under review, the rejected one in its history', (await owner.locator('.ops-doc__name').innerText()).includes('Pending review') && (await owner.getByRole('button', { name: /History \(1\)/ }).count()) === 1);
     await owner.getByRole('button', { name: /^Preview/ }).click(); await wait(p, 500);
     ok('preview: the larger window, zoom and rotate (RP Ops)', (await p.locator('.dprev__tools').count()) === 1);
     await sheet(p).getByRole('button', { name: 'Close' }).first().click(); await wait(p, 400);

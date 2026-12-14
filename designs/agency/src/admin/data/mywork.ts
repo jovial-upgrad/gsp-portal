@@ -269,10 +269,10 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           .map((g) => ({ key: `${r.id}:${g.id}`, since: g.signed!.at, region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name } })),
       );
     case 'T69':
-      return rec.rps.filter((r) => r.status === 'Activated').map((r) => rp(r, activityAt(r, /agreement sent/i)));
+      return rec.rps.filter((r) => r.status === 'Verified').map((r) => rp(r, activityAt(r, /agreement sent/i)));
     case 'T37':
       return rec.rps
-        .filter((r) => r.status === 'Agreement signed' || r.status === 'Dormant')
+        .filter((r) => r.status === 'Active' || r.status === 'Dormant')
         .map((r) => {
           const last = Math.max(activityAt(r, /agreement signed/i), ...rec.apps.filter((a) => (a.rp ?? HOME_RP) === r.name).map((a) => a.created));
           return rp(r, last);
@@ -294,7 +294,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           return since <= now ? [{ key: p.id, since, region: 'Global', ref: p.name, about: p.name, owner: p.rm, vars: { partner: p.name } }] : [];
         });
     case 'T40':
-      return rec.unis.filter((u) => u.status === 'Setting up').map((u) => ({ key: u.id, since: at(u.added) + 14 * 24 * HOUR, region: 'Global', ref: u.name, about: ipOf(u)?.name ?? u.name, owner: ipOf(u)?.rm, vars: { university: u.name } }));
+      return rec.unis.filter((u) => u.status === 'Onboarding').map((u) => ({ key: u.id, since: at(u.added) + 14 * 24 * HOUR, region: 'Global', ref: u.name, about: ipOf(u)?.name ?? u.name, owner: ipOf(u)?.rm, vars: { university: u.name } }));
     case 'T41':
       return rec.courses.filter((c) => c.status === 'Draft').map((c) => ({ key: c.id, since: checkedAt(c.checked) + 7 * 24 * HOUR, region: 'Global', ref: c.code || c.name, about: c.uni.name, vars: { course: c.name, university: c.uni.name } }));
     case 'T109': {

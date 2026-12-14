@@ -1,0 +1,10 @@
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
+const seed = await vite.ssrLoadModule('/src/finance/commission/seed.ts');
+const store = await vite.ssrLoadModule('/src/finance/commission/store.ts');
+const s = seed.sampleComm();
+console.log('terms:', s.terms.filter((t) => t.earlier.length).map((t) => `${store.uniName(t.uni)} (${t.earlier.length + 1})`).join(', '));
+console.log('agreements:', s.agreements.filter((a) => a.earlier.length).map((a) => `${a.name} (${a.earlier.length + 1})`).join(', '));
+await vite.close();

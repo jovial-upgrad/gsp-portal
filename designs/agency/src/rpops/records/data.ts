@@ -128,7 +128,7 @@ export function sampleOps(): OpsRp[] {
   };
   // Jovial, 8 Dec: the dormant rule applied (from the applications and Admin's setting), not a seeded status
   return withStanding(sampleRps()).map((r) => {
-    const live = r.status === 'Activated' || r.status === 'Agreement signed' || r.status === 'Dormant' || r.status === 'Suspended';
+    const live = r.status === 'Verified' || r.status === 'Active' || r.status === 'Dormant' || r.status === 'Suspended';
     const decided = Date.parse(`${r.since}T11:20:00`) + 2 * DAY;
     // decisions on the documents: earlier ones by a colleague; EduVista's first one this morning
     const upAt = Date.parse(`${r.since}T10:05:00`) + DAY;
@@ -147,7 +147,7 @@ export function sampleOps(): OpsRp[] {
             { id: 'h2', file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: '2024-08-10', sent: { at: Date.parse('2024-08-08T10:05:00'), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2, 'Aug 2024'), on: '2024-08-09', by: 'Ananya Rao', at: Date.parse('2024-08-09T16:40:00') }, decision: { by: 'Garima Bhardwaj', at: Date.parse('2024-08-10T09:15:00') } },
             { id: 'h3', file: agreementFile(3, 'Nov 2026'), notes: 'Commission tiers updated for 2027.', status: 'accepted', effective: '2026-12-01', sent: { at: now - 6 * 3_600_000, by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 3, 'Nov 2026'), on: todayIso(), by: 'Ananya Rao', at: now - 5 * 3_600_000 }, decision: { by: 'Garima Bhardwaj', at: now - 4 * 3_600_000 } },
           ]
-        : r.status === 'Agreement signed' || r.status === 'Dormant' || r.status === 'Suspended'
+        : r.status === 'Active' || r.status === 'Dormant' || r.status === 'Suspended'
           ? [{ id: `${r.id}-a2`, file: agreementFile(2, 'Aug 2024'), status: 'accepted', effective: r.since, sent: { at: Date.parse(`${r.since}T10:00:00`), by: 'Garima Bhardwaj' }, signed: { file: signedFile(r.code, 2, 'Aug 2024'), on: r.since, by: r.contact.name, at: Date.parse(`${r.since}T15:00:00`) }, decision: { by: 'Garima Bhardwaj', at: Date.parse(`${r.since}T17:30:00`) } }]
           : r.id === 'rp-kathmandu'
             ? [{ id: 'k3', file: agreementFile(3, 'Nov 2026'), status: 'sent', sent: { at: now - 2 * DAY, by: 'Garima Bhardwaj' } }]
@@ -234,7 +234,7 @@ export function agreementsOf(r: OpsRp) {
 }
 
 /** The partner agreement is signed (one has been accepted): from then on, a verified document can't be sent back (Demo 1). */
-export const agreementSigned = (r: Pick<OpsRp, 'agreements' | 'status'>) => r.status === 'Agreement signed' || r.agreements.some((a) => a.status === 'accepted' || a.status === 'replaced');
+export const agreementSigned = (r: Pick<OpsRp, 'agreements' | 'status'>) => r.status === 'Active' || r.agreements.some((a) => a.status === 'accepted' || a.status === 'replaced');
 
 /** Every onboarding document the RP sent is verified. */
 export const allVerified = (r: OpsRp) => r.docs.length > 0 && r.docs.every((d) => d.state === 'Verified');

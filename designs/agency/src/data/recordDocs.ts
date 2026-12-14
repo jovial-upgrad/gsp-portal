@@ -141,7 +141,7 @@ export function sampleUniDocs(u: { id: string; name: string; status?: string }, 
   const team = ['Kavya Menon', 'Raj Shamani', 'Arjun Mehta', 'Leena Thomas'];
   const who = team[i % team.length];
   const base: Seed[] =
-    u.status === 'Setting up'
+    u.status === 'Onboarding'
       ? [['Guidelines', '', `${s}_international_admissions_guidelines_2027.pdf`, 820, who, 4]]
       : [
           ['Guidelines', '', `${s}_international_admissions_guidelines_2027.pdf`, 820, who, 40 + (i % 9)],

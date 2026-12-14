@@ -115,7 +115,7 @@ export function bulkRps(): BulkRp[] {
       const since = iso(today - (270 + r() * 630) * DAY);
       // one in ten stopped sending applications about 200 days ago (Jovial, 8 Dec: the dormant rule makes them Dormant)
       const quiet = out.length % 10 === 7;
-      const status: RpStatus = 'Agreement signed';
+      const status: RpStatus = 'Active';
       const signed = iso(new Date(`${since}T12:00`).getTime() + (5 + Math.floor(r() * 20)) * DAY);
       const docs: RpDoc[] = ['Business registration certificate', 'Company profile', 'Owner’s ID', 'Business reference'].map((d) => ({ name: d, state: 'Verified', file: `${d.replace(/[^A-Za-z]+/g, '_')}.pdf` }));
       out.push({
@@ -135,7 +135,7 @@ export function bulkRps(): BulkRp[] {
         admissions: nameOf(adm?.lead ?? ''),
         masterPartner: 'None',
         docs,
-        activity: [{ at: signed, what: 'Agreement signed' }, { at: since, what: 'Signed up' }],
+        activity: [{ at: signed, what: 'Active' }, { at: since, what: 'Signed up' }],
       });
     }
   });

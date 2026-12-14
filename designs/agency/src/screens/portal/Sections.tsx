@@ -412,12 +412,13 @@ export function ProfileSection({
                   {agr.status === 'accepted' && agr.acceptedAt ? ` · accepted ${whenLabel(agr.acceptedAt)}` : ''}
                 </p>
               </div>
+              {/* 14 Dec (tech's Statuses sheet): Active, Re-upload requested, Pending review */}
               {agr.status === 'accepted' ? (
-                <span className="pill pill--ok">Accepted</span>
+                <span className="pill pill--ok">Active</span>
               ) : agr.status === 'sent-back' ? (
-                <span className="pill pill--bad">Not accepted</span>
+                <span className="pill pill--bad">Re-upload requested</span>
               ) : (
-                <span className="pill pill--gsp">Checking</span>
+                <span className="pill pill--gsp">Pending review</span>
               )}
             </div>
             <ul className="sdocs pdocs" aria-label="Partner agreement">

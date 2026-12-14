@@ -12,7 +12,7 @@ import { CsvImport } from './CsvImport';
 import { logLine, stampBy } from '../data/records';
 import type { PageProps } from '../portal/model';
 
-const SUB: Record<CourseStatus, string> = { Live: 'In Course search', Draft: 'Not in search yet', Hidden: 'Taken out of search' };
+const SUB: Record<CourseStatus, string> = { Live: 'In Course search', Draft: 'Not in search yet', Unpublished: 'Taken out of search' };
 
 /**
  * Courses (29 Oct; 2nd round from the PM prototype's IP team): every course, where its details came from, and its

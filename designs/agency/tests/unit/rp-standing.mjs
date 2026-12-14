@@ -24,11 +24,11 @@ try {
   const now = Date.now();
   ok('the months come from GSP · Admin (6 by default)', S.dormantMonths() === 6 && C.sampleCfg().rpDormantMonths === 6);
   ok('no RP is seeded Dormant', R.sampleRps().every((r) => r.status !== 'Dormant'), R.sampleRps().filter((r) => r.status === 'Dormant').map((r) => r.name).join());
-  ok('signed, last application 7 months ago → Dormant', S.standingOf('Agreement signed', now - 213 * DAY, 6, now).status === 'Dormant');
-  ok('signed, last application 2 months ago → still Agreement signed', S.standingOf('Agreement signed', now - 60 * DAY, 6, now).status === 'Agreement signed');
-  ok('Dormant RP with a new application → Agreement signed again', S.standingOf('Dormant', now - 1 * DAY, 6, now).status === 'Agreement signed');
-  ok('the setting moves the line: 12 months keeps a 7-month-quiet RP signed', S.standingOf('Agreement signed', now - 213 * DAY, 12, now).status === 'Agreement signed');
-  ok('only a signed RP goes dormant (Verifying stays)', S.standingOf('Verifying', now - 400 * DAY, 6, now).status === 'Verifying');
+  ok('signed, last application 7 months ago → Dormant', S.standingOf('Active', now - 213 * DAY, 6, now).status === 'Dormant');
+  ok('signed, last application 2 months ago → still Agreement signed', S.standingOf('Active', now - 60 * DAY, 6, now).status === 'Active');
+  ok('Dormant RP with a new application → Agreement signed again', S.standingOf('Dormant', now - 1 * DAY, 6, now).status === 'Active');
+  ok('the setting moves the line: 12 months keeps a 7-month-quiet RP signed', S.standingOf('Active', now - 213 * DAY, 12, now).status === 'Active');
+  ok('only a signed RP goes dormant (Verifying stays)', S.standingOf('Under review', now - 400 * DAY, 6, now).status === 'Under review');
   ok('a Suspended RP stays Suspended however quiet', S.standingOf('Suspended', now - 400 * DAY, 6, now).status === 'Suspended');
   const ops = O.sampleOps();
   const dorm = ops.filter((r) => r.status === 'Dormant');
@@ -44,19 +44,19 @@ try {
   ok('the dormant RP’s BDM gets a bell from the rule', bdmNotes.some((n) => n.title.includes(dorm[0].name)));
 
   // Suspend and Reactivate
-  const signed = ops.find((r) => r.status === 'Agreement signed');
-  ok('Suspend is offered on Agreement signed and Dormant only', S.canSuspend('Agreement signed') && S.canSuspend('Dormant') && !S.canSuspend('Verifying') && !S.canSuspend('Rejected') && !S.canSuspend('Suspended'));
+  const signed = ops.find((r) => r.status === 'Active');
+  ok('Suspend is offered on Agreement signed and Dormant only', S.canSuspend('Active') && S.canSuspend('Dormant') && !S.canSuspend('Under review') && !S.canSuspend('Rejected') && !S.canSuspend('Suspended'));
   const sus = S.suspendRp(signed, 'Test User', 'Two applications under review', now);
-  ok('suspending keeps who, why and the status before', sus.status === 'Suspended' && sus.held.was === 'Agreement signed' && sus.held.reason === 'Two applications under review');
-  ok('reactivating returns the status it had before (Agreement signed)', S.reactivateRp(sus).status === 'Agreement signed' && !S.reactivateRp(sus).held);
+  ok('suspending keeps who, why and the status before', sus.status === 'Suspended' && sus.held.was === 'Active' && sus.held.reason === 'Two applications under review');
+  ok('reactivating returns the status it had before (Agreement signed)', S.reactivateRp(sus).status === 'Active' && !S.reactivateRp(sus).held);
   const fromDormant = S.reactivateRp(S.suspendRp({ ...signed, status: 'Dormant' }, 'T', 'x', now));
   ok('reactivating a suspended Dormant RP returns Dormant', fromDormant.status === 'Dormant');
   ok('the log line names who was told', /Suspended by Test User: why\. Notified and emailed/.test(S.standingLog('suspended', { rp: 'X', by: 'Test User', reason: 'why', contact: 'C', bdm: 'B' })));
   ok('suspension tells the RP and its BDM, by bell and email', ['suspended', 'reactivated', 'rejected'].every((e) => { const r = S.ruleFor(e); return r.to.includes('rp') && r.to.includes('bdm') && r.channels.includes('email') && r.channels.includes('bell'); }));
 
   // Reject: final
-  ok('Reject is offered only while onboarding is open', ['Not activated', 'Verifying', 'Documents sent back'].every(S.canReject) && !S.canReject('Agreement signed') && !S.canReject('Activated'));
-  const rej = S.rejectRp(ops.find((r) => r.status === 'Verifying'), 'T', 'No registration', now);
+  ok('Reject is offered only while onboarding is open', ['Not Activated', 'Under review', 'Re-upload requested'].every(S.canReject) && !S.canReject('Active') && !S.canReject('Verified'));
+  const rej = S.rejectRp(ops.find((r) => r.status === 'Under review'), 'T', 'No registration', now);
   ok('a rejected RP is Rejected, can’t be suspended or rejected again', rej.status === 'Rejected' && !S.canSuspend(rej.status) && !S.canReject(rej.status));
   ok('there is no un-reject', !('unrejectRp' in S) && !('reopenRp' in S));
 

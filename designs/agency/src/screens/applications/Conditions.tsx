@@ -34,7 +34,7 @@ export function condViews(a: Application, side: 'gsp' | 'rp' = 'gsp'): CondView[
     title: x.title,
     items: x.items,
     state: 'answered',
-    pill: gsp ? 'Answered' : 'Sent to GSP',
+    pill: 'Submitted', // 14 Dec (tech's Statuses sheet): one word on both sides
     meta: gsp ? `${nItems(x.items.length)}, answered by the RP ${shortDate(new Date(x.sent))}` : `${nItems(x.items.length)}, answered and sent to ${x.by} ${shortDate(new Date(x.sent))}`,
   }));
   return [...open, ...done];

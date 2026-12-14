@@ -73,7 +73,7 @@ const SECTIONS: { id: string; title: string; lead: string; defs: (Def | 'fy')[] 
       { key: 'incentiveCurrency', label: 'Incentive currency', help: 'The currency incentives are paid in.', used: 'Sales › Potential to earn', kind: 'select', options: ['INR', 'AUD', 'USD', 'GBP', 'BDT', 'NPR'] },
       { key: 'incentivePer', label: 'Incentive per admission', help: 'Paid for each admission in a period.', used: 'Sales › Potential to earn', kind: 'num', money: 'incentiveCurrency', min: 0, max: 1_000_000 },
       { key: 'admissionMeans', label: 'Counts as an admission', help: 'The step an application must reach to count.', used: 'Sales › Potential to earn', kind: 'select', options: ['Tuition or deposit paid', 'Confirmation letter received', 'Student enrolled'] },
-      { key: 'registeredStatuses', label: 'Registered RP statuses', help: 'The partner statuses that count as registered.', used: 'Leadership › Leadership pack', kind: 'toggles', options: ['Activated', 'Agreement signed', 'Documents verified', 'Onboarding'] },
+      { key: 'registeredStatuses', label: 'Registered RP statuses', help: 'The partner statuses that count as registered.', used: 'Leadership › Leadership pack', kind: 'toggles', options: ['Verified', 'Active', 'Documents verified', 'Onboarding'] },
       { key: 'forecastMonths', label: 'Forecast learns from', help: 'Months of history the enrolment forecast uses.', used: 'Leadership', kind: 'num', unit: 'months', min: 1, max: 24 },
     ],
   },

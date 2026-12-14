@@ -110,7 +110,7 @@ export function DeferSheet({
                     </span>
                     <span className="naintake__t">
                       <span className="naintake__m">{i.month}</span>
-                      <span className="naintake__s">{i.status === 'likely' ? 'Likely to open' : `Applications close ${shortDate(new Date(i.deadline))}`}</span>
+                      <span className="naintake__s">{i.status === 'likely' ? 'Tentative' : `Applications close ${shortDate(new Date(i.deadline))}`}</span>
                     </span>
                     {on && (
                       <span className="naintake__tick" aria-hidden="true">

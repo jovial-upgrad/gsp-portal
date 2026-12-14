@@ -496,7 +496,7 @@ export function NewApplication({
                           </span>
                           <span className="naintake__t">
                             <span className="naintake__m">{i.month}</span>
-                            <span className={`naintake__s ${st === 'open' && d <= 21 ? 'is-soon' : ''}`}>{st === 'open' ? `Closes ${shortDate(new Date(i.deadline))}` : 'Likely to open'}</span>
+                            <span className={`naintake__s ${st === 'open' && d <= 21 ? 'is-soon' : ''}`}>{st === 'open' ? `Closes ${shortDate(new Date(i.deadline))}` : 'Tentative'}</span>
                           </span>
                           {on && (
                             <span className="naintake__tick" aria-hidden="true">

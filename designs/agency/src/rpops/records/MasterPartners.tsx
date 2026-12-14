@@ -30,7 +30,7 @@ import { Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './pa
 
 const MP_TONE: Record<MpStatus, Tone> = { Active: 'ok', Inactive: 'grey' };
 const MpPill = ({ s }: { s: MpStatus }) => <Pill tone={MP_TONE[s]}>{s}</Pill>;
-const RP_TONE: Record<RpStatus, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
+const RP_TONE: Record<RpStatus, Tone> = { 'Not Activated': 'you', 'Under review': 'gsp', 'Re-upload requested': 'you', Verified: 'uni', 'Active': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (l: string[]) => l.join(', ');
@@ -206,7 +206,7 @@ type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'threads'
 type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
 const PART: Record<string, string> = { threads: 'Threads', details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
 const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user' | 'chat'> = { threads: 'chat', details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
-export const USER_TONE: Record<MpUser['status'], Tone> = { Invited: 'gsp', Active: 'ok', Deactivated: 'grey' };
+export const USER_TONE: Record<MpUser['status'], Tone> = { 'Invitation sent': 'gsp', Active: 'ok', Deactivated: 'grey' };
 
 /** A Master Partner, as RP Ops keeps it. */
 function MpPage({
@@ -458,7 +458,7 @@ function MpPage({
                           <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'invite', u })}>
                             View invite<span className="vh"> to {u.name}</span>
                           </button>
-                          {u.status === 'Invited' && addUsers && (
+                          {u.status === 'Invitation sent' && addUsers && (
                             <EditOnly>
                               {' · '}
                               <button
@@ -585,7 +585,7 @@ function MpPage({
         onClose={close}
         onSave={(v) => {
           const at = nowIso();
-          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invited', added: { by: me, at }, sent: at };
+          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invitation sent', added: { by: me, at }, sent: at };
           change('users', `Added user ${u.name} (${u.email}); invite sent`, (x) => ({ ...x, users: [...x.users, u] }));
           say(`${u.name} added. The invite went to ${u.email}.`);
           close();

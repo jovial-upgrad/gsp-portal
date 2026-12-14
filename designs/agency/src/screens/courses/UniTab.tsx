@@ -250,20 +250,20 @@ function News({ c, anns }: { c: Course; anns: Announcement[] }) {
     .filter(
       (a) =>
         a.unis.includes(u.id) &&
-        (statusOf(a, now) === "Live" ||
+        (statusOf(a, now) === "Published" ||
           (statusOf(a, now) === "Expired" &&
             now - new Date(`${a.expires}T23:59:59`).getTime() <
               90 * 86_400_000)),
     )
     .sort(
       (a, b) =>
-        Number(statusOf(b, now) === "Live") -
-          Number(statusOf(a, now) === "Live") ||
+        Number(statusOf(b, now) === "Published") -
+          Number(statusOf(a, now) === "Published") ||
         Number(fits(b, c)) - Number(fits(a, c)) ||
         b.publish.localeCompare(a.publish),
     )
     .slice(0, 4);
-  const live = list.filter((a) => statusOf(a, now) === "Live");
+  const live = list.filter((a) => statusOf(a, now) === "Published");
   const mine = list.filter((a) => fits(a, c)).length;
   const ids = list.map((a) => a.id).join();
 

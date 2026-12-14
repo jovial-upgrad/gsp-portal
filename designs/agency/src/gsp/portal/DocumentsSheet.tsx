@@ -23,7 +23,7 @@ function Status({ slot, optional }: { slot: DocSlot; optional?: boolean }) {
     case 'sent-back':
       return <span className="pill pill--bad">{rpDocLabel('rejected')}</span>;
     default:
-      return <span className="pill pill--neutral">{optional ? 'Not sent' : 'Missing'}</span>;
+      return <span className="pill pill--neutral">{optional ? 'Not sent' : 'Yet to Upload'}</span>;
   }
 }
 

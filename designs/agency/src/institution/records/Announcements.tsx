@@ -15,9 +15,9 @@ import { MultiPick } from './MultiPick';
 import { RichText, cleanHtml, textOf } from './RichText';
 import type { PageProps } from '../portal/model';
 
-const TONE: Record<AnnStatus, Tone> = { Draft: 'gsp', Scheduled: 'uni', Live: 'ok', Expired: 'grey', Withdrawn: 'grey' };
+const TONE: Record<AnnStatus, Tone> = { Draft: 'gsp', Scheduled: 'uni', Published: 'ok', Expired: 'grey', Withdrawn: 'grey' };
 const PILL: Record<Tone, string> = { ok: 'dpill--verified', gsp: 'dpill--checking', uni: 'dpill--uni', you: 'dpill--missing', bad: 'dpill--bad', grey: 'idpill--grey' };
-const SUB: Record<AnnStatus, string> = { Draft: 'Not published', Scheduled: 'Publishes on its date', Live: 'Partners see it now', Expired: 'Past its end date', Withdrawn: 'Taken down early' };
+const SUB: Record<AnnStatus, string> = { Draft: 'Not published', Scheduled: 'Publishes on its date', Published: 'Partners see it now', Expired: 'Past its end date', Withdrawn: 'Taken down early' };
 const COUNTRY_LIST = [...TOP_MARKETS, ...COUNTRIES.map((c) => c.name).filter((n) => !TOP_MARKETS.includes(n))];
 /** Each part of an announcement as its Logs name it. */
 const PARTS: Record<string, string> = { status: 'Status', details: 'Announcement' };
@@ -67,7 +67,7 @@ export function Announcements(props: PageProps) {
           a={a ?? null}
           id={a?.id ?? nextId()}
           me={me}
-          unis={db.unis.filter((u) => u.status !== 'Ended')}
+          unis={db.unis.filter((u) => u.status !== 'Discontinued')}
           onBack={back}
           onSave={(x, what) => {
             set((d) => ({ ...d, anns: d.anns.some((y) => y.id === x.id) ? patch(d.anns, x.id, () => x) : [x, ...d.anns] }));
@@ -236,7 +236,7 @@ function AnnPage({ a, id, me, unis, onBack, onSave }: { a: Announcement | null; 
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    if (s === 'Live') onSave(build(false, 'details', 'Saved changes'), 'Saved.');
+    if (s === 'Published') onSave(build(false, 'details', 'Saved changes'), 'Saved.');
     else if (future) onSave(build(false, 'status', `Scheduled for ${dateText(v.publishDay)}`), `Scheduled for ${dateText(v.publishDay)}.`);
     else onSave(build(false, 'status', 'Published'), 'Published: partners see it now.');
   };
@@ -352,7 +352,7 @@ function AnnPage({ a, id, me, unis, onBack, onSave }: { a: Announcement | null; 
               <Button variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => setPreview(true)}>
                 Preview
               </Button>
-              {s !== 'Live' && s !== 'Scheduled' && (
+              {s !== 'Published' && s !== 'Scheduled' && (
                 <EditOnly>
                   <Button
                     variant="secondary"
@@ -365,14 +365,14 @@ function AnnPage({ a, id, me, unis, onBack, onSave }: { a: Announcement | null; 
                   </Button>
                 </EditOnly>
               )}
-              {(s === 'Live' || s === 'Scheduled') && (
+              {(s === 'Published' || s === 'Scheduled') && (
                 <EditOnly>
                   <Button variant="secondary" onClick={() => setWithdrawing(true)}>
                     Withdraw
                   </Button>
                 </EditOnly>
               )}
-              <Button onClick={go}>{s === 'Live' ? 'Save' : future ? 'Schedule' : 'Publish'}</Button>
+              <Button onClick={go}>{s === 'Published' ? 'Save' : future ? 'Schedule' : 'Publish'}</Button>
             </div>
           )}
         </section>

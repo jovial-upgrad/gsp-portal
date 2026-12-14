@@ -36,7 +36,7 @@ try {
   ok('every university document is filed under a university category', uDocs.every((d) => filed(D.UNI_DOC_CATEGORIES, d)));
   ok('every RP and MP document is filed under a category, with a sub-category where it has them', [...rDocs, ...mDocs].every((d) => filed(D.PARTNER_DOC_CATEGORIES, d)), [...rDocs, ...mDocs].filter((d) => !filed(D.PARTNER_DOC_CATEGORIES, d)).map((d) => d.file.name).join());
   ok('RPs: documents migrated from the old platform, and some RP Ops filed since', rDocs.some(D.isMigrated) && rDocs.some((d) => !D.isMigrated(d)));
-  ok('…partners that signed up on the new platform (Under review, Not activated) have none migrated', rps.filter((r) => ['Verifying', 'Not activated', 'Documents sent back'].includes(r.status)).every((r) => !(r.files ?? []).some(D.isMigrated)));
+  ok('…partners that signed up on the new platform (Under review, Not activated) have none migrated', rps.filter((r) => ['Under review', 'Not Activated', 'Re-upload requested'].includes(r.status)).every((r) => !(r.files ?? []).some(D.isMigrated)));
   ok('…the new platform’s onboarding documents aren’t copied into the tab', rps.every((r) => !(r.files ?? []).some((f) => r.docs.some((d) => d.file === f.file.name))));
   ok('Horizon has more than a page (20) of documents, for the pager', (rps.find((r) => r.id === 'rp-horizon').files ?? []).length <= 20 ? false : true, String((rps.find((r) => r.id === 'rp-horizon').files ?? []).length));
   ok('ids are unique on each record', [...unis.map((u) => u.files ?? []), ...rps.map((r) => r.files ?? []), ...mps.map((m) => m.docs)].every((l) => new Set(l.map((d) => d.id)).size === l.length));

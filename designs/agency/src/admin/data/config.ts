@@ -69,9 +69,9 @@ export const GSP_ROLES: string[] = PROTO_ROLES.filter((r) => r.key !== 'rp-admin
 export type GspRole = string;
 /** The roles the samples were written with (Nesil's first eight, 30 Oct), and the prototype role each is now. */
 const WAS: Record<string, string> = { Admin: 'GSP · Admin', Admission: 'GSP · Admissions', 'Admission Ops': 'GSP · Admissions', Recruitment: 'GSP · Recruitment', 'Recruitment Ops': 'GSP · RP Ops', Institution: 'GSP · Institution', 'Institution Ops': 'GSP · Institution Ops', Finance: 'GSP · Finance' };
-/** Not sent: added, no link yet; Link sent: waiting for them to sign in; Active: they've signed in;
+/** Not invited: added, no link yet; Invitation sent: waiting for them to sign in (14 Dec: tech's names); Active: they've signed in;
  *  Deactivated (Nesil, 3 Nov): can't sign in until they're reactivated. */
-export type UserStatus = 'Not sent' | 'Link sent' | 'Active' | 'Deactivated';
+export type UserStatus = 'Not invited' | 'Invitation sent' | 'Active' | 'Deactivated';
 /** `regions` (Jovial, 19 Nov): the sales regions a person covers, several. */
 export type User = { id: string; name: string; email: string; dial: string; phone: string; role: GspRole; title: string; regions: string[]; status: UserStatus; sentAt?: number };
 /** A person's sales regions, as one line. */
@@ -94,7 +94,7 @@ const u = (name: string, was: string, title: string, region: string, dial: strin
   title,
   regions: region ? [region] : [],
   status,
-  sentAt: status === 'Link sent' ? Date.now() - 2 * DAY : undefined,
+  sentAt: status === 'Invitation sent' ? Date.now() - 2 * DAY : undefined,
 });
 export const sampleUsers = (): User[] => [
   u('Ishaan Verma', 'Admin', 'GSP Admin', 'Global', '+91', '98110 20031'),
@@ -105,7 +105,7 @@ export const sampleUsers = (): User[] => [
   u('Kamrun', 'Admission', 'Admissions Officer', 'Bangladesh', '+880', '1711 409 118'),
   u('Valentina', 'Admission', 'Admissions Officer', 'Latin America and Europe', '+44', '7700 900 412'),
   u('Truc', 'Admission', 'Admissions Officer', 'Vietnam', '+84', '90 812 3341'),
-  u('Thi Tuyet Hoa Nguyen', 'Admission', 'Admissions Officer', 'Vietnam', '+84', '90 812 7710', 'Link sent'),
+  u('Thi Tuyet Hoa Nguyen', 'Admission', 'Admissions Officer', 'Vietnam', '+84', '90 812 7710', 'Invitation sent'),
   u('Jo', 'Admission', 'Admissions Officer', 'Australia Onshore', '+61', '412 300 118'),
   u('Meera Pillai', 'Admission Ops', 'Admission Ops Lead', 'Global', '+91', '98450 30021'),
   u('Freddy Forrest', 'Admission', 'Admissions Officer', 'India', '+91', '98450 11930'),
@@ -127,14 +127,14 @@ export const sampleUsers = (): User[] => [
   u('Tina', 'Recruitment', 'BDM', 'Vietnam', '+84', '90 812 0042'),
   u('Arielle', 'Recruitment', 'BDM', 'Philippines', '+63', '917 300 2281'),
   u('Camilo', 'Recruitment', 'BDM', 'Latin America and Europe', '+44', '7700 900 177'),
-  u('Kanchani', 'Recruitment', 'BDM', 'Sri Lanka', '+94', '77 410 9921', 'Not sent'),
+  u('Kanchani', 'Recruitment', 'BDM', 'Sri Lanka', '+94', '77 410 9921', 'Not invited'),
   u('Anil Shrestha', 'Recruitment', 'BDM', 'Nepal', '+977', '980 114 2271'),
   u('Judy', 'Recruitment', 'BDM', 'Australia Onshore', '+61', '412 300 771'),
   u('Leena Thomas', 'Recruitment Ops', 'Partner Verification Lead', 'Global', '+91', '98450 66120'),
   u('Lalaine Dizon', 'Institution', 'Relationship Manager', 'Global', '+63', '917 300 4410'),
   u('Namita Nath', 'Institution', 'Relationship Manager', 'Global', '+91', '98110 55093'),
   u('Raj Shamani', 'Institution', 'Relationship Manager', 'Global', '+91', '98110 70014'),
-  u('Kavya Menon', 'Institution', 'Relationship Manager', 'Global', '+91', '98450 88110', 'Link sent'),
+  u('Kavya Menon', 'Institution', 'Relationship Manager', 'Global', '+91', '98450 88110', 'Invitation sent'),
   u('Rohit Bansal', 'Admission', 'Admissions Officer', 'India', '+91', '98450 72093', 'Deactivated'),
   u('Riya Sen', 'Institution Ops', 'Course Data Analyst', 'Global', '+91', '98110 31188'),
   u('Arjun Mehta', 'Institution Ops', 'Course Data Analyst', 'Global', '+91', '98450 41022'),
@@ -699,7 +699,7 @@ export const sampleLog = (): LogEntry[] => [
   { id: 'l1', at: Date.now() - 3 * 3_600_000, ...JOVIAL, area: 'BDM assignment', text: 'Edited India · Kerala → Nadia', kind: 'change' },
   dl('l2', at(0, 10, 12), RAMISH, 'Applications', 'Applications list', 46, 'CSV', 'India · Ready to submit'),
   dl('l3', at(0, 9, 30), TRUC, 'Students', 'Students list', 128, 'CSV', 'Vietnam · Added this month'),
-  dl('l4', at(1, 16, 5), SAURABH, 'Recruitment partners', 'Recruitment partners', 214, 'CSV', 'India · Agreement signed'),
+  dl('l4', at(1, 16, 5), SAURABH, 'Recruitment partners', 'Recruitment partners', 214, 'CSV', 'India · Active'),
   dl('l5', at(1, 12, 41), MEGHA, 'Applications', 'Applications list', 312, 'CSV', 'India · With university'),
   dl('l6', at(1, 11, 2), ANANYA, 'Course search', 'Course shortlist', 8, 'CSV', '8 courses · 6 fields'),
   dl('l7', at(1, 9, 48), TINA, 'Recruitment partners', 'Recruitment partners', 37, 'CSV', 'Vietnam'),

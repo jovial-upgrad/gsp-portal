@@ -140,7 +140,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
           </>
         }
       >
-        {u.status === 'Setting up' ? (
+        {u.status === 'Onboarding' ? (
           <div className="igolive">
             <ul className="igolive__list" aria-label="To go live">
               {needs.map(([k, ok]) => (

@@ -304,7 +304,7 @@ function ipAgreementPanel(t: IwTask, c: PanelCtx): TaskPanel | null {
   if (!ip) return { body: sec(uni.name, `${uni.name} has no institution partner on its record. Add it on the university’s page first.`, null) };
   const a = agreementOf(ip);
   const state = agreementState(ip);
-  const tone = state === 'In force' ? 'ok' : state === 'Ending' ? 'you' : 'bad';
+  const tone = state === 'Active' ? 'ok' : state === 'Ending' ? 'you' : 'bad';
   const siblings = c.db.unis.filter((u) => u.ip === ip.id);
   return {
     body: (

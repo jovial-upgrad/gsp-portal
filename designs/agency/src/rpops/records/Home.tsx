@@ -16,7 +16,7 @@ const TILES: { key: TaskKind; label: string; tone: Tone }[] = [
   { key: 'send', label: 'Agreements to send', tone: 'uni' },
   { key: 'check', label: 'Signed copies to check', tone: 'ok' },
   { key: 'rp', label: 'Waiting on the RP', tone: 'grey' },
-  { key: 'new', label: 'Not activated', tone: 'you' },
+  { key: 'new', label: 'Not Activated', tone: 'you' },
 ];
 
 /**

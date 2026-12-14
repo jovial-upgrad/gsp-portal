@@ -1,0 +1,21 @@
+const { chromium } = require('playwright');
+const URL = require('url').pathToFileURL('/home/claude/gsp-portal/designs/agency/dist-artifact/gsp-partner-portal.html').href;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('i')) { localStorage.clear(); localStorage.setItem('gsp-proto-role','gsp-finance'); localStorage.setItem('gsp-theme','light'); localStorage.setItem('gsp-proto-link', JSON.stringify({mode:'off',app:''})); sessionStorage.setItem('i','1'); } });
+  const p = await ctx.newPage(); await p.goto(URL + '#home'); await p.waitForSelector('.shell', { timeout: 120000 }); await wait(800);
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Setup')?.click()); await wait(900);
+  await p.locator('main [role=tab]', { hasText: /^University terms/ }).first().click(); await wait(600);
+  await p.screenshot({ path: '/tmp/ut/list.png' });
+  await p.getByRole('button', { name: /Add university terms/i }).first().click(); await wait(800);
+  await p.screenshot({ path: '/tmp/ut/add.png' });
+  await p.locator('#cut-uni').click(); await wait(400); await p.screenshot({ path: '/tmp/ut/uni.png' });
+  await p.keyboard.press('Escape'); await wait(300);
+  await p.locator('#cut-uni').click().catch(()=>{}); await wait(200);
+  await p.keyboard.type('Mon'); await wait(400); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await wait(500);
+  await p.locator('#cut-invoice').selectOption('Census date').catch(async()=>{}); await wait(400);
+  await p.locator('#sec-pay').scrollIntoViewIfNeeded(); await wait(300);
+  await p.locator('#sec-pay').screenshot({ path: '/tmp/ut/pay.png' });
+  await b.close();
+})();

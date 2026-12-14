@@ -86,7 +86,7 @@ export function AgreementCard({ join, set, onPreview }: { join: SignupState; set
             Commission opens once it’s accepted.
           </p>
         </div>
-        {a.file && <SignedFile a={a} pill={<span className="pill pill--gsp">Checking</span>} />}
+        {a.file && <SignedFile a={a} pill={<span className="pill pill--gsp">Pending review</span>} />}
       </motion.section>
     );
   }

@@ -18,7 +18,7 @@ export const MP_STATUSES: MpStatus[] = ['Active', 'Inactive'];
 /** Its Documents (Jovial, 3 Dec): filed by category and sub-category, as an RP's are (src/data/recordDocs.ts). */
 export type MpDoc = RecordDoc;
 /** Jovial, 2 Dec: one type of Master Partner user. Invited until they set a password and sign in; Deactivated can't sign in. */
-export type MpUserStatus = 'Invited' | 'Active' | 'Deactivated';
+export type MpUserStatus = 'Invitation sent' | 'Active' | 'Deactivated';
 export type MpUser = {
   id: string;
   name: string;

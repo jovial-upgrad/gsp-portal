@@ -19,7 +19,7 @@ import { TEAM, inDays, lastStamp, logLine, nowIso, partnerIdOf, today, withPhone
 
 /* ---------- universities ---------- */
 
-export const UNI_STATUSES = ['Live', 'Setting up', 'Paused', 'Ended'] as const;
+export const UNI_STATUSES = ['Live', 'Onboarding', 'Paused', 'Discontinued'] as const;
 export type UniStatus = (typeof UNI_STATUSES)[number];
 export const UNI_TYPES = ['University', 'College', 'Institute', 'School'] as const;
 export type UniType = (typeof UNI_TYPES)[number];
@@ -215,14 +215,14 @@ const extra = (): UniRec[] => [
   {
     ...record({ id: 'utas', name: 'University of Tasmania', aka: ['UTAS'], country: 'Australia', campuses: [{ name: 'Sandy Bay', city: 'Hobart', setting: 'Suburban', regional: true }, { name: 'Launceston', city: 'Launceston', setting: 'Regional town', regional: true }], website: 'utas.edu.au', kind: 'Public university', founded: 1890, about: 'Australia’s fourth-oldest university, with campuses across Tasmania.', qs: 293, rate: 15, offerDays: 7, checked: today() }, 40),
     ip: 'ip-utas',
-    status: 'Setting up',
+    status: 'Onboarding',
     added: inDays(-40),
     logins: [],
   },
   {
     ...record({ id: 'wichita', name: 'Wichita State University', country: 'USA', campuses: [{ name: 'Main campus', city: 'Wichita', setting: 'Suburban' }], website: 'wichita.edu', kind: 'Public university', founded: 1895, about: 'A public research university in Kansas, known for aviation and engineering.', rate: 12, offerDays: 9, checked: today() }, 41),
     ip: 'ip-campusconnect',
-    status: 'Setting up',
+    status: 'Onboarding',
     added: inDays(-6),
     logins: [],
   },
@@ -254,7 +254,7 @@ export function sampleUniRecs(): UniRec[] {
 export function newUniRec(f: { name: string; utype: UniType; country: University['country']; website: string; ip: string; by: string }): UniRec {
   const id = `${f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString(36).slice(-4)}`;
   const u = record({ id, name: f.name, country: f.country, campuses: [], website: f.website || undefined, rate: 15, offerDays: 7, checked: today(), college: f.utype === 'College' }, 50);
-  return { ...u, ip: f.ip, status: 'Setting up', utype: f.utype, priority: PRIORITY_DEFAULT, created: { by: f.by, at: nowIso() }, log: [], cricos: '', state: '', images: [], logins: [], contacts: [], scholarships: [], territory: { mode: 'all', countries: [], priority: [], blocked: [], hiddenFrom: [] }, channel: '', link: '', added: inDays(0), stamps: {} };
+  return { ...u, ip: f.ip, status: 'Onboarding', utype: f.utype, priority: PRIORITY_DEFAULT, created: { by: f.by, at: nowIso() }, log: [], cricos: '', state: '', images: [], logins: [], contacts: [], scholarships: [], territory: { mode: 'all', countries: [], priority: [], blocked: [], hiddenFrom: [] }, channel: '', link: '', added: inDays(0), stamps: {} };
 }
 
 /**
@@ -287,7 +287,7 @@ export const canApplyFrom = (t: Territory, all: string[]) => (t.mode === 'only' 
  * Course search reads (months, intakes, academic, IELTS, PTE, TOEFL, backlogs) follow from these when it's saved.
  */
 /** 29 Oct (5th round, Nesil): no Needs a check. */
-export const COURSE_STATUSES = ['Live', 'Draft', 'Hidden'] as const;
+export const COURSE_STATUSES = ['Live', 'Draft', 'Unpublished'] as const;
 export type CourseStatus = (typeof COURSE_STATUSES)[number];
 export const SOURCES = ['University website', 'StudyLink', 'Email', 'Added by hand', 'CSV upload'] as const;
 export type Source = (typeof SOURCES)[number];
@@ -398,7 +398,7 @@ export const seedEnglish = (c: Course): EnglishRule[] => [
 export function sampleCourseRecs(): CourseRec[] {
   return COURSES.map((c, i) => ({
     ...c,
-    status: i % 89 === 29 ? 'Hidden' : i % 400 === 13 ? 'Draft' : 'Live',
+    status: i % 89 === 29 ? 'Unpublished' : i % 400 === 13 ? 'Draft' : 'Live',
     code: c.cricos ?? `${c.uni.id.slice(0, 3).toUpperCase()}-${(4000 + i * 7).toString().slice(-4)}`,
     durUnit: 'Months',
     durValue: c.months,

@@ -232,7 +232,7 @@ export function CourseForm({ f, unis, courses, lockUni = false, onCancel, onSave
         <Field id="ic-uni" label="University" required error={show('uni')}>
           <SelectInput id="ic-uni" value={v.uni} placeholder="Select a university" invalid={!!show('uni')} disabled={lockUni} onChange={(e) => set({ uni: e.target.value, campus: '' })}>
             {unis
-              .filter((x) => x.status !== 'Ended' || x.id === v.uni)
+              .filter((x) => x.status !== 'Discontinued' || x.id === v.uni)
               .map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}

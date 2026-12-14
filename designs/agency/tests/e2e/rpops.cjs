@@ -103,7 +103,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await sheet().getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 300);
     ok('Send back: a note is required', (await sheet().locator('.field__msg--error').count()) === 1);
     await p.fill('#ops-why', 'The photo page is cut off.'); await sheet().getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 600);
-    ok('…sent back with the note; the partner is “Documents sent back”', (await main()).includes('The photo page is cut off.') && (await p.locator('.irhead').innerText()).includes('Documents sent back'));
+    ok('…sent back with the note; the partner is “Documents sent back”', (await main()).includes('The photo page is cut off.') && (await p.locator('.irhead').innerText()).includes('Re-upload requested'));
     await ctx.close(); }
 
   { const { p, ctx } = await open('home');
@@ -113,7 +113,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
     // 3 Dec (R344): every Verify asks first
     for (let i = 0; i < 3; i++) { await p.getByRole('button', { name: /^Verify / }).first().click(); await wait(p, 300); await p.locator('.confirm').last().getByRole('button', { name: 'Verify' }).click(); await wait(p, 300); }
-    ok('Verify all: “Verified by Rohan Desai”; the partner is Activated', (await main()).includes('Verified by Rohan Desai') && (await p.locator('.irhead').innerText()).includes('Activated'));
+    ok('Verify all: “Verified by Rohan Desai”; the partner is Activated', (await main()).includes('Verified by Rohan Desai') && (await p.locator('.irhead').innerText()).includes('Verified'));
     const send = p.getByRole('button', { name: /^Send agreement$/ });
     ok('…Send agreement turns on', await send.isEnabled());
     await send.click(); await wait(p, 500);
@@ -133,7 +133,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.getByRole('button', { name: /^Accept$/ }).click(); await wait(p, 400);
     ok('Accept asks first (R344)', (await p.locator('.confirm').last().innerText()).includes('Accept the signed copy of'));
     await p.locator('.confirm').last().getByRole('button', { name: 'Accept' }).click(); await wait(p, 600);
-    ok('Accept: “Accepted (active)”, the partner is approved (Agreement signed)', (await main()).includes('Accepted (active)') && (await p.locator('.irhead').innerText()).includes('Agreement signed') && /Accepted by Rohan Desai/.test(await main()));
+    ok('Accept: “Accepted (active)”, the partner is approved (Agreement signed)', (await main()).includes('Accepted (active)') && (await p.locator('.irhead').innerText()).includes('Active') && /Accepted by Rohan Desai/.test(await main()));
     ok('…“Send new agreement” now', await p.getByRole('button', { name: /Send new agreement/ }).isEnabled());
     // Kathmandu: send back a signed copy with a note
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Kathmandu' }).click(); await wait(p, 700);

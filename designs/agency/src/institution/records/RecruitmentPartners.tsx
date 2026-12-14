@@ -11,14 +11,14 @@ import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
 import { HOME_RP } from '../rps';
 
-const TONE: Record<RpStatus, Tone> = { 'Not activated': 'you', Verifying: 'gsp', 'Documents sent back': 'you', Activated: 'uni', 'Agreement signed': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
+const TONE: Record<RpStatus, Tone> = { 'Not Activated': 'you', 'Under review': 'gsp', 'Re-upload requested': 'you', Verified: 'uni', 'Active': 'ok', Rejected: 'bad', Suspended: 'bad', Dormant: 'grey' };
 const RpPill = ({ s }: { s: RpStatus }) => <Pill tone={TONE[s]}>{rpStatusLabel(s)}</Pill>;
 const TILES: { key: RpStatus; label: string; tone: Tone }[] = [
-  { key: 'Verifying', label: rpStatusLabel('Verifying'), tone: 'gsp' },
-  { key: 'Not activated', label: 'Not activated', tone: 'you' },
-  { key: 'Documents sent back', label: 'Sent back', tone: 'you' },
-  { key: 'Activated', label: 'Not signed yet', tone: 'uni' },
-  { key: 'Agreement signed', label: 'Agreement signed', tone: 'ok' },
+  { key: 'Under review', label: rpStatusLabel('Under review'), tone: 'gsp' },
+  { key: 'Not Activated', label: 'Not Activated', tone: 'you' },
+  { key: 'Re-upload requested', label: 'Re-upload requested', tone: 'you' },
+  { key: 'Verified', label: 'Verified', tone: 'uni' },
+  { key: 'Active', label: 'Active', tone: 'ok' },
 ];
 const missingOf = (r: RecruitmentPartner) => r.docs.filter((d) => d.state === 'Missing').length;
 const sinceText = (iso: string) => (iso.slice(0, 4) === String(new Date().getFullYear()) ? dateText(iso, true) : dateText(iso));

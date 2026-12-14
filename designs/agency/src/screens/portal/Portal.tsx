@@ -328,19 +328,19 @@ export function Portal({
             {agreement === 'with-gsp' ? (
               <>
                 <span className="who who--gsp">With GSP</span>
-                <p className="sstatus__title">Agreement being checked</p>
+                <p className="sstatus__title">Agreement: Pending review</p>
                 <p className="sstatus__text">Usually by {expectedBy(join.agreement?.sentAt)}</p>
               </>
             ) : agreement === 'sent-back' ? (
               <>
                 <span className="who who--you">Needs your attention</span>
-                <p className="sstatus__title">Agreement not accepted</p>
+                <p className="sstatus__title">Agreement: Re-upload requested</p>
                 <p className="sstatus__text is-bad">Sign it again and upload it. See why.</p>
               </>
             ) : (
               <>
                 <span className="who who--you">With you</span>
-                <p className="sstatus__title">Sign your agreement</p>
+                <p className="sstatus__title">Agreement: Pending signature</p>
                 <p className="sstatus__text">It opens Commission</p>
               </>
             )}
@@ -359,7 +359,7 @@ export function Portal({
             {phase === 'setup' ? (
               <>
                 <span className="who who--you">Pending</span>
-                <p className="sstatus__title">Finish registering</p>
+                <p className="sstatus__title">Registration in progress</p>
                 <p className="sstatus__text">
                   {join.detailsDone ? (toDo === 0 ? 'Documents in. Send them to GSP.' : `${toDo} ${toDo === 1 ? 'document' : 'documents'} to upload`) : 'Business details, then documents'}
                 </p>
@@ -372,8 +372,8 @@ export function Portal({
             ) : phase === 'sent-back' ? (
               <>
                 <span className="who who--you">Needs your attention</span>
-                <p className="sstatus__title">{back === 1 ? '1 document to replace' : `${back} documents to replace`}</p>
-                <p className="sstatus__text is-bad">GSP rejected {back === 1 ? 'it' : 'them'}. See why.</p>
+                <p className="sstatus__title">Re-upload requested</p>
+                <p className="sstatus__text is-bad">{back === 1 ? '1 document' : `${back} documents`} to upload again. See why.</p>
                 <button type="button" className="btn btn--link sstatus__link" onClick={openDocs}>
                   {left === 0 ? 'Send to GSP again' : back === 1 ? 'Replace document' : 'Replace documents'}
                 </button>

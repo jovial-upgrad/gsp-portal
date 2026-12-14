@@ -27,13 +27,13 @@ try {
   const deakin = ips.find((p) => p.id === 'ip-deakin');
   const a = Rec.agreementOf(deakin);
   ok('a perpetual New agreement sets the agreement, with no end', a?.perpetual === true && a.end === '' && a.start === '2025-07-01');
-  ok('…it is In force, never Ending or Ended', Rec.agreementState(deakin) === 'In force');
+  ok('…it is In force, never Ending or Ended', Rec.agreementState(deakin) === 'Active');
   ok('…its stage is executed only (no ending or ended tile)', JSON.stringify(Rec.stagesOf(deakin)) === '["executed"]');
   ok('…its universities can go live', Rec.canGoLive(deakin));
   ok('…its end reads No end date', Rec.agreementEndText(a) === Rec.PERPETUAL);
   // a perpetual renewal wins over a dated agreement that has ended
   const old = { ...deakin, docs: [{ id: 'x1', type: 'New agreement', file: 'old.pdf', start: '2020-01-01', end: '2021-01-01', added: '2020-01-01', by: 'Raj Shamani' }, { id: 'x2', type: 'Renewal', file: 'renewal.pdf', start: '2021-01-01', end: '', added: '2021-01-01', by: 'Raj Shamani', perpetual: true }] };
-  ok('a perpetual Renewal wins over an ended agreement', Rec.agreementOf(old)?.file === 'renewal.pdf' && Rec.agreementState(old) === 'In force');
+  ok('a perpetual Renewal wins over an ended agreement', Rec.agreementOf(old)?.file === 'renewal.pdf' && Rec.agreementState(old) === 'Active');
   ok('a partner whose dated agreement ended still reads Ended', Rec.agreementState({ ...deakin, docs: [old.docs[0]] }) === 'Ended');
   // Finance: the engine's agreement dates for Deakin have no end, so nothing is held as Contract ended
   const dk = Store.ctxUnis().find((u) => u.id === 'deakin');

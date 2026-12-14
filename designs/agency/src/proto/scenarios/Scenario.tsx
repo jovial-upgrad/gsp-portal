@@ -40,7 +40,7 @@ export function openScenario(id: string) {
   const rps = ctx.rps.map((r: { id: string; name: string; country: string; region: string }) => {
     const from = state.records.find((x: { rp: string }) => x.rp === r.id)?.from ?? c.today;
     const ag = like.agreements.find((a) => a.status === 'accepted')!;
-    return { ...like, id: r.id, code: r.id, name: r.name, city: '', country: r.country, region: r.region, status: 'Agreement signed', docs: [], branches: [], team: [], log: [], activity: [], mp: undefined, commission: undefined, agreements: [{ ...ag, id: `${r.id}-ag`, effective: from }] } as OpsRp & { region: string };
+    return { ...like, id: r.id, code: r.id, name: r.name, city: '', country: r.country, region: r.region, status: 'Active', docs: [], branches: [], team: [], log: [], activity: [], mp: undefined, commission: undefined, agreements: [{ ...ag, id: `${r.id}-ag`, effective: from }] } as OpsRp & { region: string };
   });
   const w: World = { id: c.id, unis: ctx.unis, rps, courses };
   setClock(c.today);
