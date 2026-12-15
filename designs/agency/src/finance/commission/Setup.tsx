@@ -18,10 +18,12 @@ import { AgreementShare, MpTermsForm, MpTermsTab, ShareSteps, mpsWithoutTerms, t
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
 import { nextInvoiceNumber, noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
-import { ctxOf, mpName } from './store';
+import { ctxMps, ctxOf, mpName } from './store';
+import { SALES_REGIONS } from '../../institution/data/announcements';
+import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
-import { acceptedRps, addNoticeRps, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
+import { acceptedRps, addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
 import { COMM_LEVELS, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, intakeText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
@@ -1087,10 +1089,15 @@ function Rates({ t, cur }: { t: TermsBody; cur: string }) {
 
 /** A notice's RP list (its three dots' RPs): Add RPs, by choosing or pasting IDs, and Remove on each (asked first). */
 function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; me: string; onClose: () => void; say: (m: string) => void; ask: (title: string, confirm: string, text: ReactNode, run: () => void) => void }) {
-  const [adding, setAdding] = useState<string[]>([]);
-  useEffect(() => setAdding([]), [notice?.id]);
   const rps = ctxRps();
   const comm = useComm();
+  const [adding, setAdding] = useState<string[]>([]);
+  // Jovial, 15 Dec 09:32: RP Ops also picks master partners, and narrows the RPs by sales region
+  const [addingMps, setAddingMps] = useState<string[]>([]);
+  const [regionPick, setRegionPick] = useState<string[]>([]);
+  useEffect(() => (setAdding([]), setAddingMps([]), setRegionPick([])), [notice?.id]);
+  const mps = ctxMps();
+  const inRegions = regionPick.length ? rps.filter((r) => regionPick.includes(r.region) && comm.records.some((x) => x.rp === r.id) && rpCanUse(r.id) && !notice?.rps.includes(r.id) && !adding.includes(r.id)) : [];
   // Jovial, 2 Dec: an RP whose master partner takes all its commission can't be on a notice
   const blocked = rpsBlockedByMp(comm, ctxOf(), adding);
   // B9 (QA, 2 Dec): who may use it, by the engine's own rule: the RPs it lists, and every RP in its sales regions
@@ -1115,17 +1122,21 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
               Close
             </Button>
             <Button
-              disabled={!adding.filter((r) => !notice?.rps.includes(r)).length || blocked.length > 0}
+              disabled={(!adding.filter((r) => !notice?.rps.includes(r)).length && !addingMps.filter((m) => !(notice?.mps ?? []).includes(m)).length) || blocked.length > 0}
               onClick={() => {
                 if (!notice) return;
                 const fresh = adding.filter((r) => !notice.rps.includes(r));
-                addNoticeRps(notice.id, fresh, me);
+                const freshMps = addingMps.filter((m) => !(notice.mps ?? []).includes(m));
+                if (fresh.length) addNoticeRps(notice.id, fresh, me);
+                if (freshMps.length) addNoticeMps(notice.id, freshMps, me);
                 setAdding([]);
-                // R423: the first RPs issue it
-                say(`${fresh.length} ${fresh.length === 1 ? 'RP' : 'RPs'} added to ${notice.name}${notice.issued ? '' : ': it’s issued to them now'}.`);
+                setAddingMps([]);
+                // R423: the first RPs (or master partners) issue it
+                const what = [fresh.length ? `${fresh.length} ${fresh.length === 1 ? 'RP' : 'RPs'}` : '', freshMps.length ? `${freshMps.length} ${freshMps.length === 1 ? 'master partner' : 'master partners'}` : ''].filter(Boolean).join(' and ');
+                say(`${what} added to ${notice.name}${notice.issued ? '' : ': it’s issued to them now'}.`);
               }}
             >
-              {notice?.issued ? 'Add RPs' : 'Add RPs and issue'}
+              {notice?.issued ? 'Add' : 'Add and issue'}
             </Button>
           </div>
         </div>
@@ -1178,8 +1189,46 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
             </p>
           )}
           {viaRegion > 0 && <p className="ntrps__note">RPs in its sales regions, now and any that join, come with the region: edit the notice’s sales regions to change them.</p>}
+          {(notice.mps ?? []).length > 0 && (
+            <>
+              <p className="cform__sec">Master partners</p>
+              <ul className="ilist">
+                {(notice.mps ?? []).map((m) => (
+                  <li key={m} className="ilist__item">
+                    <Icon name="partner" size={18} />
+                    <span className="ilist__t">
+                      {mpName(m)}
+                      <span className="ilist__sub">Its own lines, on its RPs’ students</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn--link idanger"
+                      onClick={() =>
+                        ask(`Remove ${mpName(m)} from ${notice.name}?`, 'Remove', <p>Its own lines stop getting the notice’s benefit.</p>, () => {
+                          removeNoticeMp(notice.id, m, me);
+                          say(`${mpName(m)} removed from ${notice.name}.`);
+                        })
+                      }
+                    >
+                      Remove<span className="vh"> {mpName(m)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <p className="cform__sec">Add RPs</p>
-          <RpPicker id="cnt-add" value={adding} onChange={setAdding} />
+          <div className="ntrps__filter">
+            <MultiPick id="cnt-add-regions" label="Sales regions" value={regionPick} options={[...SALES_REGIONS]} onChange={setRegionPick} empty="All sales regions" search />
+            {inRegions.length > 0 && (
+              <Button variant="secondary" size="sm" onClick={() => setAdding([...adding, ...inRegions.map((r) => r.id)])}>
+                {`Add all ${inRegions.length} ${inRegions.length === 1 ? 'RP' : 'RPs'} in ${regionPick.length === 1 ? regionPick[0] : 'these regions'}`}
+              </Button>
+            )}
+          </div>
+          <RpPicker id="cnt-add" value={adding} onChange={setAdding} regions={regionPick} />
+          <p className="cform__sec">Add master partners</p>
+          <MultiPick id="cnt-add-mps" label="Master partners" value={addingMps.map(mpName)} options={mps.filter((m) => !(notice.mps ?? []).includes(m.id)).map((m) => m.name)} onChange={(x) => setAddingMps(x.map((n) => mps.find((m) => m.name === n)?.id ?? n))} empty="None" search />
           {blocked.length > 0 && <ErrorText>{`${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.`}</ErrorText>}
         </>
       )}

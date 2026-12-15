@@ -488,7 +488,7 @@ export function Portal({
         start={workStart}
       />
     ) : section === 'commission' ? (
-      <CommLanding res={lines} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={(sd, st) => (setLinesStart({ side: sd, who: [], statuses: st, key: Date.now() }), go('lines'))} />
+      <CommLanding res={lines} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={(sd, st) => (setLinesStart({ side: sd, who: [], statuses: st, key: Date.now() }), go('lines'))} onOpenLines={(sd, ids, title) => (setLinesStart({ side: sd, who: [], statuses: [], ids, title, key: Date.now() }), go('lines'))} />
     ) : section === 'lines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'dashboards' ? (

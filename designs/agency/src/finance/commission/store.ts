@@ -434,6 +434,22 @@ export function removeNoticeRp(ntId: string, rp: string, by: string) {
     return withLog({ ...s, notices: s.notices.map((x) => (x.id === ntId ? { ...x, rps: x.rps.filter((r) => r !== rp), removed: [...(x.removed ?? []).filter((r) => r.rp !== rp), { rp, on }], updated: stamp(by) } : x)) }, log('notices', by, `${by} removed ${rpName(rp)} from ${nt.name}; enrolments before ${on} keep it`));
   });
 }
+/** Jovial, 15 Dec 09:32: RP Ops issues a notice to master partners too (it raises only the MP's own lines). */
+export function addNoticeMps(ntId: string, add: string[], by: string) {
+  setComm((s) => {
+    const nt = s.notices.find((x) => x.id === ntId)!;
+    const fresh = add.filter((m) => !(nt.mps ?? []).includes(m));
+    if (!fresh.length) return s;
+    const first = !nt.issued;
+    return withLog({ ...s, notices: s.notices.map((x) => (x.id === ntId ? { ...x, mps: [...(x.mps ?? []), ...fresh], issued: x.issued ?? stamp(by), updated: stamp(by) } : x)) }, log('notices', by, `${by} added ${fresh.map(mpName).join(', ')} to ${nt.name}${first ? '; issued to them' : ''}`));
+  });
+}
+export function removeNoticeMp(ntId: string, mp: string, by: string) {
+  setComm((s) => {
+    const nt = s.notices.find((x) => x.id === ntId)!;
+    return withLog({ ...s, notices: s.notices.map((x) => (x.id === ntId ? { ...x, mps: (x.mps ?? []).filter((m) => m !== mp), updated: stamp(by) } : x)) }, log('notices', by, `${by} removed ${mpName(mp)} from ${nt.name}`));
+  });
+}
 export function endNotice(ntId: string, by: string) {
   setComm((s) => {
     const nt = s.notices.find((x) => x.id === ntId)!;

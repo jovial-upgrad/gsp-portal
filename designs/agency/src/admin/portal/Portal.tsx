@@ -439,7 +439,7 @@ export function Portal({
     ) : section === 'commlines' ? (
       <Lines apps={apps} students={students} setApps={setApps} start={dashLines} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'commoverview' ? (
-      <CommLanding res={commRes} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={() => go('commlines')} />
+      <CommLanding res={commRes} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={() => go('commlines')} onOpenLines={(sd, ids, title) => (setDashLines({ side: sd, who: [], statuses: [], ids, title, key: Date.now() }), go('commlines' as Section))} />
     ) : section === 'commsetup' ? (
       <Setup page="commsetup" me={GSP_USER.name} say={say} apps={apps} students={students} openRp={(id) => openRecord({ section: 'rps', id, tab: 'commission' })} />
     ) : CONFIG.includes(section as ConfigSection) ? (

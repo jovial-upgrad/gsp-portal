@@ -26,11 +26,14 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const before = await p.locator('.fx__tab tbody tr').count();
   await p.getByRole('button', { name: /^Edit/ }).first().click(); await wait(300);
   await p.getByRole('button', { name: 'Add currency' }).click(); await wait(400);
-  await p.fill('#fx-new-code', 'sgd'); await p.fill('#fx-new-name', 'Singapore dollar'); await p.fill('#fx-new-aud', '1.13');
+  // 15 Dec: the currency is picked from the world's currencies (code and name together)
+  ok(!(await p.locator('#fx-new-name').count()), 'Add currency: no typed name');
+  await p.fill('#fx-new-code', 'Singapore'); await wait(300); await p.locator('[role=option]', { hasText: 'SGD' }).first().click(); await wait(200);
+  await p.fill('#fx-new-aud', '1.13');
   await p.locator('[role=dialog]').getByRole('button', { name: 'Add', exact: true }).click(); await wait(400);
   await p.getByRole('button', { name: /^Save/ }).first().click(); await wait(600);
   const rows = await p.locator('.fx__tab tbody tr').allInnerTexts();
-  ok(rows.length === before + 1 && rows.some((r) => /SGD[\s\S]*Singapore dollar[\s\S]*1\.13/.test(r)), `Add currency: SGD saved (${rows.length} rows)`);
+  ok(rows.length === before + 1 && rows.some((r) => /SGD[\s\S]*Singapore dollar[\s\S]*1\.13/i.test(r)), `Add currency: SGD saved (${rows.length} rows)`);
   ok(!(await p.locator('select').filter({ hasText: /week/i }).count()), 'Currency: no week dropdown');
   // logs
   await go('Other Configurations', 'Logs');

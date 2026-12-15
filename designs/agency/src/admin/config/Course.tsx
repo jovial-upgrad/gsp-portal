@@ -7,6 +7,7 @@ import { FLAG, type Destination } from '../../data/courses';
 import { COUNTRIES, countryByName } from '../../data/partners';
 import { PageHead } from '../../institution/records/parts';
 import { SearchPick } from '../../institution/records/SearchPick';
+import { worldCurrencies } from '../../data/currencies';
 import { weekOf, type CityCost, type FxRow, type FxWeek, type Living } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, Panel, useAsk, when } from './parts';
@@ -55,14 +56,15 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
     say(`Rates saved: ${moved.length} ${moved.length === 1 ? 'change' : 'changes'}.`);
     setDraft(null);
   };
-  // Jovial, 14 Dec: Add currency, while editing: its code, name and one unit in AUD
+  // Jovial, 14 Dec: Add currency, while editing: its code, name and one unit in AUD. 15 Dec 09:40: the currency is picked
+  // from the world's currencies (code and name together), not typed, so neither can be mistyped
   const [adding, setAdding] = useState(false);
   const [nc, setNc] = useState({ code: '', name: '', aud: '' });
   const [ncTried, setNcTried] = useState(false);
   const ncCode = nc.code.trim().toUpperCase();
   const ncErr = {
-    code: !/^[A-Z]{3}$/.test(ncCode) ? 'Enter the three-letter code, like SGD.' : w?.rows.some((r) => r.code === ncCode) ? `${ncCode} is already in the table.` : null,
-    name: !nc.name.trim() ? 'Enter the currency’s name.' : null,
+    code: !/^[A-Z]{3}$/.test(ncCode) ? 'Choose the currency.' : w?.rows.some((r) => r.code === ncCode) ? `${ncCode} is already in the table.` : null,
+    name: null as string | null,
     aud: !(num(nc.aud) > 0) ? 'Enter one unit’s value in AUD.' : null,
   };
   const addCur = () => {
@@ -178,11 +180,17 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
           </>
         }
       >
-        <Field id="fx-new-code" label="Code" required error={ncTried ? ncErr.code : null}>
-          <TextInput id="fx-new-code" maxLength={3} value={nc.code} invalid={ncTried && !!ncErr.code} onChange={(e) => setNc({ ...nc, code: e.target.value.toUpperCase() })} />
-        </Field>
-        <Field id="fx-new-name" label="Name" required error={ncTried ? ncErr.name : null}>
-          <TextInput id="fx-new-name" maxLength={40} value={nc.name} invalid={ncTried && !!ncErr.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
+        <Field id="fx-new-code" label="Currency" required error={ncTried ? ncErr.code : null} hint={nc.code ? `Code ${nc.code} · ${nc.name}` : 'Type its code or name, like SGD or Singapore'}>
+          <SearchPick
+            id="fx-new-code"
+            label="Currency"
+            value={nc.code}
+            invalid={ncTried && !!ncErr.code}
+            options={worldCurrencies()
+              .filter((c) => !w?.rows.some((r) => r.code === c.code))
+              .map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }))}
+            onChange={(code) => setNc({ ...nc, code, name: worldCurrencies().find((c) => c.code === code)?.name ?? '' })}
+          />
         </Field>
         <Field id="fx-new-aud" label="1 unit in AUD" required error={ncTried ? ncErr.aud : null}>
           <TextInput id="fx-new-aud" inputMode="decimal" value={nc.aud} invalid={ncTried && !!ncErr.aud} onChange={(e) => setNc({ ...nc, aud: e.target.value })} />

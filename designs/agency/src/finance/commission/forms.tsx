@@ -438,11 +438,12 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
 /* ---------- RP IDs: picked, or pasted ---------- */
 
 /** RPs with a commission record, picked by name or RP ID, or pasted as IDs (one a line, or comma separated). */
-export function RpPicker({ id, value, onChange }: { id: string; value: string[]; onChange: (ids: string[]) => void }) {
+export function RpPicker({ id, value, onChange, regions }: { id: string; value: string[]; onChange: (ids: string[]) => void; /** Only RPs in these sales regions (Jovial, 15 Dec: RP Ops filters by region). */ regions?: string[] }) {
   const s = useComm();
   // QA r3b (N8): RPs with a commission record whose status can earn
-  const pool = ctxRps().filter((r) => s.records.some((x) => x.rp === r.id) && rpCanUse(r.id));
+  const pool = ctxRps().filter((r) => s.records.some((x) => x.rp === r.id) && rpCanUse(r.id) && (!regions?.length || regions.includes(r.region)));
   const label = (r: { name: string; code: string }) => `${r.name} (${r.code})`;
+  const all = ctxRps();
   const [paste, setPaste] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
   const add = () => {
@@ -454,7 +455,7 @@ export function RpPicker({ id, value, onChange }: { id: string; value: string[];
   };
   return (
     <div className="cform__list">
-      <MultiPick id={id} label="RPs" value={value.map((v) => label(pool.find((r) => r.id === v) ?? { name: v, code: '' }))} options={pool.map(label)} onChange={(l) => onChange(l.map((x) => pool.find((r) => label(r) === x)?.id ?? x))} empty="No RPs yet" search />
+      <MultiPick id={id} label="RPs" value={value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))} options={[...new Set([...pool.map(label), ...value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))])]} onChange={(l) => onChange(l.map((x) => all.find((r) => label(r) === x)?.id ?? x))} empty="No RPs yet" search />
       <div className="cform__row" style={{ gridTemplateColumns: '1fr auto' }}>
         <TextInput id={`${id}-paste`} aria-label="Paste RP IDs" placeholder="Or paste RP IDs, like AG-1003, AG-1007" value={paste} onChange={(e) => setPaste(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
         <Button variant="secondary" size="sm" onClick={add} disabled={!paste.trim()}>

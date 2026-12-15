@@ -106,7 +106,7 @@ async function as(b, role) {
     await p.locator('#cnt-add').click(); await wait(300);
     await p.locator('.imp__opt', { hasText: 'Horizon Overseas' }).first().click(); await wait(200);
     await p.locator('.imp__acts').getByRole('button', { name: 'Done' }).click(); await wait(300);
-    await p.getByRole('dialog').getByRole('button', { name: 'Add RPs and issue' }).click(); await wait(700);
+    await p.getByRole('dialog').getByRole('button', { name: 'Add and issue' }).click(); await wait(700);
     await p.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click(); await wait(400);
     // UI review, 8 Dec (C21): who issued it and when is the status pill's tip
     const after = `${await row.innerText()} ${(await row.locator('[title]').evaluateAll((xs) => xs.map((x) => x.getAttribute('title')))).join(' ')}`;

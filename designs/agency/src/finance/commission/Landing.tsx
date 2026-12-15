@@ -1,10 +1,11 @@
 /**
  * Commission overview (Jovial, 14 Dec; Deepesh, 10 Dec; redrawn 14 Dec late: "I'm not liking the UI of it").
  * Finance's first page in Commissions, answering in order:
- * 1. Where do we stand today? Owed to GSP, owed by GSP, and the difference (three figures).
+ * 1. Where do we stand today? Owed to GSP and owed by GSP (two figures; no Difference, Jovial 15 Dec).
  * 2. What is it made of? Money in and money out side by side, one row per stage (lines, AUD, each currency), and
  *    what's expected later, a click away from its lines.
- * 3. What's coming? The next six months as paired bars, in against out, with the difference under each month.
+ * 3. What's coming? The next six months as paired bars, in against out; then the same months by university or by RP
+ *    (Jovial, 15 Dec 09:37: what each university should pay, what GSP should pay each RP, month by month).
  * 4. What needs a look? Only what has something in it.
  * Every figure is worked out from the lines as the engine gives them (nothing typed in), in AUD from the AUD each line
  * keeps (Admin's rate when it was first kept, or Finance's entry), with each currency underneath.
@@ -65,7 +66,7 @@ const audShort = (n: number) => {
   return `${n < 0 ? '−' : ''}${s}`;
 };
 
-export function CommLanding({ res, today, toCheck, onOpen }: { res: Result; today: string; toCheck: number; onOpen: (side: Side, statuses: string[]) => void }) {
+export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res: Result; today: string; toCheck: number; onOpen: (side: Side, statuses: string[]) => void; /** Opens Commission lines on exactly these lines (a cell of By university / By RP). */ onOpenLines?: (side: Side, ids: string[], title: string) => void }) {
   const uni = res.txs.filter((t) => t.side === 'uni');
   const rp = res.txs.filter((t) => t.side === 'rp');
   const of = (xs: Tx[], st: readonly string[]) => xs.filter((t) => st.includes(t.status) && open(t));
@@ -178,7 +179,7 @@ export function CommLanding({ res, today, toCheck, onOpen }: { res: Result; toda
   const figs = [
     { k: 'in', label: 'Owed to GSP by universities', n: inT.aud, line: 'Overdue, invoiced and ready to invoice', open: () => onOpen('uni', [...new Set(inNow.flatMap((r) => r.statuses))]) },
     { k: 'out', label: 'Owed by GSP to RPs', n: outT.aud, line: 'To pay, to approve and to request', open: () => onOpen('rp', [...new Set(outNow.flatMap((r) => r.statuses))]) },
-    { k: 'net', label: 'Difference', n: inT.aud - outT.aud, line: 'What GSP keeps once both are settled' },
+    // Jovial, 15 Dec 09:36: no Difference (in minus out) on the overview
   ];
 
   return (
@@ -193,22 +194,18 @@ export function CommLanding({ res, today, toCheck, onOpen }: { res: Result; toda
               <>
                 <span className="dov__label">
                   {f.label}
-                  {f.open && <Icon name="chevronRight" size={16} className="dov__go" />}
+                  <Icon name="chevronRight" size={16} className="dov__go" />
                 </span>
-                <span className={`dov__n num ovn-fig__n${f.k === 'net' ? (f.n < 0 ? ' is-neg' : ' is-net') : ''}`}>
+                <span className="dov__n num ovn-fig__n">
                   <span className="unit">AUD</span> {audNum(f.n)}
                 </span>
                 <span className="dov__line">{f.line}</span>
               </>
             );
-            return f.open ? (
+            return (
               <button key={f.k} type="button" className="dov__step ovn-fig" onClick={f.open}>
                 {body}
               </button>
-            ) : (
-              <div key={f.k} className="dov__step ovn-fig ovn-fig--still">
-                {body}
-              </div>
             );
           })}
         </div>
@@ -222,6 +219,7 @@ export function CommLanding({ res, today, toCheck, onOpen }: { res: Result; toda
 
       {/* 3. what's coming */}
       <SixMonths rows={six} />
+      <ByWho months={months} uni={uniOpen} rp={rpOpen} thisMonth={thisMonth} onOpenLines={onOpenLines} />
       {noRate && <p className="ovn-foot">Some lines have no AUD rate in Admin › Currency Exchange, so they count in their own currency only.</p>}
 
       {/* 4. what needs a look */}
@@ -243,6 +241,114 @@ export function CommLanding({ res, today, toCheck, onOpen }: { res: Result; toda
 type Six = { m: string; ins: ReturnType<typeof totals>; outs: ReturnType<typeof totals> };
 
 /**
+ * Jovial, 15 Dec 09:37: the next six months by university (what each should pay GSP) or by RP (what GSP should pay
+ * each), one row each, a column per month and the six months' total, in AUD with each currency under it; biggest
+ * first, 10 a page. A cell opens Commission lines on its lines (where the role has Commission lines).
+ */
+function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; uni: Tx[]; rp: Tx[]; thisMonth: string; onOpenLines?: (side: Side, ids: string[], title: string) => void }) {
+  const [who, setWho] = useState<'uni' | 'rp'>('uni');
+  const [page, setPage] = useState(0);
+  const xs = who === 'uni' ? uni : rp;
+  const inMonth = (t: Tx, m: string) => monthKey(dayOf(t)) === m || (m === thisMonth && !!dayOf(t) && monthKey(dayOf(t)) < m);
+  const last = months[months.length - 1];
+  const inSix = (t: Tx) => !!dayOf(t) && monthKey(dayOf(t)) <= last;
+  const keyOf = (t: Tx) => (who === 'uni' ? t.uni : t.rp);
+  const nameOf = (t: Tx) => (who === 'uni' ? t.uniName : t.rpName);
+  const groups = [...new Set(xs.filter(inSix).map(keyOf))].map((k) => {
+    const mine = xs.filter((t) => keyOf(t) === k && inSix(t));
+    return { k, name: nameOf(mine[0]), cells: months.map((m) => mine.filter((t) => inMonth(t, m))), all: mine, total: totals(mine) };
+  }).sort((a, b) => b.total.aud - a.total.aud || a.name.localeCompare(b.name));
+  const per = 10;
+  const pages = Math.max(1, Math.ceil(groups.length / per));
+  const shown = groups.slice(page * per, page * per + per);
+  const cell = (ts: Tx[], title: string) => {
+    const t = totals(ts);
+    if (!ts.length) return <span className="dov__sub">—</span>;
+    const body = (
+      <>
+        <span className="num">{aud(t.aud)}</span>
+        {Object.keys(t.by).length > 1 || !t.by.AUD ? <span className="dov__sub num">{totalsText(t.by)}</span> : null}
+      </>
+    );
+    return onOpenLines ? (
+      <button type="button" className="ovn-who__cell" onClick={() => onOpenLines(who, ts.map((x) => x.id), title)} aria-label={`${title}: ${aud(t.aud)}, ${ts.length} ${ts.length === 1 ? 'line' : 'lines'}. Open the lines`}>
+        {body}
+      </button>
+    ) : (
+      body
+    );
+  };
+  return (
+    <section className="card ovn-card ovn-who" aria-labelledby="cl-who">
+      <div className="dov__uhead">
+        <div>
+          <h2 className="dov__h" id="cl-who">
+            {who === 'uni' ? 'By university' : 'By RP'}
+          </h2>
+          <p className="dov__clead">{who === 'uni' ? 'What each university should pay GSP, month by month, by when each line is due.' : 'What GSP should pay each RP, month by month, by when each line is due.'} AUD; anything overdue counts in this month.</p>
+        </div>
+        <Seg
+          label="Show by"
+          value={who}
+          onChange={(v) => (setWho(v as 'uni' | 'rp'), setPage(0))}
+          opts={[
+            ['uni', 'Universities'],
+            ['rp', 'RPs'],
+          ]}
+        />
+      </div>
+      {groups.length ? (
+        <div className="ovn-scroll">
+          <table className="dov__utab ovn-whotab">
+            <thead>
+              <tr>
+                <th scope="col">{who === 'uni' ? 'University' : 'RP'}</th>
+                {months.map((m) => (
+                  <th scope="col" key={m} className="n">
+                    {monthWords(m)}
+                  </th>
+                ))}
+                <th scope="col" className="n">
+                  Six months
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((g) => (
+                <tr key={g.k}>
+                  <th scope="row">{g.name}</th>
+                  {g.cells.map((ts, i) => (
+                    <td key={months[i]} className="n">
+                      {cell(ts, `${g.name}, ${monthWords(months[i])}`)}
+                    </td>
+                  ))}
+                  <td className="n ovn-who__total">{cell(g.all, `${g.name}, the next six months`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pages > 1 && (
+            <div className="ovn-who__pager">
+              <span className="dov__sub">
+                {page * per + 1}–{Math.min(groups.length, page * per + per)} of {groups.length}
+              </span>
+              <button type="button" className="btn btn--link" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                Previous
+              </button>
+              <button type="button" className="btn btn--link" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+                Next
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="dov__none">{who === 'uni' ? 'No university money due in the next six months.' : 'Nothing due to RPs in the next six months.'}</p>
+      )}
+    </section>
+  );
+}
+
+/**
  * The next six months as paired bars (in, out) on one axis, AUD, with the difference under each month; hover or focus
  * a month for its figures and currencies; the same figures as a table one click away (Nesil's Chart / Table switch).
  */
@@ -260,7 +366,7 @@ function SixMonths({ rows }: { rows: Six[] }) {
   const W = 760,
     H = 240,
     L = 56,
-    B = 44,
+    B = 28,
     T = 12;
   const plotH = H - B - T;
   const band = (W - L) / rows.length;
@@ -295,7 +401,6 @@ function SixMonths({ rows }: { rows: Six[] }) {
                 <th scope="col">Month</th>
                 <th scope="col">In, from universities</th>
                 <th scope="col">Out, to RPs</th>
-                <th scope="col">Difference</th>
               </tr>
             </thead>
             <tbody>
@@ -309,9 +414,6 @@ function SixMonths({ rows }: { rows: Six[] }) {
                   <td>
                     <span className="num">{outs.n ? aud(outs.aud) : '—'}</span>
                     {outs.n > 0 && <span className="dov__sub num">{totalsText(outs.by)}</span>}
-                  </td>
-                  <td>
-                    <span className={`num${ins.aud - outs.aud < 0 ? ' ovn-neg' : ''}`}>{ins.n || outs.n ? aud(ins.aud - outs.aud) : '—'}</span>
                   </td>
                 </tr>
               ))}
@@ -346,14 +448,13 @@ function SixMonths({ rows }: { rows: Six[] }) {
                 // a 4px rounded top, flat on the baseline
                 return hh > 0 ? <path className={cls} d={`M${x},${T + plotH} V${top0 + rr} Q${x},${top0} ${x + rr},${top0} H${x + bw - rr} Q${x + bw},${top0} ${x + bw},${top0 + rr} V${T + plotH} Z`} /> : null;
               };
-              const net = r.ins.aud - r.outs.aud;
               return (
                 <g
                   key={r.m}
                   className={`ovn-month${hover === i ? ' is-on' : ''}`}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${monthWords(r.m)}: in ${aud(r.ins.aud)}, out ${aud(r.outs.aud)}, difference ${aud(net)}`}
+                  aria-label={`${monthWords(r.m)}: in ${aud(r.ins.aud)}, out ${aud(r.outs.aud)}`}
                   onMouseEnter={() => setHover(i)}
                   onMouseLeave={() => setHover(null)}
                   onFocus={() => setHover(i)}
@@ -364,9 +465,6 @@ function SixMonths({ rows }: { rows: Six[] }) {
                   {bar(r.outs.aud, cx + 1, 'ovn-bar ovn-bar--out')}
                   <text x={cx} y={H - B + 18} textAnchor="middle" className="ovn-xm">
                     {monthShort(r.m)}
-                  </text>
-                  <text x={cx} y={H - B + 34} textAnchor="middle" className={`ovn-xnet${net < 0 ? ' is-neg' : ''}`}>
-                    {r.ins.n || r.outs.n ? `${net < 0 ? '' : '+'}${audShort(net)}` : '—'}
                   </text>
                 </g>
               );
@@ -383,12 +481,9 @@ function SixMonths({ rows }: { rows: Six[] }) {
                 <span className="ovn-key ovn-key--out" aria-hidden="true" /> Out <span className="num">{aud(h.outs.aud)}</span>
               </span>
               {Object.keys(h.outs.by).length > 1 && <span className="ovn-tip__by num">{totalsText(h.outs.by)}</span>}
-              <span className="ovn-tip__net">
-                Difference <span className="num">{aud(h.ins.aud - h.outs.aud)}</span>
-              </span>
             </div>
           )}
-          <p className="dov__line ovn-axis">AUD. The figure under each month is in minus out.</p>
+          <p className="dov__line ovn-axis">AUD.</p>
         </div>
       )}
     </section>

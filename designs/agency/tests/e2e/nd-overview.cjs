@@ -30,11 +30,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.locator('.shell__side .pnav__group', { hasText: 'Commissions' }).click(); await wait(300);
   await p.locator('.pfly [role=menuitem]', { hasText: 'Commission overview' }).first().click(); await wait(1200);
   const figs = await p.locator('main .ovn-fig').allInnerTexts();
-  ok(figs.length === 3 && figs.every((f) => /AUD/.test(f)), 'overview: three figures as her Overview steps');
+  ok(figs.length === 2 && figs.every((f) => /AUD/.test(f)), 'overview: two figures, no Difference (Jovial, 15 Dec)');
   ok(await p.locator('main .dov__h').count() >= 4, 'overview: her card heads');
   ok(await p.locator('#cl-six-view .sseg__btn').count() === 2, 'overview: her Chart / Table switch');
   await p.getByRole('button', { name: 'Table', exact: true }).click(); await wait(300);
-  ok(await p.locator('main table.dov__utab tbody tr').count() === 6, 'overview: the table in her table style');
+  ok(await p.locator('main table.ovn-sixtab tbody tr').count() === 6, 'overview: the table in her table style');
   await p.locator('main button.ovn-fig').first().click(); await wait(1000);
   ok(/commission-lines/.test(await p.evaluate(() => location.hash)), 'overview: a figure opens its lines');
 

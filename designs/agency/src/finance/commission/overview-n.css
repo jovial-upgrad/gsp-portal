@@ -10,7 +10,7 @@
 
 /* the three figures: her Overview's steps, three across */
 .ovn-figs { margin: 0; }
-.ovn-figs__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ovn-figs__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ovn-fig { padding-bottom: var(--sp-16); }
 .ovn-fig .dov__label { min-height: 0; }
 .ovn-fig--still { cursor: default; }
@@ -117,3 +117,12 @@
   .ovn-stages { grid-template-columns: 1fr; }
   .ovn-card { padding: var(--sp-16); }
 }
+
+/* By university / By RP (Jovial, 15 Dec) */
+.ovn-whotab th[scope='row'] { font-weight: var(--fw-medium); text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.ovn-whotab .n { text-align: right; white-space: nowrap; }
+.ovn-who__cell { display: grid; justify-items: end; gap: 2px; width: 100%; padding: var(--sp-4) var(--sp-6); margin: calc(-1 * var(--sp-4)) calc(-1 * var(--sp-6)); border: 0; border-radius: var(--r-sm, 8px); background: none; font: inherit; color: var(--text); cursor: pointer; }
+.ovn-who__cell:hover { background: var(--surface-2); }
+.ovn-who__cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ovn-who__total { font-weight: var(--fw-semi); }
+.ovn-who__pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-12); padding-top: var(--sp-12); }

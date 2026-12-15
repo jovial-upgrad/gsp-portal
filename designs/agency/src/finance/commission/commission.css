@@ -888,3 +888,4 @@
 .cearn__stmt { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 
 
+.ntrps__filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-8); align-items: center; margin-bottom: var(--sp-8); }
