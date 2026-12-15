@@ -45,11 +45,12 @@ try {
   const live2 = fit.reasons.find((r) => r.title === 'Where they live');
   ok('Add an application: a student from Ahmedabad isn’t eligible for a Flinders bachelor’s, with the reason', fit.verdict === 'Not eligible' && live2.ok === 'no' && live2.text.startsWith('Flinders University doesn’t take Undergraduate students from Ahmedabad'), JSON.stringify(live2));
   ok('…but is for a Flinders master’s', A.checkFit(amd, mast, mast.intakes[0]?.label ?? '').reasons.find((r) => r.title === 'Where they live').ok === 'yes');
-  // Course search with that student picked: the course is hidden and the note says why
+  // Course search with that student picked: the course is listed last, blocked, with the reason (Deepesh, 14 Dec, R576)
   const base = gs.newSearch('India', 'Gujarat');
   const q = { ...base, need: { ...base.need, dest: 'Australia', level: 'Undergraduate' }, keyword: 'Flinders', student: 'X', studentId: amd.id, city: 'Ahmedabad' };
   const r = gs.results(q);
-  ok('Course search: Flinders bachelor’s hidden for a student from Ahmedabad', r.hidden > 0 && !r.list.some((c) => c.uni.id === 'flinders' && c.level === 'Undergraduate'), JSON.stringify({ hidden: r.hidden }));
+  const flU = r.list.filter((c) => c.uni.id === 'flinders' && c.level === 'Undergraduate');
+  ok('Course search: Flinders bachelor’s listed but blocked for a student from Ahmedabad', flU.length > 0 && flU.every((c) => r.blockedWhy[c.id]) && r.list.slice(-flU.length).every((c) => r.blockedWhy[c.id]), JSON.stringify({ shown: flU.length }));
   ok('…the note says why, naming the city and level', r.hiddenWhy.some((x) => /Flinders University doesn’t take Undergraduate students from Ahmedabad/.test(x)), r.hiddenWhy.join(' | '));
   const r2 = gs.results({ ...q, city: undefined, student: undefined, studentId: undefined });
   ok('…without a student, the course is shown (no line on its card)', r2.list.some((c) => c.uni.id === 'flinders' && c.level === 'Undergraduate'));

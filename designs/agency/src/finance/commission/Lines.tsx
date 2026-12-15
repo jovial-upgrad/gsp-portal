@@ -26,7 +26,7 @@ import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, writeOff, acceptRpInvoice, pickNotices } from './store';
-import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, type RpPayment } from './model';
+import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { xeroSettings } from './xero';
 import { XeroExportSheet } from './XeroExport';
@@ -1023,7 +1023,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   const notes = statusNotes(t);
                   const sent = side === 'uni' && t.invoice ? s.invoices.find((i) => i.number === t.invoice)?.sent : undefined;
                   const kind = typeOf(t);
-                  const late = t.status === 'Overdue' || t.status === 'Overdue to pay';
+                  const late = LATE.includes(t.status);
                   const inv = side === 'uni' ? t.invoice : t.bill;
                   return (
                     <tr key={t.id} className={[ticked.includes(t.id) ? 'is-ticked' : '', recordClass(t.status)].filter(Boolean).join(' ')}>
