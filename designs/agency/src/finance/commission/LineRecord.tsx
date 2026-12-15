@@ -998,7 +998,7 @@ function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; titl
  */
 /** Where a line's AUD comes from, in words. */
 export const audSource = (t: Pick<Tx, 'aud' | 'currency'>) =>
-  !t.aud ? '' : t.aud.src === 'Entered' ? `entered by ${t.aud.by}` : t.currency === 'AUD' ? 'no conversion' : `at ${t.aud.rate} AUD per ${t.currency}, Admin’s rate for the week of ${t.aud.week ? dayText(t.aud.week) : 'this week'}`;
+  !t.aud ? '' : t.aud.src === 'Entered' ? `entered by ${t.aud.by}` : t.currency === 'AUD' ? 'no conversion' : `at ${t.aud.rate} AUD per ${t.currency}, Admin › Currency Exchange’s rate ${t.aud.on ? `when the line was first made, ${dayText(t.aud.on)}` : 'today (kept once the line has its ID)'}` /* Jovial, 15 Dec 11:02: no weeks any more */;
 function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState('');

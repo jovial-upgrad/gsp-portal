@@ -14,7 +14,7 @@ import { TileCards } from './StatCards';
 /**
  * Dashboards › Finance (Nesil, 9 Dec; Jovial's design guide, 9 Dec): is our money good. Revenue, what GSP pays RPs
  * and what's left, by university, course level or RP. It counts **paid commission lines only** (the Finance portal's
- * records, no sample of its own), paid in the last 12 months, each in AUD at Currency Exchange's rate for the week it
+ * records, no sample of its own), paid in the last 12 months, each in AUD at Currency Exchange's rate when it was first made (no weeks, 15 Dec); was: the week it
  * was paid. It ignores the shared filter bar. RP cost counts paid RP lines only (Jovial, 9 Dec), so a university whose
  * RPs aren't paid yet shows a high margin: the RP cost tile says what's still to pay.
  */
@@ -156,7 +156,7 @@ export function DashFinance() {
 
   return (
     <div className="ipage dov dad dsa dfi">
-      <PageHead title="Finance" lead={`From the paid commission lines of the last ${WINDOW} months, in AUD at Currency Exchange’s rate for the week each line was paid.`} />
+      <PageHead title="Finance" lead={`From the paid commission lines of the last ${WINDOW} months, in AUD: each line’s own, at Currency Exchange’s rate when the line was first made.`} />
       <RecordTabs id="dfi-tab" label="Finance sections" tabs={tabs} tab={tab} setTab={setTab} />
       <div id="dfi-tab-panel" role="tabpanel" aria-labelledby={`dfi-tab-${tab}`} className="dad__panel">
         <TileCards<Line>

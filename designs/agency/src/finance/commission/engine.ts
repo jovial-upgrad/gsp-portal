@@ -134,7 +134,7 @@ export type Tx = {
    * Jovial, 14 Dec: the line in AUD. Entered by Finance (the AUD from Xero), else its amount at the rate kept for it
    * (Admin › Currency exchange when the line was first kept; Admin's later changes don't move it). None: no rate yet.
    */
-  aud?: { aud: number; rate: number | null; week?: string; by?: string; src: 'Entered' | 'Admin rate' };
+  aud?: { aud: number; rate: number | null; week?: string; /** The day the rate was taken (the line first made); empty: today's rate, not kept yet. */ on?: string; by?: string; src: 'Entered' | 'Admin rate' };
   /** Why it's held: an exception, or a suspended RP. */
   heldWhy?: string;
   /** Why a Not payable line isn't (16 Nov): from the withdrawal date and the trigger it came before. */
@@ -1791,7 +1791,7 @@ export function fxNow(ctx: Pick<Ctx, 'fx'> | undefined, cur: string): FxSnap | u
 /** A line's AUD: what Finance entered, else its amount at the kept (or this week's) rate. */
 export function audLine(t: Pick<Tx, 'amount' | 'currency' | 'audXero'>, fx: FxSnap | undefined): Tx['aud'] {
   if (t.audXero) return { aud: t.audXero.aud, rate: null, by: t.audXero.by, src: 'Entered' };
-  return fx ? { aud: roundMoney(t.amount * fx.rate, 'AUD'), rate: fx.rate, week: fx.week, src: 'Admin rate' } : undefined;
+  return fx ? { aud: roundMoney(t.amount * fx.rate, 'AUD'), rate: fx.rate, week: fx.week, on: fx.at ? new Date(fx.at).toISOString().slice(0, 10) : undefined, src: 'Admin rate' } : undefined;
 }
 export function settle(state: CommState, res: Result, at = Date.now(), fx?: Ctx['fx']): CommState {
   let ids = state.ids;

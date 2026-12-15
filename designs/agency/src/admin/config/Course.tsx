@@ -161,7 +161,7 @@ export function Currency({ cfg, change, say, me }: ConfigProps) {
             </Button>
           </p>
         )}
-        <p className="cfg__foot cfg__note">Finance prices each commission line at the rate of the week it’s paid. Course search works out budgets in lakhs from the rupee column.</p>
+        <p className="cfg__foot cfg__note">Each commission line keeps the rate here from when it’s first made; a later change doesn’t move it. Course search works out budgets in lakhs from the rupee column.</p>
       </Panel>
       <History log={cfg.log} area="Currency exchange" />
       <Sheet

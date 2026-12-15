@@ -1546,7 +1546,7 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
               </SelectInput>
             </Field>
             {cur !== from && (
-              <Field id="cpaid-rate" label={`Exchange rate (${cur} per ${from})`} required error={tried ? err.rate : null} hint="From this week’s Currency exchange; change it to the rate the bank used.">
+              <Field id="cpaid-rate" label={`Exchange rate (${cur} per ${from})`} required error={tried ? err.rate : null} hint="From Admin › Currency Exchange’s current rate; change it to the rate the bank used.">
                 <TextInput
                   id="cpaid-rate"
                   inputMode="decimal"
