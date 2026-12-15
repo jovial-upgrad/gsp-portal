@@ -14,7 +14,7 @@ async function open(b, width) {
   await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200); // Commissions › Setup (the side menu is folded on phones)
   return { ctx, p, errs };
 }
-const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => {  const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
+const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.cedm__map')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
 // QA r3b (N5): Esc on a sheet with changes asks "Discard your changes?"; these closes mean to discard
 const esc = async (p, ms = 400) => { await p.keyboard.press('Escape'); await wait(ms); const d = p.locator('[role=alertdialog]', { hasText: 'Discard your changes?' }); if (await d.count()) { await d.getByRole('button', { name: 'Discard', exact: true }).click(); await wait(500); } };
 const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr', { hasText: name }).first(); await row.locator('button[aria-label^="More for"]').click(); await wait(300); await p.getByRole('menuitem', { name: item }).first().click(); await wait(900); };
@@ -26,15 +26,16 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const uni = (await p.locator('main tbody tr').first().locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, uni, /^Edit/);
     // 15 Dec (Nesil's layout): no section map; the 9 sections one under another
-    const heads = await p.locator('.sheet .ced__sect h3').count();
-    ok(heads === 9 && (await p.locator('.ced__map').count()) === 0, `${width}px: the 9 sections, no map (${heads})`);
-    ok((await p.locator('.ced__ver').innerText()).includes('Saving makes version'), `${width}px: an edit says which version it makes`);
+    // Jovial, 15 Dec 09:24: our editor, the section map on the left
+    const map = await p.locator('.cedm__map .cedm__link').count();
+    ok(map === 9, `${width}px: the map lists the 9 sections (${map})`);
+    ok((await p.locator('.cedm__ver').innerText()).includes('Saving makes version'), `${width}px: an edit says which version it makes`);
     ok((await p.locator('#cut-from').count()) === 1, `${width}px: and the date it applies from`);
     ok((await p.locator('.sheet input[type=file]').count()) === 0, `${width}px A1: no contract upload; the contract is with the IP`);
     ok((await p.locator('.ced__doc').innerText()).includes('Documents'), `${width}px A1: it points to the IP’s Documents`);
     ok((await p.locator('#cut-invoice').count()) === 1, `${width}px A7: Invoice on`);
     ok(!(await p.locator('.sheet').innerText()).includes('First-year cap'), `${width}px A5: the cap is per student over the course`);
-    const folded = await p.locator('.ced__sec--opt:not(.is-open)').count();
+    const folded = await p.locator('.cedm__sec--opt:not(.is-open)').count();
     ok(folded >= 3, `${width}px: optional sections fold until used (${folded})`);
     ok(/No changes yet/.test(await p.locator('.sheet__foot').innerText()), `${width}px: the footer says nothing changed yet`);
     // Add opens a section with its first item
@@ -49,9 +50,9 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok(!ov, `${width}px: nothing wider than the editor ${ov}`);
     // an empty exception is an error: the map and the footer say where
     await p.locator('.sheet__foot').getByRole('button', { name: 'Save version' }).click(); await wait(500);
-    ok((await p.locator('.ced__errs').count()) === 1, `${width}px: the footer says which section needs a look`);
-    await p.locator('.ced__errs').click(); await wait(900);
-    const errIn = await p.evaluate(() => { const b = document.querySelector('.nde .sheet__body').getBoundingClientRect(); const s = document.getElementById('sec-rows').getBoundingClientRect(); return s.top >= b.top - 2 && s.top < b.top + b.height / 2; });
+    ok((await p.locator('.cedm__errs').count()) === 1, `${width}px: the footer says which section needs a look`);
+    await p.locator('.cedm__errs').click(); await wait(900);
+    const errIn = await p.evaluate(() => { const b = document.querySelector('.cedm .sheet__body').getBoundingClientRect(); const s = document.getElementById('sec-rows').getBoundingClientRect(); return s.top >= b.top - 2 && s.top < b.top + b.height / 2; });
     ok(errIn, `${width}px: and takes you to it`);
     await esc(p, 400);
     ok(!errs.length, `${width}px: no page errors ${errs.join(' | ')}`);
@@ -64,7 +65,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).first();
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, uni, /^Edit/);
-    const n = await p.locator('.ced__vbadge').innerText();
+    const n = await p.locator('.cedm__vbadge').innerText();
     await p.fill('#cut-cap', '4321'); await wait(300);
     ok(/1 change from version/.test(await p.locator('.sheet__foot').innerText()), 'Edit: the footer counts the change');
     await p.locator('.sheet__foot').getByRole('button', { name: 'Save version' }).click(); await wait(700);
@@ -82,7 +83,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Institution partners/ }).first().click(); await wait(500);
     const g = (await p.locator('main tbody tr').first().locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, g, /^Edit/);
-    ok((await p.locator('#cgr-from').count()) === 1 && (await p.locator('.ced__ver').count()) === 1, 'IP terms: an edit makes a new version from a date');
+    ok((await p.locator('#cgr-from').count()) === 1 && (await p.locator('.cedm__ver').count()) === 1, 'IP terms: an edit makes a new version from a date');
     await esc(p, 400);
     ok(!errs.length, `versions: no page errors ${errs.join(' | ')}`);
     await ctx.close();
@@ -116,7 +117,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     await confirm('Save');
     // saving again today replaces that version, and says so before saving
     await rowMenu(p, uni, /^Edit/);
-    ok((await p.inputValue('#cut-from')) === shown(today) && /Saving replaces version/.test(await p.locator('.ced__ver').innerText()), 'B2: editing again the same day replaces the version, and the lead says so');
+    ok((await p.inputValue('#cut-from')) === shown(today) && /Saving replaces version/.test(await p.locator('.cedm__ver').innerText()), 'B2: editing again the same day replaces the version, and the lead says so');
     ok(/Replaces version/.test(await p.locator('#cut-from-hint').innerText().catch(() => '')), 'B2: the day’s hint says it replaces it');
     await esc(p, 500);
     // B1: Restore the version before: every field comes back, and saving it today withdraws the mistake

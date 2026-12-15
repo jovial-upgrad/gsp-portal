@@ -23,7 +23,7 @@ async function open(b, width) {
   await p.evaluate(() => { location.hash = '#home/setup'; }); await wait(1200); // Commissions › Setup (the side menu is folded on phones)
   return { ctx, p, errs };
 }
-const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { 
+const overflow = (p) => p.evaluate(() => { const s = document.querySelector('.sheet'); if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter((e) => { if (e.closest('.cedm__map')) return false; // the section map scrolls sideways on phones
  const q = e.getBoundingClientRect(); return q.width > 0 && q.right > r.right + 1; }).slice(0, 3).map((e) => e.tagName + '.' + (e.className.baseVal ?? e.className)).join(' | '); });
 const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); const d = p.getByRole('button', { name: /^Discard/ }); if (await d.count()) { await d.first().click(); await wait(300); } };
 (async () => {
@@ -33,7 +33,7 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     for (const [tab, add, secs] of FORMS) {
       await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: new RegExp('^' + tab) }).first().click(); await wait(500);
       await p.getByRole('button', { name: add }).first().click(); await wait(700);
-      const heads = await p.locator('.sheet .cform__sech, .sheet .ced__sect h3').allInnerTexts();
+      const heads = await p.locator('.sheet .cform__sech, .sheet .ced__sect h3, .sheet .cedm__sect h3').allInnerTexts();
       ok(secs.every((x) => heads.includes(x)), `${width}px ${tab}: sections ${secs.join(', ')}${secs.every((x) => heads.includes(x)) ? '' : ' (found ' + heads.join(', ') + ')'}`);
       if (tab === 'University terms') { for (const n of ['Add exception', 'Add promotion', 'Add additional commission', 'Add bonus scheme', 'Add tiers']) await p.getByRole('button', { name: n }).first().click(); await wait(400); }
       const ov = await overflow(p);
@@ -63,7 +63,7 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     await p.locator('.sheet__foot').getByRole('button', { name: /^Save( version)?$/ }).last().click(); await wait(600);
     const confirm = p.getByRole('button', { name: 'Save', exact: true });
     if (await confirm.count()) { await confirm.last().click(); await wait(600); }
-    ok(!(await p.locator('.sheet .ced__sect').count()), `Edit ${uni}: saved and closed`);
+    ok(!(await p.locator('.sheet .ced__sect, .sheet .cedm__sect').count()), `Edit ${uni}: saved and closed`);
     await row.locator('button').last().click(); await wait(300);
     await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(800);
     const txt = await p.locator('.sheet').first().innerText();

@@ -60,11 +60,17 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   /* University terms */
   await tab('University terms');
   await p.getByRole('button', { name: 'Add university terms' }).first().click(); await wait(800);
-  ok((await p.locator('.sheet .ced__map').count()) === 0 && Math.abs((await width()) - 720) < 2, 'terms: her 720px sheet, no section map');
-  ok((await p.locator('#sec-rows .ced__none').innerText().catch(() => '')) === 'None.' && await p.getByRole('button', { name: 'Add exception' }).isVisible(), 'terms: an optional section shows None and Add');
-  await p.getByRole('button', { name: 'Add exception' }).click(); await wait(300);
-  ok((await p.locator('#sec-rows .ced__secb').count()) === 1, 'terms: Add opens it');
+  // Jovial, 15 Dec 09:24: University and IP terms keep OUR editor: the section map on the left
+  ok((await p.locator('.sheet .cedm__map .cedm__link').count()) >= 4, 'terms: our editor, with the section map on the left');
+  if (SHOT) await p.locator('.sheet').first().screenshot({ path: `${SHOT}-terms.png` });
   ok((await p.locator('#cut-basis [role=radio]').count()) >= 2, 'terms: Rates are on is a segmented choice');
+  await close();
+  /* IP terms: the same editor */
+  await tab('Institution partners');
+  const addIp = p.getByRole('button', { name: /^Add/ }).first();
+  await addIp.click(); await wait(800);
+  ok((await p.locator('.sheet .cedm__map .cedm__link').count()) >= 3, 'IP terms: our editor, with the section map on the left');
+  if (SHOT) await p.locator('.sheet').first().screenshot({ path: `${SHOT}-ip.png` });
   await close();
 
   /* Settings */

@@ -44,7 +44,7 @@ import {
   type UniCountedPer,
   type UniGroup,
 } from './model';
-import { EditorSheet, ESection, Group, Row, Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind, type SecInfo, type SecState } from './layout';
+import { EditorSheet, ESection, Group, Row, Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind, type SecInfo, type SecState } from './layout-map';
 import { diffWords, groupWords, nextVersion, termsVersions, termsWords, versionsOf } from './words';
 
 /** January to December, as the locale names them (for an academic year's start). */
