@@ -45,50 +45,26 @@ const STEP = process.env.STEP || 'all';
     await p.getByRole('menuitem', { name: 'Student withdrew' }).click(); await wait(800);
     await p.fill('#cwd-date', '2020-01-01'); await wait(300);
     await p.fill('#cwd-why', 'The university says the student left');
-    const cn = p.locator('input[id^="cwd-cn-"]');
-    ok(await cn.count() >= 1, `${id}: a credit note number field per invoice credited (${await cn.count()})`);
-    ok((await cn.first().inputValue()) === '', 'no number filled in');
-    await p.locator('main .asf__acts').getByRole('button', { name: 'Record withdrawal' }).click(); await wait(400);
-    ok(/Enter the credit note’s number\./.test(await p.locator('main').innerText()), 'empty: Enter the credit note’s number.');
-    const n = await cn.count();
-    for (let i = 0; i < n; i++) await cn.nth(i).fill(`W77${i}`);
+    // Jovial, 15 Dec 12:54: the system credits nothing; Finance raises credit notes on invoiced lines by hand
+    ok(await p.locator('input[id^="cwd-cn-"]').count() === 0, `${id}: no credit note number fields`);
+    ok(/Nothing is credited here/.test(await p.locator('main').innerText()), 'the sheet says the invoiced lines are credited by hand');
     await p.locator('main .asf__acts').getByRole('button', { name: 'Record withdrawal' }).click(); await wait(600);
     const ask = T(await p.locator('.confirm').innerText());
-    ok(/CN-W770 on /.test(ask), 'the confirmation names Finance’s number: ' + ask);
+    ok(/stays? as (it is|they are).*raise the credit notes? by hand/.test(ask), 'the confirmation: invoiced lines stay, credit by hand: ' + ask);
     await p.locator('.confirm').getByRole('button', { name: 'Record withdrawal' }).click(); await wait(1000);
     await p.locator('main [role=tab]', { hasText: /^Log/ }).first().click(); await wait(500);
-    ok(/issued credit note CN-W770 reversing/.test(await p.locator('main').innerText()), 'the line’s log: credit note CN-W770, Finance’s number');
-    // the upload: a review step asks for each number (another application with an invoiced line)
+    ok(!/issued credit note/.test(await p.locator('main').innerText()), 'no credit note issued by the withdrawal');
+    // the upload: no review step, nothing credited
     await p.locator('main button', { hasText: /^Commission lines$/ }).first().click(); await p.waitForSelector('main .cln-tab', { timeout: 120000 }); await wait(800);
     await p.locator('#clines-stage-invoiced').click(); await wait(600);
     const apps = (await p.locator('main .cln-tab tbody').innerText()).match(/GSP-\d{3,}/g) || [];
     const app2 = apps.find((x) => x !== app);
-    ok(!!app2, 'another application with an invoiced line: ' + app2);
-    const id2 = (await p.locator('main .cln-tab tbody tr').filter({ hasText: app2 }).first().locator('.cln-id').innerText()).trim();
     await p.getByRole('button', { name: 'Upload withdrawals' }).click(); await wait(600);
     await p.setInputFiles('#cbw-file', { name: 'w.csv', mimeType: 'text/csv', buffer: Buffer.from(`GSP application ID,Withdrew on,Reason\n${app2},2020-01-01,Left before census\n`) }); await wait(600);
-    await dlg().last().getByRole('button', { name: 'Review' }).click(); await wait(500);
-    const f2 = p.locator('input[id^="cbw-cn-"]');
-    ok(await f2.count() >= 1 && (await f2.first().inputValue()) === '', `review step: ${await f2.count()} empty credit note number field(s)`);
-    await dlg().last().getByRole('button', { name: /^Record 1 withdrawal/ }).click(); await wait(400);
-    ok(/Enter the credit note’s number\./.test(await dlg().last().innerText()), 'review: the numbers are required');
-    const m = await f2.count();
-    await f2.first().fill('W770'); await dlg().last().getByRole('button', { name: /^Record 1 withdrawal/ }).click(); await wait(400);
-    ok(/That number is already used\./.test(await dlg().last().innerText()), 'a number in use (CN-W770, the withdrawal before): That number is already used.');
-    if (m > 1) {
-      for (let i = 0; i < m; i++) await f2.nth(i).fill('W880');
-      await dlg().last().getByRole('button', { name: /^Record 1 withdrawal/ }).click(); await wait(400);
-      ok(/That number is already used\./.test(await dlg().last().innerText()), 'review: the same number twice is refused');
-    }
-    for (let i = 0; i < m; i++) await f2.nth(i).fill(`W88${i}`);
+    ok(await dlg().last().getByRole('button', { name: 'Review' }).count() === 0, 'upload: no review step for credit note numbers');
     await dlg().last().getByRole('button', { name: /^Record 1 withdrawal/ }).click(); await wait(600);
-    ok(/CN-W880/.test(await p.locator('.confirm').innerText()), 'the confirmation names the numbers');
+    ok(/raise the credit notes by hand/.test(T(await p.locator('.confirm').innerText())), 'upload: invoiced lines are credited by hand');
     await p.locator('.confirm').getByRole('button', { name: 'Record withdrawals' }).click(); await wait(1000);
-    await p.locator('#clines-stage-all').click(); await wait(500);
-    await p.fill('#clines-q', id2); await wait(800);
-    await p.locator('main .cln-tab tbody tr').filter({ hasText: id2 }).first().getByRole('button', { name: `Open ${id2}` }).click(); await wait(1200);
-    await p.locator('main [role=tab]', { hasText: /^Log/ }).first().click(); await wait(500);
-    const lg = (await p.locator('main').innerText()).replace(/\s+/g, ' '); ok(/issued credit note CN-W880 reversing/.test(lg), 'the upload’s credit note has Finance’s number: ' + id2 + ' ' + lg.slice(lg.indexOf('Log'), lg.indexOf('Log') + 600));
     ok(!errs.length, 'no page errors: ' + errs.join(' | '));
     await ctx.close();
   }
