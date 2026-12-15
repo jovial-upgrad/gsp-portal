@@ -433,7 +433,7 @@ function Ageing({ all, open, onApp }: { all: DashApp[]; open: (t: string, r: Das
 function PreSubmission({ all, open }: { all: DashApp[]; open: (t: string, r: DashApp[]) => void }) {
   // Dashboard settings: when an application counts as idle, and the document bands
   const { idleDays: IDLE, docBands } = useSettings();
-  const DOC_BINS = useMemo(() => bandsOf(docBands).map((b) => ({ ...b, label: `${b.label} ${b.lo === 1 && b.hi === 1 ? 'document' : 'documents'}` })), [docBands]);
+  const DOC_BINS = useMemo(() => bandsOf(docBands).map((b) => ({ ...b, label: `${b.label} ${b.lo === 1 && b.hi === 1 ? 'document' : 'documents'} pending` })), [docBands]);
   const pre = all.filter((a) => !a.closed && a.step < 3);
   const none = pre.filter((a) => a.docs === 0);
   const idle = pre.filter((a) => a.idle >= IDLE);
@@ -441,7 +441,8 @@ function PreSubmission({ all, open }: { all: DashApp[]; open: (t: string, r: Das
     const rows = pre.filter((a) => a.step === k);
     return { k, status: STEPS[k].status, stage: STEPS[k].stage, rows, avg: rows.length ? rows.reduce((t, a) => t + a.docs, 0) / rows.length : 0, idle: rows.filter((a) => a.idle >= IDLE) };
   });
-  const bins = DOC_BINS.map((b) => ({ ...b, rows: pre.filter((a) => a.docs >= b.lo && a.docs <= b.hi) }));
+  // Jovial, 15 Dec 15:06: by documents still to upload on the RP (the bands from Dashboard settings), not documents uploaded
+  const bins = DOC_BINS.map((b) => ({ ...b, rows: pre.filter((a) => a.docsPending >= b.lo && a.docsPending <= b.hi) }));
   const csv = () =>
     downloadCsv('pre-submission-by-status.csv', [
       ['Stage', 'Status', 'Applications', 'Average documents', `Idle ${IDLE}+ days`],
@@ -512,9 +513,9 @@ function PreSubmission({ all, open }: { all: DashApp[]; open: (t: string, r: Das
 
         <section className="card dad__card" aria-labelledby="dad-docs-h">
           <h2 className="dov__h" id="dad-docs-h">
-            Documents uploaded
+            Documents pending on the RP
           </h2>
-          <p className="dov__clead">Documents on each pre-submission application. A line opens its applications.</p>
+          <p className="dov__clead">Documents each pre-submission application still waits for the RP to upload. A line opens its applications.</p>
           <ol className="dad__bins">
             {bins.map((b, j) => (
               <li key={b.label}>

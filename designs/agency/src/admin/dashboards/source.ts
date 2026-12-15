@@ -203,6 +203,7 @@ function toDash(a: RepApp, d: Reporting, mgr: Map<string, string>, at: number): 
     idle: step === 10 ? 0 : Math.max(0, Math.floor((at - last.at) / DAY)),
     inStage: step === 10 ? 0 : Math.max(0, Math.floor((at - stageAt) / DAY)),
     docs: a.docs,
+    docsPending: a.docsPending ?? 0,
     deposited: paid ? iso(paid.at) : undefined,
     stage: STAGES[stage],
     status: STATUS[key]?.text ?? '',
@@ -273,6 +274,8 @@ export type DashApp = {
   idle: number;
   inStage: number;
   docs: number;
+  /** Documents asked for and still to upload, on the RP (Jovial, 15 Dec). */
+  docsPending: number;
   deposited?: string;
   /** The platform's stage and status by name (the journey has nine stages). */
   stage: string;

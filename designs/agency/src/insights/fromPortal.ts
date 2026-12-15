@@ -71,6 +71,7 @@ export function fromPortal(p: { apps: Application[]; students: Student[]; rps: O
         moves,
         end: a.end ? { kind: a.end.kind, at: a.end.at, reason: a.end.reason } : undefined,
         docs: a.files.length,
+        docsPending: a.needs.length,
         deferredFrom: a.deferredFrom,
         deferredTo: a.deferredTo,
       },

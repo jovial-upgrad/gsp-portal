@@ -6,7 +6,7 @@ import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { TextInput } from '../../components/forms';
 import { Filter, Pager, downloadCsv, passes, usePaged } from '../../institution/records/parts';
-import { TODAY, intakesOf, type DashApp } from './data';
+import { STEPS, TODAY, intakesOf, type DashApp } from './data';
 import { dashSource, hasDashSource, platformAppAsOf } from './source';
 
 /** Jovial, 14 Dec: the institution partner an application's university comes through, from the platform's partner records; a university GSP works with directly reads as such. */
@@ -54,15 +54,18 @@ export function useDashFilters(apps: DashApp[], opt: { dateOf?: ((a: DashApp) =>
   const [bdms, setBdms] = useState<string[]>([]);
   const [rps, setRps] = useState<string[]>([]);
   const [ips, setIps] = useState<string[]>([]);
+  // Jovial, 15 Dec 15:04: Stage and Status in the top row (from the applications' own stage and status)
+  const [stages, setStages] = useState<string[]>([]);
+  const [statuses, setStatuses] = useState<string[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [advOpen, setAdvOpen] = useState(false);
   const dated = !!dateOf && !!(from || to);
   const advanced = [regions, managers, bdms, rps, ips].filter((l) => l.length).length + (dated && !opt.datesApart ? 1 : 0) + (opt.extra ?? 0);
-  const any = advanced + [intakes, dests, unis, sources].filter((l) => l.length).length + (dated && opt.datesApart ? 1 : 0);
+  const any = advanced + [intakes, dests, unis, sources, stages, statuses].filter((l) => l.length).length + (dated && opt.datesApart ? 1 : 0);
   const badRange = !!from && !!to && to < from;
   const clear = () => {
-    [setIntakes, setDests, setUnis, setSources, setRegions, setManagers, setBdms, setRps, setIps].forEach((f) => f([]));
+    [setIntakes, setDests, setUnis, setSources, setStages, setStatuses, setRegions, setManagers, setBdms, setRps, setIps].forEach((f) => f([]));
     setFrom('');
     setTo('');
     opt.onClear?.();
@@ -73,6 +76,8 @@ export function useDashFilters(apps: DashApp[], opt: { dateOf?: ((a: DashApp) =>
       passes(dests, a.destination) &&
       passes(unis, a.university) &&
       passes(sources, a.source) &&
+      passes(stages, a.stage) &&
+      passes(statuses, a.status) &&
       passes(regions, a.region) &&
       passes(managers, a.manager) &&
       passes(bdms, a.bdm) &&
@@ -80,9 +85,16 @@ export function useDashFilters(apps: DashApp[], opt: { dateOf?: ((a: DashApp) =>
       (!ips.length || ips.includes(ipOfApp(a))) &&
       (!dateOf || ((!from || dateOf(a) >= from) && (!to || badRange || dateOf(a) <= to))),
   );
-  return { apps, intakes, setIntakes, dests, setDests, unis, setUnis, sources, setSources, regions, setRegions, managers, setManagers, bdms, setBdms, rps, setRps, ips, setIps, from, setFrom, to, setTo, advOpen, setAdvOpen, advanced, any, badRange, clear, filtered };
+  return { apps, stages, setStages, statuses, setStatuses, intakes, setIntakes, dests, setDests, unis, setUnis, sources, setSources, regions, setRegions, managers, setManagers, bdms, setBdms, rps, setRps, ips, setIps, from, setFrom, to, setTo, advOpen, setAdvOpen, advanced, any, badRange, clear, filtered };
 }
 export type DashFilterState = ReturnType<typeof useDashFilters>;
+
+/** Values in the journey's order (the model's steps), then any others (branch and closing statuses) A–Z. */
+const byJourney = (xs: string[], order: string[]) => {
+  const u = [...new Set(xs.filter(Boolean))];
+  const at = (x: string) => (order.indexOf(x) < 0 ? 999 : order.indexOf(x));
+  return u.sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+};
 
 /** The filter card: one line of filters, Advanced filters and Clear filters; `foot` adds a line under them. */
 export function DashFilters({ f, id, foot, dates = true, adv }: { f: DashFilterState; id: string; foot?: ReactNode; dates?: boolean; adv?: ReactNode }) {
@@ -96,6 +108,9 @@ export function DashFilters({ f, id, foot, dates = true, adv }: { f: DashFilterS
         <Filter id={`${id}-dest`} label="Destinations" all="All destinations" value={f.dests} options={uniq(apps.map((a) => a.destination))} onChange={f.setDests} />
         <Filter id={`${id}-uni`} label="Universities" all="All universities" value={f.unis} options={uniq(apps.map((a) => a.university))} onChange={f.setUnis} search />
         <Filter id={`${id}-source`} label="Source countries" all="All source countries" value={f.sources} options={uniq(apps.map((a) => a.source))} onChange={f.setSources} />
+        {/* Jovial, 15 Dec 15:04: Stage and Status, in the journey's order; statuses narrow to the stages picked */}
+        <Filter id={`${id}-stage`} label="Stages" all="All stages" value={f.stages} options={byJourney(apps.map((a) => a.stage), STEPS.map((x) => x.stage))} onChange={(x) => (f.setStages(x), f.setStatuses(f.statuses.filter((st) => apps.some((a) => a.status === st && (!x.length || x.includes(a.stage))))))} />
+        <Filter id={`${id}-status`} label="Statuses" all="All statuses" value={f.statuses} options={byJourney(apps.filter((a) => !f.stages.length || f.stages.includes(a.stage)).map((a) => a.status), STEPS.map((x) => x.status))} onChange={f.setStatuses} search />
         <button type="button" className={`aadv__toggle dov__adv ${f.advanced ? 'is-set' : ''}`} aria-expanded={f.advOpen} aria-controls={`${id}-advanced`} onClick={() => f.setAdvOpen((o) => !o)}>
           <Icon name="sliders" size={18} />
           Advanced filters

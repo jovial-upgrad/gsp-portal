@@ -38,6 +38,8 @@ export type RepApp = {
   end?: { kind: EndKind; at: number; reason: string };
   /** Documents on the application. */
   docs: number;
+  /** Jovial, 15 Dec 15:06: documents asked for and still to upload, on the RP (the application's open requests). */
+  docsPending?: number;
   /** Q10 (2 Dec): a deferral chain, as on the application: the one this continues after, and the one it continues as. */
   deferredFrom?: string;
   deferredTo?: string;
