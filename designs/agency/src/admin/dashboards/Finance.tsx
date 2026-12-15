@@ -2,13 +2,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
-import { Checkbox } from '../../components/forms';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
 import type { FxWeek } from '../data/config';
 import { dashSource, type DashLine as Line, shownTabs, useOpenLines } from './source';
 import { TODAY } from './data';
 import { Seg, fmt, longDate } from './shared';
 import { useSettings } from './settings';
+import { MultiPick } from '../../components/MultiPick';
+import { ctxUnis, ipName } from '../../finance/commission/store';
 import { TileCards } from './StatCards';
 
 /**
@@ -20,7 +21,7 @@ import { TileCards } from './StatCards';
  */
 
 /** Said on every Finance card (Jovial, 15 Dec). */
-const NOTE = 'Paid lines to today: the dashboards’ filters and Data as of don’t apply.';
+const NOTE = 'Paid lines to today: the dashboards’ shared filters and Data as of don’t apply; the filters on this page do.';
 
 type Tab = 'ip' | 'rp';
 const TABS: { key: Tab; label: string }[] = [
@@ -77,26 +78,42 @@ type Row = {
 export function DashFinance() {
   // the analysis window (months) and "good" gross profit a student (AUD): Dashboard Settings
   // Jovial, 15 Dec: direct line types, RP cost of sales types and the type the tick can leave out, all from the settings
-  const { financeWindow: WINDOW, goodGp: GOOD_GP, directTypes, rpCostTypes, optionalType } = useSettings();
+  const { financeWindow: WINDOW, goodGp: GOOD_GP, directTypes, rpCostTypes } = useSettings();
   const DIRECT = useMemo(() => new Set(directTypes), [directTypes]);
   const RP_COST = useMemo(() => new Set(rpCostTypes), [rpCostTypes]);
-  const optionalOn = rpCostTypes.includes(optionalType);
+  // Jovial, 15 Dec 15:27: no "Can be left out" setting and no tick: RP cost of sales % counts every RP cost type
   // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
   const tabs = shownTabs('finance', TABS);
   const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'ip');
   const tab = tabs.some((t) => t.key === tab0) ? tab0 : tabs[0]?.key ?? 'ip';
   const [groupBy, setGroupBy] = useState<GroupBy>('uni');
-  // 9 Dec (guide): the tick puts additional commission in RP cost of sales %, or leaves it out
-  const [withAdd, setWithAdd] = useState(true);
   const [sheet, setSheet] = useState<{ title: string; lines: Line[] } | null>(null);
   // 15 Dec (Jovial): an amount opens its lines on Commission lines; the pop-up only where the role has none
   const open = useOpenLines<Line>((title, lines) => setSheet({ title, lines }));
 
-  const { lines, value, levelOf } = useMemo(() => {
+  const { lines: allLines, value, levelOf } = useMemo(() => {
     // 14 Dec: the platform's commission lines, each in the AUD the commission pages show for it
     const all = dashSource().lines;
     return { lines: all, value: (l: Line) => l.aud, levelOf: (l: Line) => l.level || 'Other' };
   }, []);
+  // Jovial, 15 Dec 15:16: this page's own filters. IP analysis: Institution partners, Universities, Destinations; RP
+  // analysis: Sales regions, RPs. Options come from the lines; they narrow the totals and the table alike.
+  const [fIp, setFIp] = useState<string[]>([]);
+  const [fUni, setFUni] = useState<string[]>([]);
+  const [fDest, setFDest] = useState<string[]>([]);
+  const [fReg, setFReg] = useState<string[]>([]);
+  const [fRp, setFRp] = useState<string[]>([]);
+  const unisCtx = useMemo(() => ctxUnis(), []);
+  const uniRec = (name: string) => unisCtx.find((u) => u.name === name);
+  const ipOfLine = (l: Line) => (uniRec(l.uni)?.ip ? ipName(uniRec(l.uni)!.ip) || 'Direct with the university' : 'Direct with the university');
+  const destOfLine = (l: Line) => uniRec(l.uni)?.country ?? '';
+  const opts = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
+  const lines = allLines.filter((l) =>
+    tab === 'ip'
+      ? (!fIp.length || fIp.includes(ipOfLine(l))) && (!fUni.length || fUni.includes(l.uni)) && (!fDest.length || fDest.includes(destOfLine(l)))
+      : (!fReg.length || fReg.includes(l.region)) && (!fRp.length || fRp.includes(l.rp)),
+  );
+  const filtering = tab === 'ip' ? fIp.length + fUni.length + fDest.length > 0 : fReg.length + fRp.length > 0;
   const from = monthsBack(TODAY, WINDOW);
   const inWindow = (l: Line) => !!l.paidOn && l.paidOn > from && l.paidOn <= TODAY;
   const paid = lines.filter((l) => l.status === 'Paid' && inWindow(l));
@@ -114,8 +131,6 @@ export function DashFinance() {
     const bonus = sum(uni.filter((l) => !DIRECT.has(l.type)));
     const revenue = direct + bonus;
     const rpCost = sum(rp);
-    // without the tick: RP cost of sales % leaves out the setting's "Can be left out" type
-    const rpLess = sum(rp.filter((l) => l.type !== optionalType));
     const gp = revenue - rpCost;
     // lifetime value: everything the universities pay or are due to pay for these students, every study period
     const life = lines.filter((l) => l.side === 'uni' && l.status !== 'Not payable' && studentsOf.has(l.student) && (name === '' || keyOf(l) === name));
@@ -128,7 +143,7 @@ export function DashFinance() {
       bonus,
       revenue,
       rpCost,
-      rpPct: withAdd || !optionalOn ? pct1(rpCost, revenue) : pct1(rpLess, revenue),
+      rpPct: pct1(rpCost, revenue),
       gp,
       margin: pct1(gp, revenue),
       gpStudent: students ? gp / students : 0,
@@ -141,7 +156,7 @@ export function DashFinance() {
     return names
       .map((n) => build(n, paidUni.filter((l) => keyOf(l) === n), paidRp.filter((l) => keyOf(l) === n)))
       .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
-  }, [tab, groupBy, withAdd, WINDOW, DIRECT, RP_COST, optionalType]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, groupBy, WINDOW, DIRECT, RP_COST]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = build('', paidUni, paidRp);
   const good = rows.filter((r) => r.students && r.gpStudent >= GOOD_GP);
   const owed = lines.filter((l) => l.side === 'rp' && OWED.has(l.status));
@@ -159,6 +174,25 @@ export function DashFinance() {
       <PageHead title="Finance" lead={`From the paid commission lines of the last ${WINDOW} months, in AUD: each line’s own, at Currency Exchange’s rate when the line was first made.`} />
       <RecordTabs id="dfi-tab" label="Finance sections" tabs={tabs} tab={tab} setTab={setTab} />
       <div id="dfi-tab-panel" role="tabpanel" aria-labelledby={`dfi-tab-${tab}`} className="dad__panel">
+        <div className="dfi__filters" role="group" aria-label="Filters">
+          {tab === 'ip' ? (
+            <>
+              <MultiPick id="dfi-f-ip" label="Institution partners" value={fIp} options={opts(allLines.filter((l) => l.side === 'uni').map(ipOfLine))} onChange={setFIp} empty="All institution partners" search />
+              <MultiPick id="dfi-f-uni" label="Universities" value={fUni} options={opts(allLines.map((l) => l.uni))} onChange={setFUni} empty="All universities" search />
+              <MultiPick id="dfi-f-dest" label="Destinations" value={fDest} options={opts(allLines.map(destOfLine))} onChange={setFDest} empty="All destinations" />
+            </>
+          ) : (
+            <>
+              <MultiPick id="dfi-f-reg" label="Sales regions" value={fReg} options={opts(allLines.map((l) => l.region))} onChange={setFReg} empty="All sales regions" />
+              <MultiPick id="dfi-f-rp" label="RPs" value={fRp} options={opts(allLines.filter((l) => !fReg.length || fReg.includes(l.region)).map((l) => l.rp))} onChange={setFRp} empty="All RPs" search />
+            </>
+          )}
+          {filtering && (
+            <button type="button" className="btn btn--link" onClick={() => [setFIp, setFUni, setFDest, setFReg, setFRp].forEach((f) => f([]))}>
+              Clear filters
+            </button>
+          )}
+        </div>
         <TileCards<Line>
           label="Totals"
           open={open}
@@ -188,11 +222,6 @@ export function DashFinance() {
               ]}
             />
           )}
-          {optionalOn && (
-            <Checkbox id="dfi-add" checked={withAdd} onChange={setWithAdd}>
-              Count {optionalType.toLowerCase()} in RP cost of sales %
-            </Checkbox>
-          )}
         </div>
 
         <section className="card dov__unis dad__unis dfi__card" aria-labelledby="dfi-h">
@@ -221,7 +250,7 @@ export function DashFinance() {
                         <Tip k="Gross revenue (AUD)" tip={`What the universities paid GSP: direct commission (${directTypes.join(', ').toLowerCase()}) plus every other type, as bonus and additional.`} />
                       </th>
                       <th scope="col">
-                        <Tip k="RP cost of sales (AUD)" tip={`What GSP paid RPs, paid RP lines only: ${rpCostTypes.join(', ').toLowerCase()}. Under it, its share of gross revenue${optionalOn ? ` (without ${optionalType.toLowerCase()} when the tick is off)` : ''}.`} />
+                        <Tip k="RP cost of sales (AUD)" tip={`What GSP paid RPs, paid RP lines only: ${rpCostTypes.join(', ').toLowerCase()}. Under it, its share of gross revenue.`} />
                       </th>
                       <th scope="col">
                         <Tip k="Gross profit (AUD)" tip="Gross revenue less RP cost of sales. Under it, the gross margin." />

@@ -738,3 +738,10 @@ div.dst__tile:has(.dst__main) { grid-template-rows: 1fr auto; }
 .rdash__lvl { display: inline-flex; align-items: center; gap: var(--sp-6); font-size: var(--t-caption); color: var(--text-3); }
 .dse__ro { font-size: var(--t-label); font-weight: var(--fw-medium); color: var(--text); }
 @media (max-width: 599px) { .rdash__pick .dd { width: 100%; } }
+
+/* Finance's own filters (Jovial, 15 Dec) */
+.dfi__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-12); margin: 0 0 var(--sp-16); }
+.dfi__filters > * { min-width: 220px; }
+.dtg__rename { display: flex; align-items: flex-end; gap: var(--sp-8); flex-wrap: wrap; }
+.dtg__rename .field { min-width: 280px; }
+.dtg__renamebtn { margin-left: var(--sp-4); vertical-align: middle; }

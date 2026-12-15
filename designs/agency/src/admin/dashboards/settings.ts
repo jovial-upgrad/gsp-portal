@@ -30,7 +30,6 @@ export type DashSettings = {
   goodGp: number;
   directTypes: string[];
   rpCostTypes: string[];
-  optionalType: string;
 };
 
 export const DEFAULTS: DashSettings = {
@@ -49,8 +48,8 @@ export const DEFAULTS: DashSettings = {
   activeMonths: 12,
   templateFrom: 1,
   priorityShare: 60,
-  incentiveCurrency: 'INR',
-  incentivePer: 5000,
+  incentiveCurrency: 'AUD',
+  incentivePer: 100,
   // Jovial, 15 Dec: an admission is a student enrolled (the page and the setting agree)
   admissionMeans: 'Student enrolled',
   registeredStatuses: ['Verified', 'Active'],
@@ -60,7 +59,6 @@ export const DEFAULTS: DashSettings = {
   // Jovial, 15 Dec: direct = course commission, IP commission and adjustments (as the pages counted)
   directTypes: ['Course commission', 'IP commission', 'Adjustment'],
   rpCostTypes: ['Course commission', 'Additional commission'],
-  optionalType: 'Additional commission',
 };
 
 export type SLog = { id: string; at: string; who: string; lines: string[] };

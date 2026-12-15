@@ -8,7 +8,7 @@ import { stepConversion } from './leadership';
 import { useSettings } from './settings';
 import { TimeBars } from './TimeBars';
 import { TileCards, type Art, type Hue } from './StatCards';
-import { SelectMenu } from '../../components/SelectMenu';
+import { SearchPick } from '../../institution/records/SearchPick';
 import { CountedFilters, useCounted } from './frame';
 import { AppLink, AppSheet, ListSheet, N, Seg, daysBetween, fmt, longDate, pct } from './shared';
 
@@ -814,7 +814,10 @@ function RpView({ rows, day, intakes, open, onApp }: { rows: DashApp[]; day: str
         <span className="dsa__plabel" id="dsa-rpv-l">
           Preview as RP
         </span>
-        <SelectMenu id="dsa-rpv" label="Preview as RP" value={rp.name} options={rps.map((r) => ({ value: r.name, label: `${r.name} · ${fmt(r.rows.length)} applications` }))} onChange={setPick} />
+        {/* Jovial, 15 Dec 15:15: searchable (type an RP's name) */}
+        <div className="dsa-rpv__pick">
+          <SearchPick id="dsa-rpv" label="Preview as RP" value={rp.name} options={rps.map((r) => ({ value: r.name, label: `${r.name} · ${fmt(r.rows.length)} applications` }))} onChange={(v) => v && setPick(v)} />
+        </div>
       </div>
       <section className="card dov__unis dad__unis dsa__rpcard" aria-labelledby="dsa-rpv-h">
         <div>

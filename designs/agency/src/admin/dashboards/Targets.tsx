@@ -6,6 +6,7 @@ import { SelectMenu } from '../../components/SelectMenu';
 import { Sheet } from '../../components/Sheet';
 import { Checkbox, Field, TextInput } from '../../components/forms';
 import { PageHead, Pager, downloadCsv, usePaged } from '../../institution/records/parts';
+import { SearchPick } from '../../institution/records/SearchPick';
 import { EditOnly, useViewOnly } from '../../proto/viewOnly';
 import { TODAY, sampleDashApps } from './data';
 import { BY_QUARTER, FYS, FY_START, HAS_REVENUE, LEVELS, THIS_FY, fyLabel, keyOf, monthLabel, quarterLabel, type Level } from './leadership';
@@ -239,7 +240,6 @@ export function DashTargets({ say, me, scope }: { say: (t: string) => void; me: 
 
 function InUse({ ts, keysOf, change, say }: { ts: TState; keysOf: Record<Level, string[]>; change: (t: string, fn: (s: TState) => TState) => void; say: (t: string) => void }) {
   const ro = useViewOnly();
-  const latest = defaultVersion(ts);
   return (
     <section className="card dov__unis dtg__card" aria-labelledby="dtg-inuse-h" id="dtg-inuse">
       <div className="dov__uhead">
@@ -247,7 +247,7 @@ function InUse({ ts, keysOf, change, say }: { ts: TState; keysOf: Record<Level, 
           <h2 className="dov__h" id="dtg-inuse-h">
             In use on the dashboards
           </h2>
-          <p className="dov__clead">Which version each level is compared with. “Latest” follows the newest published version, so it moves when one is published.</p>
+          <p className="dov__clead">Which published version each level is compared with. Type to find a version.</p>
         </div>
       </div>
       <ul className="dtg__levels">
@@ -266,15 +266,17 @@ function InUse({ ts, keysOf, change, say }: { ts: TState; keysOf: Record<Level, 
               </div>
               <div className="dtg__levelpick">
                 {ro ? (
-                  <span className="dse__ro">{cur ? (ts.versions.find((x) => x.id === cur)?.name ?? '') : `Latest · ${latest?.name ?? 'none'}`}</span>
+                  <span className="dse__ro">{v?.name ?? 'None'}</span>
                 ) : (
-                <SelectMenu
+                // Jovial, 15 Dec 15:21: the version itself (no "Latest" choice), searchable; a level never set shows the version it uses
+                <SearchPick
                   id={`dtg-use-${key}`}
                   label={`${label}: targets in use`}
-                  value={cur}
-                  options={[{ value: '', label: `Latest · ${latest?.name ?? 'none'}` }, ...opts.map((x) => ({ value: x.id, label: x.projection ? `${x.name} · Projection` : x.name }))]}
+                  value={cur || v?.id || ''}
+                  options={opts.map((x) => ({ value: x.id, label: x.projection ? `${x.name} · Projection` : x.name }))}
                   onChange={(id) => {
-                    const name = id ? ts.versions.find((x) => x.id === id)!.name : `the latest (${latest?.name})`;
+                    if (!id || id === (cur || v?.id)) return;
+                    const name = ts.versions.find((x) => x.id === id)!.name;
                     change(`set ${label} to use ${name}`, (s) => ({ ...s, inUse: { ...s.inUse, [key]: id || undefined } }));
                     say(`${label} now compares against ${name}.`);
                   }}
@@ -307,6 +309,17 @@ function Detail({ ts, v, innerRef, change, say, onRevise, onPublish, onAdd, onDe
   // 14 Dec: with View, a draft reads like any other version: nothing to change
   const draft = v.status === 'Draft' && !ro;
   const mine = rowsOf(ts, v.id);
+  // Jovial, 15 Dec 15:20: rename a version (its targets don't change; logged)
+  const [naming, setNaming] = useState<string | null>(null);
+  const nameErr = naming === null ? null : !naming.trim() ? 'Enter a name.' : ts.versions.some((x) => x.id !== v.id && x.name.toLowerCase() === naming.trim().toLowerCase()) ? 'Another version has that name.' : null;
+  const saveName = () => {
+    if (naming === null || nameErr) return;
+    const nm = naming.trim();
+    setNaming(null);
+    if (nm === v.name) return;
+    change(`renamed ${v.name} to ${nm}`, (s) => ({ ...s, versions: s.versions.map((x) => (x.id === v.id ? { ...x, name: nm } : x)) }), v.id);
+    say(`Renamed to ${nm}.`);
+  };
   const levels = LEVELS.filter((l) => mine.some((r) => r.level === l.key));
   const fys = uniq(mine.map((r) => String(r.fy)));
   const [level, setLevel] = useState<Level>('company');
@@ -357,9 +370,28 @@ function Detail({ ts, v, innerRef, change, say, onRevise, onPublish, onAdd, onDe
     <section ref={innerRef} className="card dov__unis dtg__card dtg__detail" aria-labelledby="dtg-detail-h" id="dtg-detail">
       <div className="dov__uhead">
         <div>
+          {naming !== null ? (
+            <div className="dtg__rename">
+              <Field id="dtg-name" label="Version name" required error={nameErr}>
+                <TextInput id="dtg-name" value={naming} maxLength={60} invalid={!!nameErr} autoFocus onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' ? saveName() : e.key === 'Escape' ? setNaming(null) : undefined)} />
+              </Field>
+              <Button size="sm" onClick={saveName} disabled={!!nameErr}>
+                Save
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setNaming(null)}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
           <h2 className="dov__h" id="dtg-detail-h">
             {v.name} {statusPill(ts, v)}
+            {!ro && (
+              <button type="button" className="icon-btn dtg__renamebtn" aria-label={`Rename ${v.name}`} title="Rename" onClick={() => setNaming(v.name)}>
+                <Icon name="edit" size={16} />
+              </button>
+            )}
           </h2>
+          )}
           <p className="dov__clead">
             {kindText(v)}
             {v.region ? ` for ${v.region}` : ''}

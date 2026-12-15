@@ -53,7 +53,7 @@ const SECTIONS: { id: string; title: string; lead: string; defs: (Def | 'fy')[] 
     lead: 'When an application counts as idle, and how ages are grouped.',
     defs: [
       { key: 'idleDays', label: 'Idle after', help: 'An application with no change for this long counts as idle.', used: 'Overview, Admissions, Sales', kind: 'num', unit: 'days', min: 1, max: 90 },
-      { key: 'idleSteps', label: 'Idle filter choices', help: 'The choices in the Idle filter.', used: 'Admissions › Pipeline & ageing', kind: 'chips', unit: 'days' },
+      { key: 'idleSteps', label: 'Aged choices', help: 'The choices in the Aged dropdown (Aged at least N days).', used: 'Admissions › Pipeline & ageing', kind: 'chips', unit: 'days' },
       { key: 'ageBuckets', label: 'Age bands', help: 'Where each age band starts. The last band is open-ended.', used: 'Admissions › Pipeline & ageing', kind: 'chips', unit: 'days', bar: 'days' },
       { key: 'deadlineWindows', label: 'Deadline report windows', help: 'How far ahead the deadline report can look.', used: 'Admissions › Reports', kind: 'chips', unit: 'days' },
     ],
@@ -98,7 +98,6 @@ const SECTIONS: { id: string; title: string; lead: string; defs: (Def | 'fy')[] 
       { key: 'goodGp', label: 'Good gross profit a student', help: 'At or above it, gross profit a student reads bold.', used: 'Finance', kind: 'num', money: 'AUD', min: 0, max: 100_000 },
       { key: 'directTypes', label: 'Direct commission', help: 'Line types counted as direct commission; the rest are bonus and additional.', used: 'Finance, Leadership', kind: 'toggles', options: LINE_TYPES },
       { key: 'rpCostTypes', label: 'RP cost of sales', help: 'RP line types counted in RP cost of sales.', used: 'Finance, Leadership', kind: 'toggles', options: LINE_TYPES },
-      { key: 'optionalType', label: 'Can be left out', help: 'The line type Finance’s tick can leave out of RP cost of sales %.', used: 'Finance › IP analysis', kind: 'select', options: LINE_TYPES },
     ],
   },
 ];
