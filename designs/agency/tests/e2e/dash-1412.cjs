@@ -36,13 +36,21 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.locator('[role=dialog] button:has-text("Download CSV")').click();
   const d = await dl;
   ok(!!d && /\.csv$/.test(d.suggestedFilename()), `Fee waivers: the course list downloads (${d && d.suggestedFilename()})`);
-  // 14 Dec (late): a number opens the role's Applications page with those applications
+  // Jovial, 15 Dec 09:17: a number opens a pop-up of its applications (not the Applications page); Download CSV;
+  // an ID opens that application's record
   await sec('Overview');
   const nl = p.locator('main .dov__nlink').first();
   const want = Number((await nl.innerText()).replace(/\D/g, ''));
-  await nl.click(); await wait(1500);
-  const h = await p.locator('main h1').first().innerText().catch(() => '');
-  ok(/Applications/.test(h) && await p.locator('[role=dialog].dov-sheet').count() === 0, `a number opens Applications (${h}; ${want} wanted)`);
+  await nl.click(); await wait(1000);
+  const sheet = p.locator('[role=dialog].dov-sheet');
+  ok(await sheet.count() === 1 && await sheet.locator('tbody tr').count() > 0, `a number opens a pop-up of its applications (${want})`);
+  ok(await sheet.locator('button:has-text("Open in Applications")').count() === 0, 'no redirect to the Applications list');
+  const dl2 = p.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+  await sheet.locator('button:has-text("Download CSV")').click();
+  ok(!!(await dl2), 'the pop-up exports its applications');
+  const id = (await sheet.locator('.dov__idlink').first().innerText()).trim();
+  await sheet.locator('.dov__idlink').first().click(); await wait(1500);
+  ok(await p.locator('[role=dialog].dov-sheet').count() === 0 && (await p.locator('main').innerText()).includes(id), `the ID opens ${id}'s record`);
   ok(errs.length === 0, `no page errors (${errs.join('; ')})`);
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);

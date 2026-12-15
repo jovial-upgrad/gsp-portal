@@ -34,8 +34,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(!listIds.length || ids.some((x) => listIds.includes(x)), 'they are the ones on the Applications page');
   const first = ids[0];
   await p.locator('.ins-drill .irow__sub button', { hasText: first }).first().click(); await wait(600);
-  await p.getByRole('button', { name: 'Open the application' }).click(); await wait(1500);
-  ok((await p.locator('main').innerText()).includes(first) && !(await p.locator('.ins-drill').count()), `“Open the application” opens ${first} on its own page`);
+  await wait(1000);
+  ok((await p.locator('main').innerText()).includes(first) && !(await p.locator('.ins-drill').count()), `the ID opens ${first}'s record (Jovial, 15 Dec)`);
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);

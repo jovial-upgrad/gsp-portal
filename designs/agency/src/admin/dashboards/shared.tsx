@@ -1,5 +1,5 @@
-import { OpenAppsContext } from '../../insights/parts';
-import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { OpenAppContext } from '../../insights/parts';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { GlassRim } from '../../components/GlassRim';
 import { Icon } from '../../components/Icon';
@@ -249,16 +249,11 @@ export function AppSheet({ app, onClose }: { app: DashApp | null; onClose: () =>
   );
 }
 
-/** A count's applications: oldest status change first, 20 at a time; Download CSV takes them all. An ID opens the application. */
+/** A count's applications in a pop-up: oldest status change first, 20 at a time; Download CSV takes them all. An ID opens the application's record. */
 export function ListSheet({ open, title, rows, students, onClose }: { open: boolean; title: string; rows: DashApp[]; students?: number; onClose: () => void }) {
-  // Jovial, 14 Dec (late): a number opens the role's own Applications page, showing those applications (where the page
-  // gives a way to: every GSP role's Dashboards); the list below is the fallback
-  const openApps = useContext(OpenAppsContext);
-  useEffect(() => {
-    if (!open || !openApps || !rows.length) return;
-    onClose();
-    openApps(rows.map((a) => a.id), title);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Jovial, 15 Dec 09:17 (reverses the 14 Dec redirect, R578): a number opens this pop-up of its applications, never the
+  // Applications page; an ID opens that application's record in the role's own Applications; Download CSV exports them
+  const openRecord = useContext(OpenAppContext);
   const sorted = useMemo(() => [...rows].sort((a, b) => b.idle - a.idle || a.id.localeCompare(b.id)), [rows]);
   const pg = usePaged(sorted, [title, rows.length]);
   const [app, setApp] = useState<DashApp | null>(null);
@@ -303,7 +298,7 @@ export function ListSheet({ open, title, rows, students, onClose }: { open: bool
                   <tr key={a.id}>
                     <td>
                       <span className="dov__strong">{a.student}</span>
-                      <AppLink a={a} onOpen={setApp} />
+                      <AppLink a={a} onOpen={(x) => (openRecord ? (onClose(), openRecord(x.id)) : setApp(x))} />
                     </td>
                     <td>
                       <span>{a.university}</span>

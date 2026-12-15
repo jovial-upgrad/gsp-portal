@@ -332,9 +332,8 @@ export function Drill({ open, title, apps, d, now, onClose }: { open: boolean; t
       ['Application', 'Student', 'University', 'Course', 'Destination', 'Intake', 'Application BDM', 'RP', 'RP counsellor', 'Stage', 'Status', 'Days since last change'],
       ...rows.map((a) => [a.id, student.get(a.student)?.name ?? '', uniOf(a.uni), courseOf(a.course), a.dest, intakeText(a.intake), a.bdm, rp.get(a.rp)?.name ?? '', a.counsellor, STAGES[stageNow(a)], statusOf(a), daysSince(lastChange(a), now)]),
     ]);
-  const openApps = useContext(OpenAppsContext);
   return (
-    <Sheet open={open} onClose={onClose} center wide title={title} sub={`${apps.length.toLocaleString('en-GB')} ${apps.length === 1 ? 'application' : 'applications'}`} className="ins-drill" footer={<div className="asf"><div className="asf__acts"><Button variant="secondary" onClick={csv}>Download CSV</Button>{openApps && apps.length > 0 && <Button variant="secondary" onClick={() => (onClose(), openApps(apps.map((a) => a.id), title))}>Open in Applications</Button>}<Button onClick={onClose}>Done</Button></div></div>}>
+    <Sheet open={open} onClose={onClose} center wide title={title} sub={`${apps.length.toLocaleString('en-GB')} ${apps.length === 1 ? 'application' : 'applications'}`} className="ins-drill" footer={<div className="asf"><div className="asf__acts"><Button variant="secondary" onClick={csv}>Download CSV</Button><Button onClick={onClose}>Done</Button></div></div>}>
       <p className="ins-drill__meta">Oldest status change first; 10 a page, the CSV has them all.</p>
       <ScrollX>
         <table className="itab">
@@ -574,7 +573,8 @@ export function AppLink({ a, d, now }: { a: RepApp; d: Reporting; now: number })
   ];
   return (
     <>
-      <button type="button" className="btn btn--link num" onClick={() => setOpen(true)}>
+      {/* Jovial, 15 Dec 09:17: the ID goes to the application's record where the role has one; else its facts */}
+      <button type="button" className="btn btn--link num" onClick={() => (openApp ? openApp(a.id) : setOpen(true))}>
         {a.id}
       </button>
       {open && (
