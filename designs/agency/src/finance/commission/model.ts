@@ -904,6 +904,23 @@ export const tuitionText = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, name
 };
 /** The % of tuition a notice gives at a university: its own rate, else the notice's (null: none). */
 export const tuitionPctAt = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, uni: string) => (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
+/**
+ * Jovial, 15 Dec: only one % of tuition notice applies to an application. Of those covering it at this university, a
+ * notice that names the RP beats one given by region; then the higher %; then the one issued first. Returns the one
+ * that applies, why (for How it was worked out), and the others.
+ */
+export function tuitionNoticeFor<N extends Pick<Notice, 'id' | 'name' | 'benefit' | 'tuitionPct' | 'tuitionByUni' | 'rps' | 'issued' | 'created'>>(notices: N[], uni: string, rp: string): { win?: N; why: string; lost: N[] } {
+  const tp = notices.filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, uni) != null);
+  if (!tp.length) return { why: '', lost: [] };
+  const names = (nt: N) => (nt.rps.includes(rp) ? 1 : 0);
+  const when = (nt: N) => nt.issued?.at ?? nt.created.at;
+  const sorted = [...tp].sort((x, y) => names(y) - names(x) || (tuitionPctAt(y, uni) ?? 0) - (tuitionPctAt(x, uni) ?? 0) || when(x) - when(y) || x.id.localeCompare(y.id));
+  const [win, ...lost] = sorted;
+  if (!lost.length) return { win, why: '', lost };
+  const next = lost[0];
+  const why = names(win) > names(next) ? 'it names the RP; the others are by region' : (tuitionPctAt(win, uni) ?? 0) > (tuitionPctAt(next, uni) ?? 0) ? 'its % is the highest' : 'it was issued first';
+  return { win, why, lost };
+}
 export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'tuitionByUni' | 'combine' | 'countsToTier' | 'currency'>, nameOf?: (id: string) => string) =>
   (n.benefit === 'Bonus per enrolment'
     ? `${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} bonus per enrolment${n.currency ? '' : ', in each university’s currency'}`

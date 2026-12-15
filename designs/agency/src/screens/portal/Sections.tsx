@@ -14,6 +14,59 @@ import { returnedDocs } from '../signup/docs';
 import { AGREEMENT, LOCKED_COPY, NAV, agreementOf, expectedBy, phaseOf, resend, sampleVerified, sentDocs, whenLabel, type Access, type Section } from './model';
 import { dayText } from './Agreement';
 import { TeamSection } from './Team';
+import { Field, TextInput } from '../../components/forms';
+import { isEmail } from '../signup/model';
+import { ctxRps } from '../../finance/commission/store';
+import { commEmailKey, commEmailText, setCommEmail, useCommEmail } from '../../data/rpCommEmail';
+
+/**
+ * Jovial, 15 Dec: the agency's Commissions email on Profile › Business details, changed by RP Admin. It's the RP record's
+ * (given at sign-up, R577), one store shared with RP Ops' record, which logs each change (who, when, from → to).
+ */
+function CommEmailFact({ acc, join }: { acc: Account; join: SignupState | null }) {
+  const rec = ctxRps().find((r) => r.name === acc.agency);
+  const seed = join ? (join.form.commSame === false ? join.form.commEmail ?? '' : '') : rec?.commEmail ?? '';
+  const signup = join?.form.email || rec?.contact.email || acc.email;
+  const key = commEmailKey(rec, acc.agency);
+  const [email] = useCommEmail(key, seed);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const err = edit != null && edit.trim() && !isEmail(edit) ? 'Enter a full email address, like accounts@youragency.com, or leave it empty for the sign-up email.' : null;
+  const save = () => {
+    setTried(true);
+    if (err || edit == null) return;
+    setCommEmail(key, edit, acc.name, seed);
+    setEdit(null);
+  };
+  return edit == null ? (
+    <div>
+      <dt>Commissions email</dt>
+      <dd>
+        <span id="pcomm-value">{commEmailText(email, signup)}</span>{' '}
+        <button type="button" className="btn btn--link" onClick={() => (setEdit(email), setTried(false))}>
+          Change<span className="vh"> the Commissions email</span>
+        </button>
+      </dd>
+    </div>
+  ) : (
+    <div>
+      <dt>Commissions email</dt>
+      <dd className="pcomm">
+        <Field id="pcomm-email" label="Commissions email" optional error={tried ? err : null} hint={`Commission statements and remittances go here. Leave it empty to use the sign-up email (${signup}).`}>
+          <TextInput id="pcomm-email" type="email" value={edit} invalid={tried && !!err} onChange={(e) => setEdit(e.target.value)} />
+        </Field>
+        <span className="pcomm__acts">
+          <Button size="sm" onClick={save}>
+            Save
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setEdit(null)}>
+            Cancel
+          </Button>
+        </span>
+      </dd>
+    </div>
+  );
+}
 
 const labelOf = (k: Section) => NAV.find((n) => n.key === k)?.label ?? '';
 
@@ -260,6 +313,7 @@ export function ProfileSection({
                     </div>
                   </>
                 )}
+                <CommEmailFact acc={acc} join={join} />
               </dl>
             </section>
             <section className="card pcard" aria-labelledby="me-title">

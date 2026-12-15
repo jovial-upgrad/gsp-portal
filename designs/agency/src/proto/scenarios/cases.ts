@@ -528,6 +528,31 @@ const paidU = (a) => paid(a, 'ip1', '2026-04-02', '2026-04-30', 4500);
       { what: 'Promotion is payable (GSP paid)', calc: '', exp: 'Ready for payout', got: G.rp('rp7-01', 'tp-SC-N7', 'st') },
     ] });
 }
+{
+  // Jovial, 15 Dec: only one % of tuition notice applies per application (one naming the RP, then the higher %, then the first issued)
+  const L = [paidU(app('rp7b-01', { uni: 'SC-RPU', rp: 'SC-R7b' })), paidU(app('rp7b-02', { uni: 'SC-RPU', rp: 'SC-R7c' }))];
+  add({ id: 'RP7b', tab: 'RP', title: 'Two % of tuition notices on one application: only one applies', sheet: 'Jovial, 15 Dec: when two % of tuition notices cover one application, exactly one applies: a notice that names the RP beats a region-wide one; then the higher %; then the earlier issued. The other’s line is Not payable (Notice not applied). A fixed bonus notice still pays.',
+    terms: ['RPs B and C on a flat 70%, both in India.', 'Notice “India tuition promo”: 5% of tuition, every RP in India.', 'Notice “India tuition plus”: 6% of tuition, every RP in India.', 'Notice “Partner B special”: 7% of tuition, naming RP B.', 'Notice “Enrolment bonus”: AUD 300 per enrolment, every RP in India.'],
+    today: '2026-05-10', focus: 'rp7b-01',
+    cfg: world({ unis: [U15], notices: [
+      { id: 'SC-N7a', name: 'India tuition promo (sample)', regions: ['India'], doc: 'Flyer', rps: [], start: '2026-01-01', end: '2026-12-31', dest: [], unis: [], kind: 'tuitionPct', flat: 5, combine: 'adds' },
+      { id: 'SC-N7c', name: 'India tuition plus (sample)', regions: ['India'], doc: 'Flyer', rps: [], start: '2026-01-01', end: '2026-12-31', dest: [], unis: [], kind: 'tuitionPct', flat: 6, combine: 'adds' },
+      { id: 'SC-N7b', name: 'Partner B special (sample)', regions: [], doc: 'Email', rps: ['SC-R7b'], start: '2026-01-01', end: '2026-12-31', dest: [], unis: [], kind: 'tuitionPct', flat: 7, combine: 'adds' },
+      { id: 'SC-N7d', name: 'Enrolment bonus (sample)', regions: ['India'], doc: 'Email', rps: [], start: '2026-01-01', end: '2026-12-31', dest: [], unis: [], kind: 'bonus', amt: 300, combine: 'adds' },
+    ], rps: [rp('SC-R7b', { name: 'Named Partner (sample)', flat: 70 }), rp('SC-R7c', { name: 'Regional Partner (sample)', flat: 70 })] }),
+    apps: byId(L),
+    checks: [
+      { what: 'The notice naming the RP applies', calc: '30,000 × 7% = 2,100', exp: 2100, got: G.rp('rp7b-01', 'tp-SC-N7b') },
+      { what: 'It is payable', calc: '', exp: 'Ready for payout', got: G.rp('rp7b-01', 'tp-SC-N7b', 'st') },
+      { what: 'A region-wide one is not applied', calc: 'B names the RP', exp: 'Not payable', got: G.rp('rp7b-01', 'tp-SC-N7a', 'st') },
+      { what: 'Nor the other region-wide one', calc: 'B names the RP', exp: 'Not payable', got: G.rp('rp7b-01', 'tp-SC-N7c', 'st') },
+      { what: 'Its line says why', calc: '', exp: 'Notice not applied: only one % of tuition notice applies; Partner B special (sample) does (it names the RP; the others are by region)', got: (R) => R.rp.find((x) => x.app === 'rp7b-01' && x.key === 'tp-SC-N7a')?.t.nopayWhy ?? 'no line' },
+      { what: 'No agreement share (a % of tuition notice is paid alone)', calc: '', exp: 'no line rp1', got: G.rp('rp7b-01', 'rp1') },
+      { what: 'A fixed bonus notice still pays', calc: 'AUD 300', exp: 300, got: G.rp('rp7b-01', 'nt:SC-N7d') },
+      { what: 'Two region-wide notices: the higher % applies', calc: '30,000 × 6% = 1,800', exp: 1800, got: G.rp('rp7b-02', 'tp-SC-N7c') },
+      { what: 'The lower one is not applied', calc: '6% beats 5%', exp: 'Not payable', got: G.rp('rp7b-02', 'tp-SC-N7a', 'st') },
+    ] });
+}
 
 /* ---------------- Combinations ---------------- */
 {

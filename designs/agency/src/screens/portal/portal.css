@@ -343,6 +343,10 @@
 .facts > div:first-child { border-top: 0; padding-top: 0; }
 .facts dt { color: var(--text-3); font-size: var(--t-label); }
 .facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+/* Jovial, 15 Dec: the Commissions email, changed in place on Profile › Business details */
+.pcomm { display: grid; gap: var(--sp-8); justify-items: start; }
+.pcomm .field { width: 100%; max-width: 420px; }
+.pcomm__acts { display: flex; gap: var(--sp-8); }
 
 /* ---------- Documents sheet ---------- */
 .dstatus { display: grid; gap: var(--sp-4); justify-items: start; padding: var(--sp-16); border-radius: var(--r-card); margin-bottom: var(--sp-20); }
