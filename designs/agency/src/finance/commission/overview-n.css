@@ -134,3 +134,5 @@
 .ovn-who__aud, .ovn-who__cur { display: block; white-space: nowrap; text-align: right; }
 .ovn-heads { display: flex; align-items: center; gap: var(--sp-12); flex-wrap: wrap; justify-content: flex-end; }
 .ovn-period { min-width: 190px; }
+.ovn-who__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-12); margin: var(--sp-8) 0 var(--sp-12); }
+.ovn-who__filters > * { min-width: 200px; }

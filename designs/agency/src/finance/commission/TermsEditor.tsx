@@ -233,7 +233,9 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const u = all.find((x) => x.id === v.uni);
   const home = u ? CURRENCY[u.country as keyof typeof CURRENCY] : '';
   const cur = v.currency || home;
-  const codes = [...new Set([...(home ? [home] : []), ...(sampleFx()[0]?.rows ?? []).map((r) => r.code), ...(v.currency ? [v.currency] : [])])];
+  // Jovial, 15 Dec 13:08: every line must have an AUD rate, so terms pay only in a currency Admin › Currency Exchange has
+  const fxCodes = ['AUD', ...(sampleFx()[0]?.rows ?? []).map((r) => r.code)];
+  const codes = [...new Set([...(home && fxCodes.includes(home) ? [home] : []), ...fxCodes, ...(v.currency ? [v.currency] : [])])];
   const drafted = (Object.keys({ ...v.rates, ...v.fixed }) as Level[]).filter((l) => v.rates[l] !== undefined || v.fixed[l] !== undefined);
   // Jovial, 14 Dec: every program level Admin has on (not only the university's courses' levels), and any already priced
   const levels = v.uni ? [...new Set([...levelsOf(v.uni), ...drafted])] : [];
@@ -256,6 +258,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
 
   const err = {
     uni: !v.uni ? 'Choose the university.' : null,
+    cur: v.uni && !fxCodes.includes(cur) ? `${cur} has no rate in Admin › Currency Exchange. Add it there first, or choose another currency.` : null,
     rates: !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level, or add an exception.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
     // Jovial, 14 Dec: a rate by year needs year 1 (the level's rate) and every later year it lists
     years: Object.entries(v.yearRates ?? {}).some(([l, ys]) => ys?.length && v.rates[l as Level] == null) ? 'Enter year 1’s rate for a level paid by year.' : Object.values(v.yearRates ?? {}).some((ys) => ys?.some((y) => !(y >= 0 && y <= 100))) ? 'Enter each year’s rate, from 0 to 100.' : null,
@@ -408,7 +411,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
                 <SearchPick id="cut-uni" label="Universities with no terms yet" placeholder="Search universities" value={v.uni} invalid={!!show('uni')} options={pool.map((x) => ({ value: x.id, label: x.name, note: x.country }))} onChange={(id) => set({ uni: id, rates: {}, fixed: {}, rateRows: [] })} />
               )}
             </Field>
-            <Field id="cut-cur" label="Currency" required hint={home ? `${home} is ${u?.country}’s. Change it when the contract pays in another.` : 'The university’s country’s, unless the contract says otherwise.'}>
+            <Field id="cut-cur" label="Currency" required error={tried ? err.cur : null} hint={home ? `${home} is ${u?.country}’s. Change it when the contract pays in another.` : 'The university’s country’s, unless the contract says otherwise.'}>
               <SelectInput id="cut-cur" value={cur} disabled={!v.uni} onChange={(e) => set({ currency: e.target.value === home ? '' : e.target.value })}>
                 {options(codes)}
               </SelectInput>

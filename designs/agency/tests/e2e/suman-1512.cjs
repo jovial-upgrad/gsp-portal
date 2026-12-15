@@ -33,7 +33,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(['Next 3 months', 'Next 24 months', 'Last 3 months', 'Last 24 months'].every((x) => opts.some((o) => o.includes(x))), `months: next and last 3 to 24 (${opts.length})`);
   await p.locator('[role=option]', { hasText: 'Last 12 months' }).first().click(); await wait(600);
   ok((await p.locator('.ovn-whotab thead th').count()) === 14, 'By university follows: 12 months and a total');
+  ok(await p.locator('#cl-who-uni').count() === 1 && await p.locator('#cl-who-dest').count() === 1 && await p.locator('#cl-who-ip').count() === 1, 'By university: University, Destination and Institution partner filters');
   await p.locator('.ovn-who .sseg__btn', { hasText: /^RPs$/ }).click(); await wait(500);
+  ok(await p.locator('#cl-who-reg').count() === 1 && await p.locator('#cl-who-ip').count() === 0, 'By RP: a Sales region filter');
   const spill = await p.evaluate(() => [...document.querySelectorAll('.ovn-whotab td')].filter((td) => { const r = td.getBoundingClientRect(); return [...td.querySelectorAll('span')].some((s) => { const q = s.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); }); }).length);
   ok(spill === 0, `By RP: nothing spills out of its cell (${spill})`);
   if (process.env.SHOT) await p.locator('.ovn-who').screenshot({ path: `${process.env.SHOT}-who.png` });

@@ -17,6 +17,8 @@ import { PageHead, Pill, type Tone as PillTone } from '../../institution/records
 import { Icon } from '../../components/Icon';
 import { Seg } from '../../admin/dashboards/shared';
 import { SelectMenu } from '../../components/SelectMenu';
+import { MultiPick } from '../../components/MultiPick';
+import { ctxRps, ctxUnis, ipName } from './store';
 import '../../admin/dashboards/dashboards.css';
 import './overview-n.css';
 
@@ -116,7 +118,6 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
       <SelectMenu id={id} label="Months" value={period.key} options={OVERVIEW_PERIODS.map((x) => ({ value: x.key, label: x.label, group: x.group }))} onChange={setPeriodKey} />
     </div>
   );
-  const noRate = six.some((r) => r.ins.noRate || r.outs.noRate) || inT.noRate > 0 || outT.noRate > 0;
 
   // needs a look: only what has something in it
   const held = res.txs.filter((t) => HELD.includes(t.status));
@@ -227,7 +228,6 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
       {/* 3. what's coming */}
       <SixMonths rows={six} period={period} pick={periodPick('cl-period')} />
       <ByWho months={months} uni={uniOpen} rp={rpOpen} inMonthOf={inMonthOf} period={period} pick={periodPick('cl-period-who')} onOpenLines={onOpenLines} />
-      {noRate && <p className="ovn-foot">Some lines have no AUD rate in Admin › Currency Exchange, so they count in their own currency only.</p>}
 
       {/* 4. what needs a look */}
       <section className="card ovn-card ovn-look" aria-labelledby="cl-look">
@@ -256,7 +256,29 @@ type Period = (typeof OVERVIEW_PERIODS)[number];
 function ByWho({ months, uni, rp, inMonthOf, period, pick, onOpenLines }: { months: string[]; uni: Tx[]; rp: Tx[]; inMonthOf: (m: string) => (t: Tx) => boolean; period: Period; pick: ReactNode; onOpenLines?: (side: Side, ids: string[], title: string) => void }) {
   const [who, setWho] = useState<'uni' | 'rp'>('uni');
   const [page, setPage] = useState(0);
-  const xs = who === 'uni' ? uni : rp;
+  // Jovial, 15 Dec 13:08: University, Destination and Institution partner filters on universities; Sales region on RPs.
+  // Options come from the lines shown (their universities and RPs), never a fixed list.
+  const [fUni, setFUni] = useState<string[]>([]);
+  const [fDest, setFDest] = useState<string[]>([]);
+  const [fIp, setFIp] = useState<string[]>([]);
+  const [fReg, setFReg] = useState<string[]>([]);
+  const unis = ctxUnis();
+  const rps = ctxRps();
+  const uniOf = (id: string) => unis.find((u) => u.id === id);
+  const ipLabel = (id: string) => (uniOf(id)?.ip ? ipName(uniOf(id)!.ip) : 'Direct with the university');
+  const regionOf = (id: string) => rps.find((r) => r.id === id)?.region ?? '';
+  const sorted = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
+  const optUni = sorted(uni.map((t) => t.uniName));
+  const optDest = sorted(uni.map((t) => uniOf(t.uni)?.country ?? ''));
+  const optIp = sorted(uni.map((t) => ipLabel(t.uni)));
+  const optReg = sorted(rp.map((t) => regionOf(t.rp)));
+  const passes = (t: Tx) =>
+    who === 'uni'
+      ? (!fUni.length || fUni.includes(t.uniName)) && (!fDest.length || fDest.includes(uniOf(t.uni)?.country ?? '')) && (!fIp.length || fIp.includes(ipLabel(t.uni)))
+      : !fReg.length || fReg.includes(regionOf(t.rp));
+  const xs = (who === 'uni' ? uni : rp).filter(passes);
+  const filtering = who === 'uni' ? fUni.length + fDest.length + fIp.length > 0 : fReg.length > 0;
+  const clear = () => (setFUni([]), setFDest([]), setFIp([]), setFReg([]), setPage(0));
   const inMonth = (t: Tx, m: string) => inMonthOf(m)(t);
   const inSix = (t: Tx) => months.some((m) => inMonth(t, m));
   const keyOf = (t: Tx) => (who === 'uni' ? t.uni : t.rp);
@@ -265,7 +287,7 @@ function ByWho({ months, uni, rp, inMonthOf, period, pick, onOpenLines }: { mont
     const mine = xs.filter((t) => keyOf(t) === k && inSix(t));
     return { k, name: nameOf(mine[0]), cells: months.map((m) => mine.filter((t) => inMonth(t, m))), all: mine, total: totals(mine) };
   }).sort((a, b) => b.total.aud - a.total.aud || a.name.localeCompare(b.name));
-  const per = 10;
+  const [per, setPer] = useState(10);
   const pages = Math.max(1, Math.ceil(groups.length / per));
   const shown = groups.slice(page * per, page * per + per);
   const cell = (ts: Tx[], title: string) => {
@@ -322,6 +344,22 @@ function ByWho({ months, uni, rp, inMonthOf, period, pick, onOpenLines }: { mont
         />
         </div>
       </div>
+      <div className="ovn-who__filters">
+        {who === 'uni' ? (
+          <>
+            <MultiPick id="cl-who-uni" label="Universities" value={fUni} options={optUni} onChange={(x) => (setFUni(x), setPage(0))} empty="All universities" search />
+            <MultiPick id="cl-who-dest" label="Destinations" value={fDest} options={optDest} onChange={(x) => (setFDest(x), setPage(0))} empty="All destinations" />
+            <MultiPick id="cl-who-ip" label="Institution partners" value={fIp} options={optIp} onChange={(x) => (setFIp(x), setPage(0))} empty="All institution partners" search />
+          </>
+        ) : (
+          <MultiPick id="cl-who-reg" label="Sales regions" value={fReg} options={optReg} onChange={(x) => (setFReg(x), setPage(0))} empty="All sales regions" search />
+        )}
+        {filtering && (
+          <button type="button" className="btn btn--link" onClick={clear}>
+            Clear filters
+          </button>
+        )}
+      </div>
       {groups.length ? (
         <div className="ovn-scroll">
           <table className="dov__utab ovn-whotab">
@@ -352,8 +390,9 @@ function ByWho({ months, uni, rp, inMonthOf, period, pick, onOpenLines }: { mont
               ))}
             </tbody>
           </table>
-          {pages > 1 && (
+          {groups.length > 10 && (
             <div className="ovn-who__pager">
+              <SelectMenu id="cl-who-per" label="Rows per page" value={String(per)} options={[10, 25, 50].map((n) => ({ value: String(n), label: `${n} a page` }))} onChange={(v) => (setPer(Number(v)), setPage(0))} />
               <span className="dov__sub">
                 {page * per + 1}–{Math.min(groups.length, page * per + per)} of {groups.length}
               </span>
@@ -367,7 +406,7 @@ function ByWho({ months, uni, rp, inMonthOf, period, pick, onOpenLines }: { mont
           )}
         </div>
       ) : (
-        <p className="dov__none">{who === 'uni' ? `No university money due in the ${period.label.toLowerCase()}.` : `Nothing due to RPs in the ${period.label.toLowerCase()}.`}</p>
+        <p className="dov__none">{filtering ? 'Nothing matches these filters.' : who === 'uni' ? `No university money due in the ${period.label.toLowerCase()}.` : `Nothing due to RPs in the ${period.label.toLowerCase()}.`}</p>
       )}
     </section>
   );
