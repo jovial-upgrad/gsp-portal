@@ -126,7 +126,7 @@ const course = (id: string): CtxCourse | undefined => {
   if (world) return world.courses.get(id);
   const c = courses.get(id);
   // no fee: commission is worked out from the student's own fee on the application (9 Nov)
-  return c && { id: c.id, name: c.name, level: c.level, months: c.months, currency: c.currency, uni: c.uni.id };
+  return c && { id: c.id, name: c.name, level: c.level, months: c.months, currency: c.currency, uni: c.uni.id, mode: c.mode };
 };
 /** Master partners (Jovial, 2 Dec): RP Ops' records, as the engine reads them. */
 let mps: { id: string; name: string; code: string; status: string }[] | null = null;

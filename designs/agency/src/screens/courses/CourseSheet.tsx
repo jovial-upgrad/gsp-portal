@@ -218,7 +218,7 @@ export function CourseSheet({
 
 /* ---------- the header's tags and fact strip ---------- */
 
-const MODE_NOTE: Record<Course['mode'], string> = { 'Full time': 'On campus', 'Part time': 'On campus', Blended: 'On campus and online', Online: 'Online only' };
+const MODE_NOTE: Record<Course['mode'], string> = { 'Full time': 'On campus', 'Part time': 'On campus', Blended: 'On campus and online', Online: 'Online only', Pathway: 'A pathway into a degree' };
 
 function Facts({ c, s, canApply, agency }: { c: Course; s: CourseSearch; canApply: boolean; agency: string }) {
   const noCommission = useHides('courses.commission');

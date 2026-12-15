@@ -397,7 +397,7 @@ export type Charge = { unit: ChargeUnit; n: number | null };
  * Jovial, 2 Dec (A12): `notLevels`, every level except these ("everything but English"); `courseTypes`, direct entry or a
  * pathway (a course's type comes from its level, by Settings' pathway levels).
  */
-export type Cond = { from?: string; to?: string; intakes?: string[]; regions?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[] };
+export type Cond = { from?: string; to?: string; intakes?: string[]; regions?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[]; /** Jovial with Suman, 15 Dec: study modes (Full time, Part time, Online, Blended, Pathway). */ modes?: string[] };
 /** A course's type (Jovial, 2 Dec): direct entry, or a pathway (Settings' pathway levels). */
 export const COURSE_TYPES = ['Direct entry', 'Pathway'] as const;
 export type CourseType = (typeof COURSE_TYPES)[number];
@@ -410,7 +410,7 @@ export const CHARGE_CHOICES = CHARGE_UNITS.filter((x) => x.label !== 'Fees up to
  * (`bands`: the row's students counted on their own, as the terms count, the band setting the row's rate or amount).
  * `region` and `period` are the old single country and study period, still read for records saved with them.
  */
-export type RateRow = { level?: Level; course?: string; campus?: string; regions?: string[]; intakes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null };
+export type RateRow = { level?: Level; course?: string; campus?: string; regions?: string[]; intakes?: string[]; /** Jovial with Suman, 15 Dec: the course's study modes. */ modes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null; /** Jovial with Suman, 15 Dec: the rate by year of the course (year 2 on; the last carries on); `pct` is year 1. */ yearPcts?: number[] };
 /** How a university promotion combines with the rate: the higher wins, it replaces the rate, or it adds its own line. */
 export const PROMO_COMBINES = ['Highest wins', 'Replaces the rate', 'Additional line'] as const;
 export type PromoCombine = (typeof PROMO_COMBINES)[number];
@@ -667,6 +667,12 @@ export const ASKED_RP: RpStatus = 'Invoice requested';
 export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Estimate' : s === 'Invoice requested' ? 'To invoice' : s);
 /** Held lines: In progress, but not ready (Earnings leaves them out of Ready to invoice). */
 export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
+/** Commission overview's month ranges (Jovial, 15 Dec 09:56): looking back over lines that were due, or ahead over lines still open. */
+export const OVERVIEW_PERIODS: readonly { key: string; label: string; months: number; past: boolean; group: string }[] = [
+  ...[3, 6, 9, 12, 18, 24].map((n) => ({ key: `next-${n}`, label: `Next ${n} months`, months: n, past: false, group: 'Ahead' })),
+  ...[3, 6, 9, 12, 18, 24].map((n) => ({ key: `last-${n}`, label: `Last ${n} months`, months: n, past: true, group: 'Back' })),
+];
+export const OVERVIEW_PERIOD_DEFAULT = 'next-6';
 /** Each status's colour (as Pill tones). */
 export const STATUS_TONE: Record<TxStatus, 'ok' | 'gsp' | 'you' | 'bad' | 'uni' | 'grey'> = {
   Expected: 'grey',
@@ -992,6 +998,7 @@ export const condText = (c?: Cond) =>
         c.levels?.length ? c.levels.join(', ') : '',
         c.notLevels?.length ? `every level except ${c.notLevels.join(', ')}` : '',
         c.courseTypes?.length ? `${c.courseTypes.join(', ').toLowerCase()} courses` : '',
+        c.modes?.length ? `${c.modes.join(', ').toLowerCase()} study mode` : '',
         c.courses?.length ? `courses ${c.courses.join(', ')}` : '',
         c.campuses?.length ? `${c.campuses.join(', ')} campus` : '',
         c.intakes?.length ? `intakes ${c.intakes.map(intakeText).join(', ')}` : '',

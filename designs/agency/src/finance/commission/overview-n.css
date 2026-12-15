@@ -119,10 +119,18 @@
 }
 
 /* By university / By RP (Jovial, 15 Dec) */
-.ovn-whotab th[scope='row'] { font-weight: var(--fw-medium); text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.ovn-whotab { width: max-content; min-width: 100%; table-layout: auto; border-collapse: collapse; }
+.ovn-whotab th:first-child { min-width: 180px; max-width: 220px; position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.ovn-whotab td.n, .ovn-whotab th.n { min-width: 112px; }
+.ovn-whotab th[scope='row'] { font-weight: var(--fw-medium); text-align: left; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.ovn-whotab td { vertical-align: top; }
 .ovn-whotab .n { text-align: right; white-space: nowrap; }
-.ovn-who__cell { display: grid; justify-items: end; gap: 2px; width: 100%; padding: var(--sp-4) var(--sp-6); margin: calc(-1 * var(--sp-4)) calc(-1 * var(--sp-6)); border: 0; border-radius: var(--r-sm, 8px); background: none; font: inherit; color: var(--text); cursor: pointer; }
+.ovn-who__cell { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; width: 100%; padding: var(--sp-4) var(--sp-6); margin: 0; border: 0; border-radius: var(--r-sm, 8px); background: none; font: inherit; color: var(--text); cursor: pointer; }
 .ovn-who__cell:hover { background: var(--surface-2); }
 .ovn-who__cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ovn-who__total { font-weight: var(--fw-semi); }
 .ovn-who__pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-12); padding-top: var(--sp-12); }
+
+.ovn-who__aud, .ovn-who__cur { display: block; white-space: nowrap; text-align: right; }
+.ovn-heads { display: flex; align-items: center; gap: var(--sp-12); flex-wrap: wrap; justify-content: flex-end; }
+.ovn-period { min-width: 190px; }

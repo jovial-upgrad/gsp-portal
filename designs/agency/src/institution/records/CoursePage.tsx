@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Field, SelectInput, TextInput } from '../../components/forms';
-import { AREAS, LEVELS, type Area, type IntakeStatus, type Level, type StudyMode } from '../../data/courses';
+import { AREAS, LEVELS, STUDY_MODES, type Area, type IntakeStatus, type Level, type StudyMode } from '../../data/courses';
 import { COUNTRIES, TOP_MARKETS } from '../../data/partners';
 import { UniMark, campusLabel } from '../courses/parts';
 import { CURRENCIES, DURATION_UNITS, MIN_EDUCATION, QUALIFICATIONS, SCALES, SOURCES, TESTS, TEST_MIN, courseUpdated, newRuleId, withSearchFields, type AcademicRule, type CourseRec, type DurationUnit, type EnglishRule, type IntakeDates, type MinEducation, type RegionFee, type Qualification, type Scale, type Source, type Test, type UniRec } from '../data/catalogue';
@@ -403,7 +403,7 @@ function Basics({ c, unis, courses, save }: { c: CourseRec; unis: UniRec[]; cour
         </Field>
         <Field id="icb-mode" label="Study mode" required>
           <SelectInput id="icb-mode" value={v.mode} onChange={(e) => set({ mode: e.target.value as StudyMode })}>
-            {(['Full time', 'Part time', 'Online', 'Blended'] as StudyMode[]).map((m) => (
+            {STUDY_MODES.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>

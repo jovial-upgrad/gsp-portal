@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { MultiPick } from '../../components/MultiPick';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { COUNTRIES } from '../../data/partners';
+import { STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
 import { Toggle } from './layout';
@@ -138,6 +139,8 @@ const COND_KINDS = [
   // Jovial, 2 Dec (A12): every level but some ("everything but English"), and direct entry or pathway courses
   { key: 'notLevels', label: 'Every level except' },
   { key: 'courseTypes', label: 'Course type' },
+  // Jovial with Suman, 15 Dec: study mode, with Pathway
+  { key: 'modes', label: 'Study mode' },
   { key: 'courses', label: 'Courses' },
   { key: 'campuses', label: 'Campuses' },
   { key: 'regions', label: 'Students from' },
@@ -159,7 +162,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
     delete n[k];
     onChange(n);
   };
-  const list = (k: CondKey): string[] => (k === 'levels' || k === 'notLevels' ? o.levels : k === 'courseTypes' ? [...COURSE_TYPES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
+  const list = (k: CondKey): string[] => (k === 'levels' || k === 'notLevels' ? o.levels : k === 'courseTypes' ? [...COURSE_TYPES] : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
   return (
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
@@ -201,7 +204,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
 /* ---------- rate rows ---------- */
 
 export const rateRowBad = (r: RateRow) =>
-  !(r.level || r.course || r.campus || r.regions?.length || r.region || r.intakes?.length || r.period)
+  !(r.level || r.course || r.campus || r.regions?.length || r.region || r.intakes?.length || r.modes?.length || r.period)
     ? 'Choose who the exception is for.'
     : r.bands?.length
       ? bandsError(r.bands)
@@ -209,7 +212,9 @@ export const rateRowBad = (r: RateRow) =>
         ? 'Enter the rate or amount.'
         : r.pct != null && r.pct > 100
           ? 'A rate up to 100%.'
-          : null;
+          : r.yearPcts?.some((y) => !(y >= 0 && y <= 100))
+            ? 'Enter each year’s rate, from 0 to 100.'
+            : null;
 /**
  * Rate exceptions (Jovial, 2 Dec, A2–A4): who it's for (a level, course, campus, students from some countries, some
  * intakes: all dropdowns from the data) and what it pays: a rate or amount, or its own tier bands. The most specific
@@ -237,6 +242,9 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
             {one('level', 'Program level', o.levels, i, r)}
             {one('course', 'Course', o.courses, i, r)}
             {one('campus', 'Campus', o.campuses, i, r)}
+            <Field id={`${id}-modes-${i}`} label="Study mode" optional className="crule__wide">
+              <MultiPick id={`${id}-modes-${i}`} label="Study mode" value={r.modes ?? []} options={[...STUDY_MODES]} onChange={(x) => up(i, { modes: x.length ? x : undefined })} empty="Any study mode" />
+            </Field>
             <Field id={`${id}-regions-${i}`} label="Students from" optional hint={regionHint(regs, o.groups)} className="crule__wide">
               <MultiPick id={`${id}-regions-${i}`} label="Students from" value={regs} options={regionChoices(regs, o.regions, o.groups)} onChange={(x) => up(i, { regions: pruneRegions(x, o.groups), region: undefined })} empty="Anywhere" search />
             </Field>
@@ -277,6 +285,33 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
                   onUnit={(u) => up(i, u === 'amt' ? { amt: r.pct ?? NaN, pct: null } : { pct: r.amt ?? NaN, amt: null })}
                   onValue={(n) => up(i, r.amt != null ? { amt: n ?? NaN } : { pct: n })}
                 />
+                {/* Jovial with Suman, 15 Dec: an exception's rate by year of the course, as the levels' rates */}
+                {r.amt == null && !r.yearPcts?.length && (
+                  <button type="button" className="btn btn--link ced__lby" id={`${id}-byyear-${i}`} onClick={() => up(i, { yearPcts: [NaN] })}>
+                    Set rate by year
+                  </button>
+                )}
+                {r.amt == null && !!r.yearPcts?.length && (
+                  <div className="ced__years" role="group" aria-label={`Exception ${i + 1}: rate by year of the course`}>
+                    {r.yearPcts.map((y, j) => (
+                      <div key={j} className="ced__year">
+                        <label className="ced__lname" htmlFor={`${id}-year-${i}-${j + 2}`}>
+                          Year {j + 2}
+                        </label>
+                        <span className="ced__yin">
+                          <UnitInput id={`${id}-year-${i}-${j + 2}`} label={`Exception ${i + 1}, year ${j + 2}`} unit="pct" cur={cur} value={Number.isNaN(y) ? null : y} invalid={bad} onUnit={() => undefined} onValue={(x) => up(i, { yearPcts: r.yearPcts!.map((z, m) => (m === j ? x ?? NaN : z)) })} fixedUnit />
+                          <button type="button" className="icon-btn" aria-label={`Remove exception ${i + 1} year ${j + 2}`} onClick={() => up(i, { yearPcts: r.yearPcts!.length > 1 ? r.yearPcts!.filter((_, m) => m !== j) : undefined })}>
+                            <Icon name="x" size={16} />
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                    <button type="button" className="btn btn--link ced__lby" onClick={() => up(i, { yearPcts: [...r.yearPcts!, NaN] })}>
+                      Add year {r.yearPcts.length + 2}
+                    </button>
+                    <p className="ced__yhint">The rate above is year 1. A later year pays the last rate here. Chargeable for decides how many years are paid.</p>
+                  </div>
+                )}
               </Field>
             )}
           </RuleCard>

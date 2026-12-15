@@ -3,7 +3,7 @@ import { EditOnly } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Field, SelectInput, TextInput } from '../../components/forms';
-import { AREAS, LEVELS, type Area, type Course, type Level, type StudyMode } from '../../data/courses';
+import { AREAS, LEVELS, STUDY_MODES, type Area, type Course, type Level, type StudyMode } from '../../data/courses';
 import { campusLabel } from '../courses/parts';
 import { blankEntry, type CourseRec, type UniRec } from '../data/catalogue';
 import { same, type CsvRead } from './CsvImport';
@@ -41,7 +41,7 @@ let seq = 0;
 
 /* ---------- 3 Nov: adding courses from a CSV file, with the same basics ---------- */
 
-const MODES: StudyMode[] = ['Full time', 'Part time', 'Online', 'Blended'];
+const MODES: StudyMode[] = [...STUDY_MODES];
 const COLS = ['Course name', 'Course code', 'Campus', 'Program level', 'Study area', 'Study mode'];
 /** The template: its headings (with University first on Courses, where it's for any university). */
 export const courseTemplate = (anyUni: boolean) => [anyUni ? ['University', ...COLS] : COLS];
@@ -275,7 +275,7 @@ export function CourseForm({ f, unis, courses, lockUni = false, onCancel, onSave
         </Field>
         <Field id="ic-mode" label="Study mode">
           <SelectInput id="ic-mode" value={v.mode} onChange={(e) => set({ mode: e.target.value as StudyMode })}>
-            {(['Full time', 'Part time', 'Online', 'Blended'] as StudyMode[]).map((m) => (
+            {STUDY_MODES.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>

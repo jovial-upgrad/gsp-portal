@@ -10,12 +10,13 @@
  * Every figure is worked out from the lines as the engine gives them (nothing typed in), in AUD from the AUD each line
  * keeps (Admin's rate when it was first kept, or Finance's entry), with each currency underneath.
  */
-import { useState } from 'react';
-import { ACTION_FROM, CHASE, EXPECTED_RP, EXPECTED_UNI, HELD, SETTLED, TO_PAY, TO_RECOVER, IN_REVIEW, money, type Side, type TxStatus } from './model';
+import { useState, type ReactNode } from 'react';
+import { ACTION_FROM, CHASE, EXPECTED_RP, EXPECTED_UNI, HELD, OVERVIEW_PERIODS, OVERVIEW_PERIOD_DEFAULT, SETTLED, TO_PAY, TO_RECOVER, IN_REVIEW, money, type Side, type TxStatus } from './model';
 import { sumBy, totalsText, type Result, type Tx } from './engine';
 import { PageHead, Pill, type Tone as PillTone } from '../../institution/records/parts';
 import { Icon } from '../../components/Icon';
 import { Seg } from '../../admin/dashboards/shared';
+import { SelectMenu } from '../../components/SelectMenu';
 import '../../admin/dashboards/dashboards.css';
 import './overview-n.css';
 
@@ -101,14 +102,20 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
   const inT = totals(inNow.flatMap((r) => r.xs));
   const outT = totals(outNow.flatMap((r) => r.xs));
 
-  // the next six months: what comes in and goes out each month, by when each line is due (or earned)
-  const uniOpen = uni.filter(open);
-  const rpOpen = rp.filter(open);
-  const months = Array.from({ length: 6 }, (_, i) => addMonths(thisMonth, i));
-  const six = months.map((m) => {
-    const inMonth = (t: Tx) => monthKey(dayOf(t)) === m || (m === thisMonth && !!dayOf(t) && monthKey(dayOf(t)) < m);
-    return { m, ins: totals(uniOpen.filter(inMonth)), outs: totals(rpOpen.filter(inMonth)) };
-  });
+  // the months chosen (Jovial, 15 Dec 09:56: 3 to 24 months, ahead or back). Ahead: lines not yet settled, by when each
+  // is due (or earned), this month taking anything already late. Back: every line that was due in each month, settled or not.
+  const [periodKey, setPeriodKey] = useState(OVERVIEW_PERIOD_DEFAULT);
+  const period = OVERVIEW_PERIODS.find((x) => x.key === periodKey) ?? OVERVIEW_PERIODS[0];
+  const uniOpen = period.past ? uni : uni.filter(open);
+  const rpOpen = period.past ? rp : rp.filter(open);
+  const months = Array.from({ length: period.months }, (_, i) => addMonths(thisMonth, period.past ? i - period.months : i));
+  const inMonthOf = (m: string) => (t: Tx) => monthKey(dayOf(t)) === m || (!period.past && m === thisMonth && !!dayOf(t) && monthKey(dayOf(t)) < m);
+  const six = months.map((m) => ({ m, ins: totals(uniOpen.filter(inMonthOf(m))), outs: totals(rpOpen.filter(inMonthOf(m))) }));
+  const periodPick = (id: string) => (
+    <div className="ovn-period">
+      <SelectMenu id={id} label="Months" value={period.key} options={OVERVIEW_PERIODS.map((x) => ({ value: x.key, label: x.label, group: x.group }))} onChange={setPeriodKey} />
+    </div>
+  );
   const noRate = six.some((r) => r.ins.noRate || r.outs.noRate) || inT.noRate > 0 || outT.noRate > 0;
 
   // needs a look: only what has something in it
@@ -218,8 +225,8 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
       </div>
 
       {/* 3. what's coming */}
-      <SixMonths rows={six} />
-      <ByWho months={months} uni={uniOpen} rp={rpOpen} thisMonth={thisMonth} onOpenLines={onOpenLines} />
+      <SixMonths rows={six} period={period} pick={periodPick('cl-period')} />
+      <ByWho months={months} uni={uniOpen} rp={rpOpen} inMonthOf={inMonthOf} period={period} pick={periodPick('cl-period-who')} onOpenLines={onOpenLines} />
       {noRate && <p className="ovn-foot">Some lines have no AUD rate in Admin › Currency Exchange, so they count in their own currency only.</p>}
 
       {/* 4. what needs a look */}
@@ -245,13 +252,13 @@ type Six = { m: string; ins: ReturnType<typeof totals>; outs: ReturnType<typeof 
  * each), one row each, a column per month and the six months' total, in AUD with each currency under it; biggest
  * first, 10 a page. A cell opens Commission lines on its lines (where the role has Commission lines).
  */
-function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; uni: Tx[]; rp: Tx[]; thisMonth: string; onOpenLines?: (side: Side, ids: string[], title: string) => void }) {
+type Period = (typeof OVERVIEW_PERIODS)[number];
+function ByWho({ months, uni, rp, inMonthOf, period, pick, onOpenLines }: { months: string[]; uni: Tx[]; rp: Tx[]; inMonthOf: (m: string) => (t: Tx) => boolean; period: Period; pick: ReactNode; onOpenLines?: (side: Side, ids: string[], title: string) => void }) {
   const [who, setWho] = useState<'uni' | 'rp'>('uni');
   const [page, setPage] = useState(0);
   const xs = who === 'uni' ? uni : rp;
-  const inMonth = (t: Tx, m: string) => monthKey(dayOf(t)) === m || (m === thisMonth && !!dayOf(t) && monthKey(dayOf(t)) < m);
-  const last = months[months.length - 1];
-  const inSix = (t: Tx) => !!dayOf(t) && monthKey(dayOf(t)) <= last;
+  const inMonth = (t: Tx, m: string) => inMonthOf(m)(t);
+  const inSix = (t: Tx) => months.some((m) => inMonth(t, m));
   const keyOf = (t: Tx) => (who === 'uni' ? t.uni : t.rp);
   const nameOf = (t: Tx) => (who === 'uni' ? t.uniName : t.rpName);
   const groups = [...new Set(xs.filter(inSix).map(keyOf))].map((k) => {
@@ -266,8 +273,15 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
     if (!ts.length) return <span className="dov__sub">—</span>;
     const body = (
       <>
-        <span className="num">{aud(t.aud)}</span>
-        {Object.keys(t.by).length > 1 || !t.by.AUD ? <span className="dov__sub num">{totalsText(t.by)}</span> : null}
+        <span className="num ovn-who__aud">{aud(t.aud)}</span>
+        {/* each currency on its own line, so a cell never runs into the next (Jovial, 15 Dec 09:55) */}
+        {Object.keys(t.by).length > 1 || !t.by.AUD
+          ? Object.entries(t.by).map(([c, v]) => (
+              <span key={c} className="dov__sub num ovn-who__cur">
+                {money(v as number, c)}
+              </span>
+            ))
+          : null}
       </>
     );
     return onOpenLines ? (
@@ -285,8 +299,18 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
           <h2 className="dov__h" id="cl-who">
             {who === 'uni' ? 'By university' : 'By RP'}
           </h2>
-          <p className="dov__clead">{who === 'uni' ? 'What each university should pay GSP, month by month, by when each line is due.' : 'What GSP should pay each RP, month by month, by when each line is due.'} AUD; anything overdue counts in this month.</p>
+          <p className="dov__clead">{period.past
+              ? who === 'uni'
+                ? `What each university was due to pay GSP in the ${period.label.toLowerCase()}, settled or not.`
+                : `What GSP was due to pay each RP in the ${period.label.toLowerCase()}, settled or not.`
+              : who === 'uni'
+                ? `What each university should pay GSP in the ${period.label.toLowerCase()}, by when each line is due; anything overdue counts in this month.`
+                : `What GSP should pay each RP in the ${period.label.toLowerCase()}, by when each line is due; anything overdue counts in this month.`}{' '}
+            AUD.
+          </p>
         </div>
+        <div className="ovn-heads">
+        {pick}
         <Seg
           label="Show by"
           value={who}
@@ -296,6 +320,7 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
             ['rp', 'RPs'],
           ]}
         />
+        </div>
       </div>
       {groups.length ? (
         <div className="ovn-scroll">
@@ -309,7 +334,7 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
                   </th>
                 ))}
                 <th scope="col" className="n">
-                  Six months
+                  Total
                 </th>
               </tr>
             </thead>
@@ -322,7 +347,7 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
                       {cell(ts, `${g.name}, ${monthWords(months[i])}`)}
                     </td>
                   ))}
-                  <td className="n ovn-who__total">{cell(g.all, `${g.name}, the next six months`)}</td>
+                  <td className="n ovn-who__total">{cell(g.all, `${g.name}, ${period.label.toLowerCase()}`)}</td>
                 </tr>
               ))}
             </tbody>
@@ -342,7 +367,7 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
           )}
         </div>
       ) : (
-        <p className="dov__none">{who === 'uni' ? 'No university money due in the next six months.' : 'Nothing due to RPs in the next six months.'}</p>
+        <p className="dov__none">{who === 'uni' ? `No university money due in the ${period.label.toLowerCase()}.` : `Nothing due to RPs in the ${period.label.toLowerCase()}.`}</p>
       )}
     </section>
   );
@@ -352,7 +377,7 @@ function ByWho({ months, uni, rp, thisMonth, onOpenLines }: { months: string[]; 
  * The next six months as paired bars (in, out) on one axis, AUD, with the difference under each month; hover or focus
  * a month for its figures and currencies; the same figures as a table one click away (Nesil's Chart / Table switch).
  */
-function SixMonths({ rows }: { rows: Six[] }) {
+function SixMonths({ rows, period, pick }: { rows: Six[]; period: Period; pick: ReactNode }) {
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<'chart' | 'table'>('chart');
   const max = Math.max(1, ...rows.flatMap((r) => [r.ins.aud, r.outs.aud]));
@@ -378,13 +403,19 @@ function SixMonths({ rows }: { rows: Six[] }) {
       <div className="dov__uhead">
         <div>
           <h2 className="dov__h" id="cl-six">
-            The next six months
+            Money in and out, month by month
           </h2>
-          <p className="dov__clead">Lines not yet paid, by the month they’re due (or earned, before they’re invoiced). This month includes anything already late.</p>
+          <p className="dov__clead">
+            {period.past
+              ? `${period.label}: every line that was due in each month, settled or not.`
+              : `${period.label}: lines not yet paid, by the month they’re due (or earned, before they’re invoiced). This month includes anything already late.`}
+          </p>
         </div>
+        <div className="ovn-heads">
+        {pick}
         <Seg
           id="cl-six-view"
-          label="Show the next six months as"
+          label="Show the months as"
           value={view}
           onChange={(v) => (setView(v), setHover(null))}
           opts={[
@@ -392,6 +423,7 @@ function SixMonths({ rows }: { rows: Six[] }) {
             ['table', 'Table'],
           ]}
         />
+        </div>
       </div>
       {view === 'table' ? (
         <div className="ovn-scroll">
@@ -464,7 +496,7 @@ function SixMonths({ rows }: { rows: Six[] }) {
                   {bar(r.ins.aud, cx - bw - 1, 'ovn-bar ovn-bar--in')}
                   {bar(r.outs.aud, cx + 1, 'ovn-bar ovn-bar--out')}
                   <text x={cx} y={H - B + 18} textAnchor="middle" className="ovn-xm">
-                    {monthShort(r.m)}
+                    {rows.length <= 12 || i % Math.ceil(rows.length / 12) === 0 ? monthShort(r.m) : ''}
                   </text>
                 </g>
               );

@@ -29,7 +29,7 @@ export type CtxRp = { id: string; name: string; code: string; country: string; r
 /** A master partner, as the engine reads it (Jovial, 2 Dec). */
 export type CtxMp = { id: string; name: string; code?: string };
 /** A course as the engine reads it: no fee (the application holds the student's own). */
-export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string };
+export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string; /** The course's study mode (Courses). */ mode?: string };
 /** `claimWarnDays`: how near the end of an invoice window a line is flagged (claimSoon): work rule T105's days. */
 /** `fx` (Jovial, 14 Dec): Admin › Currency exchange's current week, AUD for one unit of each currency. */
 export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[]; claimWarnDays?: number; fx?: { week: string; rows: { code: string; aud: number }[] } };
@@ -545,7 +545,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const u = c ? uniOf.get(c.uni) : undefined;
     if (!c || !u) continue;
     const T = termsOfUni(u.id, startOf(e), e.app);
-    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e), courseType: courseTypeOf(c.level, S) };
+    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e), courseType: courseTypeOf(c.level, S), mode: c.mode };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
     const missing = feesMissing(e, T, { country: u.country, studentTypes: S.studentTypes, typeCountries: S.studentTypeCountries });
@@ -911,13 +911,21 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       for (const q of p.periods) {
         const rt = pickRate(T, p.who, q.k, S);
         // Jovial, 14 Dec: a level's rate can differ by year of the course (year 1 is the level's rate)
-        const yr = rt.best?.src === 'level' && rt.best.pct != null && rt.best.level && byYear(T, rt.best.level) ? yearRateAt(T, rt.best.level, q.y) : null;
+        const yr =
+          rt.best?.src === 'level' && rt.best.pct != null && rt.best.level && byYear(T, rt.best.level)
+            ? yearRateAt(T, rt.best.level, q.y)
+            : // Jovial with Suman, 15 Dec: an exception's rate by year too (year 1 is its rate; the last listed carries on)
+              rt.best?.src === 'row' && rt.best.pct != null && !rt.best.bands?.length && rt.best.yearPcts?.length
+              ? q.y <= 1
+                ? rt.best.pct
+                : rt.best.yearPcts[Math.min(q.y - 2, rt.best.yearPcts.length - 1)]
+              : null;
         const row = rt.best && yr != null ? { ...rt.best, pct: yr } : rt.best;
         const steps: Step[] = [...head, step('Period', `${q.label}: ${q.chargeWhy}. Due on ${q.dateWhy}.`)];
         // QA r3b (P10): only the exceptions that don't cover the student are named; the other levels' rates go without saying
         steps.push(step('Rate', row ? `Uses ${rowLabel(row, cur)}${row.src === 'row' ? (rt.tie ? ' (exceptions match equally: the highest rate wins)' : ' (the most specific exception that matches)') : ''}.${rt.no.some((n) => n.x.src === 'row') ? ` Exceptions that don’t cover this student: ${rt.no.filter((n) => n.x.src === 'row').map((n) => `${rowLabel(n.x, cur)} (${n.why.join('; ')})`).join(' | ')}.` : ''}` : 'No rate matches this student: the line can’t be priced until a rate is added.'));
         if (!row) continue;
-        if (yr != null) steps.push(step('Rate by year', `${row.level} pays ${levelRateText(T, row.level!, cur)}. This is year ${q.y} of the course: ${pct(yr)}.`));
+        if (yr != null) steps.push(step('Rate by year', row.src === 'row' ? `Exception ${row.idx} pays ${[row.pct ?? 0, ...(row.yearPcts ?? [])].map((n, i) => `${pct(n)} year ${i + 1}`).join(', ')}. This is year ${q.y} of the course: ${pct(yr)}.` : `${row.level} pays ${levelRateText(T, row.level!, cur)}. This is year ${q.y} of the course: ${pct(yr)}.`));
         let rate = row.pct;
         let fixed = row.amt;
         // Jovial, 2 Dec (A4): a rate row's own tiers: its students counted on their own, as the terms count, the band

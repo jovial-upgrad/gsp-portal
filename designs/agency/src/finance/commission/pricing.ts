@@ -77,7 +77,7 @@ export function periodCovers(spec: string | undefined, k: number) {
   return Number(s) === k;
 }
 /** The student a rule is tested against. */
-export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string; /** Jovial, 2 Dec: direct entry or a pathway, from Settings' pathway levels. */ courseType?: CourseType };
+export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string; /** Jovial, 2 Dec: direct entry or a pathway, from Settings' pathway levels. */ courseType?: CourseType; /** The course's study mode (Jovial with Suman, 15 Dec). */ mode?: string };
 /** A course's type from its level (Jovial, 2 Dec, A12): Settings' pathway levels are pathways, the rest direct entry. */
 export const courseTypeOf = (level: Level, S: Pick<Settings, 'pathwayLevels'>): CourseType => ((S.pathwayLevels ?? []).includes(level) ? 'Pathway' : 'Direct entry');
 /** Why a condition doesn't cover the student (empty: it does). Matched on the intake start, not the enrolment or census date. */
@@ -94,6 +94,7 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
   if (c.notLevels?.length && c.notLevels.includes(w.level)) why.push(`every level except ${c.notLevels.join(', ')}; this is ${w.level}`);
   if (c.courseTypes?.length && w.courseType && !c.courseTypes.includes(w.courseType)) why.push(`${c.courseTypes.join(', ').toLowerCase()} courses only; this is ${w.courseType.toLowerCase()}`);
   if (c.campuses?.length && !c.campuses.some((x) => lc(x) === lc(w.campus))) why.push(`campuses ${c.campuses.join(', ')} only; this is ${w.campus || 'not given'}`);
+  if (c.modes?.length && !c.modes.includes(w.mode ?? '')) why.push(`${c.modes.join(', ').toLowerCase()} courses only; this is ${(w.mode || 'not given').toLowerCase()}`);
   return why;
 }
 
@@ -102,9 +103,9 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
 export type Row = RateRow & { src: 'level' | 'row'; idx: number };
 /** A row's countries or region groups: the list, or the old single one. */
 export const rowRegions = (x: RateRow) => (x.regions?.length ? x.regions : x.region ? [x.region] : []);
-type RowKey = 'level' | 'course' | 'campus' | 'regions' | 'intakes' | 'period';
+type RowKey = 'level' | 'course' | 'campus' | 'regions' | 'intakes' | 'modes' | 'period';
 const rowKeys = (x: RateRow): RowKey[] =>
-  (['level', 'course', 'campus', 'regions', 'intakes', 'period'] as const).filter((k) => (k === 'regions' ? rowRegions(x).length > 0 : k === 'intakes' ? !!x.intakes?.length : x[k] != null && x[k] !== ''));
+  (['level', 'course', 'campus', 'regions', 'intakes', 'modes', 'period'] as const).filter((k) => (k === 'regions' ? rowRegions(x).length > 0 : k === 'intakes' ? !!x.intakes?.length : k === 'modes' ? !!x.modes?.length : x[k] != null && x[k] !== ''));
 export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Row[] {
   const rows: Row[] = [];
   Object.entries(t.rates ?? {}).forEach(([L, v]) => v != null && rows.push({ src: 'level', level: L as Level, pct: Number(v), amt: null, idx: 0 }));
@@ -113,7 +114,7 @@ export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Ro
   return rows;
 }
 export function rowLabel(x: Row, cur: string) {
-  const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'regions' ? `students from ${rowRegions(x).join(', ')}` : k === 'intakes' ? `intakes ${x.intakes!.map(monthName).join(', ')}` : k === 'campus' ? `${x.campus} campus` : String(x[k])));
+  const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'regions' ? `students from ${rowRegions(x).join(', ')}` : k === 'intakes' ? `intakes ${x.intakes!.map(monthName).join(', ')}` : k === 'campus' ? `${x.campus} campus` : k === 'modes' ? `${x.modes!.join(', ').toLowerCase()} courses` : String(x[k])));
   const tiers = x.bands?.length ? `, tiers ${x.bands.map((b) => `${b.from}${b.to == null ? '+' : `–${b.to}`}: ${bandValue(b, cur)}`).join(', ')}` : '';
   return `${x.src === 'level' ? 'Rates by level' : `Exception ${x.idx}`}: ${keys.join(' · ') || 'any course'} → ${x.amt != null ? `${money(x.amt, cur)} fixed` : pct(x.pct ?? 0)}${tiers}`;
 }
@@ -125,6 +126,7 @@ function rowTest(x: Row, w: Who, k: number, S: Pick<Settings, 'regionGroups'>) {
   const regs = rowRegions(x);
   if (regs.length && !regs.some((r) => regionCovers(S, r, w.nationality))) why.push(`students from ${regs.join(', ')}; this student is from ${w.nationality || 'an unknown country'}`);
   if (x.intakes?.length && !x.intakes.includes(w.start.slice(0, 7))) why.push(`intakes ${x.intakes.map(monthName).join(', ')}; this is ${monthName(w.start.slice(0, 7))}`);
+  if (x.modes?.length && !x.modes.includes(w.mode ?? '')) why.push(`${x.modes.join(', ').toLowerCase()} courses; this is ${(w.mode || 'not given').toLowerCase()}`);
   if (x.period && !periodCovers(x.period, k)) why.push(`study period ${x.period}, this is period ${k}`);
   return why;
 }

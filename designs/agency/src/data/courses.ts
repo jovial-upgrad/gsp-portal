@@ -422,7 +422,9 @@ function build(): Course[] {
 
 /* ---------- the detail a course page needs (its own random stream, so adding it changed no other data) ---------- */
 
-export type StudyMode = 'Full time' | 'Part time' | 'Blended' | 'Online';
+/** How a course is taught. Jovial with Suman, 15 Dec: Pathway is a study mode too, so terms can price pathway courses. */
+export const STUDY_MODES = ['Full time', 'Part time', 'Online', 'Blended', 'Pathway'] as const;
+export type StudyMode = (typeof STUDY_MODES)[number];
 /** Most courses for international students are full time; a few are blended, part time or online. From the course's id, so no other data moves. */
 function modeOf(id: string): StudyMode {
   let h = 0;
