@@ -136,8 +136,7 @@ function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid, pctO
 
 const COND_KINDS = [
   { key: 'levels', label: 'Program levels' },
-  // Jovial, 2 Dec (A12): every level but some ("everything but English"), and direct entry or pathway courses
-  { key: 'notLevels', label: 'Every level except' },
+  // Jovial, 2 Dec (A12): direct entry or pathway courses. 15 Dec 10:07: no "Every level except" (Program levels does it)
   { key: 'courseTypes', label: 'Course type' },
   // Jovial with Suman, 15 Dec: study mode, with Pathway
   { key: 'modes', label: 'Study mode' },
@@ -162,7 +161,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
     delete n[k];
     onChange(n);
   };
-  const list = (k: CondKey): string[] => (k === 'levels' || k === 'notLevels' ? o.levels : k === 'courseTypes' ? [...COURSE_TYPES] : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
+  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'courseTypes' ? [...COURSE_TYPES] : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
   return (
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
@@ -178,7 +177,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
               value={k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])}
               // values saved earlier stay on the list even when the catalogue no longer has them
               options={k.key === 'regions' ? regionChoices(c.regions ?? [], o.regions, o.groups) : [...new Set([...(k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])), ...list(k.key)])]}
-              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' || k.key === 'notLevels' ? (x as Level[]) : k.key === 'courseTypes' ? (x as CourseType[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
+              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' ? (x as Level[]) : k.key === 'courseTypes' ? (x as CourseType[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
               empty="Choose"
               search={list(k.key).length > 10}
             />
