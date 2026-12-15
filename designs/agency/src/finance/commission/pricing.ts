@@ -7,7 +7,7 @@
  * retrospective or not), the Tier bonus line above the base rate, the first-year cap, band bonuses and bonus schemes.
  * Pure functions: engine.ts calls them and turns what they give into lines.
  */
-import type { AddlKind, Band, BonusScheme, Cond, CourseType, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
+import type { AddlKind, Band, BonusScheme, Cond, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
 import { CHARGE_UNITS, PAY_UNITS, TRIGGERS, dayText, money, netOff, pct, roundMoney } from './model';
 import type { Level } from './model';
 
@@ -77,9 +77,8 @@ export function periodCovers(spec: string | undefined, k: number) {
   return Number(s) === k;
 }
 /** The student a rule is tested against. */
-export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string; /** Jovial, 2 Dec: direct entry or a pathway, from Settings' pathway levels. */ courseType?: CourseType; /** The course's study mode (Jovial with Suman, 15 Dec). */ mode?: string };
+export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string; /** The course's study mode (Jovial with Suman, 15 Dec); Pathway is a study mode. */ mode?: string };
 /** A course's type from its level (Jovial, 2 Dec, A12): Settings' pathway levels are pathways, the rest direct entry. */
-export const courseTypeOf = (level: Level, S: Pick<Settings, 'pathwayLevels'>): CourseType => ((S.pathwayLevels ?? []).includes(level) ? 'Pathway' : 'Direct entry');
 /** Why a condition doesn't cover the student (empty: it does). Matched on the intake start, not the enrolment or census date. */
 export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionGroups'>): string[] {
   if (!c) return [];
@@ -92,7 +91,9 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
   if (c.courses?.length && !c.courses.some((x) => lc(x) === lc(w.course))) why.push(`courses ${c.courses.join(', ')} only; this is ${w.course}`);
   if (c.levels?.length && !c.levels.includes(w.level)) why.push(`levels ${c.levels.join(', ')} only; this is ${w.level}`);
   if (c.notLevels?.length && c.notLevels.includes(w.level)) why.push(`every level except ${c.notLevels.join(', ')}; this is ${w.level}`);
-  if (c.courseTypes?.length && w.courseType && !c.courseTypes.includes(w.courseType)) why.push(`${c.courseTypes.join(', ').toLowerCase()} courses only; this is ${w.courseType.toLowerCase()}`);
+  // a condition saved before 15 Dec as a course type reads the study mode: Pathway is the study mode, Direct entry any other
+  const typeOf = w.mode === 'Pathway' ? 'Pathway' : 'Direct entry';
+  if (c.courseTypes?.length && !c.courseTypes.includes(typeOf)) why.push(`${c.courseTypes.join(', ').toLowerCase()} courses only; this is ${typeOf.toLowerCase()}`);
   if (c.campuses?.length && !c.campuses.some((x) => lc(x) === lc(w.campus))) why.push(`campuses ${c.campuses.join(', ')} only; this is ${w.campus || 'not given'}`);
   if (c.modes?.length && !c.modes.includes(w.mode ?? '')) why.push(`${c.modes.join(', ').toLowerCase()} courses only; this is ${(w.mode || 'not given').toLowerCase()}`);
   return why;

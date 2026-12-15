@@ -29,7 +29,7 @@ try {
   const res = run(base);
 
   /* ---------- pure rules ---------- */
-  const who = { level: 'Undergraduate', course: 'Nursing', nationality: 'India', start: '2027-02-15', courseType: 'Direct entry' };
+  const who = { level: 'Undergraduate', course: 'Nursing', nationality: 'India', start: '2027-02-15', mode: 'Full time' };
   const row = (r) => ({ ...r, src: 'row', idx: 1 });
   const someRegion = Object.keys(S.regionGroups).find((k) => S.regionGroups[k].includes('India'));
   ok('A3: an exception for several countries covers a student from any of them', pricing.rowCovers({ regions: ['Nepal', 'India'], pct: 20, amt: null }, who, S) && !pricing.rowCovers({ regions: ['Nepal', 'Vietnam'], pct: 20, amt: null }, who, S));
@@ -39,8 +39,9 @@ try {
   const picked = pricing.pickRate({ rates: { 'Undergraduate': 15 }, fixed: {}, rateRows: [{ regions: ['India'], pct: 18, amt: null }, { regions: ['India'], course: 'Nursing', pct: 22, amt: null }] }, who, 1, S);
   ok('the most specific exception wins', JSON.stringify(picked).includes('22'), JSON.stringify(picked).slice(0, 200));
   ok('A12: “every level except” leaves out the levels named', !pricing.condTest({ notLevels: ['English'] }, who, S).length && pricing.condTest({ notLevels: ['Undergraduate'] }, who, S).length > 0);
-  ok('A12: course type comes from Settings’ pathway levels', pricing.courseTypeOf('English', S) === 'Pathway' && pricing.courseTypeOf('Undergraduate', S) === 'Direct entry');
-  ok('A12: a condition on course type', !pricing.condTest({ courseTypes: ['Direct entry'] }, who, S).length && pricing.condTest({ courseTypes: ['Pathway'] }, who, S).length > 0);
+  // Jovial, 15 Dec 10:09: a pathway is a course whose study mode is Pathway, never a level
+  ok('a study mode condition', !pricing.condTest({ modes: ['Full time'] }, who, S).length && pricing.condTest({ modes: ['Pathway'] }, who, S).length > 0 && !pricing.condTest({ modes: ['Pathway'] }, { ...who, level: 'English', mode: 'Pathway' }, S).length);
+  ok('a course type saved earlier reads the study mode', !pricing.condTest({ courseTypes: ['Direct entry'] }, who, S).length && pricing.condTest({ courseTypes: ['Pathway'] }, who, S).length > 0);
   ok('A12: course types are a list in the model, not in a form', Array.isArray(model.COURSE_TYPES) && model.COURSE_TYPES.length >= 2);
   ok('A4: a band can pay an amount', pricing.bandValue({ from: 1, to: null, pct: 0, amt: 500 }, 'AUD').includes('500') && pricing.bandValue({ from: 1, to: null, pct: 12 }, 'AUD').includes('12%'));
   ok('A4: bands paying amounts are valid', !(await vite.ssrLoadModule('/src/finance/commission/parts.tsx')).bandsError([{ from: 1, to: 10, pct: 0, amt: 300 }, { from: 11, to: null, pct: 14 }]));

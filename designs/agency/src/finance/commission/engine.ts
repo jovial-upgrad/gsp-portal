@@ -17,7 +17,7 @@ import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destinatio
 import { addlPaidOf, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
-import { bandIndex, bandValue, bonusAmount, courseTypeOf, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
+import { bandIndex, bandValue, bonusAmount, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
 import { termsVersions, versionLabel } from './words';
 
 /* ---------- context: what the engine reads from other modules ---------- */
@@ -545,7 +545,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const u = c ? uniOf.get(c.uni) : undefined;
     if (!c || !u) continue;
     const T = termsOfUni(u.id, startOf(e), e.app);
-    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e), courseType: courseTypeOf(c.level, S), mode: c.mode };
+    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e), mode: c.mode };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
     const missing = feesMissing(e, T, { country: u.country, studentTypes: S.studentTypes, typeCountries: S.studentTypeCountries });

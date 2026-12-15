@@ -8,7 +8,7 @@ import { STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
 import { Toggle } from './layout';
-import { ADDL_KINDS, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, COURSE_TYPES, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type CourseType, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { ADDL_KINDS, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -136,9 +136,8 @@ function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid, pctO
 
 const COND_KINDS = [
   { key: 'levels', label: 'Program levels' },
-  // Jovial, 2 Dec (A12): direct entry or pathway courses. 15 Dec 10:07: no "Every level except" (Program levels does it)
-  { key: 'courseTypes', label: 'Course type' },
-  // Jovial with Suman, 15 Dec: study mode, with Pathway
+  // Jovial, 15 Dec 10:07–10:09: no "Every level except" (Program levels does it) and no "Course type": a pathway is a
+  // course whose study mode is Pathway, nothing else
   { key: 'modes', label: 'Study mode' },
   { key: 'courses', label: 'Courses' },
   { key: 'campuses', label: 'Campuses' },
@@ -151,17 +150,17 @@ type CondKey = (typeof COND_KINDS)[number]['key'];
 /** Drops empty conditions before saving. */
 export const cleanCond = (c?: Cond): Cond => Object.fromEntries(Object.entries(c ?? {}).filter(([, v]) => (Array.isArray(v) ? v.length : !!v))) as Cond;
 /** Who a rule covers: everyone, unless conditions are added (each one a dropdown, or a date). */
-export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond | undefined; onChange: (c: Cond) => void; o: CondOpts }) {
+export function CondEditor({ id, value, onChange, o, omit = [] }: { id: string; value: Cond | undefined; onChange: (c: Cond) => void; o: CondOpts; /** Conditions asked for on their own, above. */ omit?: CondKey[] }) {
   const c = value ?? {};
-  const on = COND_KINDS.filter((k) => k.key in c);
-  const left = COND_KINDS.filter((k) => !(k.key in c));
+  const on = COND_KINDS.filter((k) => k.key in c && !omit.includes(k.key));
+  const left = COND_KINDS.filter((k) => !(k.key in c) && !omit.includes(k.key));
   const set = (k: CondKey, v: unknown) => onChange({ ...c, [k]: v });
   const drop = (k: CondKey) => {
     const n = { ...c };
     delete n[k];
     onChange(n);
   };
-  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'courseTypes' ? [...COURSE_TYPES] : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
+  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
   return (
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
@@ -177,7 +176,7 @@ export function CondEditor({ id, value, onChange, o }: { id: string; value: Cond
               value={k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])}
               // values saved earlier stay on the list even when the catalogue no longer has them
               options={k.key === 'regions' ? regionChoices(c.regions ?? [], o.regions, o.groups) : [...new Set([...(k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])), ...list(k.key)])]}
-              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' ? (x as Level[]) : k.key === 'courseTypes' ? (x as CourseType[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
+              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' ? (x as Level[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
               empty="Choose"
               search={list(k.key).length > 10}
             />
@@ -401,8 +400,12 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
               {opts(ADDL_PAID)}
             </SelectInput>
           </Field>
+          {/* Jovial, 15 Dec 10:09: additional commission asks for the study mode, every time */}
+          <Field id={`${id}-modes-${i}`} label="Study mode" optional className="crule__wide" hint="Pathway: courses whose study mode is Pathway.">
+            <MultiPick id={`${id}-modes-${i}`} label="Study mode" value={a.cond?.modes ?? []} options={[...STUDY_MODES]} onChange={(x) => up(i, { cond: { ...(a.cond ?? {}), modes: x } })} empty="Any study mode" />
+          </Field>
           <div className="crule__wide">
-            <CondEditor id={`${id}-cond-${i}`} value={a.cond} o={o} onChange={(cond) => up(i, { cond })} />
+            <CondEditor id={`${id}-cond-${i}`} value={a.cond} o={o} onChange={(cond) => up(i, { cond })} omit={['modes']} />
           </div>
         </RuleCard>
       ))}

@@ -45,7 +45,6 @@ export const sampleSettings = (): Settings => ({
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
   // Jovial, 2 Dec: pathway courses are these levels; the invoice window is flagged 30 days before it closes
-  pathwayLevels: ['Foundation', 'English'],
   feeGateFields: ['tuition fee', 'material fee', 'scholarship'],
   liveFrom: '2026-11-02',
   // Jovial, 10 Nov (Q44): why a university paid less than a line

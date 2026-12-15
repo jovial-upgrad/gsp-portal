@@ -78,8 +78,6 @@ export type Settings = {
    * application can't move until these Key details are in (0 counts: entered as none).
    */
   feeGateFrom: string;
-  /** Jovial, 2 Dec (A12): the program levels that are pathway courses; every other level is direct entry. */
-  pathwayLevels?: Level[];
   /** Jovial, 2 Dec (A10): days before a line's invoice window closes that it's flagged as closing soon. */
   feeGateFields: FeeGateField[];
   /** The day commissions went live on the portal (17 Nov: old commissions stay in the old portal): no task's clock starts before it. */
