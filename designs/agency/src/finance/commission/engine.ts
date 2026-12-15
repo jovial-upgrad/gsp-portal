@@ -14,7 +14,7 @@
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
-import { addlPaidOf, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
+import { addlPaidOf, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, courseTypeOf, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -860,6 +860,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
 
     const uniTxs: (Tx & { _base: number })[] = [];
     const rpTxs: (Tx & { _base: number })[] = [];
+    // Jovial, 15 Dec: the % of tuition notices that cover this application but don't apply (one applies), with why
+    const tpLost = new Map<string, string>();
     const tr = state.terms.find((t) => t.uni === u.id);
     let uniNote: string | undefined;
     let rpNote: string | undefined;
@@ -1333,7 +1335,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
       // Jovial, 14 Dec (late): a % of tuition notice is paid alone: the RP gets the notice's % of the tuition fee and no
       // agreement commission on that student (no share of GSP's lines, no agreement bonus)
-      const tpAlone = covering0.find((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null);
+      // Jovial, 15 Dec: only one % of tuition notice applies (one naming the RP, then the higher %, then the first issued)
+      const tpPick = tuitionNoticeFor(covering0, u.id, e.rp);
+      const tpAlone = tpPick.win;
+      tpPick.lost.forEach((nt) => tpLost.set(nt.id, `only one % of tuition notice applies; ${tpAlone!.name} does (${tpPick.why})`));
+      if (tpAlone && tpPick.lost.length) rpSteps.push(step('One % of tuition notice', `${tpPick.lost.length + 1} % of tuition notices cover this student: ${tpAlone.name} applies because ${tpPick.why}. ${tpPick.lost.map((x) => x.name).join(', ')}: not applied.`));
       if (tpAlone) {
         share = 0;
         reached = 0;
@@ -1403,7 +1409,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const own = (nt.tuitionByUni ?? []).some((r) => r.uni === u.id);
           const v = (round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur) * tp) / 100;
           // Q151 (Jovial, 16 Nov): if the RP gets more than GSP earns on a student, it gets more: no exception
-          drafts.push({ fee: round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur), slot: `tp:${nt.id}`, type: 'Bonus', what: `${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: v, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}: ${pct(tp)} of the student’s final tuition fee${own ? ` (${u.name}’s own rate in the notice)` : ''}. Paid in place of the RP’s agreement commission.`)] });
+          drafts.push({ fee: round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur), slot: `tp:${nt.id}`, type: 'Bonus', what: `${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: v, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}: ${pct(tp)} of the student’s final tuition fee${own ? ` (${u.name}’s own rate in the notice)` : ''}. Paid in place of the RP’s agreement commission.`), ...(tpLost.has(nt.id) ? [step('Notice not applied', `Not payable: ${tpLost.get(nt.id)}.`)] : tpPick.lost.length ? [step('The notice that applies', `${nt.name} applies because ${tpPick.why}; ${tpPick.lost.map((x) => x.name).join(', ')} ${tpPick.lost.length === 1 ? 'isn’t' : 'aren’t'} applied.`)] : [])] });
         });
       (tpAlone ? [] : A.bonuses ?? []).forEach((b) => {
         if (b.when === 'Every enrolment' || n === b.nth) drafts.push({ slot: `ab:${b.id}`, type: 'Bonus', what: `${b.desc} (${ag.name})${b.when === 'Every enrolment' ? '' : `: enrolment ${b.nth}`}`, rpWhat: `Bonus: ${b.desc}`, amount: b.amount, trigger: firstT?.trigger ?? e.enrolled, currency: b.currency || undefined, trace: [step('Agreement bonus', `${b.desc}: ${money(b.amount, b.currency || cur)}${b.when === 'Every enrolment' ? ' on every enrolment' : `, on the ${b.nth}th enrolment GSP is paid for in the window`}.`)] });
@@ -1567,6 +1573,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         t.status = e.ended && !t.requested ? 'Not payable' : 'Expected';
         if (t.status === 'Not payable') t.nopayWhy = e.ended;
         if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
+      }
+      // Jovial, 15 Dec: a % of tuition notice that doesn't apply (another does): its line stays, Not payable
+      if (t.notice && tpLost.has(t.notice) && !t.mp && !paidRp.has(t.id) && !t.credited && !t.requested && t.status !== 'Not payable') {
+        t.status = 'Not payable';
+        t.nopayWhy = `Notice not applied: ${tpLost.get(t.notice)}`;
       }
       if (t.status === 'Not payable' && e.ended) t.nopayWhy = e.ended;
       else if (t.status === 'Not payable' && !t.nopayWhy?.startsWith('Notice not applied')) t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');

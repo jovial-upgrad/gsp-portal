@@ -442,6 +442,8 @@ export type RecruitmentPartner = {
   status: RpStatus;
   since: string;
   contact: { name: string; email: string; phone: string };
+  /** Jovial, 15 Dec (R577): the Commissions email given at sign-up; empty means the sign-up email (contact.email). Changes live in data/rpCommEmail.ts. */
+  commEmail?: string;
   foundUs: string;
   bdm: string;
   admissions: string;

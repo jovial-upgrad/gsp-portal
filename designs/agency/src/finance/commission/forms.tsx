@@ -469,6 +469,8 @@ export function RpPicker({ id, value, onChange }: { id: string; value: string[];
 /* ---------- Notice ---------- */
 
 type NtDraft = Omit<Notice, 'created' | 'updated' | 'doc' | 'benefit'> & { doc: FileRef | null; benefit: Benefit | '' };
+/** Jovial, 15 Dec: what a % of tuition notice's % is taken of, and how it's paid (the engine's `tp:` line). */
+const TUITION_BASIS = 'Worked out on year 1’s net tuition (the tuition fee less scholarships and discounts, less the material fee), once per student. Paid alone: no agreement commission on that student.';
 const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, countsToTier: true, milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
 /** Which fields a benefit uses. */
 // Jovial, 14 Dec: no "how it combines": every notice is paid on top of the RP's own terms
@@ -642,7 +644,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       {use.tuition && v.unis.length > 0 && (
         <div className="cform__wide">
           <p className="cform__label">% of the tuition fee, by university</p>
-          <p className="cform__hint">Of the student’s first-year tuition fee, paid in place of the RP’s agreement commission (no share of GSP’s commission on these students). Give a university its own %, or leave it empty for the notice’s %.</p>
+          {/* Jovial, 15 Dec: say how the % is worked out (as the engine does): year 1's net tuition, once per student, paid alone */}
+          <p className="cform__hint">{TUITION_BASIS} Give a university its own %, or leave it empty for the notice’s %.</p>
           <div className="ctuni" role="group" aria-label="% of the tuition fee, by university">
             {v.unis.map((id) => (
               <label key={id} className="ctuni__row" htmlFor={`cnt-tu-${id}`}>
@@ -655,7 +658,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         </div>
       )}
       {use.tuition && !allOwn && (
-        <Field id="cnt-tuition" label={uniRates.length ? '% of the tuition fee, other universities' : '% of the tuition fee'} required error={show('tuition')} hint={uniRates.length ? 'For the chosen universities without their own %.' : 'Of the student’s first-year tuition fee.'}>
+        <Field id="cnt-tuition" label={uniRates.length ? '% of the tuition fee, other universities' : '% of the tuition fee'} required error={show('tuition')} hint={uniRates.length ? 'For the chosen universities without their own %.' : TUITION_BASIS}>
           <TextInput id="cnt-tuition" inputMode="decimal" value={numText(v.tuitionPct ?? null)} invalid={!!show('tuition')} onChange={(e) => set({ tuitionPct: numOf(e.target.value) })} />
         </Field>
       )}

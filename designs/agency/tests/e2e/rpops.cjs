@@ -60,7 +60,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     // Branches and Team as two sections. Round 3 (Finance, 2 Dec): the RP's applications by where they are
     ok('RP overview: Details with Edit; applications by where they are', t.includes('Details') && (await p.getByRole('button', { name: /Edit the details/ }).count()) === 1 && t.includes('Applications by where they are') && !t.includes('The RP changes these until it’s verified.'));
     const labels = await p.locator('#orp-details ~ * dt, .irsec:has(#orp-details) dt').allInnerTexts();
-    ok('…11 fields in order', labels.join('|') === 'Code|Name|Contact person|Email|Phone|Country|State or province|City|Owner|How they found GSP|Onboarded on', labels.join('|'));
+    ok('…12 fields in order (Commissions email, Jovial 15 Dec)', labels.join('|') === 'Code|Name|Contact person|Email|Phone|Commissions email|Country|State or province|City|Owner|How they found GSP|Onboarded on', labels.join('|'));
     ok('…GSP contacts and mapping: BDM, Admissions contact, Sales region, Master Partner; no First call', ['GSP contacts and mapping', 'BDM', 'Admissions contact', 'Sales region', 'Link a Master Partner'].every((x) => t.includes(x)) && !t.includes('Log the first call'));
     // Jovial, 4 Dec: Branches and Team are tabs of their own, after Overview
     const rtabs = await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts();

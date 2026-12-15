@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { RecordDocs } from '../../components/RecordDocs';
 import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docKind, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
+import { commEmailKey, commEmailText, setCommEmail, useCommEmail } from '../../data/rpCommEmail';
 import { RpCommissionTab } from '../../finance/commission/tabs';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
@@ -297,7 +298,9 @@ function RpPage({
   const ready = allVerified(r);
   // the RP's threads and the lines they leave, from the one store every GSP role shares (4 Dec)
   const [rpThreadList, threadLines] = useRpThreads(r.id);
-  const logs = [...r.activity.map((e) => ({ when: dateText(e.at), what: e.what, t: Date.parse(e.at) })), ...r.log.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at })), ...threadLines.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at }))].sort((a, b) => b.t - a.t);
+  // Jovial, 15 Dec: the Commissions email, one store shared with the RP's own Profile; its changes join the Logs
+  const [commEmail, commLines] = useCommEmail(commEmailKey(r, r.name), r.commEmail);
+  const logs = [...commLines.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at })), ...r.activity.map((e) => ({ when: dateText(e.at), what: e.what, t: Date.parse(e.at) })), ...r.log.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at })), ...threadLines.map((e) => ({ when: stampOf(e.at), what: e.what, t: e.at }))].sort((a, b) => b.t - a.t);
 
   // documents: verify, or send back with a note; the partner's status follows. Demo 1: a verified document can still
   // be sent back (undo verify) until the agreement is signed; the log names the document's type, never its file.
@@ -472,6 +475,7 @@ function RpPage({
                   </span>,
                 ],
                 ['Phone', <span key="p" className="num">{r.contact.phone}</span>],
+                ['Commissions email', commEmailText(commEmail, r.contact.email)],
                 ['Country', r.country],
                 ['State or province', r.state || none],
                 ['City', r.city],
@@ -763,13 +767,14 @@ function RpPage({
       <DetailsSheet
         open={pop?.kind === 'details'}
         r={r}
+        commEmail={commEmail}
         onClose={close}
-        onSave={(v) => {
+        onSave={(v, comm) => {
           const changed = JSON.stringify({ ...r, ...v }) !== JSON.stringify(r);
-          if (changed) {
-            update((x) => log({ ...x, ...v }, `Details edited by ${me}`));
-            say('Details saved.');
-          }
+          if (changed) update((x) => log({ ...x, ...v }, `Details edited by ${me}`));
+          // logged in the shared store (who, when, from → to), which the Logs tab reads
+          const commChanged = setCommEmail(commEmailKey(r, r.name), comm, me, r.commEmail);
+          if (changed || commChanged) say('Details saved.');
           close();
         }}
       />
@@ -1124,10 +1129,10 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
 type DetailsValue = Pick<OpsRp, 'name' | 'contact' | 'country' | 'state' | 'city' | 'owner' | 'foundUs'>;
 
 /** Edit the details (Nesil, 4 Nov, later): what the Details section shows, but the code and onboarding date, which the system sets. */
-function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; onClose: () => void; onSave: (v: DetailsValue) => void }) {
+function DetailsSheet({ open, r, commEmail, onClose, onSave }: { open: boolean; r: OpsRp; commEmail: string; onClose: () => void; onSave: (v: DetailsValue, commEmail: string) => void }) {
   const fromRp = () => {
     const [dial, ...rest] = r.contact.phone.split(' ');
-    return { name: r.name, cname: r.contact.name, email: r.contact.email, dial, number: rest.join(' '), country: r.country, state: r.state ?? '', city: r.city, owner: r.owner ?? '', foundUs: r.foundUs };
+    return { name: r.name, cname: r.contact.name, email: r.contact.email, comm: commEmail, dial, number: rest.join(' '), country: r.country, state: r.state ?? '', city: r.city, owner: r.owner ?? '', foundUs: r.foundUs };
   };
   const [v, setV] = useState(fromRp);
   const [tried, setTried] = useState(false);
@@ -1144,6 +1149,7 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
     name: !v.name.trim() ? 'Enter the partner’s name.' : null,
     cname: !v.cname.trim() ? 'Enter the contact person.' : null,
     email: !EMAIL.test(v.email.trim()) ? 'Enter an email like name@example.com.' : null,
+    comm: v.comm.trim() && !EMAIL.test(v.comm.trim()) ? 'Enter an email like name@example.com, or leave it empty for the sign-up email.' : null,
     phone: digits.length < 6 ? 'Enter the whole phone number.' : null,
     country: !v.country ? 'Choose the country.' : null,
     city: !v.city.trim() ? 'Enter the city.' : null,
@@ -1163,7 +1169,7 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
       city: v.city.trim(),
       owner: v.owner.trim() || undefined,
       foundUs: v.foundUs,
-    });
+    }, v.comm.trim());
   };
   return (
     <Sheet
@@ -1195,6 +1201,9 @@ function DetailsSheet({ open, r, onClose, onSave }: { open: boolean; r: OpsRp; o
         </Field>
         <Field id="orp-e-email" label="Email" required error={show('email')}>
           <TextInput id="orp-e-email" type="email" value={v.email} invalid={!!show('email')} onChange={(e) => set({ email: e.target.value })} />
+        </Field>
+        <Field id="orp-e-comm" label="Commissions email" optional error={show('comm')} hint={`Commission statements and remittances go here. Empty: the sign-up email (${r.contact.email}).`}>
+          <TextInput id="orp-e-comm" type="email" value={v.comm} invalid={!!show('comm')} onChange={(e) => set({ comm: e.target.value })} />
         </Field>
         <Field id="orp-e-phone" label="Phone" required error={show('phone')}>
           <PhoneInput id="orp-e-phone" dial={v.dial} number={v.number} invalid={!!show('phone')} onDial={(dial) => set({ dial })} onNumber={(number) => set({ number })} />

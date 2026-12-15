@@ -638,7 +638,7 @@ export function recordClawback(tx: string, amount: number, cur: string, reason: 
  * reversing the ticked lines in full (and any kept Adjustments to them). Each takes a new line at the statement's amount
  * (`amount`, with the fee it used) or as worked out; with `reissue`, all of them go on one new invoice dated today.
  */
-export function creditAndReinvoice(items: { tx: string; invoice: string; uni: string; amount?: number; fee?: number; also?: string[] }[], reason: string, by: string, reissue = true, xero?: string) {
+export function creditAndReinvoice(items: { tx: string; invoice: string; uni: string; amount?: number; fee?: number; also?: string[] }[], reason: string, by: string, reissue = true, xero?: string, /** Jovial, 15 Dec: the credit note numbers Finance typed, one per invoice credited (with the CN prefix). */ cnOf?: Record<string, string>) {
   if (!items.length) return [];
   const day = todayIso();
   const made: string[] = [];
@@ -654,7 +654,7 @@ export function creditAndReinvoice(items: { tx: string; invoice: string; uni: st
       xs.forEach((x) => byInv.set(x.invoice, [...(byInv.get(x.invoice) ?? []), x]));
       byInv.forEach((ys, inv) => {
         const n = (next.credits ?? []).filter((c) => c.invoice === inv).length;
-        const number = `CN-${inv}${n ? `-${n + 1}` : ''}`;
+        const number = cnOf?.[inv]?.trim() || `CN-${inv}${n ? `-${n + 1}` : ''}`;
         const revised: Record<string, number> = {};
         const fees: Record<string, number> = {};
         ys.forEach((y) => {
@@ -748,9 +748,9 @@ export function shortPayment(items: { tx: string; invoice: string; uni: string; 
  * Finance records that a student withdrew (17 Nov): the university said so. The application's stage stays. Lines
  * triggered after the date become Not payable; the invoiced ones not yet paid are credited (no new invoice).
  */
-export function studentWithdrew(app: string, date: string, reason: string, by: string, invoiced: { tx: string; invoice: string; uni: string; also?: string[] }[], file?: FileRef) {
+export function studentWithdrew(app: string, date: string, reason: string, by: string, invoiced: { tx: string; invoice: string; uni: string; also?: string[] }[], file?: FileRef, /** Jovial, 15 Dec: Finance's credit note number for each invoice credited (no automatic number). */ cnOf?: Record<string, string>) {
   setComm((s) => withLog({ ...s, withdrawals: [...(s.withdrawals ?? []).filter((w) => w.app !== app), { id: id('wd'), app, date, reason, by, at: Date.now(), ...(file ? { file } : {}) }] }, lineLog(by, `${by} recorded that the student on ${app} withdrew on ${date}: ${reason}`, invoiced.map((x) => x.tx))));
-  if (invoiced.length) creditAndReinvoice(invoiced, `Student withdrew ${date}: ${reason}`, by, false);
+  if (invoiced.length) creditAndReinvoice(invoiced, `Student withdrew ${date}: ${reason}`, by, false, undefined, cnOf);
 }
 /** Finance adds lines to an application by hand (17 Nov), one or several at once, with why. */
 export function addLines(app: string, lines: { side: 'uni' | 'rp'; type: (typeof TX_TYPES)[number]; amount: number; period?: number; date: string }[], reason: string, by: string) {
