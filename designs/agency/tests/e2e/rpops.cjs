@@ -119,10 +119,12 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await send.click(); await wait(p, 500);
     const st = await sheet().innerText();
     // no subtext or hints (4 Nov)
-    ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && !st.includes('PDF, up to 20 MB') && ['Agreement', 'Effective from (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && !st.includes('Version') && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
+    ok('Send the agreement: title, fields and buttons', st.includes('Send the agreement') && !st.includes('PDF, up to 20 MB') && ['Agreement', 'From (optional)', 'To (optional)', 'Notes (optional)'].every((x) => st.includes(x)) && !st.includes('Version') && ['Cancel', 'Save draft', 'Send to the RP'].every((b) => st.includes(b)), st.replace(/\s+/g, ' ').slice(0, 200));
     await sheet().getByRole('button', { name: 'Send to the RP' }).click(); await wait(p, 300);
     ok('…empty: the agreement is required; RP Ops uploads no file (9 Dec); no version field (8 Dec)', (await sheet().locator('.field__msg--error').count()) === 1 && (await p.locator('#ops-agr-file').count()) === 0 && (await p.locator('#ops-agr-version').count()) === 0);
     await p.fill('#ops-agr-notes', 'First agreement.');
+    // Jovial, 15 Dec 10:45: From and To here make the commission record's dates
+    await p.fill('#ops-agr-to', '2028-03-31');
     // Jovial, 9 Dec: one of Finance's Active agreements
     await p.selectOption('#ops-agr-comm', { index: 1 });
     ok('…the picked agreement brings Finance’s file', /\.pdf, from Finance/.test(await sheet().innerText()));

@@ -44,6 +44,8 @@ export type OpsAgreement = {
   notes?: string;
   /** YYYY-MM-DD; empty: the day the signed copy is accepted. */
   effective?: string;
+  /** Jovial, 15 Dec 10:45: the last day it applies (YYYY-MM-DD; empty: open-ended); the commission record takes it as its To. */
+  until?: string;
   status: AgreementStatus;
   sent?: { at: number; by: string };
   /** Jovial, 9 Dec (audit answers): Finance's agreement (Finance › Setup › Agreements) the RP is sent on; on acceptance its commission record is made with it, so it has a base rate from day one. */

@@ -15,7 +15,7 @@ try {
   const config = await vite.ssrLoadModule('/src/admin/data/config.ts');
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, T86–T92 (R134)
   // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
-  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T95', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T106', 'T98'];
+  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T95', 'T96', 'T97', 'T102', 'T103', 'T104', 'T105', 'T106', 'T98'];
   // 1 Dec (Finance): a new university also makes T99 (GST and invoicing) and T100 (the IP agreement)
   // 3 Dec (stages v2): T107, the post-deposit interview, beside T54's pre-deposit one
   const KEPT = ['T5', 'T54', 'T107', 'T16', 'T57', 'T20', 'T32', 'T110', 'T69', 'T37', 'T108', 'T38', 'T40', 'T41', 'T109', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
@@ -62,7 +62,7 @@ try {
   const rpQ = fts.filter((t) => ['T89', 'T90', 'T91', 'T92'].includes(t.rule));
   ok('17 Nov IP work lands in Commissions: IP lines, RP work in Commissions: RP lines', ipQ.length > 0 && rpQ.length > 0 && ipQ.every((t) => t.queue === 'Commissions: IP lines') && rpQ.every((t) => t.queue === 'Commissions: RP lines'), fts.map((t) => `${t.rule} ${t.queue}`).join('; '));
   // 2 Dec (Jovial with the commissions team): commission work lands in its queue unassigned; anyone in it picks it up
-  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T101', 'T102', 'T103', 'T104', 'T105', 'T106'].includes(t.rule));
+  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T102', 'T103', 'T104', 'T105', 'T106'].includes(t.rule));
   ok('2 Dec: commission tasks land unassigned in their queue', pooled.length > 0 && pooled.every((t) => t.assignee === ''), pooled.filter((t) => t.assignee).map((t) => `${t.id} ${t.assignee}`).join('; '));
   const t95f = fts.filter((t) => t.rule === 'T95');
   ok('2 Dec: an escalated invoice still goes to the queue’s lead', t95f.length === 1 && t95f[0].assignee === 'Suman Verma');

@@ -22,7 +22,7 @@ import { useRecordThreads } from '../../components/Threads';
 import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
-import { commState, saveRecord, useComm } from '../../finance/commission/store';
+import { saveRecord, useComm } from '../../finance/commission/store';
 import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, likelyDuplicates, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
 import { Confirm } from './Confirm';
@@ -352,7 +352,8 @@ function RpPage({
       return log({ ...x, agreements, status: first ? 'Active' : x.status }, `${agreementName(a)} accepted by ${me}${effective > todayIso() ? `, active from ${dayOf(effective)}` : ''}${first ? '; partner approved' : ''}`);
     });
     // Jovial, 9 Dec (audit answers): its commission record is made from the agreement Finance's list it was sent on
-    if (a.commAgreement && !commState().records.some((x) => x.rp === r.id)) saveRecord({ rp: r.id, agreement: a.commAgreement, from: effective }, me);
+    // Jovial, 15 Dec 10:45: a later agreement moves the record to it, with its From and To (the earlier one kept in its moves)
+    if (a.commAgreement) saveRecord({ rp: r.id, agreement: a.commAgreement, from: effective, to: a.until }, me);
     say(effective > todayIso() ? `Accepted: active from ${dayOf(effective)}.` : 'Accepted: the agreement is active.');
   };
   // prototype only: the RP Admin signs it and uploads the signed copy
@@ -1059,23 +1060,26 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
   // Jovial, 9 Dec (audit answers): the agreement is one Finance keeps in Setup › Agreements (its active ones)
   const comm = useComm();
   const choices = comm.agreements.filter((g) => g.status === 'Active');
-  const blank = { file: null as FileMeta | null, effective: '', notes: '', comm: '' };
+  const blank = { file: null as FileMeta | null, effective: '', until: '', notes: '', comm: '' };
   const [v, setV] = useState(blank);
   const [tried, setTried] = useState(false);
   const [seen, setSeen] = useState(open);
   if (open !== seen) {
     setSeen(open);
-    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', notes: draft.notes ?? '', comm: draft.commAgreement ?? '' } : blank), setTried(false));
+    if (open) (setV(draft ? { file: draft.file, effective: draft.effective ?? '', until: draft.until ?? '', notes: draft.notes ?? '', comm: draft.commAgreement ?? '' } : blank), setTried(false));
   }
   // Jovial, 9 Dec 13:16: the agreement's file is the one Finance uploaded with it in Setup › Agreements; RP Ops doesn't upload it again
   const picked = choices.find((g) => g.id === v.comm);
   const file: FileMeta | null = picked ? picked.doc : (v.file ?? null);
-  const err = { comm: !v.comm ? 'Select the agreement.' : picked && !picked.doc ? 'This agreement has no file yet. Ask Finance to add it in Setup › Agreements.' : null };
+  const err = {
+    comm: !v.comm ? 'Select the agreement.' : picked && !picked.doc ? 'This agreement has no file yet. Ask Finance to add it in Setup › Agreements.' : null,
+    until: v.until && v.until < (v.effective || todayIso()) ? 'The end comes after the start.' : null,
+  };
   const save = (send: boolean) => {
     setTried(true);
     if (send && Object.values(err).some(Boolean)) return;
     if (!file) return;
-    onSave({ id: draft?.id ?? '', file, notes: v.notes.trim() || undefined, effective: v.effective || undefined, commAgreement: v.comm || undefined, status: 'draft' }, send);
+    onSave({ id: draft?.id ?? '', file, notes: v.notes.trim() || undefined, effective: v.effective || undefined, until: v.until || undefined, commAgreement: v.comm || undefined, status: 'draft' }, send);
   };
   return (
     <Sheet
@@ -1113,8 +1117,12 @@ function SendSheet({ open, draft, onClose, onSave }: { open: boolean; draft?: Op
             ))}
           </SelectInput>
         </Field>
-        <Field id="ops-agr-from" label="Effective from" optional>
+        {/* Jovial, 15 Dec 10:45: RP Ops sets From and To here; on acceptance the RP's commission record (Finance › Setup › RP records) is made with them */}
+        <Field id="ops-agr-from" label="From" optional hint="Empty: the day the signed copy is accepted. The RP's commission record starts on it.">
           <TextInput id="ops-agr-from" type="date" value={v.effective} onChange={(e) => setV({ ...v, effective: e.target.value })} />
+        </Field>
+        <Field id="ops-agr-to" label="To" optional hint="Empty: open-ended. The RP's commission record ends on it." error={tried ? err.until : null}>
+          <TextInput id="ops-agr-to" type="date" value={v.until} invalid={tried && !!err.until} onChange={(e) => setV({ ...v, until: e.target.value })} />
         </Field>
         <Field id="ops-agr-notes" label="Notes" optional>
           <div className="control iform__area">
