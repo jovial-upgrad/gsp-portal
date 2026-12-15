@@ -9,7 +9,8 @@ import '../../admin/dashboards/dashboards.css';
 import './overview-n.css';
 
 /** What a My work task opens on Commission lines: All lines filtered, or To do's worklists. */
-export type LinesStart = { side: Side; who: string[]; statuses: string[]; key: number };
+/** 15 Dec (Jovial): `ids` and `title`: a dashboard amount's own lines, with a chip naming where they came from. */
+export type LinesStart = { side: Side; who: string[]; statuses: string[]; key: number; ids?: string[]; title?: string };
 
 type Stage = { key: string; label: string; side: Side; statuses: readonly string[]; n?: number; tone: 'you' | 'bad' | 'uni' | 'gsp' };
 

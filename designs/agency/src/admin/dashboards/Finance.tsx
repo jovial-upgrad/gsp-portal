@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { Checkbox } from '../../components/forms';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
 import type { FxWeek } from '../data/config';
-import { dashSource, type DashLine as Line, shownTabs } from './source';
+import { dashSource, type DashLine as Line, shownTabs, useOpenLines } from './source';
 import { TODAY } from './data';
 import { Seg, fmt, longDate } from './shared';
 import { useSettings } from './settings';
@@ -89,7 +89,8 @@ export function DashFinance() {
   // 9 Dec (guide): the tick puts additional commission in RP cost of sales %, or leaves it out
   const [withAdd, setWithAdd] = useState(true);
   const [sheet, setSheet] = useState<{ title: string; lines: Line[] } | null>(null);
-  const open = (title: string, lines: Line[]) => setSheet({ title, lines });
+  // 15 Dec (Jovial): an amount opens its lines on Commission lines; the pop-up only where the role has none
+  const open = useOpenLines<Line>((title, lines) => setSheet({ title, lines }));
 
   const { lines, value, levelOf } = useMemo(() => {
     // 14 Dec: the platform's commission lines, each in the AUD the commission pages show for it

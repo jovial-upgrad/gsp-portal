@@ -14,6 +14,7 @@ import { setFyStart } from '../admin/dashboards/leadership';
 import { groupOf } from '../finance/commission/model';
 import { ctxRps, ctxUnis, ipName } from '../finance/commission/store';
 import { fromPortal } from './fromPortal';
+import { scopeOf } from './targets';
 import { OpenAppContext, OpenAppsContext } from './parts';
 import { useDashFilters } from './store';
 import { asOfAt, asOfSet } from './metrics';
@@ -25,7 +26,7 @@ import { DashFinance } from '../admin/dashboards/Finance';
 import { DashLeadership } from '../admin/dashboards/Leadership';
 import { DashTargets } from '../admin/dashboards/Targets';
 import { DashSettingsPage } from '../admin/dashboards/Settings';
-import { dashVersion, setDashSource, startMonth, type DashLine } from '../admin/dashboards/source';
+import { OpenLinesContext, dashVersion, setDashSource, startMonth, type DashLine, type Slab } from '../admin/dashboards/source';
 import { DIRECT_IP } from '../admin/dashboards/shared';
 import '../admin/dashboards/dashboards.css';
 import { audOnDate, lineAud, moneyDate } from './money';
@@ -60,6 +61,7 @@ export function Dashboards({
   onOpenApp,
   onOpenApps,
   onAccess,
+  onOpenLines,
 }: {
   role: Role;
   me: string;
@@ -77,6 +79,8 @@ export function Dashboards({
   onOpenApps?: (ids: string[], title: string) => void;
   /** 8 Dec: GSP · Admin only: opens Admin › Permission Roles › Dashboards (who sees which dashboard and tab). */
   onAccess?: () => void;
+  /** 15 Dec (Jovial): a money amount's lines, on the role's Commission lines (roles that have it). */
+  onOpenLines?: (ids: string[], title: string, side: 'uni' | 'rp') => void;
 }) {
   const [cfg] = useCfg();
   const eff = useDashAccess(role, email);
@@ -110,12 +114,18 @@ export function Dashboards({
       const paid = groupOf(t.side, t.status) === 'paid' && !t.creditSettled;
       return { id: t.id, key: t.key, label: t.what, app: t.app, side: t.side === 'uni' ? 'uni' : 'rp', type: t.type, status: paid ? 'Paid' : t.status, amount: t.amount, currency: t.currency, aud: la(t), paidOn: paidOn.get(t.id) ?? (paid ? t.trigger : undefined), uni: t.uniName, rp: t.rpName, student: t.student, course: t.course, level: t.level, region: a?.region ?? t.region, start: startMonth(t.intake) ?? startMonth(a?.intake) };
     });
-    // a university's top tier (its own, else its IP group's), from the commission rules
-    const slabs = new Map<string, number>();
+    // Jovial, 15 Dec: a university's top tier (its own, else its IP group's), from the commission rules, and the
+    // engine's own count toward it: enrolled students in the tier's current counting window (the filters don't apply)
+    const slabs = new Map<string, Slab>();
     ctxUnis().forEach((u) => {
-      const t = cres.unlocks.find((x) => x.kind === 'Tier' && x.who === 'university' && x.unis.includes(u.id)) ?? cres.unlocks.find((x) => x.kind === 'Tier' && x.unis.includes(u.id));
-      const top = t?.bands[t.bands.length - 1];
-      if (top) slabs.set(u.name, top.from);
+      const tiers = (who: 'university' | 'group') => cres.unlocks.filter((x) => x.kind === 'Tier' && x.who === who && x.unis.includes(u.id) && x.bands.length);
+      const mine = tiers('university').length ? tiers('university') : tiers('group');
+      if (!mine.length) return;
+      const today = f.asOf || todayIso();
+      const open = mine.filter((x) => x.ends >= today);
+      const t = (open.length ? open : mine).reduce((b, x) => (x.count > b.count || (x.count === b.count && x.ends > b.ends) ? x : b));
+      const top = t.bands[t.bands.length - 1];
+      slabs.set(u.name, { top: top.from, count: t.count, window: t.window, ends: t.ends, group: t.who === 'group' ? t.name : undefined });
     });
     // what an enrolment earns: a university's paid course commission per student (else the average across universities)
     const perUni = new Map<string, { aud: number; students: Set<string> }>();
@@ -155,6 +165,13 @@ export function Dashboards({
       },
     };
   }, [rep, cres, comm, cfg.fx, cfg.dashAccess, role, live, ips, courses, f.asOf, liveNow]);
+  // R276 (3 Dec; back 15 Dec): whose targets are the viewer's own: themselves as a BDM (in a sales region's Recruitment
+  // queue tree), their regions and their RPs; anyone named as a BDM in the targets has their own row too
+  const myScope = useMemo(() => {
+    const sc = scopeOf(me, cfg.users, cfg.queues, cfg.regions, live.rps);
+    const rpNames = live.rps.filter((r) => r.bdm === me).map((r) => r.name);
+    return sc ? { self: me, regions: sc.regions, rps: rpNames } : { self: me, regions: [], rps: rpNames };
+  }, [me, cfg.users, cfg.queues, cfg.regions, live.rps]);
   // Jovial, 14 Dec (late): the financial year the dashboards count by is Finance › Setup's
   setFyStart(comm.settings.fyStart);
   setDashSource(src);
@@ -182,7 +199,7 @@ export function Dashboards({
     ) : (
       <>
         {viewLine('the targets')}
-        <DashTargets say={say} me={me} />
+        <DashTargets say={say} me={me} scope={myScope} />
       </>
     );
   return (
@@ -190,6 +207,7 @@ export function Dashboards({
     <ViewOnlyProvider on={readOnly && (key === 'settings' || key === 'targets')}>
       <OpenAppContext.Provider value={onOpenApp ?? null}>
       <OpenAppsContext.Provider value={onOpenApps ?? null}>
+      <OpenLinesContext.Provider value={onOpenLines ?? null}>
       {!section && open.length > 1 && (
         <div className="dash-pick">
           <label htmlFor="dash-pick" className="dash-pick__k">
@@ -207,6 +225,7 @@ export function Dashboards({
       <div key={`${key}-${dv}`} className="dash-body" data-dash={key}>
         {body}
       </div>
+      </OpenLinesContext.Provider>
       </OpenAppsContext.Provider>
       </OpenAppContext.Provider>
     </ViewOnlyProvider>

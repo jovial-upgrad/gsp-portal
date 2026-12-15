@@ -5,7 +5,7 @@ import { SelectMenu } from '../../components/SelectMenu';
 import { Sheet } from '../../components/Sheet';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
 import { CLOSED as IP_CLOSED, EXECUTED, type InstitutionPartner } from '../../institution/data/records';
-import { dashSource, type DashLine as Line, shownTabs } from './source';
+import { dashSource, type DashLine as Line, shownTabs, useOpenLines } from './source';
 import { STAGE_ROWS, type DashApp } from './data';
 import { CountedFilters, useCounted } from './frame';
 import { LinesSheet } from './Finance';
@@ -108,7 +108,8 @@ export function DashLeadership() {
   const [lineSheet, setLineSheet] = useState<{ title: string; lines: Line[] } | null>(null);
   const [ipSheet, setIpSheet] = useState<{ title: string; rows: InstitutionPartner[] } | null>(null);
   const open = (title: string, rows: DashApp[]) => setSheet({ title, rows });
-  const openLines = (title: string, l: Line[]) => setLineSheet({ title, lines: l });
+  // 15 Dec (Jovial): an amount opens its lines on Commission lines; the pop-up only where the role has none
+  const openLines = useOpenLines<Line>((title, l) => setLineSheet({ title, lines: l }));
   const vOf = (level: Level) => (ver && ts.versions.find((x) => x.id === ver)) || versionFor(ts, level);
   const T = {
     target: (level: Level, key: string, me: Measure, f: number, months: number[]) => targetOf(ts, vOf(level).id, level, key, me, f, months),

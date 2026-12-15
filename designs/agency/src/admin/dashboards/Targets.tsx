@@ -10,6 +10,7 @@ import { EditOnly, useViewOnly } from '../../proto/viewOnly';
 import { TODAY, sampleDashApps } from './data';
 import { BY_QUARTER, FYS, FY_START, HAS_REVENUE, LEVELS, THIS_FY, fyLabel, keyOf, monthLabel, quarterLabel, type Level } from './leadership';
 import { useSettings } from './settings';
+import { MyTargets, type MyScope } from './MyTargets';
 import { Seg, fmt, uniq } from './shared';
 import { changesOf, dayText, defaultVersion, kindText, logged, newId, nowStamp, readTargetsCsv, rowsOf, setTargets, useTargets, versionFor, type ReadResult, type ReadRow, type TRow, type TState, type TVersion } from './targets';
 import { parseCsv } from '../../institution/records/CsvImport';
@@ -49,7 +50,7 @@ const statusPill = (s: TState, v: TVersion) =>
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const when = (at: string) => `${dayText(at.slice(0, 10))}, ${at.slice(11, 16)}`;
 
-export function DashTargets({ say, me }: { say: (t: string) => void; me: string }) {
+export function DashTargets({ say, me, scope }: { say: (t: string) => void; me: string; /** R276: the viewer's own targets (a BDM), shown first. */ scope?: MyScope | null }) {
   const ts = useTargets();
   const all = useMemo(() => sampleDashApps(), []);
   const keysOf = useMemo(() => Object.fromEntries(LEVELS.map(({ key }) => [key, uniq(all.map((a) => keyOf(key, a)))])) as Record<Level, string[]>, [all]);
@@ -87,6 +88,8 @@ export function DashTargets({ say, me }: { say: (t: string) => void; me: string 
           </Button>
         </EditOnly>
       </PageHead>
+      {/* R276 (brought back 15 Dec): a BDM's own targets and progress first */}
+      {scope && <MyTargets ts={ts} scope={scope} apps={all} />}
 
       {how && !ro && (
         <section className="card dtg__how" aria-labelledby="dtg-how-h" id="dtg-how">

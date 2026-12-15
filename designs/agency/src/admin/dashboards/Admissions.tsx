@@ -109,7 +109,8 @@ function UniTracker({ rows, open }: { rows: DashApp[]; open: (t: string, r: Dash
             enrolled: r.filter((a) => a.step === 10),
             deferred: r.filter((a) => a.closed === 'Deferred'),
             slab,
-            need: slab === null ? null : Math.max(0, slab - deposits.length),
+            // Jovial, 15 Dec: the commission engine's own count toward the tier (enrolled, in its window), not the filtered deposits
+            need: slab === null ? null : Math.max(0, slab.top - slab.count),
           };
         })
         .sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name)),
@@ -128,8 +129,8 @@ function UniTracker({ rows, open }: { rows: DashApp[]; open: (t: string, r: Dash
   const reached = unis.filter((u) => u.need === 0).length;
   const csv = () =>
     downloadCsv('university-tracker.csv', [
-      ['University', 'Country', 'Applications', 'Offers', 'Application to offer', 'Deposits', 'Application to deposit', 'Confirmation letters', 'Enrolments', 'Deferred', 'Top slab (deposits)', 'Needed for top slab'],
-      ...unis.map((u) => [u.name, u.dest, u.rows.length, u.offers.length, pct(u.offers.length, u.rows.length), u.deposits.length, pct(u.deposits.length, u.rows.length), u.cas.length, u.enrolled.length, u.deferred.length, u.slab ?? 'No tiers', u.need === null ? 'No tiers' : u.need]),
+      ['University', 'Country', 'Applications', 'Offers', 'Application to offer', 'Deposits', 'Application to deposit', 'Confirmation letters', 'Enrolments', 'Deferred', 'Top slab (enrolled)', 'Enrolled toward it', 'Counting window', 'Needed for top slab'],
+      ...unis.map((u) => [u.name, u.dest, u.rows.length, u.offers.length, pct(u.offers.length, u.rows.length), u.deposits.length, pct(u.deposits.length, u.rows.length), u.cas.length, u.enrolled.length, u.deferred.length, u.slab?.top ?? 'No tiers', u.slab?.count ?? '', u.slab ? `${u.slab.window}${u.slab.group ? ` (${u.slab.group})` : ''}` : '', u.need === null ? 'No tiers' : u.need]),
     ]);
   return (
     <>
@@ -141,7 +142,7 @@ function UniTracker({ rows, open }: { rows: DashApp[]; open: (t: string, r: Dash
               University performance
             </h2>
             <p className="dov__clead">
-              Most applications first; under offers and deposits, their share of applications. {fmt(reached)} of {fmt(unis.filter((u) => u.slab !== null).length)} universities with slabs have reached their top slab. A number opens its applications.
+              Most applications first; under offers and deposits, their share of applications. {fmt(reached)} of {fmt(unis.filter((u) => u.slab !== null).length)} universities with tiers have reached their top slab. Needed for top slab counts enrolled students only, in the tier’s own counting window from the commission rules (its financial year, calendar year or intake), whatever the filters. A number opens its applications.
             </p>
           </div>
           <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} disabled={!unis.length} onClick={csv}>
@@ -161,7 +162,7 @@ function UniTracker({ rows, open }: { rows: DashApp[]; open: (t: string, r: Dash
                     <th scope="col">Confirmation letters</th>
                     <th scope="col">Enrolments</th>
                     <th scope="col">Deferred</th>
-                    <th scope="col">Needed for top slab</th>
+                    <th scope="col" title="Enrolled students only, in the tier’s own counting window from the commission rules; the filters don’t apply.">Needed for top slab</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -205,7 +206,8 @@ function UniTracker({ rows, open }: { rows: DashApp[]; open: (t: string, r: Dash
                         )}
                         {u.slab !== null && (
                           <span className="dov__sub">
-                            of <span className="num">{fmt(u.slab)}</span> deposits
+                            <span className="num">{fmt(u.slab.count)}</span> of <span className="num">{fmt(u.slab.top)}</span> enrolled, {u.slab.window}
+                            {u.slab.group ? ` (${u.slab.group})` : ''}
                           </span>
                         )}
                       </td>

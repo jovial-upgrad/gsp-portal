@@ -143,9 +143,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [, setPage] = useState<'lines'>('lines');
   const page = 'lines' as const;
   // 1 Dec: a My work task opens its lines (All lines, filtered)
+  // 15 Dec (Jovial): a dashboard amount opens exactly its lines, with a chip saying where they came from
+  const [only, setOnly] = useState<{ ids: Set<string>; title: string } | null>(null);
   useEffect(() => {
     if (!start) return;
     setV({ ...blankView(start.side), who: start.who, statuses: start.statuses });
+    setOnly(start.ids ? { ids: new Set(start.ids), title: start.title ?? '' } : null);
     setPage('lines');
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ask, dialog } = useAsk();
@@ -169,8 +172,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const reviewDays = s.settings.reviewDueDays ?? 30;
   const today = todayIso();
   const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t, today, reviewDays) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
-  const shown = useMemo(() => filterLines(res.txs, v, undefined, appliedOf, reviewOf, bdmOfRp), [res, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tabCount = (k: LineView['tab']) => filterLines(res.txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp).length;
+  const txs = useMemo(() => (only ? res.txs.filter((t) => only.ids.has(t.id)) : res.txs), [res, only]);
+  const shown = useMemo(() => filterLines(txs, v, undefined, appliedOf, reviewOf, bdmOfRp), [txs, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabCount = (k: LineView['tab']) => filterLines(txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
   useEffect(() => setTicked([]), [JSON.stringify(v)]); // eslint-disable-line react-hooks/exhaustive-deps
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
@@ -903,6 +907,16 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               </button>
             )}
           </div>
+          )}
+          {only && (
+            <div className="apps-only" role="status" id="clines-only">
+              <span className="chip">
+                {`From the dashboard: ${only.title} · ${only.ids.size.toLocaleString('en-GB')} ${only.ids.size === 1 ? 'line' : 'lines'}`}
+                <button type="button" className="chip__x" aria-label="Clear: show every line" onClick={() => setOnly(null)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            </div>
           )}
           {/* our totals per currency stay, on the count line under the filters */}
           <p className="stools__count cln-count" id="clines-count" role="status">

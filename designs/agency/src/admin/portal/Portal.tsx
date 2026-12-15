@@ -1,3 +1,4 @@
+import type { LinesStart } from '../../finance/commission/Overview';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { mentionNotes, useThreadMentions } from '../../data/threadMentions';
 import { gspApplications, gspStudents, withAll } from '../../data/partnerApps';
@@ -232,6 +233,11 @@ export function Portal({
     if (lineLink && deepLink.current) setSection('commlines');
     deepLink.current = false;
   }, [lineLink]);
+  // 15 Dec (Jovial): a dashboard amount opens Commission lines on exactly its lines
+  const [dashLines, setDashLines] = useState<LinesStart | undefined>();
+  useEffect(() => {
+    if (section !== 'commlines') setDashLines(undefined);
+  }, [section]);
   const go = (k: Section) => {
     setFly(null);
     setSection(k);
@@ -429,9 +435,9 @@ export function Portal({
     ) : section === 'announcements' ? (
       <Announcements {...page} />
     ) : NAV.find((n) => n.key === section)?.dash ? (
-      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} onAccess={() => { openPermissionsOn('dash'); go('permissions' as Section); }} />
+      <Dashboards role="gsp-admin" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say} section={NAV.find((n) => n.key === section)!.dash}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} onOpenLines={(ids, title, side) => (setDashLines({ side, who: [], statuses: [], ids, title, key: Date.now() }), go('commlines' as Section))} onAccess={() => { openPermissionsOn('dash'); go('permissions' as Section); }} />
     ) : section === 'commlines' ? (
-      <Lines apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
+      <Lines apps={apps} students={students} setApps={setApps} start={dashLines} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'commoverview' ? (
       <CommLanding res={commRes} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={() => go('commlines')} />
     ) : section === 'commsetup' ? (

@@ -11,6 +11,22 @@ import type { RepApp, Reporting } from '../../insights/data';
 import { regionalManagers, uniOf, courseOf as courseName, intakeText } from '../../insights/metrics';
 import type { InstitutionPartner } from '../../institution/data/records';
 import type { CourseRec } from '../../institution/data/catalogue';
+import { createContext, useContext } from 'react';
+
+/**
+ * 15 Dec (Jovial): a money amount's lines on the role's Commissions › Commission lines, filtered to exactly those lines
+ * (as a number opens its applications on Applications). None where the role has no Commission lines: the pop-up stays.
+ */
+export const OpenLinesContext = createContext<((ids: string[], title: string, side: 'uni' | 'rp') => void) | null>(null);
+/** Open a money amount's lines: on Commission lines where the role has it, else with `fallback` (the pop-up). */
+export function useOpenLines<L extends { id: string; side: 'uni' | 'rp' }>(fallback: (title: string, lines: L[]) => void) {
+  const go = useContext(OpenLinesContext);
+  return (title: string, lines: L[]) => {
+    if (!go || !lines.length) return fallback(title, lines);
+    const uni = lines.filter((l) => l.side === 'uni').length;
+    go(lines.map((l) => l.id), title, uni >= lines.length - uni ? 'uni' : 'rp');
+  };
+}
 
 /** A commission line as the money cards read it (Finance, Leadership): one line of the platform's commission engine. */
 export type DashLine = {
@@ -53,12 +69,18 @@ export function startMonth(x?: string): string | undefined {
   return i < 0 ? undefined : `${m[2]}-${String(i + 1).padStart(2, '0')}`;
 }
 
+export type Slab = { top: number; count: number; window: string; ends: string; group?: string };
+
 export type DashSource = {
   rep: Reporting;
   /** Today, ISO (the prototype's clock). */
   today: string;
-  /** Each university's top commission tier (its count to reach), from the commission rules; none without tiers. */
-  slabs: Map<string, number>;
+  /**
+   * Each tiered university's top commission tier, from the commission rules (its own tier, else its IP group's): the
+   * count to reach, and the commission engine's own count toward it (enrolled students in the tier's current counting
+   * window: financial year, calendar year or intake, as the terms say); none without tiers.
+   */
+  slabs: Map<string, Slab>;
   lines: DashLine[];
   partners: InstitutionPartner[];
   courses: CourseRec[];

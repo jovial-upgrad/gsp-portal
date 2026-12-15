@@ -5,7 +5,7 @@
  * idle), and, if it closed, how.
  */
 import { todayIso } from '../../institution/data/records';
-import { dashSource, platformApps, type DashApp } from './source';
+import { dashSource, platformApps, type DashApp, type Slab } from './source';
 export type { DashApp } from './source';
 
 /**
@@ -63,5 +63,5 @@ export function sampleDashApps(): DashApp[] {
   return platformApps();
 }
 
-/** A university's top commission tier, as a count to reach, from the commission rules; none without tiers. */
-export const topSlabOf = (university: string): number | null => dashSource().slabs.get(university) ?? null;
+/** A university's top commission tier and the engine's count toward it (enrolled, its own window); none without tiers. */
+export const topSlabOf = (university: string): Slab | null => dashSource().slabs.get(university) ?? null;
