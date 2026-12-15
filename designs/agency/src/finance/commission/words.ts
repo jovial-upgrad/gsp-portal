@@ -3,7 +3,7 @@
  * master partner's terms says. The Commission tabs show them; Versions compares one version with the one before, so
  * Finance sees what changed without reading two contracts side by side.
  */
-import { FEE_BASIS_LABEL, MP_MODEL_LABEL, addlText, ratesText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
+import { FEE_BASIS_LABEL, countedText, invoiceOnText, MP_MODEL_LABEL, addlText, ratesText, bandsText, bonusText, condText, dayText, money, pct, shareText, type AgreementTerms, type GroupTerms, type MpTermsBody, type TermsBody, type UniTerms } from './model';
 import { rowLabel } from './pricing';
 
 export type Words = [label: string, value: string][];
@@ -11,7 +11,6 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1
 /** "1 year", "3 semesters", "The whole course", "Fees up to AUD 30,000": what a university's commission is chargeable for (QA r3, P3). */
 export const chargeText = (c: { unit: string; n: number | null }, cur: string) =>
   c.unit === 'Whole course' ? 'The whole course' : c.unit === 'Fees up to' ? `Fees up to ${money(c.n ?? 0, cur)}` : `${c.n} ${(c.n === 1 ? c.unit.replace(/s$/, '') : c.unit).toLowerCase()}`;
-const weeks = (n?: number | null) => (n ? `, plus ${n} week${n === 1 ? '' : 's'}` : '');
 
 /** A university's terms, in words. */
 export function termsWords(t: TermsBody, cur: string): Words {
@@ -23,12 +22,12 @@ export function termsWords(t: TermsBody, cur: string): Words {
     ['Cap per student', t.cap == null ? 'None' : `${money(t.cap, cur)}, the whole commission over the course`],
     ['Commission frequency', t.payUnit],
     ['Chargeable for', chargeText(t.charge, cur)],
-    ['Earned on', t.trigger === 'Withdrawal deadline' ? `${t.trigger}: ${t.triggerWeeks ?? 'Settings’'} weeks after the study period starts` : t.trigger],
-    ['Invoiced on', t.invoiceOn ? `${t.invoiceOn}${weeks(t.invoiceWeeks)}` : 'When earned'],
+    // Jovial, 15 Dec: no Earned on; Invoice on dates the line and makes it Ready to invoice
+    ['Invoice on', invoiceOnText(t)],
     ['Pay within', `${t.payDays} days of GSP’s invoice`],
     ['Invoice window', t.claimMonths ? `${t.claimMonths} months after the study period ends` : 'No limit'],
     ['GST on GSP’s invoices', t.gst == null ? 'The country’s rate in Settings' : pct(t.gst)],
-    ['Volume tiers', t.bands.length ? `${bandsText(t.bands, '%', cur)}, counted per ${t.countedPer.toLowerCase()}${t.countedPer === 'Academic year' ? ` from ${MONTHS[(t.yearStart || 1) - 1]}` : ''}${t.tierRetro ? ', retrospective' : ''}${t.tierPerCountry ? ', per student nationality' : ''}${t.tierLevels.length ? `, ${t.tierLevels.join(', ')} only` : ''}` : 'None'],
+    ['Volume tiers', t.bands.length ? `${bandsText(t.bands, '%', cur)}, counted per ${countedText(t.countedPer).toLowerCase()}${t.countedPer === 'Academic year' ? ` from ${MONTHS[(t.yearStart || 1) - 1]}` : ''}${t.tierRetro ? ', retrospective' : ''}${t.tierPerCountry ? `, per student’s ${t.tierCountryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}${t.tierLevels.length ? `, ${t.tierLevels.join(', ')} only` : ''}` : 'None'],
     ['Band bonuses', t.bandBonuses.length ? t.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],
     ['Promotions', t.promos.length ? t.promos.map((p) => `${p.name}: ${p.pct != null ? pct(p.pct) : money(p.amt ?? 0, cur)}, ${p.combine.toLowerCase()}${condText(p.cond) ? ` (${condText(p.cond)})` : ''}`).join('\n') : 'None'],
     ['Additional commission', t.addl.length ? t.addl.map((a) => `${addlText(a, cur)}${condText(a.cond) ? ` (${condText(a.cond)})` : ''}`).join('\n') : 'None'],
@@ -41,7 +40,7 @@ export function termsWords(t: TermsBody, cur: string): Words {
 export function groupWords(g: GroupTerms, cur: string, uniName: (id: string) => string): Words {
   return [
     ['Universities that count', g.members.map(uniName).join(', ')],
-    ['IP tier', g.bands.length ? `${bandsText(g.bands, '%', cur)}, counted per ${g.countedPer.toLowerCase()}${g.tierRetro ? ', retrospective' : ''}${g.tierPerCountry ? ', per student nationality' : ''}${g.tierLevels.length ? `, ${g.tierLevels.join(', ')} only` : ''}` : 'None'],
+    ['IP tier', g.bands.length ? `${bandsText(g.bands, '%', cur)}, counted per ${countedText(g.countedPer).toLowerCase()}${g.tierRetro ? ', retrospective' : ''}${g.tierPerCountry ? `, per student’s ${g.tierCountryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}${g.tierLevels.length ? `, ${g.tierLevels.join(', ')} only` : ''}` : 'None'],
     ['Band bonuses', g.bandBonuses.length ? g.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],
     ['IP bonus schemes', g.bonus.length ? g.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('\n') : 'None'],
     ['Notes', g.notes || 'None'],

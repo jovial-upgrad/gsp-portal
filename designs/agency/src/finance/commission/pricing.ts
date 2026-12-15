@@ -7,7 +7,7 @@
  * retrospective or not), the Tier bonus line above the base rate, the first-year cap, band bonuses and bonus schemes.
  * Pure functions: engine.ts calls them and turns what they give into lines.
  */
-import type { AddlKind, Band, BonusScheme, Cond, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
+import type { AddlKind, Band, BonusScheme, Cond, CountryBy, Enrolment, RateRow, Settings, Step, TermsBody, UniCountedPer, UniGroup } from './model';
 import { CHARGE_UNITS, PAY_UNITS, TRIGGERS, dayText, money, netOff, pct, roundMoney } from './model';
 import type { Level } from './model';
 
@@ -77,7 +77,7 @@ export function periodCovers(spec: string | undefined, k: number) {
   return Number(s) === k;
 }
 /** The student a rule is tested against. */
-export type Who = { level: Level; course: string; campus?: string; nationality?: string; start: string; /** The course's study mode (Jovial with Suman, 15 Dec); Pathway is a study mode. */ mode?: string };
+export type Who = { level: Level; course: string; campus?: string; nationality?: string; /** Where the student lives now. */ country?: string; start: string; /** The course's study mode (Jovial with Suman, 15 Dec); Pathway is a study mode. */ mode?: string };
 /** A course's type from its level (Jovial, 2 Dec, A12): Settings' pathway levels are pathways, the rest direct entry. */
 /** Why a condition doesn't cover the student (empty: it does). Matched on the intake start, not the enrolment or census date. */
 export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionGroups'>): string[] {
@@ -88,6 +88,7 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
   if (c.to && d > c.to) why.push(`intake ${dayText(d)} is after ${dayText(c.to)}`);
   if (c.intakes?.length && !c.intakes.includes(d.slice(0, 7))) why.push(`intakes ${c.intakes.map(monthName).join(', ')} only; this is ${monthName(d.slice(0, 7))}`);
   if (c.regions?.length && !c.regions.some((r) => regionCovers(S, r, w.nationality))) why.push(`students from ${c.regions.join(', ')} only; this student is from ${w.nationality || 'an unknown country'}`);
+  if (c.countries?.length && !c.countries.some((r) => lc(r) === lc(w.country))) why.push(`students living in ${c.countries.join(', ')} only; this student lives in ${w.country || 'an unknown country'}`);
   if (c.courses?.length && !c.courses.some((x) => lc(x) === lc(w.course))) why.push(`courses ${c.courses.join(', ')} only; this is ${w.course}`);
   if (c.levels?.length && !c.levels.includes(w.level)) why.push(`levels ${c.levels.join(', ')} only; this is ${w.level}`);
   if (c.notLevels?.length && c.notLevels.includes(w.level)) why.push(`every level except ${c.notLevels.join(', ')}; this is ${w.level}`);
@@ -104,9 +105,9 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
 export type Row = RateRow & { src: 'level' | 'row'; idx: number };
 /** A row's countries or region groups: the list, or the old single one. */
 export const rowRegions = (x: RateRow) => (x.regions?.length ? x.regions : x.region ? [x.region] : []);
-type RowKey = 'level' | 'course' | 'campus' | 'regions' | 'intakes' | 'modes' | 'period';
+type RowKey = 'level' | 'course' | 'campus' | 'regions' | 'countries' | 'intakes' | 'modes' | 'period';
 const rowKeys = (x: RateRow): RowKey[] =>
-  (['level', 'course', 'campus', 'regions', 'intakes', 'modes', 'period'] as const).filter((k) => (k === 'regions' ? rowRegions(x).length > 0 : k === 'intakes' ? !!x.intakes?.length : k === 'modes' ? !!x.modes?.length : x[k] != null && x[k] !== ''));
+  (['level', 'course', 'campus', 'regions', 'countries', 'intakes', 'modes', 'period'] as const).filter((k) => (k === 'regions' ? rowRegions(x).length > 0 : k === 'countries' ? !!x.countries?.length : k === 'intakes' ? !!x.intakes?.length : k === 'modes' ? !!x.modes?.length : x[k] != null && x[k] !== ''));
 export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Row[] {
   const rows: Row[] = [];
   Object.entries(t.rates ?? {}).forEach(([L, v]) => v != null && rows.push({ src: 'level', level: L as Level, pct: Number(v), amt: null, idx: 0 }));
@@ -115,7 +116,7 @@ export function rateRows(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>): Ro
   return rows;
 }
 export function rowLabel(x: Row, cur: string) {
-  const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'regions' ? `students from ${rowRegions(x).join(', ')}` : k === 'intakes' ? `intakes ${x.intakes!.map(monthName).join(', ')}` : k === 'campus' ? `${x.campus} campus` : k === 'modes' ? `${x.modes!.join(', ').toLowerCase()} courses` : String(x[k])));
+  const keys = rowKeys(x).map((k) => (k === 'period' ? `study period ${x.period}` : k === 'regions' ? `students of ${rowRegions(x).join(', ')} nationality` : k === 'countries' ? `students living in ${x.countries!.join(', ')}` : k === 'intakes' ? `intakes ${x.intakes!.map(monthName).join(', ')}` : k === 'campus' ? `${x.campus} campus` : k === 'modes' ? `${x.modes!.join(', ').toLowerCase()} courses` : String(x[k])));
   const tiers = x.bands?.length ? `, tiers ${x.bands.map((b) => `${b.from}${b.to == null ? '+' : `–${b.to}`}: ${bandValue(b, cur)}`).join(', ')}` : '';
   return `${x.src === 'level' ? 'Rates by level' : `Exception ${x.idx}`}: ${keys.join(' · ') || 'any course'} → ${x.amt != null ? `${money(x.amt, cur)} fixed` : pct(x.pct ?? 0)}${tiers}`;
 }
@@ -126,6 +127,7 @@ function rowTest(x: Row, w: Who, k: number, S: Pick<Settings, 'regionGroups'>) {
   if (x.campus && lc(x.campus) !== lc(w.campus)) why.push(`campus ${x.campus}, the student’s is ${w.campus || 'not given'}`);
   const regs = rowRegions(x);
   if (regs.length && !regs.some((r) => regionCovers(S, r, w.nationality))) why.push(`students from ${regs.join(', ')}; this student is from ${w.nationality || 'an unknown country'}`);
+  if (x.countries?.length && !x.countries.some((r) => lc(r) === lc(w.country))) why.push(`students living in ${x.countries.join(', ')}; this student lives in ${w.country || 'an unknown country'}`);
   if (x.intakes?.length && !x.intakes.includes(w.start.slice(0, 7))) why.push(`intakes ${x.intakes.map(monthName).join(', ')}; this is ${monthName(w.start.slice(0, 7))}`);
   if (x.modes?.length && !x.modes.includes(w.mode ?? '')) why.push(`${x.modes.join(', ').toLowerCase()} courses; this is ${(w.mode || 'not given').toLowerCase()}`);
   if (x.period && !periodCovers(x.period, k)) why.push(`study period ${x.period}, this is period ${k}`);
@@ -298,16 +300,16 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
 
 /* ---------- tiers ---------- */
 
-export type TierSpec = { who: 'university' | 'group'; name: string; members: string[]; bands: Band[]; countedPer: UniCountedPer; yearStart: number; retro: boolean; perCountry: boolean; levels: Level[]; bandBonuses: TermsBody['bandBonuses'] };
+export type TierSpec = { who: 'university' | 'group'; name: string; members: string[]; bands: Band[]; countedPer: UniCountedPer; yearStart: number; retro: boolean; perCountry: boolean; /** Jovial, 15 Dec: per country by nationality (unset) or where the student lives now. */ countryBy?: CountryBy; levels: Level[]; bandBonuses: TermsBody['bandBonuses'] };
 export const bandIndex = (bands: { from: number; to: number | null }[], n: number) => {
   let i = bands.findIndex((b) => n >= b.from && (b.to === null || n <= b.to));
   if (i < 0) i = n < (bands[0]?.from ?? 1) ? 0 : bands.length - 1;
   return i;
 };
 export const tierOfTerms = (T: TermsBody, uni: string, name: string): TierSpec | null =>
-  T.bands?.length ? { who: 'university', name, members: [uni], bands: T.bands, countedPer: T.countedPer ?? 'Calendar year', yearStart: T.yearStart ?? 1, retro: !!T.tierRetro, perCountry: !!T.tierPerCountry, levels: T.tierLevels ?? [], bandBonuses: T.bandBonuses ?? [] } : null;
+  T.bands?.length ? { who: 'university', name, members: [uni], bands: T.bands, countedPer: T.countedPer ?? 'Calendar year', yearStart: T.yearStart ?? 1, retro: !!T.tierRetro, perCountry: !!T.tierPerCountry, countryBy: T.tierCountryBy, levels: T.tierLevels ?? [], bandBonuses: T.bandBonuses ?? [] } : null;
 export const tierOfGroup = (g: UniGroup): TierSpec | null =>
-  g.bands?.length ? { who: 'group', name: g.name, members: g.members, bands: g.bands, countedPer: g.countedPer ?? 'Calendar year', yearStart: g.yearStart ?? 1, retro: !!g.tierRetro, perCountry: !!g.tierPerCountry, levels: g.tierLevels ?? [], bandBonuses: g.bandBonuses ?? [] } : null;
+  g.bands?.length ? { who: 'group', name: g.name, members: g.members, bands: g.bands, countedPer: g.countedPer ?? 'Calendar year', yearStart: g.yearStart ?? 1, retro: !!g.tierRetro, perCountry: !!g.tierPerCountry, countryBy: g.tierCountryBy, levels: g.tierLevels ?? [], bandBonuses: g.bandBonuses ?? [] } : null;
 
 /** A band's rate or amount, in words (Jovial, 2 Dec: a band pays a % or a fixed amount per student). */
 export const bandValue = (b: Band, cur: string) => (b.amt != null ? `${money(b.amt, cur)} a student` : pct(b.pct));

@@ -161,6 +161,8 @@ export type ShareType = (typeof SHARE_TYPES)[number];
 /** How an agreement's (or a notice's) bands count enrolments (Jovial, 10 Nov, D14: the same options as university terms; 13 Nov: no two intakes). */
 export const COUNTED_PER = ['Financial year', 'Calendar year', 'Academic year', 'Intake'] as const;
 export type CountedPer = (typeof COUNTED_PER)[number];
+/** Jovial, 15 Dec (engineering walkthrough): “Intake” reads “Intake (monthly)”, so it's clear each intake month counts on its own. */
+export const countedText = (c: string) => (c === 'Intake' ? 'Intake (monthly)' : c);
 export const AGREEMENT_STATUSES = ['Active', 'Retired'] as const;
 export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
 export const YES_NO = ['No', 'Yes'] as const;
@@ -262,6 +264,9 @@ export type Notice = {
   doc: FileRef;
   /** Only these intake months (YYYY-MM): the commencement filter; empty: every intake. */
   intakes?: string[];
+  /** Jovial, 15 Dec (engineering walkthrough): one intake condition, from a month (and to one, or open); `intakes` is kept for notices saved before. */
+  intakeFrom?: string;
+  intakeTo?: string;
   /** Jovial, 2 Dec: applications created between these days (the application's created date, not its enrolment). */
   starts: string;
   ends: string;
@@ -395,7 +400,7 @@ export type Charge = { unit: ChargeUnit; n: number | null };
  * Jovial, 2 Dec (A12): `notLevels`, every level except these ("everything but English"); `courseTypes`, direct entry or a
  * pathway (a course's type comes from its level, by Settings' pathway levels).
  */
-export type Cond = { from?: string; to?: string; intakes?: string[]; regions?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[]; /** Jovial with Suman, 15 Dec: study modes (Full time, Part time, Online, Blended, Pathway). */ modes?: string[] };
+export type Cond = { from?: string; to?: string; intakes?: string[]; /** The student's nationality (the countries chosen). */ regions?: string[]; /** Jovial, 15 Dec: the country the student lives in now (the student record's country). */ countries?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[]; /** Jovial with Suman, 15 Dec: study modes (Full time, Part time, Online, Blended, Pathway). */ modes?: string[] };
 /** A course's type (Jovial, 2 Dec): direct entry, or a pathway (Settings' pathway levels). */
 export const COURSE_TYPES = ['Direct entry', 'Pathway'] as const;
 export type CourseType = (typeof COURSE_TYPES)[number];
@@ -408,7 +413,7 @@ export const CHARGE_CHOICES = CHARGE_UNITS.filter((x) => x.label !== 'Fees up to
  * (`bands`: the row's students counted on their own, as the terms count, the band setting the row's rate or amount).
  * `region` and `period` are the old single country and study period, still read for records saved with them.
  */
-export type RateRow = { level?: Level; course?: string; campus?: string; regions?: string[]; intakes?: string[]; /** Jovial with Suman, 15 Dec: the course's study modes. */ modes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null; /** Jovial with Suman, 15 Dec: the rate by year of the course (year 2 on; the last carries on); `pct` is year 1. */ yearPcts?: number[] };
+export type RateRow = { level?: Level; course?: string; campus?: string; regions?: string[]; /** Jovial, 15 Dec: the student's current country. */ countries?: string[]; intakes?: string[]; /** Jovial with Suman, 15 Dec: the course's study modes. */ modes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null; /** Jovial with Suman, 15 Dec: the rate by year of the course (year 2 on; the last carries on); `pct` is year 1. */ yearPcts?: number[] };
 /** How a university promotion combines with the rate: the higher wins, it replaces the rate, or it adds its own line. */
 export const PROMO_COMBINES = ['Highest wins', 'Replaces the rate', 'Additional line'] as const;
 export type PromoCombine = (typeof PROMO_COMBINES)[number];
@@ -429,10 +434,36 @@ export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlK
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
 /** The work rules commission tasks come from (Admin › Work rules). */
-export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105', lapsed: 'T106', primary: 'T107' } as const;
+export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105', lapsed: 'T106', primary: 'T111' } as const;
 /** When GSP can invoice a study period (Jovial, 2 Dec, A7): the date it counts from, plus Invoice on's weeks. */
+/** Jovial, 15 Dec: a student's country, by nationality or where they live now. */
+export const COUNTRY_BY = ['Nationality', 'Current country'] as const;
+export type CountryBy = (typeof COUNTRY_BY)[number];
 export const INVOICE_ON = ['Census date', 'Course start', 'Enrolment confirmed', 'Fees paid'] as const;
 export type InvoiceOn = (typeof INVOICE_ON)[number];
+/**
+ * Jovial, 15 Dec (engineering walkthrough): Earned on is gone. Invoice on, plus its weeks, is required and does both
+ * jobs: its date is when a study period's commission is earned (the line's date, and the day a withdrawal must come
+ * before for the line to stay payable), and the line is Ready to invoice once that date plus the weeks has passed.
+ * Course start is earned on the withdrawal deadline (the start plus the weeks). The engine still reads `trigger`, set
+ * from Invoice on when terms are saved; terms saved before keep theirs and are read back as an Invoice on.
+ */
+export const invoiceOnOf = (T: Pick<TermsBody, 'invoiceOn' | 'invoiceWeeks' | 'trigger' | 'triggerWeeks'>): { on: InvoiceOn | null; weeks: number | null } =>
+  T.invoiceOn
+    ? { on: T.invoiceOn, weeks: T.invoiceWeeks ?? 0 }
+    : T.trigger === 'Withdrawal deadline'
+      ? { on: 'Course start', weeks: T.triggerWeeks }
+      : (INVOICE_ON as readonly string[]).includes(T.trigger)
+        ? { on: T.trigger as InvoiceOn, weeks: 0 }
+        : { on: null, weeks: null };
+/** Invoice on in words: “Census date + 2 weeks”. */
+export const invoiceOnText = (T: Parameters<typeof invoiceOnOf>[0]) => {
+  const { on, weeks } = invoiceOnOf(T);
+  return on ? `${on}${weeks ? ` + ${weeks} week${weeks === 1 ? '' : 's'}` : ''}` : 'Not set';
+};
+/** The engine's earned-on date for an Invoice on (Course start: the withdrawal deadline, the start plus the weeks). */
+export const triggerOf = (on: InvoiceOn, weeks: number | null): { trigger: Trigger; triggerWeeks: number | null } =>
+  on === 'Course start' ? { trigger: 'Withdrawal deadline', triggerWeeks: weeks ?? 0 } : { trigger: on, triggerWeeks: null };
 export const ADDL_KINDS = ['Amount', '%'] as const;
 export type AddlKind = (typeof ADDL_KINDS)[number];
 /** When an additional commission is earned: on enrolment, or with study period 1's trigger. */
@@ -489,6 +520,8 @@ export type TermsBody = {
   /** Bands counted retrospectively (the total sets everyone's band), per source country, and for some levels only. */
   tierRetro: boolean;
   tierPerCountry: boolean;
+  /** Jovial, 15 Dec: what “per country” counts by: the student's nationality (unset) or where they live now. */
+  tierCountryBy?: CountryBy;
   tierLevels: Level[];
   bandBonuses: BandBonus[];
   promos: Promo[];
@@ -518,6 +551,8 @@ export type UniGroup = {
   yearStart: number;
   tierRetro: boolean;
   tierPerCountry: boolean;
+  /** Jovial, 15 Dec: what “per country” counts by: the student's nationality (unset) or where they live now. */
+  tierCountryBy?: CountryBy;
   tierLevels: Level[];
   bandBonuses: BandBonus[];
   bonus: BonusScheme[];
@@ -528,7 +563,7 @@ export type UniGroup = {
   updated: Stamp;
 };
 /** What an IP's terms say, version by version (Jovial, 2 Dec). */
-export type GroupTerms = Pick<UniGroup, 'members' | 'bands' | 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierLevels' | 'bandBonuses' | 'bonus' | 'notes'>;
+export type GroupTerms = Pick<UniGroup, 'members' | 'bands' | 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierCountryBy' | 'tierLevels' | 'bandBonuses' | 'bonus' | 'notes'>;
 
 /* ---------- enrolled applications ---------- */
 
@@ -539,7 +574,7 @@ export type GroupTerms = Pick<UniGroup, 'members' | 'bands' | 'countedPer' | 'ye
 /** `estimate` (Jovial, 17 Nov): the application is past Confirmation letter received but not enrolled yet: its lines are Expected, for the forecast, and it counts toward no tier or band. */
 /** Jovial, 2 Dec (A11): the version of a university's terms an application uses instead of the one in force on its start (`until`: an earlier version's last day; null: the current terms). */
 export type TermsPick = { app: string; uni: string; until: string | null; reason: string; by: string; at: number };
-export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; /** Jovial, 2 Dec: the day the application was created (a notice's dates); a commission-only record: its enrolment day. */ created?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[]; /** Jovial, 2 Dec (E27): only lines already kept or added by hand show (a secondary application, or one that never reached the forecast); why. */ only?: string; /** Jovial, 2 Dec (E28): why its lines stopped being payable (the application closed, deferred, or not enrolled in time). */ ended?: string };
+export type Enrolment = { app: string; student: string; rp: string; course: string; intake: string; enrolled: string; withdrawn?: string; /** The university's own student ID (Xero needs it on every line). */ uniRef?: string; fees?: AppFees; nationality?: string; /** Jovial, 15 Dec: where the student lives now (the student record's country). */ country?: string; /** Jovial, 2 Dec: the day the application was created (a notice's dates); a commission-only record: its enrolment day. */ created?: string; estimate?: boolean; /** Jovial, 2 Dec: what an estimate assumes until Admissions fills it in. */ assumed?: string[]; /** Jovial, 2 Dec (E27): only lines already kept or added by hand show (a secondary application, or one that never reached the forecast); why. */ only?: string; /** Jovial, 2 Dec (E28): why its lines stopped being payable (the application closed, deferred, or not enrolled in time). */ ended?: string };
 
 /* ---------- transactions ---------- */
 

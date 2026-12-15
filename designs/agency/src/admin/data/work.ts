@@ -205,6 +205,8 @@ export const sampleRules = (): TaskRule[] => [
   r('T20', 'Applications', 'Application', 'Enrolment confirmation', said('enrolconf'), 'Confirm {student}’s enrolment with {university}', REGION_ADMISSIONS, d(3), 'officer', `The status moves to ${said('enrolled')}`),
   r('T32', 'RPs', 'RP', 'Onboarding documents', 'Every onboarding document uploaded', 'Verify {RP}', 'q-rp-ops', h(12), 'fewest', 'Verified or sent back'),
   // Jovial, 9 Dec (audit answers): the RP uploaded its signed copy; RP Ops checks it within the SLA
+  // Jovial, 15 Dec (engineering walkthrough): RP Ops sends a renewal before an accepted agreement's To date
+  r('T112', 'RPs', 'RP', 'Agreement renewal', 'An RP’s accepted agreement ends within {days} days and no newer agreement has been sent', 'Send {RP} a renewal agreement (ends {ends})', 'q-rp-ops', d(3), 'fewest', 'A newer agreement is sent, or the agreement’s last day passes', { param: { label: 'Days before the agreement’s last day', n: 60 } }),
   r('T110', 'RPs', 'RP', 'Check the signed agreement', 'The RP uploaded its signed agreement and RP Ops hasn’t accepted or sent it back yet', 'Check {RP}’s signed agreement', 'q-rp-ops', h(9), 'fewest', 'Accepted or sent back'),
   r('T69', 'RPs', 'RP', 'Signed agreement', 'An agreement was sent to the RP and no signed copy is uploaded yet (Sent)', 'Chase {RP} for its signed agreement', 'q-rp-ops', h(18), 'fewest', 'A signed copy is uploaded, or the agreement is withdrawn', { after: d(10), remind: [d(3), d(7)] }),
   r('T37', 'RPs', 'RP', 'No new application', 'No new application', 'Check in with {RP}', REGION_RECRUITMENT, h(45), 'owner', 'An application is added, or the Recruitment contact notes why', { after: { n: 90, unit: 'calendar' } }),
@@ -254,6 +256,7 @@ export const sampleRules = (): TaskRule[] => [
   // adjusts it in Xero and marks it Not payable
   r('T106', 'Commission', 'Institution partner', 'Claim window passed', 'A line not yet invoiced is past its university’s invoice window, still unclaimed', 'Adjust {IP}’s lines past the invoice window ({lines})', 'q-comm-ip', d(3), 'pool', 'The lines are marked Not payable, or invoiced'),
   // Jovial, 15 Dec 13:44: a student's primary application changed; the old one still has invoiced lines to credit by hand
-  r('T107', 'Commission', 'Institution partner', 'Primary application changed', 'The student’s primary application changed and the old one still has invoiced lines', 'Credit {student}’s invoiced lines on {app} ({lines}): no longer the primary application', 'q-comm-ip', d(3), 'pool', 'The lines are credited (Credit note) or marked Not payable'),
+  // Jovial, 15 Dec: renumbered from T107, which the post-deposit interview already has
+  r('T111', 'Commission', 'Institution partner', 'Primary application changed', 'The student’s primary application changed and the old one still has invoiced lines', 'Credit {student}’s invoiced lines on {app} ({lines}): no longer the primary application', 'q-comm-ip', d(3), 'pool', 'The lines are credited (Credit note) or marked Not payable'),
   r('T98', 'Commission', 'Notice', 'Notice with no RPs', 'A notice is saved with no RPs, Master Partners or regions to get it yet (and hasn’t ended); picking them issues it (R423)', 'Select the RPs for the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'RPs are picked (it’s issued), or it ends'),
 ];

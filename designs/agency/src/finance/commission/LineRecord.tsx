@@ -27,7 +27,7 @@ import { lineHref } from './lineLink';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, FEE_BASIS_LABEL, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -375,7 +375,7 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
   );
 }
 
-/** Overview: Nesil's Who pays whom, from our linked lines, then her The line card with our AUD and Earned on. */
+/** Overview: Nesil's Who pays whom, from our linked lines, then her The line card with our AUD and the line date. */
 function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; res: Result; openApp?: (app: string) => void; onOpenLine?: (id: string) => void }) {
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
@@ -414,7 +414,7 @@ function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; 
           <Fact k={t.side === 'uni' ? (inv?.credit ? 'Credit note' : 'Invoice') : 'RP’s invoice'}>
             {t.side === 'uni' ? t.invoice ? <span className="clr-id" title={t.invoice}>{t.invoice}</span> : <span className="cmuted">Not invoiced yet</span> : rpInv ? <span className="clr-id" title={rpInv.file.name}>{rpInv.file.name}</span> : t.requested ? <span className="cmuted">Asked {dayText(t.requested)}, not sent yet</span> : <span className="cmuted">Not asked yet</span>}
           </Fact>
-          <Fact k="Earned on">{t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="clr-fact__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Fact>
+          <Fact k="Line date">{t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="clr-fact__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Fact>
           {/* Jovial, 14 Dec: the line in AUD, at the rate kept for it, or as Finance entered it (R494) */}
           <Fact k="AUD">{t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="clr-fact__note">{audSource(t).replace(/^./, (c) => c.toUpperCase())}</span></> : <span className="cmuted">No AUD rate for {t.currency} in Admin › Currency exchange</span>}</Fact>
           {t.feeSet != null && <Fact k="Course fee">{money(t.feeSet, t.currency)}<span className="clr-fact__note">Set by Finance</span></Fact>}
@@ -754,7 +754,7 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
       {(T.bands.length > 0 || T.promos.length > 0 || T.addl.length > 0 || T.bonus.length > 0) && (
         <Card title="Tiers, promotions and extras">
           <dl className="clr-rows">
-            {T.bands.length > 0 && <Row k="Tier bands">{bandsText(T.bands, '%', cur)}<span className="lw-quiet"> · counted per {T.countedPer.toLowerCase()}{T.tierRetro ? ', retrospective' : ''}</span></Row>}
+            {T.bands.length > 0 && <Row k="Tier bands">{bandsText(T.bands, '%', cur)}<span className="lw-quiet"> · counted per {countedText(T.countedPer).toLowerCase()}{T.tierRetro ? ', retrospective' : ''}</span></Row>}
             {T.promos.map((p) => (
               <Row key={p.id} k={p.name}>{p.pct != null ? pct(p.pct) : p.amt != null ? money(p.amt, cur) : ''}<span className="lw-quiet"> · {p.combine.toLowerCase()}{p.cond.from || p.cond.to ? `, ${p.cond.from ? dayText(p.cond.from) : '…'} to ${p.cond.to ? dayText(p.cond.to) : '…'}` : ''}</span></Row>
             ))}

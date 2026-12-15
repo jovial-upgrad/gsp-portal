@@ -36,7 +36,7 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
 
     await tab(/^Agreements/);
     ok((await head()) === 'Add agreement', `${width}px: Agreements: Add agreement in the page head`);
-    ok(/All, with \d+ retired/.test(await p.locator('#cset-ag-show').innerText()), `${width}px: Agreements: Active / All, with N retired`);
+    ok((await p.locator('#cset-ag-show').count()) === 0, `${width}px: Agreements: no Active / retired switch (Jovial, 15 Dec)`);
     ok((await p.locator('main .cset-split, main .cset-steps').count()) > 0, `${width}px: Agreements: a picture of each share`);
     ok(/Version \d+ · from/.test(await p.locator('main tbody').innerText()), `${width}px: Agreements: version and its date under the name`);
     if (width === 1440) {

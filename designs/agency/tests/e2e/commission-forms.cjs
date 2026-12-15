@@ -56,10 +56,12 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     await p.fill(`#cut-promos-name-${n}`, 'Test India promotion');
     await p.fill(`#cut-promos-rate-${n}-v`, '19');
     await p.locator(`#cut-promos-cond-${n}-add-field`).click(); await wait(200);
-    await p.locator('[role=option]', { hasText: 'Students from' }).first().click(); await wait(300);
+    await p.locator('[role=option]', { hasText: 'Student’s nationality' }).first().click(); await wait(300);
     await p.locator(`#cut-promos-cond-${n}-regions`).click().catch(() => {}); await wait(300);
     await p.locator('[role=option], .mpick__opt, label', { hasText: /^India$/ }).first().click().catch(() => {}); await wait(200);
     await p.keyboard.press('Escape'); await wait(200);
+    // Jovial, 15 Dec: every level the university teaches needs a rate; a seeded gap (Rate missing) is filled first
+    for (const inp of await p.locator('.sheet input[id^="cut-rate-"]').all()) if (!(await inp.inputValue())) await inp.fill('10');
     await p.locator('.sheet__foot').getByRole('button', { name: /^Save( version)?$/ }).last().click(); await wait(600);
     const confirm = p.getByRole('button', { name: 'Save', exact: true });
     if (await confirm.count()) { await confirm.last().click(); await wait(600); }
@@ -68,7 +70,7 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(800);
     const txt = await p.locator('.sheet').first().innerText();
     ok(txt.includes('Test India promotion'), `Edit ${uni}: the promotion is back as a card`);
-    ok(/Students from/.test(txt), `Edit ${uni}: with its condition`);
+    ok(/Student’s nationality/.test(txt), `Edit ${uni}: with its condition`);
     await close(p);
     ok(!errs.length, `save: no page errors ${errs.join(' | ')}`);
     await ctx.close();

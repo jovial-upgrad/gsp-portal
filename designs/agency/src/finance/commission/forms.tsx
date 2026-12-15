@@ -18,7 +18,7 @@ import { COUNTRIES } from '../../data/partners';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
-import { RuleCard, RuleList, IntakePick, MilestonesEditor, milestoneBad } from './editors';
+import { RuleCard, RuleList, IntakeRange, aheadMonths, MilestonesEditor, milestoneBad } from './editors';
 import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
@@ -41,6 +41,8 @@ import {
   type FileRef,
   type Level,
   type Notice,
+  intakeText,
+  countedText,
 } from './model';
 
 /** A Setup form, in Nesil's pop-up layout: a centred sheet that can be widened, its parts one under another, Cancel and Save. */
@@ -99,7 +101,7 @@ const wholeIn = (n: number | null, lo: number, hi: number) => n !== null && Numb
 const options = (list: readonly string[]) =>
   list.map((x) => (
     <option key={x} value={x}>
-      {x}
+      {countedText(x)}
     </option>
   ));
 
@@ -178,7 +180,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
     <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : 'An agreement GSP issues to RPs. Each RP record uses one.'} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Add agreement'} dirty={dirty}>
       {edit && (
         <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
-          <Field id="cag-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
+          <Field id="cag-from" label="Applies from" required error={show('from')} hint={nv.hint(from)}>
             <DateInput id="cag-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
           </Field>
         </VersionLead>
@@ -511,6 +513,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     name: !v.name.trim() ? 'Name the notice.' : s.notices.some((n) => n.id !== v.id && n.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already a notice with this name.' : null,
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the notice.' : null,
     dates: !v.starts || !v.ends ? 'Choose the dates.' : v.ends <= v.starts ? 'It has to end after it starts.' : null,
+    intake: v.intakeTo && !v.intakeFrom ? 'Choose the first intake month.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
     amount: use.amount && !(v.amount !== null && v.amount > 0) ? 'Enter the amount.' : null,
     share: use.share && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
@@ -535,7 +538,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         id: v.id || newNoticeId(),
         doc: v.doc!,
         benefit: b,
-        intakes: v.intakes ?? [],
+        intakes: v.intakeFrom ? [] : v.intakes ?? [],
         amount: u.amount ? v.amount : null,
         share: u.share ? v.share : null,
         bands: u.bands ? v.bands : [],
@@ -609,8 +612,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <Field id="cnt-unis" label="Universities" optional>
         <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={unis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search />
       </Field>
-      <Field id="cnt-intakes" label="Intake months" optional>
-        <IntakePick id="cnt-intakes" label="Intake months" value={v.intakes ?? []} onChange={(intakes) => set({ intakes })} today={todayIso()} />
+      {/* Jovial, 15 Dec (engineering walkthrough): one intake condition, From a month to a month (or no end) */}
+      <Field id="cnt-intake" label="Intakes" optional error={show('intake')} hint={v.intakes?.length && !v.intakeFrom ? `Saved before as months: ${v.intakes.map(intakeText).join(', ')}. Choose From to replace them.` : 'Empty: every intake.'}>
+        <IntakeRange id="cnt-intake" from={v.intakeFrom} to={v.intakeTo} months={aheadMonths(todayIso())} onChange={(intakeFrom, intakeTo) => set({ intakeFrom: intakeFrom || undefined, intakeTo: intakeTo || undefined })} />
       </Field>
       </NPart>
 
@@ -622,7 +626,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       </Field>
       <span aria-hidden="true" />
       {use.amount && (
-        <Field id="cnt-amount" label="Amount per enrolment" required error={show('amount')} hint="In the currency below. Bonuses from two notices add up.">
+        <Field id="cnt-amount" label={`Amount per enrolment (${v.currency || 'the university’s currency'})`} required error={show('amount')} hint="Choose the currency below. Bonuses from two notices add up.">
           <TextInput id="cnt-amount" inputMode="decimal" value={numText(v.amount)} invalid={!!show('amount')} onChange={(e) => set({ amount: numOf(e.target.value) })} />
         </Field>
       )}

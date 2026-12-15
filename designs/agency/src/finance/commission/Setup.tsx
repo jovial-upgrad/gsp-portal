@@ -23,8 +23,8 @@ import { SALES_REGIONS } from '../../institution/data/announcements';
 import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
-import { acceptedRps, addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, retireAgreement, rpName, uniName, useComm } from './store';
-import { COMM_LEVELS, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, intakeText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
+import { acceptedRps, addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
+import { COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, intakeText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import './setup-n.css';
@@ -130,8 +130,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   // Nesil: RP records filter by sales region, and by agreement from an agreement's "RPs on it"
   const [region, setRegion] = useState('');
   const [agFilter, setAgFilter] = useState('');
-  // Nesil: Agreements shows the active ones, or all with the retired
-  const [agShow, setAgShow] = useState<'active' | 'all'>('active');
   const [ntSt, setNtSt] = useState('');
   const [recForm, setRecForm] = useState<{ rp: string | null; preset?: string } | null>(null);
   const [agForm, setAgForm] = useState<{ id: string | null; seed?: { body: AgreementTerms; n: number } } | null>(null);
@@ -343,15 +341,14 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   );
 
   /* ---------- Agreements ---------- */
-  const retiredN = s.agreements.filter((a) => a.status === 'Retired').length;
-  const agRows = s.agreements.filter((a) => (agShow === 'all' || a.status !== 'Retired') && has(q, a.name, a.doc?.name));
+  // Jovial, 15 Dec (engineering walkthrough): agreements aren't retired, so the list shows them all
+  const agRows = s.agreements.filter((a) => has(q, a.name, a.doc?.name));
   const agTab = (
     <Card
       label="Agreements"
       count={<Count n={agRows.length} one="agreement" many="agreements" />}
       tools={
         <>
-          <Seg label="Agreements to show" id="cset-ag-show" value={agShow} onChange={setAgShow} opts={[['active', 'Active'], ['all', `All, with ${retiredN} retired`]]} />
           <Search id="cset-ag-q" value={q} onChange={setQ} placeholder="Agreement or its file" />
         </>
       }
@@ -382,21 +379,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                 const items: MenuItem[] = [
                   { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setAgForm({ id: a.id }) },
                   ...(a.earlier.length ? [{ id: 'versions', label: `Versions (${a.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'ag', id: a.id }) }] : []),
-                  ...(a.status === 'Active'
-                    ? [
-                        {
-                          id: 'retire',
-                          label: 'Retire',
-                          icon: 'archive' as const,
-                          danger: true,
-                          onPick: () =>
-                            ask(`Retire ${a.name}?`, 'Retire', <p>RPs on it keep it. New RP records can’t pick it.</p>, () => {
-                              retireAgreement(a.id, me);
-                              say(`${a.name} retired.`);
-                            }),
-                        },
-                      ]
-                    : []),
                 ];
                 return (
                   <tr key={a.id}>
@@ -411,7 +393,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                       <AgreementShare a={a} name={a.name} />
                       {a.shareType !== 'Flat' && (
                         <span className="iw-sub">
-                          {`Counted per ${a.countedPer.toLowerCase()}`}
+                          {`Counted per ${countedText(a.countedPer).toLowerCase()}`}
                           {a.retro ? (a.retroTop ? ', retrospective at the top band' : ', retrospective') : ''}
                         </span>
                       )}
@@ -443,7 +425,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
           </table>
         </div>
       ) : (
-        <NoMatch what="agreements" onClear={() => (setQ(''), setAgShow('all'))} />
+        <NoMatch what="agreements" onClear={() => setQ('')} />
       )}
     </Card>
   );
@@ -491,7 +473,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                     ['Where', n.dests],
                     ['Levels', n.levels],
                     ['Universities', n.unis.map(uniName)],
-                    ['Intakes', (n.intakes ?? []).map(intakeText)],
+                    ['Intakes', n.intakeFrom ? [`${intakeText(n.intakeFrom.slice(0, 7))} to ${n.intakeTo ? intakeText(n.intakeTo.slice(0, 7)) : 'no end'}`] : (n.intakes ?? []).map(intakeText)],
                   ] as [string, string[]][]).filter(([, v]) => v.length);
                   const who = whoText(n, rpName, mpName, rpCanUse).split('; ');
                   const items: MenuItem[] = [
@@ -691,7 +673,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                         </td>
                         <td>
                           {`${t.payUnit}, ${chargeText(t.charge, cur).replace(/^The /, '').toLowerCase()}`}
-                          <span className="iw-sub">{`Earned on ${t.trigger.toLowerCase()}`}</span>
+                          <span className="iw-sub">{`Invoiced on ${invoiceOnText(t).toLowerCase()}`}</span>
                         </td>
                         <td className="num iw-nowrap">{`${t.payDays} days`}</td>
                         <td className="iw-nowrap">
@@ -777,9 +759,9 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                             ))}
                           </span>
                           <span className="iw-sub">
-                            {`Counted per ${g.countedPer.toLowerCase()}`}
+                            {`Counted per ${countedText(g.countedPer).toLowerCase()}`}
                             {g.tierRetro ? ', retrospective' : ''}
-                            {g.tierPerCountry ? ', per student nationality' : ''}
+                            {g.tierPerCountry ? `, per student’s ${g.tierCountryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}
                           </span>
                         </>
                       ) : (
@@ -1241,4 +1223,4 @@ const agTermsOf = (a: { id: string; name: string; status: unknown; created: unkn
   const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
   return body;
 };
-const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
+const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });

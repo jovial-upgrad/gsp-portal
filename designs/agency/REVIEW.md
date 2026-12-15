@@ -926,6 +926,24 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [x] **AUD from Admin's rates**: each line keeps Admin › Currency exchange's rate for its currency when it's first worked out; Admin's later changes don't move it; Finance can enter the AUD by hand in its place. (14 Dec 2026, branch year-rates, R556)
 - [x] Open questions from 10 Dec, answered 14 Dec: **first terms ask "Applies to intakes from"**; an RP line past its **claim window is Not payable (Claim window ended)**, and Finance can **Reopen claim**; **Net tuition takes off scholarships, discounts and the material fee** (the fee fields, no setting); promotion vs additional commission on hold; nothing added to additional commission; per-unit first-year lines and year 2+ lines as they are; the "about how much" estimate stays base rate only. (14 Dec 2026, branch year-rates, R557)
 
+### Engineering walkthrough (15 Dec, Jovial with Prince, Abhay and Rishi)
+
+- [x] **No Earned on**: Invoice on (with Weeks after) is required, dates the line and makes it Ready to invoice. (16 Dec 2026, R606)
+- [x] **Applies from** in place of "Applies to intakes from". (16 Dec 2026, R606)
+- [x] **Gross or Net required**; every level the university teaches needs a rate above 0. (16 Dec 2026, R606)
+- [x] **Flat exception pays per student**. (16 Dec 2026, R609)
+- [x] **Student's current country** and **nationality**, both offered; a tier per country picks which. (16 Dec 2026, R607)
+- [x] **One intake condition**, From (required) to To (optional), this month to 12 months ahead. (16 Dec 2026, R608)
+- [x] **% or amount as two clear buttons**, the currency always named, a % checked. (16 Dec 2026, R609)
+- [x] **Band bonuses stay** (a fixed amount or % per student, on top of the tier rate, for every student counted in that band); the hint gives an example. (16 Dec 2026)
+- [x] **Intake (monthly)** for Counted per: Intake. (16 Dec 2026, R608)
+- [x] **No retiring agreements**. (16 Dec 2026, R609)
+- [x] **Renewal task** to RP Ops before an agreement's To date (T112). (16 Dec 2026, R610)
+- [ ] **GST**: already a separate amount on each line (from the terms' % or the country's rate); Finance to confirm whether to calculate it or show the % only.
+- [ ] **Promotions, additional commission and bonus schemes as one "Extra commission" section**, repeatable; waiting on Jovial to confirm none is shared with the RP (today the RP gets a share of promotions and additional commission).
+- [ ] **Notice benefits: replace or add**, a table in the PRD, enforced in code.
+- [ ] Open question: must levels the university doesn't teach have a rate too? Today only the taught ones are required.
+
 # Master Partner portal (Jovial, 14 Dec 2026)
 
 ## Master Partner

@@ -171,23 +171,33 @@ export function BandsEditor({ id, bands, onChange, unit = 'Share (%)', invalid, 
  */
 /** `fixedUnit` (14 Dec, a rate by year): the unit is shown, not chosen. */
 export function UnitInput({ id, label, unit, cur, value, invalid, onUnit, onValue, fixedUnit }: { id: string; label: string; unit: 'pct' | 'amt'; cur: string; value: number | null; invalid?: boolean; onUnit: (u: 'pct' | 'amt') => void; onValue: (n: number | null) => void; fixedUnit?: boolean }) {
+  // Jovial, 15 Dec (engineering walkthrough): % or amount as two clear buttons with space between, the currency always
+  // named, and the value checked as it's typed (a % is 0 to 100)
+  const money = cur || 'the university’s currency';
+  const over = unit === 'pct' && value != null && value > 100;
   return (
-    <div className={`cunit${invalid ? ' cunit--bad' : ''}`}>
-      <input id={id} className="cunit__in num" inputMode="decimal" aria-label={`${label}: ${unit === 'pct' ? 'rate (%)' : `amount${cur ? ` (${cur})` : ''}`}`} aria-invalid={invalid || undefined} value={numText(value)} onChange={(e) => onValue(numOf(e.target.value))} />
-      {fixedUnit ? (
-        <span className="cunit__fixed" aria-hidden="true">
-          {unit === 'pct' ? '%' : cur}
-        </span>
-      ) : (
-      <div className="cunit__seg" role="radiogroup" aria-label={`${label}: paid as`}>
-        <button type="button" role="radio" aria-checked={unit === 'pct'} className="cunit__opt" onClick={() => unit !== 'pct' && onUnit('pct')}>
-          %
-        </button>
-        <button type="button" role="radio" aria-checked={unit === 'amt'} className="cunit__opt" onClick={() => unit !== 'amt' && onUnit('amt')}>
-          {cur || 'Amount'}
-        </button>
+    <div className="cunitw">
+      <div className="cunitw__row">
+        <div className={`cunit${invalid || over ? ' cunit--bad' : ''}`}>
+          <input id={id} className="cunit__in num" inputMode="decimal" aria-label={`${label}: ${unit === 'pct' ? 'rate (%)' : `amount (${money})`}`} aria-invalid={invalid || over || undefined} value={numText(value)} onChange={(e) => onValue(numOf(e.target.value))} />
+          <span className="cunit__fixed" aria-hidden="true">
+            {unit === 'pct' ? '%' : cur || 'Amount'}
+          </span>
+        </div>
+        {!fixedUnit && (
+          <div className="cunit__pick" role="radiogroup" aria-label={`${label}: paid as`}>
+            <button type="button" role="radio" aria-checked={unit === 'pct'} className="cunit__btn" onClick={() => unit !== 'pct' && onUnit('pct')}>
+              %
+            </button>
+            <button type="button" role="radio" aria-checked={unit === 'amt'} className="cunit__btn" onClick={() => unit !== 'amt' && onUnit('amt')}>
+              {cur ? `Amount (${cur})` : 'Amount'}
+            </button>
+          </div>
+        )}
       </div>
-      )}
+      {over && <p className="cunit__err">A % is from 0 to 100.</p>}
+      {/* IP terms over universities paying in different currencies: say which an amount is in */}
+      {unit === 'amt' && !cur && <p className="cunit__note">In each university’s own currency.</p>}
     </div>
   );
 }

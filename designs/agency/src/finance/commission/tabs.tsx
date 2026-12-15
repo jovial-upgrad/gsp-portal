@@ -347,7 +347,7 @@ function AppTerms({ lines, rpOnly }: { lines: AppLines; rpOnly?: boolean }) {
               [
                 ['Final tuition fee', fee],
                 ['Commission is paid', paid],
-                ...(rpOnly ? [] : ([['Earned on', m.trigger ?? '—'], ['University pays GSP', m.uniRate ? `${m.uniRate}${m.uniRateWhy ? ` (${m.uniRateWhy})` : ''}` : '—']] as [string, string][])),
+                ...(rpOnly ? [] : ([['Invoice on', m.trigger ?? '—'], ['University pays GSP', m.uniRate ? `${m.uniRate}${m.uniRateWhy ? ` (${m.uniRateWhy})` : ''}` : '—']] as [string, string][])),
                 [rpOnly ? 'Your terms' : 'GSP pays the RP', rpTerms, 'wide'],
                 ...(rpOnly ? [] : ([['Terms in force', lines.terms ?? 'None', 'wide']] as [string, string, 'wide'][])),
               ] as ([string, string] | [string, string, 'wide'])[]

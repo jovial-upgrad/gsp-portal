@@ -124,8 +124,9 @@ export const sampleAgreements = (): Agreement[] => [
   {
     id: 'ag-pilot-2023',
     name: 'Pilot agreement 2023',
-    status: 'Retired',
-    ...terms({ share: 65, payDays: 45, details: 'The first partners’ agreement. Replaced by the standard agreements.' }),
+    // Jovial, 15 Dec: agreements aren't retired
+    status: 'Active',
+    ...terms({ share: 65, payDays: 45, details: 'The first partners’ agreement.' }),
     created: by(LAV, '2023-03-01'),
     updated: by(LAV, '2025-06-30'),
     earlier: [],
@@ -484,7 +485,8 @@ export const sampleGroups = (): UniGroup[] => [
 
 /** The fee, scholarship and dates, as each application's Admissions officer entered them (index 0: study period 1). */
 const fees = (tuition: number, scholarship: number, start: string, dates: { census?: string[]; confirmed?: string[]; paid?: string[] }, more: Partial<NonNullable<Enrolment['fees']>> = {}) => ({ tuition, scholarship, start, census: dates.census ?? [], confirmed: dates.confirmed ?? [], paid: dates.paid ?? [], feeBy: { by: 'Asha Pillai', at: at(start) }, ...more });
-export const sampleEnrolments = (): Enrolment[] => [
+// Jovial, 15 Dec: each seeded student also lives in a country (the sample students live where they’re from)
+export const sampleEnrolments = (): Enrolment[] => ([
   { app: 'GSP-22950', uniRef: 'HERT-25091873', student: 'Arjun Malhotra', nationality: 'India', rp: 'rp-delhi', course: 'herts-1', intake: 'Sep 2025', enrolled: '2025-09-30', fees: fees(22200, 0, '2025-09-22', { confirmed: ['', '2026-02-02'] }) },
   { app: 'GSP-23510', uniRef: 'COV-1204415', student: 'Simran Kaur', nationality: 'India', rp: 'rp-delhi', course: 'coventry-10', intake: 'Jan 2026', enrolled: '2026-01-28', fees: fees(20250, 0, '2026-01-26', { census: ['2026-02-20', '2026-06-19', '2027-02-19', '2027-06-18'] }) },
   { app: 'GSP-23577', uniRef: 'GRE-001388207', student: 'Rohit Bansal', nationality: 'India', rp: 'rp-delhi', course: 'greenwich-3', intake: 'Jan 2026', enrolled: '2026-01-27', withdrawn: '2026-05-10', fees: fees(17500, 1750, '2026-01-26', { census: ['2026-02-20', '2026-06-12'] }) },
@@ -512,7 +514,7 @@ export const sampleEnrolments = (): Enrolment[] => [
   { app: 'GSP-23617', uniRef: 'FLI-2604777', student: 'Ananya Das', nationality: 'India', rp: 'rp-delhi', course: 'flinders-27', intake: 'Jul 2026', enrolled: '2026-07-19', fees: fees(41150, 0, '2026-07-06', { census: ['2026-08-19', '2027-03-19'] }, { studentType: 'New' }) },
   { app: 'GSP-23618', uniRef: 'FLI-2604814', student: 'Arnav Joshi', nationality: 'India', rp: 'rp-delhi', course: 'flinders-7', intake: 'Jul 2026', enrolled: '2026-07-20', fees: fees(38350, 5750, '2026-07-06', { census: ['2026-08-20', '2027-03-20'] }, { studentType: 'New' }) },
   { app: 'GSP-23619', uniRef: 'FLI-2604851', student: 'Divya Menon', nationality: 'India', rp: 'rp-delhi', course: 'flinders-24', intake: 'Jul 2026', enrolled: '2026-07-21', fees: fees(36950, 5550, '2026-07-06', { census: ['2026-08-21', '2027-03-21'] }, { studentType: 'New' }) },
-];
+] as Enrolment[]).map((e) => ({ ...e, country: e.country ?? e.nationality }));
 
 /** Finance confirmed these students continue, so their later study periods can be invoiced (D19). */
 export const sampleConfirms = (): Confirm[] => [{ app: 'GSP-23510', period: 2, by: RHYTHM, at: at('2026-06-24') }];

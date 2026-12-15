@@ -237,7 +237,7 @@ function estimateOf(a: Application): Pick<Enrolment, 'fees' | 'estimate' | 'assu
   }
   return { fees: f, estimate: true, assumed };
 }
-type StudentLite = Pick<Student, 'id' | 'first' | 'last' | 'oneName'> & Partial<Pick<Student, 'primaryApp' | 'nationality'>>;
+type StudentLite = Pick<Student, 'id' | 'first' | 'last' | 'oneName'> & Partial<Pick<Student, 'primaryApp' | 'nationality' | 'country'>>;
 /** Jovial, 2 Dec (E28): an application that has ended, closed or deferred, stops earning. */
 const endedApp = (a: Application) => a.status === 'closed' || (a.status as string) === 'deferred';
 export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enrolment[] {
@@ -266,7 +266,7 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
     if (only === null || (only && !hand && !keptApps.has(a.id))) continue;
     const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
     const enrolledOnce = a.status === 'enrolled' || (ended && (a.end?.stage ?? 0) >= STATUS.enrolled.stage);
-    const e: Enrolment = { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: s?.nationality, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), created: new Date(a.created).toISOString().slice(0, 10), uniRef: a.uniRef, ...(enrolledOnce ? { fees: a.fees } : estimateOf(a)) };
+    const e: Enrolment = { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: s?.nationality, country: s?.country, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), created: new Date(a.created).toISOString().slice(0, 10), uniRef: a.uniRef, ...(enrolledOnce ? { fees: a.fees } : estimateOf(a)) };
     if (only) e.only = only;
     if (ended && a.end) {
       const day = new Date(a.end.at).toISOString().slice(0, 10);
@@ -365,12 +365,6 @@ export function saveMpTerms(t: Omit<MpTerms, 'id' | 'created' | 'updated' | 'ear
   });
 }
 export const newAgreementId = () => id('ag');
-export function retireAgreement(agId: string, by: string) {
-  setComm((s) => {
-    const a = s.agreements.find((x) => x.id === agId)!;
-    return withLog({ ...s, agreements: s.agreements.map((x) => (x.id === agId ? { ...x, status: 'Retired', updated: stamp(by) } : x)) }, log('agreements', by, `${by} retired agreement ${a.name}`));
-  });
-}
 
 /** What an RP is shown of its commission (Jovial, 11 Nov): Finance or RP Ops sets it on the RP's record; logged. */
 export function saveRpView(rp: string, view: RpView, by: string) {
@@ -528,7 +522,7 @@ export const newGroupId = () => id('grp');
 export function saveGroup(g: Omit<UniGroup, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
   setComm((s) => {
     const was = (s.groups ?? []).find((x) => x.id === g.id);
-    const body = (x: UniGroup): GroupTerms => ({ members: x.members, bands: x.bands, countedPer: x.countedPer, yearStart: x.yearStart, tierRetro: x.tierRetro, tierPerCountry: x.tierPerCountry, tierLevels: x.tierLevels, bandBonuses: x.bandBonuses, bonus: x.bonus, notes: x.notes });
+    const body = (x: UniGroup): GroupTerms => ({ members: x.members, bands: x.bands, countedPer: x.countedPer, yearStart: x.yearStart, tierRetro: x.tierRetro, tierPerCountry: x.tierPerCountry, tierCountryBy: x.tierCountryBy, tierLevels: x.tierLevels, bandBonuses: x.bandBonuses, bonus: x.bonus, notes: x.notes });
     if (!was) return withLog({ ...s, groups: [...(s.groups ?? []), { ...g, created: stamp(by), updated: stamp(by), earlier: [] }] }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}`));
     const v = nextEarlier<GroupTerms>(was.earlier ?? [], latestOf(was.earlier), body(was), was.updated, body(g as UniGroup), from, withdraw);
     const next: UniGroup = { ...was, ...g, updated: stamp(by), earlier: v.earlier };

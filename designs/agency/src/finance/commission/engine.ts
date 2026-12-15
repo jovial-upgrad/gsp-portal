@@ -14,7 +14,7 @@
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
-import { addlPaidOf, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
+import { addlPaidOf, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -354,14 +354,16 @@ export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level,
   // Jovial, 2 Dec: listed RPs and sales regions together (either or both)
   const who = (listed && (n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on))) || (!!rp && noticeRegionHas(n, rp, groups));
   const month = startOf(e).slice(0, 7);
-  return who && made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  return who && made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && intakeIn(n, startOf(e)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
+/** Jovial, 15 Dec: a notice's one intake condition, From a month (and To one, or open), on the intake start. */
+const intakeIn = (n: Notice, start: string) => (!n.intakeFrom || start >= n.intakeFrom) && (!n.intakeTo || start <= n.intakeTo);
 /** Jovial, 2 Dec: a notice issued to a master partner covers its RPs' enrolments (dates, intakes, destinations, universities, levels as for an RP). */
 export const noticeCoversMp = (n: Notice, e: Enrolment, uni: CtxUni, level: Level, mp: string) => {
   if (!n.issued || !(n.mps ?? []).includes(mp)) return false;
   const month = startOf(e).slice(0, 7);
   const made = e.created ?? e.enrolled;
-  return made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  return made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && intakeIn(n, startOf(e)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
 };
 /** Jovial, 2 Dec: the master partner an RP is linked to and its terms on a day (none before its terms' first From). */
 export function mpTermsOn(state: Pick<CommState, 'mpTerms'>, rp: Pick<CtxRp, 'mp'> | undefined, day: string): { mp: string; T: MpTermsBody; rec: MpTerms } | undefined {
@@ -545,7 +547,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const u = c ? uniOf.get(c.uni) : undefined;
     if (!c || !u) continue;
     const T = termsOfUni(u.id, startOf(e), e.app);
-    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, start: startOf(e), mode: c.mode };
+    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, country: e.country, start: startOf(e), mode: c.mode };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
     const missing = feesMissing(e, T, { country: u.country, studentTypes: S.studentTypes, typeCountries: S.studentTypeCountries });
@@ -587,7 +589,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   /* ---------- pass 2: tiers (the university's own and its group's), on the intake start ---------- */
   const standing = (spec: TierSpec, e: Enrolment) => {
     const p = pre.get(e.app)!;
-    const keyOf = (x: Enrolment) => windowKey(spec.countedPer, startOf(x), spec.yearStart, S.fyStart, x.intake) + (spec.perCountry ? ` · ${x.nationality ?? '—'}` : '');
+    const keyOf = (x: Enrolment) => windowKey(spec.countedPer, startOf(x), spec.yearStart, S.fyStart, x.intake) + (spec.perCountry ? ` · ${(spec.countryBy === 'Current country' ? x.country : x.nationality) ?? '—'}` : '');
     const k0 = keyOf(e);
     const pool = all
       .filter((x) => {
@@ -691,7 +693,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         return !!px?.T && spec.members.includes(px.uni.id) && payable(x);
       };
       if (spec.bands.length) {
-        const keyOf = (x: Enrolment) => windowKey(spec.countedPer, startOf(x), spec.yearStart, S.fyStart, x.intake) + (spec.perCountry ? ` · ${x.nationality ?? '—'}` : '');
+        const keyOf = (x: Enrolment) => windowKey(spec.countedPer, startOf(x), spec.yearStart, S.fyStart, x.intake) + (spec.perCountry ? ` · ${(spec.countryBy === 'Current country' ? x.country : x.nationality) ?? '—'}` : '');
         const groups = new Map<string, Enrolment[]>();
         all.filter((x) => inSpec(x) && (!spec.levels.length || spec.levels.includes(pre.get(x.app)!.level))).forEach((x) => groups.set(keyOf(x), [...(groups.get(keyOf(x)) ?? []), x]));
         open(groups, spec.countedPer, spec.yearStart, spec.members, spec.perCountry).forEach(({ k, xs, end }) => {
@@ -894,7 +896,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         feeBasis: T.feeBasis,
         payUnit: T.payUnit,
         chargeable: T.charge?.unit === 'Whole course' || !T.charge ? 'The whole course' : T.charge.unit === 'Fees up to' ? `Fees up to ${money(T.charge.n ?? 0, cur)}` : `${T.charge.n ?? 1} ${(T.charge.n ?? 1) === 1 ? T.charge.unit.toLowerCase().replace(/s$/, '') : T.charge.unit.toLowerCase()}`,
-        trigger: T.trigger === 'Withdrawal deadline' ? `Withdrawal deadline (${T.triggerWeeks ?? S.fallbackWeeks} weeks after the start)` : T.trigger,
+        trigger: invoiceOnText(T),
         periods: p.periods.length,
       });
       const head: Step[] = [

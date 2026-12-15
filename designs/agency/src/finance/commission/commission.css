@@ -297,11 +297,20 @@
 .cunit { display: flex; align-items: center; height: var(--h-input); min-width: 0; padding-right: 4px; border: 1px solid var(--line-input); border-radius: var(--r-ctl); background: var(--surface); transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out); }
 .cunit:focus-within { border-color: var(--focus); box-shadow: var(--input-glow); }
 .cunit--bad { border-color: var(--bad); }
+/* Jovial, 15 Dec (engineering walkthrough): % or amount as two clear buttons beside the box, spaced apart; the box names its unit */
+.cunitw { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.cunitw__row { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; flex-wrap: wrap; }
+.cunitw__row > .cunit { flex: 1 1 120px; padding-right: 0; }
+.cunit__pick { flex: none; display: inline-flex; gap: var(--sp-8); }
+.cunit__btn { height: var(--h-input); padding: 0 var(--sp-12); border: 1px solid var(--line-input); border-radius: var(--r-ctl); background: var(--surface); font: inherit; font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.cunit__btn:hover { border-color: var(--text-3); }
+.cunit__btn[aria-checked='true'] { border-color: var(--primary); background: var(--primary-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--primary); }
+.cunit__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.cunit__err { margin: 0; font-size: var(--t-caption); color: var(--bad); }
+.cunit__note { margin: 0; font-size: var(--t-caption); color: var(--text-3); }
+.ccond__range { display: inline-flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; min-width: 0; }
+.ccond__to { font-size: var(--t-caption); color: var(--text-3); }
 .cunit__in { flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; padding: 0 var(--sp-12); border: 0; background: none; font: inherit; font-size: var(--t-input); color: var(--text); outline: none; font-variant-numeric: lining-nums; }
-.cunit__seg { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--surface-2); }
-.cunit__opt { min-width: 36px; height: 36px; padding: 0 var(--sp-10); border: 0; border-radius: 7px; background: none; font: inherit; font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); cursor: pointer; }
-.cunit__opt[aria-checked='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(9 30 66 / 0.12); }
-.cunit__opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .cbands--kinds .cbands__head, .cbands--kinds .cbands__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) 40px; }
 .ced .cbands { max-width: 640px; }
 
@@ -327,7 +336,7 @@
   /* a band on a phone: From and To side by side, what it pays under them */
   .cbands--kinds .cbands__head, .cbands--kinds .cbands__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
   .cbands--kinds .cbands__head > :nth-child(3) { display: none; }
-  .cbands--kinds .cbands__row > .cunit { grid-column: 1 / 3; grid-row: 2; }
+  .cbands--kinds .cbands__row > .cunitw { grid-column: 1 / 3; grid-row: 2; }
   .cbands--kinds .cbands__row > .icon-btn { grid-column: 3; grid-row: 1; }
   .cbands--kinds .cbands__row + .cbands__row { padding-top: var(--sp-10); border-top: 1px solid var(--line); }
 }

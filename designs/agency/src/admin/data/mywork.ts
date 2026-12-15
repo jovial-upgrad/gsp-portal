@@ -266,6 +266,17 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           .filter((g) => g.status === 'signed' && g.signed)
           .map((g) => ({ key: `${r.id}:${g.id}`, since: g.signed!.at, region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name } })),
       );
+    case 'T112': {
+      // Jovial, 15 Dec: an accepted agreement with a To date within the rule's days, and nothing newer sent since
+      const n = rule.param?.n ?? 0;
+      return rec.ops.flatMap((r): Hit[] =>
+        r.agreements
+          .filter((g) => g.status === 'accepted' && g.until)
+          .filter((g) => !r.agreements.some((x) => x !== g && x.sent && x.sent.at > (g.decision?.at ?? g.sent?.at ?? 0)))
+          .filter((g) => at(g.until!) - n * 24 * HOUR <= now && at(g.until!) >= now - 24 * HOUR)
+          .map((g) => ({ key: `${r.id}:${g.id}`, since: Math.max(at(g.until!) - n * 24 * HOUR, liveOf(rec)), region: regionOf(r.country), ref: r.code, about: r.name, keep: `rp:${r.id}`, vars: { RP: r.name, ends: new Date(`${g.until}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) } })),
+      );
+    }
     case 'T69':
       return rec.rps.filter((r) => r.status === 'Verified').map((r) => rp(r, activityAt(r, /agreement sent/i)));
     case 'T37':
@@ -339,7 +350,7 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T103':
     case 'T105':
     case 'T106':
-    case 'T107':
+    case 'T111':
       // 17 Nov: commission work, from the lines as the engine works them out (finance/commission/work.ts)
       return commRuleOf(rule.code) ? commHits(rule.code, rec.comm, rec.apps, rec.students, undefined, rule.param?.n).map((h) => ({ ...h, region: 'Global' })) : [];
     case 'T102':

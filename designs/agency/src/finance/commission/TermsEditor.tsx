@@ -18,14 +18,18 @@ import { sampleFx } from '../../admin/data/config';
 import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso } from '../../institution/data/records';
 import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
 import { AddlEditor, BandBonusEditor, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
-import { commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
+import { catalogue, commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   CHARGE_UNITS,
   FEE_BASES,
   FEE_BASIS_LABEL,
+  countedText,
+  COUNTRY_BY,
+  type CountryBy,
   INVOICE_ON,
   PAY_UNITS,
-  TRIGGER_LABELS,
+  invoiceOnOf,
+  triggerOf,
   UNI_COUNTED_PER,
   bandsText,
   dayText,
@@ -53,7 +57,7 @@ const wholeIn = (n: number | null | undefined, lo: number, hi: number) => n != n
 const options = (list: readonly string[]) =>
   list.map((x) => (
     <option key={x} value={x}>
-      {x}
+      {countedText(x)}
     </option>
   ));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -95,14 +99,20 @@ function Counting({ idp, v, set, lead }: { idp: string; v: Pick<TermsBody, 'coun
 }
 
 /** A tier's rules: counting, retrospective, per nationality, the levels it counts. Shared by University and IP terms. */
-function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierLevels'>; set: (p: Partial<TermsBody>) => void }) {
+function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierCountryBy' | 'tierLevels'>; set: (p: Partial<TermsBody>) => void }) {
   return (
     <>
       <Counting idp={idp} v={v} set={set} lead="Only students GSP will be paid for count." />
       <div className="ced__toggles">
         <Toggle id={`${idp}-retro`} label="Retrospective" hint="On: the band reached sets every student’s rate in the year. Off: each student keeps the band they fell in." checked={v.tierRetro} onChange={(tierRetro) => set({ tierRetro })} />
-        <Toggle id={`${idp}-country`} label="Counted per student nationality" hint="On: students of each nationality are counted on their own." checked={v.tierPerCountry} onChange={(tierPerCountry) => set({ tierPerCountry })} />
+        <Toggle id={`${idp}-country`} label="Counted per country" hint="On: students of each country are counted on their own." checked={v.tierPerCountry} onChange={(tierPerCountry) => set({ tierPerCountry })} />
       </div>
+      {/* Jovial, 15 Dec: keep both, the student's nationality or where they live now */}
+      {v.tierPerCountry && (
+        <Field id={`${idp}-countryby`} label="Country by" required>
+          <Segmented id={`${idp}-countryby`} label="Country by" value={v.tierCountryBy ?? COUNTRY_BY[0]} options={COUNTRY_BY} labels={{ Nationality: 'Student’s nationality', 'Current country': 'Student’s current country' }} onChange={(tierCountryBy: CountryBy) => set({ tierCountryBy })} />
+        </Field>
+      )}
       <Field id={`${idp}-levels`} label="Levels in the tier" optional hint="Empty: every level counts.">
         <MultiPick id={`${idp}-levels`} label="Levels in the tier" value={v.tierLevels} options={commLevels()} onChange={(x) => set({ tierLevels: x as Level[] })} empty="Every level" />
       </Field>
@@ -166,12 +176,13 @@ function ContractNote({ ip, file, uni }: { ip?: string; file?: TermsBody['contra
 
 /* ---------- University terms ---------- */
 
-type TermsDraft = Omit<TermsBody, 'trigger' | 'payDays'> & { uni: string; trigger: Trigger | ''; payDays: number | null };
+type TermsDraft = Omit<TermsBody, 'trigger' | 'payDays' | 'feeBasis'> & { uni: string; trigger: Trigger | ''; payDays: number | null; feeBasis: FeeBasis | '' };
 const blankTerms = (uni = ''): TermsDraft => ({
   uni,
   currency: '',
   rates: {},
-  feeBasis: 'Tuition after scholarship',
+  // Jovial, 15 Dec (engineering walkthrough): Gross or Net is chosen, not assumed
+  feeBasis: '',
   fixed: {},
   rateRows: [],
   trigger: '',
@@ -217,7 +228,10 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   useEffect(() => {
     if (!open) return;
     // QA r3 (B1): Restore copies the whole version, field by field: nothing of the current terms is kept but the contract file
-    setV(was ? (seed ? { ...blankTerms(was.uni), ...seed.body, contract: seed.body.contract ?? was.contract } : { ...blankTerms(), ...was }) : blankTerms(preset ?? ''));
+    const loaded: TermsDraft = was ? (seed ? { ...blankTerms(was.uni), ...seed.body, contract: seed.body.contract ?? was.contract } : { ...blankTerms(), ...was }) : blankTerms(preset ?? '');
+    // Jovial, 15 Dec: no Earned on; terms saved with one are read back as their Invoice on
+    const io = was ? invoiceOnOf(loaded as TermsBody) : { on: null, weeks: null };
+    setV({ ...loaded, invoiceOn: io.on, invoiceWeeks: io.weeks });
     setTried(false);
     setKinds({});
     setFrom(was ? nv.initial : todayIso());
@@ -240,7 +254,6 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   // Jovial, 14 Dec: every program level Admin has on (not only the university's courses' levels), and any already priced
   const levels = v.uni ? [...new Set([...levelsOf(v.uni), ...drafted])] : [];
   const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : commLevels(), s.settings.regionGroups, todayIso(), was ? from : undefined);
-  const needWeeks = v.trigger === 'Withdrawal deadline';
   const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
   // Jovial, 10 Dec: Chargeable for follows the commission frequency (PAY_UNITS' charges)
   const chargesFor = (pu: PayUnit): string[] => [...(PAY_UNITS.find((x) => x.label === pu)?.charges ?? CHARGE_UNITS.map((x) => x.label))];
@@ -255,18 +268,22 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   };
   const kindOf = (l: Level) => kinds[l] ?? (v.fixed[l] != null ? 'amt' : 'pct');
   const priced = levels.filter((l) => (kindOf(l) === 'amt' ? v.fixed[l] : v.rates[l]) != null);
+  // Jovial, 15 Dec (engineering walkthrough): no blank rates for the levels the university's courses are at
+  const taught = v.uni ? levels.filter((l) => catalogue().some((c) => c.uni === v.uni && c.level === l)) : [];
 
   const err = {
     uni: !v.uni ? 'Choose the university.' : null,
     cur: v.uni && !fxCodes.includes(cur) ? `${cur} has no rate in Admin › Currency Exchange. Add it there first, or choose another currency.` : null,
-    rates: !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level, or add an exception.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
+    basis: !v.feeBasis ? 'Choose Gross or Net tuition.' : null,
+    // Jovial, 15 Dec (engineering walkthrough): every program level has a rate or an amount, more than 0
+    // (for the levels the university teaches; to confirm with Jovial whether levels it doesn't teach need one too)
+    rates: taught.length && taught.some((l) => !priced.includes(l)) ? `Enter a rate or an amount, more than 0, for every program level the university teaches (${taught.filter((l) => !priced.includes(l)).join(', ')}).` : !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
     // Jovial, 14 Dec: a rate by year needs year 1 (the level's rate) and every later year it lists
     years: Object.entries(v.yearRates ?? {}).some(([l, ys]) => ys?.length && v.rates[l as Level] == null) ? 'Enter year 1’s rate for a level paid by year.' : Object.values(v.yearRates ?? {}).some((ys) => ys?.some((y) => !(y >= 0 && y <= 100))) ? 'Enter each year’s rate, from 0 to 100.' : null,
     cap: v.cap != null && !(v.cap > 0) ? 'An amount more than 0, or empty for no cap.' : null,
     rows: v.rateRows.map(rateRowBad).find(Boolean) ?? null,
-    trigger: !v.trigger ? 'Choose when it’s earned.' : null,
-    weeks: needWeeks && v.triggerWeeks != null && !wholeIn(v.triggerWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
-    invWeeks: v.invoiceOn && v.invoiceWeeks != null && !wholeIn(v.invoiceWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
+    invoice: !v.invoiceOn ? 'Choose when GSP invoices.' : null,
+    invWeeks: v.invoiceWeeks != null && !wholeIn(v.invoiceWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
     charge: chargeNeedsN(v.charge.unit) && !(v.charge.n != null && v.charge.n > 0) ? 'How many.' : null,
     payDays: !wholeIn(v.payDays, 1, 180) ? 'A whole number from 1 to 180.' : null,
     claim: v.claimMonths != null && !wholeIn(v.claimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
@@ -291,10 +308,11 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
       return Object.keys(ys).length ? ys : undefined;
     })(),
     currency: v.currency || undefined,
-    trigger: v.trigger as Trigger,
-    triggerWeeks: needWeeks ? v.triggerWeeks : null,
-    invoiceOn: v.invoiceOn || null,
-    invoiceWeeks: v.invoiceOn ? v.invoiceWeeks ?? 0 : null,
+    feeBasis: v.feeBasis as FeeBasis,
+    // Jovial, 15 Dec: Invoice on dates the line too (the engine's earned-on date comes from it)
+    ...triggerOf(v.invoiceOn!, v.invoiceWeeks ?? 0),
+    invoiceOn: v.invoiceOn,
+    invoiceWeeks: v.invoiceWeeks ?? 0,
     charge: chargeNeedsN(v.charge.unit) ? v.charge : { unit: v.charge.unit, n: null },
     payDays: v.payDays!,
     promos: v.promos.map((p) => ({ ...p, name: p.name.trim(), cond: cleanCond(p.cond) })),
@@ -364,9 +382,9 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const start = was ? lastFrom || null : null;
   const secs: SecInfo[] = [
     { id: 'uni', title: 'University', summary: u ? `${u.name} · ${cur}` : 'Choose the university', state: st(!!u, false, 'uni') },
-    { id: 'earn', title: 'What GSP earns', summary: priced.length ? `${priced.length} of ${plural(levels.length, 'level')} priced${v.cap ? `, cap ${money(v.cap, cur)}` : ''}` : 'Rates by level', state: st(priced.length > 0, false, 'rates', 'cap') },
+    { id: 'earn', title: 'What GSP earns', summary: priced.length ? `${priced.length} of ${plural(levels.length, 'level')} priced${v.cap ? `, cap ${money(v.cap, cur)}` : ''}` : 'Rates by level', state: st(priced.length > 0 && !!v.feeBasis, false, 'basis', 'rates', 'cap') },
     { id: 'rows', title: 'Exceptions', summary: v.rateRows.length ? plural(v.rateRows.length, 'exception') : 'None', state: st(v.rateRows.length > 0, true, 'rows'), optional: true },
-    { id: 'pay', title: 'When GSP is paid', summary: v.trigger ? `${v.trigger}${v.invoiceOn ? `, invoiced on ${v.invoiceOn.toLowerCase()}${v.invoiceWeeks ? ` + ${plural(v.invoiceWeeks, 'week')}` : ''}` : ''} · ${v.payDays ?? '–'} days` : 'When it’s earned and paid', state: st(!!v.trigger, false, 'trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst') },
+    { id: 'pay', title: 'When GSP is paid', summary: v.invoiceOn ? `Invoiced on ${v.invoiceOn.toLowerCase()}${v.invoiceWeeks ? ` + ${plural(v.invoiceWeeks, 'week')}` : ''} · ${v.payDays ?? '–'} days` : 'When it’s invoiced and paid', state: st(!!v.invoiceOn, false, 'invoice', 'invWeeks', 'charge', 'payDays', 'claim', 'gst') },
     { id: 'tiers', title: 'Volume tiers', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: st(v.bands.length > 0, true, 'bands', 'bandBonuses'), optional: true },
     { id: 'promos', title: 'Promotions', summary: v.promos.length ? v.promos.map((p) => p.name || 'Unnamed').join(', ') : 'None', state: st(v.promos.length > 0, true, 'promos'), optional: true },
     { id: 'addl', title: 'Additional commission', summary: v.addl.length ? plural(v.addl.length, 'rule') : 'None', state: st(v.addl.length > 0, true, 'addl'), optional: true },
@@ -390,12 +408,12 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
         lead={
           !was ? (
             // Jovial, 14 Dec: first terms say from which intake they apply, as a later version does
-            <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint="The first intake the contract covers. Students starting before it have no terms (No terms).">
+            <Field id="cut-from" label="Applies from" required error={show('from')} hint="The first intake the contract covers. Students starting before it have no terms (No terms).">
               <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
             </Field>
           ) : (
             <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, start, nv.replaces(from), 'Intakes')} onVersions={was.earlier.length ? onVersions : undefined}>
-              <Field id="cut-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
+              <Field id="cut-from" label="Applies from" required error={show('from')} hint={nv.hint(from)}>
                 <DateInput id="cut-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
               </Field>
             </VersionLead>
@@ -420,9 +438,9 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           {v.uni && <ContractNote ip={u?.ip} file={v.contract} uni={uniName(v.uni)} />}
         </ESection>
 
-        <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. A level left empty is held as Rate missing." info={sec('earn')} error={bad('rates', 'cap', 'years')}>
-          <Field id="cut-basis" label="Rates are on" required>
-            <Segmented id="cut-basis" label="Rates are on" value={v.feeBasis} options={FEE_BASES} labels={FEE_BASIS_LABEL} onChange={(feeBasis: FeeBasis) => set({ feeBasis })} />
+        <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. Every level needs one." info={sec('earn')} error={bad('basis', 'rates', 'cap', 'years')}>
+          <Field id="cut-basis" label="Rates are on" required error={show('basis')}>
+            <Segmented id="cut-basis" label="Rates are on" value={v.feeBasis as FeeBasis} options={FEE_BASES} labels={FEE_BASIS_LABEL} onChange={(feeBasis: FeeBasis) => set({ feeBasis })} />
           </Field>
           {show('rates') && <ErrorText id="cut-rates-error">{show('rates')}</ErrorText>}
           {levels.length ? (
@@ -497,7 +515,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           <RateRowsEditor id="cut-rows" rows={v.rateRows} onChange={(rateRows) => set({ rateRows })} o={o} cur={cur} tried={tried} />
         </ESection>
 
-        <ESection id="pay" title="When GSP is paid" lead="When each study period’s commission is earned, when GSP can invoice it, and how long the university has to pay." info={sec('pay')} error={bad('trigger', 'weeks', 'invWeeks', 'charge', 'payDays', 'claim', 'gst')}>
+        <ESection id="pay" title="When GSP is paid" lead="When GSP invoices each study period’s commission, and how long the university has to pay." info={sec('pay')} error={bad('invoice', 'invWeeks', 'charge', 'payDays', 'claim', 'gst')}>
           <Group title="What it pays for">
             <Row>
               <Field id="cut-unit" label="Commission frequency" required hint="Paid each year, semester, trimester or term; per unit of study (Admissions enters the units); or on each fee payment.">
@@ -519,31 +537,18 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
               </div>
             </Row>
           </Group>
-          <Group title="Earned and invoiced">
+          <Group title="Invoiced">
             <Row>
               <div className="ced__pair">
-                <Field id="cut-trigger" label="Earned on" required error={show('trigger')}>
-                  <SelectInput id="cut-trigger" value={v.trigger} placeholder="Choose" invalid={!!show('trigger')} onChange={(e) => set({ trigger: e.target.value as Trigger })}>
-                    {options(TRIGGER_LABELS)}
-                  </SelectInput>
-                </Field>
-                {needWeeks && (
-                  <Field id="cut-weeks" label="Weeks after start" optional error={show('weeks')} hint={`Empty: ${s.settings.fallbackWeeks}.`}>
-                    <TextInput id="cut-weeks" inputMode="numeric" value={numText(v.triggerWeeks)} invalid={!!show('weeks')} onChange={(e) => set({ triggerWeeks: numOf(e.target.value) })} />
-                  </Field>
-                )}
-              </div>
-              <div className="ced__pair">
-                <Field id="cut-invoice" label="Invoice on" optional hint="When GSP can invoice: the line is Ready to invoice from this date.">
-                  <SelectInput id="cut-invoice" value={v.invoiceOn ?? ''} placeholder="When earned" allowEmpty onChange={(e) => set({ invoiceOn: (e.target.value || null) as InvoiceOn | null, invoiceWeeks: e.target.value ? v.invoiceWeeks ?? 0 : null })}>
+                {/* Jovial, 15 Dec (engineering walkthrough): no Earned on. This date is the line's date, and it's Ready to invoice from it plus the weeks */}
+                <Field id="cut-invoice" label="Invoice on" required error={show('invoice')} hint="The line’s date: it’s Ready to invoice from this date plus the weeks. A student who withdraws before it isn’t paid for.">
+                  <SelectInput id="cut-invoice" value={v.invoiceOn ?? ''} placeholder="Choose" invalid={!!show('invoice')} onChange={(e) => set({ invoiceOn: (e.target.value || null) as InvoiceOn | null, invoiceWeeks: v.invoiceWeeks ?? 0 })}>
                     {options(INVOICE_ON)}
                   </SelectInput>
                 </Field>
-                {v.invoiceOn && (
-                  <Field id="cut-invoice-weeks" label="Weeks after" optional error={show('invWeeks')}>
-                    <TextInput id="cut-invoice-weeks" inputMode="numeric" value={numText(v.invoiceWeeks ?? 0)} invalid={!!show('invWeeks')} onChange={(e) => set({ invoiceWeeks: numOf(e.target.value) })} />
-                  </Field>
-                )}
+                <Field id="cut-invoice-weeks" label="Weeks after" optional error={show('invWeeks')} hint="0: on the day.">
+                  <TextInput id="cut-invoice-weeks" inputMode="numeric" value={numText(v.invoiceWeeks ?? 0)} invalid={!!show('invWeeks')} onChange={(e) => set({ invoiceWeeks: numOf(e.target.value) })} />
+                </Field>
               </div>
             </Row>
           </Group>
@@ -603,7 +608,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
 
 type GroupDraft = Omit<UniGroup, 'created' | 'updated' | 'earlier'>;
 const blankGroup = (): GroupDraft => ({ id: '', ip: '', name: '', members: [], bands: [], countedPer: 'Calendar year', yearStart: 1, tierRetro: true, tierPerCountry: false, tierLevels: [], bandBonuses: [], bonus: [], notes: '' });
-const groupBody = (g: GroupDraft | UniGroup): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
+const groupBody = (g: GroupDraft | UniGroup): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
 
 /** Add and Edit IP terms (Q56; 16 Nov an institution partner): some or all of its universities counted together for a tier and GSP's bonus schemes; an edit is a new version from a date. */
 export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }: { open: boolean; edit: UniGroup | null; seed?: { body: GroupTerms; n: number }; me: string; onClose: () => void; onSaved: (name: string) => void; onVersions?: () => void }) {
@@ -686,7 +691,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
       lead={
         edit && (
           <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier?.length ? onVersions : undefined}>
-            <Field id="cgr-from" label="Applies to intakes from" required error={show('from')} hint={nv.hint(from)}>
+            <Field id="cgr-from" label="Applies from" required error={show('from')} hint={nv.hint(from)}>
               <DateInput id="cgr-from" value={from} invalid={!!show('from')} onChange={({ target: { value: v } }) => setFrom(v)} />
             </Field>
           </VersionLead>

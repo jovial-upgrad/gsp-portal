@@ -49,6 +49,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const ov = await overflow(p);
     ok(!ov, `${width}px: nothing wider than the editor ${ov}`);
     // an empty exception is an error: the map and the footer say where
+    for (const inp of await p.locator('.sheet input[id^="cut-rate-"]').all()) if (!(await inp.inputValue())) await inp.fill('10'); // Jovial, 15 Dec: every taught level needs a rate
     await p.locator('.sheet__foot').getByRole('button', { name: 'Save version' }).click(); await wait(500);
     ok((await p.locator('.cedm__errs').count()) === 1, `${width}px: the footer says which section needs a look`);
     await p.locator('.cedm__errs').click(); await wait(900);
@@ -66,8 +67,9 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     await rowMenu(p, uni, /^Edit/);
     const n = await p.locator('.cedm__vbadge').innerText();
+    for (const inp of await p.locator('.sheet input[id^="cut-rate-"]').all()) if (!(await inp.inputValue())) await inp.fill('10'); // Jovial, 15 Dec: every taught level needs a rate
     await p.fill('#cut-cap', '4321'); await wait(300);
-    ok(/1 change from version/.test(await p.locator('.sheet__foot').innerText()), 'Edit: the footer counts the change');
+    ok(/\d+ changes? from version/.test(await p.locator('.sheet__foot').innerText()), 'Edit: the footer counts the change');
     await p.locator('.sheet__foot').getByRole('button', { name: 'Save version' }).click(); await wait(700);
     const dlg = await p.locator('[role=dialog], [role=alertdialog]').last().innerText();
     ok(/Cap per student/.test(dlg) && /What it does to the lines/.test(dlg), 'Save: the confirm lists what changes and what it does to the lines');
@@ -103,7 +105,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     const confirm = async (name) => { await dlg().getByRole('button', { name, exact: true }).click(); await wait(900); };
     const save = async () => { await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700); };
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^University terms/ }).first().click(); await wait(500);
-    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Version' }).first(); // 15 Dec: the list holds only universities with terms (Nesil's layout), each with its version
+    const row = p.locator('main tbody tr').filter({ has: p.locator('button[aria-label^="More for"]') }).filter({ hasText: 'Version' }).filter({ hasText: 'RMIT' }).first(); // Jovial, 15 Dec: one whose taught levels are all priced (the seed leaves Doctorate unpriced elsewhere); 15 Dec: the list holds only universities with terms (Nesil's layout), each with its version
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     // B2: the default day is today and it's valid
     await rowMenu(p, uni, /^Edit/);
@@ -113,7 +115,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     await save();
     ok(!(await p.locator('#cut-from-error').count()), 'B2: today is accepted');
     ok(/^Save version \d+ from /.test(await dlg().locator('h2, .confirm__title, [class*=title]').first().innerText().catch(() => '')) || /Save version/.test(await dlg().innerText()), 'B2: the confirm names the version and its day');
-    ok(/Invoiced on/.test(await dlg().innerText()) && /was When earned|was /.test(await dlg().innerText()), 'S10: the confirm says what changes, was and now');
+    ok(/Invoice on/.test(await dlg().innerText()) && /was /.test(await dlg().innerText()), 'S10: the confirm says what changes, was and now');
     await confirm('Save');
     // saving again today replaces that version, and says so before saving
     await rowMenu(p, uni, /^Edit/);
@@ -166,7 +168,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     const pctBefore = (await mpRow.locator('td').nth(2).innerText()).split('\n')[0].trim();
     await rowMenu(p, mpName, /^Edit$/);
     ok((await p.inputValue('#cmp-from')) === shown(today), 'B2: MP terms default to today');
-    ok(/Applies to intakes from/.test(await p.locator('.sheet').last().innerText()), 'S10: MP terms use the same words as the others');
+    ok(/Applies from/.test(await p.locator('.sheet').last().innerText()), 'S10: MP terms use the same words as the others');
     await p.fill('#cmp-from', tomorrow); await p.fill('#cmp-share', '13'); await wait(300);
     await p.locator('.sheet__foot').getByRole('button', { name: /^Save version$/ }).click(); await wait(700);
     ok(/What changes/.test(await dlg().innerText()), 'S10: MP terms confirm what changes before saving');

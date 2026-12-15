@@ -1,5 +1,5 @@
 import { DateInput } from '../../components/DateInput';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { MultiPick } from '../../components/MultiPick';
 import { Field, SelectInput, TextInput } from '../../components/forms';
@@ -8,7 +8,7 @@ import { STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
 import { Toggle } from './layout';
-import { ADDL_KINDS, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -20,7 +20,7 @@ let seq = 0;
 export const newRowId = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
 
 /** What a condition can be chosen from, for one university (or every university, on a group). */
-export type CondOpts = { levels: string[]; courses: string[]; campuses: string[]; regions: string[]; intakes: { value: string; label: string }[]; /** Settings' region groups, so a region and its own countries aren't both picked (QA r3, S11). */ groups?: Record<string, string[]>; /** The day the version being edited starts: intakes before it never use it (QA r3, S11). */ from?: string };
+export type CondOpts = { levels: string[]; courses: string[]; campuses: string[]; regions: string[]; /** Jovial, 15 Dec: countries a student can live in (the student's current country). */ countries: string[]; /** Jovial, 15 Dec: the intake condition's months, this month to 12 months ahead. */ ahead: { value: string; label: string }[]; intakes: { value: string; label: string }[]; /** Settings' region groups, so a region and its own countries aren't both picked (QA r3, S11). */ groups?: Record<string, string[]>; /** The day the version being edited starts: intakes before it never use it (QA r3, S11). */ from?: string };
 const MONTH = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 /** Intake months from last January to the end of the year after next (a calendar, not data). */
 const intakeMonths = (today: string) => {
@@ -32,6 +32,49 @@ const intakeMonths = (today: string) => {
   }
   return out;
 };
+/** Jovial, 15 Dec (engineering walkthrough): the intake condition offers this month to 12 months ahead (a calendar, not data). */
+export const aheadMonths = (today: string) =>
+  Array.from({ length: 13 }, (_, i) => {
+    const d = new Date(+today.slice(0, 4), +today.slice(5, 7) - 1 + i, 1);
+    const v = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return { value: v, label: MONTH(v) };
+  });
+/** The last day of a month, YYYY-MM-DD (an intake condition's To covers the whole month). */
+const monthEnd = (ym: string) => {
+  const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0);
+  return `${ym}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/**
+ * One intake condition (Jovial, 15 Dec): From a month (required) to a month (optional: no end). It replaces Intake
+ * months, Intakes from and Intakes to. Values are days, so the engine reads them as before: From the 1st, To the month's end.
+ */
+export function IntakeRange({ id, from, to, onChange, months, invalid }: { id: string; from?: string; to?: string; onChange: (from: string, to: string) => void; months: { value: string; label: string }[]; invalid?: boolean }) {
+  const f = from ? from.slice(0, 7) : '';
+  const t = to ? to.slice(0, 7) : '';
+  // a month saved earlier stays on the list even when it has passed
+  const list = (keep: string) => (keep && !months.some((m) => m.value === keep) ? [{ value: keep, label: MONTH(keep) }, ...months] : months);
+  return (
+    <span className="ccond__range">
+      <SelectInput id={`${id}-from`} aria-label="Intakes from" placeholder="From" value={f} invalid={invalid && !f} onChange={(e) => onChange(e.target.value ? `${e.target.value}-01` : '', t && e.target.value && t < e.target.value ? '' : to ?? '')}>
+        {list(f).map((m) => (
+          <option key={m.value} value={m.value}>
+            {m.label}
+          </option>
+        ))}
+      </SelectInput>
+      <span className="ccond__to">to</span>
+      <SelectInput id={`${id}-to`} aria-label="Intakes to" placeholder="No end" allowEmpty value={t} onChange={(e) => onChange(from ?? '', e.target.value ? monthEnd(e.target.value) : '')}>
+        {list(t)
+          .filter((m) => !f || m.value >= f)
+          .map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+      </SelectInput>
+    </span>
+  );
+}
 export function condOpts(unis: string[] | null, levels: readonly string[], groups: Record<string, string[]>, today: string, from?: string): CondOpts {
   const cs = catalogue().filter((c) => !unis || unis.includes(c.uni));
   // Jovial, 2 Dec (A2): a university's intakes come from its courses: the months it takes students in, from last year to
@@ -43,6 +86,8 @@ export function condOpts(unis: string[] | null, levels: readonly string[], group
     courses: [...new Set(cs.map((c) => c.name))].sort(),
     campuses: [...new Set(cs.map((c) => c.campus).filter(Boolean))].sort(),
     regions: [...Object.keys(groups), ...COUNTRIES.map((c) => c.name)],
+    countries: COUNTRIES.map((c) => c.name),
+    ahead: aheadMonths(today),
     // QA r3 (S11): a version from a day can't price intakes before it, so they aren't offered
     intakes: (unis && months.size ? all.filter((x) => months.has(+x.value.slice(5, 7))) : all).filter((x) => !from || x.value >= from.slice(0, 7)),
     groups,
@@ -117,7 +162,7 @@ export function RuleList({ id, empty, add, onAdd, error, children }: { id: strin
 const opts = (xs: readonly string[]) =>
   xs.map((x) => (
     <option key={x} value={x}>
-      {x}
+      {countedText(x)}
     </option>
   ));
 /**
@@ -141,33 +186,41 @@ const COND_KINDS = [
   { key: 'modes', label: 'Study mode' },
   { key: 'courses', label: 'Courses' },
   { key: 'campuses', label: 'Campuses' },
-  { key: 'regions', label: 'Students from' },
+  // Jovial, 15 Dec (engineering walkthrough): the student's current country (contracts go by it), and nationality kept too
+  { key: 'countries', label: 'Student’s current country' },
+  { key: 'regions', label: 'Student’s nationality' },
+  // one intake condition, From (required) to To (optional); Intake months and Intakes to stay only on rules saved with them
+  { key: 'from', label: 'Intakes' },
   { key: 'intakes', label: 'Intake months' },
-  { key: 'from', label: 'Intakes from' },
   { key: 'to', label: 'Intakes to' },
 ] as const;
+/** Conditions kept only for rules saved with them (Jovial, 15 Dec): shown and removable, never added. */
+const OLD_CONDS: readonly string[] = ['intakes', 'to'];
 type CondKey = (typeof COND_KINDS)[number]['key'];
 /** Drops empty conditions before saving. */
 export const cleanCond = (c?: Cond): Cond => Object.fromEntries(Object.entries(c ?? {}).filter(([, v]) => (Array.isArray(v) ? v.length : !!v))) as Cond;
 /** Who a rule covers: everyone, unless conditions are added (each one a dropdown, or a date). */
 export function CondEditor({ id, value, onChange, o, omit = [] }: { id: string; value: Cond | undefined; onChange: (c: Cond) => void; o: CondOpts; /** Conditions asked for on their own, above. */ omit?: CondKey[] }) {
   const c = value ?? {};
-  const on = COND_KINDS.filter((k) => k.key in c && !omit.includes(k.key));
-  const left = COND_KINDS.filter((k) => !(k.key in c) && !omit.includes(k.key));
+  // Intakes (From–To) is one condition: To shows on its own only when saved without a From
+  const on = COND_KINDS.filter((k) => k.key in c && !omit.includes(k.key) && !(k.key === 'to' && 'from' in c));
+  const left = COND_KINDS.filter((k) => !(k.key in c) && !omit.includes(k.key) && !OLD_CONDS.includes(k.key));
   const set = (k: CondKey, v: unknown) => onChange({ ...c, [k]: v });
   const drop = (k: CondKey) => {
     const n = { ...c };
     delete n[k];
     onChange(n);
   };
-  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : o.intakes.map((x) => x.label));
+  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : k === 'countries' ? o.countries : o.intakes.map((x) => x.label));
   return (
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
       {on.map((k) => (
         <div key={k.key} className="ccond__row">
           <span className="ccond__label">{k.label}</span>
-          {k.key === 'from' || k.key === 'to' ? (
+          {k.key === 'from' ? (
+            <IntakeRange id={`${id}-intake`} from={c.from} to={c.to} months={o.ahead} onChange={(from, to) => onChange({ ...c, from, ...(to ? { to } : {}), ...(to ? {} : { to: undefined }) })} />
+          ) : k.key === 'to' ? (
             <DateInput id={`${id}-${k.key}`} aria-label={k.label} value={(c[k.key] as string) ?? ''} onChange={(v) => set(k.key, v)} />
           ) : (
             <MultiPick
@@ -181,7 +234,7 @@ export function CondEditor({ id, value, onChange, o, omit = [] }: { id: string; 
               search={list(k.key).length > 10}
             />
           )}
-          <button type="button" className="icon-btn" aria-label={`Remove the condition ${k.label}`} onClick={() => drop(k.key)}>
+          <button type="button" className="icon-btn" aria-label={`Remove the condition ${k.label}`} onClick={() => (k.key === 'from' ? onChange(Object.fromEntries(Object.entries(c).filter(([x]) => x !== 'from' && x !== 'to')) as Cond) : drop(k.key))}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -202,7 +255,7 @@ export function CondEditor({ id, value, onChange, o, omit = [] }: { id: string; 
 /* ---------- rate rows ---------- */
 
 export const rateRowBad = (r: RateRow) =>
-  !(r.level || r.course || r.campus || r.regions?.length || r.region || r.intakes?.length || r.modes?.length || r.period)
+  !(r.level || r.course || r.campus || r.regions?.length || r.countries?.length || r.region || r.intakes?.length || r.modes?.length || r.period)
     ? 'Choose who the exception is for.'
     : r.bands?.length
       ? bandsError(r.bands)
@@ -243,8 +296,11 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
             <Field id={`${id}-modes-${i}`} label="Study mode" optional className="crule__wide">
               <MultiPick id={`${id}-modes-${i}`} label="Study mode" value={r.modes ?? []} options={[...STUDY_MODES]} onChange={(x) => up(i, { modes: x.length ? x : undefined })} empty="Any study mode" />
             </Field>
-            <Field id={`${id}-regions-${i}`} label="Students from" optional hint={regionHint(regs, o.groups)} className="crule__wide">
-              <MultiPick id={`${id}-regions-${i}`} label="Students from" value={regs} options={regionChoices(regs, o.regions, o.groups)} onChange={(x) => up(i, { regions: pruneRegions(x, o.groups), region: undefined })} empty="Anywhere" search />
+            <Field id={`${id}-countries-${i}`} label="Student’s current country" optional className="crule__wide">
+              <MultiPick id={`${id}-countries-${i}`} label="Student’s current country" value={r.countries ?? []} options={[...new Set([...(r.countries ?? []), ...o.countries])]} onChange={(x) => up(i, { countries: x.length ? x : undefined })} empty="Any country" search />
+            </Field>
+            <Field id={`${id}-regions-${i}`} label="Student’s nationality" optional hint={regionHint(regs, o.groups)} className="crule__wide">
+              <MultiPick id={`${id}-regions-${i}`} label="Student’s nationality" value={regs} options={regionChoices(regs, o.regions, o.groups)} onChange={(x) => up(i, { regions: pruneRegions(x, o.groups), region: undefined })} empty="Anywhere" search />
             </Field>
             <Field id={`${id}-intakes-${i}`} label="Intakes" optional className="crule__wide" hint={earlyIntakes(r.intakes, o.from) ? <span className="cfield-warn">{earlyIntakes(r.intakes, o.from)}</span> : undefined}>
               <MultiPick
@@ -272,7 +328,8 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
                 <BandsEditor id={`${id}-bands-${i}`} bands={r.bands!} cur={cur} invalid={bad} onChange={(bands) => up(i, { bands: bands.length ? bands : undefined })} />
               </div>
             ) : (
-              <Field id={`${id}-rate-${i}`} label="Pays" required className="crule__wide crule__pays">
+              // Jovial, 15 Dec (engineering walkthrough): a flat exception pays this for each student
+              <Field id={`${id}-rate-${i}`} label="Pays per student" required hint={r.amt != null ? `An amount in ${cur || 'the university’s currency'} for each student.` : 'A % of each student’s fee.'} className="crule__wide crule__pays">
                 <UnitInput
                   id={`${id}-rate-${i}`}
                   label={`Exception ${i + 1}`}
@@ -328,7 +385,7 @@ export function BandBonusEditor({ id, items, bands, onChange, cur, tried }: { id
   return (
     <>
     {/* Jovial, 10 Dec: what a band bonus is, and what "per student" means */}
-    <p className="cform__hint">A one-off bonus on top of the tier’s rate, for each student counted in the band, paid with their first study period. With Retrospective on, every student in the year gets it once the band is reached.</p>
+    <p className="cform__hint">A fixed amount or % per student, on top of the tier’s rate, for every student counted in that band (like band 2, students 21 and up: {cur || 'an amount'} 250 each). Paid once, with the student’s first study period. With Retrospective on, every student in the year gets it once the band is reached.</p>
     <RuleList id={id} empty={bands ? 'No band bonuses.' : 'Add tier bands first.'} add="Add band bonus" onAdd={() => bands && onChange([...items, { band: Math.min(bands, (items[items.length - 1]?.band ?? 0) + 1), kind: 'Amount', value: NaN }])} error={tried ? items.map((b) => bandBonusBad(b, bands)).find(Boolean) : null}>
       {items.map((b, i) => (
         <RuleCard key={i} title={`Band ${b.band} bonus`} removeLabel={`Remove band bonus ${i + 1}`} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
@@ -347,7 +404,9 @@ export function BandBonusEditor({ id, items, bands, onChange, cur, tried }: { id
 
 /* ---------- promotions ---------- */
 
-export const promoBad = (p: Promo) => (!p.name.trim() ? 'Name the promotion.' : !((p.pct ?? p.amt ?? 0) > 0) ? 'Enter the promotion’s rate or amount.' : null);
+/** Jovial, 15 Dec: an intake condition needs its From month. */
+export const condBad = (c?: Cond) => (c && 'from' in c && !c.from ? 'Choose the first intake month, or remove the intake condition.' : null);
+export const promoBad = (p: Promo) => (!p.name.trim() ? 'Name the promotion.' : !((p.pct ?? p.amt ?? 0) > 0) ? 'Enter the promotion’s rate or amount.' : condBad(p.cond));
 export function PromosEditor({ id, items, onChange, o, cur, tried }: { id: string; items: Promo[]; onChange: (p: Promo[]) => void; o: CondOpts; cur: string; tried: boolean }) {
   const up = (i: number, p: Partial<Promo>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
@@ -378,7 +437,7 @@ export function PromosEditor({ id, items, onChange, o, cur, tried }: { id: strin
 
 /* ---------- additional commission ---------- */
 
-export const addlBad = (a: Addl) => (!a.desc.trim() ? 'Describe the additional commission.' : !(a.value > 0) ? 'Enter the additional commission’s amount or %.' : null);
+export const addlBad = (a: Addl) => (!a.desc.trim() ? 'Describe the additional commission.' : !(a.value > 0) ? 'Enter the additional commission’s amount or %.' : condBad(a.cond));
 export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string; items: Addl[]; onChange: (a: Addl[]) => void; o: CondOpts; cur: string; tried: boolean }) {
   const up = (i: number, p: Partial<Addl>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
@@ -416,7 +475,7 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
 /* ---------- bonus schemes (GSP's own) ---------- */
 
 export const schemeBad = (b: BonusScheme) =>
-  !b.name.trim() ? 'Name the bonus scheme.' : b.per === 'By count' ? (!b.bands.length || b.bands.some((x) => !(x.value > 0) || !(x.from >= 1)) ? 'Add the counts and the bonus for each.' : null) : !(b.value > 0) ? 'Enter the bonus.' : b.per === 'At a number' && !((b.threshold ?? 0) >= 1) ? 'Enter the number of students.' : null;
+  !b.name.trim() ? 'Name the bonus scheme.' : b.per === 'By count' ? (!b.bands.length || b.bands.some((x) => !(x.value > 0) || !(x.from >= 1)) ? 'Add the counts and the bonus for each.' : null) : !(b.value > 0) ? 'Enter the bonus.' : b.per === 'At a number' && !((b.threshold ?? 0) >= 1) ? 'Enter the number of students.' : condBad(b.cond);
 export function SchemesEditor({ id, items, onChange, o, cur, tried, countedLabel }: { id: string; items: BonusScheme[]; onChange: (b: BonusScheme[]) => void; o: CondOpts; cur: string; tried: boolean; countedLabel: string }) {
   const up = (i: number, p: Partial<BonusScheme>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
@@ -512,8 +571,4 @@ export function MilestonesEditor({ id, items, onChange, tried }: { id: string; i
 }
 
 /** Intake months, picked from a calendar list (a notice's Intake months). */
-export function IntakePick({ id, label, value, onChange, today }: { id: string; label: string; value: string[]; onChange: (v: string[]) => void; today: string }) {
-  const [ms] = useState(() => intakeMonths(today));
-  return <MultiPick id={id} label={label} value={value.map(MONTH)} options={ms.map((m) => m.label)} onChange={(x) => onChange(x.map((l) => ms.find((m) => m.label === l)?.value ?? l))} empty="Every intake" search />;
-}
 export { COMM_LEVELS };

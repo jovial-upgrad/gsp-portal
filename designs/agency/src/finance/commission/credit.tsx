@@ -777,7 +777,7 @@ export function KeyDetailsSheet({ app, res, apps, setApps, by, onClose, say }: {
               <li>Tuition fee a year: {m.fee != null ? money(m.fee, m.currency) : 'Not added yet'}</li>
               <li>Scholarship a year: {m.scholarship != null ? money(m.scholarship, m.currency) : 'Not added yet'}</li>
               <li>Paid: {m.payUnit ?? '—'}, for {m.chargeable ?? '—'}</li>
-              <li>Earned on: {m.trigger ?? '—'}</li>
+              <li>Invoice on: {m.trigger ?? '—'}</li>
             </ul>
           )}
         </div>
