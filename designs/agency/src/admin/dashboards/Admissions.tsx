@@ -10,7 +10,7 @@ import { STEPS, STAGE_ROWS, topSlabOf, type DashApp } from './data';
 import type { CourseRec } from '../../institution/data/catalogue';
 import { dashSource, shownTabs } from './source';
 import { daysTo, intakeState, money } from '../../data/courses';
-import { N, AGES, AppLink, rejectionReasons, courseOf, interviewsOf, officerOf, rejectionOf, type Outcome, AppSheet, ListSheet, Seg, daysBetween, fmt, historyOf, longDate, pct, statusOf } from './shared';
+import { N, AGES, AppLink, rejectionReasons, courseOf, interviewsOf, officerOf, rejectionOf, type Outcome, AppSheet, ListSheet, Seg, daysBetween, fmt, longDate, pct, statusOf } from './shared';
 
 type Tab = 'unis' | 'ageing' | 'pre' | 'post' | 'offers' | 'cas' | 'visa' | 'interview' | 'reports';
 type AgeOn = 'idle' | 'stage';
@@ -565,17 +565,15 @@ const avg = (l: number[]) => (l.length ? Math.round(l.reduce((t, x) => t + x, 0)
 function PostSubmission({ all, sample, open }: { all: DashApp[]; sample: DashApp[]; open: (t: string, r: DashApp[]) => void }) {
   // the dates between steps come from each application's history (as it stands today; Data as of only changes who is counted)
   const byId = useMemo(() => new Map(sample.map((a) => [a.id, a])), [sample]);
-  const hist = (a: DashApp) => historyOf(byId.get(a.id) ?? a);
+  // 15 Dec: read by step (the day each step was first reached), not by a history row's position
+  const datesOf = (a: DashApp) => (byId.get(a.id) ?? a).stepDates;
   const submitted = all.filter((a) => a.step >= 3);
   const stillLive = submitted.filter((a) => !a.closed && a.step < 10);
   const awaiting = all.filter((a) => !a.closed && a.step === 3);
   const awaiting5 = awaiting.filter((a) => a.idle >= IDLE);
   const gaps = GAPS.map((g) => {
-    const rows = all.filter((a) => a.step >= g.to);
-    const days = rows.map((a) => {
-      const h = hist(a);
-      return daysBetween(h[g.from].date, h[g.to].date);
-    });
+    const rows = all.filter((a) => a.step >= g.to && !!datesOf(a)[g.from] && !!datesOf(a)[g.to]);
+    const days = rows.map((a) => Math.max(0, daysBetween(datesOf(a)[g.from]!, datesOf(a)[g.to]!)));
     return { ...g, rows, med: median(days), mean: avg(days), p90: p90(days) };
   });
   const toOffer = gaps[1];
@@ -865,8 +863,9 @@ function ConfirmationLetter({ all, sample, open }: { all: DashApp[]; sample: Das
   const [by, setBy] = useState<GroupBy>('destination');
   const byId = useMemo(() => new Map(sample.map((a) => [a.id, a])), [sample]);
   const toLetter = (a: DashApp) => {
-    const h = historyOf(byId.get(a.id) ?? a);
-    return h[8] && h[4] ? daysBetween(h[4].date, h[8].date) : 0;
+    // 15 Dec: by step (offer, 4, to the letter, 8), not by a history row's position
+    const d = (byId.get(a.id) ?? a).stepDates;
+    return d[8] && d[4] ? Math.max(0, daysBetween(d[4], d[8])) : 0;
   };
   const split = (rows: DashApp[]) => {
     const off = rows.filter((a) => a.step >= 4);

@@ -15,11 +15,11 @@ import { useSettings } from './settings';
 import {
   BY_QUARTER,
 
-  DORMANT,
+  dormantOf,
   FYS,
   HAS_REVENUE,
   LEVELS,
-  PARTNERS,
+  partnersOf,
   THIS_FY,
   TODAY_Q,
   dateMonth,
@@ -41,7 +41,6 @@ import {
   refusedOf,
   revenueOf,
   shortDay,
-  sourceCountryOf,
   stepConversion,
   students,
   weekOf,
@@ -367,7 +366,7 @@ export function DashLeadership() {
       { key: 'enr', label: 'With enrolments' },
     ];
     const rpRows = regions.map((r) => {
-      const reg = [...[...home.entries()].filter(([, h]) => h === r).map(([rp]) => rp), ...DORMANT.filter(([, h]) => h === r).map(([rp]) => rp)];
+      const reg = [...[...home.entries()].filter(([, h]) => h === r).map(([rp]) => rp), ...dormantOf().filter(([, h]) => h === r).map(([rp]) => rp)];
       const act = reg.filter((rp) => recent.some((a) => a.rp === rp));
       const actApps = recent.filter((a) => act.includes(a.rp));
       const withEn = act.filter((rp) => base.some((a) => a.rp === rp && a.step === 10));
@@ -496,12 +495,12 @@ export function DashLeadership() {
       const qq = TODAY_Q + k;
       return { fy: THIS_FY + Math.floor(qq / 4), q: qq % 4 };
     });
-    // Quarterly gross profit by course start: paid lines for the region's country
-    const country0 = sourceCountryOf(region);
+    // Quarterly gross profit by course start: paid lines for the sales region (15 Dec: a line's region is its sales
+    // region, so it's compared with the region picked, not with a country)
     const gpRows = [...quarters(fy), yearPeriod(fy)].map((p) => {
       const ls = lines.filter((l) => {
         const s = startOf(l);
-        if (!s || l.region !== country0) return false;
+        if (!s || l.region !== region) return false;
         const fm = dateMonth(s);
         return fm.fy === fy && p.months.includes(fm.i);
       });
@@ -561,7 +560,7 @@ export function DashLeadership() {
         <PTable
           id="dle-gp"
           title="Quarterly gross profit"
-          lead={`By course start, paid lines only, in AUD: what universities paid GSP (direct, then bonus and additional), what GSP paid RPs, and what’s left. From Finance’s lines for students from ${country0}, so the filters don’t apply.`}
+          lead={`By course start, paid lines only, in AUD: what universities paid GSP (direct, then bonus and additional), what GSP paid RPs, and what’s left. From Finance’s lines for ${region}, so the filters don’t apply.`}
           head="Course start"
           cols={[
             { key: 'd', label: 'Direct commission' },
@@ -601,15 +600,19 @@ export function DashLeadership() {
           return { n: L(r.length, r, `${ip}: ${g.label.toLowerCase()}`), sub: mine.length && r.length ? pc(r.length, mine.length) : undefined, csv: r.length } as Cell;
         })],
       }));
-    // IPs per IP team member, by the partner record's status
-    const team = uniq(PARTNERS.map((p) => p.rm));
+    // IPs per IP team member, by the partner record's status (its relationship manager on the IP team's record), and
+    // the applications that came through that member's partners (15 Dec)
+    const partners = partnersOf();
+    const team = uniq(partners.map((p) => p.rm).filter(Boolean));
     const st: { key: string; label: string; f: (p: InstitutionPartner) => boolean }[] = [
       { key: 'ex', label: EXECUTED, f: (p) => p.status === EXECUTED },
       { key: 'dis', label: 'In discussion', f: (p) => p.status !== EXECUTED && !(IP_CLOSED as readonly string[]).includes(p.status) },
       { key: 'cl', label: 'Closed', f: (p) => (IP_CLOSED as readonly string[]).includes(p.status) },
     ];
     const teamRows = team.map((t) => {
-      const mine = PARTNERS.filter((p) => p.rm === t);
+      const mine = partners.filter((p) => p.rm === t);
+      const ids = new Set(mine.map((p) => p.id));
+      const theirApps = apps.filter((a) => ids.has(dashSource().ipRecordOf(a.university)?.id ?? ''));
       const P = (r: InstitutionPartner[], what: string): ReactNode =>
         r.length ? (
           <button type="button" className="dov__nlink num" onClick={() => setIpSheet({ title: `${t}: ${what}`, rows: r })}>
@@ -620,7 +623,7 @@ export function DashLeadership() {
         );
       return {
         name: t,
-        cells: [...st.map((s) => ({ n: P(mine.filter(s.f), s.label.toLowerCase()), csv: mine.filter(s.f).length }) as Cell), { n: P(mine, 'all partners'), csv: mine.length } as Cell],
+        cells: [...st.map((s) => ({ n: P(mine.filter(s.f), s.label.toLowerCase()), csv: mine.filter(s.f).length }) as Cell), { n: P(mine, 'all partners'), csv: mine.length } as Cell, { n: L(theirApps.length, theirApps, `${t}: applications through their partners, ${fyLabel(fy)}`), csv: theirApps.length } as Cell],
       };
     });
     return (
@@ -638,10 +641,11 @@ export function DashLeadership() {
         <PTable
           id="dle-ipteam"
           title="IPs per IP team member, by status"
-          lead="From each institution partner’s record: its relationship manager and status. The filters and the year don’t apply."
+          lead={`From each institution partner’s record: its relationship manager and status (the filters and the year don’t apply), and the applications through those partners whose course starts in ${fyLabel(fy)}, with these filters.`}
           head="IP team member"
-          cols={[...st.map((s) => ({ key: s.key, label: s.label })), { key: 'all', label: 'All' }]}
+          cols={[...st.map((s) => ({ key: s.key, label: s.label })), { key: 'all', label: 'All' }, { key: 'apps', label: 'Applications' }]}
           rows={teamRows}
+          empty="No institution partners have a relationship manager yet."
         />
       </>
     );

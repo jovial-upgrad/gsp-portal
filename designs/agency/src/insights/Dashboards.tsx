@@ -25,7 +25,8 @@ import { DashFinance } from '../admin/dashboards/Finance';
 import { DashLeadership } from '../admin/dashboards/Leadership';
 import { DashTargets } from '../admin/dashboards/Targets';
 import { DashSettingsPage } from '../admin/dashboards/Settings';
-import { dashVersion, setDashSource, type DashLine } from '../admin/dashboards/source';
+import { dashVersion, setDashSource, startMonth, type DashLine } from '../admin/dashboards/source';
+import { DIRECT_IP } from '../admin/dashboards/shared';
 import '../admin/dashboards/dashboards.css';
 import { audOnDate, lineAud, moneyDate } from './money';
 import { txDateOf } from '../finance/commission/lines';
@@ -107,7 +108,7 @@ export function Dashboards({
     const lines: DashLine[] = cres.txs.map((t) => {
       const a = appOf.get(t.app);
       const paid = groupOf(t.side, t.status) === 'paid' && !t.creditSettled;
-      return { id: t.id, key: t.key, label: t.what, app: t.app, side: t.side === 'uni' ? 'uni' : 'rp', type: t.type, status: paid ? 'Paid' : t.status, amount: t.amount, currency: t.currency, aud: la(t), paidOn: paidOn.get(t.id) ?? (paid ? t.trigger : undefined), uni: t.uniName, rp: t.rpName, student: t.student, course: t.course, level: t.level, region: a?.region ?? t.region, start: t.intake || a?.intake };
+      return { id: t.id, key: t.key, label: t.what, app: t.app, side: t.side === 'uni' ? 'uni' : 'rp', type: t.type, status: paid ? 'Paid' : t.status, amount: t.amount, currency: t.currency, aud: la(t), paidOn: paidOn.get(t.id) ?? (paid ? t.trigger : undefined), uni: t.uniName, rp: t.rpName, student: t.student, course: t.course, level: t.level, region: a?.region ?? t.region, start: startMonth(t.intake) ?? startMonth(a?.intake) };
     });
     // a university's top tier (its own, else its IP group's), from the commission rules
     const slabs = new Map<string, number>();
@@ -126,7 +127,14 @@ export function Dashboards({
     });
     const rates = [...perUni.values()].map((x) => x.aud / Math.max(1, x.students.size));
     const avg = rates.length ? rates.reduce((t, x) => t + x, 0) / rates.length : 0;
-    const ipBy = new Map(ctxUnis().map((u) => [u.name, ipName(u.ip) || u.name]));
+    // 15 Dec: the IP team's record a university comes through; one GSP works with directly (its own Direct record, or
+    // none) reads one way everywhere: Leadership's IP columns and the Institution partners filter
+    const recBy = new Map(ctxUnis().map((u) => [u.name, u.ip ? ips.find((p) => p.id === u.ip) : undefined]));
+    const ipBy = new Map(ctxUnis().map((u) => {
+      const rec = recBy.get(u.name);
+      const name = rec ? (rec.type === 'Direct' ? '' : rec.name) : u.ip ? ipName(u.ip) : '';
+      return [u.name, name && name !== u.name ? name : DIRECT_IP];
+    }));
     // registered RPs (a partner that earns, or earned: the status rule) with no application in the last 12 months
     const yearAgo = liveNow - 365 * 86_400_000;
     const sent = new Set(live.apps.filter((a) => a.created >= yearAgo).map((a) => a.rp));
@@ -142,7 +150,8 @@ export function Dashboards({
         const x = perUni.get(uni);
         return x ? x.aud / Math.max(1, x.students.size) : avg;
       },
-      ipOf: (uni: string) => ipBy.get(uni) ?? uni,
+      ipOf: (uni: string) => ipBy.get(uni) ?? DIRECT_IP,
+      ipRecordOf: (uni: string) => recBy.get(uni),
       dormant,
       // Jovial, 14 Dec (late): the tabs this role sees inside each dashboard, from Admin › Permission Roles › Dashboards
       tabs: (k: TabbedKey) => {
