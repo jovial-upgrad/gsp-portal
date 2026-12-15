@@ -13,7 +13,9 @@ const open = async (b, role) => {
   return { p, errs };
 };
 const nav = async (p, name) => { await p.locator('.shell__side nav button, .pnav__item', { hasText: new RegExp(`^\\s*${name}\\s*$`) }).first().click(); await wait(900); };
-const keyRow = async (p) => (await p.locator('dt', { hasText: /^Allocated to$/ }).locator('xpath=following-sibling::dd[1]').first().innerText()).trim();
+// Jovial, 15 Dec: Queue is its own row above Allocated to; read together as "person · queue"
+const row = async (p, k) => (await p.locator('dt', { hasText: new RegExp(`^${k}$`) }).locator('xpath=following-sibling::dd[1]').first().innerText()).trim();
+const keyRow = async (p) => `${await row(p, 'Allocated to')} · ${await row(p, 'Queue')}`;
 (async () => {
   const b = await chromium.launch();
   {

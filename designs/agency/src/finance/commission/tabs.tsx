@@ -1,8 +1,7 @@
-import { AppActions } from './credit';
 import { FIN_USER } from '../user';
 import { useMemo, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { EditOnly, useViewOnly } from '../../proto/viewOnly';
+import { useViewOnly } from '../../proto/viewOnly';
 import { Lines } from './Lines';
 import { Facts, Pill, Section } from '../../institution/records/parts';
 import { DocButtons, PreviewSheet } from '../../components/DocView';
@@ -14,7 +13,7 @@ import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
-import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, uniCurrency, useComm } from './store';
+import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, useComm } from './store';
 import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
@@ -413,24 +412,13 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
         </h2>
         <p className="apc__lead">Commission is worked out from {forecastName()}, once the tuition fee is in, as an estimate until {fullName(s)} enrols.</p>
         <EarlyEstimate a={a} rpOnly={rpOnly} />
-        {/* E32 (Jovial, 2 Dec): Finance can add a line by hand at any stage, even when the application doesn't earn */}
-        {!rpOnly && (
-          <EditOnly>
-            <AppActions app={a.id} res={res} by={FIN_USER.name} addOnly currency={uniCurrency(ctxOf().course(a.courseId)?.uni ?? '')} />
-          </EditOnly>
-        )}
+        {/* Jovial, 15 Dec 10:12: no Add lines or Student withdrew on the application (Commission lines has them) */}
       </section>
     );
   return (
     <div className="capp apc-wrap">
       {!rpOnly && <Exceptions lines={lines} />}
       <CommissionSummary uni={lines.uniItem} rp={lines.rpItem} rpOnly={rpOnly} />
-      {/* Jovial, 8 Dec: Add lines and Student withdrew come after the summary */}
-      {!rpOnly && (
-        <EditOnly>
-          <AppActions app={a.id} res={res} by={FIN_USER.name} />
-        </EditOnly>
-      )}
       <AppTerms lines={lines} rpOnly={rpOnly} />
       {/* Jovial, 14 Dec: no Tiers section on an application record (tiers show on Commission lines) */}
       {work ? (

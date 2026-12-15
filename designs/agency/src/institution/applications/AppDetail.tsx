@@ -1273,12 +1273,13 @@ export function AppAllocatedRow({ a, me, update, log, say, readOnly = false }: {
   const label = (p: string, q: string) => p + (q === al.queue && p === al.leader ? ' (leader)' : '') + (p === me ? ' (you)' : '');
   return (
     <>
+      {/* Jovial, 15 Dec 10:13: the queue is its own row */}
+      <Row k="Queue" v={al.queue} />
       <Row
         k="Allocated to"
         v={
           <span>
             {al.to || 'Not assigned yet'}
-            <span className="cdl__soft"> · {al.queue}</span>
             {canEdit && (
               <button type="button" className="icon-btn" aria-label="Reassign the application" onClick={() => (setPick(''), setWhy(''), setTried(false), setOpen(true))}>
                 <Icon name="edit" size={14} />
