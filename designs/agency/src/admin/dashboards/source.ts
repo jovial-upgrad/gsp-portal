@@ -68,8 +68,6 @@ export type DashSource = {
   ipOf: (uni: string) => string;
   /** The IP team's record a university comes through (its own Direct record, or a third party's); none if it has none. */
   ipRecordOf: (uni: string) => InstitutionPartner | undefined;
-  /** Registered RPs with no application in the last 12 months, and their sales region. */
-  dormant: [string, string][];
   /**
    * Jovial, 14 Dec (late): the tabs this role may see inside a dashboard (Admin › Permission Roles › Dashboards), by
    * position in that dashboard's tab list; undefined: every tab.
@@ -193,6 +191,8 @@ function toDash(a: RepApp, d: Reporting, mgr: Map<string, string>, at: number): 
     deferred: a.end?.kind === DEFER_KIND,
     priority: a.priority,
     stepDates,
+    // Jovial, 15 Dec: the day it finished (enrolled, else closed), for the forecasts' conversion
+    finished: step === 10 ? stepDates[10] : a.end ? iso(a.end.at) : undefined,
     history: a.moves
       .filter((m) => m.s !== 'closed')
       .map((m, i, l) => ({ date: iso(m.at), stage: STAGES[STATUS[m.s]?.stage ?? 0], status: STATUS[m.s]?.text ?? m.s, days: Math.max(0, Math.floor(((l[i + 1]?.at ?? (a.end?.at ?? at)) - m.at) / DAY)) }))
@@ -266,4 +266,6 @@ export type DashApp = {
   history: { date: string; stage: string; status: string; days: number }[];
   /** The day it first reached each step of the journey (index as `step`); none for a step it hasn't reached. */
   stepDates: (string | undefined)[];
+  /** The day it finished: enrolled (the day it reached Student enrolled), else closed; none while it's live. */
+  finished?: string;
 };

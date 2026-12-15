@@ -3,7 +3,7 @@ import type { Application } from '../data/applications';
 import type { Student } from '../data/students';
 import type { CourseRec } from '../institution/data/catalogue';
 import type { InstitutionPartner } from '../institution/data/records';
-import { RP_STATUS_EARNING, todayIso } from '../institution/data/records';
+import { todayIso } from '../institution/data/records';
 import { useCfg } from '../admin/data/cfg';
 import { useComm, useLines } from '../finance/commission/store';
 import type { Role } from '../proto/roles';
@@ -135,10 +135,6 @@ export function Dashboards({
       const name = rec ? (rec.type === 'Direct' ? '' : rec.name) : u.ip ? ipName(u.ip) : '';
       return [u.name, name && name !== u.name ? name : DIRECT_IP];
     }));
-    // registered RPs (a partner that earns, or earned: the status rule) with no application in the last 12 months
-    const yearAgo = liveNow - 365 * 86_400_000;
-    const sent = new Set(live.apps.filter((a) => a.created >= yearAgo).map((a) => a.rp));
-    const dormant: [string, string][] = live.rps.filter((r) => RP_STATUS_EARNING[r.status] !== 'none' && !sent.has(r.id)).map((r) => [r.name, r.region]);
     return {
       rep,
       today: f.asOf || todayIso(),
@@ -152,7 +148,6 @@ export function Dashboards({
       },
       ipOf: (uni: string) => ipBy.get(uni) ?? DIRECT_IP,
       ipRecordOf: (uni: string) => recBy.get(uni),
-      dormant,
       // Jovial, 14 Dec (late): the tabs this role sees inside each dashboard, from Admin › Permission Roles › Dashboards
       tabs: (k: TabbedKey) => {
         const shown = new Set(tabsFor(cfg.dashAccess, roleName(role), k).map(([t]) => t as string));

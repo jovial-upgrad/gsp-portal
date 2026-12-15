@@ -3,11 +3,11 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { PageHead, RecordTabs } from '../../institution/records/parts';
 import { TimeBars } from './TimeBars';
+import { useSettings } from './settings';
 import { FUNNEL, MILESTONES, STAGE_ROWS, sampleDashApps, type DashApp, type MilestoneKey } from './data';
-import { AGES, DashFilters, ListSheet, fmt, pct, useDashFilters } from './shared';
+import { useAges, DashFilters, ListSheet, fmt, pct, useDashFilters } from './shared';
 
 type View = 'all' | 'live' | 'closed';
-const IDLE_DAYS = 5;
 const receivedOf = (a: DashApp) => a.received;
 const depositOf = (a: DashApp) => a.deposited;
 const SPLIT = ['safe', 'wip', 'drop'] as const;
@@ -35,6 +35,10 @@ type StudentKey = 'unique' | 'paid' | 'safe' | 'drop' | 'wip';
 export function DashOverview() {
   const apps = useMemo(() => sampleDashApps(), []);
   const f = useDashFilters(apps);
+  // Dashboard settings: when an application counts as idle, the age bands and the charts' lengths
+  const st = useSettings();
+  const IDLE_DAYS = st.idleDays;
+  const AGES = useAges();
   const [view, setView] = useState<View>('all');
   const [open, setOpen] = useState<MilestoneKey | null>(null);
   const [openStu, setOpenStu] = useState<StudentKey | null>(null);
@@ -380,8 +384,8 @@ export function DashOverview() {
       </section>
 
       <div className="dov__charts">
-        <TimeBars id="dov-apps" title="Applications" lead="By the day it came in. A bar opens its applications." items={filtered} dateOf={receivedOf} what="applications" onOpen={(title, rows) => setList({ title, rows })} />
-        <TimeBars id="dov-dep" title="Deposits" lead="By the day the deposit was confirmed. A bar opens its applications." items={filtered} dateOf={depositOf} what="deposits" onOpen={(title, rows) => setList({ title, rows })} />
+        <TimeBars id="dov-apps" title="Applications" lead="By the day it came in. A bar opens its applications." items={filtered} dateOf={receivedOf} what="applications" span={{ day: st.overviewDays, week: st.overviewWeeks }} onOpen={(title, rows) => setList({ title, rows })} />
+        <TimeBars id="dov-dep" title="Deposits" lead="By the day the deposit was confirmed. A bar opens its applications." items={filtered} dateOf={depositOf} what="deposits" span={{ day: st.overviewDays, week: st.overviewWeeks }} onOpen={(title, rows) => setList({ title, rows })} />
       </div>
 
       <ListSheet open={!!list} title={list?.title ?? ''} rows={list?.rows ?? []} onClose={() => setList(null)} />

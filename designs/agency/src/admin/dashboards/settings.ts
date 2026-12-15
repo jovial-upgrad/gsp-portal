@@ -51,12 +51,14 @@ export const DEFAULTS: DashSettings = {
   priorityShare: 60,
   incentiveCurrency: 'INR',
   incentivePer: 5000,
-  admissionMeans: 'Tuition or deposit paid',
+  // Jovial, 15 Dec: an admission is a student enrolled (the page and the setting agree)
+  admissionMeans: 'Student enrolled',
   registeredStatuses: ['Verified', 'Active'],
   forecastMonths: 3,
   financeWindow: 12,
   goodGp: 1400,
-  directTypes: ['Course commission', 'Adjustment'],
+  // Jovial, 15 Dec: direct = course commission, IP commission and adjustments (as the pages counted)
+  directTypes: ['Course commission', 'IP commission', 'Adjustment'],
   rpCostTypes: ['Course commission', 'Additional commission'],
   optionalType: 'Additional commission',
 };
@@ -76,6 +78,8 @@ const sub = (f: () => void) => {
     subs.delete(f);
   };
 };
+/** The settings as saved, outside React (helpers the pages call). */
+export const settingsNow = () => state.s;
 export const useSettings = () => useSyncExternalStore(sub, () => state.s, () => state.s);
 export const useSettingsLog = () => useSyncExternalStore(sub, () => state.log, () => state.log);
 let n = 3;

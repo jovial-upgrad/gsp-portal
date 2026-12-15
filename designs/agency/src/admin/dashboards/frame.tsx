@@ -28,7 +28,8 @@ export function useCounted(initial: CountBy = 'received') {
   const [view, setView] = useState<View>('all');
   const { filtered } = f;
   const base = view === 'all' ? filtered : view === 'live' ? filtered.filter((a) => !a.closed) : filtered.filter((a) => a.closed);
-  return { sample, countBy, setCountBy, asOf, setAsOf, day, f, view, setView, filtered, base };
+  // `apps`: every application as of the day (unfiltered): what the forecasts learn from
+  return { sample, apps, countBy, setCountBy, asOf, setAsOf, day, f, view, setView, filtered, base };
 }
 
 /** The filter card of a counted dashboard page: the filters, Count by and Data as of under Advanced filters, then All, Live or Closed and what it's counted by, with a pencil that opens them. */

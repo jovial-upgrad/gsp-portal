@@ -19,6 +19,9 @@ import { TileCards } from './StatCards';
  * RPs aren't paid yet shows a high margin: the RP cost tile says what's still to pay.
  */
 
+/** Said on every Finance card (Jovial, 15 Dec). */
+const NOTE = 'Paid lines to today: the dashboards’ filters and Data as of don’t apply.';
+
 type Tab = 'ip' | 'rp';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'ip', label: 'IP analysis' },
@@ -26,8 +29,6 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 type GroupBy = 'uni' | 'level';
 
-/** Direct commission is the course commission (and its adjustments); the rest is bonus and additional. */
-const DIRECT = new Set<string>(['Course commission', 'IP commission', 'Adjustment']);
 /** RP lines GSP owes now: the university has paid, the RP's invoice is on its way or in. */
 const OWED = new Set(['Ready to request', 'Invoice requested', 'Invoice in review', 'Sent back', 'Approved']);
 
@@ -75,7 +76,11 @@ type Row = {
 
 export function DashFinance() {
   // the analysis window (months) and "good" gross profit a student (AUD): Dashboard Settings
-  const { financeWindow: WINDOW, goodGp: GOOD_GP } = useSettings();
+  // Jovial, 15 Dec: direct line types, RP cost of sales types and the type the tick can leave out, all from the settings
+  const { financeWindow: WINDOW, goodGp: GOOD_GP, directTypes, rpCostTypes, optionalType } = useSettings();
+  const DIRECT = useMemo(() => new Set(directTypes), [directTypes]);
+  const RP_COST = useMemo(() => new Set(rpCostTypes), [rpCostTypes]);
+  const optionalOn = rpCostTypes.includes(optionalType);
   // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
   const tabs = shownTabs('finance', TABS);
   const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'ip');
@@ -95,7 +100,7 @@ export function DashFinance() {
   const inWindow = (l: Line) => !!l.paidOn && l.paidOn > from && l.paidOn <= TODAY;
   const paid = lines.filter((l) => l.status === 'Paid' && inWindow(l));
   const paidUni = paid.filter((l) => l.side === 'uni');
-  const paidRp = paid.filter((l) => l.side === 'rp');
+  const paidRp = paid.filter((l) => l.side === 'rp' && RP_COST.has(l.type));
 
   const keyOf = (l: Line) => (tab === 'rp' ? l.rp : groupBy === 'level' ? levelOf(l) : l.uni);
   const head = tab === 'rp' ? 'RP' : groupBy === 'level' ? 'Course level' : 'University';
@@ -108,7 +113,8 @@ export function DashFinance() {
     const bonus = sum(uni.filter((l) => !DIRECT.has(l.type)));
     const revenue = direct + bonus;
     const rpCost = sum(rp);
-    const rpDirect = sum(rp.filter((l) => DIRECT.has(l.type)));
+    // without the tick: RP cost of sales % leaves out the setting's "Can be left out" type
+    const rpLess = sum(rp.filter((l) => l.type !== optionalType));
     const gp = revenue - rpCost;
     // lifetime value: everything the universities pay or are due to pay for these students, every study period
     const life = lines.filter((l) => l.side === 'uni' && l.status !== 'Not payable' && studentsOf.has(l.student) && (name === '' || keyOf(l) === name));
@@ -121,7 +127,7 @@ export function DashFinance() {
       bonus,
       revenue,
       rpCost,
-      rpPct: withAdd ? pct1(rpCost, revenue) : pct1(rpDirect, direct),
+      rpPct: withAdd || !optionalOn ? pct1(rpCost, revenue) : pct1(rpLess, revenue),
       gp,
       margin: pct1(gp, revenue),
       gpStudent: students ? gp / students : 0,
@@ -134,7 +140,7 @@ export function DashFinance() {
     return names
       .map((n) => build(n, paidUni.filter((l) => keyOf(l) === n), paidRp.filter((l) => keyOf(l) === n)))
       .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
-  }, [tab, groupBy, withAdd, WINDOW]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, groupBy, withAdd, WINDOW, DIRECT, RP_COST, optionalType]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = build('', paidUni, paidRp);
   const good = rows.filter((r) => r.students && r.gpStudent >= GOOD_GP);
   const owed = lines.filter((l) => l.side === 'rp' && OWED.has(l.status));
@@ -164,6 +170,10 @@ export function DashFinance() {
           ]}
         />
 
+        {/* Jovial, 15 Dec: Finance's money ignores the filters and Data as of, and says so on its cards */}
+        <p className="dov__clead" id="dfi-note">
+          The totals count {NOTE.charAt(0).toLowerCase() + NOTE.slice(1)}
+        </p>
         <div className="dfi__bar">
           {tab === 'ip' && (
             <Seg
@@ -177,9 +187,11 @@ export function DashFinance() {
               ]}
             />
           )}
-          <Checkbox id="dfi-add" checked={withAdd} onChange={setWithAdd}>
-            Count additional commission in RP cost of sales %
-          </Checkbox>
+          {optionalOn && (
+            <Checkbox id="dfi-add" checked={withAdd} onChange={setWithAdd}>
+              Count {optionalType.toLowerCase()} in RP cost of sales %
+            </Checkbox>
+          )}
         </div>
 
         <section className="card dov__unis dad__unis dfi__card" aria-labelledby="dfi-h">
@@ -188,7 +200,7 @@ export function DashFinance() {
               <h2 className="dov__h" id="dfi-h">
                 Revenue, RP cost and gross profit
               </h2>
-              <p className="dov__clead">Most gross revenue first. Under each amount, what it’s made of or its share. A number opens its lines.</p>
+              <p className="dov__clead">Most gross revenue first. Under each amount, what it’s made of or its share. A number opens its lines. {NOTE}</p>
             </div>
             <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={csv} disabled={!rows.length}>
               Download CSV
@@ -205,10 +217,10 @@ export function DashFinance() {
                         <Tip k="Students" tip="Unique students with a paid university line in the window." />
                       </th>
                       <th scope="col">
-                        <Tip k="Gross revenue (AUD)" tip="What the universities paid GSP: direct commission (course commission) plus bonus and additional commission." />
+                        <Tip k="Gross revenue (AUD)" tip={`What the universities paid GSP: direct commission (${directTypes.join(', ').toLowerCase()}) plus every other type, as bonus and additional.`} />
                       </th>
                       <th scope="col">
-                        <Tip k="RP cost of sales (AUD)" tip="What GSP paid RPs, paid RP lines only. Under it, its share of gross revenue (of direct commission when additional commission isn’t counted)." />
+                        <Tip k="RP cost of sales (AUD)" tip={`What GSP paid RPs, paid RP lines only: ${rpCostTypes.join(', ').toLowerCase()}. Under it, its share of gross revenue${optionalOn ? ` (without ${optionalType.toLowerCase()} when the tick is off)` : ''}.`} />
                       </th>
                       <th scope="col">
                         <Tip k="Gross profit (AUD)" tip="Gross revenue less RP cost of sales. Under it, the gross margin." />

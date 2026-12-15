@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { TODAY } from './data';
 import { targetsSnapshot } from '../../insights/store';
-import { intakeMonth, type Level } from './leadership';
+import { BY_QUARTER, HAS_REVENUE, LEVELS, fyLabel, intakeMonth, monthLabel, quarterLabel, type Level } from './leadership';
 
 export type Measure = 'apps' | 'enrol' | 'rev';
 export type TVersion = {
@@ -148,3 +148,110 @@ const stamp = () => {
 export const logged = (s: TState, who: string, text: string, version?: string): TState => ({ ...s, log: [{ id: nextId('l'), at: stamp(), who, version, text }, ...s.log] });
 export const newId = (p: string) => nextId(p);
 export const nowStamp = stamp;
+
+/* ---------- Reading an uploaded file (Jovial, 15 Dec) ---------- */
+
+/** A target read from a file, with the line it came from. */
+export type ReadRow = { line: number; level: Level; key: string; fy: number; months: number[]; apps: number | null; enrol: number | null; rev: number | null };
+export type ReadResult = {
+  /** Why the whole file can't be read (no lines are taken). */
+  error?: string;
+  rows: ReadRow[];
+  /** Lines left out, each with its reason. */
+  left: { line: number; why: string }[];
+  /** Names with periods the file has no line for, per year. */
+  missing: { level: Level; key: string; fy: number; periods: string[] }[];
+};
+const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, ' ');
+/** "Apr–Jun 26" and "Apr-Jun 26" read the same. */
+const normPeriod = (x: string) => norm(x).replace(/[-‐‑‒—]/g, '–');
+
+/**
+ * An uploaded targets file (the template's columns: Level, Name, Period, Applications, Enrolments, Revenue (AUD)) read
+ * into targets: every level, name and period checked against what the dashboards know (`keysOf`, the years `fys`), and
+ * every number checked. A line that doesn't fit is left out with its reason; a name missing some of its periods is
+ * listed. A projection plans its sales region's enrolments only.
+ */
+export function readTargetsCsv(
+  table: string[][],
+  ctx: { keysOf: Record<Level, string[]>; fys: number[]; projectionRegion?: string },
+): ReadResult {
+  const out: ReadResult = { rows: [], left: [], missing: [] };
+  const head = (table[0] ?? []).map(norm);
+  const col = (...names: string[]) => head.findIndex((h) => names.some((n) => h === n || h.startsWith(`${n} `) || h.startsWith(`${n}(`)));
+  const ix = { level: col('level'), name: col('name'), period: col('period'), apps: col('applications'), enrol: col('enrolments', 'enrollments'), rev: col('revenue') };
+  const lack = (['level', 'name', 'period'] as const).filter((k) => ix[k] < 0);
+  if (lack.length) {
+    out.error = `The file has no ${lack.map((k) => k.charAt(0).toUpperCase() + k.slice(1)).join(', ')} column. Start from Download template.`;
+    return out;
+  }
+  if (ix.apps < 0 && ix.enrol < 0 && ix.rev < 0) {
+    out.error = 'The file has no Applications, Enrolments or Revenue (AUD) column. Start from Download template.';
+    return out;
+  }
+  // every month and quarter of the years the page offers, as the template writes them
+  const periods = new Map<string, { fy: number; months: number[]; quarter: boolean; label: string }>();
+  ctx.fys.forEach((fy) => {
+    for (let i = 0; i < 12; i++) periods.set(normPeriod(monthLabel({ fy, i })), { fy, months: [i], quarter: false, label: monthLabel({ fy, i }) });
+    for (let q = 0; q < 4; q++) periods.set(normPeriod(quarterLabel(fy, q)), { fy, months: [q * 3, q * 3 + 1, q * 3 + 2], quarter: true, label: quarterLabel(fy, q) });
+  });
+  const seen = new Map<string, number>();
+  table.slice(1).forEach((cells, k) => {
+    const line = k + 2;
+    const cell = (i: number) => (i >= 0 ? (cells[i] ?? '').trim() : '');
+    if (cells.every((c) => !c.trim())) return;
+    const leave = (why: string) => out.left.push({ line, why });
+    const lv = LEVELS.find((l) => norm(l.label) === norm(cell(ix.level)) || norm(l.head) === norm(cell(ix.level)));
+    if (!lv) return leave(cell(ix.level) ? `“${cell(ix.level)}” isn’t a level` : 'No level');
+    const name = cell(ix.name);
+    const key = ctx.keysOf[lv.key].find((x) => norm(x) === norm(name));
+    if (!key) return leave(name ? (lv.key === 'company' ? `“${name}” isn’t the company’s name` : `“${name}” isn’t one of the ${lv.plural} the dashboards know`) : 'No name');
+    const pText = cell(ix.period);
+    const p = periods.get(normPeriod(pText));
+    if (!p) return leave(pText ? `“${pText}” isn’t a month or quarter of ${ctx.fys.map(fyLabel).join(', ')}` : 'No period');
+    const byQ = BY_QUARTER.includes(lv.key);
+    if (byQ && !p.quarter) return leave(`${lv.label} targets are set by the quarter; “${pText}” is a month`);
+    if (!byQ && p.quarter) return leave(`${lv.label} targets are set by the month; “${pText}” is a quarter`);
+    if (ctx.projectionRegion !== undefined && (lv.key !== 'region' || key !== ctx.projectionRegion)) return leave(`A projection plans ${ctx.projectionRegion} only`);
+    const nums: Record<'apps' | 'enrol' | 'rev', number | null> = { apps: null, enrol: null, rev: null };
+    const words = { apps: 'Applications', enrol: 'Enrolments', rev: 'Revenue (AUD)' };
+    for (const m of ['apps', 'enrol', 'rev'] as const) {
+      const t = cell(ix[m]).replace(/^AUD\s*/i, '');
+      if (!t) continue;
+      if (!/^\d{1,3}(,\d{3})*(\.\d+)?$|^\d+(\.\d+)?$/.test(t)) return leave(`${words[m]} is “${cell(ix[m])}”, not a number`);
+      if (m !== 'rev' && t.includes('.')) return leave(`${words[m]} is “${cell(ix[m])}”, not a whole number`);
+      nums[m] = Number(t.replace(/,/g, ''));
+    }
+    if (nums.rev !== null && !HAS_REVENUE.includes(lv.key)) return leave(`Revenue isn’t planned at the ${lv.label} level`);
+    if (ctx.projectionRegion !== undefined) (nums.apps = null), (nums.rev = null);
+    if (nums.apps === null && nums.enrol === null && nums.rev === null) return leave(ctx.projectionRegion !== undefined ? 'No enrolments on the line' : 'No number on the line');
+    const id = `${lv.key}|${key}|${p.fy}|${p.months.join(',')}`;
+    if (seen.has(id)) return leave(`The same target is on line ${seen.get(id)}`);
+    seen.set(id, line);
+    out.rows.push({ line, level: lv.key, key, fy: p.fy, months: p.months, ...nums });
+  });
+  // the periods a name has no line for, in the years it has lines for
+  const groups = new Map<string, ReadRow[]>();
+  out.rows.forEach((r) => {
+    const g = `${r.level}|${r.key}|${r.fy}`;
+    groups.set(g, [...(groups.get(g) ?? []), r]);
+  });
+  groups.forEach((rs) => {
+    const { level, key, fy } = rs[0];
+    const all = BY_QUARTER.includes(level) ? [0, 1, 2, 3].map((q) => ({ months: [q * 3], label: quarterLabel(fy, q) })) : Array.from({ length: 12 }, (_, i) => ({ months: [i], label: monthLabel({ fy, i }) }));
+    const gaps = all.filter((x) => !rs.some((r) => r.months[0] === x.months[0])).map((x) => x.label);
+    if (gaps.length) out.missing.push({ level, key, fy, periods: gaps });
+  });
+  return out;
+}
+
+/** What a file changes against a version: each target new, changed (with what it was) or the same. */
+export function changesOf(s: TState, baseId: string | undefined, rows: ReadRow[]) {
+  const base = baseId ? rowsOf(s, baseId) : [];
+  const find = (r: ReadRow) => base.find((b) => b.level === r.level && b.key === r.key && b.fy === r.fy && b.months.join() === r.months.join());
+  return rows.map((r) => {
+    const b = find(r);
+    const kind: 'new' | 'changed' | 'same' = !b ? 'new' : b.apps !== r.apps || b.enrol !== r.enrol || b.rev !== r.rev ? 'changed' : 'same';
+    return { row: r, was: b, kind };
+  });
+}

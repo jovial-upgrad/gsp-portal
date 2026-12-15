@@ -84,14 +84,29 @@ export const enrolledOf = (apps: DashApp[]) => apps.filter((a) => a.step === 10)
 export const refusedOf = (apps: DashApp[]) => apps.filter((a) => a.closed === 'Visa refused');
 export const grantedOf = (apps: DashApp[]) => apps.filter((a) => a.visa);
 
+/** The day `n` months before `iso` (ISO). */
+export const monthsBefore = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - n);
+  return d.toISOString().slice(0, 10);
+};
+/** The applications a forecast learns from: those that finished (enrolled or closed) in the `months` to `asOf`. */
+export const learnedFrom = (all: DashApp[], months: number, asOf: string) => {
+  const from = monthsBefore(asOf, months);
+  return all.filter((a) => !!a.finished && a.finished > from && a.finished <= asOf);
+};
 /**
- * Each step's conversion to enrolment: of the applications that reached the step, the share now enrolled (from the
- * whole sample, so a filter doesn't make it jump).
+ * Jovial, 15 Dec: one conversion rule for every forecast (Leadership, Potential to earn). Each step's conversion: of the
+ * applications that finished (enrolled or closed) in the last N months (Dashboard settings' "Forecast learns from")
+ * and reached the step, the share that reached `to` (Student enrolled, unless a page counts another step). From every
+ * application, not the filtered ones, so a filter doesn't make it jump.
  */
-export function stepConversion(all: DashApp[]): number[] {
+export function stepConversion(all: DashApp[], months: number, asOf: string, to = STEPS.length - 1): number[] {
+  const done = learnedFrom(all, months, asOf);
   return STEPS.map((_, s) => {
-    const reached = all.filter((a) => a.step >= s).length;
-    return reached ? all.filter((a) => a.step === 10).length / reached : 0;
+    if (s >= to) return 1;
+    const reached = done.filter((a) => a.step >= s);
+    return reached.length ? reached.filter((a) => a.step >= to).length / reached.length : 0;
   });
 }
 /** Expected enrolments (unique students): the enrolled, plus each live application's step conversion. */
@@ -142,8 +157,16 @@ export function homeRegions(all: DashApp[]): Map<string, string> {
   });
   return home;
 }
-/** Registered RPs that haven't sent an application in the last 12 months (14 Dec: the platform's RPs). */
-export const dormantOf = (): [string, string][] => dashSource().dormant;
+/**
+ * Jovial, 15 Dec: the registered RPs: RP records whose status is in Dashboard settings' "Registered RP statuses", each
+ * with its sales region (where most of its students are from, else its record's).
+ */
+export function registeredRps(statuses: string[], home: Map<string, string>): { name: string; region: string }[] {
+  const on = new Set(statuses);
+  return dashSource()
+    .rep.rps.filter((r) => on.has(r.status))
+    .map((r) => ({ name: r.name, region: home.get(r.name) ?? r.region }));
+}
 export const sourceCountryOf = (region: string) => dashSource().rep.regions.find((r) => r.name === region)?.countries[0] ?? region;
 
 /* ---------- Target versions (Targets page; a sample until it's built) ---------- */

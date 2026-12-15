@@ -9,6 +9,10 @@ import { dayText } from './targets';
 import { fmt } from './shared';
 import { FY_START } from './leadership';
 import { saveSettings, useSettings, useSettingsLog, type DashSettings } from './settings';
+import { STEPS } from './data';
+import { TX_TYPES } from '../../finance/commission/model';
+import { RP_STATUSES } from '../../institution/data/records';
+import { cfgIfBuilt } from '../data/cfg';
 
 /**
  * Dashboards › Dashboard settings (Nesil, 10 Dec; Jovial's design guide and the reference video, 9 Dec): what every
@@ -29,19 +33,26 @@ type Def = {
   money?: string | Key;
   min?: number;
   max?: number;
-  options?: string[];
+  /** The choices, read from their data when the page draws (never a fixed list). */
+  options?: () => string[];
   /** Draw the bands as a bar. */
   bar?: string;
 };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const LINE_TYPES = ['Course commission', 'Adjustment', 'Bonus', 'Additional commission'];
+// Jovial, 15 Dec: every choice comes from its data: the commission model's line types, the RP statuses, the journey's
+// statuses, and the currencies Admin › Currency exchange keeps
+const LINE_TYPES = () => [...TX_TYPES];
+const RP_STATES = () => [...RP_STATUSES];
+const STEP_STATUSES = () => STEPS.map((x) => x.status as string);
+const CURRENCIES = () => [...new Set(['AUD', ...(cfgIfBuilt()?.fx ?? []).flatMap((w) => w.rows.map((r) => r.code)), 'INR'])];
+const MONTH_NAMES = () => MONTHS;
 const SECTIONS: { id: string; title: string; lead: string; defs: (Def | 'fy')[] }[] = [
   {
     id: 'wait',
     title: 'Waiting and ageing',
     lead: 'When an application counts as idle, and how ages are grouped.',
     defs: [
-      { key: 'idleDays', label: 'Idle after', help: 'An application with no change for this long counts as idle.', used: 'Overview, Admissions', kind: 'num', unit: 'days', min: 1, max: 90 },
+      { key: 'idleDays', label: 'Idle after', help: 'An application with no change for this long counts as idle.', used: 'Overview, Admissions, Sales', kind: 'num', unit: 'days', min: 1, max: 90 },
       { key: 'idleSteps', label: 'Idle filter choices', help: 'The choices in the Idle filter.', used: 'Admissions › Pipeline & ageing', kind: 'chips', unit: 'days' },
       { key: 'ageBuckets', label: 'Age bands', help: 'Where each age band starts. The last band is open-ended.', used: 'Admissions › Pipeline & ageing', kind: 'chips', unit: 'days', bar: 'days' },
       { key: 'deadlineWindows', label: 'Deadline report windows', help: 'How far ahead the deadline report can look.', used: 'Admissions › Reports', kind: 'chips', unit: 'days' },
@@ -56,11 +67,11 @@ const SECTIONS: { id: string; title: string; lead: string; defs: (Def | 'fy')[] 
       { key: 'rpTrackerMonths', label: 'RP tracker months', help: 'Months named one by one before “earlier”.', used: 'Sales › RP tracker', kind: 'num', unit: 'months', min: 1, max: 6 },
       { key: 'overviewDays', label: 'Overview daily chart', help: 'Days on the daily chart.', used: 'Overview', kind: 'num', unit: 'days', min: 7, max: 180 },
       { key: 'overviewWeeks', label: 'Overview weekly chart', help: 'Weeks on the weekly chart.', used: 'Overview', kind: 'num', unit: 'weeks', min: 4, max: 104 },
-      { key: 'genDays', label: 'App generation, by day', help: 'Days shown when App generation is by day.', used: 'Sales › App generation', kind: 'num', unit: 'days', min: 7, max: 90 },
+      { key: 'genDays', label: 'App generation, by day', help: 'Days shown when App generation is by day, and the days its headline counts.', used: 'Sales › App generation', kind: 'num', unit: 'days', min: 7, max: 90 },
       { key: 'genWeeks', label: 'App generation, by week', help: 'Weeks shown when it’s by week.', used: 'Sales › App generation', kind: 'num', unit: 'weeks', min: 4, max: 52 },
       { key: 'genMonths', label: 'App generation, by month', help: 'Months shown when it’s by month.', used: 'Sales › App generation', kind: 'num', unit: 'months', min: 3, max: 24 },
       { key: 'countryWeeks', label: 'Country report weeks', help: 'Weeks the weekly applications card opens on.', used: 'Leadership › Country report', kind: 'num', unit: 'weeks', min: 4, max: 26 },
-      { key: 'activeMonths', label: 'Active RPs', help: 'An RP is active if it sent an application in this time.', used: 'Leadership › Leadership pack', kind: 'num', unit: 'months', min: 1, max: 24 },
+      { key: 'activeMonths', label: 'Active RPs', help: 'An RP is active if it sent an application in this time; a registered RP that didn’t is quiet.', used: 'Leadership › Leadership pack', kind: 'num', unit: 'months', min: 1, max: 24 },
     ],
   },
   {
@@ -69,13 +80,13 @@ const SECTIONS: { id: string; title: string; lead: string; defs: (Def | 'fy')[] 
     lead: 'The year, the targets and what counts towards an incentive.',
     defs: [
       'fy',
-      { key: 'templateFrom', label: 'Next year’s template from', help: 'When Targets starts offering next year’s template.', used: 'Targets', kind: 'select', options: MONTHS },
+      { key: 'templateFrom', label: 'Next year’s template from', help: 'When Targets starts offering next year’s template.', used: 'Targets', kind: 'select', options: MONTH_NAMES },
       { key: 'priorityShare', label: 'Priority IP share target', help: 'At or above it, a region’s priority share reads bold.', used: 'Leadership › Leadership pack', kind: 'num', unit: '%', min: 0, max: 100 },
-      { key: 'incentiveCurrency', label: 'Incentive currency', help: 'The currency incentives are paid in.', used: 'Sales › Potential to earn', kind: 'select', options: ['INR', 'AUD', 'USD', 'GBP', 'BDT', 'NPR'] },
+      { key: 'incentiveCurrency', label: 'Incentive currency', help: 'The currency incentives are paid in.', used: 'Sales › Potential to earn', kind: 'select', options: CURRENCIES },
       { key: 'incentivePer', label: 'Incentive per admission', help: 'Paid for each admission in a period.', used: 'Sales › Potential to earn', kind: 'num', money: 'incentiveCurrency', min: 0, max: 1_000_000 },
-      { key: 'admissionMeans', label: 'Counts as an admission', help: 'The step an application must reach to count.', used: 'Sales › Potential to earn', kind: 'select', options: ['Tuition or deposit paid', 'Confirmation letter received', 'Student enrolled'] },
-      { key: 'registeredStatuses', label: 'Registered RP statuses', help: 'The partner statuses that count as registered.', used: 'Leadership › Leadership pack', kind: 'toggles', options: ['Verified', 'Active', 'Documents verified', 'Onboarding'] },
-      { key: 'forecastMonths', label: 'Forecast learns from', help: 'Months of history the enrolment forecast uses.', used: 'Leadership', kind: 'num', unit: 'months', min: 1, max: 24 },
+      { key: 'admissionMeans', label: 'Counts as an admission', help: 'The step an application must reach to count.', used: 'Sales › Potential to earn', kind: 'select', options: STEP_STATUSES },
+      { key: 'registeredStatuses', label: 'Registered RP statuses', help: 'The partner statuses that count as registered.', used: 'Leadership › Leadership pack', kind: 'toggles', options: RP_STATES },
+      { key: 'forecastMonths', label: 'Forecast learns from', help: 'The forecasts learn from the applications that finished (enrolled or closed) in this time.', used: 'Leadership, Sales › Potential to earn', kind: 'num', unit: 'months', min: 1, max: 24 },
     ],
   },
   {
@@ -278,7 +289,7 @@ function Control({ d, s, set }: { d: Def; s: DashSettings; set: <K extends Key>(
     return <NumField id={`dse-${d.key}`} value={v as number} min={d.min ?? 0} max={d.max ?? 9999} unit={d.unit} prefix={cur} onChange={(n) => set(d.key, n as never)} />;
   }
   if (d.kind === 'select') {
-    const opts = d.options!;
+    const opts = d.options!();
     const val = d.key === 'templateFrom' ? MONTHS[v as number] : String(v);
     return (
       <div className="dse__select">
@@ -290,11 +301,11 @@ function Control({ d, s, set }: { d: Def; s: DashSettings; set: <K extends Key>(
     const on = v as string[];
     return (
       <div className="dse__toggles" role="group" aria-labelledby={`dse-${d.key}-l`} id={`dse-${d.key}`}>
-        {d.options!.map((o) => {
+        {d.options!().map((o) => {
           const pressed = on.includes(o);
           const last = pressed && on.length === 1;
           return (
-            <button key={o} type="button" className="dse__tog" aria-pressed={pressed} disabled={last} title={last ? 'Keep at least one' : undefined} onClick={() => set(d.key, (pressed ? on.filter((x) => x !== o) : d.options!.filter((x) => x === o || on.includes(x))) as never)}>
+            <button key={o} type="button" className="dse__tog" aria-pressed={pressed} disabled={last} title={last ? 'Keep at least one' : undefined} onClick={() => set(d.key, (pressed ? on.filter((x) => x !== o) : d.options!().filter((x) => x === o || on.includes(x))) as never)}>
               {pressed && <Icon name="check" size={14} />}
               {o}
             </button>

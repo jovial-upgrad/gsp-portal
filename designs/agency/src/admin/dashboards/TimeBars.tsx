@@ -40,7 +40,7 @@ const niceTop = (n: number) => {
  * bar is a button: hover or focus shows its date and count, a click opens its applications (for a running total,
  * every one up to then). Its applications are the ones `dateOf` gives a date for.
  */
-export function TimeBars({ id, title, lead, items, dateOf, what, onOpen, end: last = TODAY }: { id: string; title: string; lead: string; items: DashApp[]; dateOf: (a: DashApp) => string | undefined; what: string; onOpen: (title: string, rows: DashApp[]) => void; end?: string }) {
+export function TimeBars({ id, title, lead, items, dateOf, what, onOpen, end: last = TODAY, span }: { id: string; title: string; lead: string; items: DashApp[]; dateOf: (a: DashApp) => string | undefined; what: string; onOpen: (title: string, rows: DashApp[]) => void; end?: string; /** Dashboard settings: how many days, weeks or months the chart shows (all, if none). */ span?: Partial<Record<Unit, number>> }) {
   const [unit, setUnit] = useState<Unit>('week');
   const [mode, setMode] = useState<Mode>('period');
   const [hot, setHot] = useState<number | null>(null);
@@ -61,8 +61,10 @@ export function TimeBars({ id, title, lead, items, dateOf, what, onOpen, end: la
       run += rows.length;
       out.push({ key: k, rows, upTo: run });
     }
-    return out;
-  }, [items, dateOf, unit, last]);
+    // the last N periods (the running total still counts every one before them)
+    const n = span?.[unit];
+    return n && out.length > n ? out.slice(out.length - n) : out;
+  }, [items, dateOf, unit, last, span?.day, span?.week, span?.month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const val = (i: number) => (mode === 'period' ? buckets[i].rows.length : buckets[i].upTo);
   const top = niceTop(Math.max(1, ...buckets.map((_, i) => val(i))));

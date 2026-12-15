@@ -18,20 +18,28 @@ export const ipOfApp = (a: DashApp) => {
   return src.ipOf(a.university) || DIRECT_IP;
 };
 import { cfgIfBuilt } from '../data/cfg';
+import { useSettings } from './settings';
 
 /** Pieces the dashboards share (Overview, Admissions): numbers, the filters, and the pop-ups for applications. */
 export const fmt = (n: number) => n.toLocaleString('en-GB');
 export const pct = (n: number, of: number) => (of ? `${((n / of) * 100).toFixed(1)}%` : '0%');
 export const uniq = (l: string[]) => [...new Set(l)].sort();
-/** Days since the status last changed (or in the stage), in six ranges. */
-export const AGES: { label: string; lo: number; hi: number }[] = [
-  { label: '0–2', lo: 0, hi: 2 },
-  { label: '3–5', lo: 3, hi: 5 },
-  { label: '6–10', lo: 6, hi: 10 },
-  { label: '11–20', lo: 11, hi: 20 },
-  { label: '21–30', lo: 21, hi: 30 },
-  { label: '31+', lo: 31, hi: Infinity },
-];
+/**
+ * Bands from where each one starts (Dashboard settings' age and document bands, 15 Dec): [0, 3, 6] reads 0–2, 3–5, 6+;
+ * the last band is open-ended.
+ */
+export function bandsOf(starts: number[]): { label: string; lo: number; hi: number }[] {
+  const l = [...new Set(starts)].sort((a, b) => a - b);
+  return l.map((lo, i) => {
+    const hi = i < l.length - 1 ? l[i + 1] - 1 : Infinity;
+    return { label: hi === Infinity ? `${lo}+` : hi === lo ? `${lo}` : `${lo}–${hi}`, lo, hi };
+  });
+}
+/** Days since the status last changed (or in the stage), in Dashboard settings' age bands. */
+export const useAges = () => {
+  const { ageBuckets } = useSettings();
+  return useMemo(() => bandsOf(ageBuckets), [ageBuckets]);
+};
 export const statusOf = (a: DashApp) => (a.closed ? `Closed: ${a.closed}` : a.step === 9 && a.visa ? 'Visa granted' : a.status);
 
 /** The dashboards' filters: four in the main row, the rest (and the Received dates) under Advanced filters. */

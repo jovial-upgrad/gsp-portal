@@ -15,7 +15,8 @@ import { useSettings } from './settings';
 import {
   BY_QUARTER,
 
-  dormantOf,
+  monthsBefore,
+  registeredRps,
   FYS,
   HAS_REVENUE,
   LEVELS,
@@ -67,7 +68,6 @@ const TABS: { key: Tab; label: string }[] = [
 type View = 'year' | 'q' | 'm';
 
 const pc = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
-const DIRECT = new Set<string>(['Course commission', 'IP commission', 'Adjustment']);
 
 /** A table cell: the number, what's under it, and what the CSV says. */
 type Cell = { n: ReactNode; sub?: ReactNode; csv: string | number; muted?: boolean; met?: boolean };
@@ -77,11 +77,15 @@ const DASH: Cell = { n: '—', csv: '' };
 export function DashLeadership() {
   const c = useCounted('intake');
   const { sample, base } = c;
-  const conv = useMemo(() => stepConversion(sample), [sample]);
   const ts = useTargets();
   const st = useSettings();
+  // Jovial, 15 Dec: one conversion rule: the applications that finished in the last N months (Dashboard settings)
+  const conv = useMemo(() => stepConversion(c.apps, st.forecastMonths, c.day), [c.apps, st.forecastMonths, c.day]);
   /** The priority IP share to aim at (Dashboard Settings). */
   const PRIORITY_TARGET = st.priorityShare;
+  // Dashboard settings: direct commission line types, and the RP line types counted in RP cost of sales
+  const DIRECT = useMemo(() => new Set(st.directTypes), [st.directTypes]);
+  const RP_COST = useMemo(() => new Set(st.rpCostTypes), [st.rpCostTypes]);
   const home = useMemo(() => homeRegions(sample), [sample]);
   const { lines, value, startOf } = useMemo(() => {
     // 14 Dec: the platform's paid commission lines, in the AUD the commission pages show, by the course's start
@@ -236,19 +240,20 @@ export function DashLeadership() {
         cells: periods.map((p) => tcell(at(by(base, (a) => a.destination, d), p), 'enrol', T.target('destination', d, 'enrol', fy, p.months), p, `${d}, ${when(p)}: enrolled`)),
       })),
     });
-    // RP cost of sales: Finance's paid lines, course and additional commission only, by the course's start
+    // RP cost of sales: Finance's paid lines by the course's start: the RP cost of sales types (Dashboard settings) ÷
+    // the direct commission universities paid GSP
     const lineRegions = uniq(lines.map((l) => l.region));
     const linesIn = (p: Period, region: string) =>
       lines.filter((l) => {
         const s = startOf(l);
-        if (!s || l.region !== region || !(l.type === 'Course commission' || l.type === 'Additional commission')) return false;
+        if (!s || l.region !== region || !(l.side === 'uni' ? DIRECT : RP_COST).has(l.type)) return false;
         const fm = dateMonth(s);
         return fm.fy === fy && p.months.includes(fm.i);
       });
     tables.push({
       id: 'dle-rpcost',
       title: 'RP cost of sales % by sales region',
-      lead: 'What GSP paid RPs ÷ what universities paid GSP, for courses starting in the period: course and additional commission, bonuses out, paid lines only (AUD). From Finance’s lines, so the filters don’t apply.',
+      lead: `What GSP paid RPs (${st.rpCostTypes.join(', ').toLowerCase()}) ÷ what universities paid GSP in direct commission (${st.directTypes.join(', ').toLowerCase()}), for courses starting in the period, paid lines only (AUD). From Finance’s lines to today, so the filters and Data as of don’t apply.`,
       head: 'Sales region',
       cols,
       rows: lineRegions.map((r) => ({
@@ -358,15 +363,18 @@ export function DashLeadership() {
     });
     // Active RPs: not by period; the last N months to Data as of (Dashboard Settings)
     const am = st.activeMonths;
-    const yearAgo = new Date(Date.parse(`${c.day}T00:00:00Z`) - Math.round(am * 30.44) * 864e5).toISOString().slice(0, 10);
-    const recent = base.filter((a) => a.received > yearAgo);
+    const yearAgo = monthsBefore(c.day, am);
+    const recent = base.filter((a) => a.received > yearAgo && a.received <= c.day);
     const rpCols: Col[] = [
-      { key: 'reg', label: 'Registered RPs' },
+      { key: 'reg', label: 'Registered RPs', tip: `RP status ${st.registeredStatuses.join(' or ')}` },
       { key: 'act', label: 'Active', tip: `Sent an application in the last ${am} months` },
       { key: 'enr', label: 'With enrolments' },
     ];
+    // Jovial, 15 Dec: registered = the RP record's status is in the setting's list; active = sent an application in
+    // the setting's months (the dormant rule uses the same months)
+    const registered = registeredRps(st.registeredStatuses, home);
     const rpRows = regions.map((r) => {
-      const reg = [...[...home.entries()].filter(([, h]) => h === r).map(([rp]) => rp), ...dormantOf().filter(([, h]) => h === r).map(([rp]) => rp)];
+      const reg = registered.filter((x) => x.region === r).map((x) => x.name);
       const act = reg.filter((rp) => recent.some((a) => a.rp === rp));
       const actApps = recent.filter((a) => act.includes(a.rp));
       const withEn = act.filter((rp) => base.some((a) => a.rp === rp && a.step === 10));
@@ -385,7 +393,7 @@ export function DashLeadership() {
         {tables.map((t) => (
           <PTable key={t.id} {...t} />
         ))}
-        <PTable id="dle-activerps" title="Active RPs per region" lead={`RPs registered in each region (where most of their students are from), those that sent an application in the last ${st.activeMonths} months (Dashboard Settings), and those with enrolments.`} head="Sales region" cols={rpCols} rows={rpRows} />
+        <PTable id="dle-activerps" title="Active RPs per region" lead={`RPs registered in each region (RP status ${st.registeredStatuses.join(' or ')}; the region where most of their students are from), those that sent an application in the last ${st.activeMonths} months, and those with enrolments (Dashboard settings).`} head="Sales region" cols={rpCols} rows={rpRows} />
       </>
     );
   };
@@ -506,7 +514,7 @@ export function DashLeadership() {
       });
       const direct = ls.filter((l) => l.side === 'uni' && DIRECT.has(l.type));
       const bonus = ls.filter((l) => l.side === 'uni' && !DIRECT.has(l.type));
-      const rp = ls.filter((l) => l.side === 'rp');
+      const rp = ls.filter((l) => l.side === 'rp' && RP_COST.has(l.type));
       const sum = (x: Line[]) => x.reduce((t, l) => t + value(l), 0);
       const rev = sum(direct) + sum(bonus);
       const gp = rev - sum(rp);
@@ -554,13 +562,13 @@ export function DashLeadership() {
         </div>
         <div className="dle__fcs">
           {qs.map(({ fy: f, q: qq }) => (
-            <Forecast key={`${f}-${qq}`} apps={mine} fy={f} q={qq} conv={conv} proj={projV ? targetOf(ts, projV.id, 'region', projV.region ?? region, 'enrol', f, [qq * 3, qq * 3 + 1, qq * 3 + 2]) : null} projName={projV?.name} open={open} region={region} />
+            <Forecast key={`${f}-${qq}`} apps={mine} fy={f} q={qq} conv={conv} learnMonths={st.forecastMonths} proj={projV ? targetOf(ts, projV.id, 'region', projV.region ?? region, 'enrol', f, [qq * 3, qq * 3 + 1, qq * 3 + 2]) : null} projName={projV?.name} open={open} region={region} />
           ))}
         </div>
         <PTable
           id="dle-gp"
           title="Quarterly gross profit"
-          lead={`By course start, paid lines only, in AUD: what universities paid GSP (direct, then bonus and additional), what GSP paid RPs, and what’s left. From Finance’s lines for ${region}, so the filters don’t apply.`}
+          lead={`By course start, paid lines only, in AUD: what universities paid GSP (direct, then bonus and additional), what GSP paid RPs, and what’s left. From Finance’s lines for ${region} to today, so the filters and Data as of don’t apply.`}
           head="Course start"
           cols={[
             { key: 'd', label: 'Direct commission' },
@@ -791,7 +799,7 @@ function LinkLines({ n, lines, title, open }: { n: number; lines: Line[]; title:
 }
 
 /** A quarter's forecast: live applications starting in it, at their furthest stage, by month; each stage's conversion; expected enrolments, beside the country manager's projection. */
-function Forecast({ apps, fy, q, conv, proj, projName, open, region }: { apps: DashApp[]; fy: number; q: number; conv: number[]; proj: number | null; projName?: string; open: (t: string, r: DashApp[]) => void; region: string }) {
+function Forecast({ apps, fy, q, conv, learnMonths, proj, projName, open, region }: { apps: DashApp[]; fy: number; q: number; conv: number[]; learnMonths: number; proj: number | null; projName?: string; open: (t: string, r: DashApp[]) => void; region: string }) {
   const months = monthsOf(fy, q);
   const live = apps.filter((a) => !a.closed && a.step < 10 && intakeMonth(a.intake).fy === fy && Math.floor(intakeMonth(a.intake).i / 3) === q);
   const stages = STAGE_ROWS;
@@ -819,7 +827,7 @@ function Forecast({ apps, fy, q, conv, proj, projName, open, region }: { apps: D
           <h2 className="dov__h" id={`dle-fc-${q}-h`}>
             {label}
           </h2>
-          <p className="dov__clead">Live applications starting in the quarter, at their furthest stage. Each stage’s conversion to enrolment, from the applications that reached it.</p>
+          <p className="dov__clead">Live applications starting in the quarter, at their furthest stage. Each stage’s conversion to enrolment: of the applications that finished (enrolled or closed) in the last {learnMonths} months and reached the stage, the share enrolled.</p>
         </div>
         <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} onClick={csv}>
           Download CSV

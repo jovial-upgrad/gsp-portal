@@ -8,9 +8,11 @@ import { Checkbox, Field, TextInput } from '../../components/forms';
 import { PageHead, Pager, downloadCsv, usePaged } from '../../institution/records/parts';
 import { EditOnly, useViewOnly } from '../../proto/viewOnly';
 import { TODAY, sampleDashApps } from './data';
-import { BY_QUARTER, FYS, HAS_REVENUE, LEVELS, THIS_FY, fyLabel, keyOf, monthLabel, quarterLabel, type Level } from './leadership';
+import { BY_QUARTER, FYS, FY_START, HAS_REVENUE, LEVELS, THIS_FY, fyLabel, keyOf, monthLabel, quarterLabel, type Level } from './leadership';
+import { useSettings } from './settings';
 import { Seg, fmt, uniq } from './shared';
-import { dayText, defaultVersion, kindText, logged, newId, rowsOf, setTargets, useTargets, versionFor, type TRow, type TState, type TVersion } from './targets';
+import { changesOf, dayText, defaultVersion, kindText, logged, newId, nowStamp, readTargetsCsv, rowsOf, setTargets, useTargets, versionFor, type ReadResult, type ReadRow, type TRow, type TState, type TVersion } from './targets';
+import { parseCsv } from '../../institution/records/CsvImport';
 
 /**
  * Dashboards › Targets (Nesil, 10 Dec; Jovial's design guide and the reference video, 9 Dec): what the business aims
@@ -165,6 +167,7 @@ export function DashTargets({ say, me }: { say: (t: string) => void; me: string 
       <UploadSheet
         open={sheet === 'upload'}
         ts={ts}
+        keysOf={keysOf}
         onClose={() => setSheet(null)}
         onDone={(id, name) => {
           setSheet(null);
@@ -523,9 +526,25 @@ function Changes({ ts, v }: { ts: TState; v: TVersion }) {
 
 /* ---------- Sheets ---------- */
 
+/**
+ * Next year's template is offered from the setting's month (0–11, February by default) before next year starts: with
+ * an April year, from February to March, and all of next year once it has started.
+ */
+function nextYearOffered(from: number) {
+  // next year starts on the 1st of FY_START in the calendar year this one ends in (or the year after, for January)
+  const startY = FY_START > 0 ? THIS_FY : THIS_FY + 1;
+  const back = (FY_START - from + 12) % 12 || 12;
+  const d = new Date(Date.UTC(startY, FY_START - back, 1)).toISOString().slice(0, 10);
+  return TODAY >= d;
+}
+
 function TemplateSheet({ open, keysOf, onClose }: { open: boolean; keysOf: Record<Level, string[]>; onClose: () => void }) {
   const [level, setLevel] = useState<Level>('company');
-  const [fy, setFy] = useState(String(THIS_FY + 1));
+  // Dashboard settings: next year's template is offered from the month set ("Next year’s template from")
+  const { templateFrom } = useSettings();
+  const fys = FYS.filter((y) => y <= THIS_FY || nextYearOffered(templateFrom));
+  const [fy0, setFy] = useState(String(fys[fys.length - 1]));
+  const fy = fys.map(String).includes(fy0) ? fy0 : String(fys[fys.length - 1]);
   const byQ = BY_QUARTER.includes(level);
   const keys = keysOf[level];
   const periods = byQ ? [0, 1, 2, 3].map((q) => quarterLabel(Number(fy), q)) : Array.from({ length: 12 }, (_, i) => monthLabel({ fy: Number(fy), i }));
@@ -559,7 +578,7 @@ function TemplateSheet({ open, keysOf, onClose }: { open: boolean; keysOf: Recor
           <SelectMenu id="dtg-tpl-level" label="Level" value={level} options={LEVELS.map((l) => ({ value: l.key, label: l.label }))} onChange={(x) => setLevel(x as Level)} />
         </Field>
         <Field id="dtg-tpl-fy" label="Financial year">
-          <SelectMenu id="dtg-tpl-fy" label="Financial year" value={fy} options={FYS.map((y) => ({ value: String(y), label: fyLabel(y) }))} onChange={setFy} />
+          <SelectMenu id="dtg-tpl-fy" label="Financial year" value={fy} options={fys.map((y) => ({ value: String(y), label: fyLabel(y) }))} onChange={setFy} />
         </Field>
         <p className="dtg__preview" id="dtg-tpl-preview">
           <Icon name="file" size={16} />
@@ -572,12 +591,14 @@ function TemplateSheet({ open, keysOf, onClose }: { open: boolean; keysOf: Recor
   );
 }
 
-function UploadSheet({ open, ts, onClose, onDone, me }: { open: boolean; ts: TState; onClose: () => void; onDone: (id: string, name: string) => void; me: string }) {
-  const [file, setFile] = useState<string | null>(null);
+function UploadSheet({ open, ts, keysOf, onClose, onDone, me }: { open: boolean; ts: TState; keysOf: Record<Level, string[]>; onClose: () => void; onDone: (id: string, name: string) => void; me: string }) {
+  const [file, setFile] = useState<{ name: string; table: string[][] | null; error?: string } | null>(null);
   const [name, setName] = useState('');
   const [projection, setProjection] = useState(false);
-  const [region, setRegion] = useState('Bangladesh');
+  const regions = useMemo(() => keysOf.region, [keysOf]);
+  const [region, setRegion] = useState(regions[0] ?? '');
   const [tried, setTried] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open) {
       setFile(null);
@@ -587,35 +608,60 @@ function UploadSheet({ open, ts, onClose, onDone, me }: { open: boolean; ts: TSt
     }
   }, [open]);
   const base = defaultVersion(ts);
-  const regions = uniq(ts.rows.filter((r) => r.level === 'region').map((r) => r.key));
-  // the file is simulated: the latest version's targets, a little higher, with four lines that don't match
-  const lines = base ? rowsOf(ts, base.id).filter((r) => !projection || (r.level === 'region' && r.key === region)) : [];
-  const LEFT_OUT = [
-    { line: 18, why: '“Univ. of Leeds” isn’t a university in the catalogue' },
-    { line: 64, why: 'Enrolments is “twelve”, not a number' },
-    { line: 211, why: 'RP targets are set by the quarter; “Aug 26” is a month' },
-    { line: 233, why: 'The same target is on line 232' },
-  ];
+  // Jovial, 15 Dec: the file itself is read: every line checked against the levels, names and years the dashboards know
+  const read = useMemo<ReadResult | null>(() => {
+    if (!file) return null;
+    if (!file.table) return { error: file.error, rows: [], left: [], missing: [] };
+    return readTargetsCsv(file.table, { keysOf, fys: FYS, projectionRegion: projection ? region : undefined });
+  }, [file, keysOf, projection, region]);
+  const changes = useMemo(() => (read && !read.error ? changesOf(ts, projection ? undefined : base?.id, read.rows) : []), [read, ts, base, projection]);
+  const changed = changes.filter((c) => c.kind === 'changed');
+  const added = changes.filter((c) => c.kind === 'new');
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    if (/\.(xlsx|xls|xlsm)$/i.test(f.name)) {
+      setFile({ name: f.name, table: null, error: 'Excel files can’t be read here yet. Save the sheet as CSV (File › Save as › CSV), then upload that.' });
+      return;
+    }
+    if (!/\.csv$/i.test(f.name)) {
+      setFile({ name: f.name, table: null, error: 'Choose a CSV file: the template, filled in.' });
+      return;
+    }
+    const text = await f.text();
+    setFile({ name: f.name, table: parseCsv(text) });
+  };
+  const usable = !!read && !read.error && read.rows.length > 0;
   const nameErr = tried && !name.trim() ? 'Give it a name' : ts.versions.some((x) => x.name.toLowerCase() === name.trim().toLowerCase()) ? 'A version has this name' : null;
   const go = () => {
     setTried(true);
-    if (!file || !name.trim() || nameErr) return;
+    if (!file || !read || !usable || !name.trim() || nameErr) return;
     const id = newId('v');
     const n = name.trim();
+    const same = (r: TRow, x: ReadRow) => r.level === x.level && r.key === x.key && r.fy === x.fy && r.months.join() === x.months.join();
+    // a revision keeps every target of the version it's made from that the file doesn't change; a projection is the file only
+    const kept = projection || !base ? [] : rowsOf(ts, base.id).filter((r) => !read.rows.some((x) => same(r, x)));
     setTargets((s) =>
       logged(
         {
           ...s,
-          versions: [...s.versions, { id, name: n, kind: 'Revision', projection, region: projection ? region : undefined, status: 'Draft', by: me, at: `${TODAY}T09:00`, madeFrom: projection ? undefined : base?.id }],
-          rows: [...s.rows, ...lines.map((r) => ({ ...r, id: newId('t'), version: id, apps: projection ? null : r.apps === null ? null : Math.round(r.apps * 1.05), enrol: r.enrol === null ? null : Math.round(r.enrol * 1.05), rev: projection || r.rev === null ? null : Math.round((r.rev * 1.05) / 100) * 100 }))],
+          versions: [...s.versions, { id, name: n, kind: 'Revision', projection, region: projection ? region : undefined, status: 'Draft', by: me, at: nowStamp(), madeFrom: projection ? undefined : base?.id }],
+          rows: [
+            ...s.rows,
+            ...kept.map((r) => ({ ...r, id: newId('t'), version: id })),
+            ...read.rows.map((x) => ({ id: newId('t'), version: id, level: x.level, key: x.key, fy: x.fy, months: x.months, apps: x.apps, enrol: x.enrol, rev: x.rev })),
+          ],
         },
         me,
-        `uploaded ${file} as ${n}, a draft${projection ? ` projection for ${region}` : ''} (${lines.length} targets, ${LEFT_OUT.length} lines left out)`,
+        `uploaded ${file.name} as ${n}, a draft${projection ? ` projection for ${region}` : ''} (${read.rows.length} targets read: ${added.length} new, ${changed.length} changed; ${read.left.length} lines left out)`,
         id,
       ),
     );
     onDone(id, n);
   };
+  const periodText = (x: ReadRow) => (x.months.length === 3 ? quarterLabel(x.fy, x.months[0] / 3) : monthLabel({ fy: x.fy, i: x.months[0] }));
+  const vals = (x: { apps: number | null; enrol: number | null; rev: number | null }) =>
+    [x.apps !== null ? `${fmt(x.apps)} applications` : '', x.enrol !== null ? `${fmt(x.enrol)} enrolments` : '', x.rev !== null ? `AUD ${fmt(x.rev)}` : ''].filter(Boolean).join(', ') || 'no target';
+  const SHOW = 8;
   return (
     <Sheet
       open={open}
@@ -627,43 +673,85 @@ function UploadSheet({ open, ts, onClose, onDone, me }: { open: boolean; ts: TSt
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button iconLeft={<Icon name="upload" size={16} />} onClick={go} disabled={!file}>
+          <Button iconLeft={<Icon name="upload" size={16} />} onClick={go} disabled={!usable}>
             Upload as a draft
           </Button>
         </>
       }
     >
       <div className="dtg__form">
+        <input ref={input} id="dtg-up-input" type="file" accept=".csv,text/csv,.xlsx,.xls" className="vh" tabIndex={-1} aria-hidden="true" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ''))} />
         {file ? (
           <div className="dtg__file" id="dtg-up-file">
             <Icon name="file" size={20} />
-            <span className="dtg__filen">{file}</span>
+            <span className="dtg__filen">{file.name}</span>
             <Button variant="ghost" size="sm" onClick={() => setFile(null)}>
               Remove
             </Button>
           </div>
         ) : (
-          <button type="button" className="dtg__drop" id="dtg-up-drop" onClick={() => setFile(projection ? `projection-${region.toLowerCase().replace(/\s+/g, '-')}.csv` : `targets-${fyLabel(THIS_FY).toLowerCase()}-revision.csv`)}>
+          <button type="button" className="dtg__drop" id="dtg-up-drop" onClick={() => input.current?.click()}>
             <Icon name="upload" size={24} />
             <span className="dtg__dropt">Choose a CSV file</span>
-            <span className="dtg__dropd">From Download template, filled in</span>
+            <span className="dtg__dropd">From Download template, filled in. Excel: save it as CSV first.</span>
           </button>
         )}
-        {file && (
+        {read && read.error && (
+          <p className="dtg__report" id="dtg-up-error" role="alert">
+            <Icon name="alert" size={16} /> {read.error}
+          </p>
+        )}
+        {read && !read.error && (
           <div className="dtg__report" id="dtg-up-report" role="status">
             <p className="dtg__reportt">
-              <Icon name="checkCircle" size={16} />
+              <Icon name={read.rows.length ? 'checkCircle' : 'alert'} size={16} />
               <span>
-                <span className="num">{fmt(lines.length)}</span> targets read · <span className="num">{LEFT_OUT.length}</span> lines left out
+                <span className="num">{fmt(read.rows.length)}</span> targets read · <span className="num">{fmt(read.left.length)}</span> {read.left.length === 1 ? 'line' : 'lines'} left out
               </span>
             </p>
-            <ul className="dtg__left">
-              {LEFT_OUT.map((l) => (
-                <li key={l.line}>
-                  Line <span className="num">{l.line}</span>: {l.why}
-                </li>
-              ))}
-            </ul>
+            {!!read.rows.length && (
+              <>
+                <p className="dtg__p" id="dtg-up-changes">
+                  {projection || !base ? (
+                    <>A new {projection ? 'projection' : 'version'} with these <span className="num">{fmt(read.rows.length)}</span> targets.</>
+                  ) : (
+                    <>
+                      Against {base.name}: <span className="num">{fmt(changed.length)}</span> changed, <span className="num">{fmt(added.length)}</span> new, <span className="num">{fmt(changes.length - changed.length - added.length)}</span> the same. Targets not in the file stay as in {base.name}.
+                    </>
+                  )}
+                </p>
+                {!projection && changed.length > 0 && (
+                  <ul className="dtg__left" id="dtg-up-changed" aria-label="What changes">
+                    {changed.slice(0, SHOW).map((c) => (
+                      <li key={c.row.line}>
+                        {c.row.key}, {periodText(c.row)}: {vals(c.was!)} → {vals(c.row)}
+                      </li>
+                    ))}
+                    {changed.length > SHOW && <li>and <span className="num">{fmt(changed.length - SHOW)}</span> more</li>}
+                  </ul>
+                )}
+              </>
+            )}
+            {read.left.length > 0 && (
+              <ul className="dtg__left" id="dtg-up-left" aria-label="Lines left out">
+                {read.left.slice(0, SHOW).map((l) => (
+                  <li key={l.line}>
+                    Line <span className="num">{l.line}</span>: {l.why}
+                  </li>
+                ))}
+                {read.left.length > SHOW && <li>and <span className="num">{fmt(read.left.length - SHOW)}</span> more</li>}
+              </ul>
+            )}
+            {read.missing.length > 0 && (
+              <ul className="dtg__left" id="dtg-up-missing" aria-label="Periods not in the file">
+                {read.missing.slice(0, SHOW).map((m) => (
+                  <li key={`${m.level}-${m.key}-${m.fy}`}>
+                    {m.key}, {fyLabel(m.fy)}: no line for {m.periods.join(', ')}
+                  </li>
+                ))}
+                {read.missing.length > SHOW && <li>and <span className="num">{fmt(read.missing.length - SHOW)}</span> more</li>}
+              </ul>
+            )}
           </div>
         )}
         <Field id="dtg-up-name" label="Name" required error={nameErr}>

@@ -1,9 +1,11 @@
 import { shownTabs } from './source';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../institution/records/parts';
-import { intakesOf, STAGE_ROWS, type DashApp } from './data';
+import { intakesOf, STAGE_ROWS, STEPS, type DashApp } from './data';
+import { stepConversion } from './leadership';
+import { useSettings } from './settings';
 import { TimeBars } from './TimeBars';
 import { TileCards, type Art, type Hue } from './StatCards';
 import { SelectMenu } from '../../components/SelectMenu';
@@ -21,12 +23,8 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 type Open = (t: string, r: DashApp[]) => void;
 
-/** Idle: no status change for this many days. */
-const IDLE = 5;
-/** Indian grouping for rupees: INR 1,30,000. */
-const inr = (n: number) => `INR ${Math.round(n).toLocaleString('en-IN')}`;
-/** An estimate, to the nearest thousand: ≈ INR 14,53,000. */
-const about = (n: number) => `≈ ${inr(Math.round(n / 1000) * 1000)}`;
+/** Money in the incentive's currency (Dashboard settings): rupees in Indian grouping (INR 1,30,000), the rest 1,300,000. */
+const moneyIn = (cur: string) => (n: number) => `${cur} ${Math.round(n).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-GB')}`;
 const by = <T,>(l: T[], key: (x: T) => string) => {
   const m = new Map<string, T[]>();
   l.forEach((x) => m.set(key(x), [...(m.get(key(x)) ?? []), x]));
@@ -180,15 +178,17 @@ function SalesTracker({ rows, open }: { rows: DashApp[]; open: Open }) {
 
 /* ---------------------------------------------------------------- RP tracker */
 
-type Bucket = 'now' | 'm1' | 'm2' | 'older';
-/** Months as rolling 30 days back from Data as of: this month, M-1, M-2 and older. */
-const BUCKET: Record<Bucket, string> = { now: 'This month', m1: 'M-1', m2: 'M-2', older: 'Older' };
-const bucketOf = (day: string, d: string): Bucket => {
-  const n = daysBetween(d, day);
-  return n <= 30 ? 'now' : n <= 60 ? 'm1' : n <= 90 ? 'm2' : 'older';
-};
+/**
+ * Months as rolling 30 days back from Data as of: this month, then M-1 to M-N (Dashboard settings' "RP tracker
+ * months"), then older. A bucket is its index: 0 this month, 1…N, N + 1 older.
+ */
+const bucketOf = (day: string, d: string, months: number): number => Math.min(months + 1, Math.max(0, Math.ceil(daysBetween(d, day) / 30) - 1));
+const bucketName = (b: number, months: number) => (b === 0 ? 'This month' : b > months ? 'Older' : `M-${b}`);
+const bucketClass = (b: number, months: number) => (b === 0 ? 'now' : b > months ? 'older' : b === 1 ? 'm1' : 'm2');
 
 function RpTracker({ rows, day, open }: { rows: DashApp[]; day: string; open: Open }) {
+  // Dashboard settings: idle after, and the months named one by one
+  const { idleDays: IDLE, rpTrackerMonths: MONTHS_N } = useSettings();
   const [q, setQ] = useState('');
   const rps = useMemo(
     () =>
@@ -199,18 +199,18 @@ function RpTracker({ rows, day, open }: { rows: DashApp[]; day: string; open: Op
             ...r,
             source: mostOf(r.rows.map((a) => a.source)),
             bdm: mostOf(r.rows.map((a) => a.bdm)),
-            month: r.rows.filter((a) => bucketOf(day, a.received) === 'now'),
+            month: r.rows.filter((a) => bucketOf(day, a.received, MONTHS_N) === 0),
             sub: r.rows.filter((a) => a.step >= 3),
             off: r.rows.filter((a) => a.step >= 4),
             dep: r.rows.filter((a) => a.step >= 7),
             enr: r.rows.filter((a) => a.step === 10),
             idle: r.rows.filter((a) => !a.closed && a.idle >= IDLE),
             last,
-            bucket: bucketOf(day, last),
+            bucket: bucketOf(day, last, MONTHS_N),
           };
         })
         .sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name)),
-    [rows, day],
+    [rows, day, IDLE, MONTHS_N],
   );
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -218,20 +218,19 @@ function RpTracker({ rows, day, open }: { rows: DashApp[]; day: string; open: Op
   }, [rps, q]);
   const pg = usePaged(shown, [shown.length, q], 10);
   const appsOf = (l: typeof rps) => l.flatMap((r) => r.rows);
-  const inB = (b: Bucket) => rps.filter((r) => r.bucket === b);
+  const inB = (b: number) => rps.filter((r) => r.bucket === b);
   const idleRps = rps.filter((r) => r.idle.length);
   const stats: { k: string; label: string; rows: DashApp[]; n: string; line: string; art: Art; hue: Hue }[] = [
     { k: 'rps', label: 'RPs with applications', rows: rows, n: fmt(rps.length), line: 'in the current filter', art: 'people', hue: 'blue' },
-    { k: 'now', label: 'Sent this month', rows: appsOf(inB('now')), n: fmt(inB('now').length), line: `${pct(inB('now').length, rps.length)} of RPs`, art: 'live', hue: 'green' },
-    { k: 'm1', label: 'Last application M-1', rows: appsOf(inB('m1')), n: fmt(inB('m1').length), line: '31 to 60 days ago', art: 'hourglass', hue: 'amber' },
-    { k: 'm2', label: 'Last application M-2', rows: appsOf(inB('m2')), n: fmt(inB('m2').length), line: '61 to 90 days ago', art: 'clock', hue: 'orange' },
-    { k: 'older', label: 'Last application older', rows: appsOf(inB('older')), n: fmt(inB('older').length), line: 'more than 90 days ago', art: 'stop', hue: 'slate' },
+    { k: 'now', label: 'Sent this month', rows: appsOf(inB(0)), n: fmt(inB(0).length), line: `${pct(inB(0).length, rps.length)} of RPs`, art: 'live', hue: 'green' },
+    ...Array.from({ length: MONTHS_N }, (_, i) => i + 1).map((b) => ({ k: `m${b}`, label: `Last application M-${b}`, rows: appsOf(inB(b)), n: fmt(inB(b).length), line: `${b * 30 + 1} to ${(b + 1) * 30} days ago`, art: (b % 2 ? 'hourglass' : 'clock') as Art, hue: (b % 2 ? 'amber' : 'orange') as Hue })),
+    { k: 'older', label: 'Last application older', rows: appsOf(inB(MONTHS_N + 1)), n: fmt(inB(MONTHS_N + 1).length), line: `more than ${(MONTHS_N + 1) * 30} days ago`, art: 'stop', hue: 'slate' },
     { k: 'idle', label: 'With idle students', rows: idleRps.flatMap((r) => r.idle), n: fmt(idleRps.length), line: `idle ${IDLE}+ days`, art: 'pause', hue: 'red' },
   ];
   const csv = () =>
     downloadCsv('rp-performance.csv', [
       ['RP', 'Country', 'RP BDM', 'Applications', 'This month', 'Submitted', 'Offers', 'Deposits', 'Enrolled', 'Last application', 'Activity', `Idle ${IDLE}+ days`],
-      ...shown.map((r) => [r.name, r.source, r.bdm, r.rows.length, r.month.length, r.sub.length, r.off.length, r.dep.length, r.enr.length, r.last, BUCKET[r.bucket], r.idle.length]),
+      ...shown.map((r) => [r.name, r.source, r.bdm, r.rows.length, r.month.length, r.sub.length, r.off.length, r.dep.length, r.enr.length, r.last, bucketName(r.bucket, MONTHS_N), r.idle.length]),
     ]);
   if (!rows.length) return <p className="card dov__none">No applications here with these filters.</p>;
   return (
@@ -292,7 +291,7 @@ function RpTracker({ rows, day, open }: { rows: DashApp[]; day: string; open: Op
                       </td>
                       <td>
                         <span className="num">{longDate(r.last)}</span>
-                        <span className={`dsa__act is-${r.bucket}`}>{BUCKET[r.bucket]}</span>
+                        <span className={`dsa__act is-${bucketClass(r.bucket, MONTHS_N)}`}>{bucketName(r.bucket, MONTHS_N)}</span>
                       </td>
                       <td>
                         <N rows={r.idle} label={`${r.name}: idle ${IDLE}+ days`} title={`${r.name}: idle ${IDLE}+ days`} open={open} />
@@ -314,24 +313,31 @@ function RpTracker({ rows, day, open }: { rows: DashApp[]; day: string; open: Op
 
 /* ---------------------------------------------------------------- Potential to earn */
 
-/** For each step, the share of finished applications that reached it and ended enrolled: the stage-to-enrolment rate. */
-function enrolRates(sample: DashApp[]) {
-  const done = sample.filter((a) => a.closed || a.step === 10);
-  return Array.from({ length: 11 }, (_, s) => {
-    const r = done.filter((a) => a.step >= s);
-    return r.length ? r.filter((a) => a.step === 10).length / r.length : 0;
-  });
-}
-
-function Potential({ rows, sample, open }: { rows: DashApp[]; sample: DashApp[]; open: Open }) {
-  const [amount, setAmount] = useState('5000');
+function Potential({ rows, apps, day, open }: { rows: DashApp[]; apps: DashApp[]; day: string; open: Open }) {
+  // Dashboard settings: the incentive (currency, amount per admission), what counts as an admission, and the months
+  // the trend learns from
+  const st = useSettings();
+  const cur = st.incentiveCurrency;
+  const inr = moneyIn(cur);
+  /** An estimate, to the nearest thousand: ≈ INR 14,53,000. */
+  const about = (n: number) => `≈ ${inr(Math.round(n / 1000) * 1000)}`;
+  const A = Math.max(0, STEPS.findIndex((x) => x.status === st.admissionMeans));
+  const admission = STEPS[A].status;
+  // the in-hand pipeline: live applications past the deposit (or the step before an admission that comes earlier), not yet admissions
+  const DEP = STEPS.findIndex((x) => x.status === 'Tuition or deposit paid');
+  const pipeFrom = DEP >= 0 && DEP < A ? DEP : Math.max(0, A - 1);
+  const pipeWord = `${STEPS[pipeFrom].status.toLowerCase()}, not yet ${admission.toLowerCase()}`;
+  const [amount, setAmount] = useState(String(st.incentivePer));
+  // a saved setting resets the amount being tried
+  useEffect(() => setAmount(String(st.incentivePer)), [st.incentivePer]);
   const [who, setWho] = useState<'bdm' | 'rp'>('bdm');
   const per = Math.max(0, Number(amount.replace(/[^0-9]/g, '')) || 0);
-  const rates = useMemo(() => enrolRates(sample), [sample]);
+  // Jovial, 15 Dec: the forecasts' one rule: of the applications that finished in the last N months and reached a step, the share that reached an admission
+  const rates = useMemo(() => stepConversion(apps, st.forecastMonths, day, A), [apps, st.forecastMonths, day, A]);
   const split = (l: DashApp[]) => {
-    const earned = l.filter((a) => a.step === 10);
-    const pipe = l.filter((a) => !a.closed && a.step >= 7 && a.step < 10);
-    const liveRest = l.filter((a) => !a.closed && a.step < 10);
+    const earned = l.filter((a) => a.step >= A);
+    const pipe = l.filter((a) => !a.closed && a.step >= pipeFrom && a.step < A);
+    const liveRest = l.filter((a) => !a.closed && a.step < A);
     return { earned, pipe, liveRest, trend: liveRest.reduce((t, a) => t + rates[a.step], 0) };
   };
   const all = split(rows);
@@ -341,13 +347,13 @@ function Potential({ rows, sample, open }: { rows: DashApp[]; sample: DashApp[];
         .map((g) => ({ ...g, ...split(g.rows) }))
         .sort((a, b) => b.earned.length - a.earned.length || b.trend - a.trend || a.name.localeCompare(b.name)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, who, rates],
+    [rows, who, rates, A, pipeFrom],
   );
   const pg = usePaged(groups, [rows.length, who], 10);
   const whoWord = who === 'bdm' ? 'BDM' : 'RP';
   const csv = () =>
     downloadCsv(`${who}-earnings.csv`, [
-      [whoWord, 'Applications', 'Admissions', 'Earned (INR)', 'Deposited, not enrolled', 'Pipeline (INR)', 'Admissions at trend', 'At trend (INR)'],
+      [whoWord, 'Applications', 'Admissions', `Earned (${cur})`, 'Pipeline', `Pipeline (${cur})`, 'Admissions at trend', `At trend (${cur})`],
       ...groups.map((g) => [g.name, g.rows.length, g.earned.length, g.earned.length * per, g.pipe.length, g.pipe.length * per, g.trend.toFixed(1), Math.round(g.trend * per / 1000) * 1000]),
     ]);
   if (!rows.length) return <p className="card dov__none">No applications here with these filters.</p>;
@@ -358,12 +364,12 @@ function Potential({ rows, sample, open }: { rows: DashApp[]; sample: DashApp[];
           <h2 className="dov__h" id="dsa-inc-h">
             Incentive per admission
           </h2>
-          <p className="dov__clead">An admission is a student enrolled. Change the amount to try another; it isn’t saved, and the default is a setting.</p>
+          <p className="dov__clead">An admission is an application at {admission} or later (Dashboard settings). Change the amount to try another; it isn’t saved, and the default is a setting.</p>
         </div>
         <label className="dsa__amount">
-          <span className="vh">Incentive per admission, in rupees</span>
+          <span className="vh">Incentive per admission, in {cur}</span>
           <span className="dsa__cur" aria-hidden="true">
-            INR
+            {cur}
           </span>
           <input id="dsa-amount" inputMode="numeric" className="num" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, '').slice(0, 7))} />
         </label>
@@ -375,13 +381,13 @@ function Potential({ rows, sample, open }: { rows: DashApp[]; sample: DashApp[];
         open={open}
         items={[
           { k: 'earned', label: 'Earned', rows: all.earned, n: inr(all.earned.length * per), line: <><span className="num">{fmt(all.earned.length)}</span> admissions</>, art: 'stamp', hue: 'green' },
-          { k: 'pipe', label: 'In-hand pipeline', rows: all.pipe, n: inr(all.pipe.length * per), line: <><span className="num">{fmt(all.pipe.length)}</span> deposited, not yet enrolled</>, art: 'deposits', hue: 'cyan' },
+          { k: 'pipe', label: 'In-hand pipeline', rows: all.pipe, n: inr(all.pipe.length * per), line: <><span className="num">{fmt(all.pipe.length)}</span> {pipeWord}</>, art: 'deposits', hue: 'cyan' },
           { k: 'trend', label: 'At current trend', rows: all.liveRest, n: about(all.trend * per), line: <>≈ <span className="num">{fmt(Math.round(all.trend))}</span> more admissions expected</>, art: 'rise', hue: 'violet' },
         ]}
       />
 
       <section className="card dov__unis dad__unis" aria-labelledby="dsa-earn-h">
-        <CardHead id="dsa-earn-h" title={`${whoWord} earnings`} lead="Most earned first. The trend uses each live student’s stage-to-enrolment rate." csv={csv} />
+        <CardHead id="dsa-earn-h" title={`${whoWord} earnings`} lead={`Most earned first. The trend uses each live application’s step-to-admission rate: of the applications that finished (enrolled or closed) in the last ${st.forecastMonths} months and reached its step, the share that became admissions.`} csv={csv} />
         <div className="dad__scroll">
           <table className="dov__utab dsa__etab" id="dsa-earn-tab">
             <thead>
@@ -389,7 +395,7 @@ function Potential({ rows, sample, open }: { rows: DashApp[]; sample: DashApp[];
                 <th scope="col">{whoWord}</th>
                 <th scope="col">Applications</th>
                 <th scope="col">Admissions</th>
-                <th scope="col">Deposited, not enrolled</th>
+                <th scope="col">Pipeline</th>
                 <th scope="col">Admissions at trend</th>
               </tr>
             </thead>
@@ -407,7 +413,7 @@ function Potential({ rows, sample, open }: { rows: DashApp[]; sample: DashApp[];
                     <span className="dov__sub num">Earned {inr(g.earned.length * per)}</span>
                   </td>
                   <td>
-                    <N rows={g.pipe} label={`${g.name}: deposited, not enrolled`} title={`${g.name}: deposited, not enrolled`} open={open} />
+                    <N rows={g.pipe} label={`${g.name}: ${pipeWord}`} title={`${g.name}: ${pipeWord}`} open={open} />
                     <span className="dov__sub num">Pipeline {inr(g.pipe.length * per)}</span>
                   </td>
                   <td>
@@ -557,16 +563,47 @@ const back = (d: string, n: number) => {
   return x.toISOString().slice(0, 10);
 };
 
+type GenUnit = 'day' | 'week' | 'month';
+type GenCol = { from: string; to: string; label: string };
+/** The table's columns: the last `n` days, weeks (from Monday) or months to `day`, oldest first. */
+function genCols(day: string, unit: GenUnit, n: number): GenCol[] {
+  const out: GenCol[] = [];
+  const d0 = new Date(`${day}T00:00:00Z`);
+  for (let i = n - 1; i >= 0; i--) {
+    if (unit === 'day') {
+      const d = back(day, i);
+      out.push({ from: d, to: d, label: short(d) });
+    } else if (unit === 'week') {
+      const mon = back(day, (d0.getUTCDay() + 6) % 7 + 7 * i);
+      const end = back(mon, -6);
+      out.push({ from: mon, to: end < day ? end : day, label: short(mon) });
+    } else {
+      const m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - i, 1));
+      const last = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+      out.push({ from: m.toISOString().slice(0, 10), to: last < day ? last : day, label: `${MON[m.getUTCMonth()]} ${String(m.getUTCFullYear()).slice(2)}` });
+    }
+  }
+  return out;
+}
+
 function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open: Open }) {
   const [g, setG] = useState<GenBy>('region');
-  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => back(day, 13 - i)), [day]);
+  // Dashboard settings: the days, weeks or months the table shows; the days are also the page's window
+  const st = useSettings();
+  const D = st.genDays;
+  const [unit, setUnit] = useState<GenUnit>('day');
+  const days = useMemo(() => Array.from({ length: D }, (_, i) => back(day, D - 1 - i)), [day, D]);
+  const cols = useMemo(() => genCols(day, unit, unit === 'day' ? D : unit === 'week' ? st.genWeeks : st.genMonths), [day, unit, D, st.genWeeks, st.genMonths]);
   const recent = useMemo(() => rows.filter((a) => a.received >= days[0] && a.received <= day), [rows, days, day]);
+  const shownRows = useMemo(() => rows.filter((a) => a.received >= cols[0].from && a.received <= day), [rows, cols, day]);
   const groups = useMemo(() => {
-    const l = by(recent, (a) => a[g]);
+    const l = by(shownRows, (a) => a[g]);
     return g === 'intake' ? l.sort((a, b) => intakesOf().indexOf(a.name) - intakesOf().indexOf(b.name)) : l.sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name));
-  }, [recent, g]);
-  const pg = usePaged(groups, [recent.length, g], 10);
+  }, [shownRows, g]);
+  const pg = usePaged(groups, [shownRows.length, g, unit], 10);
+  const inCol = (l: DashApp[], c: GenCol) => l.filter((a) => a.received >= c.from && a.received <= c.to);
   const head = GEN_BY.find(([k]) => k === g)![1];
+  const span = `${cols.length} ${unit}s`;
   const on = (l: DashApp[], d: string) => l.filter((a) => a.received === d);
   // the headline: today, 7 and 30 days, each on the period before; the daily average; RPs sending
   const today = on(rows, day);
@@ -575,7 +612,7 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
   const wPrev = inRange(rows, back(day, 13), back(day, 7));
   const m = inRange(rows, back(day, 29), day);
   const mPrev = inRange(rows, back(day, 59), back(day, 30));
-  const prev14 = inRange(rows, back(day, 27), back(day, 14));
+  const prev14 = inRange(rows, back(day, 2 * D - 1), back(day, D));
   const sending = by(recent, (a) => a.rp);
   const allRps = new Set(rows.map((a) => a.rp)).size;
   const busiest = days.reduce((b, d) => (on(recent, d).length > on(recent, b).length ? d : b), days[0]);
@@ -589,23 +626,23 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
     .map((r) => ({ ...r, source: mostOf(r.rows.map((a) => a.source)), last: rows.filter((a) => a.rp === r.name && a.received <= day).reduce((x, a) => (a.received > x ? a.received : x), '') }))
     .sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name));
   const csv = () =>
-    downloadCsv(`applications-last-14-days-by-${g}.csv`, [
-      [head, ...days, 'All'],
-      ...groups.map((x) => [x.name, ...days.map((d) => on(x.rows, d).length), x.rows.length]),
-      ['Total', ...days.map((d) => on(recent, d).length), recent.length],
+    downloadCsv(`applications-${span}-by-${g}.csv`.replace(/ /g, '-'), [
+      [head, ...cols.map((c) => c.label), 'All'],
+      ...groups.map((x) => [x.name, ...cols.map((c) => inCol(x.rows, c).length), x.rows.length]),
+      ['Total', ...cols.map((c) => inCol(shownRows, c).length), shownRows.length],
     ]);
   const row = (name: string, l: DashApp[], total = false) => (
     <tr key={name} className={total ? 'dsa__total' : undefined}>
       <th scope="row">
         <span className="dov__uname">{name}</span>
       </th>
-      {days.map((d) => (
-        <td key={d}>
-          <N rows={on(l, d)} label={`${name}, ${short(d)}`} title={`${name}, ${short(d)}`} open={open} />
+      {cols.map((c) => (
+        <td key={c.from}>
+          <N rows={inCol(l, c)} label={`${name}, ${c.label}`} title={`${name}, ${c.label}`} open={open} />
         </td>
       ))}
       <td className="dsa__all">
-        <N rows={l} label={`${name}: all`} title={`${name}: all 14 days`} open={open} />
+        <N rows={l} label={`${name}: all`} title={`${name}: all, ${span}`} open={open} />
       </td>
     </tr>
   );
@@ -618,27 +655,28 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
           { k: 'today', label: `Today, ${short(day)}`, rows: today, line: <Change now={today.length} before={lastWeekDay.length} what="on a week ago" />, art: 'live', hue: 'blue' },
           { k: 'w', label: 'Last 7 days', rows: w, line: <Change now={w.length} before={wPrev.length} what="on the week before" />, art: 'send', hue: 'violet' },
           { k: 'm', label: 'Last 30 days', rows: m, line: <Change now={m.length} before={mPrev.length} what="on the 30 before" />, art: 'rise', hue: 'cyan' },
-          { k: 'avg', label: 'A day, over 14 days', rows: recent, n: (recent.length / 14).toFixed(1), line: <>most on {short(busiest)}: <span className="num">{fmt(on(recent, busiest).length)}</span></>, art: 'span', hue: 'mint' },
-          { k: 'rps', label: 'RPs sending', rows: recent, n: fmt(sending.length), line: <>of <span className="num">{fmt(allRps)}</span>, in 14 days</>, art: 'people', hue: 'green' },
+          { k: 'avg', label: `A day, over ${D} days`, rows: recent, n: (recent.length / D).toFixed(1), line: <>most on {short(busiest)}: <span className="num">{fmt(on(recent, busiest).length)}</span></>, art: 'span', hue: 'mint' },
+          { k: 'rps', label: 'RPs sending', rows: recent, n: fmt(sending.length), line: <>of <span className="num">{fmt(allRps)}</span>, in {D} days</>, art: 'people', hue: 'green' },
         ]}
       />
       <div className="dsa__chart">
         <TimeBars id="dsa-gen" title="Applications generated" lead="By the date each was received. A bar opens its applications." items={rows} dateOf={(a) => a.received} what="applications" onOpen={open} end={day} />
       </div>
       <section className="card dov__unis dad__unis" aria-labelledby="dsa-14-h">
-        <CardHead id="dsa-14-h" title="The last 14 days" lead={`Applications received each day, ${short(days[0])} to ${short(day)}.`} csv={csv}>
+        <CardHead id="dsa-14-h" title={`The last ${span}`} lead={`Applications received each ${unit}, ${short(cols[0].from)} to ${short(day)}.`} csv={csv}>
+          <Seg id="dsa-14-unit" label="By" opts={[['day', 'Day'], ['week', 'Week'], ['month', 'Month']]} value={unit} onChange={setUnit} />
           <Seg id="dsa-14-by" label="Group by" opts={GEN_BY} value={g} onChange={setG} />
         </CardHead>
-        {recent.length ? (
+        {shownRows.length ? (
           <>
             <div className="dad__scroll">
               <table className="dov__utab dsa__dtab" id="dsa-14-tab">
                 <thead>
                   <tr>
                     <th scope="col">{head}</th>
-                    {days.map((d) => (
-                      <th scope="col" key={d}>
-                        {short(d)}
+                    {cols.map((c) => (
+                      <th scope="col" key={c.from}>
+                        {c.label}
                       </th>
                     ))}
                     <th scope="col">All</th>
@@ -646,26 +684,26 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
                 </thead>
                 <tbody>
                   {pg.rows.map((x) => row(x.name, x.rows))}
-                  {row('Total', recent, true)}
+                  {row('Total', shownRows, true)}
                 </tbody>
               </table>
             </div>
             <Pager pg={pg} what={g === 'intake' ? 'commencement months' : g === 'bdm' ? 'BDMs' : g === 'university' ? 'universities' : 'sales regions'} />
           </>
         ) : (
-          <p className="dov__none">No applications came in during these 14 days with these filters.</p>
+          <p className="dov__none">No applications came in during the last {span} with these filters.</p>
         )}
       </section>
 
       <div className="dsa__pair">
         <section className="card dov__unis dad__unis" aria-labelledby="dsa-top-h">
-          <CardHead id="dsa-top-h" title="Sending the most" lead="The last 14 days, with the 14 days before under each." />
+          <CardHead id="dsa-top-h" title="Sending the most" lead={`The last ${D} days, with the ${D} days before under each.`} />
           {top.length ? (
             <table className="dov__utab dsa__ltab" id="dsa-top-tab">
               <thead>
                 <tr>
                   <th scope="col">RP</th>
-                  <th scope="col">Last 14 days</th>
+                  <th scope="col">Last {D} days</th>
                 </tr>
               </thead>
               <tbody>
@@ -678,9 +716,9 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
                       </span>
                     </th>
                     <td>
-                      <N rows={r.rows} label={`${r.name}: last 14 days`} title={`${r.name}: last 14 days`} open={open} />
+                      <N rows={r.rows} label={`${r.name}: last ${D} days`} title={`${r.name}: last ${D} days`} open={open} />
                       <span className="dov__sub">
-                        <span className="num">{fmt(r.before.length)}</span> the 14 days before
+                        <span className="num">{fmt(r.before.length)}</span> the {D} days before
                       </span>
                     </td>
                   </tr>
@@ -688,17 +726,17 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
               </tbody>
             </table>
           ) : (
-            <p className="dov__none">No RP sent an application in these 14 days.</p>
+            <p className="dov__none">No RP sent an application in these {D} days.</p>
           )}
         </section>
         <section className="card dov__unis dad__unis" aria-labelledby="dsa-quiet-h">
-          <CardHead id="dsa-quiet-h" title="Gone quiet" lead="Sent in the 14 days before, but nothing in the last 14." />
+          <CardHead id="dsa-quiet-h" title="Gone quiet" lead={`Sent in the ${D} days before, but nothing in the last ${D}.`} />
           {quiet.length ? (
             <table className="dov__utab dsa__ltab" id="dsa-quiet-tab">
               <thead>
                 <tr>
                   <th scope="col">RP</th>
-                  <th scope="col">The 14 days before</th>
+                  <th scope="col">The {D} days before</th>
                 </tr>
               </thead>
               <tbody>
@@ -711,7 +749,7 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
                       </span>
                     </th>
                     <td>
-                      <N rows={r.rows} label={`${r.name}: the 14 days before`} title={`${r.name}: the 14 days before`} open={open} />
+                      <N rows={r.rows} label={`${r.name}: the ${D} days before`} title={`${r.name}: the ${D} days before`} open={open} />
                       <span className="dov__sub">last on {longDate(r.last)}</span>
                     </td>
                   </tr>
@@ -719,7 +757,7 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
               </tbody>
             </table>
           ) : (
-            <p className="dov__none dsa__good">Every RP that sent in the 14 days before is still sending.</p>
+            <p className="dov__none dsa__good">Every RP that sent in the {D} days before is still sending.</p>
           )}
         </section>
       </div>
@@ -730,6 +768,7 @@ function AppGeneration({ rows, day, open }: { rows: DashApp[]; day: string; open
 /* ---------------------------------------------------------------- An RP's view */
 
 function RpView({ rows, day, intakes, open, onApp }: { rows: DashApp[]; day: string; intakes: string[]; open: Open; onApp: (a: DashApp) => void }) {
+  const { idleDays: IDLE } = useSettings();
   const rps = useMemo(() => by(rows, (a) => a.rp).sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name)), [rows]);
   const [pick, setPick] = useState('');
   const rp = rps.find((r) => r.name === pick) ?? rps[0];
@@ -738,7 +777,7 @@ function RpView({ rows, day, intakes, open, onApp }: { rows: DashApp[]; day: str
   const off = mine.filter((a) => a.step >= 4);
   const dep = mine.filter((a) => a.step >= 7);
   const enr = mine.filter((a) => a.step === 10);
-  const act = useMemo(() => mine.filter((a) => !a.closed && a.step < 10 && a.idle >= IDLE).sort((a, b) => b.idle - a.idle || a.id.localeCompare(b.id)), [mine]);
+  const act = useMemo(() => mine.filter((a) => !a.closed && a.step < 10 && a.idle >= IDLE).sort((a, b) => b.idle - a.idle || a.id.localeCompare(b.id)), [mine, IDLE]);
   const pg = usePaged(act, [rp?.name, act.length], 10);
   // every RP together, to compare with
   const allOff = rows.filter((a) => a.step >= 4).length;
@@ -963,7 +1002,7 @@ function RpView({ rows, day, intakes, open, onApp }: { rows: DashApp[]; day: str
  */
 export function DashSales() {
   const c = useCounted();
-  const { base, sample, day } = c;
+  const { base, day } = c;
   // Jovial, 14 Dec (late): only the tabs the role may see (Permission Roles › Dashboards)
   const tabs = shownTabs('sales', TABS);
   const [tab0, setTab] = useState<Tab>(tabs[0]?.key ?? 'sales');
@@ -985,7 +1024,7 @@ export function DashSales() {
         ) : tab === 'rps' ? (
           <RpTracker rows={base} day={day} open={open} />
         ) : tab === 'potential' ? (
-          <Potential rows={base} sample={sample} open={open} />
+          <Potential rows={base} apps={c.apps} day={day} open={open} />
         ) : tab === 'conversions' ? (
           <Conversions rows={base} open={open} />
         ) : tab === 'generation' ? (

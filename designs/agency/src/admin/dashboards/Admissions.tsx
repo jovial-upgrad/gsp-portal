@@ -9,8 +9,9 @@ import { TileCards } from './StatCards';
 import { STEPS, STAGE_ROWS, topSlabOf, type DashApp } from './data';
 import type { CourseRec } from '../../institution/data/catalogue';
 import { dashSource, shownTabs } from './source';
+import { useSettings } from './settings';
 import { daysTo, intakeState, money } from '../../data/courses';
-import { N, AGES, AppLink, rejectionReasons, courseOf, interviewsOf, officerOf, rejectionOf, type Outcome, AppSheet, ListSheet, Seg, daysBetween, fmt, longDate, pct, statusOf } from './shared';
+import { N, useAges, bandsOf, AppLink, rejectionReasons, courseOf, interviewsOf, officerOf, rejectionOf, type Outcome, AppSheet, ListSheet, Seg, daysBetween, fmt, longDate, pct, statusOf } from './shared';
 
 type Tab = 'unis' | 'ageing' | 'pre' | 'post' | 'offers' | 'cas' | 'visa' | 'interview' | 'reports';
 type AgeOn = 'idle' | 'stage';
@@ -25,7 +26,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'interview', label: 'Interview tracker' },
   { key: 'reports', label: 'Reports' },
 ];
-const OVER = [3, 5, 7, 10, 15, 30] as const;
 const STAGES = STAGE_ROWS;
 const csvName = (s: string) => `${s.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
 
@@ -226,7 +226,11 @@ function UniTracker({ rows, open }: { rows: DashApp[]; open: (t: string, r: Dash
 
 function Ageing({ all, open, onApp }: { all: DashApp[]; open: (t: string, r: DashApp[]) => void; onApp: (a: DashApp) => void }) {
   const [on, setOn] = useState<AgeOn>('idle');
-  const [over, setOver] = useState<(typeof OVER)[number]>(3);
+  // Dashboard settings: the Aged choices (idle filter choices) and the age bands
+  const { idleSteps: OVER } = useSettings();
+  const AGES = useAges();
+  const [over0, setOver] = useState<number>(OVER[0]);
+  const over = OVER.includes(over0) ? over0 : OVER[0];
   const [hot, setHot] = useState<[number, number] | null>(null);
   const days = (a: DashApp) => (on === 'idle' ? a.idle : a.inStage);
   const onWord = on === 'idle' ? 'days since the last status change' : 'days in the current stage';
@@ -267,7 +271,7 @@ function Ageing({ all, open, onApp }: { all: DashApp[]; open: (t: string, r: Das
         </div>
         <label className="dov__k dad__k2" htmlFor="dad-over">Aged</label>
         <div className="dad__dd dad__dd--over">
-          <SelectMenu id="dad-over" label="Aged at least" value={String(over)} onChange={(k) => setOver(Number(k) as (typeof OVER)[number])} options={OVER.map((d) => ({ value: String(d), label: `${d}+ days` }))} />
+          <SelectMenu id="dad-over" label="Aged at least" value={String(over)} onChange={(k) => setOver(Number(k))} options={OVER.map((d) => ({ value: String(d), label: `${d}+ days` }))} />
         </div>
       </div>
 
@@ -418,15 +422,6 @@ function Ageing({ all, open, onApp }: { all: DashApp[]; open: (t: string, r: Das
   );
 }
 
-const IDLE = 5;
-const DOC_BINS: { label: string; lo: number; hi: number }[] = [
-  { label: '0 documents', lo: 0, hi: 0 },
-  { label: '1–3 documents', lo: 1, hi: 3 },
-  { label: '4–6 documents', lo: 4, hi: 6 },
-  { label: '7–9 documents', lo: 7, hi: 9 },
-  { label: '10+ documents', lo: 10, hi: Infinity },
-];
-
 /**
  * Pre-submission (Nesil, 4 Dec): live applications not yet submitted to the university. Three totals (Pre-submission, No
  * documents uploaded, Idle 5+ days); By status, the three statuses before submission in order, each with its applications,
@@ -434,6 +429,9 @@ const DOC_BINS: { label: string; lo: number; hi: number }[] = [
  * its applications.
  */
 function PreSubmission({ all, open }: { all: DashApp[]; open: (t: string, r: DashApp[]) => void }) {
+  // Dashboard settings: when an application counts as idle, and the document bands
+  const { idleDays: IDLE, docBands } = useSettings();
+  const DOC_BINS = useMemo(() => bandsOf(docBands).map((b) => ({ ...b, label: `${b.label} ${b.lo === 1 && b.hi === 1 ? 'document' : 'documents'}` })), [docBands]);
   const pre = all.filter((a) => !a.closed && a.step < 3);
   const none = pre.filter((a) => a.docs === 0);
   const idle = pre.filter((a) => a.idle >= IDLE);
@@ -563,6 +561,7 @@ const avg = (l: number[]) => (l.length ? Math.round(l.reduce((t, x) => t + x, 0)
  * sitting on applications, those awaiting an offer by university with how many for 5+ days and the oldest.
  */
 function PostSubmission({ all, sample, open }: { all: DashApp[]; sample: DashApp[]; open: (t: string, r: DashApp[]) => void }) {
+  const { idleDays: IDLE } = useSettings();
   // the dates between steps come from each application's history (as it stands today; Data as of only changes who is counted)
   const byId = useMemo(() => new Map(sample.map((a) => [a.id, a])), [sample]);
   // 15 Dec: read by step (the day each step was first reached), not by a history row's position
@@ -860,6 +859,7 @@ function Offers({ all, open }: { all: DashApp[]; open: (t: string, r: DashApp[])
  * every later one. Every number opens its applications.
  */
 function ConfirmationLetter({ all, sample, open }: { all: DashApp[]; sample: DashApp[]; open: (t: string, r: DashApp[]) => void }) {
+  const { idleDays: IDLE } = useSettings();
   const [by, setBy] = useState<GroupBy>('destination');
   const byId = useMemo(() => new Map(sample.map((a) => [a.id, a])), [sample]);
   const toLetter = (a: DashApp) => {
@@ -890,7 +890,7 @@ function ConfirmationLetter({ all, sample, open }: { all: DashApp[]; sample: Das
   const days = (n: number | null) => (n === null ? '–' : `${fmt(n)} ${n === 1 ? 'day' : 'days'}`);
   const csv = () =>
     downloadCsv(`confirmation-letter-by-${by}.csv`, [
-      [GROUP_HEAD[by], 'Offers', 'Unconditional', 'Unconditional of offers', 'Deposits', 'Deposits of unconditional', 'Issued', 'Offer to issued', 'Not received', 'Of them 5+ days', 'Median days, offer to issued'],
+      [GROUP_HEAD[by], 'Offers', 'Unconditional', 'Unconditional of offers', 'Deposits', 'Deposits of unconditional', 'Issued', 'Offer to issued', 'Not received', `Of them ${IDLE}+ days`, 'Median days, offer to issued'],
       ...groups.map((g) => [g.name, g.off.length, g.unc.length, pct(g.unc.length, g.off.length), g.dep.length, pct(g.dep.length, g.unc.length), g.issued.length, pct(g.issued.length, g.off.length), g.waiting.length, g.waiting5.length, g.med ?? '']),
     ]);
   const cards: { k: string; label: string; v: number; line: string; rows: DashApp[] }[] = [
@@ -957,11 +957,11 @@ function ConfirmationLetter({ all, sample, open }: { all: DashApp[]; sample: Das
                         <N rows={g.waiting} label={`${g.name}: offer, confirmation letter not received`} title={`${g.name} · Offer, confirmation letter not received`} open={open} />
                         <span className="dov__sub">
                           {g.waiting5.length ? (
-                            <button type="button" className="dad__sublink" onClick={() => open(`${g.name} · Not received, 5+ days`, g.waiting5)}>
-                              <span className="num">{fmt(g.waiting5.length)}</span> for 5+ days
+                            <button type="button" className="dad__sublink" onClick={() => open(`${g.name} · Not received, ${IDLE}+ days`, g.waiting5)}>
+                              <span className="num">{fmt(g.waiting5.length)}</span> for {IDLE}+ days
                             </button>
                           ) : (
-                            'none for 5+ days'
+                            `none for ${IDLE}+ days`
                           )}
                         </span>
                       </td>
@@ -1463,7 +1463,11 @@ function Rejections({ all, open }: { all: DashApp[]; open: (t: string, r: DashAp
 type Rec = CourseRec;
 
 function Deadlines({ courses }: { courses: Rec[] }) {
-  const [within, setWithin] = useState<'7' | '15' | '30'>('15');
+  // Dashboard settings: the deadline report's windows (the middle one first)
+  const { deadlineWindows } = useSettings();
+  const wins = useMemo(() => [...new Set(deadlineWindows)].sort((a, b) => a - b).map(String), [deadlineWindows]);
+  const [within0, setWithin] = useState<string>(wins[Math.floor((wins.length - 1) / 2)]);
+  const within = wins.includes(within0) ? within0 : wins[Math.floor((wins.length - 1) / 2)];
   const rows = useMemo(
     () =>
       courses
@@ -1487,7 +1491,7 @@ function Deadlines({ courses }: { courses: Rec[] }) {
           </p>
         </div>
         <div className="dad__offctrls">
-          <Seg id="dad-dl-in" label="Closing within" value={within} onChange={setWithin} opts={[['7', '7 days'], ['15', '15 days'], ['30', '30 days']]} />
+          <Seg id="dad-dl-in" label="Closing within" value={within} onChange={setWithin} opts={wins.map((w) => [w, `${w} days`] as [string, string])} />
           <Button variant="secondary" size="sm" iconLeft={<Icon name="download" size={16} />} disabled={!rows.length} onClick={csv}>
             Download CSV
           </Button>
