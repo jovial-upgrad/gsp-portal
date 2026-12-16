@@ -941,6 +941,7 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [x] **Renewal task** to RP Ops before an agreement's To date (T112). (16 Dec 2026, R610)
 - [ ] **GST**: already a separate amount on each line (from the terms' % or the country's rate); Finance to confirm whether to calculate it or show the % only.
 - [x] **Promotions, additional commission and bonus schemes as one "Extra commission" section**, repeatable, and **none shared with the RP or MP** (Jovial, 16 Dec: "Not shared, confirmed"). (16 Dec 2026, R611)
+- [x] **Study mode is a condition** in Extra commission (Add condition), not a field of its own (Jovial, 16 Dec). (16 Dec 2026)
 - [ ] **Notice benefits: replace or add**, a table in the PRD, enforced in code.
 - [ ] Open question: must levels the university doesn't teach have a rate too? Today only the taught ones are required.
 

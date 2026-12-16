@@ -576,12 +576,9 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel,
                 )}
               </>
             )}
-            {/* Jovial, 15 Dec 10:09: additional commission asks for the study mode, every time */}
-            <Field id={`${id}-modes-${i}`} label="Study mode" optional className="crule__wide" hint="Pathway: courses whose study mode is Pathway.">
-              <MultiPick id={`${id}-modes-${i}`} label="Study mode" value={x.cond?.modes ?? []} options={[...STUDY_MODES]} onChange={(m) => up(i, { cond: { ...(x.cond ?? {}), modes: m } })} empty="Any study mode" />
-            </Field>
+            {/* Jovial, 16 Dec: study mode is one of the conditions (Add condition), not a field of its own */}
             <div className="crule__wide">
-              <CondEditor id={`${id}-cond-${i}`} value={x.cond} o={o} onChange={(cond) => up(i, { cond })} omit={['modes']} />
+              <CondEditor id={`${id}-cond-${i}`} value={x.cond} o={o} onChange={(cond) => up(i, { cond })} />
             </div>
           </RuleCard>
         );
