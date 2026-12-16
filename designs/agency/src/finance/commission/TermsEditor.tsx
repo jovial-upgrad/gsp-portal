@@ -15,8 +15,9 @@ import { SearchPick } from '../../institution/records/SearchPick';
 import { ErrorText, useAsk } from '../../institution/records/parts';
 import { CURRENCY } from '../../data/courses';
 import { sampleFx } from '../../admin/data/config';
-import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso } from '../../institution/data/records';
-import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
+import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso, type PartnerDoc } from '../../institution/data/records';
+import { PreviewSheet, downloadDoc } from '../../components/DocView';
+import { BandsEditor, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
 import { BandBonusEditor, ExtrasEditor, RateRowsEditor, RuleCard, RuleList, newRowId, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad } from './editors';
 import { catalogue, commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
@@ -227,7 +228,52 @@ function AgreementDates({ ip }: { ip?: string }) {
   );
 }
 
-function ContractNote({ ip, file, uni }: { ip?: string; file?: TermsBody['contract']; uni: string }) {
+/**
+ * Jovial, 16 Dec (items 25, 26): the institution partner's agreements and renewals, newest first, each with Preview and
+ * Download, in place of one "Preview contract" button. Which documents count comes from the data module (`DATED`: the
+ * kinds that carry the agreement's dates), never a list here; the files are the partner's own Documents.
+ */
+function AgreementDocs({ ip, uni }: { ip?: string; uni: string }) {
+  const [open, setOpen] = useState<PartnerDoc | null>(null);
+  const p = ip ? samplePartners().find((x) => x.id === ip) : undefined;
+  if (!p) return null;
+  const list = p.docs.filter((d) => DATED.includes(d.type)).sort((a, b) => (b.start || b.added).localeCompare(a.start || a.added) || b.added.localeCompare(a.added));
+  if (!list.length) return null;
+  const ref = (d: PartnerDoc) => ({ name: `${uni}: ${d.type}`, file: d.file });
+  return (
+    <div className="ced__agrdocs">
+      <p className="ced__agrdocsh">
+        {DATED.join(' and ')} documents <span className="num">({list.length})</span>
+      </p>
+      <ul aria-label={`${p.name}’s ${DATED.join(' and ')} documents, newest first`}>
+        {list.map((d) => (
+          <li key={d.id} className="ced__agrdoc">
+            <Icon name="file" size={16} />
+            <span className="ced__agrdoct">
+              <button type="button" className="btn btn--link ced__agrdocn" onClick={() => setOpen(d)}>
+                {d.file}
+              </button>
+              <span className="ced__docs">
+                {d.type} · <span className="num">{d.start ? `From ${dateText(d.start)}` : `Added ${dateText(d.added)}`}</span>
+              </span>
+            </span>
+            <span className="ced__agrdoca">
+              <button type="button" className="icon-btn" aria-label={`Preview ${d.file}`} title="Preview" onClick={() => setOpen(d)}>
+                <Icon name="eye" size={18} />
+              </button>
+              <button type="button" className="icon-btn" aria-label={`Download ${d.file}`} title="Download" onClick={() => downloadDoc(ref(d))}>
+                <Icon name="download" size={18} />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {open && <PreviewSheet d={ref(open)} open onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function ContractNote({ ip, uni }: { ip?: string; uni: string }) {
   const nav = useCommNav();
   return (
     <div className="ced__doc">
@@ -239,14 +285,15 @@ function ContractNote({ ip, file, uni }: { ip?: string; file?: TermsBody['contra
         <p className="ced__docs">{ip ? `Kept with ${ipName(ip)}, in its Documents, with each version’s dates.` : 'Kept with the university’s institution partner, in its Documents.'}</p>
         <AgreementDates ip={ip} />
       </div>
+      {/* Jovial, 16 Dec (item 25): no Preview contract here; every agreement and renewal is listed below */}
       <span className="ced__docacts">
-        {file && <ContractButton file={file} label={`${uni}: contract uploaded earlier`} />}
         {ip && nav?.ip && (
           <Button variant="secondary" size="sm" iconRight={<Icon name="arrowRight" size={16} />} onClick={() => nav.ip!(ip)}>
             Open Documents
           </Button>
         )}
       </span>
+      <AgreementDocs ip={ip} uni={uni} />
     </div>
   );
 }
@@ -505,7 +552,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
               </SelectInput>
             </Field>
           </Row>
-          {v.uni && <ContractNote ip={u?.ip} file={v.contract} uni={uniName(v.uni)} />}
+          {v.uni && <ContractNote ip={u?.ip} uni={uniName(v.uni)} />}
         </ESection>
 
         <ESection id="earn" title="What GSP earns" lead="The base commission on each student, by program level: a rate, or a fixed amount. Every level needs one." info={sec('earn')} error={bad('basis', 'rates', 'cap', 'years')}>
