@@ -620,6 +620,89 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
   );
 }
 
+/**
+ * Raise invoice as Nesil has it (Jovial, 17 Dec): a summary (invoice total, credits on it, sent to, reminders), then
+ * the invoice date and how many days it's due in (the university's Pay within by default; the due date shown under).
+ * Ours keeps Finance's invoice number (it goes to Xero) and the note when a line is before its earned date.
+ */
+export function RaiseSheet({ open, title, sub, note, total, credits, sentTo, reminders, days, taken, go, onClose }: { open: boolean; title: string; sub?: string; note?: ReactNode; total: string; credits: string; sentTo: string; reminders: number[]; days: number; taken: string[]; go: (number: string, date: string, days: number) => void; onClose: () => void }) {
+  const [n, setN] = useState('');
+  const [date, setDate] = useState(todayIso());
+  const [d, setD] = useState(String(days));
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setN('');
+    setDate(todayIso());
+    setD(String(days));
+    setTried(false);
+  }, [open, days]);
+  if (!open) return null;
+  const full = withPrefix(n, commState().settings.invPrefix);
+  const nd = Number(d);
+  const errs = {
+    no: !n.trim() ? 'Enter the invoice number.' : taken.includes(full) ? 'That number is already used.' : null,
+    date: !date ? 'Enter the invoice date.' : null,
+    days: !d || !Number.isInteger(nd) || nd < 1 ? 'Enter the days, 1 or more.' : null,
+  };
+  const submit = () => {
+    setTried(true);
+    if (!errs.no && !errs.date && !errs.days) go(full, date, nd);
+  };
+  const plus = (iso: string, k: number) => new Date(new Date(`${iso}T00:00:00Z`).getTime() + k * 86_400_000).toISOString().slice(0, 10);
+  const remind = reminders.length ? `At ${reminders.map((r) => (r === 0 ? 'the due date' : `+${r}`)).join(', ').replace(/, ([^,]*)$/, ' and $1')} days, until it’s paid` : 'None set in Settings';
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      center
+      className="iform"
+      title={title}
+      sub={sub}
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={submit}>Raise invoice</Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="iform__grid">
+        {note && <div className="iform__wide">{note}</div>}
+        <dl className="iform__wide cl-sum">
+          <div>
+            <dt>Invoice total</dt>
+            <dd className="num">{total}</dd>
+          </div>
+          <div>
+            <dt>Credits on it</dt>
+            <dd>{credits}</dd>
+          </div>
+          <div>
+            <dt>Sent to</dt>
+            <dd>{sentTo}</dd>
+          </div>
+          <div>
+            <dt>Reminders</dt>
+            <dd>{remind}</dd>
+          </div>
+        </dl>
+        <Field id="craise-date" label="Invoice date" required error={tried ? errs.date : null}>
+          <DateInput id="craise-date" value={date} invalid={tried && !!errs.date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field id="craise-days" label="Due in (days)" required error={tried ? errs.days : null} hint={!errs.days && date ? `Due ${dayText(plus(date, nd))}` : undefined}>
+          <TextInput id="craise-days" inputMode="numeric" value={d} invalid={tried && !!errs.days} onChange={(e) => setD(e.target.value.replace(/\D/g, ''))} />
+        </Field>
+        <Field id="cxero-no" label="Invoice number" required error={tried ? errs.no : null} hint={`Finance’s number for this invoice. It goes to Xero in the next Export for Xero.`}>
+          <TextInput id="cxero-no" value={n} invalid={tried && !!errs.no} onChange={(e) => setN(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
 type Draft = { side: 'uni' | 'rp' | ''; type: (typeof TX_TYPES)[number]; amount: number | null; period: number | null; date: string };
 /**
  * Add lines (Jovial, 17 Nov, after the Finance demo): what the rules don't make, added to an application by hand, one

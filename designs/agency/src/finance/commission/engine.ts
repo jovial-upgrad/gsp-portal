@@ -1151,7 +1151,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     uniTxs.forEach((t) => {
       const fr = state.frozen[t.id];
       const inv = invoiceOf.get(t.id) ?? reissueOf(t.key);
-      if (!fr?.final) t.due = inv ? addDays(inv.date, payDays) : addDays(t.invoiceFrom || t.trigger, payDays);
+      if (!fr?.final) t.due = inv ? addDays(inv.date, (inv as { dueDays?: number }).dueDays ?? payDays) : addDays(t.invoiceFrom || t.trigger, payDays);
       t.base.due = t.due;
       t.invoice = inv?.number;
       // E39 (Jovial, 2 Dec): a line on a credit note has no due date, so it's never Overdue

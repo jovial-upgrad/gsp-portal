@@ -17,7 +17,7 @@ import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
-import { setOff, sumBy, totalsText, type Result, type Tx } from './engine';
+import { setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
 import { blankView, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
@@ -33,7 +33,7 @@ import { XeroExportSheet } from './XeroExport';
 import { ShortPaymentSheet, type ShortItem } from './ShortPayment';
 import { shortPathOf, shortPayment } from './store';
 import type { BankAccount } from './model';
-import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, WithdrawSheet, XeroSheet, canCreditNote, withPrefix } from './credit';
+import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix } from './credit';
 import { LineRecord, audSource } from './LineRecord';
 import { SendBack } from './Worklists';
 import '../../institution/work/work.css';
@@ -103,7 +103,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Edit picked from a row's three dots: its record opens for the edit and closes again once the edit is done
   const [editRow, setEditRow] = useState(false);
   const [addTo, setAddTo] = useState<string | null>(null);
-  const [raising, setRaising] = useState<{ title: string; sub: string; body: ReactNode; go: (xero: string) => void } | null>(null);
+  const [raising, setRaising] = useState<{ title: string; sub: string; note?: ReactNode; total: string; credits: string; sentTo: string; days: number; go: (xero: string, date: string, days: number) => void } | null>(null);
   const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
   const [history, setHistory] = useState<Tx | null>(null);
   // Finance, 1 Dec: every transaction opens as a record
@@ -305,32 +305,30 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const credits = creditsOf(uni, pick[0].currency).filter((t) => !pick.some((x) => x.id === t.id));
     const lines = [...pick, ...credits];
     const ids = lines.map((t) => t.id);
-    // D7: who entered each fee, and when, as the line's working says it
-    const fees = lines.map((t) => [t.id, t.trace?.find((x) => x.h === 'Fee basis')?.t ?? ''] as const).filter(([, f]) => f);
+    // Jovial, 17 Dec: Raise invoice as Nesil has it: a summary, then the invoice date and Due in (days)
+    const t0 = pick[0];
+    const from = t0.invoiceFrom || t0.trigger;
+    const termsDays = (() => {
+      const tr = s.terms.find((x) => x.uni === uni);
+      return tr ? termsAt<{ payDays: number }>(tr as never, todayIso()).payDays : NaN;
+    })();
+    const ownDays = from && t0.due ? Math.round((Date.parse(t0.due) - Date.parse(from)) / 86_400_000) : NaN;
+    const days = Number.isFinite(termsDays) && termsDays > 0 ? termsDays : ownDays > 0 ? ownDays : 1;
+    const early = lines.filter(beforeEarned);
     setRaising({
-      title: `Raise an invoice to ${ipName(payerOf(uni)) || uniName(uni)}`,
-      sub: `${ids.length} ${ids.length === 1 ? 'line' : 'lines'}${new Set(lines.map((t) => t.uni)).size > 1 ? ` at ${new Set(lines.map((t) => t.uni)).size} universities` : ''}`,
-      body: (
-        <>
-          {lines.some(beforeEarned) && (
-            <p className="cmp-warn" role="note">
-              Not at the earned date yet: {lines.filter(beforeEarned).map((t) => `${t.id} (${t.trigger ? `earned ${dayText(t.trigger)}` : 'earned date not known yet'}${t.forecast ? ', an estimate' : ''})`).join('; ')}. The invoice goes out now; the lines stay as worked out.
-            </p>
-          )}
-          <p>{totalsText(sumBy(lines))}{lines.some((t) => t.gst) ? ', plus GST' : ''}{credits.length ? `, after ${credits.length} ${credits.length === 1 ? 'credit' : 'credits'} (${totalsText(sumBy(credits))}) that ${credits.length === 1 ? 'goes' : 'go'} on this invoice` : ''}. Enter the invoice number: the lines are Invoiced, and the next Export for Xero takes the invoice to Xero, which sends it.</p>
-          {fees.length > 0 && (
-            <ul className="cline">
-              {fees.map(([id, f]) => (
-                <li key={id}>
-                  <span className="num">{id}</span>: {f}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ),
-      go: (xero: string) => {
-        const number = raiseInvoice(uni, ids, who.name, xero);
+      title: `${early.length ? 'Raise invoice early' : 'Raise invoice'}${pick.length > 1 ? ` for ${pick.length} lines` : ''}`,
+      sub: pick.length === 1 ? `${t0.id} · ${uniName(uni)}` : `${ids.length} lines · ${ipName(payerOf(uni)) || uniName(uni)}`,
+      note: early.length ? (
+        <p className="cmp-warn" role="note">
+          Not at the earned date yet: {early.map((t) => `${t.id} (${t.trigger ? `earned ${dayText(t.trigger)}` : 'earned date not known yet'}${t.forecast ? ', an estimate' : ''})`).join('; ')}. The invoice goes out now; the lines stay as worked out.
+        </p>
+      ) : undefined,
+      total: `${totalsText(sumBy(lines))}${lines.some((t) => t.gst) ? ', plus GST' : ''}`,
+      credits: credits.length ? credits.map((c) => `${c.id} (${money(c.amount, c.currency)})`).join(', ') : 'None',
+      sentTo: `${uniName(uni)}’s finance team, from ${s.settings.invoiceFrom}`,
+      days,
+      go: (xero: string, date: string, d: number) => {
+        const number = raiseInvoice(uni, ids, who.name, xero, date, d);
         setTicked([]);
         setRaising(null);
         say(`Invoice ${number} recorded on ${ids.length} ${ids.length === 1 ? 'line' : 'lines'}.`);
@@ -608,7 +606,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           setShort(null);
         }}
       />
-      <XeroSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} body={raising?.body} taken={takenNos} go={(n) => raising?.go(n)} onClose={() => setRaising(null)} />
+      <RaiseSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} note={raising?.note} total={raising?.total ?? ''} credits={raising?.credits ?? ''} sentTo={raising?.sentTo ?? ''} reminders={s.settings.reminders?.uniPayment ?? []} days={raising?.days ?? 1} taken={takenNos} go={(n, d, k) => raising?.go(n, d, k)} onClose={() => setRaising(null)} />
       <CreditNoteSheet txs={creditNote} res={res} taken={takenNos} by={who.name} extra={extra} onClose={() => setCreditNote(null)} onDone={(msg) => (say(msg), setCreditNote(null), setTicked([]))} />
       <UniPaidSheet
         txs={marking}

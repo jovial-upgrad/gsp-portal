@@ -573,10 +573,10 @@ export function commWork(s: CommState = state, today = todayIso()) {
 const lineLog = (by: string, text: string, txs: string[], more: Partial<Log> = {}) => log('lines', by, text, { txs, ...more });
 
 /** Raise invoice: Xero gives the number (Jovial, 17 Nov); without one (a test), the Settings format numbers it. */
-export function raiseInvoice(uni: string, txs: string[], by: string, xero?: string) {
-  const day = todayIso();
+export function raiseInvoice(uni: string, txs: string[], by: string, xero?: string, date?: string, dueDays?: number) {
+  const day = date || todayIso();
   const number = xero?.trim() || nextInvoiceNumber(state, uni, day);
-  setComm((s) => withLog({ ...s, invoices: [...s.invoices, { number, uni, date: day, txs, by, at: Date.now() }] }, lineLog(by, `${by} raised invoice ${number}`, txs, { uni })));
+  setComm((s) => withLog({ ...s, invoices: [...s.invoices, { number, uni, date: day, txs, by, at: Date.now(), ...(dueDays ? { dueDays } : {}) }] }, lineLog(by, `${by} raised invoice ${number}`, txs, { uni })));
   return number;
 }
 /** The university's finance contact, from its institution partner's contacts (Finance and invoices). */
