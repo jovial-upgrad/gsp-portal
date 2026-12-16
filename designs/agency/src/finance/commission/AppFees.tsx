@@ -36,9 +36,8 @@ import { commState, earningPeriods, intakeCensus, pastAcceptance, termsForCourse
 /** Finance, 1 Dec: the fee details Settings' gate asks for that aren't in yet (per unit and per payment: no tuition a year). */
 export function gateMissing(a: Pick<Application, 'courseId' | 'fees'>): string[] {
   const s = commState().settings;
-  const unit = termsForCourse(a.courseId).terms?.payUnit;
   const f = a.fees;
-  const empty: Record<FeeGateField, boolean> = { 'tuition fee': f?.tuition == null && unit !== 'Per unit' && unit !== 'Each fee payment', 'material fee': f?.material == null, scholarship: f?.scholarship == null };
+  const empty: Record<FeeGateField, boolean> = { 'tuition fee': f?.tuition == null, 'material fee': f?.material == null, scholarship: f?.scholarship == null };
   return (s.feeGateFields ?? []).filter((k) => empty[k]);
 }
 /** Whether a status is at or past Settings' fee gate (the first status past the visa stage). */
@@ -86,17 +85,6 @@ function datesWanted(courseId: string) {
   return { trig, periods };
 }
 
-const unitsText = (u: AppFees['units'] = []) => u.map((x) => `${x.name}; ${x.fee}; ${x.census}`).join('\n');
-const paysText = (p: AppFees['feePayments'] = []) => p.map((x) => `${x.date}; ${x.amount}`).join('\n');
-const parseUnits = (t: string) => {
-  const rows = t.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split(';').map((x) => x.trim()));
-  return rows.every((r) => r.length === 3 && r[0] && Number(r[1]) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r[2])) ? rows.map((r) => ({ name: r[0], fee: Number(r[1]), census: r[2] })) : null;
-};
-const parsePays = (t: string) => {
-  const rows = t.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split(';').map((x) => x.trim()));
-  return rows.every((r) => r.length === 2 && /^\d{4}-\d{2}-\d{2}$/.test(r[0]) && Number(r[1]) > 0) ? rows.map((r) => ({ date: r[0], amount: Number(r[1]) })) : null;
-};
-
 export function FeeRows({ a, me, currency, update, log, say }: { a: Application; me?: string; currency: string; update: (fn: (a: Application) => Application) => void; log: (text: string) => void; say: (m: string) => void }) {
   const st = useComm(); // the university's terms can change while the page is open
   const f = a.fees ?? blankFees();
@@ -132,11 +120,9 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
     const weeks = terms.trigger === 'Withdrawal deadline' ? terms.triggerWeeks ?? st.settings.fallbackWeeks : st.settings.fallbackWeeks;
     return plusDays(start.toISOString().slice(0, 10), weeks * 7);
   };
-  const unit = terms?.payUnit;
-  const charge = terms?.charge.unit;
   const years = Math.min(earn.years, Math.max(1, Math.ceil((course.months ?? 12) / 12)));
-  // Q137: per unit and per fee payment, the fee comes from the units or the payments, so no tuition fee a year
-  const byYear = unit !== 'Per unit' && unit !== 'Each fee payment';
+  // Jovial, 16 Dec: every frequency is a period of the year, so the fee a year is always asked
+  const byYear = true;
   const isAU = st.settings.studentTypeCountries.includes(course.uni.country);
   const campuses = course.uni.campuses.map((c) => c.name);
   const setDate = (k: number, v: string) => {
@@ -161,12 +147,11 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
           }} />
         ))}
       {isAU && st.settings.studentTypes.length > 0 && <FeeRow id="stype" k="Student type" kind="select" options={st.settings.studentTypes} value={f.studentType ?? null} onSave={(v) => set({ studentType: v as string }, `Set the student type to ${v}`)} />}
-      {charge === 'Credit points' && <FeeRow id="points" k="Credit points a year" kind="number" value={f.points ?? null} onSave={(n) => set({ points: n as number }, `Set the credit points to ${n} a year`)} />}
-      {unit === 'Per unit' && <FeeRow id="units" k="Units (name; fee; census date)" kind="lines" value={unitsText(f.units) || null} hint="One a line, like: ACC101; 3200; 2027-03-31" onSave={(v) => { const u = parseUnits(v as string); if (u) set({ units: u }, `Set ${u.length} ${u.length === 1 ? 'unit' : 'units'} of study`); }} validate={(v) => !!parseUnits(v)} />}
-      {unit === 'Each fee payment' && <FeeRow id="pays" k="Fee payments (date; amount)" kind="lines" value={paysText(f.feePayments) || null} hint="One a line, like: 2027-02-15; 12500" onSave={(v) => { const p = parsePays(v as string); if (p) set({ feePayments: p }, `Set ${p.length} fee ${p.length === 1 ? 'payment' : 'payments'}`); }} validate={(v) => !!parsePays(v)} />}
       <FeeRow id="leave-from" k="Leave of absence from" kind="date" value={f.leave?.from || null} onSave={(v) => set({ leave: { from: v as string, to: f.leave?.to ?? '' } }, `Set a leave of absence from ${dayText(v as string)}`)} />
       {f.leave?.from && <FeeRow id="leave-to" k="Leave of absence to" kind="date" value={f.leave?.to || null} onSave={(v) => set({ leave: { from: f.leave!.from, to: v as string } }, `Set the leave of absence to end ${dayText(v as string)}`)} />}
       <FeeRow id="start" k="Course starts" kind="date" value={f.start || null} onSave={(v) => set({ start: v as string }, `Set the course start date to ${dayText(v as string)}`)} />
+      {/* Jovial, 16 Dec: the course's end as on the CoE; the study periods run to it (part-time, credit transfer, extensions) */}
+      <FeeRow id="end" k="Course ends" kind="date" hint="As on the student’s CoE. The study periods run to it; empty: the course’s own length." value={f.end || null} onSave={(v) => set({ end: (v as string) || undefined }, v ? `Set the course end date to ${dayText(v as string)}` : 'Cleared the course end date')} />
       {periods > (trig.field === 'confirmed' ? 1 : 0) && (
         <PeriodDates
           label={trig.date}

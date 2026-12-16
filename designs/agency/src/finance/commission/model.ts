@@ -370,12 +370,12 @@ export const TRIGGERS = [
  * in the frequency's own period (and years); credit points where the fee is per year of study; units only per unit.
  */
 export const PAY_UNITS = [
-  { label: 'Year', per: 1, one: 'Year', charges: ['Whole course', 'Years', 'Credit points'] },
-  { label: 'Semester', per: 2, one: 'Semester', charges: ['Whole course', 'Semesters', 'Years', 'Credit points'] },
-  { label: 'Trimester', per: 3, one: 'Trimester', charges: ['Whole course', 'Trimesters', 'Years', 'Credit points'] },
-  { label: 'Term', per: 4, one: 'Term', charges: ['Whole course', 'Terms', 'Years', 'Credit points'] },
-  { label: 'Per unit', per: 0, one: 'Unit', charges: ['Whole course', 'Units'] },
-  { label: 'Each fee payment', per: 0, one: 'Fee payment', charges: ['Whole course', 'Years'] },
+  { label: 'Year', per: 1, one: 'Year', charges: ['Whole course', 'Years'] },
+  { label: 'Semester', per: 2, one: 'Semester', charges: ['Whole course', 'Semesters', 'Years'] },
+  { label: 'Trimester', per: 3, one: 'Trimester', charges: ['Whole course', 'Trimesters', 'Years'] },
+  { label: 'Term', per: 4, one: 'Term', charges: ['Whole course', 'Terms', 'Years'] },
+  // Jovial, 16 Dec: no Per unit and no Each fee payment: every line, first to last, is worked out at enrolment from the
+  // course's dates and the fee a year, for every program level
 ] as const;
 export type PayUnit = (typeof PAY_UNITS)[number]['label'];
 /** How long commission is chargeable (the sandbox's Chargeable for): the whole course, N periods, the first N credit points, or fees up to an amount. */
@@ -385,8 +385,7 @@ export const CHARGE_UNITS = [
   { label: 'Semesters', months: 6 },
   { label: 'Trimesters', months: 4 },
   { label: 'Terms', months: 3 },
-  { label: 'Units', months: 0 },
-  { label: 'Credit points', months: 0 },
+  // Jovial, 16 Dec: no Credit points either: Whole course, N years or N of the frequency's own periods
   // Jovial, 2 Dec (A6): no longer offered; the cap per student covers it. Kept so records saved with it still read.
   { label: 'Fees up to', months: 0 },
 ] as const;
@@ -564,6 +563,12 @@ export type TermsBody = {
   payUnit: PayUnit;
   charge: Charge;
   payDays: number;
+  /**
+   * Jovial, 16 Dec: "When GSP is paid" for some program levels only, when the contract differs by level (postgraduate
+   * paid per trimester for the first year, undergraduate per semester for the whole course). The fields above are for
+   * every other level. A level is in one of these at most.
+   */
+  payByLevel?: PayTerms[];
   /** R202 (Jovial, 27 Nov): GST on GSP's invoices to this university, in %; empty: Settings' rate for its country. */
   gst?: number | null;
   /** The most commission per student in the first year, on the course and Tier bonus lines (additional commission isn't capped). */
@@ -585,6 +590,15 @@ export type TermsBody = {
   /** Jovial, 2 Dec (A1): the contract lives on the institution partner's Documents; terms saved before keep theirs. */
   contract?: FileRef | null;
   notes: string;
+};
+/** Jovial, 16 Dec: the "When GSP is paid" fields, which can differ by program level (TermsBody.payByLevel). */
+export type PayTerms = Pick<TermsBody, 'payUnit' | 'charge' | 'trigger' | 'triggerWeeks' | 'invoiceOn' | 'invoiceWeeks' | 'payDays' | 'claimMonths'> & { id: string; levels: Level[] };
+/** The terms as they apply to one program level: its own "When GSP is paid" where the terms have one for it. */
+export const payFor = <T extends TermsBody>(T: T, level?: string): T => {
+  const p = level ? T.payByLevel?.find((x) => x.levels.includes(level as Level)) : undefined;
+  if (!p) return T;
+  const { id: _id, levels: _l, ...rest } = p;
+  return { ...T, ...rest };
 };
 /** `earlier`: each version before an edit, until the day the next one took effect, and who saved it (2 Dec). */
 /** `startsFrom` (Jovial, 14 Dec): the first intake the terms apply to, asked when they're first added; empty: every intake (terms saved before). */

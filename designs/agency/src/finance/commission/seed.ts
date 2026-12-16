@@ -441,19 +441,19 @@ export const sampleTerms = (): UniTerms[] => [
   // Jovial, 2 Dec (A5, A6): no Fees up to; the cap on commission per student does it (15% of 30,000)
   // Jovial, 3 Dec: Windsor takes invoices for 4 months after a study period ends (R105), so the demo shows lines whose
   // window closes soon (T105, the line's flag) and one whose window has passed unclaimed (T106)
-  uniTerms('windsor', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-11-12', { payUnit: 'Each fee payment', charge: { unit: 'Whole course', n: null }, cap: 4500, claimMonths: 4 }),
+  uniTerms('windsor', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-11-12', { payUnit: 'Semester', charge: { unit: 'Whole course', n: null }, cap: 4500, claimMonths: 4 }),
   uniTerms('algoma', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2025-02-25'),
   uniTerms('fanshawe', [null, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2024-10-17'),
   uniTerms('tru', [15, 15, 15, 15, 15, null], 'Fees paid', 2, 45, '2025-06-12'),
   uniTerms('massey', [12.5, 12.5, 12.5, 12.5, 12.5, null], 'Census date', 1, 60, '2023-08-01'),
   // NZ: chargeable on the first 120 credit points
-  uniTerms('waikato', [12.5, 12.5, 12.5, 12.5, 12.5, null], 'Census date', 2, 60, '2024-12-05', { charge: { unit: 'Credit points', n: 120 } }),
+  uniTerms('waikato', [12.5, 12.5, 12.5, 12.5, 12.5, null], 'Census date', 2, 60, '2024-12-05', { charge: { unit: 'Years', n: 1 } }),
   uniTerms('griffith', [null, 15, 15, 15, 15, null], 'Enrolment confirmed', 1, 30, '2025-03-27'),
   uniTerms('dbs', [null, 15, 15, 15, 15, null], 'Enrolment confirmed', 1, 30, '2025-03-27'),
   uniTerms('ul', [12, 12, 12, 12, 12, null], 'Census date', 1, 45, '2025-07-15'),
   uniTerms('pace', [12, 12, 12, 12, 12, null], 'Census date', 2, 60, '2025-08-20'),
-  // Jovial, 13 Nov: a university that pays per unit of study, so Key details asks for the units (name, fee, census)
-  uniTerms('lincoln', [12.5, 12.5, 12.5, 12.5, 12.5, null], 'Census date', 2, 60, '2025-10-01', { payUnit: 'Per unit', charge: { unit: 'Units', n: 8 } }),
+  // Jovial, 16 Dec: no per unit or per fee payment; Lincoln pays per trimester, for the first year
+  uniTerms('lincoln', [12.5, 12.5, 12.5, 12.5, 12.5, null], 'Census date', 2, 60, '2025-10-01', { payUnit: 'Trimester', charge: { unit: 'Years', n: 1 } }),
   uniTerms('canberra', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2025-09-02'),
   uniTerms('unisc', [15, 15, 15, 15, 15, null], 'Census date', 2, 30, '2025-09-02'),
 ];
@@ -494,7 +494,7 @@ export const sampleEnrolments = (): Enrolment[] => ([
   { app: 'GSP-23466', student: 'Tran Bao Ngoc', nationality: 'Vietnam', rp: 'rp-saigon', course: 'waikato-2', intake: 'Jul 2026', enrolled: '2026-07-25', fees: fees(41100, 8200, '2026-07-13', { census: ['2026-08-07', '2027-03-26'] }, { points: 180 }) },
   // no student type yet: the Exceptions list asks Admissions for it
   { app: 'GSP-23490', uniRef: 'UOW-5530417', student: 'Sita Gurung', nationality: 'Nepal', rp: 'rp-pokhara', course: 'uow-2', intake: 'Jul 2026', enrolled: '2026-07-26', fees: fees(31350, 7850, '2026-07-20', { census: ['2026-08-21', '2027-03-19'] }, { studentType: 'New' }) },
-  { app: 'GSP-23533', uniRef: 'UWIN-110482736', student: 'Le Thu Ha', nationality: 'Vietnam', rp: 'rp-hanoi', course: 'windsor-2', intake: 'Sep 2026', enrolled: '2026-09-28', fees: fees(26900, 5400, '2026-09-08', { paid: ['2026-08-28'] }, { feePayments: [{ date: '2026-08-28', amount: 10750 }, { date: '2027-01-05', amount: 10750 }] }) },
+  { app: 'GSP-23533', uniRef: 'UWIN-110482736', student: 'Le Thu Ha', nationality: 'Vietnam', rp: 'rp-hanoi', course: 'windsor-2', intake: 'Sep 2026', enrolled: '2026-09-28', fees: fees(26900, 5400, '2026-09-08', { paid: ['2026-08-28', '2027-01-05'] }) },
   // a PhD at Deakin, whose terms have no rate for it: Rate missing, held (D10)
   { app: 'GSP-23545', uniRef: 'DKN-2617750', student: 'Kavya Nair', nationality: 'India', rp: 'rp-delhi', course: 'deakin-13', intake: 'Jul 2026', enrolled: '2026-07-24', fees: fees(36800, 0, '2026-07-13', { census: ['2026-08-31'] }, { studentType: 'New' }) },
   // Massey's agreement with GSP ended in March 2026: Contract ended, held (D11)

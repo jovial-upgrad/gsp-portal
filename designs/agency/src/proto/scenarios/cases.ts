@@ -302,38 +302,32 @@ const add = (c) => C.push(c);
     ] });
 }
 {
-  const units = [1, 2, 3, 4, 5, 6].map((i) => ({ name: 'Unit ' + i, fee: 3000, census: '2026-0' + (2 + i) + '-15' }));
-  const L = [app('ip14-y', { uni: 'SC-14Y', rp: 'SC-R80', courseYears: 3, yearFees: [30000, 31000, 32000] }), app('ip14-s', { uni: 'SC-14S', rp: 'SC-R80', courseYears: 3, yearFees: [30000, 31000] }), app('ip14-u', { uni: 'SC-14U', rp: 'SC-R80', units }), app('ip14-f', { uni: 'SC-14F', rp: 'SC-R80', feePayments: [{ date: '2026-03-01', amt: 12000 }, { date: '2026-08-01', amt: 12000 }] })];
+  // Jovial, 16 Dec: no per unit or per fee payment, so C and D (units, fees paid) are dropped
+  const L = [app('ip14-y', { uni: 'SC-14Y', rp: 'SC-R80', courseYears: 3, yearFees: [30000, 31000, 32000] }), app('ip14-s', { uni: 'SC-14S', rp: 'SC-R80', courseYears: 3, yearFees: [30000, 31000] })];
   add({ id: 'IP14', tab: 'IP', sheetNo: 'Scenario 14', title: 'Commission Chargable time', sheet: 'If the commission is Chargable  For how many Year /Semster /Term /unit/fees paid by student wise ',
-    terms: ['A: paid yearly, chargeable 2 years (3-year course; fees 30,000 / 31,000 / 32,000).', 'B: paid each semester, chargeable 3 semesters (fees 30,000 / 31,000).', 'C: paid per unit, chargeable 4 units (6 units of 3,000).', 'D: paid on fees paid, chargeable on the first 20,000 the student pays (payments 12,000 and 12,000).', 'All UG 15%.'],
+    terms: ['A: paid yearly, chargeable 2 years (3-year course; fees 30,000 / 31,000 / 32,000).', 'B: paid each semester, chargeable 3 semesters (fees 30,000 / 31,000).', 'C and D (per unit, fees paid): dropped (Jovial, 16 Dec).', 'All UG 15%.'],
     today: '2027-04-15', focus: 'ip14-s',
-    cfg: world({ unis: [uni('SC-14Y', { name: 'Chargeable 2 Years Uni (sample)', pay: 'year', charge: { unit: 'year', n: 2 } }), uni('SC-14S', { name: 'Chargeable 3 Semesters Uni (sample)', pay: 'semester', charge: { unit: 'semester', n: 3 } }), uni('SC-14U', { name: 'Chargeable 4 Units Uni (sample)', pay: 'unit', charge: { unit: 'unit', n: 4 } }), uni('SC-14F', { name: 'Chargeable First 20,000 Uni (sample)', pay: 'fees', charge: { unit: 'fees', n: 20000 } })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
+    cfg: world({ unis: [uni('SC-14Y', { name: 'Chargeable 2 Years Uni (sample)', pay: 'year', charge: { unit: 'year', n: 2 } }), uni('SC-14S', { name: 'Chargeable 3 Semesters Uni (sample)', pay: 'semester', charge: { unit: 'semester', n: 3 } })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
     apps: byId(L),
     checks: [
       { what: 'A: 2 years', calc: '2 lines', exp: 2, got: G.ipCount('ip14-y', 'standard') },
       { what: 'A: year 2 uses its own fee', calc: '31,000 × 15% = 4,650', exp: 4650, got: G.ip('ip14-y', 'an2-1') },
       { what: 'B: 3 semesters', calc: '3 lines', exp: 3, got: G.ipCount('ip14-s', 'standard') },
       { what: 'B: semester 3 (year 2 fee)', calc: '31,000 ÷ 2 = 15,500 × 15% = 2,325', exp: 2325, got: G.ip('ip14-s', 'an2-1') },
-      { what: 'C: 4 of 6 units', calc: '4 lines', exp: 4, got: G.ipCount('ip14-u', 'standard') },
-      { what: 'C: each unit', calc: '3,000 × 15% = 450', exp: 450, got: G.ip('ip14-u', 'un4') },
-      { what: 'D: first payment', calc: '12,000 × 15% = 1,800', exp: 1800, got: G.ip('ip14-f', 'fp1') },
-      { what: 'D: second payment, only 8,000 chargeable', calc: '(20,000 − 12,000) × 15% = 1,200', exp: 1200, got: G.ip('ip14-f', 'fp2') },
     ] });
 }
 {
-  const L = [app('ip15-y', { uni: 'SC-15Y', rp: 'SC-R80', courseYears: 3 }), app('ip15-t', { uni: 'SC-15T', rp: 'SC-R80' }), app('ip15-q1', { uni: 'SC-15Q', rp: 'SC-R80', periods: [{ census: '2026-02-27' }, { census: '2026-05-29' }, { census: '2026-08-28' }, { census: '2026-11-27' }] }), app('ip15-q2', { uni: 'SC-15Q', rp: 'SC-R80' }), app('ip15-u', { uni: 'SC-15U', rp: 'SC-R80', units: [{ name: 'Anatomy', fee: 2500, census: '2026-03-15' }, { name: 'Chemistry', fee: 2500, census: '2026-04-15' }, { name: 'Ethics', fee: 2500, census: '2026-05-15' }] }), app('ip15-f', { uni: 'SC-15F', rp: 'SC-R80', feePayments: [{ date: '2026-03-01', amt: 15000 }, { date: '2026-08-01', amt: 15000 }] })];
+  const L = [app('ip15-y', { uni: 'SC-15Y', rp: 'SC-R80', courseYears: 3 }), app('ip15-t', { uni: 'SC-15T', rp: 'SC-R80' }), app('ip15-q1', { uni: 'SC-15Q', rp: 'SC-R80', periods: [{ census: '2026-02-27' }, { census: '2026-05-29' }, { census: '2026-08-28' }, { census: '2026-11-27' }] }), app('ip15-q2', { uni: 'SC-15Q', rp: 'SC-R80' })];
   add({ id: 'IP15', tab: 'IP', sheetNo: 'Scenario 15', title: 'Commission Paid by Yearly/Semsterwise/Term /unit/fees', sheet: 'If the commission is paid by Year wise/Semster wise/Term /unit/fees paid by student wise ',
-    terms: ['Yearly, whole course (3 years; no later-year fees on the application, so year 1’s fee repeats, flagged).', 'Each trimester, first year.', 'Each term (4 a year), first year: one student with the term census dates on the application, one without.', 'Per unit, each on its own census date.', 'On each fee payment, dated the payment.', 'All UG 15%, first census 31 Mar 2026 unless the application says otherwise.'],
+    terms: ['Yearly, whole course (3 years; no later-year fees on the application, so year 1’s fee repeats, flagged).', 'Each trimester, first year.', 'Each term (4 a year), first year: one student with the term census dates on the application, one without.', 'Per unit and on each fee payment: dropped (Jovial, 16 Dec).', 'All UG 15%, first census 31 Mar 2026 unless the application says otherwise.'],
     today: '2026-12-01', focus: 'ip15-q2',
-    cfg: world({ unis: [uni('SC-15Y', { name: 'Paid Yearly Uni (sample)', pay: 'year', charge: { unit: 'course' } }), uni('SC-15T', { name: 'Paid per Trimester Uni (sample)', pay: 'trimester', charge: { unit: 'year', n: 1 } }), uni('SC-15Q', { name: 'Paid per Term Uni (sample)', pay: 'term', charge: { unit: 'year', n: 1 } }), uni('SC-15U', { name: 'Paid per Unit Uni (sample)', pay: 'unit', charge: { unit: 'course' } }), uni('SC-15F', { name: 'Paid on Fees Paid Uni (sample)', pay: 'fees', charge: { unit: 'fees', n: null } })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
+    cfg: world({ unis: [uni('SC-15Y', { name: 'Paid Yearly Uni (sample)', pay: 'year', charge: { unit: 'course' } }), uni('SC-15T', { name: 'Paid per Trimester Uni (sample)', pay: 'trimester', charge: { unit: 'year', n: 1 } }), uni('SC-15Q', { name: 'Paid per Term Uni (sample)', pay: 'term', charge: { unit: 'year', n: 1 } })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
     apps: byId(L),
     checks: [
       { what: 'Yearly: one line a year, each its own date', calc: '30,000 × 15% = 4,500 on 31 Mar 2026, 2027, 2028', exp: [[4500, '2026-03-31'], [4500, '2027-03-31'], [4500, '2028-03-31']], got: G.ipDates('ip15-y') },
       { what: 'Trimester: no date slips into December', calc: '10,000 × 15% = 1,500 on 31 Mar, 31 Jul, 30 Nov', exp: [[1500, '2026-03-31'], [1500, '2026-07-31'], [1500, '2026-11-30']], got: G.ipDates('ip15-t') },
       { what: 'Term: each term its own census date from the application', calc: '7,500 × 15% = 1,125 on each', exp: [[1125, '2026-02-27'], [1125, '2026-05-29'], [1125, '2026-08-28'], [1125, '2026-11-27']], got: G.ipDates('ip15-q1') },
       { what: 'Term: no dates on the application, 3 months apart', calc: '1,125 on 31 Mar, 30 Jun, 30 Sep, 31 Dec', exp: [[1125, '2026-03-31'], [1125, '2026-06-30'], [1125, '2026-09-30'], [1125, '2026-12-31']], got: G.ipDates('ip15-q2') },
-      { what: 'Per unit, on each unit’s census', calc: '2,500 × 15% = 375 on 15 Mar, 15 Apr, 15 May', exp: [[375, '2026-03-15'], [375, '2026-04-15'], [375, '2026-05-15']], got: G.ipDates('ip15-u') },
-      { what: 'On fees paid, dated the payment', calc: '15,000 × 15% = 2,250 on 1 Mar and 1 Aug', exp: [[2250, '2026-03-01'], [2250, '2026-08-01']], got: G.ipDates('ip15-f') },
     ] });
 }
 {
@@ -691,27 +685,7 @@ const paidU = (a) => paid(a, 'ip1', '2026-04-02', '2026-04-30', 4500);
     ] });
 }
 
-/* ---------------- NZ credit points: AUT pays on the first 120 points (the commissions team, 3 Nov) ---------------- */
-{
-  const U = uni('SC-C9', { name: 'Points University NZ (sample)', country: 'NZ', cur: 'NZD', trigger: 'withdrawal', triggerWeeks: 4, levels: { UG: 12.5, PG: 12.5 }, pay: 'year', charge: { unit: 'points', n: 120 } });
-  const L = [
-    app('c9-180', { uni: 'SC-C9', rp: 'SC-R80', level: 'PG', courseYears: 1, pointsPerYear: 180, tuition: 45000, intake: '2027-02-22', census: null }),
-    app('c9-120', { uni: 'SC-C9', rp: 'SC-R80', courseYears: 3, pointsPerYear: 120, tuition: 30000, intake: '2027-02-22', census: null }),
-    app('c9-none', { uni: 'SC-C9', rp: 'SC-R80', courseYears: 3, tuition: 30000, intake: '2027-02-22', census: null }),
-  ];
-  add({ id: 'C9', tab: 'Combination', title: 'Chargeable for the first 120 credit points (NZ)', sheet: 'AUT: 12.5% of the tuition fee for the first 120 points. Some one-year programmes are worth 180 points; AUT still pays only for the first 120.',
-    terms: ['NZ university, NZD, UG and PG 12.5%, paid once a year.', 'Chargeable for: the first 120 credit points.', 'A one-year programme worth 180 points (NZD 45,000); a three-year programme worth 120 points a year (NZD 30,000 a year); one application with no points given.', 'RP on a flat 80% of GSP’s line.'],
-    today: '2027-04-01', focus: 'c9-180',
-    cfg: world({ unis: [U], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
-    apps: byId(L),
-    checks: [
-      { what: '180-point year: commission on 120 of its 180 points', calc: '45,000 × 120/180 = 30,000; × 12.5% = 3,750', exp: 3750, got: G.ip('c9-180', 'ip1') },
-      { what: '120-point year: the whole first year', calc: '30,000 × 12.5% = 3,750', exp: 3750, got: G.ip('c9-120', 'ip1') },
-      { what: 'No commission after the first 120 points', calc: 'years 2 and 3 are beyond 120 points: 1 line', exp: 1, got: G.ipCount('c9-120') },
-      { what: 'No points on the application: no lines until Admissions adds them', calc: 'credit points are required at Student enrolled (Q148, 16 Nov)', exp: 0, got: G.ipCount('c9-none') },
-      { what: 'RP share', calc: '3,750 × 80% = 3,000', exp: 3000, got: G.rp('c9-180', 'rp1') },
-    ] });
-}
+/* C9 (NZ credit points) dropped: Jovial, 16 Dec, no Credit points in Chargeable for */
 
 export const SCENARIOS = C;
 

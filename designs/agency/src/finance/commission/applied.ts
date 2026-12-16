@@ -7,7 +7,7 @@
 import type { Application } from '../../data/applications';
 import { agreementOn, startOf, termsAt, type Result, type Tx } from './engine';
 import { periodsOf } from './pricing';
-import { roundMoney, type CommState, type Enrolment, type TermsBody, type UniTerms } from './model';
+import { roundMoney, type CommState, type Enrolment, type TermsBody, type UniTerms, payFor } from './model';
 import { ctxOf, mpName } from './store';
 
 /** The terms that priced a line, by name: a notice, an agreement (or the RP's own flat share), or the university's terms. */
@@ -45,7 +45,7 @@ export function lineFees(res: Result, s: CommState, apps: Pick<Application, 'id'
     const tr = s.terms.find((x) => x.uni === a.uni);
     if (!fees?.start || !c || !tr) continue;
     const e: Enrolment = { app: a.app, student: a.student, rp: a.rp, course: courseId, intake: a.intake, enrolled: a.enrolled, fees };
-    const T = termsAt<TermsBody>(tr as UniTerms, startOf(e));
+    const T = payFor(termsAt<TermsBody>(tr as UniTerms, startOf(e)), c.level);
     const per = new Map(periodsOf(T, e, c.months, s.settings).periods.map((p) => [p.k, roundMoney(p.fee * p.frac)]));
     const uniLines = res.txs.filter((t) => t.app === a.app && t.side === 'uni' && t.period && t.type === 'Course commission');
     uniLines.forEach((t) => per.has(t.period!) && out.set(t.id, per.get(t.period!)!));

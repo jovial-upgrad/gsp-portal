@@ -33,9 +33,9 @@ const LEVEL = { UG: 'Undergraduate', PG: 'Postgraduate', RES: 'Doctorate', DIP: 
 const DEFYEARS = { UG: 3, PG: 2, RES: 3, DIP: 1, FDN: 1, VET: 2, ELICOS: 1, SA: 1 };
 const COUNTRY = { AU: 'Australia', NZ: 'New Zealand', UK: 'UK', IE: 'Ireland', US: 'USA', CA: 'Canada' };
 const TRIGGER = { census: 'Census date', fees: 'Fees paid', withdrawal: 'Withdrawal deadline', enrol: 'Enrolment confirmed' };
-const PAY = { year: 'Year', semester: 'Semester', trimester: 'Trimester', term: 'Term', unit: 'Per unit', fees: 'Each fee payment' };
+const PAY = { year: 'Year', semester: 'Semester', trimester: 'Trimester', term: 'Term' };
 const PER = { year: 1, semester: 2, trimester: 3, term: 4 };
-const CHARGE = { course: 'Whole course', year: 'Years', semester: 'Semesters', trimester: 'Trimesters', term: 'Terms', unit: 'Units', fees: 'Fees up to', points: 'Credit points' };
+const CHARGE = { course: 'Whole course', year: 'Years', semester: 'Semesters', trimester: 'Trimesters', term: 'Terms', fees: 'Fees up to' };
 const WINDOW = { CY: 'Calendar year', AY: 'Academic year', FY: 'Financial year', intake: 'Intake' };
 // Jovial, 14 Dec: no "higher of the two"; the sandbox's highest reads as Added, as a saved notice does
 const COMBINE = { box: SEPARATE, highest: ADDS, adds: ADDS };
@@ -138,7 +138,7 @@ function world(cfg, apps, today) {
         // the sandbox's Fees paid and Enrolment confirmed are on each period's start
         confirmed: trig === 'enrol' ? starts : [], paid: trig === 'fees' ? starts : [],
         yearFees: a.yearFees ? [a.tuition + (a.scholarship ?? 0), ...a.yearFees.slice(1).map((x) => (x == null ? x : x + (a.scholarship ?? 0)))] : undefined, campus: a.campus,
-        units: a.units?.map((x) => ({ name: x.name, fee: +x.fee, census: x.census ?? '' })), feePayments: a.feePayments?.map((x) => ({ date: x.date, amount: +x.amt })),
+
         points: a.pointsPerYear ?? null, studentType: a.studentType,
       },
     };

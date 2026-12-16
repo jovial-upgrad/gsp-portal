@@ -1,0 +1,36 @@
+// Jovial, 16 Dec: four commission frequencies only; Course ends sets the periods; a last part-period is pro-rated;
+// a line on an estimated date stays Expected.
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
+const P = await vite.ssrLoadModule('/src/finance/commission/pricing.ts');
+const E = await vite.ssrLoadModule('/src/finance/commission/engine.ts');
+const M = await vite.ssrLoadModule('/src/finance/commission/model.ts');
+let pass = 0, fail = 0;
+const ok = (c, m) => (c ? pass++ : (fail++, console.log('FAIL', m)));
+const T = (o) => ({ payUnit: 'Year', charge: { unit: 'Whole course', n: null }, trigger: 'Census date', triggerWeeks: null, feeBasis: 'Tuition before scholarship', ...o });
+const e = (fees) => ({ app: 'x', student: 's', rp: 'r', course: 'c', intake: '', enrolled: '2026-02-01', fees: { tuition: 30000, scholarship: 0, start: '2026-02-01', census: ['2026-03-31'], confirmed: [], paid: [], ...fees } });
+const S = { fallbackWeeks: 4 };
+ok(M.PAY_UNITS.map((u) => u.label).join() === 'Year,Semester,Trimester,Term', 'only Year, Semester, Trimester, Term');
+ok(!M.CHARGE_UNITS.some((c) => c.label === 'Units'), 'Chargeable for has no Units');
+let r = P.periodsOf(T({}), e({}), 18, S);
+ok(r.periods.length === 2, `18 months yearly: 2 periods (${r.periods.length})`);
+ok(r.periods[1].fee === 15000, `year 2 pro-rated to 6 of 12 months: 15,000 (${r.periods[1].fee})`);
+r = P.periodsOf(T({}), e({ yearFees: [null, 12000] }), 18, S);
+ok(r.periods[1].fee === 12000, `year 2's entered fee overrides the pro-rating: 12,000 (${r.periods[1].fee})`);
+r = P.periodsOf(T({ payUnit: 'Semester' }), e({}), 15, S);
+ok(r.periods.length === 3 && r.periods[2].fee === 7500, `15 months by semester: 3, the last half of 15,000 (${r.periods.length}, ${r.periods[2]?.fee})`);
+r = P.periodsOf(T({}), e({ end: '2029-01-31' }), 24, S);
+ok(r.periods.length === 3, `Course ends after 3 years overrides a 24-month course: 3 periods (${r.periods.length})`);
+ok(E.uniStatus({ trigger: '2026-03-31', estimated: true }, { paid: false, invoiced: false, hold: false, today: '2026-05-01' }) === 'Expected', 'an estimated date keeps the line Expected');
+ok(E.uniStatus({ trigger: '2026-03-31', estimated: false }, { paid: false, invoiced: false, hold: false, today: '2026-05-01' }) === 'Ready to invoice', 'a real date past makes it Ready to invoice');
+// Jovial, 16 Dec: some levels paid differently
+const TL = T({ payByLevel: [{ id: 'a', levels: ['PG'], payUnit: 'Trimester', charge: { unit: 'Years', n: 1 }, trigger: 'Census date', triggerWeeks: null, invoiceOn: 'Census date', invoiceWeeks: 0, payDays: 45, claimMonths: null }] });
+ok(M.payFor(TL, 'PG').payUnit === 'Trimester' && M.payFor(TL, 'PG').payDays === 45, 'PG takes its own payment terms');
+ok(M.payFor(TL, 'UG').payUnit === 'Year', 'UG keeps the terms for every other level');
+r = P.periodsOf(M.payFor(TL, 'PG'), e({}), 24, S);
+ok(r.periods.filter((q) => q.frac > 0).length === 3, `PG: trimesters, first year only: 3 earning periods (${r.periods.filter((q) => q.frac > 0).length})`);
+console.log(`${pass} passed, ${fail} failed`);
+await vite.close();
+process.exit(fail ? 1 : 0);

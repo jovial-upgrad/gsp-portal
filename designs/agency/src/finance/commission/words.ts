@@ -35,6 +35,8 @@ export function termsWords(t: TermsBody, cur: string): Words {
     ['Invoice on', invoiceOnText(t)],
     ['Pay within', `${t.payDays} days of GSP’s invoice`],
     ['Invoice window', t.claimMonths ? `${t.claimMonths} months after the study period ends` : 'No limit'],
+    // Jovial, 16 Dec: levels paid differently
+    ['Paid differently for some levels', (t.payByLevel ?? []).length ? t.payByLevel!.map((p) => `${p.levels.join(', ')}: ${p.payUnit.toLowerCase()}, ${chargeText(p.charge, cur).toLowerCase()}, invoiced on ${invoiceOnText(p).toLowerCase()}, paid within ${p.payDays} days${p.claimMonths ? `, invoice window ${p.claimMonths} months` : ''}`).join('\n') : 'None'],
     ['GST on GSP’s invoices', t.gst == null ? 'The country’s rate in Settings' : pct(t.gst)],
     ['Volume tiers', t.bands.length ? `${bandsText(t.bands, '%', cur)}, counted per ${countedText(t.countedPer).toLowerCase()}${t.countedPer === 'Academic year' ? ` from ${MONTHS[(t.yearStart || 1) - 1]}` : ''}${t.tierRetro ? ', retrospective' : ''}${t.tierPerCountry ? `, per student’s ${t.tierCountryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}${t.tierLevels.length ? `, ${t.tierLevels.join(', ')} only` : ''}` : 'None'],
     ['Band bonuses', t.bandBonuses.length ? t.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],

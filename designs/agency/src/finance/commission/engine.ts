@@ -14,7 +14,7 @@
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
-import { addlPaidOf, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt } from './model';
+import { addlPaidOf, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -399,11 +399,9 @@ export function feesMissing(e: Pick<Enrolment, 'fees'>, terms?: Pick<TermsBody, 
   return [
     // Q146/Q148 (Jovial, 16 Nov): what used to be exceptions is required at Student enrolled instead (student type also at
     // pre-screening, in Nesil's application form): an Australian university's student type, the credit points when the
-    // terms charge by them, and study period 1's units when it pays per unit (later units are added as they come)
+    // terms charge by them
     ...(!!uni?.country && (uni.typeCountries ?? []).includes(uni.country) && uni.studentTypes?.length && !f?.studentType ? ['student type'] : []),
-    ...(terms?.charge?.unit === 'Credit points' && f?.points == null ? ['credit points a year'] : []),
-    ...(terms?.payUnit === 'Per unit' && !(f?.units ?? []).length ? ['units'] : []),
-    ...(f?.tuition == null && terms?.payUnit !== 'Per unit' && terms?.payUnit !== 'Each fee payment' ? ['tuition fee'] : []),
+    ...(f?.tuition == null ? ['tuition fee'] : []),
     ...(f?.scholarship == null ? ['scholarship'] : []),
     ...(!f?.start ? ['course start date'] : []),
     // study period 1's trigger date, unless the day of enrolment, the withdrawal deadline (start + weeks) or a census
@@ -546,7 +544,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const c = courseOf(e);
     const u = c ? uniOf.get(c.uni) : undefined;
     if (!c || !u) continue;
-    const T = termsOfUni(u.id, startOf(e), e.app);
+    // Jovial, 16 Dec: the course's level may have its own "When GSP is paid"
+    const T0 = termsOfUni(u.id, startOf(e), e.app);
+    const T = T0 && payFor(T0, c.level);
     const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, country: e.country, start: startOf(e), mode: c.mode };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
@@ -1877,7 +1877,7 @@ export function settleAll(state: CommState, ctx: Ctx, extra: Enrolment[] = []): 
 }
 
 /** A University → GSP line's status, from what's happened to it and today. A line with no trigger date yet is Expected. */
-export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom'>, o: { withdrawn?: string; paid: boolean; part?: boolean; invoiced: boolean; hold: boolean; today: string }): UniStatus {
+export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom' | 'estimated'>, o: { withdrawn?: string; paid: boolean; part?: boolean; invoiced: boolean; hold: boolean; today: string }): UniStatus {
   if (o.paid) return 'Paid';
   if (o.withdrawn && (!t.trigger || o.withdrawn < t.trigger)) return 'Not payable';
   if (o.hold) return 'Held';
@@ -1886,7 +1886,8 @@ export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom'>, o: { w
   if (o.invoiced) return t.due && o.today > t.due ? 'Overdue' : 'Invoiced';
   // Jovial, 2 Dec (A7): earned, and the terms' Invoice on day reached ('' while its date isn't on the application)
   const invoiceable = t.invoiceFrom === undefined || (!!t.invoiceFrom && t.invoiceFrom <= o.today);
-  return t.trigger && t.trigger <= o.today && invoiceable ? 'Ready to invoice' : 'Expected';
+  // Jovial, 16 Dec: never invoiced on an estimated date: the line stays Expected until its real date is entered
+  return t.trigger && !t.estimated && t.trigger <= o.today && invoiceable ? 'Ready to invoice' : 'Expected';
 }
 /**
  * A GSP → RP line's status (Q50): it can't be Ready to invoice until GSP has its money for the matching University →

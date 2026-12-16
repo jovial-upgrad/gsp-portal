@@ -20,7 +20,7 @@ import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay } from './model';
+import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
@@ -150,7 +150,9 @@ export const uniCurrency = (uni: string) => {
 /** The university's commission terms for a course's university, and the study periods it pays on (Admissions fills a date for each). */
 export const termsForCourse = (courseId: string) => {
   const c = courses.get(courseId);
-  const t = c && state.terms.find((x) => x.uni === c.uni.id);
+  const t0 = c && state.terms.find((x) => x.uni === c.uni.id);
+  // Jovial, 16 Dec: the course's level may have its own "When GSP is paid"
+  const t = t0 && payFor(t0, c.level);
   return { terms: t, periods: c && t ? periodCount(t, c.months) : 1 };
 };
 /**
@@ -161,7 +163,8 @@ export const termsForCourse = (courseId: string) => {
  */
 export const earningPeriods = (courseId: string, fees?: AppFees) => {
   const c = courses.get(courseId);
-  const t = c && state.terms.find((x) => x.uni === c.uni.id);
+  const t0 = c && state.terms.find((x) => x.uni === c.uni.id);
+  const t = t0 && payFor(t0, c.level);
   if (!c || !t) return { periods: 1, years: 1 };
   const f = { census: [], confirmed: [], paid: [], scholarship: 0, ...fees, tuition: fees?.tuition ?? 1, start: fees?.start || todayIso() } as AppFees;
   const q = periodsOf(t, { app: '', student: '', rp: '', course: courseId, intake: '', enrolled: f.start, fees: f } as Enrolment, c.months, state.settings).periods.filter((p) => p.frac > 0);

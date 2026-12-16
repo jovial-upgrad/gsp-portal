@@ -470,8 +470,8 @@ export type AppFees = {
   paid: string[];
   yearFees?: (number | null)[];
   campus?: string;
-  units?: { name: string; fee: number; census: string }[];
-  feePayments?: { date: string; amount: number }[];
+  /** Jovial, 16 Dec: the course's end date as on the student's CoE; the study periods run to it (empty: the course's own length). */
+  end?: string;
   points?: number | null;
   studentType?: string;
   leave?: { from: string; to: string } | null;
@@ -1410,8 +1410,8 @@ export function sampleApplications(): Application[] {
         ['GSP-23663', 'S-24754', 'Rohan Das', 'herts-1', 'Jan 2026', '2025-09-22', '2026-01-26', 'HER-2603377', { tuition: 16950, scholarship: 2000, start: '2026-01-19', census: [], confirmed: ['', '2026-06-01'], paid: [], yearFees: [null, 17500] }],
         // Federation: earned at the withdrawal deadline (start + 4 weeks, no date to add), two campuses, Australian
         ['GSP-23664', 'S-24755', 'Meghna Iyer', 'feduni-9', 'Feb 2026', '2025-11-03', '2026-02-27', 'FED-2618892', { tuition: 31200, scholarship: 6240, start: '2026-02-23', census: [], confirmed: [], paid: [], yearFees: [null, 32100], campus: 'Mt Helen', studentType: 'Transfer' }],
-        // Lincoln: paid per unit of study (units: name, fee, census date)
-        ['GSP-23665', 'S-24756', 'Aditya Rao', 'lincoln-3', 'Feb 2026', '2025-11-17', '2026-02-27', 'LIN-2620413', { tuition: null, scholarship: 0, start: '2026-02-16', census: [], confirmed: [], paid: [], yearFees: [null, 36500], units: [{ name: 'ACCT601 Financial Accounting', fee: 4400, census: '2026-03-13' }, { name: 'ACCT602 Management Accounting', fee: 4400, census: '2026-03-13' }, { name: 'FINC601 Corporate Finance', fee: 4400, census: '2026-07-31' }, { name: 'LAWS601 Commercial Law', fee: 4400, census: '2026-07-31' }] }],
+        // Lincoln: paid per trimester (Jovial, 16 Dec: no per unit; this sample used to be)
+        ['GSP-23665', 'S-24756', 'Aditya Rao', 'lincoln-3', 'Feb 2026', '2025-11-17', '2026-02-27', 'LIN-2620413', { tuition: 35200, scholarship: 0, start: '2026-02-16', census: ['2026-03-13', '2026-07-31'], confirmed: [], paid: [], yearFees: [null, 36500] }],
       ] as const
     ).map(([id, studentId, name, courseId, intake, made, enrolled, uniRef, fees]): Application => {
       const t = (iso: string) => new Date(`${iso}T11:00`).getTime();

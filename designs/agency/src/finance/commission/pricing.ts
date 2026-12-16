@@ -172,7 +172,6 @@ export type Period = {
   chargeWhy: string;
   estimateFee: boolean;
 };
-const DEF_POINTS = 120;
 /**
  * The study periods the university pays on, each with its trigger date and fee, cut to the chargeable time. Missing
  * inputs come back in `missing` (units for a per-unit payer), and `warn` (credit points assumed).
@@ -228,7 +227,10 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
   if (pay.per) {
     const per = pay.per;
     stepMonths = 12 / per;
-    const total = Math.max(1, Math.ceil((months / 12) * per - 1e-9));
+    // Jovial, 16 Dec: the periods run from the course start to Course ends (the CoE's end date) when it's entered, else
+    // for the course's own length; a last period the course ends inside is pro-rated by the months it covers
+    const len = f.end && start && f.end > start ? monthsBetween(start, f.end) : months;
+    const total = Math.max(1, Math.ceil((len / 12) * per - 1e-9));
     for (let k = 1; k <= total; k++) {
       const y = Math.ceil(k / per), p = ((k - 1) % per) + 1;
       const pStart0 = plusMonths(start, ((k - 1) * 12) / per);
@@ -239,44 +241,24 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
       const d = moved && d0.estimated && d0.date < plusMonths(pStart0, leaveMonths) && !dateHeld(k) ? { ...d0, date: plusMonths(d0.date, leaveMonths), why: `${d0.why}, moved ${leaveMonths} months by the leave of absence (${dayText(lv!.from)} to ${dayText(lv!.to)})` } : moved && d0.estimated ? { ...d0, why: `${d0.why}, after the leave of absence (${dayText(lv!.from)} to ${dayText(lv!.to)})` } : d0;
       const yearFee = f.yearFees?.[y - 1];
       const gross = yearFee != null ? yearFee : (f.tuition ?? 0);
-      const fee = roundMoney(net(gross) / per);
+      const part = Math.min(1, Math.max(0, (len - (k - 1) * (12 / per)) / (12 / per)));
+      const inYear = Math.min(per, total - (y - 1) * per);
+      // a year's fee entered for a year the course ends inside is that year's actual fee: shared by its periods, not pro-rated
+      const actual = yearFee != null && y > 1 && len - (y - 1) * 12 < 12 - 1e-9;
+      const fee = actual ? roundMoney(net(gross) / inYear) : roundMoney((net(gross) / per) * (part < 1 - 1e-9 ? part : 1));
+      const proRated = !actual && part < 1 - 1e-9;
       const estimateFee = y > 1 && yearFee == null;
-      const feeWhy = `${y === 1 ? 'the tuition fee a year' : yearFee != null ? `year ${y}’s fee` : `no fee for year ${y} on the application, so the first year’s (an estimate until Admissions adds it)`} ${gross.toLocaleString('en-GB')}` + (T.feeBasis === 'Tuition after scholarship' && f.scholarship ? ` less the scholarship ${f.scholarship.toLocaleString('en-GB')}` : '') + (per > 1 ? `, ÷ ${per}` : '');
+      const feeWhy = `${y === 1 ? 'the tuition fee a year' : yearFee != null ? `year ${y}’s fee` : `no fee for year ${y} on the application, so the first year’s (an estimate until Admissions adds it)`} ${gross.toLocaleString('en-GB')}` + (proRated ? `, pro-rated: the course ends ${Math.round(part * (12 / per) * 10) / 10} months into this ${pay.one.toLowerCase()}` : '') + (T.feeBasis === 'Tuition after scholarship' && f.scholarship ? ` less the scholarship ${f.scholarship.toLocaleString('en-GB')}` : '') + (per > 1 ? `, ÷ ${per}` : '');
       out.push({ k, y, p, slot: `p${k}`, label: per === 1 ? `Year ${y}` : `${pay.one} ${k}${per > 1 ? ` (year ${y}, ${pay.one.toLowerCase()} ${p})` : ''}`, start: pStart, date: d.date, estimated: d.estimated, dateWhy: d.why, fee, feeWhy, frac: 1, chargeWhy: '', estimateFee });
     }
-  } else if (T.payUnit === 'Per unit') {
-    (f.units ?? []).forEach((u, i) => {
-      const date = u.census || plusDays(start, 7 * fb);
-      const y = Math.floor(Math.max(0, monthsBetween(start, date)) / 12) + 1;
-      out.push({ k: i + 1, y, p: i + 1, slot: `u${i + 1}`, label: `Unit ${i + 1}: ${u.name}`, start: date, date, estimated: !u.census, dateWhy: u.census ? `the unit’s census date, ${dayText(u.census)}` : `no census date for the unit: start + ${fb} weeks (estimated)`, fee: u.fee, feeWhy: `the unit fee on the application, ${u.fee.toLocaleString('en-GB')}`, frac: 1, chargeWhy: '', estimateFee: false });
-    });
-    if (!(f.units ?? []).length) missing.push('units');
-  } else {
-    [...(f.feePayments ?? [])]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .forEach((x, i) => {
-        const y = Math.floor(Math.max(0, monthsBetween(start, x.date)) / 12) + 1;
-        out.push({ k: i + 1, y, p: i + 1, slot: `f${i + 1}`, label: `Fee payment ${i + 1} (${dayText(x.date)})`, start: x.date, date: x.date, estimated: false, dateWhy: `the day the student paid, ${dayText(x.date)}`, fee: x.amount, feeWhy: `the fee payment of ${x.amount.toLocaleString('en-GB')} on ${dayText(x.date)}`, frac: 1, chargeWhy: '', estimateFee: false });
-      });
   }
   // how long it's chargeable (IP14)
   const ch = T.charge ?? { unit: 'Years', n: 1 };
   const chMonths = CHARGE_UNITS.find((x) => x.label === ch.unit)?.months ?? 0;
-  const ppy = f.points ?? DEF_POINTS;
-  if (ch.unit === 'Credit points' && f.points == null) warn.push(`pays on the first ${ch.n} credit points, but the application doesn’t say how many the programme is worth a year: ${DEF_POINTS} is assumed`);
-  let left: number | null = ch.unit === 'Fees up to' ? ch.n ?? null : ch.unit === 'Credit points' ? ch.n ?? 0 : null;
+  let left: number | null = ch.unit === 'Fees up to' ? ch.n ?? null : null;
   out.forEach((q) => {
     if (ch.unit === 'Whole course') q.chargeWhy = 'chargeable for the whole course';
-    else if (ch.unit === 'Credit points') {
-      const pts = ppy * (pay.per ? 1 / pay.per : 1);
-      const take = Math.max(0, Math.min(pts, left ?? 0));
-      q.frac = pts ? take / pts : 0;
-      left = (left ?? 0) - take;
-      q.chargeWhy = take >= pts ? `all ${roundMoney(pts)} points of this period are within the first ${ch.n}` : take > 0 ? `only ${roundMoney(take)} of its ${roundMoney(pts)} points are within the first ${ch.n}` : `beyond the first ${ch.n} points`;
-    } else if (ch.unit === 'Units') {
-      q.frac = T.payUnit === 'Per unit' && q.k <= (ch.n ?? 0) ? 1 : T.payUnit === 'Per unit' ? 0 : 1;
-      q.chargeWhy = T.payUnit === 'Per unit' ? (q.frac ? `unit ${q.k} of the ${ch.n} chargeable` : `beyond the ${ch.n} chargeable units`) : 'a unit limit applies only when commission is paid per unit';
-    } else if (ch.unit === 'Fees up to') {
+    else if (ch.unit === 'Fees up to') {
       if (left == null) q.chargeWhy = 'every fee payment is chargeable';
       else {
         const take = Math.max(0, Math.min(q.fee, left));

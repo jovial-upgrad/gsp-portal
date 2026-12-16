@@ -17,7 +17,7 @@ import { CURRENCY } from '../../data/courses';
 import { sampleFx } from '../../admin/data/config';
 import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso } from '../../institution/data/records';
 import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
-import { BandBonusEditor, ExtrasEditor, RateRowsEditor, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad } from './editors';
+import { BandBonusEditor, ExtrasEditor, RateRowsEditor, RuleCard, RuleList, newRowId, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad } from './editors';
 import { catalogue, commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   CHARGE_UNITS,
@@ -26,6 +26,7 @@ import {
   fromExtras,
   toExtras,
   type Extra,
+  type PayTerms,
   countedText,
   COUNTRY_BY,
   type CountryBy,
@@ -65,6 +66,79 @@ const options = (list: readonly string[]) =>
   ));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const chargeNeedsN = (u: ChargeUnit) => u !== CHARGE_UNITS[0].label;
+/** Jovial, 16 Dec: the "When GSP is paid" fields, once for every level and again for each set of levels that differs. */
+type PayVals = Pick<TermsBody, 'payUnit' | 'charge' | 'invoiceOn' | 'invoiceWeeks' | 'payDays' | 'claimMonths'>;
+const chargesFor = (pu: PayUnit): string[] => [...(PAY_UNITS.find((x) => x.label === pu)?.charges ?? CHARGE_UNITS.map((x) => x.label))];
+/** A frequency's own Chargeable for: kept when it still fits, else its own count (Semesters for Semester), else the whole course. */
+const payUnitChange = (v: PayVals, pu: PayUnit): Partial<PayVals> => {
+  const ok = chargesFor(pu);
+  if (ok.includes(v.charge.unit)) return { payUnit: pu };
+  const own = ok.find((c) => c !== 'Whole course' && c.startsWith(PAY_UNITS.find((x) => x.label === pu)!.one));
+  return { payUnit: pu, charge: (own ? { unit: own, n: v.charge.n ?? 1 } : { unit: CHARGE_UNITS[0].label, n: null }) as Charge };
+};
+const payErrors = (v: PayVals) => ({
+  invoice: !v.invoiceOn ? 'Choose when GSP invoices.' : null,
+  invWeeks: v.invoiceWeeks != null && !wholeIn(v.invoiceWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
+  charge: chargeNeedsN(v.charge.unit) && !(v.charge.n != null && v.charge.n > 0) ? 'How many.' : null,
+  payDays: !wholeIn(v.payDays, 1, 180) ? 'A whole number from 1 to 180.' : null,
+  claim: v.claimMonths != null && !wholeIn(v.claimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
+});
+function PayFields({ idp, v, set, tried }: { idp: string; v: PayVals; set: (p: Partial<PayVals>) => void; tried: boolean }) {
+  const err = payErrors(v);
+  const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const chargeList = chargesFor(v.payUnit);
+  if (!chargeList.includes(v.charge.unit)) chargeList.push(v.charge.unit);
+  return (
+    <>
+      <Group title="What it pays for">
+        <Row>
+          <Field id={`${idp}-unit`} label="Commission frequency" required hint="Paid each year, semester, trimester or term.">
+            <SelectInput id={`${idp}-unit`} value={v.payUnit} onChange={(e) => set(payUnitChange(v, e.target.value as PayUnit))}>
+              {options(PAY_UNITS.map((x) => x.label))}
+            </SelectInput>
+          </Field>
+          <div className="ced__pair">
+            <Field id={`${idp}-charge`} label="Chargeable for" required hint={`The choices follow the frequency (${v.payUnit.toLowerCase()}).`}>
+              <SelectInput id={`${idp}-charge`} value={v.charge.unit} onChange={(e) => set({ charge: { unit: e.target.value as ChargeUnit, n: v.charge.n ?? 1 } as Charge })}>
+                {options(chargeList)}
+              </SelectInput>
+            </Field>
+            {chargeNeedsN(v.charge.unit) && (
+              <Field id={`${idp}-charge-n`} label="How many" required error={show('charge')}>
+                <TextInput id={`${idp}-charge-n`} inputMode="decimal" value={numText(v.charge.n)} invalid={!!show('charge')} onChange={(e) => set({ charge: { ...v.charge, n: numOf(e.target.value) } })} />
+              </Field>
+            )}
+          </div>
+        </Row>
+      </Group>
+      <Group title="Invoiced">
+        <Row>
+          <div className="ced__pair">
+            {/* Jovial, 15 Dec (engineering walkthrough): no Earned on. This date is the line's date, and it's Ready to invoice from it plus the weeks */}
+            <Field id={`${idp}-invoice`} label="Invoice on" required error={show('invoice')} hint="The line’s date: it’s Ready to invoice from this date plus the weeks. A student who withdraws before it isn’t paid for.">
+              <SelectInput id={`${idp}-invoice`} value={v.invoiceOn ?? ''} placeholder="Choose" invalid={!!show('invoice')} onChange={(e) => set({ invoiceOn: (e.target.value || null) as InvoiceOn | null, invoiceWeeks: v.invoiceWeeks ?? 0 })}>
+                {options(INVOICE_ON)}
+              </SelectInput>
+            </Field>
+            <Field id={`${idp}-invoice-weeks`} label="Weeks after" optional error={show('invWeeks')} hint="0: on the day.">
+              <TextInput id={`${idp}-invoice-weeks`} inputMode="numeric" value={numText(v.invoiceWeeks ?? 0)} invalid={!!show('invWeeks')} onChange={(e) => set({ invoiceWeeks: numOf(e.target.value) })} />
+            </Field>
+          </div>
+        </Row>
+      </Group>
+      <Group title="Paid">
+        <Row>
+          <Field id={`${idp}-pay`} label="Pay within (days)" required error={show('payDays')} hint="After GSP’s invoice.">
+            <TextInput id={`${idp}-pay`} inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) as number })} />
+          </Field>
+          <Field id={`${idp}-claim`} label="Invoice window (months)" optional error={show('claim')} hint="After the study period ends. Lines near or past it are flagged. Empty: no limit.">
+            <TextInput id={`${idp}-claim`} inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} placeholder="No limit" onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
+          </Field>
+        </Row>
+      </Group>
+    </>
+  );
+}
 const state = (bad: boolean, filled: boolean, optional: boolean): SecState => (bad ? 'error' : filled ? 'done' : optional ? 'none' : 'todo');
 
 function Area({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -262,16 +336,6 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : commLevels(), s.settings.regionGroups, todayIso(), was ? from : undefined);
   const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
   // Jovial, 10 Dec: Chargeable for follows the commission frequency (PAY_UNITS' charges)
-  const chargesFor = (pu: PayUnit): string[] => [...(PAY_UNITS.find((x) => x.label === pu)?.charges ?? CHARGE_UNITS.map((x) => x.label))];
-  const chargeList = chargesFor(v.payUnit);
-  if (!chargeList.includes(v.charge.unit)) chargeList.push(v.charge.unit);
-  const setPayUnit = (pu: PayUnit) => {
-    const ok = chargesFor(pu);
-    if (ok.includes(v.charge.unit)) return set({ payUnit: pu });
-    // the frequency's own count (Semesters for Semester), else the whole course
-    const own = ok.find((c) => c !== 'Whole course' && c.startsWith(PAY_UNITS.find((x) => x.label === pu)!.one));
-    set({ payUnit: pu, charge: (own ? { unit: own, n: v.charge.n ?? 1 } : { unit: CHARGE_UNITS[0].label, n: null }) as Charge });
-  };
   const kindOf = (l: Level) => kinds[l] ?? (v.fixed[l] != null ? 'amt' : 'pct');
   const priced = levels.filter((l) => (kindOf(l) === 'amt' ? v.fixed[l] : v.rates[l]) != null);
   // Jovial, 15 Dec (engineering walkthrough): no blank rates for the levels the university's courses are at
@@ -288,11 +352,9 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     years: Object.entries(v.yearRates ?? {}).some(([l, ys]) => ys?.length && v.rates[l as Level] == null) ? 'Enter year 1’s rate for a level paid by year.' : Object.values(v.yearRates ?? {}).some((ys) => ys?.some((y) => !(y >= 0 && y <= 100))) ? 'Enter each year’s rate, from 0 to 100.' : null,
     cap: v.cap != null && !(v.cap > 0) ? 'An amount more than 0, or empty for no cap.' : null,
     rows: v.rateRows.map(rateRowBad).find(Boolean) ?? null,
-    invoice: !v.invoiceOn ? 'Choose when GSP invoices.' : null,
-    invWeeks: v.invoiceWeeks != null && !wholeIn(v.invoiceWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
-    charge: chargeNeedsN(v.charge.unit) && !(v.charge.n != null && v.charge.n > 0) ? 'How many.' : null,
-    payDays: !wholeIn(v.payDays, 1, 180) ? 'A whole number from 1 to 180.' : null,
-    claim: v.claimMonths != null && !wholeIn(v.claimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
+    ...payErrors({ ...v, payDays: v.payDays ?? NaN } as PayVals),
+    // Jovial, 16 Dec: each set of levels with its own "When GSP is paid" is complete, and no level is in two
+    levelPay: (v.payByLevel ?? []).some((p) => !p.levels.length) ? 'Choose the levels for each set of payment terms.' : (v.payByLevel ?? []).some((p) => Object.values(payErrors(p)).some(Boolean)) ? 'Complete the payment terms for each set of levels.' : new Set((v.payByLevel ?? []).flatMap((p) => p.levels)).size < (v.payByLevel ?? []).reduce((n, p) => n + p.levels.length, 0) ? 'A level can be in one set of payment terms only.' : null,
     gst: v.gst != null && !(v.gst >= 0 && v.gst <= 100) ? 'A number from 0 to 100.' : null,
     bands: v.bands.length ? bandsError(v.bands) : null,
     bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
@@ -319,6 +381,8 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     invoiceWeeks: v.invoiceWeeks ?? 0,
     charge: chargeNeedsN(v.charge.unit) ? v.charge : { unit: v.charge.unit, n: null },
     payDays: v.payDays!,
+    // Jovial, 16 Dec: levels paid differently, each with its own dates (from its Invoice on); none: no key
+    ...((v.payByLevel ?? []).length ? { payByLevel: v.payByLevel!.map((p) => ({ ...p, ...triggerOf(p.invoiceOn!, p.invoiceWeeks ?? 0), invoiceWeeks: p.invoiceWeeks ?? 0, charge: chargeNeedsN(p.charge.unit) ? p.charge : { unit: p.charge.unit, n: null } })) } : { payByLevel: undefined }),
     promos: v.promos.map((p) => ({ ...p, name: p.name.trim(), cond: cleanCond(p.cond) })),
     bonus: v.bonus.map((b) => ({ ...b, name: b.name.trim(), cond: cleanCond(b.cond) })),
     addl: v.addl.map((a) => ({ ...a, desc: a.desc.trim(), cond: cleanCond(a.cond) })),
@@ -517,56 +581,35 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           <RateRowsEditor id="cut-rows" rows={v.rateRows} onChange={(rateRows) => set({ rateRows })} o={o} cur={cur} tried={tried} />
         </ESection>
 
-        <ESection id="pay" title="When GSP is paid" lead="When GSP invoices each study period’s commission, and how long the university has to pay." info={sec('pay')} error={bad('invoice', 'invWeeks', 'charge', 'payDays', 'claim', 'gst')}>
-          <Group title="What it pays for">
+        <ESection id="pay" title="When GSP is paid" lead="When GSP invoices each study period’s commission, and how long the university has to pay." info={sec('pay')} error={bad('invoice', 'invWeeks', 'charge', 'payDays', 'claim', 'gst', 'levelPay')}>
+          {(v.payByLevel ?? []).length > 0 && <p className="cform__hint">For every program level not in a set below.</p>}
+          <PayFields idp="cut" v={{ ...v, payDays: v.payDays as number }} set={(p) => set(p as Partial<TermsDraft>)} tried={tried} />
+          <Group title="GST">
             <Row>
-              <Field id="cut-unit" label="Commission frequency" required hint="Paid each year, semester, trimester or term; per unit of study (Admissions enters the units); or on each fee payment.">
-                <SelectInput id="cut-unit" value={v.payUnit} onChange={(e) => setPayUnit(e.target.value as PayUnit)}>
-                  {options(PAY_UNITS.map((x) => x.label))}
-                </SelectInput>
-              </Field>
-              <div className="ced__pair">
-                <Field id="cut-charge" label="Chargeable for" required hint={`The choices follow the frequency (${v.payUnit.toLowerCase()}).`}>
-                  <SelectInput id="cut-charge" value={v.charge.unit} onChange={(e) => set({ charge: { unit: e.target.value as ChargeUnit, n: v.charge.n ?? 1 } as Charge })}>
-                    {options(chargeList)}
-                  </SelectInput>
-                </Field>
-                {chargeNeedsN(v.charge.unit) && (
-                  <Field id="cut-charge-n" label={v.charge.unit === 'Fees up to' ? `Up to${cur ? ` (${cur})` : ''}` : 'How many'} required error={show('charge')}>
-                    <TextInput id="cut-charge-n" inputMode="decimal" value={numText(v.charge.n)} invalid={!!show('charge')} onChange={(e) => set({ charge: { ...v.charge, n: numOf(e.target.value) } })} />
-                  </Field>
-                )}
-              </div>
-            </Row>
-          </Group>
-          <Group title="Invoiced">
-            <Row>
-              <div className="ced__pair">
-                {/* Jovial, 15 Dec (engineering walkthrough): no Earned on. This date is the line's date, and it's Ready to invoice from it plus the weeks */}
-                <Field id="cut-invoice" label="Invoice on" required error={show('invoice')} hint="The line’s date: it’s Ready to invoice from this date plus the weeks. A student who withdraws before it isn’t paid for.">
-                  <SelectInput id="cut-invoice" value={v.invoiceOn ?? ''} placeholder="Choose" invalid={!!show('invoice')} onChange={(e) => set({ invoiceOn: (e.target.value || null) as InvoiceOn | null, invoiceWeeks: v.invoiceWeeks ?? 0 })}>
-                    {options(INVOICE_ON)}
-                  </SelectInput>
-                </Field>
-                <Field id="cut-invoice-weeks" label="Weeks after" optional error={show('invWeeks')} hint="0: on the day.">
-                  <TextInput id="cut-invoice-weeks" inputMode="numeric" value={numText(v.invoiceWeeks ?? 0)} invalid={!!show('invWeeks')} onChange={(e) => set({ invoiceWeeks: numOf(e.target.value) })} />
-                </Field>
-              </div>
-            </Row>
-          </Group>
-          <Group title="Invoices">
-            <Row cols={3}>
-              <Field id="cut-pay" label="Pay within (days)" required error={show('payDays')} hint="After GSP’s invoice.">
-                <TextInput id="cut-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) })} />
-              </Field>
-              <Field id="cut-claim" label="Invoice window (months)" optional error={show('claim')} hint="After the study period ends. Lines near or past it are flagged. Empty: no limit.">
-                <TextInput id="cut-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} placeholder="No limit" onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
-              </Field>
               {/* R202 (Jovial, 27 Nov): GST per university, by default its country's rate from Settings */}
               <Field id="cut-gst" label="GST (%)" optional error={show('gst')} hint={`Empty: ${u ? `${u.country}’s ${s.settings.gst?.[u.country as keyof typeof s.settings.gst] ?? 0}%` : 'the country’s rate'}, from Settings.`}>
                 <TextInput id="cut-gst" inputMode="decimal" value={numText(v.gst ?? null)} invalid={!!show('gst')} onChange={(e) => set({ gst: numOf(e.target.value) })} />
               </Field>
             </Row>
+          </Group>
+          {/* Jovial, 16 Dec: some program levels can be paid differently (frequency, chargeable for, invoice on, pay within) */}
+          <Group title="Paid differently for some levels">
+            <RuleList id="cut-paylv" empty="Every level is paid as above." add="Add payment terms for some levels" onAdd={() => set({ payByLevel: [...(v.payByLevel ?? []), { id: newRowId('pl'), levels: [], payUnit: v.payUnit, charge: v.charge, trigger: v.trigger || 'Census date', triggerWeeks: v.triggerWeeks, invoiceOn: v.invoiceOn ?? null, invoiceWeeks: v.invoiceWeeks ?? 0, payDays: (v.payDays ?? 30) as number, claimMonths: v.claimMonths ?? null }] })} error={tried ? err.levelPay : null}>
+              {(v.payByLevel ?? []).map((p, i) => {
+                const up = (x: Partial<PayTerms>) => set({ payByLevel: (v.payByLevel ?? []).map((q, j) => (j === i ? { ...q, ...x } : q)) });
+                const taken = (v.payByLevel ?? []).filter((_, j) => j !== i).flatMap((q) => q.levels);
+                return (
+                  <RuleCard key={p.id} title={p.levels.length ? p.levels.join(', ') : `Levels ${i + 1}`} removeLabel={`Remove payment terms ${i + 1}`} onRemove={() => set({ payByLevel: (v.payByLevel ?? []).filter((_, j) => j !== i) })}>
+                    <Field id={`cut-paylv-levels-${i}`} label="Program levels" required className="crule__wide" hint="These levels are paid as below; every other level as above.">
+                      <MultiPick id={`cut-paylv-levels-${i}`} label="Program levels" value={p.levels} options={levels.filter((l) => !taken.includes(l))} onChange={(x) => up({ levels: x as Level[] })} empty="Choose levels" />
+                    </Field>
+                    <div className="crule__wide">
+                      <PayFields idp={`cut-paylv-${i}`} v={p} set={(x) => up(x as Partial<PayTerms>)} tried={tried} />
+                    </div>
+                  </RuleCard>
+                );
+              })}
+            </RuleList>
           </Group>
         </ESection>
 
