@@ -36,13 +36,14 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   { const { p, ctx } = await open('rp-ops');
     await nav(p, 'Recruitment partners'); await openRow(p, 'Horizon Overseas');
     await tab(p, 'Documents').click(); await wait(p, 600);
+    await p.locator('#orp-docs-others').click(); await wait(p, 500); // 15 Dec: Documents › Others
     const row = p.locator('.recdocs tbody tr').first();
     const file = (await row.locator('.recdocs__name').innerText()).trim();
-    await row.getByRole('button', { name: /^Edit details of/ }).click(); await wait(p, 500);
+    await row.getByRole('button', { name: /^Edit / }).click(); await wait(p, 500);
     const dlg = p.getByRole('dialog');
     ok('RP › Documents › Edit details: Category and Sub Category, as filed', (await dlg.locator('select').count()) >= 1 && /Filed under/.test(await dlg.innerText()));
     await dlg.getByRole('button', { name: 'Save' }).click(); await wait(p, 300);
-    ok('…saving it where it already is says so', /already filed there/.test(await dlg.innerText()));
+    ok('…saving it where it already is says so', /Change the category or choose a new file/.test(await dlg.innerText()));
     await p.selectOption('#orp-files-ed-category', 'Due Diligence'); await wait(p, 200);
     await p.selectOption('#orp-files-ed-sub', 'Memberships'); await wait(p, 200);
     await dlg.getByRole('button', { name: 'Save' }).click(); await wait(p, 700);
@@ -53,13 +54,13 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…logged: moved from … to Due Diligence / Memberships, by whom, no file name', /Document moved from .+ to Due Diligence \/ Memberships by /.test(logs) && !logs.includes(`moved ${file}`), (logs.match(/Document moved[^\n]*/) || [''])[0]);
     await nav(p, 'Master Partners'); await p.locator('main tbody tr, main .irow__open').first().click(); await wait(p, 800);
     await tab(p, 'Documents').click(); await wait(p, 600);
-    ok('MP › Documents: Edit details on each row', (await p.locator('.recdocs tbody tr').first().getByRole('button', { name: /^Edit details of/ }).count()) === 1);
+    ok('MP › Documents: Edit details on each row', (await p.locator('.recdocs tbody tr').first().getByRole('button', { name: /^Edit / }).count()) === 1);
     await ctx.close(); }
   { const { p, ctx } = await open('institution-partner');
     await nav(p, 'Universities'); await openRow(p, 'Flinders University');
     await tab(p, 'Documents').click(); await wait(p, 600);
     const row = p.locator('.recdocs tbody tr').first();
-    await row.getByRole('button', { name: /^Edit details of/ }).click(); await wait(p, 500);
+    await row.getByRole('button', { name: /^Edit / }).click(); await wait(p, 500);
     ok('University › Edit details: Category only (no sub-categories)', (await p.locator('#iu-docs-ed-category').count()) === 1 && (await p.locator('#iu-docs-ed-sub').count()) === 0);
     const cur = await p.inputValue('#iu-docs-ed-category');
     const other = (await p.$$eval('#iu-docs-ed-category option', (o) => o.map((x) => x.value))).find((v) => v && v !== cur);
@@ -70,7 +71,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   { const { p, ctx } = await open('gsp-view');
     await nav(p, 'Recruitment partners'); await openRow(p, 'Horizon Overseas');
     await tab(p, 'Documents').click(); await wait(p, 600);
-    ok('View Only: no Edit details', (await p.getByRole('button', { name: /^Edit details of/ }).count()) === 0);
+    ok('View Only: no Edit details', (await p.getByRole('button', { name: /^Edit .+\.(pdf|docx?|jpe?g|png)$/i }).count()) === 0);
     await ctx.close(); }
 
   /* ---------- one list of an RP's threads, for every role; the title in Figtree ---------- */

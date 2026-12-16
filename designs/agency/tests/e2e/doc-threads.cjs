@@ -36,11 +36,12 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   { const { p, ctx } = await open('gsp-admin');
     await nav(p, 'Recruitment partners'); await openRow(p, 'Horizon Overseas');
     await tab(p, 'Documents').click(); await wait(p, 600);
+    await p.locator('#orp-docs-others').click(); await wait(p, 500); // 15 Dec: Documents › Others
     ok('Admin › RP › Documents: Upload', (await p.locator('main').getByRole('button', { name: 'Upload a document' }).count()) > 0);
-    ok('…replace and delete on each row', (await p.locator('.recdocs tbody tr').first().getByRole('button', { name: /^(Replace|Delete)/ }).count()) >= 1);
-    const marks = p.locator('.recdocs__mig');
-    ok('…migrated documents: their old-platform uploader, marked “Old platform”', (await marks.count()) > 0 && (await marks.first().innerText()).trim() === 'Old platform' && !/\bMigrated\b/.test(await p.locator('.recdocs').innerText()));
-    const by = await p.locator('.recdocs tbody tr', { has: p.locator('.recdocs__mig') }).first().locator('td[data-label="Added By"]').innerText();
+    ok('…edit and delete on each row', (await p.locator('.recdocs tbody tr').first().getByRole('button', { name: /^(Edit |Delete)/ }).count()) >= 1);
+    // Jovial, 16 Dec: no "Old platform" tag
+    ok('…no Old platform tag', (await p.locator('.recdocs__mig').count()) === 0 && !/Old platform|\bMigrated\b/.test(await p.locator('.recdocs').innerText()));
+    const by = await p.locator('.recdocs tbody tr').first().locator('td[data-label="Added By"]').innerText();
     ok('…Added By names a person', /^[A-Z][a-z]+ [A-Z][a-z]+/.test(by.trim()), by);
     await nav(p, 'Universities'); await openRow(p, 'Flinders University');
     await tab(p, 'Documents').click(); await wait(p, 600);

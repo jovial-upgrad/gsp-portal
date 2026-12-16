@@ -20,7 +20,6 @@ import { RP_STATUSES, dateText, rpStatusLabel, todayIso, type RpStatus } from '.
 import { useRecordThreads } from '../../components/Threads';
 import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
-import { fmtSize } from '../../screens/signup/docs';
 import { HistoryButton, HistorySheet, backsOf, docSteps, type DocEvent } from './Docs';
 import { saveRecord, useComm } from '../../finance/commission/store';
 import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, likelyDuplicates, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
@@ -679,9 +678,7 @@ function RpPage({
                               <button type="button" className="btn btn--link ops-strong" onClick={() => setPop({ kind: 'preview', name: agreementName(a), file: a.file.name })}>
                                 {agreementName(a)}
                               </button>
-                              <span className="irow__sub">
-                                {a.file.name} · {fmtSize(a.file.size)}
-                              </span>
+                              {/* Jovial, 16 Dec: no file name and size under the agreement's name (its name opens the preview) */}
                               {a.notes && <span className="irow__sub">{a.notes}</span>}
                             </td>
                             <td>

@@ -130,7 +130,7 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
                 <th scope="col">How GSP pays</th>
                 <th scope="col">Split of GSP’s commission</th>
                 <th scope="col">Its RPs</th>
-                <th scope="col">In force</th>
+                <th scope="col">Active</th>
                 <th scope="col">
                   <span className="vh">Actions</span>
                 </th>
@@ -278,7 +278,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const peek = v.model ? mpParts({ model: v.model, share: v.share ?? 0, fromRp: v.fromRp }, peekShare) : null;
   return (
     <>
-    <FormSheet open={!!form} title={was ? `Edit ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `${now ? `In force today: ${MP_MODEL_LABEL[now.T.model]}, ${pct(now.T.share)}. ` : ''}Your changes make a new version from the date you pick.` : 'What GSP pays on the students of a master partner’s RPs.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'} dirty={dirty}>
+    <FormSheet open={!!form} title={was ? `Edit ${mpName(was.mp)}’s terms` : 'Add master partner terms'} sub={form?.seed ? `Restoring version ${form.seed.n}’s terms as a new version. Check them, pick the date, and save.` : was ? `${now ? `Active today: ${MP_MODEL_LABEL[now.T.model]}, ${pct(now.T.share)}. ` : ''}Your changes make a new version from the date you pick.` : 'What GSP pays on the students of a master partner’s RPs.'} onClose={onClose} onSave={save} saveLabel={was ? 'Save version' : 'Save'} dirty={dirty}>
       {was && (
         <div className="iform__wide">
           <VersionLead n={n} replaces={nv.replaces(v.from)} since={sinceText(vs.length, was.from, nv.replaces(v.from), 'Intakes')} onVersions={was.earlier.length && onVersions ? onVersions : undefined}>

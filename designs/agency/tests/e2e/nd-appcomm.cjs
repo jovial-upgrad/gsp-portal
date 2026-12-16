@@ -38,7 +38,7 @@ const commTab = async (p) => { await p.locator('main [role=tab]:not(.akeys__tabs
   ok(await p.locator('.apc-wrap .apc-terms').count() === 1 && /Terms/.test(await p.locator('.apc-terms h2').innerText()), 'Terms folded to one line');
   await p.locator('.apc-terms button', { hasText: /^Show all/ }).click(); await wait(300);
   const terms = await p.locator('.apc-terms__all').innerText();
-  ok(/University pays GSP/.test(terms) && /GSP pays the RP/.test(terms) && /Terms in force/.test(terms), 'Show all: what every line is worked out from');
+  ok(/University pays GSP/.test(terms) && /GSP pays the RP/.test(terms) && /Active terms/.test(terms), 'Show all: what every line is worked out from');
   const main = await p.locator('main').innerText();
   ok(!/\bTiers\b/.test(main.replace(/Tiers? (?:band|apply)/g, '')) && !/Who sees what/.test(main), 'no Tiers section and no Who sees what (decided)');
   ok(await p.locator('main .clines--app, main .citem, main [id^=citem-]').count() > 0, 'the lines are on the tab');

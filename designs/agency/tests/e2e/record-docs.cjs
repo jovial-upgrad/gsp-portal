@@ -45,7 +45,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
   const sheet = (p) => p.locator('.sheet').last();
   const logs = async (p) => { await tab(p, 'Logs').click(); await wait(p, 400); return (await p.locator('main ol').allInnerTexts()).join('\n'); };
   const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
-  const editsIn = async (p) => (await p.locator('.recdocs button, .irsec:has(.recdocs) .irsec__head button').evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim()))).filter((x) => /^(Upload a document|Replace|Delete)/.test(x));
+  const editsIn = async (p) => (await p.locator('.recdocs button, .irsec:has(.recdocs) .irsec__head button').evaluateAll((e) => e.map((x) => (x.getAttribute('aria-label') || x.textContent).trim()))).filter((x) => /^(Upload a document|Edit |Delete)/.test(x));
 
   /* ---------- RP Ops: an RP's Documents ---------- */
   { const { p, ctx } = await open('rp-ops');
@@ -60,7 +60,8 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('Documents: File Name, Category, Sub Category, Added By, Added On', (await heads(p)).join('|') === 'File Name|Category|Sub Category|Added By|Added On', (await heads(p)).join('|'));
     ok('…the line under the title says what it holds', (await p.locator('.irsec:has(#orp-files) .irsec__note').innerText()).includes('from the old platform'));
     const all = await p.locator('main').innerText();
-    ok('…migrated documents name who uploaded them on the old platform, marked “Old platform”, on their original date', (await p.locator('.recdocs__mig').count()) > 0 && (await p.locator('.recdocs__mig').first().innerText()).trim() === 'Old platform' && /20(22|23|24)/.test(all));
+    // Jovial, 16 Dec: no “Old platform” tag
+    ok('…migrated documents name who uploaded them on the old platform, on their original date, with no Old platform tag', (await p.locator('.recdocs__mig').count()) === 0 && !/Old platform/.test(all) && /20(22|23|24)/.test(all));
     ok('…none of the onboarding files are copied in', !(await p.locator('.recdocs').innerText()).includes('Business_registration_certificate.pdf'));
     ok('…20 a page, with the pager', (await rows(p).count()) === 20 && (await p.locator('.ipager__n').innerText()).includes('of 23'), await p.locator('.ipager__n').innerText().catch(() => ''));
     const dates = await p.locator('.recdocs__on').allInnerTexts();
@@ -99,11 +100,12 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await sheet(p).getByRole('button', { name: 'Close' }).first().click(); await wait(p, 400);
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), rows(p).first().getByRole('button', { name: /^Download/ }).click()]);
     ok('download: the file downloads', !!dl && /\.pdf$/.test(dl.suggestedFilename()), dl ? dl.suggestedFilename() : 'none');
-    // replace
-    await rows(p).first().getByRole('button', { name: /^Replace/ }).click(); await wait(p, 500);
-    ok('replace: it says where it stays', (await sheet(p).innerText()).includes('Agreement: Certificate'));
-    await p.setInputFiles('#orp-files-file', PDF('HOR-authorised-partner-certificate-2027-v2.pdf')); await wait(p, 200);
-    await sheet(p).getByRole('button', { name: 'Replace', exact: true }).click(); await wait(p, 600);
+    // replace: Jovial, 16 Dec: one Edit pop-up (category, sub-category, and a new file if wanted)
+    ok('no separate Replace button', (await rows(p).first().getByRole('button', { name: /^Replace/ }).count()) === 0);
+    await rows(p).first().getByRole('button', { name: /^Edit / }).click(); await wait(p, 500);
+    ok('edit: it says where it is filed, with category and an optional new file', /Agreement \/ Certificate/.test(await sheet(p).innerText()) && (await p.locator('#orp-files-ed-category').count()) === 1 && (await p.locator('#orp-files-ed-file').count()) > 0);
+    await p.setInputFiles('#orp-files-ed-file', PDF('HOR-authorised-partner-certificate-2027-v2.pdf')); await wait(p, 200);
+    await sheet(p).getByRole('button', { name: 'Save', exact: true }).click(); await wait(p, 600);
     ok('…replaced', (await rows(p).first().innerText()).includes('-v2.pdf'));
     // delete, asked first
     await rows(p).first().getByRole('button', { name: /^Delete/ }).click(); await wait(p, 400);
@@ -119,7 +121,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     // Master Partner
     await nav(p, 'Master Partners'); await openRow(p, 'Himalaya Partner Network'); await tab(p, 'Documents').click(); await wait(p, 500);
     ok('Master Partner › Documents: the same columns, Upload', (await heads(p)).join('|') === 'File Name|Category|Sub Category|Added By|Added On' && (await p.getByRole('button', { name: 'Upload a document' }).count()) === 1);
-    ok('…its documents filed (a migrated passport, the agreement RP Ops uploaded)', (await p.locator('.recdocs').innerText()).includes('Executed Agreement') && (await p.locator('.recdocs__mig').count()) === 1);
+    ok('…its documents filed (a migrated passport, the agreement RP Ops uploaded)', (await p.locator('.recdocs').innerText()).includes('Executed Agreement') && (await p.locator('.recdocs__mig').count()) === 0);
     await rows(p).first().getByRole('button', { name: /^Delete/ }).click(); await p.locator('.confirm').getByRole('button', { name: 'Delete' }).click(); await wait(p, 500);
     ok('…a delete is logged by kind', (await logs(p)).includes('Agreement: Executed Agreement deleted'));
     await ctx.close(); }
