@@ -108,28 +108,30 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     const owner = p.locator('.ops-doc', { hasText: 'Owner’s ID' });
     ok('RP Ops: the sent-back one reads “Re-upload requested”, next to its name', (await owner.innerText()).includes('Re-upload requested'));
     ok('…no upload or edit of the RP’s documents', (await p.locator('.ops-doc input[type=file]').count()) === 0 && (await p.locator('.ops-doc').getByRole('button', { name: /^(Upload|Replace|Edit)/ }).count()) === 0);
-    ok('…before the agreement is signed, a verified document can be sent back (undo verify)', (await p.getByRole('button', { name: /^Send back Company profile/ }).count()) === 1);
+    ok('…a verified document has no Send back (Jovial, 16 Dec)', (await p.getByRole('button', { name: /^Send back Company profile/ }).count()) === 0);
     const reg = p.locator('.ops-doc', { hasText: 'Business registration certificate' });
     await reg.locator('.ops-hist-btn').click(); await wait(p, 400);
     { const h = await p.locator('.sheet, [role=dialog]').last().innerText();
       ok('document history (pop-up, 16 Dec): the earlier file, sent back, with the reason and who decided', h.includes('Shop_licence.pdf') && /shop licence/i.test(h) && h.includes('Garima Bhardwaj'), h.slice(0, 300)); }
     await p.keyboard.press('Escape'); await wait(p, 300);
-    await p.getByRole('button', { name: /^Send back Company profile/ }).click(); await wait(p, 500);
+    // Jovial, 16 Dec: no Send back on verified documents; the RP uploads Owner’s ID again, then RP Ops sends it back
+    await owner.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
+    await owner.getByRole('button', { name: /^Send back/ }).click(); await wait(p, 500);
     const st = await sheet(p).innerText();
-    ok('Send back: says what it does, and asks the question', st.includes('Rejects this document and sends it to the RP to fix.') && st.includes('What’s wrong, and what should the RP fix?') && st.includes('undoes'), st.replace(/\s+/g, ' ').slice(0, 220));
+    ok('Send back: says what it does, and asks the question', st.includes('Rejects this document and sends it to the RP to fix.') && st.includes('What’s wrong, and what should the RP fix?') && !st.includes('undoes'), st.replace(/\s+/g, ' ').slice(0, 220));
     await sheet(p).getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 300);
     ok('…the answer is required', (await sheet(p).locator('.field__msg--error').count()) === 1);
     await p.fill('#ops-why', 'The profile is from 2019. Upload this year’s.'); await sheet(p).getByRole('button', { name: 'Reject and send back' }).click(); await wait(p, 600);
     const tb = await p.locator('.toast-wrap:has(.toast) .toast').first().boundingBox();
     ok('toast: top centre', !!tb && tb.y < 120 && Math.abs(tb.x + tb.width / 2 - (272 + (1440 - 272) / 2)) < 40, JSON.stringify(tb));
     await owner.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
-    ok('…the RP’s new file: Under review, the rejected one in its history', (await owner.innerText()).includes('Pending review') && (await owner.innerText()).includes('sent back once') && (await owner.locator('.ops-hist-btn').count()) === 1, await owner.innerText());
+    ok('…the RP’s new file: Under review, the rejected one in its history', (await owner.innerText()).includes('Pending review') && /sent back (once|twice)/.test(await owner.innerText()) && (await owner.locator('.ops-hist-btn').count()) === 1, await owner.innerText());
     await owner.getByRole('button', { name: /^Preview/ }).click(); await wait(p, 500);
     ok('preview: the larger window, zoom and rotate (RP Ops)', (await p.locator('.dprev__tools').count()) === 1);
     await sheet(p).getByRole('button', { name: 'Close' }).first().click(); await wait(p, 400);
     await p.getByRole('tab', { name: /Logs/ }).click(); await wait(p, 400);
     const logs = await p.locator('main').innerText();
-    ok('logs name the document type, never the file', logs.includes('Company profile sent back by Rohan Desai') && !/sent back by[^\n]*\.pdf/.test(logs));
+    ok('logs name the document type, never the file', /(Company profile|Owner’s ID) sent back by Rohan Desai/.test(logs) && !/sent back by[^\n]*\.pdf/.test(logs));
     // Horizon's agreement is signed: no Send back on its verified documents
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Horizon' }).click(); await wait(p, 800);
     await p.getByRole('tab', { name: /^Documents/ }).click(); await wait(p, 500);

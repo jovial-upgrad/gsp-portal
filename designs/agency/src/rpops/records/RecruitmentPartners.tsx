@@ -625,7 +625,8 @@ function RpPage({
                               </Button>
                             </EditOnly>
                           )}
-                          {back && (
+                          {/* Jovial, 16 Dec: no Send back on a verified document */}
+                          {back && d.state === 'With BAP' && (
                             <EditOnly>
                               <Button variant="secondary" size="sm" onClick={() => setPop({ kind: 'doc-back', doc: d })}>
                                 {SEND_BACK.action}
