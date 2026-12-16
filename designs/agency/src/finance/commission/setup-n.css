@@ -112,3 +112,11 @@
 /* Jovial, 16 Dec: a notice's Who gets it opens the RPs it reaches */
 .cset-who-open { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 0; text-align: left; white-space: normal; font-weight: inherit; }
 .cset-who-open .cset-list { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Jovial, 16 Dec: Retire's question lists the RPs on the agreement; a master partner's RPs, from Its RPs' count */
+.cset-asklist { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 2px; }
+.cset-mprps { list-style: none; margin: 0; padding: 0; display: grid; }
+.cset-mprps li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cset-mprps li:last-child { border-bottom: 0; }
+.cset-mprps li > span:first-child { display: grid; }
+.cset-chip[aria-pressed='false'] { border-color: var(--line); background: var(--surface); color: var(--text-2); }

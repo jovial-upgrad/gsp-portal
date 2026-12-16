@@ -18,7 +18,7 @@ import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
-import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
+import { agreementWords, diffWords, nextVersion, versionLabel, versionState, versionsOf } from './words';
 import { RuleCard, RuleList, IntakeRange, aheadMonths, MilestonesEditor, milestoneBad } from './editors';
 import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, uniCurrency, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
@@ -74,7 +74,7 @@ export function FormSheet({ open, title, sub, onClose, onSave, children, saveLab
   );
 }
 /** One part of a form (her Part): a number (or none), a title, a short line on what it's for, then its fields two across. */
-function NPart({ n, title, text, children, grid = true }: { n?: number; title: string; text?: ReactNode; children: ReactNode; /** Lay the fields out two across (else stacked). */ grid?: boolean }) {
+function NPart({ n, title, tag, text, children, grid = true }: { n?: number; title: string; /** Jovial, 16 Dec: a chip after the title, like the version whose terms the part shows. */ tag?: string; text?: ReactNode; children: ReactNode; /** Lay the fields out two across (else stacked). */ grid?: boolean }) {
   const id = `npart-${title.replace(/\W+/g, '-').toLowerCase()}`;
   return (
     <section className={`npart${n ? '' : ' npart--plain'}`} aria-labelledby={id}>
@@ -87,6 +87,7 @@ function NPart({ n, title, text, children, grid = true }: { n?: number; title: s
         <div>
           <h3 className="npart__title cform__sech" id={id}>
             {title}
+            {tag && <span className="npart__tag num">{tag}</span>}
           </h3>
           {text && <p className="npart__text">{text}</p>}
         </div>
@@ -147,6 +148,9 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const n = edit ? nv.number(from) : 1;
+  // Jovial, 16 Dec: the form opens on the latest version's terms (or the one being restored), and says which
+  const shownV = edit ? (seed ? vs[seed.n - 1] : vs[vs.length - 1]) : undefined;
+  const shownTag = shownV ? `Version ${shownV.n}` : undefined;
   const dirty = useDirty(open, { v, from });
   const save = () => {
     setTried(true);
@@ -180,7 +184,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   };
   return (
     <>
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit ? 'Your changes make a new version from the date you pick.' : 'An agreement GSP issues to RPs. Each RP record uses one.'} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Add agreement'} dirty={dirty}>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit && shownV ? `Showing ${versionLabel(shownV, vs.length).replace(/^Version/, 'version')}${versionState(shownV, todayIso()) === 'now' ? ', active today' : ''}. Your changes make a new version from the date you pick.` : 'An agreement GSP issues to RPs. Each RP record uses one.'} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Add agreement'} dirty={dirty}>
       {edit && (
         <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
           <Field id="cag-from" label="Applies from" required error={show('from')} hint={nv.hint(from)}>
@@ -197,7 +201,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
           <FilePick id="cag-doc" value={v.doc} accept=".pdf,application/pdf" maxMb={s.settings.maxFileMb} invalid={!!show('doc')} onTooBig={setBig} onChange={(doc) => set({ doc })} />
         </Field>
       </NPart>
-      <NPart n={2} title="The RP’s share" text="A share of GSP’s base commission on each student: flat, or by how many students the RP enrols." grid={false}>
+      <NPart n={2} title="The RP’s share" tag={shownTag} text="A share of GSP’s base commission on each student: flat, or by how many students the RP enrols." grid={false}>
         <div className="nlab">
           <span className="nlab__k" id="cag-type-k">
             Share type
@@ -223,17 +227,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
               </SelectInput>
             </Field>
           )}
-          {v.countedPer === 'Academic year' && (
-            <Field id="cag-ystart" label="Academic year starts in" required>
-              <SelectInput id="cag-ystart" value={String(v.yearStart ?? 1)} onChange={(e) => set({ yearStart: Number(e.target.value) })}>
-                {MONTH_NAMES.map((m, i) => (
-                  <option key={m} value={String(i + 1)}>
-                    {m}
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-          )}
+          {/* Jovial, 16 Dec: no academic year for an agreement (Counted per comes from COUNTED_PER) */}
         </div>
         {!flat && (
           <div className="ced__toggles">
@@ -242,7 +236,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
           </div>
         )}
       </NPart>
-      <NPart n={3} title="Payment">
+      <NPart n={3} title="Payment" tag={shownTag}>
         <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s approved invoice.">
           <TextInput id="cag-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) ?? NaN })} />
         </Field>

@@ -158,11 +158,12 @@ export type AnnuityRule = (typeof ANNUITY_RULES)[number];
 /** Jovial, 14 Dec: "Tier" (was Tiered by enrolments). */
 export const SHARE_TYPES = ['Flat', 'Tier'] as const;
 export type ShareType = (typeof SHARE_TYPES)[number];
-/** How an agreement's (or a notice's) bands count enrolments (Jovial, 10 Nov, D14: the same options as university terms; 13 Nov: no two intakes). */
-export const COUNTED_PER = ['Financial year', 'Calendar year', 'Academic year', 'Intake'] as const;
+/** How an agreement's bands count enrolments (Jovial, 10 Nov, D14; 13 Nov: no two intakes; 16 Dec: no academic year, as Nesil's). */
+export const COUNTED_PER = ['Financial year', 'Calendar year', 'Intake'] as const;
 export type CountedPer = (typeof COUNTED_PER)[number];
 /** Jovial, 15 Dec (engineering walkthrough): “Intake” reads “Intake (monthly)”, so it's clear each intake month counts on its own. */
 export const countedText = (c: string) => (c === 'Intake' ? 'Intake (monthly)' : c);
+/** Jovial, 16 Dec: an agreement can be retired again (reverses 15 Dec, R609): RP Ops can't send it; RPs on it keep it until they accept another. */
 export const AGREEMENT_STATUSES = ['Active', 'Retired'] as const;
 export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
 export const YES_NO = ['No', 'Yes'] as const;

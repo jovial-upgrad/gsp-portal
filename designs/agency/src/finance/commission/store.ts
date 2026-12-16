@@ -20,7 +20,7 @@ import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay, payFor } from './model';
+import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
@@ -349,6 +349,20 @@ export function saveAgreement(a: Omit<Agreement, 'created' | 'updated' | 'earlie
     const v = nextEarlier<AgreementTerms>(was.earlier, latestOf(was.earlier), agBody(was), was.updated, nextBody, from, withdraw);
     const next: Agreement = { ...was, ...a, updated: stamp(by), earlier: v.earlier };
     return withLog({ ...s, agreements: s.agreements.map((x) => (x.id === a.id ? next : x)) }, log('agreements', by, `${by} saved agreement ${a.name}: ${shareText(a)}${versionWords(v.kind, was.earlier.length + 1, from)}`));
+  });
+}
+/**
+ * Jovial, 16 Dec (reverses 15 Dec, R609): retire an agreement, or make it active again. A retired agreement isn't in RP
+ * Ops' Send agreement list or a new RP record's; the RPs on it keep it until they accept another (which moves their
+ * record), and Setup's RP records can show just them.
+ */
+export function setAgreementStatus(agId: string, status: AgreementStatus, by: string) {
+  setComm((s) => {
+    const was = s.agreements.find((x) => x.id === agId);
+    if (!was || was.status === status) return s;
+    const on = s.records.filter((r) => r.agreement === agId).length;
+    const words = status === 'Retired' ? `${by} retired agreement ${was.name}${on ? `; ${on} ${on === 1 ? 'RP keeps' : 'RPs keep'} it until they accept another` : ''}` : `${by} made agreement ${was.name} ${status.toLowerCase()} again`;
+    return withLog({ ...s, agreements: s.agreements.map((x) => (x.id === agId ? { ...x, status, updated: stamp(by) } : x)) }, log('agreements', by, words));
   });
 }
 /**

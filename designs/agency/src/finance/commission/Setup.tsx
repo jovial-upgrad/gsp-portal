@@ -17,14 +17,14 @@ import { agreementWords, chargeText, groupWords, mpWords, termsVersions, termsWo
 import { AgreementShare, MpTermsForm, MpTermsTab, ShareSteps, mpsWithoutTerms, type MpForm } from './MpTerms';
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
-import { nextInvoiceNumber, noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
-import { ctxMps, ctxOf, mpName, rpsOfMp } from './store';
+import { nextInvoiceNumber, noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus } from './engine';
+import { ctxMps, ctxOf, mpName, rpsOfMp, setAgreementStatus } from './store';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
-import { acceptedRps, addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
-import { COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
+import { addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
+import { AGREEMENT_STATUSES, COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import './setup-n.css';
@@ -116,7 +116,7 @@ const range = (b: Band) => `${b.from}${b.to === null ? '+' : `–${b.to}`}`;
  * missing, its search and filters, a table and Logs folded at its foot. `start` opens a tab (and a record's form) from a
  * Commission tab's Edit in Setup.
  */
-export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnly }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** Jovial, 9 Dec: the portal may only pick a notice's RPs and master partners (no adding, editing or ending notices). */ noticeRpsOnly?: boolean; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
+export function Setup({ me, say, start, openRp, apps, students, only, page, noticeRpsOnly }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** Jovial, 9 Dec: the portal may only pick a notice's RPs and master partners (no adding, editing or ending notices). */ noticeRpsOnly?: boolean; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
   const extra = useMemo(() => (apps && students ? enrolmentsOf(apps, students) : []), [apps, students]);
   const s = useComm();
   const tabKeys = useMemo(() => TABS.map((t) => t.key as string).filter((k) => !only || only.includes(k as SetupTab)), [only]);
@@ -124,12 +124,16 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
   // S23: the tab is in the address, and back and forward move between tabs
   useTabLink(page ?? '', page ? tab : '', tabKeys, (t) => pickRef.current(t as SetupTab));
   const [q, setQ] = useState('');
-  const [tile, setTile] = useState<'missing' | ''>('');
   // Jovial, 10 Dec: University terms filters by destination (the university's country); Nesil's single pick
   const [dest, setDest] = useState('');
   // Nesil: RP records filter by sales region, and by agreement from an agreement's "RPs on it"
   const [region, setRegion] = useState('');
   const [agFilter, setAgFilter] = useState('');
+  // Jovial, 16 Dec: RP records on a retired agreement, and the Agreements tab by status
+  const [retiredOnly, setRetiredOnly] = useState(false);
+  const [agSt, setAgSt] = useState('');
+  // Jovial, 16 Dec: a master partner's RPs, from its count on Master partners
+  const [mpRps, setMpRps] = useState<string | null>(null);
   const [ntSt, setNtSt] = useState('');
   const [recForm, setRecForm] = useState<{ rp: string | null; preset?: string } | null>(null);
   const [agForm, setAgForm] = useState<{ id: string | null; seed?: { body: AgreementTerms; n: number } } | null>(null);
@@ -149,7 +153,6 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
     seen.current = start.key;
     setTab(start.tab);
     setQ('');
-    setTile('');
     const o = start.open;
     if (!o) return;
     const isNew = o.startsWith('new:');
@@ -162,8 +165,9 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
   const pick = (k: SetupTab) => {
     setTab(k);
     setQ('');
-    setTile('');
     setAgFilter('');
+    setAgSt('');
+    setRetiredOnly(false);
   };
   pickRef.current = pick;
   const today = todayIso();
@@ -180,20 +184,6 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
     settings: ['Edit settings', () => setStForm(true), 'edit'],
   };
   const act = add[tab];
-  /** UI review, 8 Dec (C18), in Nesil's calm amber note: what's missing, and a button that shows those rows. */
-  const missing = (n: number, words: ReactNode, back: string) =>
-    n > 0 && (
-      <div className="cset-note" role="status">
-        <Icon name="info" size={18} />
-        <p>
-          <b className="num">{n}</b> {words}
-        </p>
-        <Button size="sm" variant="secondary" aria-pressed={!!tile} onClick={() => setTile(tile ? '' : 'missing')}>
-          {tile ? back : 'Show them'}
-        </Button>
-      </div>
-    );
-
   /* ---------- RP records ---------- */
   const allRps = ctxRps();
   const rpRows = useMemo(() => {
@@ -204,25 +194,33 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
       })
       .filter((x) => x.rp);
   }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
-  const withoutRecord = rpsWithoutRecord(s, acceptedRps());
-  const regions = [...new Set([...rpRows.map((x) => x.rp.region), ...withoutRecord.map((r) => r.region)].filter(Boolean) as string[])].sort();
-  const recShown = rpRows.filter((x) => has(q, x.rp.name, x.rp.code) && (!region || x.rp.region === region) && (!agFilter || x.r.agreement === agFilter));
-  const waitShown = withoutRecord.filter((r) => has(q, r.name, r.code) && (!region || r.region === region));
-  const recPg = usePaged(recShown, [q, region, agFilter]);
+  // Jovial, 16 Dec: no "accepted an agreement and no record yet" note (and its list); Add RP record still offers those RPs
+  const regions = [...new Set(rpRows.map((x) => x.rp.region).filter(Boolean) as string[])].sort();
+  const onRetired = rpRows.filter((x) => x.ag?.status === 'Retired');
+  const recShown = rpRows.filter((x) => has(q, x.rp.name, x.rp.code) && (!region || x.rp.region === region) && (!agFilter || x.r.agreement === agFilter) && (!retiredOnly || x.ag?.status === 'Retired'));
+  const recPg = usePaged(recShown, [q, region, agFilter, retiredOnly]);
+
 
   const rpsTab = (
     <>
-      {missing(withoutRecord.length, `${withoutRecord.length === 1 ? 'RP has' : 'RPs have'} accepted an agreement and ${withoutRecord.length === 1 ? 'has' : 'have'} no record yet. Their students earn nothing until one is added.`, 'Show records')}
       <Card
-        label={tile ? 'RPs without a record' : 'RP records'}
-        count={tile ? <Count n={waitShown.length} one="RP without a record" many="RPs without a record" /> : <Count n={recShown.length} one="record" many="records" />}
+        label="RP records"
+        count={<Count n={recShown.length} one="record" many="records" />}
         tools={
           <>
             <Search id="cset-rp-q" value={q} onChange={setQ} placeholder="RP name or RP ID" />
             <div className="cset-filter">
               <SelectMenu id="cset-rp-region" label="Sales region" value={region} onChange={setRegion} placeholder="Every sales region" options={[{ value: '', label: 'Every sales region' }, ...regions.map((r) => ({ value: r, label: r }))]} />
             </div>
-            {agFilter && !tile && (
+            {/* Jovial, 16 Dec: the RPs still on a retired agreement, to send each a new one */}
+            {(onRetired.length > 0 || retiredOnly) && (
+              <button type="button" className="cset-chip" aria-pressed={retiredOnly} onClick={() => setRetiredOnly(!retiredOnly)}>
+                <span className="num">{`On a retired agreement ${onRetired.length}`}</span>
+                {retiredOnly && <Icon name="close" size={14} />}
+                <span className="vh">{retiredOnly ? ': show every record' : ': show only them'}</span>
+              </button>
+            )}
+            {agFilter && (
               <button type="button" className="cset-chip" onClick={() => setAgFilter('')}>
                 {s.agreements.find((a) => a.id === agFilter)?.name ?? agFilter}
                 <Icon name="close" size={14} />
@@ -232,43 +230,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
           </>
         }
       >
-        {tile ? (
-          waitShown.length ? (
-            <div className="stab-wrap">
-              <table className="itab cset-tab">
-                <thead>
-                  <tr>
-                    <th scope="col">RP</th>
-                    <th scope="col">Sales region</th>
-                    <th scope="col">Agreement accepted</th>
-                    <th scope="col">
-                      <span className="vh">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {waitShown.map((r) => (
-                    <tr key={r.id}>
-                      <td>
-                        <span className="iw-strong">{r.name}</span>
-                        <span className="iw-sub num">{r.code}</span>
-                      </td>
-                      <td>{r.region}</td>
-                      <td className="num iw-nowrap">{dayText(allRps.find((x) => x.id === r.id)!.agreements.find((a) => a.status === 'accepted')?.effective ?? today)}</td>
-                      <td className="iw-acts">
-                        <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setRecForm({ rp: null, preset: r.id })}>
-                          Add record<span className="vh"> for {r.name}</span>
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <NoMatch what="RPs" onClear={() => (setQ(''), setRegion(''))} />
-          )
-        ) : recShown.length ? (
+        {recShown.length ? (
           <>
             <div className="stab-wrap">
               <table className="itab cset-tab">
@@ -321,15 +283,43 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
             <Pager pg={recPg} what="records" />
           </>
         ) : (
-          <NoMatch what="RP records" onClear={() => (setQ(''), setRegion(''), setAgFilter(''))} />
+          <NoMatch what="RP records" onClear={() => (setQ(''), setRegion(''), setAgFilter(''), setRetiredOnly(false))} />
         )}
       </Card>
     </>
   );
 
   /* ---------- Agreements ---------- */
-  // Jovial, 15 Dec (engineering walkthrough): agreements aren't retired, so the list shows them all
-  const agRows = s.agreements.filter((a) => has(q, a.name, a.doc?.name));
+  // Jovial, 16 Dec: agreements can be retired again (reverses 15 Dec, R609); the list filters by status, every one by default
+  const agBy = (st: string) => s.agreements.filter((a) => a.status === st).length;
+  const agRows = s.agreements.filter((a) => has(q, a.name, a.doc?.name) && (!agSt || a.status === agSt));
+  /** Retire asks first, naming the RPs on it: they keep it until they accept another; RP Ops can't send it. */
+  const retire = (id: string) => {
+    const a = s.agreements.find((x) => x.id === id);
+    if (!a) return;
+    const on = s.records.filter((r) => r.agreement === id).map((r) => rpName(r.rp));
+    ask(
+      `Retire ${a.name}?`,
+      'Retire',
+      <>
+        <p>RP Ops can no longer send it, and it isn’t offered for a new RP record. Lines already made on it don’t change.</p>
+        {on.length ? (
+          <>
+            <p>{on.length === 1 ? '1 RP is on it. It keeps it, and earns on it, until it accepts a new agreement; RP records’ “On a retired agreement” shows it.' : `${on.length} RPs are on it. They keep it, and earn on it, until each accepts a new agreement; RP records’ “On a retired agreement” shows them.`}</p>
+            <ul className="cset-asklist">
+              {on.slice(0, 8).map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+              {on.length > 8 && <li className="num">{`and ${on.length - 8} more`}</li>}
+            </ul>
+          </>
+        ) : (
+          <p>No RP is on it.</p>
+        )}
+      </>,
+      () => (setAgreementStatus(id, 'Retired', me), say(`${a.name} retired.`)),
+    );
+  };
   const agTab = (
     <Card
       label="Agreements"
@@ -337,6 +327,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
       tools={
         <>
           <Search id="cset-ag-q" value={q} onChange={setQ} placeholder="Agreement or its file" />
+          <Seg label="Status" id="cset-ag-status" value={agSt} onChange={setAgSt} opts={[['', `All ${s.agreements.length}`], ...AGREEMENT_STATUSES.filter((x) => agBy(x)).map((x) => [x, `${x} ${agBy(x)}`] as [string, string])]} />
         </>
       }
     >
@@ -366,6 +357,9 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
                 const items: MenuItem[] = [
                   { id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setAgForm({ id: a.id }) },
                   ...(a.earlier.length ? [{ id: 'versions', label: `Versions (${a.earlier.length + 1})`, icon: 'clock' as const, onPick: () => setVer({ kind: 'ag', id: a.id }) }] : []),
+                  a.status === 'Retired'
+                    ? { id: 'activate', label: 'Make active again', icon: 'refresh' as const, onPick: () => (setAgreementStatus(a.id, 'Active', me), say(`${a.name} is active again.`)) }
+                    : { id: 'retire', label: 'Retire', icon: 'close' as const, onPick: () => retire(a.id) },
                 ];
                 return (
                   <tr key={a.id}>
@@ -412,7 +406,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
           </table>
         </div>
       ) : (
-        <NoMatch what="agreements" onClear={() => setQ('')} />
+        <NoMatch what="agreements" onClear={() => (setQ(''), setAgSt(''))} />
       )}
     </Card>
   );
@@ -541,19 +535,17 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
 
   /* ---------- University terms ---------- */
   const unis = ctxUnis();
-  const withoutTerms = unisWithoutTerms(s, unis);
   const dests = [...new Set(unis.map((u) => u.country as string))].sort();
   const tmMatch = (u: (typeof unis)[number]) => has(q, u.name, ipName(u.ip)) && (!dest || u.country === dest);
   const tmRows = unis.filter((u) => s.terms.some((t) => t.uni === u.id)).filter(tmMatch);
-  const tmNone = withoutTerms.filter(tmMatch);
   // Jovial, 10 Dec: 10 universities a page
   const tmPg = usePaged(tmRows, [q, dest], 10);
   const tmTab = (
     <>
-      {missing(withoutTerms.length, `${withoutTerms.length === 1 ? 'university has' : 'universities have'} no terms yet, and can’t go live until they’re entered.`, 'Show terms')}
+      {/* Jovial, 16 Dec: no "no terms yet" note (and its list); Add university terms still offers those universities */}
       <Card
-        label={tile ? 'Universities without terms' : 'University terms'}
-        count={tile ? <Count n={tmNone.length} one="university without terms" many="universities without terms" /> : <Count n={tmRows.length} one="university" many="universities" />}
+        label="University terms"
+        count={<Count n={tmRows.length} one="university" many="universities" />}
         tools={
           <>
             <Search id="cset-tm-q" value={q} onChange={setQ} placeholder="University or partner" />
@@ -563,46 +555,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
           </>
         }
       >
-        {tile ? (
-          tmNone.length ? (
-            <div className="stab-wrap">
-              <table className="itab cset-tab">
-                <thead>
-                  <tr>
-                    <th scope="col">University</th>
-                    <th scope="col">Destination</th>
-                    <th scope="col">Currency</th>
-                    <th scope="col">
-                      <span className="vh">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tmNone.map((u) => {
-                    const ip = ipName(u.ip);
-                    return (
-                      <tr key={u.id}>
-                        <td>
-                          <span className="iw-strong">{u.name}</span>
-                          {ip && ip !== u.name && <span className="iw-sub">{ip}</span>}
-                        </td>
-                        <td>{u.country}</td>
-                        <td>{CURRENCY[u.country]}</td>
-                        <td className="iw-acts">
-                          <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setTmForm({ uni: null, preset: u.id })}>
-                            Enter terms<span className="vh"> for {u.name}</span>
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <NoMatch what="universities" onClear={() => (setQ(''), setDest(''))} />
-          )
-        ) : tmRows.length ? (
+        {tmRows.length ? (
           <>
             <div className="stab-wrap">
               <table className="itab cset-tab">
@@ -835,7 +788,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
         </div>
       )}
       <Card label="Master partners’ terms" count={<Count n={(s.mpTerms ?? []).length} one="master partner" many="master partners" />} tools={<Search id="cset-mp-q" value={q} onChange={setQ} placeholder="Master partner or RP" />}>
-        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ('')} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} />
+        <MpTermsTab q={q} setForm={setMpForm} onClear={() => setQ('')} onVersions={(mp) => setVer({ kind: 'mp', id: mp })} onRps={setMpRps} />
       </Card>
     </>
   );
@@ -920,7 +873,6 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
         }}
         onSaved={(rp) => {
           setRecForm(null);
-          setTile('');
           say(`${rpName(rp)}: commission record saved.`);
         }}
       />
@@ -958,7 +910,6 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
         onClose={() => setTmForm(null)}
         onSaved={(uni) => {
           setTmForm(null);
-          setTile('');
           say(`${uniName(uni)}: terms saved.`);
         }}
       />
@@ -994,6 +945,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
         }}
       />
       {versionsSheet}
+      <MpRpsSheet mp={mpRps} openRp={openRp} onClose={() => setMpRps(null)} />
       <NoticeRps notice={notice} me={me} onClose={() => setNtRps(null)} say={say} ask={ask} />
       <NoticeReach notice={ntReach ? s.notices.find((n) => n.id === ntReach) ?? null : null} onClose={() => setNtReach(null)} />
       {dialog}
@@ -1002,7 +954,7 @@ export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnl
 }
 
 /**
- * What GSP earns (Nesil's chips): each rate once, with the program levels on it, then "+ Tiers", "+ Exceptions" and the
+ * What GSP earns (Nesil's chips): each rate once, with the program levels on it by name (Jovial, 16 Dec), then "+ Tiers", "+ Exceptions" and the
  * other layers the terms have. A level's year-1 rate shows; rates by year of the course stay in the editor (and the tip).
  */
 function Rates({ t, cur }: { t: TermsBody; cur: string }) {
@@ -1026,7 +978,8 @@ function Rates({ t, cur }: { t: TermsBody; cur: string }) {
       {[...groups].map(([v, ls]) => (
         <span key={v} className="cset-rate">
           <b className="num">{v}</b>
-          <span>{groups.size === 1 ? `${ls.length} ${ls.length === 1 ? 'level' : 'levels'}` : ls.join(', ')}</span>
+          {/* Jovial, 16 Dec: the program levels by name, not a count */}
+          <span>{ls.join(', ')}</span>
         </span>
       ))}
       {layers.length > 0 && (
@@ -1037,6 +990,40 @@ function Rates({ t, cur }: { t: TermsBody; cur: string }) {
         </span>
       )}
     </span>
+  );
+}
+
+/** Jovial, 16 Dec: a master partner's RPs, from Its RPs' count: each with its agreement (Open RP where the portal can). */
+function MpRpsSheet({ mp, openRp, onClose }: { mp: string | null; openRp?: (id: string) => void; onClose: () => void }) {
+  const s = useComm();
+  const rps = mp ? rpsOfMp(mp) : [];
+  return (
+    <Sheet open={!!mp} onClose={onClose} center className="iform" title={mp ? `${mpName(mp)}: RPs` : ''} sub={`${rps.length} ${rps.length === 1 ? 'RP' : 'RPs'}`}>
+      {rps.length ? (
+        <ul className="cset-mprps">
+          {rps.map((r) => {
+            const ag = s.agreements.find((a) => a.id === s.records.find((x) => x.rp === r.id)?.agreement);
+            return (
+              <li key={r.id}>
+                <span>
+                  {openRp ? (
+                    <button type="button" className="btn btn--link iw-strong" onClick={() => (onClose(), openRp(r.id))}>
+                      {r.name}
+                    </button>
+                  ) : (
+                    <span className="iw-strong">{r.name}</span>
+                  )}
+                  <span className="iw-sub num">{r.code}</span>
+                </span>
+                <span className="iw-sub">{ag ? ag.name : 'No RP record'}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="cmuted">None yet</p>
+      )}
+    </Sheet>
   );
 }
 

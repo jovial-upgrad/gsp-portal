@@ -106,7 +106,7 @@ export function mpParts(t: Pick<MpTermsBody, 'model' | 'share' | 'fromRp'>, rpSh
 export const mpsWithoutTerms = (s: { mpTerms?: MpTerms[] }) => ctxMps().filter((m) => !(s.mpTerms ?? []).some((t) => t.mp === m.id));
 
 /** The tab (Nesil's layout): one row per master partner with terms: how GSP pays it, the split of GSP's commission, its RPs, in force. */
-export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; setForm: (f: MpForm) => void; onClear: () => void; onVersions?: (mp: string) => void }) {
+export function MpTermsTab({ q, setForm, onClear, onVersions, onRps }: { q: string; setForm: (f: MpForm) => void; onClear: () => void; onVersions?: (mp: string) => void; /** Jovial, 16 Dec: Its RPs' count opens the list. */ onRps?: (mp: string) => void }) {
   const s = useComm();
   const today = todayIso();
   const over = mpOver(s, ctxOf(today), today);
@@ -154,15 +154,27 @@ export function MpTermsTab({ q, setForm, onClear, onVersions }: { q: string; set
                       <span className="iw-sub num">{m.code}</span>
                     </td>
                     <td>
+                      {/* Jovial, 16 Dec: the model alone, no line under it */}
                       {t ? MP_MODEL_LABEL[t.model] : <span className="cmuted">No terms yet</span>}
-                      {t && <span className="iw-sub">{t.model === 'All through the MP' ? 'Its RPs get nothing from GSP' : `${pct(t.share)} ${t.fromRp ? 'taken from' : 'on top of'} the RP’s share`}</span>}
                     </td>
                     <td className="cset-viz">
                       {parts ? <SplitBar label={`${m.name}: GSP’s commission on a student${t?.model === 'MP on top' && first ? ` of ${first.name}` : ''}`} parts={parts} /> : t ? <span className="cmuted">{`MP ${pct(t.share)}, plus each RP’s own share`}</span> : null}
                       {t?.model === 'MP on top' && first && share != null && <span className="iw-sub">{`On ${first.name}’s ${pct(share)}`}</span>}
                     </td>
                     <td>
-                      {rps.length ? rps.map((r) => r.name).join(', ') : <span className="cmuted">None yet</span>}
+                      {/* Jovial, 16 Dec: a count that opens the list, in place of the names */}
+                      {rps.length ? (
+                        onRps ? (
+                          <button type="button" className="cset-link num" onClick={() => onRps(m.id)}>
+                            {`${rps.length} ${rps.length === 1 ? 'RP' : 'RPs'}`}
+                            <span className="vh">{` of ${m.name}: show them`}</span>
+                          </button>
+                        ) : (
+                          <span className="num">{`${rps.length} ${rps.length === 1 ? 'RP' : 'RPs'}`}</span>
+                        )
+                      ) : (
+                        <span className="cmuted">None yet</span>
+                      )}
                       {overRps.length > 0 && <span className="iw-sub cmp-warn__inline">Over 100% for {overRps.map((r) => r.name).join(', ')}</span>}
                     </td>
                     <td className="iw-nowrap">
