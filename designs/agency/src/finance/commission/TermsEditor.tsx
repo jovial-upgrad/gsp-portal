@@ -336,6 +336,9 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const o = condOpts(v.uni ? [v.uni] : null, levels.length ? levels : commLevels(), s.settings.regionGroups, todayIso(), was ? from : undefined);
   const groupTier = s.groups.find((g) => g.members.includes(v.uni) && g.bands.length);
   // Jovial, 10 Dec: Chargeable for follows the commission frequency (PAY_UNITS' charges)
+  // Jovial, 16 Dec: the first payment terms' levels: as saved, else every level not in another set
+  const otherLevels = (v.payByLevel ?? []).flatMap((p) => p.levels);
+  const baseLevels = (v.payLevels ?? levels).filter((l) => !otherLevels.includes(l));
   const kindOf = (l: Level) => kinds[l] ?? (v.fixed[l] != null ? 'amt' : 'pct');
   const priced = levels.filter((l) => (kindOf(l) === 'amt' ? v.fixed[l] : v.rates[l]) != null);
   // Jovial, 15 Dec (engineering walkthrough): no blank rates for the levels the university's courses are at
@@ -354,7 +357,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     rows: v.rateRows.map(rateRowBad).find(Boolean) ?? null,
     ...payErrors({ ...v, payDays: v.payDays ?? NaN } as PayVals),
     // Jovial, 16 Dec: each set of levels with its own "When GSP is paid" is complete, and no level is in two
-    levelPay: (v.payByLevel ?? []).some((p) => !p.levels.length) ? 'Choose the levels for each set of payment terms.' : (v.payByLevel ?? []).some((p) => Object.values(payErrors(p)).some(Boolean)) ? 'Complete the payment terms for each set of levels.' : new Set((v.payByLevel ?? []).flatMap((p) => p.levels)).size < (v.payByLevel ?? []).reduce((n, p) => n + p.levels.length, 0) ? 'A level can be in one set of payment terms only.' : null,
+    levelPay: levels.some((l) => !baseLevels.includes(l) && !otherLevels.includes(l)) ? `Every program level needs payment terms: ${levels.filter((l) => !baseLevels.includes(l) && !otherLevels.includes(l)).join(', ')}.` : (v.payByLevel ?? []).some((p) => !p.levels.length) ? 'Choose the levels for each set of payment terms.' : (v.payByLevel ?? []).some((p) => Object.values(payErrors(p)).some(Boolean)) ? 'Complete the payment terms for each set of levels.' : new Set((v.payByLevel ?? []).flatMap((p) => p.levels)).size < (v.payByLevel ?? []).reduce((n, p) => n + p.levels.length, 0) ? 'A level can be in one set of payment terms only.' : null,
     gst: v.gst != null && !(v.gst >= 0 && v.gst <= 100) ? 'A number from 0 to 100.' : null,
     bands: v.bands.length ? bandsError(v.bands) : null,
     bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
@@ -382,6 +385,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     charge: chargeNeedsN(v.charge.unit) ? v.charge : { unit: v.charge.unit, n: null },
     payDays: v.payDays!,
     // Jovial, 16 Dec: levels paid differently, each with its own dates (from its Invoice on); none: no key
+    payLevels: (v.payByLevel ?? []).length ? baseLevels : undefined,
     ...((v.payByLevel ?? []).length ? { payByLevel: v.payByLevel!.map((p) => ({ ...p, ...triggerOf(p.invoiceOn!, p.invoiceWeeks ?? 0), invoiceWeeks: p.invoiceWeeks ?? 0, charge: chargeNeedsN(p.charge.unit) ? p.charge : { unit: p.charge.unit, n: null } })) } : { payByLevel: undefined }),
     promos: v.promos.map((p) => ({ ...p, name: p.name.trim(), cond: cleanCond(p.cond) })),
     bonus: v.bonus.map((b) => ({ ...b, name: b.name.trim(), cond: cleanCond(b.cond) })),
@@ -582,8 +586,38 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
         </ESection>
 
         <ESection id="pay" title="When GSP is paid" lead="When GSP invoices each study period’s commission, and how long the university has to pay." info={sec('pay')} error={bad('invoice', 'invWeeks', 'charge', 'payDays', 'claim', 'gst', 'levelPay')}>
-          {(v.payByLevel ?? []).length > 0 && <p className="cform__hint">For every program level not in a set below.</p>}
-          <PayFields idp="cut" v={{ ...v, payDays: v.payDays as number }} set={(p) => set(p as Partial<TermsDraft>)} tried={tried} />
+          {/* Jovial, 16 Dec: payment terms are sets of program levels: the first has every level to start with; Add payment
+              terms for levels paid differently (a level picked there leaves the first set) */}
+          <RuleList id="cut-paylv" empty="" add="Add payment terms" onAdd={() => set({ payByLevel: [...(v.payByLevel ?? []), { id: newRowId('pl'), levels: [], payUnit: v.payUnit, charge: v.charge, trigger: v.trigger || 'Census date', triggerWeeks: v.triggerWeeks, invoiceOn: v.invoiceOn ?? null, invoiceWeeks: v.invoiceWeeks ?? 0, payDays: (v.payDays ?? 30) as number, claimMonths: v.claimMonths ?? null }] })} error={tried ? err.levelPay : null}>
+            {[
+              <div key="base" className="crule">
+                <div className="crule__head"><span className="crule__title">Payment terms 1</span></div>
+                <Field id="cut-paylv-levels-base" label="Program levels" required className="crule__wide" hint="Every level starts here. Add payment terms for levels paid differently.">
+                  <MultiPick id="cut-paylv-levels-base" label="Program levels" value={baseLevels} options={levels.filter((l) => !otherLevels.includes(l))} onChange={(x) => set({ payLevels: x as Level[] })} empty="Choose levels" />
+                </Field>
+                <PayFields idp="cut" v={{ ...v, payDays: v.payDays as number }} set={(p) => set(p as Partial<TermsDraft>)} tried={tried} />
+              </div>,
+              ...(v.payByLevel ?? []).map((p, i) => {
+                const up = (x: Partial<PayTerms>) => set({ payByLevel: (v.payByLevel ?? []).map((q, j) => (j === i ? { ...q, ...x } : q)) });
+                const taken = (v.payByLevel ?? []).filter((_, j) => j !== i).flatMap((q) => q.levels);
+                return (
+                  <RuleCard key={p.id} title={`Payment terms ${i + 2}`} removeLabel={`Remove payment terms ${i + 2}`} onRemove={() => set({ payByLevel: (v.payByLevel ?? []).filter((_, j) => j !== i), payLevels: [...baseLevels, ...p.levels] })}>
+                    <Field id={`cut-paylv-levels-${i}`} label="Program levels" required className="crule__wide">
+                      <MultiPick id={`cut-paylv-levels-${i}`} label="Program levels" value={p.levels} options={levels.filter((l) => !taken.includes(l))} onChange={(x) => {
+                        const picked = x as Level[];
+                        // a level picked here leaves the first set; one unticked goes back to it
+                        const back = p.levels.filter((l) => !picked.includes(l));
+                        set({ payByLevel: (v.payByLevel ?? []).map((q, j) => (j === i ? { ...q, levels: picked } : q)), payLevels: [...baseLevels.filter((l) => !picked.includes(l)), ...back] });
+                      }} empty="Choose levels" />
+                    </Field>
+                    <div className="crule__wide">
+                      <PayFields idp={`cut-paylv-${i}`} v={p} set={(x) => up(x as Partial<PayTerms>)} tried={tried} />
+                    </div>
+                  </RuleCard>
+                );
+              }),
+            ]}
+          </RuleList>
           <Group title="GST">
             <Row>
               {/* R202 (Jovial, 27 Nov): GST per university, by default its country's rate from Settings */}
@@ -591,25 +625,6 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
                 <TextInput id="cut-gst" inputMode="decimal" value={numText(v.gst ?? null)} invalid={!!show('gst')} onChange={(e) => set({ gst: numOf(e.target.value) })} />
               </Field>
             </Row>
-          </Group>
-          {/* Jovial, 16 Dec: some program levels can be paid differently (frequency, chargeable for, invoice on, pay within) */}
-          <Group title="Paid differently for some levels">
-            <RuleList id="cut-paylv" empty="Every level is paid as above." add="Add payment terms for some levels" onAdd={() => set({ payByLevel: [...(v.payByLevel ?? []), { id: newRowId('pl'), levels: [], payUnit: v.payUnit, charge: v.charge, trigger: v.trigger || 'Census date', triggerWeeks: v.triggerWeeks, invoiceOn: v.invoiceOn ?? null, invoiceWeeks: v.invoiceWeeks ?? 0, payDays: (v.payDays ?? 30) as number, claimMonths: v.claimMonths ?? null }] })} error={tried ? err.levelPay : null}>
-              {(v.payByLevel ?? []).map((p, i) => {
-                const up = (x: Partial<PayTerms>) => set({ payByLevel: (v.payByLevel ?? []).map((q, j) => (j === i ? { ...q, ...x } : q)) });
-                const taken = (v.payByLevel ?? []).filter((_, j) => j !== i).flatMap((q) => q.levels);
-                return (
-                  <RuleCard key={p.id} title={p.levels.length ? p.levels.join(', ') : `Levels ${i + 1}`} removeLabel={`Remove payment terms ${i + 1}`} onRemove={() => set({ payByLevel: (v.payByLevel ?? []).filter((_, j) => j !== i) })}>
-                    <Field id={`cut-paylv-levels-${i}`} label="Program levels" required className="crule__wide" hint="These levels are paid as below; every other level as above.">
-                      <MultiPick id={`cut-paylv-levels-${i}`} label="Program levels" value={p.levels} options={levels.filter((l) => !taken.includes(l))} onChange={(x) => up({ levels: x as Level[] })} empty="Choose levels" />
-                    </Field>
-                    <div className="crule__wide">
-                      <PayFields idp={`cut-paylv-${i}`} v={p} set={(x) => up(x as Partial<PayTerms>)} tried={tried} />
-                    </div>
-                  </RuleCard>
-                );
-              })}
-            </RuleList>
           </Group>
         </ESection>
 

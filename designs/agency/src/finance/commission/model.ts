@@ -569,6 +569,8 @@ export type TermsBody = {
    * every other level. A level is in one of these at most.
    */
   payByLevel?: PayTerms[];
+  /** Jovial, 16 Dec: the program levels the main payment terms cover (the first set; empty: every level not in another set). */
+  payLevels?: Level[];
   /** R202 (Jovial, 27 Nov): GST on GSP's invoices to this university, in %; empty: Settings' rate for its country. */
   gst?: number | null;
   /** The most commission per student in the first year, on the course and Tier bonus lines (additional commission isn't capped). */
