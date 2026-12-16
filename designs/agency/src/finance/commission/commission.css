@@ -328,6 +328,14 @@
 .ced__docn { margin: 0; font-size: var(--t-label); font-weight: var(--fw-semi); color: var(--text); }
 .ced__docs { margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
 .ced__docacts { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+/* Jovial, 16 Dec: the institution partner's agreements and renewals, newest first */
+.ced__agrdocs { flex: 1 1 100%; min-width: 0; border-top: 1px solid var(--line); padding-top: var(--sp-12); }
+.ced__agrdocsh { margin: 0 0 var(--sp-8); font-size: var(--t-caption); font-weight: var(--fw-semi); color: var(--text-2); }
+.ced__agrdocs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.ced__agrdoc { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border-radius: var(--r-sm); background: var(--surface); color: var(--text-3); }
+.ced__agrdoct { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.ced__agrdocn { justify-content: flex-start; min-width: 0; overflow-wrap: anywhere; text-align: left; font-size: var(--t-label); }
+.ced__agrdoca { flex: none; display: flex; gap: var(--sp-4); }
 
 
 @container app (max-width: 900px) {
