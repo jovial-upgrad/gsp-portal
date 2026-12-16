@@ -166,14 +166,14 @@ export function MpTermsTab({ q, setForm, onClear, onVersions, onRps }: { q: stri
                       {rps.length ? (
                         onRps ? (
                           <button type="button" className="cset-link num" onClick={() => onRps(m.id)}>
-                            {`${rps.length} ${rps.length === 1 ? 'RP' : 'RPs'}`}
+                            {`${rps.length.toLocaleString('en-GB')} ${rps.length === 1 ? 'RP' : 'RPs'}`}
                             <span className="vh">{` of ${m.name}: show them`}</span>
                           </button>
                         ) : (
                           <span className="num">{`${rps.length} ${rps.length === 1 ? 'RP' : 'RPs'}`}</span>
                         )
                       ) : (
-                        <span className="cmuted">None yet</span>
+                        <span className="cmuted">No RPs yet</span>
                       )}
                       {overRps.length > 0 && <span className="iw-sub cmp-warn__inline">Over 100% for {overRps.map((r) => r.name).join(', ')}</span>}
                     </td>
