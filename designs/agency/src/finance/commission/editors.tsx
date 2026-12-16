@@ -8,7 +8,7 @@ import { STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
 import { Toggle } from './layout';
-import { COUNTRY_BY, type CountryBy, EXTRA_FOR, EXTRA_WITH, type AddlPaid, type AddlWhen, type Extra, type ExtraFor, type ExtraWith, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { ADDL_WHEN_LABEL, COUNTRY_BY, type CountryBy, EXTRA_FOR, EXTRA_WITH, type AddlPaid, type AddlWhen, type Extra, type ExtraFor, type ExtraWith, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -539,9 +539,14 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel,
             )}
             {onTop && every && x.src !== 'bonus' && !ipOnly && (
               <>
-                <Field id={`${id}-w-${i}`} label="Earned" required>
+                {/* Jovial, 16 Dec: the same term as University terms, Invoice on */}
+                <Field id={`${id}-w-${i}`} label="Invoice on" required hint="The day the line is dated and can be invoiced. It matters when GSP is paid once; otherwise each line is invoiced with its study period or year.">
                   <SelectInput id={`${id}-w-${i}`} value={x.when} onChange={(e) => up(i, { when: e.target.value as AddlWhen })}>
-                    {opts(ADDL_WHEN)}
+                    {ADDL_WHEN.map((w) => (
+                      <option key={w} value={w}>
+                        {ADDL_WHEN_LABEL[w]}
+                      </option>
+                    ))}
                   </SelectInput>
                 </Field>
                 <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required hint={x.kind === 'Amount' ? 'An amount is paid in full each time: each study period, each year, or once.' : 'A % of each study period’s fee, each year’s fees, or the first-year fee.'}>
