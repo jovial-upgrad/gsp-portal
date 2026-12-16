@@ -24,9 +24,14 @@ import { liveIwTasks, type IwTask } from '../work/data';
 import { panelFor } from '../work/panels';
 import { CommOverview } from '../commission/Overview';
 import type { TaskLink } from '../work/data';
-import { samplePerms } from '../../admin/data/config';
-/** 17 Nov: Finance edits commission Key details when GSP · Admin's permissions give Commissions & Finance View and Edit on them. */
-const KEYS_EDIT = samplePerms()['Commission Key details']?.['Commissions & Finance'] === 'E';
+import { useCfg } from '../../admin/data/cfg';
+import { ROLES as PROTO_ROLES } from '../../proto/roles';
+/**
+ * 17 Nov: Finance edits commission Key details (Contract details) when GSP · Admin's permissions give its role Edit on
+ * them. 16 Dec: read from Admin's live permissions, by the role's own column (it read a column name that doesn't exist,
+ * so Finance never got the pencils).
+ */
+const FINANCE_ROLE = PROTO_ROLES.find((r) => r.key === 'gsp-finance')?.label ?? '';
 import { AccessProvider, ViewOnlyNote, ViewOnlyProvider } from '../../proto/viewOnly';
 // GSP · Institution's own pages, as GSP · Admin uses them: a change there shows here too
 import { FindCourses } from '../../institution/courses/FindCourses';
@@ -124,6 +129,8 @@ export function Portal({
   start?: PortalStart;
 }) {
   const reduce = useReducedMotion();
+  const [cfg] = useCfg();
+  const KEYS_EDIT = cfg.perms['Commission Key details']?.[FINANCE_ROLE] === 'E';
   // the shared pages act as GSP · Institution's signed-in person: while RP Ops is open, that's Rohan
   const [handBack] = useState(() => {
     const was = { ...INSTITUTION_USER };
