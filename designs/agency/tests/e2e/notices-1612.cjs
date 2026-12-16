@@ -20,10 +20,18 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(/Expired/.test(page) && !/\bEnded\b/.test(page), 'Notices table: an ended notice reads Expired, in the row and the status switch');
   // Who gets it opens the RPs it reaches
   const row = p.locator('main tbody tr', { hasText: 'UK Promotion 2026' });
-  await row.locator('.cset-who-open').click(); await wait(500);
+  // Jovial, 16 Dec: the cell is a count ("2 RPs"), linked; the pop-up has the total, a search and pages
+  const link = row.locator('.cset-link');
+  const lt = (await link.innerText()).split('\n')[0].trim();
+  ok(/^\d[\d,]* RPs?$/.test(lt), `Who gets it reads a count of RPs (${lt})`);
+  await link.click(); await wait(500);
   const dlg = p.getByRole('dialog');
   const dt = await dlg.innerText();
-  ok(/Who gets UK Promotion 2026/.test(dt) && (await dlg.locator('.ilist__item').count()) > 0 && /\d+ RPs?/.test(dt), `Who gets it opens the RPs it reaches (${dt.split('\n').slice(0, 2).join(' / ')})`);
+  const rows = await dlg.locator('tbody tr').count();
+  ok(/Who gets UK Promotion 2026/.test(dt) && rows > 0 && rows <= 10 && new RegExp(`\\b${lt}\\b`).test(dt) && (await dlg.locator('input[type=search]').count()) === 1, `Who gets it opens the RPs it reaches, with the total and a search (${dt.split('\n').slice(0, 2).join(' / ')})`);
+  const first = (await dlg.locator('tbody tr').first().locator('td').nth(1).innerText()).trim();
+  await dlg.locator('input[type=search]').fill(first); await wait(300);
+  ok((await dlg.locator('tbody tr').count()) === 1, `the pop-up's search finds an RP by its ID (${first})`);
   await dlg.getByRole('button', { name: 'Close' }).last().click(); await wait(400);
   // the Add notice form
   await p.getByRole('button', { name: 'Add notice' }).first().click(); await wait(800);

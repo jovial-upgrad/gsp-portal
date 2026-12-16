@@ -44,8 +44,13 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
     if (width === 1440) {
       const link = p.locator('main tbody .cset-link').first();
       const n = parseInt(await link.innerText(), 10);
+      // Jovial, 16 Dec: RPs on it opens a pop-up of its RPs (total, search, pages); Show in RP records keeps the filtered tab
       await link.click(); await wait(700);
-      ok((await p.locator('main [role=tab][aria-selected=true]').innerText()).startsWith('RP records') && (await p.locator('main .cset-chip').count()) === 1, 'Agreements: RPs on it opens RP records, filtered to the agreement');
+      const dlg = p.getByRole('dialog');
+      ok(new RegExp(`\\b${n} RPs?\\b`).test(await dlg.innerText()) && (await dlg.locator('tbody tr').count()) === Math.min(n, 10) && (await dlg.locator('input[type=search]').count()) === 1, `Agreements: RPs on it opens a pop-up of its ${n} RPs, with a search`);
+      ok((await dlg.locator('thead th').allInnerTexts()).map((x) => x.trim()).join('|') === 'RP|RP ID|Sales region', 'the pop-up lists name, RP ID and sales region');
+      await dlg.getByRole('button', { name: 'Show in RP records' }).click(); await wait(700);
+      ok((await p.locator('main [role=tab][aria-selected=true]').innerText()).startsWith('RP records') && (await p.locator('main .cset-chip').count()) === 1, 'Show in RP records opens RP records, filtered to the agreement');
       ok(new RegExp(`^${n} record`).test((await p.locator('main .stools__count').innerText()).trim()), `the filter shows its ${n} RPs`);
       await p.locator('main .cset-chip').click(); await wait(400);
     }
