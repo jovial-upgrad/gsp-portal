@@ -230,7 +230,8 @@ export function Portal({
   // Jovial, 2 Dec: RP Ops adds a Master Partner's users
   // S18 (QA, 2 Dec): the mail RP Ops links from its Inbox shows on the application
   // Jovial, 3 Dec: RP Ops adds, replaces and deletes an RP's and a Master Partner's Documents
-  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked', 'partner.documents.edit', 'rp.status.change'];
+  // Jovial, 16 Dec: an RP's Commission tab, to look at, as in Nesil's (replaces the 13 Nov answer: no RP commission for RP Ops)
+  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked', 'partner.documents.edit', 'rp.status.change', 'rp.commission'];
   /** Link an RP to a Master Partner, or unlink it (null): the RP's Logs and both Master Partners' Logs say so. */
   const link = (rpId: string, mpId: string | null) => {
     const r = rps.find((x) => x.id === rpId);

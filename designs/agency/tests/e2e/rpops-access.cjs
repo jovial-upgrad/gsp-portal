@@ -64,7 +64,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await tab('Team').click(); await wait(300);
   ok(editD && addB && (await has(/^Add team member$/)), 'Recruitment partner record, Branches, Team tabs: E');
   await tab('Overview').click(); await wait(300);
-  ok(!(await tabNames()).includes('Commission'), 'Recruitment partner: no Commission tab (R113; the RP’s commission set-up is under Commission setup, 18 Nov)');
+  ok((await tabNames()).includes('Commission'), 'Recruitment partner: a Commission tab, to look at, as in Nesil’s (Jovial, 16 Dec; narrows R113/R183)');
   await tab('Onboarding').click(); await wait(300);
   ok(await has(/^(Verify|Send agreement|Send new agreement|Send back)/), 'Recruitment partner › Documents and Agreement: E');
 

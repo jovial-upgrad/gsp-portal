@@ -14,7 +14,7 @@ import type { Application } from '../../data/applications';
 import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
 import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, useComm } from './store';
-import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type Notice } from './model';
+import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, shareText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type Notice } from './model';
 import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
@@ -74,6 +74,9 @@ function PreviewButton({ file, label }: { file: FileRef | null | undefined; labe
 }
 /** A document as Nesil names it in a field: its file and size. */
 const fileText = (file: FileRef | null | undefined) => (file ? <span className="num">{`${file.name} · ${sizeText(file.size)}`}</span> : 'Not added');
+/** A notice in one line, as Nesil lists it (Jovial, 16 Dec): its dates, where it applies and its benefit; a tiered one adds how it counts. */
+const noticeLine = (n: Notice) =>
+  [`${dayText(n.starts)} to ${dayText(n.ends)}`, appliesText(n), benefitText(n, uniName), ...(n.benefit === 'Tiered share' ? [`Counts toward the RP’s own tier: ${countsToTier(n) ? 'yes' : 'no'}`, `Retrospective: ${n.retro ? 'yes' : 'no'}`] : [])].join(' · ');
 
 /**
  * A recruitment partner's Commission tab, GSP side (Jovial, 9 Nov): what the RP earns, for every GSP team that sees
@@ -97,8 +100,9 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
   // QA r3b (N8): the engine's own rule (status, listed or in a sales region, region groups included)
   const ctxRp = ctxRps().find((r) => r.id === rp.id);
   const notices = ctxRp ? s.notices.filter((n) => noticeHasRp(n, ctxRp, s.settings.regionGroups)) : [];
-  const active = notices.filter((n) => noticeStatus(n, today) === 'Active');
-  const others = notices.filter((n) => !active.includes(n)).sort((a, b) => b.starts.localeCompare(a.starts));
+  // Jovial, 16 Dec (Nesil's list): active first, then upcoming, then ended; the latest first within each
+  const RANK: Record<string, number> = { Active: 0, Upcoming: 1 };
+  const listed = [...notices].sort((a, b) => (RANK[noticeStatus(a, today)] ?? 2) - (RANK[noticeStatus(b, today)] ?? 2) || b.starts.localeCompare(a.starts));
   // Jovial, 2 Dec: its master partner's terms, when it has one
   const mpOn = mpTermsOn(s, ctxRps().find((r) => r.id === rp.id), today);
   const mpVs = mpOn ? mpVersions(mpOn.rec) : [];
@@ -124,9 +128,10 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
         <p className="rpc-none">No commission record yet. Commissions adds {rp.name}’s record in Setup, with the agreement it was issued.</p>
       </Section>
     );
+  // Jovial, 16 Dec: Nesil's layout: the agreement first, then one Notices list (each with its dates, where it applies,
+  // its benefit and its document), then the master partner. No Paid to: payment details are exchanged off the portal (Q45)
   return (
     <>
-      {mpSec}
       <Section title="Agreement" id="crp-ag" note={`Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${rec.updated.by} on ${dayText(new Date(rec.updated.at).toISOString())}.`}
         action={
           <span className="rpc-acts">
@@ -138,70 +143,47 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
         <Facts
           items={[
             ['Agreement', ag.name],
-            ['On it since', <span key="f" className="num">{onSince ? dayText(onSince) : '—'}{nextMove && <UpcomingNote v={{ n: 0, from: nextMove.from }} text={`Moves to ${s.agreements.find((a) => a.id === nextMove.agreement)?.name ?? 'another agreement'}`} />}</span>],
+            ['From', <span key="f" className="num">{onSince ? dayText(onSince) : '—'}{nextMove && <UpcomingNote v={{ n: 0, from: nextMove.from }} text={`Moves to ${s.agreements.find((a) => a.id === nextMove.agreement)?.name ?? 'another agreement'}`} />}</span>],
             ...(agVs.length > 1 && agV ? ([['Version', <span key="v">{`Version ${agV.n} of ${agVs.length}${agV.from ? `, active since ${dayText(agV.from)}` : ''}`}{agUp.map((x) => <UpcomingNote key={x.n} v={x} detail={x.body.shareType === 'Flat' ? `${pct(x.body.share ?? 0)} flat` : bandsText(x.body.bands)} />)}</span>]] as [string, React.ReactNode][]) : []),
-            ...(A.shareType === 'Flat'
-              ? ([['Share', `${pct(A.share ?? 0)} of GSP’s commission`]] as [string, string][])
-              : ([
-                  ['Share', `By enrolments: ${bandsText(A.bands)}`],
-                  ['Counted per', A.countedPer],
-                ] as [string, string][])),
+            ['Share of GSP’s commission', A.shareType === 'Flat' ? shareText(A) : <span key="s">{shareText(A)}<span className="rpc-sub num">{A.bands.map((b) => bandsText([b])).join(' · ')}</span></span>],
+            ...(rec.ownFlat != null ? ([['Own terms', `${pct(rec.ownFlat)} flat, in place of the agreement’s share`, 'wide']] as [string, string, 'wide'][]) : []),
+            ['Counted per', A.shareType === 'Flat' ? 'Not tiered' : A.countedPer],
             ['Retrospective', A.retro ? (A.retroTop ? 'Yes, once the top band is reached' : 'Yes') : 'No'],
-            ...(rec.abn ? ([['GST', `Registered, ABN ${rec.abn}`]] as [string, string][]) : []),
-            ...(rec.ownFlat != null ? ([['Own flat share', `${pct(rec.ownFlat)} of GSP’s commission, instead of the agreement’s`]] as [string, string][]) : []),
             ['Pay within', `${A.payDays} days of GSP receiving the approved invoice`],
-            ['Can claim for', `${A.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${A.claimMonths == null ? ' (Settings)' : ''}`],
-            ['Agreement document', fileText(A.doc ?? ag.doc), 'wide'],
+            ['The RP can claim for', `${A.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${A.claimMonths == null ? ' (Settings)' : ''}`],
+            ['Registered for tax', rec.abn ? `Yes: GST on GSP’s filled-in invoice, ABN ${rec.abn}` : 'No'],
+            ['Details', A.details || 'None', 'wide'],
+            ['Document', fileText(A.doc ?? ag.doc), 'wide'],
           ]}
         />
       </Section>
       {/* Jovial, 18 Nov: no per-RP What the RP sees or share after year 1; fixed in the product */}
-      {/* Finance, 2 Dec: the active notices with their own fields, so nobody opens a PDF; the rest in a line each */}
-      <Section title="Active notices" id="crp-notices" note={active.length ? `${active.length} active today, granted in Commission Setup.` : 'Offers for a time, granted in Commission Setup.'}>
-        {active.length ? (
+      <Section title="Notices" id="crp-notices" note={notices.length ? `${notices.length} granted to ${rp.name}.` : 'Offers for a time, granted in Commission Setup.'}>
+        {notices.length ? (
           <ul className="rpc-notices">
-            {active.map((n) => (
-              <li key={n.id}>
-                <div className="rpc-notices__row">
-                  <span className="rpc-notices__t">
-                    <span className="rpc-notices__name">
-                      {n.name} <Pill tone="ok">{noticeStatus(n, today)}</Pill>
-                    </span>
-                  </span>
-                  <PreviewButton file={n.doc} label={`Notice: ${n.name}`} />
-                </div>
-                <Facts items={noticeFacts(n)} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rpc-none">No notice active today for {rp.name}.</p>
-        )}
-      </Section>
-      {others.length > 0 && (
-        <Section title="Other notices" id="crp-notices-other" note={`Upcoming and ended: ${others.length}.`}>
-          <ul className="rpc-notices">
-            {others.map((n) => (
-              <li key={n.id}>
-                <details>
-                  <summary>
+            {listed.map((n) => {
+              const st = noticeStatus(n, today);
+              return (
+                <li key={n.id}>
+                  <div className="rpc-notices__row">
                     <span className="rpc-notices__t">
                       <span className="rpc-notices__name">
-                        {n.name} <Pill tone={noticeStatus(n, today) === 'Upcoming' ? 'uni' : 'grey'}>{noticeStatus(n, today)}</Pill>
+                        {n.name} <Pill tone={st === 'Active' ? 'ok' : st === 'Upcoming' ? 'uni' : 'grey'}>{st}</Pill>
                       </span>
-                      <span className="rpc-notices__sub num">
-                        {dayText(n.starts)} to {dayText(n.ends)} · {appliesText(n)}
-                      </span>
+                      <span className="rpc-notices__sub">{noticeLine(n)}</span>
+                      {n.doc && <span className="rpc-notices__sub">{n.doc.name}</span>}
                     </span>
-                    <Icon name="chevronDown" size={16} className="rpc-notices__chev" />
-                  </summary>
-                  <Facts items={noticeFacts(n)} />
-                </details>
-              </li>
-            ))}
+                    <PreviewButton file={n.doc} label={`Notice: ${n.name}`} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-        </Section>
-      )}
+        ) : (
+          <p className="rpc-none">No notices granted to {rp.name}.</p>
+        )}
+      </Section>
+      {mpSec}
     </>
   );
 }

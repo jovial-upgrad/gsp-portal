@@ -48,12 +48,12 @@ const commTab = async (p) => { await p.locator('main [role=tab]:not(.akeys__tabs
   await commTab(p);
   const ag = p.locator('section', { has: p.locator('#crp-ag') });
   ok(await ag.locator('.irsec__head button', { hasText: 'Preview' }).count() === 1, 'RP › Agreement: Preview in its head');
-  ok(/Retrospective/.test(await ag.innerText()) && /Pay within/.test(await ag.innerText()) && /Agreement document/.test(await ag.innerText()), 'RP › Agreement: our fields');
+  ok(/Retrospective/.test(await ag.innerText()) && /Pay within/.test(await ag.innerText()) && /Document/.test(await ag.innerText()) && /Share of GSP’s commission/.test(await ag.innerText()) && /Registered for tax/.test(await ag.innerText()), 'RP › Agreement: Nesil’s fields (16 Dec)');
   const n = await p.locator('section:has(#crp-notices) .rpc-notices > li').count();
-  ok(n > 0, `RP › Active notices in her list (${n})`);
+  ok(n > 0, `RP › Notices in her list (${n})`);
   if (n) {
     const li = p.locator('section:has(#crp-notices) .rpc-notices > li').first();
-    ok(await li.locator('button', { hasText: 'Preview' }).count() === 1 && /Benefit/.test(await li.innerText()) && /Applies to/.test(await li.innerText()), 'each active notice: Preview and its fields');
+    ok(await li.locator('button', { hasText: 'Preview' }).count() === 1 && / to .* · /.test(await li.innerText()) && /\.pdf/.test(await li.innerText()), 'each notice: Preview, its dates · where · benefit line and its file (Nesil, 16 Dec)');
   }
   // 3. a university's Commission tab
   await nav(p, 'Universities', 'Partners');
