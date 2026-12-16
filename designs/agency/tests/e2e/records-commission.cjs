@@ -129,9 +129,9 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
     await wait(800);
     const ct = await p.locator('main').innerText();
     ok(/Agreement/.test(ct) && /Retrospective/.test(ct) && /Pay within/.test(ct), `${width}px RP Commission tab: the agreement's fields`);
-    ok(/Active notices/.test(ct), `${width}px RP Commission tab: Active notices`);
+    ok(/Notices/.test(ct) && /granted to/.test(ct), `${width}px RP Commission tab: Notices (Nesil, 16 Dec)`);
     const hasActive = (await p.locator('#crp-notices .rpc-notices > li').count()) > 0;
-    if (hasActive) ok(/Benefit/.test(ct) && /Applications created/.test(ct) && /Applies to/.test(ct), `${width}px RP Commission tab: each active notice's benefit, dates and where it applies`);
+    if (hasActive) ok(/\d{4} to \d+ \w+ \d{4} · /.test(ct), `${width}px RP Commission tab: each notice's dates, where it applies and its benefit in a line`);
     await shot('rp-commission');
     ok((await overflow()) <= 0, `${width}px RP Commission tab: no page overflow`);
     await phone('rp-commission');

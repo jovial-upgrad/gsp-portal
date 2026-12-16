@@ -77,6 +77,8 @@
 .rpc-notices details[open] > summary { margin-bottom: var(--sp-10); }
 .rpc-prev { white-space: nowrap; }
 .rpc-prev svg { flex: none; }
+/* Jovial, 16 Dec: a value's second line in Nesil's RP Commission tab (the share's bands) */
+.rpc-sub { display: block; margin-top: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); overflow-wrap: anywhere; }
 
 @media (max-width: 640px) {
   .apc-terms__grid { grid-template-columns: minmax(0, 1fr); }
