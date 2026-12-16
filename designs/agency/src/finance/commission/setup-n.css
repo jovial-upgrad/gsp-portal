@@ -109,3 +109,11 @@
   .cset-part__body { padding-left: 0; }
   .cset-search, .cset-filter { flex: 1 1 100%; max-width: none; }
 }
+
+/* Jovial, 16 Dec: Retire's question lists the RPs on the agreement; a master partner's RPs, from Its RPs' count */
+.cset-asklist { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 2px; }
+.cset-mprps { list-style: none; margin: 0; padding: 0; display: grid; }
+.cset-mprps li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cset-mprps li:last-child { border-bottom: 0; }
+.cset-mprps li > span:first-child { display: grid; }
+.cset-chip[aria-pressed='false'] { border-color: var(--line); background: var(--surface); color: var(--text-2); }

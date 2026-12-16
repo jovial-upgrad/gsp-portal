@@ -124,8 +124,8 @@ export const sampleAgreements = (): Agreement[] => [
   {
     id: 'ag-pilot-2023',
     name: 'Pilot agreement 2023',
-    // Jovial, 15 Dec: agreements aren't retired
-    status: 'Active',
+    // Jovial, 16 Dec: retired (agreements can be retired again); its RPs moved to Standard agreement 2026
+    status: 'Retired',
     ...terms({ share: 65, payDays: 45, details: 'The first partners’ agreement.' }),
     created: by(LAV, '2023-03-01'),
     updated: by(LAV, '2025-06-30'),
