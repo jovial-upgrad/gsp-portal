@@ -51,10 +51,12 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
   { const { p, ctx } = await open('rp-ops');
     await nav(p, 'Recruitment partners'); await openRow(p, 'Horizon');
     const t = await tabs(p);
-    ok('RP record: Onboarding (the new platform’s documents and agreements) and Documents (the old platform’s) are apart', t.includes('Onboarding') && t.includes('Documents') && t.indexOf('Onboarding') < t.indexOf('Documents'), t.join('|'));
-    await tab(p, 'Onboarding').click(); await wait(p, 400);
+    ok('RP record: one Documents tab (Nesil, 14 Dec), no separate Onboarding tab', t.includes('Documents') && !t.includes('Onboarding'), t.join('|'));
+    await tab(p, 'Documents').click(); await wait(p, 400);
+    ok('…an Onboarding | Others switch inside it', (await p.locator('.ops-docseg [role=tab]').allInnerTexts()).map((x) => x.split(/\s/)[0]).join('|') === 'Onboarding|Others');
     ok('…Onboarding keeps the onboarding documents and the RP agreement, untouched', (await p.locator('#orp-docs').count()) === 1 && (await p.locator('#orp-agr').count()) === 1 && (await p.locator('.recdocs').count()) === 0);
-    await tab(p, 'Documents').click(); await wait(p, 500);
+    ok('…each uploaded document has its history clock', (await p.locator('#orp-docs .ops-hist-btn').count()) === (await p.locator('#orp-docs .ops-doc').count()) - (await p.locator('#orp-docs .ops-doc', { hasText: 'Not uploaded yet' }).count()), String(await p.locator('#orp-docs .ops-hist-btn').count()));
+    await p.locator('#orp-docs-others').click(); await wait(p, 500);
     ok('Documents: File Name, Category, Sub Category, Added By, Added On', (await heads(p)).join('|') === 'File Name|Category|Sub Category|Added By|Added On', (await heads(p)).join('|'));
     ok('…the line under the title says what it holds', (await p.locator('.irsec:has(#orp-files) .irsec__note').innerText()).includes('from the old platform'));
     const all = await p.locator('main').innerText();
@@ -112,7 +114,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('Logs: uploaded, replaced, deleted, naming the category and sub-category', lg.includes('Agreement: Certificate uploaded by Rohan Desai') && lg.includes('Agreement: Certificate replaced by Rohan Desai') && lg.includes('Agreement: Certificate deleted by Rohan Desai'));
     ok('…never the file', !/HOR-authorised-partner-certificate/.test(lg));
     // a partner that signed up on the new platform has nothing migrated
-    await nav(p, 'Recruitment partners'); await openRow(p, 'EduVista'); await tab(p, 'Documents').click(); await wait(p, 400);
+    await nav(p, 'Recruitment partners'); await openRow(p, 'EduVista'); await tab(p, 'Documents').click(); await wait(p, 400); await p.locator('#orp-docs-others').click(); await wait(p, 300);
     ok('a partner new to the platform: No documents yet, Upload offered', (await p.locator('main').innerText()).includes('No documents yet.') && (await p.getByRole('button', { name: 'Upload a document' }).count()) === 1);
     // Master Partner
     await nav(p, 'Master Partners'); await openRow(p, 'Himalaya Partner Network'); await tab(p, 'Documents').click(); await wait(p, 500);
@@ -125,7 +127,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
   /* ---------- RP Ops on a phone ---------- */
   { const { p, ctx } = await open('rp-ops', 390);
     await nav(p, 'Recruitment partners'); await openRow(p, 'Horizon');
-    await tab(p, 'Documents').click(); await wait(p, 600);
+    await tab(p, 'Documents').click(); await wait(p, 600); await p.locator('#orp-docs-others').click(); await wait(p, 400);
     ok('390: the Documents tab shows its table', (await rows(p).count()) > 0);
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok('390: no sideways page scroll', over <= 1, String(over));
@@ -183,6 +185,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     try { await nav(p, page); await openRow(p, rec); } catch (e) { await p.screenshot({ path: `/tmp/claude-0/-home-claude/55a599d8-127b-5ee6-857b-e75712738e73/scratchpad/fail-${role}.png` }); ok(`${role} › ${page}: opens ${rec}`, false, e.message.split('\n')[0]); await ctx.close(); continue; }
     if (!(await tab(p, 'Documents').count())) { ok(`${role} › ${page}: Documents tab`, false, (await tabs(p)).join('|')); await ctx.close(); continue; }
     await tab(p, 'Documents').click(); await wait(p, 500);
+    if (await p.locator('#orp-docs-others').count()) { await p.locator('#orp-docs-others').click(); await wait(p, 400); }
     const e = await editsIn(p);
     ok(`${role} › ${page} › Documents: to look at (preview, download; no upload, replace or delete)`, (await rows(p).count()) > 0 && e.length === 0 && (await rows(p).first().getByRole('button', { name: /^Download/ }).count()) === 1, e.join(', '));
     await ctx.close();
@@ -192,6 +195,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     const { p, ctx } = await open('gsp-admin');
     await nav(p, page); await openRow(p, rec);
     await tab(p, 'Documents').click(); await wait(p, 500);
+    if (await p.locator('#orp-docs-others').count()) { await p.locator('#orp-docs-others').click(); await wait(p, 400); }
     const e = await editsIn(p);
     ok(`gsp-admin › ${page} › Documents: upload, replace and delete`, e.length > 0, e.join(', '));
     await ctx.close();

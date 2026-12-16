@@ -12,7 +12,6 @@ import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { MultiPick } from '../../components/MultiPick';
 import { PreviewSheet } from '../../components/DocView';
-import { DocHistory } from '../../components/DocHistory';
 import { RP_DOC_STATE, SEND_BACK, canSendBack, docLogLine, fromRecord, type DocAction } from '../../data/rpDocs';
 import { FOUND_US, countryByName } from '../../data/partners';
 import { CITIES } from '../../data/students';
@@ -22,6 +21,7 @@ import { useRecordThreads } from '../../components/Threads';
 import { saveRpThreads, useRpThreads } from '../../data/rpThreads';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, TabPanel, Tiles, downloadCsv, type Tone } from '../../institution/records/parts';
 import { fmtSize } from '../../screens/signup/docs';
+import { HistoryButton, HistorySheet, backsOf, docSteps, type DocEvent } from './Docs';
 import { saveRecord, useComm } from '../../finance/commission/store';
 import { BDMS, agreementSigned, agreementsOf, agreementName, allVerified, dayOf, likelyDuplicates, regionOf, stampOf, type FileMeta, type OpsAgreement, type OpsDoc, type OpsRp } from './data';
 import type { MasterPartner } from './masters';
@@ -239,6 +239,7 @@ type Pop =
   | { kind: 'send'; draft?: OpsAgreement }
   | { kind: 'agr-back'; a: OpsAgreement }
   | { kind: 'preview'; name: string; file: string }
+  | { kind: 'history'; name: string; steps: DocEvent[]; now: string; tone: Tone }
   // Jovial, 8 Dec: RP Ops and GSP · Admin suspend, reactivate or (while onboarding) reject an RP
   | { kind: 'suspend' }
   | { kind: 'reactivate' }
@@ -273,8 +274,9 @@ function RpPage({
   open: (t: OpsTarget) => void;
   update: (fn: (r: OpsRp) => OpsRp) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(start === 'documents' || start === 'files' || start === 'logs' || start === 'threads' || start === 'branches' || start === 'team' ? start : 'overview');
+  const [tab, setTab] = useState<Tab>(start === 'files' ? 'documents' : start === 'documents' || start === 'logs' || start === 'threads' || start === 'branches' || start === 'team' ? start : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
+  const [docTab, setDocTab] = useState<'onboarding' | 'others'>(start === 'files' ? 'others' : 'onboarding');
   const showCommission = useShows('rp.commission');
   // Jovial, 8 Dec: RP Ops and GSP · Admin change an RP's standing; a BDM asks RP Ops in a thread
   const changeStatus = useShows('rp.status.change');
@@ -441,8 +443,8 @@ function RpPage({
           ...(noTeam ? [] : [{ key: 'team' as Tab, label: 'Team', n: r.team.length }]),
           // Jovial, 3 Dec: the new platform's onboarding documents and agreements read "Onboarding" (key unchanged), and
           // "Documents" holds the partner's documents from the old platform and those RP Ops files since
-          ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Onboarding', n: r.docs.length, badge: r.docs.filter((d) => d.state === 'With BAP').length || undefined }]),
-          ...(noDocs ? [] : [{ key: 'files' as Tab, label: 'Documents', n: r.files?.length ?? 0 }]),
+          // Nesil, 14 Dec (copied by Jovial, 16 Dec): one Documents tab, with Onboarding and Others inside it
+          ...(noDocs ? [] : [{ key: 'documents' as Tab, label: 'Documents', n: r.docs.length, badge: r.docs.filter((d) => d.state === 'With BAP').length || undefined }]),
           // GSP · Finance (6 Nov): the commission terms, the one tab it changes
           ...(showCommission ? [{ key: 'commission' as Tab, label: 'Commission' }] : []),
           ...th.tab,
@@ -529,33 +531,72 @@ function RpPage({
         {tab === 'documents' && !noDocs && (
           <ViewOnlyProvider on={viewOnly || docsView}>
             <>
+              {/* Nesil, 14 Dec: a switch between the onboarding papers and the partner's other files */}
+              <div className="sseg ops-docseg" role="tablist" aria-label="Documents">
+                {(
+                  [
+                    ['onboarding', 'Onboarding', r.docs.length + r.agreements.length],
+                    ['others', 'Others', r.files?.length ?? 0],
+                  ] as const
+                ).map(([k, label, n]) => (
+                  <button key={k} type="button" role="tab" id={`orp-docs-${k}`} aria-selected={docTab === k} className="sseg__btn" onClick={() => setDocTab(k)}>
+                    {docTab === k && <span className="sseg__lens" />}
+                    <span className="sseg__label">
+                      {label} <span className="ops-docseg__n num">{n}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {docTab === 'others' && (
+                <RecordDocs
+                  id="orp-files"
+                  note={DOCS_NOTE.partner}
+                  docs={r.files ?? []}
+                  cats={PARTNER_DOC_CATEGORIES}
+                  canEdit={editFiles && !docsView}
+                  onAdd={(v) => {
+                    const d = newRecordDoc(v, me);
+                    update((x) => fileLog({ ...x, files: [...(x.files ?? []), d] }, d, 'added'));
+                    say(`${v.file.name} uploaded.`);
+                  }}
+                  onReplace={(d, file) => {
+                    update((x) => fileLog({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }, d, 'replaced'));
+                    say(`${d.file.name} replaced.`);
+                  }}
+                  onMove={(d, to) => {
+                    update((x) => ({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? movedDoc(y, to) : y)), log: [...x.log, { at: now(), what: recordDocMoveLine(d, to, me), doc: docKind(movedDoc(d, to)), action: 'moved' as const }] }));
+                    say(`${d.file.name} moved to ${docPlace(to)}.`);
+                  }}
+                  onDelete={(d) => {
+                    update((x) => fileLog({ ...x, files: (x.files ?? []).filter((y) => y.id !== d.id) }, d, 'deleted'));
+                    say(`${d.file.name} deleted.`);
+                  }}
+                />
+              )}
+              {docTab === 'onboarding' && (
+              <>
               <Section title="Onboarding documents" id="orp-docs">
                 <ul className="ops-docs">
                   {r.docs.map((d) => {
                     const st = fromRecord(d.state);
                     const back = canSendBack(st, signed);
+                    const backs = backsOf(d, r.contact.name);
                     return (
                       <li key={d.name} className="ops-doc">
                         <Icon name="file" size={18} />
                         <span className="ops-doc__t">
-                          {/* Demo 1: the state next to the document's name, not at the far right */}
-                          <span className="ops-doc__name">
-                            {d.name} <DocPill d={d} />
-                          </span>
-                          {d.state !== 'Missing' && d.upBy && d.upAt && (
-                            <span className="ops-doc__meta">
-                              {d.file} · uploaded by {d.upBy}, {stampOf(d.upAt)}
-                            </span>
-                          )}
+                          <span className="ops-doc__name">{d.name}</span>
                           {d.state === 'Verified' && d.by && d.at && <span className="ops-doc__meta">Verified by {d.by}, {stampOf(d.at)}</span>}
                           {d.state === 'Sent back' && d.by && d.at && (
                             <span className="ops-doc__meta is-back">
-                              Rejected by {d.by}, {stampOf(d.at)}
+                              Sent back by {d.by}, {stampOf(d.at)}
                               {d.reason ? `: ${d.reason}` : ''}
                             </span>
                           )}
                           {d.state === 'Missing' && <span className="ops-doc__meta">Not uploaded yet</span>}
-                          <DocHistory id={`orp-doc-${d.name.replace(/[^a-z]+/gi, '-')}`} versions={d.history} onOpen={(v) => setPop({ kind: 'preview', name: `${d.name} (earlier version)`, file: v.file })} />
+                          {d.state === 'With BAP' && backs > 0 && (
+                            <span className="ops-doc__meta is-back">Uploaded again after being sent back {backs === 1 ? 'once' : backs === 2 ? 'twice' : `${backs} times`}: see its history</span>
+                          )}
                           {d.state === 'Sent back' && (
                             <EditOnly>
                               <button type="button" className="ops-proto" onClick={() => rpReplacesDoc(d)}>
@@ -565,11 +606,19 @@ function RpPage({
                           )}
                         </span>
                         <span className="ops-doc__acts">
+                          {/* Nesil, 14 Dec: the clock opens every step the document went through */}
+                          {d.state !== 'Missing' && (
+                            <HistoryButton
+                              name={d.name}
+                              onClick={() => setPop({ kind: 'history', name: d.name, steps: docSteps(d, r.contact.name), now: RP_DOC_STATE[st].label, tone: RP_DOC_STATE[st].tone as Tone })}
+                            />
+                          )}
                           {d.state !== 'Missing' && (
                             <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'preview', name: d.name, file: d.file })}>
                               Preview<span className="vh"> {d.name}</span>
                             </button>
                           )}
+                          <DocPill d={d} />
                           {d.state === 'With BAP' && (
                             <EditOnly>
                               <Button variant="secondary" size="sm" onClick={() => setPop({ kind: 'doc-verify', doc: d })}>
@@ -709,36 +758,12 @@ function RpPage({
                   </div>
                 )}
               </Section>
+              </>
+              )}
             </>
           </ViewOnlyProvider>
         )}
 
-        {tab === 'files' && !noDocs && (
-          <RecordDocs
-            id="orp-files"
-            note={DOCS_NOTE.partner}
-            docs={r.files ?? []}
-            cats={PARTNER_DOC_CATEGORIES}
-            canEdit={editFiles && !docsView}
-            onAdd={(v) => {
-              const d = newRecordDoc(v, me);
-              update((x) => fileLog({ ...x, files: [...(x.files ?? []), d] }, d, 'added'));
-              say(`${v.file.name} uploaded.`);
-            }}
-            onReplace={(d, file) => {
-              update((x) => fileLog({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? { ...newRecordDoc({ file, category: y.category, sub: y.sub }, me), id: y.id } : y)) }, d, 'replaced'));
-              say(`${d.file.name} replaced.`);
-            }}
-            onMove={(d, to) => {
-              update((x) => ({ ...x, files: (x.files ?? []).map((y) => (y.id === d.id ? movedDoc(y, to) : y)), log: [...x.log, { at: now(), what: recordDocMoveLine(d, to, me), doc: docKind(movedDoc(d, to)), action: 'moved' as const }] }));
-              say(`${d.file.name} moved to ${docPlace(to)}.`);
-            }}
-            onDelete={(d) => {
-              update((x) => fileLog({ ...x, files: (x.files ?? []).filter((y) => y.id !== d.id) }, d, 'deleted'));
-              say(`${d.file.name} deleted.`);
-            }}
-          />
-        )}
 
         {tab === 'commission' && showCommission && (
           // 9 Nov (Jovial): the RP's commission record, read only; Commissions changes it in Setup
@@ -765,6 +790,14 @@ function RpPage({
 
       {/* the pop-ups */}
       {pop?.kind === 'preview' && <PreviewSheet d={{ name: pop.name, file: pop.file }} open onClose={close} />}
+      <HistorySheet
+        open={pop?.kind === 'history'}
+        name={pop?.kind === 'history' ? pop.name : ''}
+        steps={pop?.kind === 'history' ? pop.steps : []}
+        now={pop?.kind === 'history' ? pop.now : ''}
+        tone={pop?.kind === 'history' ? pop.tone : 'grey'}
+        onClose={close}
+      />
       <DetailsSheet
         open={pop?.kind === 'details'}
         r={r}

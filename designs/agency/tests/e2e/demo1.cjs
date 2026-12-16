@@ -104,14 +104,16 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
   /* ---------- RP Ops: Under review, Send back until the agreement is signed, history, the log, admins ---------- */
   { const { p, ctx } = await open('home', 'rp-ops');
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Colombo' }).click(); await wait(p, 800);
-    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Documents/ }).click(); await wait(p, 500);
     const owner = p.locator('.ops-doc', { hasText: 'Owner’s ID' });
-    ok('RP Ops: the sent-back one reads “Re-upload requested”, next to its name', (await owner.locator('.ops-doc__name').innerText()).includes('Re-upload requested'));
+    ok('RP Ops: the sent-back one reads “Re-upload requested”, next to its name', (await owner.innerText()).includes('Re-upload requested'));
     ok('…no upload or edit of the RP’s documents', (await p.locator('.ops-doc input[type=file]').count()) === 0 && (await p.locator('.ops-doc').getByRole('button', { name: /^(Upload|Replace|Edit)/ }).count()) === 0);
     ok('…before the agreement is signed, a verified document can be sent back (undo verify)', (await p.getByRole('button', { name: /^Send back Company profile/ }).count()) === 1);
     const reg = p.locator('.ops-doc', { hasText: 'Business registration certificate' });
-    await reg.getByRole('button', { name: /History/ }).click(); await wait(p, 300);
-    ok('document history: the earlier file, Rejected, with the reason and who decided', /Shop_licence\.pdf[\s\S]*Re-upload requested[\s\S]*shop licence/.test(await reg.innerText()) && (await reg.innerText()).includes('Garima Bhardwaj'));
+    await reg.locator('.ops-hist-btn').click(); await wait(p, 400);
+    { const h = await p.locator('.sheet, [role=dialog]').last().innerText();
+      ok('document history (pop-up, 16 Dec): the earlier file, sent back, with the reason and who decided', h.includes('Shop_licence.pdf') && /shop licence/i.test(h) && h.includes('Garima Bhardwaj'), h.slice(0, 300)); }
+    await p.keyboard.press('Escape'); await wait(p, 300);
     await p.getByRole('button', { name: /^Send back Company profile/ }).click(); await wait(p, 500);
     const st = await sheet(p).innerText();
     ok('Send back: says what it does, and asks the question', st.includes('Rejects this document and sends it to the RP to fix.') && st.includes('What’s wrong, and what should the RP fix?') && st.includes('undoes'), st.replace(/\s+/g, ' ').slice(0, 220));
@@ -121,7 +123,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     const tb = await p.locator('.toast-wrap:has(.toast) .toast').first().boundingBox();
     ok('toast: top centre', !!tb && tb.y < 120 && Math.abs(tb.x + tb.width / 2 - (272 + (1440 - 272) / 2)) < 40, JSON.stringify(tb));
     await owner.getByRole('button', { name: /Prototype: the RP uploads/ }).click(); await wait(p, 400);
-    ok('…the RP’s new file: Under review, the rejected one in its history', (await owner.locator('.ops-doc__name').innerText()).includes('Pending review') && (await owner.getByRole('button', { name: /History \(1\)/ }).count()) === 1);
+    ok('…the RP’s new file: Under review, the rejected one in its history', (await owner.innerText()).includes('Pending review') && (await owner.innerText()).includes('sent back once') && (await owner.locator('.ops-hist-btn').count()) === 1, await owner.innerText());
     await owner.getByRole('button', { name: /^Preview/ }).click(); await wait(p, 500);
     ok('preview: the larger window, zoom and rotate (RP Ops)', (await p.locator('.dprev__tools').count()) === 1);
     await sheet(p).getByRole('button', { name: 'Close' }).first().click(); await wait(p, 400);
@@ -130,15 +132,16 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('logs name the document type, never the file', logs.includes('Company profile sent back by Rohan Desai') && !/sent back by[^\n]*\.pdf/.test(logs));
     // Horizon's agreement is signed: no Send back on its verified documents
     await nav(p, 'Recruitment partners'); await p.locator('.irow__open', { hasText: 'Horizon' }).click(); await wait(p, 800);
-    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Documents/ }).click(); await wait(p, 500);
     ok('after the agreement is signed, Send back isn’t offered on verified documents', (await p.locator('.ops-doc').getByRole('button', { name: /^Send back/ }).count()) === 0);
     // admins, from the RP record
     // R420 (4 Dec): the Team is a tab of its own on the RP record
     await p.getByRole('tab', { name: /^Team/ }).click(); await wait(p, 500);
-    await p.getByRole('button', { name: 'Change admins' }).click(); await wait(p, 500);
+    ok('no RP Admin line above the team (16 Dec)', (await p.locator('.ops-admins').count()) === 0);
+    await p.getByRole('button', { name: 'Change RP Admin' }).click(); await wait(p, 500);
     await sheet(p).locator('label', { hasText: 'Vikram Desai' }).click(); await sheet(p).locator('label', { hasText: 'Ananya Rao' }).click(); await wait(p, 200);
     await sheet(p).getByRole('button', { name: 'Save' }).click(); await wait(p, 600);
-    ok('RP Ops changes the RP’s admin (transfer from the one who signed up)', (await p.locator('.ops-admins').innerText()).includes('Vikram Desai') && !(await p.locator('.ops-admins').innerText()).includes('Ananya Rao'));
+    ok('RP Ops changes the RP’s admin (transfer from the one who signed up)', /RP Admin/.test(await p.locator('main tr', { hasText: 'Vikram Desai' }).first().innerText()) && !/RP Admin/.test(await p.locator('main tr', { hasText: 'Ananya Rao' }).first().innerText()));
     await p.getByRole('tab', { name: /Logs/ }).click(); await wait(p, 400);
     ok('…logged', (await p.locator('main').innerText()).includes('Admins changed: Vikram Desai made RP Admin; Ananya Rao now'));
     await ctx.close(); }

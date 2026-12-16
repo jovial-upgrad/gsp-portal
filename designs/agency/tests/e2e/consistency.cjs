@@ -107,7 +107,7 @@ const wait = (p, ms = 450) => p.waitForTimeout(ms);
     await p.locator('.irow__open', { hasText: 'EduVista' }).click(); await wait(p, 700);
     await p.getByRole('tab', { name: /^Branches/ }).click(); await wait(p, 400);
     await pop(p, 'Add branch', 'RP Ops · Add branch');
-    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 400);
+    await p.getByRole('tab', { name: /^Documents/ }).click(); await wait(p, 400);
     await p.getByRole('button', { name: /^Send back/ }).first().click(); await wait(p, 600); await audit(p, 'RP Ops · Reject and send back'); await close(p);
     await nav(p, 'Master Partners'); await page(p, 'RP Ops Master Partners');
     await pop(p, 'New Master Partner', 'RP Ops · New Master Partner', async () => {});

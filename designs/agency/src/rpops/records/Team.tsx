@@ -35,7 +35,6 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
   const [removing, setRemoving] = useState<{ m: OpsMember } | { b: Branch } | null>(null);
   // Demo 1: GSP (RP Ops, and the RP's BDM) changes the RP's admins here, whoever signed up
   const [adminsOpen, setAdminsOpen] = useState(false);
-  const admins = adminsOf(r.team);
   // GSP · Global Ops (6 Nov): no Branches or Team
   const noBranches = useHides('rp.branches');
   const noTeam = useHides('rp.team');
@@ -130,8 +129,9 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
           action={
             <EditOnly>
               <span className="ops-acts">
-                <Button variant="secondary" iconLeft={<Icon name="user" size={18} />} onClick={() => setAdminsOpen(true)}>
-                  Change admins
+                {/* Jovial, 16 Dec: no RP Admin line above the table (the Role column says who); the button names the role */}
+                <Button variant="secondary" iconLeft={<Icon name="shield" size={18} />} onClick={() => setAdminsOpen(true)}>
+                  Change {ADMIN_ROLE}
                 </Button>
                 <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => setMemberDlg({})}>
                   Add team member
@@ -140,9 +140,6 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
             </EditOnly>
           }
         >
-          <p className="ops-admins">
-            <span className="muted">{admins.length === 1 ? ADMIN_ROLE : `${ADMIN_ROLE}s`}</span> {admins.map((m) => m.name).join(', ') || '—'}
-          </p>
           <div className="stab-wrap">
             <table className="itab ops-tab ops-tab--mid">
               <thead>

@@ -55,7 +55,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   {
     const { p, ctx } = await open('rp-ops');
     await openRp(p, 'Dhaka');
-    await p.getByRole('tab', { name: /^Onboarding/ }).click(); await wait(p, 500);
+    await p.getByRole('tab', { name: /^Documents/ }).click(); await wait(p, 500);
     const verify = p.locator('.ops-doc').getByRole('button', { name: /^Verify/ }).first();
     const docName = (await verify.innerText()).replace(/^Verify\s*/, '').trim();
     await verify.click(); await wait(p, 400);
@@ -63,7 +63,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('RP Ops: Verify asks first: “Verify the document?”', (await c.innerText()).includes('Verify the document?'));
     ok('…without the “change it later” line (R325 still limits Send back)', !/later/i.test(await c.innerText()));
     await c.getByRole('button', { name: 'Cancel' }).click(); await wait(p, 300);
-    ok('…Cancel leaves it under review', (await p.locator('.ops-doc', { hasText: docName }).locator('.ops-doc__name').innerText()).includes('Under review'));
+    ok('…Cancel leaves it under review', /Under review|Pending review/.test(await p.locator('.ops-doc', { hasText: docName }).innerText()));
     await verify.click(); await wait(p, 300); await p.locator('.confirm').last().getByRole('button', { name: 'Verify' }).click(); await wait(p, 500);
     ok('…Verify in the pop-up verifies it', (await p.locator('.ops-doc', { hasText: docName }).innerText()).includes('Verified by'));
 

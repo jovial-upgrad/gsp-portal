@@ -121,8 +121,6 @@
 /* room for the five counts at a laptop's width: the partner's name may wrap */
 .itab--rp td:first-child { min-width: 200px; }
 .itab--rp th.orp-n { min-width: 56px; max-width: 84px; }
-.ops-admins { margin: 0 0 var(--sp-12); color: var(--text-2); }
-.ops-admins .muted { margin-right: var(--sp-8); }
 
 /* Jovial, 8 Dec: Suspend / Reactivate / Reject the agency beside the RP's status, and the line saying why */
 .ops-standing { display: inline-flex; flex-wrap: wrap; gap: var(--sp-8); margin-left: var(--sp-8); }
@@ -131,3 +129,38 @@
 
 /* A likely duplicate partner (Jovial, 9 Dec, audit answers) */
 .orp-dup { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--you-bg); color: var(--you); font-size: var(--t-caption, 12px); font-weight: 600; }
+.ops-docseg { justify-self: start; margin: 0 0 var(--sp-16); }
+.ops-docseg .sseg__btn { height: 36px; padding: 0 var(--sp-16); }
+.ops-docseg .sseg__label { position: relative; white-space: nowrap; }
+.ops-docseg__n { margin-left: var(--sp-4); color: var(--text-3); font-weight: var(--fw-regular); }
+
+/* a document's history: the clock button, then the timeline pop-up */
+.ops-hist-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text-2); cursor: pointer; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.ops-hist-btn:hover { background: var(--surface-2); color: var(--text); }
+.ops-hist-btn:focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: 2px; }
+.ops-hist__sum { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin: 0 0 var(--sp-20); }
+.ops-hist__fact { display: inline-flex; align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-12); border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--t-label); color: var(--text-2); }
+.ops-hist__fact.is-back { background: var(--you-bg); color: var(--you); }
+.ops-hist__n { font-weight: var(--fw-semi); color: var(--text); }
+.ops-hist__back { display: inline-flex; align-items: center; gap: var(--sp-4); margin: 0 0 var(--sp-12); }
+.ops-tl { position: relative; display: grid; gap: var(--sp-16); margin: 0; padding: 0; list-style: none; }
+.ops-tl__item { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--sp-12); }
+/* the line joining the steps */
+.ops-tl__item:not(:last-child)::before { content: ''; position: absolute; top: 30px; bottom: calc(var(--sp-16) * -1 + 2px); left: 13px; width: 2px; border-radius: 1px; background: var(--line); }
+.ops-tl__dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
+.ops-tl__item--uni .ops-tl__dot { background: var(--uni-bg); color: var(--uni); }
+.ops-tl__item--gsp .ops-tl__dot { background: var(--gsp-bg); color: var(--gsp); }
+.ops-tl__item--you .ops-tl__dot { background: var(--you-bg); color: var(--you); }
+.ops-tl__item--ok .ops-tl__dot { background: var(--ok-bg); color: var(--ok); }
+.ops-tl__body { display: grid; gap: var(--sp-8); min-width: 0; padding-top: 4px; }
+.ops-tl__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-4) var(--sp-12); margin: 0; }
+.ops-tl__what { color: var(--text-2); }
+.ops-tl__what strong { font-weight: var(--fw-semi); color: var(--text); }
+.ops-tl__at { font-size: var(--t-caption); color: var(--text-3); }
+.ops-tl__why { margin: 0; padding: var(--sp-10) var(--sp-12); border-left: 3px solid var(--you-dot); border-radius: 0 10px 10px 0; background: var(--you-bg); color: var(--text); font-size: var(--t-label); }
+.ops-tl__file { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-8) var(--sp-10); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ops-tl__file > svg { color: var(--text-3); }
+.ops-tl__fn { display: grid; gap: 2px; min-width: 0; }
+.ops-tl__name { font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
+.ops-tl__fn .muted { font-size: var(--t-caption); }
+.ops-tl__acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-8); }
