@@ -177,20 +177,20 @@ export function UnitInput({ id, label, unit, cur, value, invalid, onUnit, onValu
   const over = unit === 'pct' && value != null && value > 100;
   return (
     <div className="cunitw">
-      <div className="cunitw__row">
-        <div className={`cunit${invalid || over ? ' cunit--bad' : ''}`}>
-          <input id={id} className="cunit__in num" inputMode="decimal" aria-label={`${label}: ${unit === 'pct' ? 'rate (%)' : `amount (${money})`}`} aria-invalid={invalid || over || undefined} value={numText(value)} onChange={(e) => onValue(numOf(e.target.value))} />
+      {/* Jovial, 16 Dec: back to the % / amount switch inside the field (the two separate buttons of 15 Dec are gone) */}
+      <div className={`cunit${invalid || over ? ' cunit--bad' : ''}`}>
+        <input id={id} className="cunit__in num" inputMode="decimal" aria-label={`${label}: ${unit === 'pct' ? 'rate (%)' : `amount (${money})`}`} aria-invalid={invalid || over || undefined} value={numText(value)} onChange={(e) => onValue(numOf(e.target.value))} />
+        {fixedUnit ? (
           <span className="cunit__fixed" aria-hidden="true">
             {unit === 'pct' ? '%' : cur || 'Amount'}
           </span>
-        </div>
-        {!fixedUnit && (
-          <div className="cunit__pick" role="radiogroup" aria-label={`${label}: paid as`}>
-            <button type="button" role="radio" aria-checked={unit === 'pct'} className="cunit__btn" onClick={() => unit !== 'pct' && onUnit('pct')}>
+        ) : (
+          <div className="cunit__seg" role="radiogroup" aria-label={`${label}: paid as`}>
+            <button type="button" role="radio" aria-checked={unit === 'pct'} className="cunit__opt" onClick={() => unit !== 'pct' && onUnit('pct')}>
               %
             </button>
-            <button type="button" role="radio" aria-checked={unit === 'amt'} className="cunit__btn" onClick={() => unit !== 'amt' && onUnit('amt')}>
-              {cur ? `Amount (${cur})` : 'Amount'}
+            <button type="button" role="radio" aria-checked={unit === 'amt'} className="cunit__opt" onClick={() => unit !== 'amt' && onUnit('amt')}>
+              {cur || 'Amount'}
             </button>
           </div>
         )}

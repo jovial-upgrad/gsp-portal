@@ -906,3 +906,10 @@
 
 
 .ntrps__filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-8); align-items: center; margin-bottom: var(--sp-8); }
+
+/* Jovial, 16 Dec: the % / amount switch back inside the field */
+.cunitw > .cunit { padding-right: 4px; }
+.cunit__seg { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.cunit__opt { min-width: 36px; height: 36px; padding: 0 var(--sp-10); border: 0; border-radius: 7px; background: none; font: inherit; font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); cursor: pointer; }
+.cunit__opt[aria-checked='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(9 30 66 / 0.12); }
+.cunit__opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
