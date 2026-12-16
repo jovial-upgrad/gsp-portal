@@ -600,6 +600,7 @@ export const sampleRequests = (): InvoiceRequest[] => [
   { id: 'rq-6', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-01', by: JOANA, at: at('2026-07-01') },
   { id: 'rq-7', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-14', by: JOANA, at: at('2026-09-14') },
   { id: 'rq-9', rp: 'rp-horizon', txs: [r7('GSP-23402', 'p1')], date: '2026-11-03', by: RHYTHM, at: at('2026-11-03') },
+  { id: 'rq-11', rp: 'rp-delhi', txs: [r('GSP-23510', 'p1')], date: '2026-12-01', by: RHYTHM, at: at('2026-12-01') },
   { id: 'rq-10', rp: 'rp-horizon', txs: [r7('GSP-23661', 'p1')], date: '2026-11-24', by: JOANA, at: at('2026-11-24') },
 ];
 
@@ -613,6 +614,8 @@ export const sampleRpInvoices = (): RpInvoice[] => [
   { id: 'ri-9', rp: 'rp-horizon', file: file('HO-INV-2026-079.pdf', 168), txs: [r7('GSP-23661', 'p1')], by: 'Ananya Rao', at: at('2026-11-27', '11:20'), state: 'To check' },
   // Suman, 7 Dec (R496): Saigon Bridge sent its invoice again in AUD after ri-4 came back; GSP accepted and paid it
   { id: 'ri-10', rp: 'rp-saigon', file: file('SBE-invoice-May-2026-AUD.pdf', 204), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-08'), state: 'Approved', decided: by(JOANA, '2026-05-11') },
+  // Jovial, 16 Dec: an invoice sent back and not yet replaced, so Needs a look shows Sent back to RPs
+  { id: 'ri-11', rp: 'rp-delhi', file: file('CCA-Invoice-Dec-2026.pdf', 176), txs: [r('GSP-23510', 'p1')], by: 'Manish Gupta', at: at('2026-12-02'), state: 'Sent back', reason: 'The invoice has no GST number. Add it and upload again.', decided: by(RHYTHM, '2026-12-03') },
   { id: 'ri-4', rp: 'rp-saigon', file: file('SBE-invoice-May-2026.jpg', 960), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-05'), state: 'Sent back', reason: 'The total doesn’t match the line: it’s in USD. Invoice in AUD, as the line is.', decided: by(JOANA, '2026-05-06') },
 ];
 
@@ -684,7 +687,8 @@ export const sampleComm = (): CommState => {
   rpInvoices,
   rpPayments,
   writeOffs: [],
-  clawbacks: [],
+  // Jovial, 16 Dec: a university clawback on a line the RP was paid its share of, so Needs a look shows To recover
+  clawbacks: [{ id: 'cb-1', tx: u('GSP-22950', 'p1'), amount: 400, reason: 'Partial refund to the student after a module was dropped', date: '2026-11-20', by: LAV, at: at('2026-11-20') }],
   exports: sampleExports(invoices, rpInvoices),
   // R156 (Lav, 18 Nov): Finance chased Waikato's overdue invoice and escalated it (T95 to the lead of Commissions: IP lines)
   reviews: [],

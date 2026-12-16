@@ -11,7 +11,7 @@
  * keeps (Admin's rate when it was first kept, or Finance's entry), with each currency underneath.
  */
 import { useState, type ReactNode } from 'react';
-import { ACTION_FROM, CHASE, EXPECTED_RP, EXPECTED_UNI, HELD, OVERVIEW_PERIODS, OVERVIEW_PERIOD_DEFAULT, SETTLED, TO_PAY, TO_RECOVER, IN_REVIEW, money, type Side, type TxStatus } from './model';
+import { ACTION_FROM, CHASE, EXPECTED_RP, EXPECTED_UNI, HELD, OVERVIEW_PERIODS, OVERVIEW_PERIOD_DEFAULT, SETTLED, TO_PAY, TO_RECOVER, SENT_BACK, IN_REVIEW, money, type Side, type TxStatus } from './model';
 import { sumBy, totalsText, type Result, type Tx } from './engine';
 import { PageHead, Pill, type Tone as PillTone } from '../../institution/records/parts';
 import { Icon } from '../../components/Icon';
@@ -124,8 +124,11 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
   const recover = rp.filter((t) => t.status === TO_RECOVER);
   const lapsed = rp.filter((t) => t.claimLapsed);
   const look: Row[] = [
-    { key: 'look-held', label: 'Held lines', side: held.some((t) => t.side === 'uni') ? 'uni' : 'rp', statuses: [...HELD], xs: held, tone: 'bad', note: res.exceptions.length ? `${res.exceptions.length} ${res.exceptions.length === 1 ? 'exception' : 'exceptions'} behind them` : 'Cleared by the rules once what holds them is sorted' },
-    { key: 'look-rec', label: 'Recoveries still owed by RPs', side: 'rp', statuses: [TO_RECOVER], xs: recover, tone: 'you', note: 'Set against each RP’s next payment' },
+    // Jovial, 16 Dec: Nesil's four rows (held university lines, RP lines on hold, sent back to RPs, to recover), then ours
+    { key: 'look-held', label: 'Held lines', side: 'uni', statuses: [HELD[0]], xs: held.filter((t) => t.side === 'uni'), tone: 'bad', note: 'Universities’ lines: the terms or key details need fixing' },
+    { key: 'look-hold', label: 'RP lines on hold', side: 'rp', statuses: [HELD[1]], xs: rp.filter((t) => t.status === HELD[1]), tone: 'bad', note: 'Waiting for their university line' },
+    { key: 'look-back', label: 'Sent back to RPs', side: 'rp', statuses: [SENT_BACK], xs: rp.filter((t) => t.status === SENT_BACK), tone: 'bad', note: 'Waiting for a new invoice' },
+    { key: 'look-rec', label: 'To recover from RPs', side: 'rp', statuses: [TO_RECOVER], xs: recover, tone: 'you', note: 'Their share of a university clawback' },
     { key: 'look-lapsed', label: 'RP claim windows ended', side: 'rp', statuses: ['Not payable'], xs: lapsed, tone: 'grey', note: 'Not payable until Finance reopens the claim' },
   ].filter((r) => r.xs.length > 0) as Row[];
 
@@ -146,7 +149,7 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
           </span>
           <span className="ovn-row__amt">
             <span className="ovn-row__aud num">{empty ? '—' : aud(t.aud)}</span>
-            {!empty && Object.keys(t.by).length > 1 && <span className="dov__sub ovn-row__by num">{totalsText(t.by)}</span>}
+            {!empty && (Object.keys(t.by).length > 1 || !t.by.AUD) && <span className="dov__sub ovn-row__by num">{totalsText(t.by)}</span>}
           </span>
           <Icon name="chevronRight" size={16} className="dov__go ovn-row__go" />
         </button>
