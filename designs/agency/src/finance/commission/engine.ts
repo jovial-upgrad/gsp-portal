@@ -1070,7 +1070,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const n = parts.length;
         parts.forEach((d, i) => {
           const fee = how === 'Each year of the course' ? round2(base.filter((x) => (x.year ?? 0) === (d.year ?? 0)).reduce((t, x) => t + (x.fee ?? 0), 0), cur) : d.fee ?? 0;
-          const amount = a.kind === '%' ? (fee * a.value) / 100 : a.value / n;
+          // Jovial, 16 Dec: an amount is paid in full each time (each study period, or each year), never split
+          const amount = a.kind === '%' ? (fee * a.value) / 100 : a.value;
           const label = how === 'Each year of the course' ? `year ${d.year ?? i + 1}` : `study period ${d.period}`;
           drafts.push({ fee: a.kind === '%' ? fee : undefined, slot: i === 0 ? `ad:${a.id}` : `ad:${a.id}:${d.period}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc} (${label}): ${pct(a.value)} of ${money(fee, cur)}` : `${a.desc} (${label}): ${i + 1} of ${n}`, rpWhat: a.desc, amount, trigger: i === 0 && a.when === 'On enrolment' ? e.enrolled : d.trigger, period: d.period, year: d.year, term: d.term, invoiceFrom: d.invoiceFrom, trace: [...head, step('Additional commission', `${a.desc}, paid ${how.toLowerCase()}: ${a.kind === '%' ? `${money(fee, cur)} × ${pct(a.value)} for ${label}` : `${money(a.value, cur)} split over ${n} ${how === 'Each year of the course' ? 'years' : 'study periods'}, ${i + 1} of ${n}`}.`)] });
         });

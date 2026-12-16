@@ -544,7 +544,7 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel,
                     {opts(ADDL_WHEN)}
                   </SelectInput>
                 </Field>
-                <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required>
+                <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required hint={x.kind === 'Amount' ? 'An amount is paid in full each time: each study period, each year, or once.' : 'A % of each study period’s fee, each year’s fees, or the first-year fee.'}>
                   <SelectInput id={`${id}-p-${i}`} value={addlPaidOf({ kind: x.kind, paid: x.paid })} onChange={(e) => up(i, { paid: e.target.value as AddlPaid })}>
                     {opts(ADDL_PAID)}
                   </SelectInput>
