@@ -753,7 +753,6 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const set = (p: Partial<Settings>) => setV((x) => ({ ...x, ...p }));
   const up = (k: keyof typeof t) => (e: { target: { value: string } }) => setT((x) => ({ ...x, [k]: e.target.value }));
   const err = {
-    weeks: !wholeIn(v.fallbackWeeks, 0, 52) ? 'A whole number of weeks, 0 to 52.' : null,
     review: !wholeIn(v.reviewDueDays ?? 30, 1, 365) ? 'A whole number of days, 1 to 365.' : null,
     claim: !wholeIn(v.rpClaimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     chase: !wholeIn(v.recoveryChaseDays ?? 90, 1, 730) ? 'A whole number of days, 1 to 730.' : null,
@@ -790,9 +789,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
           ))}
         </SelectInput>
       </Field>
-      <Field id="cst-weeks" label="Census fallback (weeks)" required error={show('weeks')} hint="When an application has no census date: the study period’s start plus these weeks, shown as an estimated date.">
-        <TextInput id="cst-weeks" inputMode="numeric" value={numText(v.fallbackWeeks)} invalid={!!show('weeks')} onChange={(e) => set({ fallbackWeeks: numOf(e.target.value) ?? NaN })} />
-      </Field>
+      {/* Jovial, 16 Dec: no Census fallback field (the estimate stays the engine's, from Settings' stored value) */}
       {/* Jovial, 10 Dec: no "Not enrolled after": an application stops earning when Admissions closes or defers it, or Finance marks its lines Not payable */}
       <Field id="cst-review" label="To review: Expected lines due within (days)" required error={show('review')} hint="Commission lines’ To review takes Ready to invoice lines, plus Expected lines due within these days.">
         <TextInput id="cst-review" inputMode="numeric" value={numText(v.reviewDueDays ?? 30)} invalid={!!show('review')} onChange={(e) => set({ reviewDueDays: numOf(e.target.value) ?? NaN })} />

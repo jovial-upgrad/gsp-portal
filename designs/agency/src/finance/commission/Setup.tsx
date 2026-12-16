@@ -807,7 +807,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
         [
           ['clock', 'Dates and claims', [
             ['Financial year starts', new Date(Date.UTC(2000, S.fyStart - 1, 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })],
-            ['Census fallback', `${S.fallbackWeeks} weeks after the study period starts (an estimated date)`],
             ['To review takes', `Ready to invoice lines, plus Expected lines due within ${S.reviewDueDays ?? 30} days`],
             ['RPs can claim for', `${S.rpClaimMonths} months after the study period ends`],
             ['Chase a recovery after', `${S.recoveryChaseDays ?? 90} days with nothing to set it against`],
