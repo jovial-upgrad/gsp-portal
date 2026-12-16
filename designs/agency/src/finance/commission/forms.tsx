@@ -437,7 +437,7 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
 /* ---------- RP IDs: picked, or pasted ---------- */
 
 /** RPs with a commission record, picked by name or RP ID, or pasted as IDs (one a line, or comma separated). */
-export function RpPicker({ id, value, onChange, regions }: { id: string; value: string[]; onChange: (ids: string[]) => void; /** Only RPs in these sales regions (Jovial, 15 Dec: RP Ops filters by region). */ regions?: string[] }) {
+export function RpPicker({ id, value, onChange, regions, paste: canPaste = true, empty = 'No RPs yet' }: { id: string; value: string[]; onChange: (ids: string[]) => void; /** Only RPs in these sales regions (Jovial, 15 Dec: RP Ops filters by region). */ regions?: string[]; /** Jovial, 16 Dec: the paste-IDs box (off in the notice form, as in Nesil's). */ paste?: boolean; empty?: string }) {
   const s = useComm();
   // QA r3b (N8): RPs with a commission record whose status can earn
   const pool = ctxRps().filter((r) => s.records.some((x) => x.rp === r.id) && rpCanUse(r.id) && (!regions?.length || regions.includes(r.region)));
@@ -454,14 +454,14 @@ export function RpPicker({ id, value, onChange, regions }: { id: string; value: 
   };
   return (
     <div className="cform__list">
-      <MultiPick id={id} label="RPs" value={value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))} options={[...new Set([...pool.map(label), ...value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))])]} onChange={(l) => onChange(l.map((x) => all.find((r) => label(r) === x)?.id ?? x))} empty="No RPs yet" search selectAll />
-      <div className="cform__row" style={{ gridTemplateColumns: '1fr auto' }}>
+      <MultiPick id={id} label="RPs" value={value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))} options={[...new Set([...pool.map(label), ...value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))])]} onChange={(l) => onChange(l.map((x) => all.find((r) => label(r) === x)?.id ?? x))} empty={empty} search selectAll />
+      {canPaste && <div className="cform__row" style={{ gridTemplateColumns: '1fr auto' }}>
         <TextInput id={`${id}-paste`} aria-label="Paste RP IDs" placeholder="Or paste RP IDs, like AG-1003, AG-1007" value={paste} onChange={(e) => setPaste(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
         <Button variant="secondary" size="sm" onClick={add} disabled={!paste.trim()}>
           Add
         </Button>
-      </div>
-      {missing.length > 0 && <ErrorText id={`${id}-missing`}>Not found: {missing.join(', ')}</ErrorText>}
+      </div>}
+      {canPaste && missing.length > 0 && <ErrorText id={`${id}-missing`}>Not found: {missing.join(', ')}</ErrorText>}
     </div>
   );
 }
@@ -522,7 +522,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     tuition: use.tuition && !allOwn && pctBad(v.tuitionPct ?? null, true) ? (uniRates.length ? 'A number from 0 to 100, for the universities without their own %.' : 'A number from 0 to 100.') : null,
     tuitionUni: use.tuition && uniRates.some((r) => pctBad(r.pct, true)) ? 'Each university’s % is a number from 0 to 100.' : null,
     // Jovial, 2 Dec: a notice can be issued to master partners; never to an RP whose MP takes all its commission
-    who: !v.rps.length && !(v.regions ?? []).length && !(v.mps ?? []).length ? 'Choose the sales regions, RPs or master partners it’s for.' : blocked.length ? `${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.` : null,
+    who: !v.rps.length && !(v.regions ?? []).length && !(v.mps ?? []).length ? 'Choose a sales region, an RP or a master partner.' : blocked.length ? `${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.` : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const save = () => {
@@ -603,15 +603,16 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       {/* Jovial, 2 Dec: sales regions and specific RPs, either or both (replaces 13 Nov's RPs only) */}
       {/* Jovial, 16 Dec: Nesil's layout: sales regions and master partners side by side, the RPs wide below (search, Select all), and the reach line with the partner icon, which turns red with the error */}
       <NPart n={2} title="Who gets it" text="Every RP in the sales regions, the RPs listed, and the master partners’ RPs.">
-      <Field id="cnt-regions" label="Sales regions" optional hint="Now, and any RP that joins while it runs.">
-        <MultiPick id="cnt-regions" label="Sales regions" value={v.regions ?? []} options={[...SALES_REGIONS]} onChange={(regions) => set({ regions })} empty="None" search />
+      {/* Jovial, 16 Dec: as Nesil's: no "optional" marks or hints, no search on regions, RPs without the paste-IDs box, empty "None" */}
+      <Field id="cnt-regions" label="Sales regions">
+        <MultiPick id="cnt-regions" label="Sales regions" value={v.regions ?? []} options={[...SALES_REGIONS]} onChange={(regions) => set({ regions })} empty="None" />
       </Field>
-      <Field id="cnt-mps" label="Master partners" optional hint="Raises only the MP’s own lines, on its RPs’ students.">
+      <Field id="cnt-mps" label="Master partners">
         <MultiPick id="cnt-mps" label="Master partners" value={(v.mps ?? []).map(mpName)} options={ctxMps().map((m) => m.name)} onChange={(x) => set({ mps: x.map((n) => ctxMps().find((m) => m.name === n)?.id ?? n) })} empty="None" search selectAll />
       </Field>
       {/* Jovial, 16 Dec: no "RPs with a commission record" text */}
-      <Field id="cnt-rps" label="RPs" optional className="iform__wide" hint="An RP taken off keeps the notice for its enrolments before today.">
-        <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} />
+      <Field id="cnt-rps" label="RPs" className="iform__wide">
+        <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} paste={false} empty="None" />
       </Field>
       <p className={`iform__wide nreach ${show('who') ? 'is-bad' : ''}`} role="status">
         {show('who') ?? (
