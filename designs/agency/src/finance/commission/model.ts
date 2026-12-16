@@ -256,7 +256,7 @@ export const countsToTier = (n: Pick<Notice, 'benefit' | 'countsToTier' | 'combi
 /** A milestone: the lump sum due once GSP has been paid for `count` enrolments under the notice. */
 export type Milestone = { count: number; amount: number };
 export type Benefit = (typeof BENEFITS)[number];
-export const NOTICE_STATUSES = ['Upcoming', 'Active', 'Ended'] as const;
+export const NOTICE_STATUSES = ['Upcoming', 'Active', 'Expired'] as const;
 export type NoticeStatus = (typeof NOTICE_STATUSES)[number];
 export type Notice = {
   id: string;
@@ -1041,7 +1041,7 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
         : n.benefit === '% of tuition'
           ? tuitionText(n, nameOf)
           : n.benefit === 'Share plus amount per enrolment'
-            ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment`
+            ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment${n.currency ? '' : ', in each university’s currency'}`
             : `Share ${pct(n.share ?? 0)}`) + (n.benefit === 'Tiered share' && !countsToTier(n) ? ' (not counted toward the RP’s own tier)' : '');
 /** "3 Nov 2026". */
 export const dayText = (iso: string) => {

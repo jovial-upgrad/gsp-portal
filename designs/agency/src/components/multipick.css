@@ -2,6 +2,8 @@
 .imp { position: relative; min-width: 0; max-width: 100%; }
 .imp__btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); min-height: 48px; padding: 0 var(--sp-12) 0 var(--sp-16); text-align: left; cursor: pointer; font: inherit; }
 .imp__btn > svg { flex: none; color: var(--text-3); }
+.imp__btn:disabled, .imp__btn:disabled .imp__v { cursor: not-allowed; color: var(--text-3); } /* Jovial, 16 Dec: a field waiting on another */
+.imp__btn:disabled { background: var(--surface-2); }
 .imp__v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-label); color: var(--text); }
 .imp__v.is-empty { color: var(--placeholder); }
 .imp__panel { position: fixed; z-index: 80; pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1fr); box-sizing: border-box; gap: var(--sp-8); padding: var(--sp-10); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 12px 32px rgba(9, 30, 66, 0.16); }

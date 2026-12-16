@@ -107,3 +107,7 @@
   .nseg { display: grid; width: 100%; border-radius: 14px; }
   .nseg > .nseg__btn { border-radius: 12px; }
 }
+/* Jovial, 16 Dec (Nesil's): a notice's benefit in words, once its fields are filled */
+.cset-sum { display: flex; align-items: flex-start; gap: var(--sp-6); margin: 0; padding: var(--sp-10) var(--sp-12); border-radius: var(--r-sm); background: var(--ok-bg); font-size: var(--t-label); color: var(--text); }
+.cset-sum > svg { flex: none; margin-top: 2px; color: var(--ok); }
+.nreach > svg { flex: none; color: var(--text-3); }

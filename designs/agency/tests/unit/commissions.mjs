@@ -162,6 +162,10 @@ try {
     const per = { ...state, notices: state.notices.map((n) => (n.id === 'nt-waikato-tuition' ? { ...n, tuitionByUni: [{ uni: 'waikato', pct: 5 }] } : n)) };
     const own = tl(per);
     ok('% of tuition by university: the university’s own % is used in place of the notice’s', base.length > 0 && own.length === base.length && own.every((t, i) => Math.abs(t.amount - base[i].amount * 2.5) < 0.02 && /5% of the tuition fee/.test(t.what)), own.map((t) => `${t.amount} ${t.what}`).join(' | '));
+    // Jovial, 16 Dec: another university's own % leaves this one on the notice's %; the per-university % wins only where it's set
+    const other = tl({ ...state, notices: state.notices.map((n) => (n.id === 'nt-waikato-tuition' ? { ...n, tuitionByUni: [{ uni: 'coventry', pct: 9 }] } : n)) });
+    ok('% of tuition by university: a university without its own % gets the notice’s %', other.length === base.length && other.every((t, i) => Math.abs(t.amount - base[i].amount) < 0.02), other.map((t) => `${t.amount} ${t.what}`).join(' | '));
+    ok('% of tuition by university: tuitionPctAt reads the university’s own %, else the notice’s', model.tuitionPctAt({ tuitionPct: 6, tuitionByUni: [{ uni: 'coventry', pct: 10 }] }, 'coventry') === 10 && model.tuitionPctAt({ tuitionPct: 6, tuitionByUni: [{ uni: 'coventry', pct: 10 }] }, 'leeds') === 6);
     ok('% of tuition by university: the notice reads each university’s %', model.benefitText({ benefit: '% of tuition', tuitionPct: 6, tuitionByUni: [{ uni: 'coventry', pct: 10 }] }, store.uniName) === 'Coventry University 10% of the tuition fee; 6% at every other university');
     const seeded = state.notices.find((n) => n.id === 'nt-uk-tuition-2027');
     ok('% of tuition by university: seeded as a record, upcoming, so it makes no line yet', !!seeded && seeded.tuitionByUni.length === 2 && !res.txs.some((t) => t.notice === 'nt-uk-tuition-2027'));

@@ -109,3 +109,6 @@
   .cset-part__body { padding-left: 0; }
   .cset-search, .cset-filter { flex: 1 1 100%; max-width: none; }
 }
+/* Jovial, 16 Dec: a notice's Who gets it opens the RPs it reaches */
+.cset-who-open { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 0; text-align: left; white-space: normal; font-weight: inherit; }
+.cset-who-open .cset-list { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }

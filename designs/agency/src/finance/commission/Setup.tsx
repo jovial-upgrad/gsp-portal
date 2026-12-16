@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
@@ -18,13 +18,13 @@ import { AgreementShare, MpTermsForm, MpTermsTab, ShareSteps, mpsWithoutTerms, t
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
 import { nextInvoiceNumber, noticeHasRp, noticeRpsListedIdle, noticeRpsOf, noticeStatus, rpsWithoutRecord, unisWithoutTerms } from './engine';
-import { ctxMps, ctxOf, mpName } from './store';
+import { ctxMps, ctxOf, mpName, rpsOfMp } from './store';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
 import { acceptedRps, addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
-import { COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, intakeText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
+import { COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import './setup-n.css';
@@ -135,6 +135,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   const [agForm, setAgForm] = useState<{ id: string | null; seed?: { body: AgreementTerms; n: number } } | null>(null);
   const [ntForm, setNtForm] = useState<{ id: string | null } | null>(null);
   const [ntRps, setNtRps] = useState<string | null>(null);
+  const [ntReach, setNtReach] = useState<string | null>(null);
   const [tmForm, setTmForm] = useState<{ uni: string | null; preset?: string; seed?: { body: TermsBody; n: number } } | null>(null);
   const [grForm, setGrForm] = useState<{ id: string | null; seed?: { body: GroupTerms; n: number } } | null>(null);
   // Jovial, 2 Dec (A11): every terms record's versions, newest first, with what changed and Restore
@@ -432,7 +433,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
 
   /* ---------- Notices ---------- */
   const ntStatuses = ['Not issued', ...NOTICE_STATUSES] as string[];
-  const ntOrder = ['Not issued', 'Active', 'Upcoming', 'Ended'].filter((x) => ntStatuses.includes(x));
+  const ntOrder = ['Not issued', 'Active', 'Upcoming', 'Expired'].filter((x) => ntStatuses.includes(x));
   const ntBy = (st: string) => s.notices.filter((n) => noticeStatus(n, today) === st).length;
   const ntRows = s.notices.filter((n) => has(q, n.name, n.doc.name) && (!ntSt || noticeStatus(n, today) === ntSt));
   const ntPg = usePaged(ntRows, [q, ntSt]);
@@ -456,7 +457,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                   <th scope="col">Notice</th>
                   <th scope="col">Applications created</th>
                   <th scope="col">Who gets it</th>
-                  <th scope="col">Which enrolments</th>
                   <th scope="col">What the RP gets</th>
                   <th scope="col">Status</th>
                   <th scope="col">
@@ -469,18 +469,13 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                   const st = noticeStatus(n, today);
                   const span = (Date.parse(n.ends) - Date.parse(n.starts)) / 864e5;
                   const done = span > 0 ? Math.min(1, Math.max(0, (Date.parse(today) - Date.parse(n.starts)) / 864e5 / span)) : 0;
-                  const which = ([
-                    ['Where', n.dests],
-                    ['Levels', n.levels],
-                    ['Universities', n.unis.map(uniName)],
-                    ['Intakes', n.intakeFrom ? [`${intakeText(n.intakeFrom.slice(0, 7))} to ${n.intakeTo ? intakeText(n.intakeTo.slice(0, 7)) : 'no end'}`] : (n.intakes ?? []).map(intakeText)],
-                  ] as [string, string[]][]).filter(([, v]) => v.length);
+                  // Jovial, 16 Dec: no Which enrolments column (the notice's own form and document say which)
                   const who = whoText(n, rpName, mpName, rpCanUse).split('; ');
                   const items: MenuItem[] = [
                     ...(noticeRpsOnly ? [] : [{ id: 'edit', label: 'Edit', icon: 'edit' as const, onPick: () => setNtForm({ id: n.id }) }]),
                     { id: 'rps', label: noticeRpsOnly ? 'Select RPs' : 'RPs', icon: 'partner', onPick: () => setNtRps(n.id) },
                     // R423 (Jovial, 4 Dec): no Issue: saving the RPs issues the notice
-                    ...(st !== 'Ended' && !noticeRpsOnly
+                    ...(st !== 'Expired' && !noticeRpsOnly
                       ? [
                           {
                             id: 'end',
@@ -514,20 +509,10 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                         )}
                       </td>
                       <td>
-                        {who.map((w, i) => (i ? <span key={i} className="iw-sub">{w}</span> : <span key={i} className="cset-list">{w}</span>))}
-                      </td>
-                      <td>
-                        {which.length ? (
-                          <span className="cset-which">
-                            {which.map(([k, v]) => (
-                              <span key={k} className="cset-which__line">
-                                <span className="cset-which__k">{k}</span> {v.join(', ')}
-                              </span>
-                            ))}
-                          </span>
-                        ) : (
-                          <Muted>Every enrolment</Muted>
-                        )}
+                        {/* Jovial, 16 Dec: who gets it opens the list of the RPs it reaches */}
+                        <button type="button" className="btn btn--link cset-who-open" aria-label={`RPs ${n.name} reaches`} onClick={() => setNtReach(n.id)}>
+                          {who.map((w, i) => (i ? <span key={i} className="iw-sub">{w}</span> : <span key={i} className="cset-list">{w}</span>))}
+                        </button>
                       </td>
                       <td>
                         <span className="cset-benefit">
@@ -1024,6 +1009,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
       />
       {versionsSheet}
       <NoticeRps notice={notice} me={me} onClose={() => setNtRps(null)} say={say} ask={ask} />
+      <NoticeReach notice={ntReach ? s.notices.find((n) => n.id === ntReach) ?? null : null} onClose={() => setNtReach(null)} />
       {dialog}
     </div>
   );
@@ -1211,6 +1197,76 @@ function NoticeRps({ notice, me, onClose, say, ask }: { notice: Notice | null; m
           <p className="cform__sec">Add master partners</p>
           <MultiPick id="cnt-add-mps" label="Master partners" value={addingMps.map(mpName)} options={mps.filter((m) => !(notice.mps ?? []).includes(m.id)).map((m) => m.name)} onChange={(x) => setAddingMps(x.map((n) => mps.find((m) => m.name === n)?.id ?? n))} empty="None" search />
           {blocked.length > 0 && <ErrorText>{`${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.`}</ErrorText>}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** Jovial, 16 Dec: the RPs a notice reaches, by the engine's own rule (listed, in its sales regions), and its master partners' RPs. Read only. */
+function NoticeReach({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
+  const comm = useComm();
+  const who = notice ? noticeRpsOf(notice, ctxRps(), comm.settings.regionGroups) : [];
+  const mps = (notice?.mps ?? []).map((m) => ({ id: m, rps: rpsOfMp(m) }));
+  const viaMp = mps.reduce((t, m) => t + m.rps.length, 0);
+  return (
+    <Sheet
+      open={!!notice}
+      onClose={onClose}
+      center
+      className="iform"
+      title={notice ? `Who gets ${notice.name}` : ''}
+      sub={notice ? `${who.length} ${who.length === 1 ? 'RP' : 'RPs'}${mps.length ? `, plus ${viaMp} ${viaMp === 1 ? 'RP' : 'RPs'} of ${mps.length === 1 ? mpName(mps[0].id) : `${mps.length} master partners`}` : ''}.` : undefined}
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      {notice && (
+        <>
+          {who.length ? (
+            <ul className="ilist">
+              {who.map(({ id, rp: r, via }) => (
+                <li key={id} className="ilist__item">
+                  <Icon name="partner" size={18} />
+                  <span className="ilist__t">
+                    {r?.name ?? id}
+                    <span className="ilist__sub num">
+                      {r?.code}
+                      {via === 'region' && r ? <span className="ntrps__via"> · via its sales region, {r.region}</span> : <span className="ntrps__via"> · listed</span>}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="iempty">{mps.length ? 'No RPs listed or in a sales region.' : 'No RPs yet: list some, or give it a sales region.'}</p>
+          )}
+          {mps.map((m) => (
+            <Fragment key={m.id}>
+              <p className="cform__sec">{`Through ${mpName(m.id)}`}</p>
+              {m.rps.length ? (
+                <ul className="ilist">
+                  {m.rps.map((r) => (
+                    <li key={r.id} className="ilist__item">
+                      <Icon name="partner" size={18} />
+                      <span className="ilist__t">
+                        {r.name}
+                        <span className="ilist__sub num">{r.code}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="iempty">No RPs linked yet.</p>
+              )}
+            </Fragment>
+          ))}
         </>
       )}
     </Sheet>

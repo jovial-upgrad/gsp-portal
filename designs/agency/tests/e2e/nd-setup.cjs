@@ -52,7 +52,7 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
     ok((await head()) === 'Add notice', `${width}px: Notices: Add notice in the page head`);
     ok(await p.locator('#cset-nt-status').count() === 1, `${width}px: Notices: a status switch`);
     const nheads = (await p.locator('main thead th').allInnerTexts()).map((x) => x.trim());
-    ok(['Who gets it', 'Which enrolments', 'What the RP gets'].every((h) => nheads.includes(h)), `${width}px: Notices: Nesil's columns`);
+    ok(['Who gets it', 'What the RP gets'].every((h) => nheads.includes(h)) && !nheads.includes('Which enrolments'), `${width}px: Notices: Nesil's columns`);
 
     await tab(/^Master partners/);
     ok((await head()) === 'Add master partner terms', `${width}px: Master partners: Add master partner terms in the page head`);

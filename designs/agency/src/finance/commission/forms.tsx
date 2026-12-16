@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet, SheetCancel } from '../../components/Sheet';
 import { useDirty } from '../../components/useDirty';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
 import { DateInput } from '../../components/DateInput';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
@@ -19,7 +20,7 @@ import { SALES_REGIONS } from '../../institution/data/announcements';
 import { Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionsOf } from './words';
 import { RuleCard, RuleList, IntakeRange, aheadMonths, MilestonesEditor, milestoneBad } from './editors';
-import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
+import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, uniCurrency, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
   RP_VIEW_PERIODS,
@@ -43,6 +44,8 @@ import {
   type Notice,
   intakeText,
   countedText,
+  benefitText,
+  pct,
 } from './model';
 
 /** A Setup form, in Nesil's pop-up layout: a centred sheet that can be widened, its parts one under another, Cancel and Save. */
@@ -457,7 +460,7 @@ export function RpPicker({ id, value, onChange, regions }: { id: string; value: 
   };
   return (
     <div className="cform__list">
-      <MultiPick id={id} label="RPs" value={value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))} options={[...new Set([...pool.map(label), ...value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))])]} onChange={(l) => onChange(l.map((x) => all.find((r) => label(r) === x)?.id ?? x))} empty="No RPs yet" search />
+      <MultiPick id={id} label="RPs" value={value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))} options={[...new Set([...pool.map(label), ...value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))])]} onChange={(l) => onChange(l.map((x) => all.find((r) => label(r) === x)?.id ?? x))} empty="No RPs yet" search selectAll />
       <div className="cform__row" style={{ gridTemplateColumns: '1fr auto' }}>
         <TextInput id={`${id}-paste`} aria-label="Paste RP IDs" placeholder="Or paste RP IDs, like AG-1003, AG-1007" value={paste} onChange={(e) => setPaste(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
         <Button variant="secondary" size="sm" onClick={add} disabled={!paste.trim()}>
@@ -496,12 +499,15 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   useEffect(() => {
     if (!open) return;
     const d = edit ? { ...blankNt(), ...edit } : blankNt();
+    // Jovial, 16 Dec: a notice saved with universities but no destination opens with their destinations (the same enrolments count)
+    if (d.unis.length && !d.dests.length) d.dests = [...new Set(d.unis.map((id) => ctxUnis().find((u) => u.id === id)?.country).filter(Boolean))] as NtDraft['dests'];
     setV(d);
     setTried(false);
     setBig(false);
   }, [open, edit]);
   const set = (p: Partial<NtDraft>) => setV((x) => ({ ...x, ...p }));
   const unis = ctxUnis();
+  const destUnis = unis.filter((u) => (v.dests as string[]).includes(u.country));
   const use = v.benefit ? USES[v.benefit] : {};
   const blocked = rpsBlockedByMp(s, ctxOf(), v.rps);
   // Jovial, 30 Nov: a % of tuition per chosen university; the notice's own % covers every university without one
@@ -563,7 +569,25 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   const tierHint = reach.length
     ? `The notice is paid on top either way. This changes only RPs on a tiered agreement: ${tiered.length} of the ${reach.length} RPs it reaches${tiered.length ? ` (${tiered.slice(0, 4).map(rpName).join(', ')}${tiered.length > 4 ? ` and ${tiered.length - 4} more` : ''})` : ''}. The rest are on a flat share, so it makes no difference to them.`
     : 'The notice is paid on top either way. This changes only RPs whose agreement is tiered; choose who it’s for to see how many.';
-  // the partners the universities belong to; a partner counts as picked when all its universities are in
+  // Jovial, 16 Dec (Nesil's green box): what the RP gets, in words, once the benefit's fields are filled; an amount says its
+  // number and its currency: the notice's, else the university's (named when the chosen universities or destinations say which)
+  const curs = [...new Set((v.unis.length ? v.unis : destUnis.map((u) => u.id)).map(uniCurrency).filter(Boolean))];
+  const amtWords = (n: number) => {
+    const x = n.toLocaleString('en-GB');
+    if (v.currency) return `${v.currency} ${x}`;
+    if (curs.length === 1) return `${curs[0]} ${x} (the university’s currency)`;
+    return `${x} in each university’s currency${curs.length ? ` (${curs.join(' or ')})` : ''}`;
+  };
+  const sumOk = !!v.benefit && !err.amount && !err.share && !err.bands && !err.milestones && !err.tuition && !err.tuitionUni;
+  const summary = !sumOk
+    ? null
+    : v.benefit === 'Share plus amount per enrolment'
+      ? `${pct(v.share ?? 0)} of GSP’s commission on each enrolment, plus ${amtWords(v.amount ?? 0)} per enrolment. Paid on top of the RP’s agreement.`
+      : v.benefit === 'Bonus per enrolment'
+        ? `${amtWords(v.amount ?? 0)} per enrolment. Paid on top of the RP’s agreement.`
+        : v.benefit === 'Milestone'
+          ? `${(v.milestones ?? []).map((m) => `${amtWords(m.amount)} at ${m.count} ${m.count === 1 ? 'enrolment' : 'enrolments'}`).join('; ')}.`
+          : `${benefitText({ ...(v as Notice), tuitionByUni: uniRates, tuitionPct: allOwn ? null : v.tuitionPct ?? null }, uniLabel)}.`;
   return (
     <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, paid on top of their agreement." onClose={onClose} onSave={save} saveLabel={edit ? 'Save' : 'Add notice'} dirty={dirty}>
       <NPart n={1} title="The notice">
@@ -583,34 +607,43 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       </NPart>
 
       {/* Jovial, 2 Dec: sales regions and specific RPs, either or both (replaces 13 Nov's RPs only) */}
-      <NPart n={2} title="Who gets it" text="Every RP in the sales regions, the RPs you list, and the master partners.">
-      <Field id="cnt-regions" label="Sales regions" optional error={show('who')} className="iform__wide" hint="Every RP in these regions, now and any that join while it runs.">
-        <MultiPick id="cnt-regions" label="Sales regions" value={v.regions ?? []} options={[...SALES_REGIONS]} onChange={(regions) => set({ regions })} empty="No region" search />
+      {/* Jovial, 16 Dec: Nesil's layout: sales regions and master partners side by side, the RPs wide below (search, Select all), and the reach line with the partner icon, which turns red with the error */}
+      <NPart n={2} title="Who gets it" text="Every RP in the sales regions, the RPs listed, and the master partners’ RPs.">
+      <Field id="cnt-regions" label="Sales regions" optional hint="Now, and any RP that joins while it runs.">
+        <MultiPick id="cnt-regions" label="Sales regions" value={v.regions ?? []} options={[...SALES_REGIONS]} onChange={(regions) => set({ regions })} empty="None" search />
       </Field>
-      <Field id="cnt-rps" label="RPs" optional className="iform__wide" hint="RPs with a commission record. An RP taken off keeps the notice for its enrolments before today.">
+      <Field id="cnt-mps" label="Master partners" optional hint="Raises only the MP’s own lines, on its RPs’ students.">
+        <MultiPick id="cnt-mps" label="Master partners" value={(v.mps ?? []).map(mpName)} options={ctxMps().map((m) => m.name)} onChange={(x) => set({ mps: x.map((n) => ctxMps().find((m) => m.name === n)?.id ?? n) })} empty="None" search selectAll />
+      </Field>
+      {/* Jovial, 16 Dec: no "RPs with a commission record" text */}
+      <Field id="cnt-rps" label="RPs" optional className="iform__wide" hint="An RP taken off keeps the notice for its enrolments before today.">
         <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} />
       </Field>
-      <Field id="cnt-mps" label="Master partners" optional className="iform__wide" hint="It raises only the MP’s own lines, on its RPs’ students. A milestone counts the enrolments of all its RPs.">
-        <MultiPick id="cnt-mps" label="Master partners" value={(v.mps ?? []).map(mpName)} options={ctxMps().map((m) => m.name)} onChange={(x) => set({ mps: x.map((n) => ctxMps().find((m) => m.name === n)?.id ?? n) })} empty="None" />
-      </Field>
-      {!show('who') && (
-        <p className="iform__wide nreach" role="status">
-          Reaches <b className="num">{reach.length}</b> {reach.length === 1 ? 'RP' : 'RPs'}
-          {(v.mps ?? []).length ? `, plus the RPs of ${(v.mps ?? []).length === 1 ? mpName((v.mps ?? [])[0]) : `${(v.mps ?? []).length} master partners`}` : ''}.
-        </p>
-      )}
+      <p className={`iform__wide nreach ${show('who') ? 'is-bad' : ''}`} role="status">
+        {show('who') ?? (
+          <>
+            <Icon name="partner" size={16} />
+            <span>
+              Reaches <b className="num">{reach.length}</b> {reach.length === 1 ? 'RP' : 'RPs'}
+              {(v.mps ?? []).length ? `, plus the RPs of ${(v.mps ?? []).length === 1 ? mpName((v.mps ?? [])[0]) : `${(v.mps ?? []).length} master partners`}` : ''}.
+            </span>
+          </>
+        )}
+      </p>
       </NPart>
 
       <NPart n={3} title="Which enrolments count" text="Leave a field empty for every one.">
+      {/* Jovial, 16 Dec: changing the destinations drops the universities outside them */}
       <Field id="cnt-dests" label="Destinations" optional>
-        <MultiPick id="cnt-dests" label="Destinations" value={v.dests} options={[...DESTINATIONS]} onChange={(x) => set({ dests: x as NtDraft['dests'] })} empty="Every destination" />
+        <MultiPick id="cnt-dests" label="Destinations" value={v.dests} options={[...DESTINATIONS]} onChange={(x) => set({ dests: x as NtDraft['dests'], unis: v.unis.filter((id) => x.includes(unis.find((u) => u.id === id)?.country as string)) })} empty="Every destination" />
       </Field>
       <Field id="cnt-levels" label="Program levels" optional>
         <MultiPick id="cnt-levels" label="Program levels" value={v.levels} options={commLevels()} onChange={(x) => set({ levels: x as Level[] })} empty="Every program level" />
       </Field>
       {/* Jovial, 4 Dec: notices aren't for institution partners: no partner picker (universities are picked one by one) */}
-      <Field id="cnt-unis" label="Universities" optional>
-        <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={unis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search />
+      {/* Jovial, 16 Dec: Universities waits for a destination, and lists the universities in the chosen destinations */}
+      <Field id="cnt-unis" label="Universities" optional hint={v.dests.length ? undefined : 'Choose a destination first.'}>
+        <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={destUnis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search disabled={!v.dests.length} />
       </Field>
       {/* Jovial, 15 Dec (engineering walkthrough): one intake condition, From a month to a month (or no end) */}
       <Field id="cnt-intake" label="Intakes" optional error={show('intake')} hint={v.intakes?.length && !v.intakeFrom ? `Saved before as months: ${v.intakes.map(intakeText).join(', ')}. Choose From to replace them.` : 'Empty: every intake.'}>
@@ -686,6 +719,11 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           <p className="cform__hint">A lump sum once GSP is paid for that many enrolments under the notice, even after it ends.</p>
           <MilestonesEditor id="cnt-ms" items={v.milestones ?? []} onChange={(milestones) => set({ milestones })} tried={tried} />
         </div>
+      )}
+      {summary && (
+        <p className="iform__wide cset-sum" role="status">
+          <Icon name="check" size={16} /> {summary}
+        </p>
       )}
       </NPart>
     </FormSheet>

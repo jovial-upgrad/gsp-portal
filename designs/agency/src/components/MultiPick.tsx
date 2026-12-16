@@ -9,7 +9,7 @@ import './multipick.css';
  * opens in the overlay layer, so a table or a dialog never clips it. With `all` (29 Oct, 7th round), the list starts
  * with that option ("All countries"), ticked while nothing else is; ticking it clears the rest.
  */
-export function MultiPick({ id, label, value, options, onChange, empty = 'Any (empty = all)', search, all, groups, notes }: { id: string; label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; empty?: string; search?: boolean; all?: string; /** a heading over the options of each group, by option */ groups?: Record<string, string>; /** a smaller line under an option */ notes?: Record<string, string> }) {
+export function MultiPick({ id, label, value, options, onChange, empty = 'Any (empty = all)', search, all, groups, notes, selectAll, disabled }: { id: string; label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; empty?: string; search?: boolean; all?: string; /** Jovial, 16 Dec (Nesil's): a Select all row that ticks every option (those the search shows, while searching). */ selectAll?: boolean; /** Jovial, 16 Dec: can't be opened (a field that waits on another). */ disabled?: boolean; /** a heading over the options of each group, by option */ groups?: Record<string, string>; /** a smaller line under an option */ notes?: Record<string, string> }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -57,7 +57,7 @@ export function MultiPick({ id, label, value, options, onChange, empty = 'Any (e
         }
       }}
     >
-      <button id={id} type="button" className="control imp__btn" aria-expanded={open} aria-controls={listId} aria-label={`${label}: ${summary}`} onClick={() => setOpen((v) => !v)}>
+      <button id={id} type="button" className="control imp__btn" aria-expanded={open} aria-controls={listId} aria-label={`${label}: ${summary}`} disabled={disabled} onClick={() => setOpen((v) => !v)}>
         <span className={`imp__v ${value.length || all ? '' : 'is-empty'}`}>{summary}</span>
         <Icon name="chevronDown" size={18} />
       </button>
@@ -87,6 +87,14 @@ export function MultiPick({ id, label, value, options, onChange, empty = 'Any (e
             </label>
           )}
           <ul className="imp__list">
+            {selectAll && shown.length > 1 && (
+              <li>
+                <label className="imp__opt imp__opt--all">
+                  <input type="checkbox" checked={shown.every((o) => value.includes(o))} onChange={() => onChange(shown.every((o) => value.includes(o)) ? value.filter((x) => !shown.includes(x)) : [...value, ...shown.filter((o) => !value.includes(o))])} />
+                  <span>{q.trim() ? `Select all ${shown.length} shown` : 'Select all'}</span>
+                </label>
+              </li>
+            )}
             {all && !q.trim() && (
               <li>
                 <label className="imp__opt imp__opt--all">
