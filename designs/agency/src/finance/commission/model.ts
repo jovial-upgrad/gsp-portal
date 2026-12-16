@@ -430,7 +430,7 @@ export type BonusPer = (typeof BONUS_PER)[number];
 /** Jovial, 10 Dec: what each way of paying a bonus scheme means, in the picker. */
 export const BONUS_PER_LABEL: Record<BonusPer, string> = { 'Per student': 'Every student', 'At a number': 'Once, at a number', 'By count': 'By count, per student' };
 export type CountBand = { from: number; to: number | null; value: number; kind: AddlKind };
-export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; retro: boolean; perCountry: boolean; cond: Cond };
+export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; retro: boolean; perCountry: boolean; /** Jovial, 16 Dec: per country by nationality (unset) or where the student lives now. */ countryBy?: CountryBy; cond: Cond };
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
 /** The work rules commission tasks come from (Admin › Work rules). */
@@ -478,6 +478,59 @@ export const ADDL_PAID = ['Same as base commission', 'Once', 'Each year of the c
 export type AddlPaid = (typeof ADDL_PAID)[number];
 export const addlPaidOf = (a: { kind: string; paid?: AddlPaid }): AddlPaid => a.paid ?? (a.kind === '%' ? ADDL_PAID[0] : ADDL_PAID[1]);
 export type Addl = { id: string; desc: string; kind: AddlKind; value: number; when: AddlWhen; cond?: Cond; paid?: AddlPaid };
+/**
+ * Extra commission (Jovial, 16 Dec, after the engineering walkthrough): promotions, additional commission and GSP's bonus
+ * schemes as one kind of rule Finance adds any number of times. None is shared with the RP. Each item says what it pays,
+ * how it sits with the base rate, which students it's paid for, and when. The engine still reads the three kinds: an item
+ * is saved as the one its answers describe (`src` keeps an item read from one kind as that kind while its answers fit).
+ */
+export const EXTRA_WITH = ['On top, as its own line', 'Higher of the two', 'Replaces the rate'] as const;
+export type ExtraWith = (typeof EXTRA_WITH)[number];
+export const EXTRA_FOR = ['Every student', 'Once, at a number', 'By count, per student'] as const;
+export type ExtraFor = (typeof EXTRA_FOR)[number];
+export type Extra = {
+  id: string;
+  src?: 'promo' | 'addl' | 'bonus';
+  name: string;
+  kind: AddlKind;
+  value: number;
+  withBase: ExtraWith;
+  forWhom: ExtraFor;
+  threshold: number | null;
+  bands: CountBand[];
+  countedPer?: UniCountedPer;
+  retro: boolean;
+  perCountry: boolean;
+  countryBy?: CountryBy;
+  when: AddlWhen;
+  paid?: AddlPaid;
+  cond: Cond;
+};
+const PER_OF: Record<ExtraFor, BonusPer> = { 'Every student': 'Per student', 'Once, at a number': 'At a number', 'By count, per student': 'By count' };
+const WITH_OF: Record<PromoCombine, ExtraWith> = { 'Highest wins': 'Higher of the two', 'Replaces the rate': 'Replaces the rate', 'Additional line': 'On top, as its own line' };
+const blankExtra = (): Omit<Extra, 'id' | 'name' | 'kind' | 'value' | 'withBase' | 'forWhom' | 'cond'> => ({ threshold: null, bands: [], retro: true, perCountry: false, when: 'With study period 1' });
+/** The three kinds as Extra commission items (promotions, then additional commission, then bonus schemes). */
+export function toExtras(t: { promos?: Promo[]; addl?: Addl[]; bonus?: BonusScheme[] }): Extra[] {
+  return [
+    ...(t.promos ?? []).map((p): Extra => ({ ...blankExtra(), id: p.id, src: 'promo', name: p.name, kind: p.amt != null ? 'Amount' : '%', value: p.amt ?? p.pct ?? NaN, withBase: WITH_OF[p.combine], forWhom: 'Every student', cond: p.cond ?? {} })),
+    ...(t.addl ?? []).map((a): Extra => ({ ...blankExtra(), id: a.id, src: 'addl', name: a.desc, kind: a.kind, value: a.value, withBase: 'On top, as its own line', forWhom: 'Every student', when: a.when, paid: a.paid, cond: a.cond ?? {} })),
+    ...(t.bonus ?? []).map((b): Extra => ({ ...blankExtra(), id: b.id, src: 'bonus', name: b.name, kind: b.kind, value: b.value, withBase: 'On top, as its own line', forWhom: (Object.keys(PER_OF) as ExtraFor[]).find((k) => PER_OF[k] === b.per) ?? 'Every student', threshold: b.threshold, bands: b.bands, countedPer: b.countedPer, retro: b.retro, perCountry: b.perCountry, countryBy: b.countryBy, cond: b.cond ?? {} })),
+  ];
+}
+/** Extra commission items back as the engine's three kinds. `ipOnly`: IP terms, which keep bonus schemes only. */
+export function fromExtras(xs: Extra[], ipOnly = false): { promos: Promo[]; addl: Addl[]; bonus: BonusScheme[] } {
+  const out = { promos: [] as Promo[], addl: [] as Addl[], bonus: [] as BonusScheme[] };
+  for (const x of xs) {
+    const name = x.name.trim();
+    const scheme = (): BonusScheme => ({ id: x.id, name, per: PER_OF[x.forWhom], kind: x.kind, value: x.forWhom === 'By count, per student' ? 0 : x.value, threshold: x.forWhom === 'Once, at a number' ? x.threshold : null, bands: x.forWhom === 'By count, per student' ? x.bands : [], countedPer: x.countedPer, retro: x.retro, perCountry: x.perCountry, ...(x.perCountry && x.countryBy ? { countryBy: x.countryBy } : {}), cond: x.cond });
+    if (ipOnly) out.bonus.push(scheme());
+    else if (x.withBase !== 'On top, as its own line') out.promos.push({ id: x.id, name, pct: x.value, amt: null, combine: x.withBase === 'Higher of the two' ? 'Highest wins' : 'Replaces the rate', cond: x.cond });
+    else if (x.forWhom !== 'Every student' || x.src === 'bonus') out.bonus.push(scheme());
+    else if (x.src === 'promo') out.promos.push({ id: x.id, name, pct: x.kind === '%' ? x.value : null, amt: x.kind === 'Amount' ? x.value : null, combine: 'Additional line', cond: x.cond });
+    else out.addl.push({ id: x.id, desc: name, kind: x.kind, value: x.value, when: x.when, cond: x.cond, ...(x.paid ? { paid: x.paid } : {}) });
+  }
+  return out;
+}
 /** How a university's tier bands and bonuses count students (Jovial, 10 Nov, Q55): the year in the contract. */
 export const UNI_COUNTED_PER = ['Calendar year', 'Academic year', 'Financial year', 'Intake'] as const;
 export type UniCountedPer = (typeof UNI_COUNTED_PER)[number];
@@ -1018,7 +1071,8 @@ export const ratesShort = (t: Pick<TermsBody, 'rates' | 'fixed'>, cur: string) =
 /** "Per student, AUD 500", "On the 20th student, AUD 3,000", "By count: 10–14: AUD 800, 15+: AUD 1,200". */
 export const bonusText = (b: BonusScheme, cur: string) => {
   const v = (kind: AddlKind, value: number) => (kind === '%' ? `${pct(value)} of the first-year fee` : money(value, cur));
-  return b.per === 'Per student' ? `${v(b.kind, b.value)} per student` : b.per === 'At a number' ? `${v(b.kind, b.value)} once ${b.threshold} students enrol` : `By count: ${b.bands.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${v(x.kind, x.value)}`).join(', ')}`;
+  const what = b.per === 'Per student' ? `${v(b.kind, b.value)} per student` : b.per === 'At a number' ? `${v(b.kind, b.value)} once ${b.threshold} students enrol` : `By count: ${b.bands.map((x) => `${x.from}${x.to === null ? '+' : `–${x.to}`}: ${v(x.kind, x.value)}`).join(', ')}`;
+  return `${what}${b.per !== 'Per student' && b.perCountry ? `, counted per student’s ${b.countryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}`;
 };
 /** QA r3b (P3): an intake month in words, "Jan 2027" (from "2027-01"); anything else as it is. */
 export const intakeText = (ym: string) => (/^\d{4}-\d{2}$/.test(ym) ? new Date(`${ym}-01T00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }).replace('Sept', 'Sep') : ym);
@@ -1027,7 +1081,8 @@ export const condText = (c?: Cond) =>
   !c
     ? ''
     : [
-        c.regions?.length ? `students from ${c.regions.join(', ')}` : '',
+        c.countries?.length ? `students living in ${c.countries.join(', ')}` : '',
+        c.regions?.length ? `students of ${c.regions.join(', ')} nationality` : '',
         c.levels?.length ? c.levels.join(', ') : '',
         c.notLevels?.length ? `every level except ${c.notLevels.join(', ')}` : '',
         c.courseTypes?.length ? `${c.courseTypes.join(', ').toLowerCase()} courses` : '',
@@ -1035,7 +1090,7 @@ export const condText = (c?: Cond) =>
         c.courses?.length ? `courses ${c.courses.join(', ')}` : '',
         c.campuses?.length ? `${c.campuses.join(', ')} campus` : '',
         c.intakes?.length ? `intakes ${c.intakes.map(intakeText).join(', ')}` : '',
-        c.from || c.to ? `intakes ${c.from ? `from ${intakeText(c.from)}` : ''}${c.to ? ` to ${intakeText(c.to)}` : ''}` : '',
+        c.from || c.to ? `intakes ${c.from ? `from ${intakeText(c.from.slice(0, 7))}` : ''}${c.to ? ` to ${intakeText(c.to.slice(0, 7))}` : ''}` : '',
       ]
         .filter(Boolean)
         .join('; ');

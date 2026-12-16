@@ -60,7 +60,7 @@ const commTab = async (p) => { await p.locator('main [role=tab]:not(.akeys__tabs
   await p.locator('main tbody tr', { hasText: 'Flinders University' }).first().click(); await wait(1500);
   await commTab(p);
   const u = await p.locator('main').innerText();
-  ok(/Currency/.test(u) && /Earned on/.test(u) && /Institution partner terms/.test(u), 'university › Commission: terms as fields');
+  ok(/Currency/.test(u) && /Invoice on/.test(u) && /Institution partner terms/.test(u), 'university › Commission: terms as fields');
   await p.context().close();
   // 4. the RP's own view of an application's commission
   p = await open(b, 'rp-admin');

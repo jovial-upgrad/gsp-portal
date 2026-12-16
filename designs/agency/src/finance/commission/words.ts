@@ -13,6 +13,15 @@ export const chargeText = (c: { unit: string; n: number | null }, cur: string) =
   c.unit === 'Whole course' ? 'The whole course' : c.unit === 'Fees up to' ? `Fees up to ${money(c.n ?? 0, cur)}` : `${c.n} ${(c.n === 1 ? c.unit.replace(/s$/, '') : c.unit).toLowerCase()}`;
 
 /** A university's terms, in words. */
+/** Extra commission in words, item by item (promotions, additional commission, bonus schemes). */
+const extrasText = (t: Pick<TermsBody, 'promos' | 'addl' | 'bonus'>, cur: string) => {
+  const lines = [
+    ...t.promos.map((p) => `${p.name}: ${p.pct != null ? pct(p.pct) : money(p.amt ?? 0, cur)}, ${p.combine === 'Additional line' ? 'on top, as its own line' : p.combine === 'Highest wins' ? 'higher of the two' : 'replaces the rate'}${condText(p.cond) ? ` (${condText(p.cond)})` : ''}`),
+    ...t.addl.map((a) => `${addlText(a, cur)}, on top${condText(a.cond) ? ` (${condText(a.cond)})` : ''}`),
+    ...t.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}${condText(b.cond) ? ` (${condText(b.cond)})` : ''}`),
+  ];
+  return lines.length ? lines.join('\n') : 'None';
+};
 export function termsWords(t: TermsBody, cur: string): Words {
   return [
     ['Currency', cur],
@@ -29,9 +38,8 @@ export function termsWords(t: TermsBody, cur: string): Words {
     ['GST on GSP’s invoices', t.gst == null ? 'The country’s rate in Settings' : pct(t.gst)],
     ['Volume tiers', t.bands.length ? `${bandsText(t.bands, '%', cur)}, counted per ${countedText(t.countedPer).toLowerCase()}${t.countedPer === 'Academic year' ? ` from ${MONTHS[(t.yearStart || 1) - 1]}` : ''}${t.tierRetro ? ', retrospective' : ''}${t.tierPerCountry ? `, per student’s ${t.tierCountryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}${t.tierLevels.length ? `, ${t.tierLevels.join(', ')} only` : ''}` : 'None'],
     ['Band bonuses', t.bandBonuses.length ? t.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],
-    ['Promotions', t.promos.length ? t.promos.map((p) => `${p.name}: ${p.pct != null ? pct(p.pct) : money(p.amt ?? 0, cur)}, ${p.combine.toLowerCase()}${condText(p.cond) ? ` (${condText(p.cond)})` : ''}`).join('\n') : 'None'],
-    ['Additional commission', t.addl.length ? t.addl.map((a) => `${addlText(a, cur)}${condText(a.cond) ? ` (${condText(a.cond)})` : ''}`).join('\n') : 'None'],
-    ['GSP’s bonus schemes', t.bonus.length ? t.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}${condText(b.cond) ? ` (${condText(b.cond)})` : ''}`).join('\n') : 'None'],
+    // Jovial, 16 Dec: promotions, additional commission and bonus schemes read as one Extra commission list
+    ['Extra commission', extrasText(t, cur)],
     ['Notes', t.notes || 'None'],
   ];
 }
@@ -42,7 +50,7 @@ export function groupWords(g: GroupTerms, cur: string, uniName: (id: string) => 
     ['Universities that count', g.members.map(uniName).join(', ')],
     ['IP tier', g.bands.length ? `${bandsText(g.bands, '%', cur)}, counted per ${countedText(g.countedPer).toLowerCase()}${g.tierRetro ? ', retrospective' : ''}${g.tierPerCountry ? `, per student’s ${g.tierCountryBy === 'Current country' ? 'current country' : 'nationality'}` : ''}${g.tierLevels.length ? `, ${g.tierLevels.join(', ')} only` : ''}` : 'None'],
     ['Band bonuses', g.bandBonuses.length ? g.bandBonuses.map((b) => `Band ${b.band}: ${b.kind === '%' ? `${pct(b.value)} of the first-year fee` : money(b.value, cur)}`).join(', ') : 'None'],
-    ['IP bonus schemes', g.bonus.length ? g.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('\n') : 'None'],
+    ['Extra commission', g.bonus.length ? g.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}${condText(b.cond) ? ` (${condText(b.cond)})` : ''}`).join('\n') : 'None'],
     ['Notes', g.notes || 'None'],
   ];
 }

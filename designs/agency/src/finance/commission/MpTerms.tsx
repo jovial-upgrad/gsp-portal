@@ -325,10 +325,10 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
           </div>
           {show('model') ? <p className="aadv__err cset-err">{show('model')}</p> : v.model && <p className="cset-switch__hint">{modelWords[v.model]}</p>}
           <div className="cset-grid">
-            <Field id="cmp-share" label="The MP’s %" required error={show('share')} hint="Flat, of what GSP earns from the university.">
+            <Field id="cmp-share" label="The MP’s %" required error={show('share')} hint="Flat, of GSP’s course commission from the university (not promotions, additional commission or bonuses: those are GSP’s alone).">
               <TextInput id="cmp-share" inputMode="decimal" value={numText(v.share)} invalid={!!show('share')} trailing="%" onChange={(e) => set({ share: numOf(e.target.value) })} />
             </Field>
-            {/* Jovial, 14 Dec: no separate % for additional commission; it's passed on at the MP's % */}
+            {/* Jovial, 16 Dec: additional commission and promotions are GSP’s alone, so nothing is passed on */}
             {v.model === 'MP on top' && (
               <div className="cset-switch">
                 <Switch id="cmp-fromrp" checked={v.fromRp} onChange={(x) => set({ fromRp: x })}>

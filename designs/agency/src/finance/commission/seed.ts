@@ -591,24 +591,25 @@ export const sampleReceipts = (): Receipt[] => [
 ];
 
 export const sampleRequests = (): InvoiceRequest[] => [
-  { id: 'rq-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], date: '2025-11-21', by: LAV, at: at('2025-11-21') },
+  // Jovial, 16 Dec: additional commission is GSP's alone, so the RP's requests, invoices and payments hold course commission only
+  { id: 'rq-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1')], date: '2025-11-21', by: LAV, at: at('2025-11-21') },
   { id: 'rq-2', rp: 'rp-delhi', txs: [r('GSP-22950', 'p1')], date: '2025-11-05', by: LAV, at: at('2025-11-05') },
   { id: 'rq-3', rp: 'rp-delhi', txs: [r('GSP-22950', 'p2'), r('GSP-23577', 'p1')], date: '2026-10-30', by: RHYTHM, at: at('2026-10-30') },
   { id: 'rq-4', rp: 'rp-horizon', txs: [r('GSP-23305', 'p2'), r('GSP-23318', 'p1')], date: '2026-11-02', by: RHYTHM, at: at('2026-11-02') },
   { id: 'rq-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-04', by: JOANA, at: at('2026-05-04') },
   { id: 'rq-6', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-01', by: JOANA, at: at('2026-07-01') },
   { id: 'rq-7', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-14', by: JOANA, at: at('2026-09-14') },
-  { id: 'rq-9', rp: 'rp-horizon', txs: [r7('GSP-23402', 'p1'), r7('GSP-23402', 'ad:ad-flinders-mkt')], date: '2026-11-03', by: RHYTHM, at: at('2026-11-03') },
+  { id: 'rq-9', rp: 'rp-horizon', txs: [r7('GSP-23402', 'p1')], date: '2026-11-03', by: RHYTHM, at: at('2026-11-03') },
   { id: 'rq-10', rp: 'rp-horizon', txs: [r7('GSP-23661', 'p1')], date: '2026-11-24', by: JOANA, at: at('2026-11-24') },
 ];
 
 export const sampleRpInvoices = (): RpInvoice[] => [
-  { id: 'ri-1', rp: 'rp-horizon', file: file('INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Approved', decided: by(LAV, '2025-11-25') },
+  { id: 'ri-1', rp: 'rp-horizon', file: file('INV-2025-118.pdf', 214), txs: [r('GSP-23305', 'p1')], by: 'Ananya Rao', at: at('2025-11-24'), state: 'Approved', decided: by(LAV, '2025-11-25') },
   { id: 'ri-2', rp: 'rp-delhi', file: file('CCA-Invoice-Nov-2025.pdf', 188), txs: [r('GSP-22950', 'p1')], by: 'Manish Gupta', at: at('2025-11-07'), state: 'Approved', decided: by(LAV, '2025-11-10') },
   { id: 'ri-3', rp: 'rp-delhi', file: file('CCA-Invoice-Oct-2026.pdf', 201), txs: [r('GSP-22950', 'p2'), r('GSP-23577', 'p1')], by: 'Manish Gupta', at: at('2026-11-06', '17:45'), state: 'To check' },
   { id: 'ri-5', rp: 'rp-horizon', file: file('HO-INV-2026-044.pdf', 181), txs: [r7('GSP-23664', 'p1')], by: 'Ananya Rao', at: at('2026-07-03'), state: 'Approved', decided: by(JOANA, '2026-07-06') },
   { id: 'ri-6', rp: 'rp-horizon', file: file('HO-INV-2026-058.pdf', 174), txs: [r7('GSP-23660', 'p1')], by: 'Ananya Rao', at: at('2026-09-16'), state: 'Approved', decided: by(JOANA, '2026-09-18') },
-  { id: 'ri-8', rp: 'rp-horizon', file: file('HO-INV-2026-071.pdf', 179), txs: [r7('GSP-23402', 'p1'), r7('GSP-23402', 'ad:ad-flinders-mkt')], by: 'Ananya Rao', at: at('2026-11-06'), state: 'Approved', decided: by(RHYTHM, '2026-11-10') },
+  { id: 'ri-8', rp: 'rp-horizon', file: file('HO-INV-2026-071.pdf', 179), txs: [r7('GSP-23402', 'p1')], by: 'Ananya Rao', at: at('2026-11-06'), state: 'Approved', decided: by(RHYTHM, '2026-11-10') },
   { id: 'ri-9', rp: 'rp-horizon', file: file('HO-INV-2026-079.pdf', 168), txs: [r7('GSP-23661', 'p1')], by: 'Ananya Rao', at: at('2026-11-27', '11:20'), state: 'To check' },
   // Suman, 7 Dec (R496): Saigon Bridge sent its invoice again in AUD after ri-4 came back; GSP accepted and paid it
   { id: 'ri-10', rp: 'rp-saigon', file: file('SBE-invoice-May-2026-AUD.pdf', 204), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-08'), state: 'Approved', decided: by(JOANA, '2026-05-11') },
@@ -616,7 +617,7 @@ export const sampleRpInvoices = (): RpInvoice[] => [
 ];
 
 export const sampleRpPayments = (): RpPayment[] => [
-  { id: 'rpp-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1'), r('GSP-23305', 'ad:ad-coventry-fee')], date: '2025-12-12', by: LAV, at: at('2025-12-12'), ref: 'AWX-20251212-4471' },
+  { id: 'rpp-1', rp: 'rp-horizon', txs: [r('GSP-23305', 'p1')], date: '2025-12-12', by: LAV, at: at('2025-12-12'), ref: 'AWX-20251212-4471' },
   { id: 'rpp-2', rp: 'rp-delhi', txs: [r('GSP-22950', 'p1')], date: '2025-12-03', by: LAV, at: at('2025-12-03'), ref: 'AWX-20251203-3902' },
   { id: 'rpp-3', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-15', by: JOANA, at: at('2026-07-15'), ref: 'AWX-20260715-1186' },
   { id: 'rpp-4', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-30', by: JOANA, at: at('2026-09-30'), ref: 'AWX-20260930-2254' },

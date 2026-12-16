@@ -716,7 +716,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         });
       }
       bonus.forEach(({ B, per, T }) => {
-        const keyOf = (x: Enrolment) => windowKey(per, startOf(x), T.yearStart ?? 1, S.fyStart, x.intake) + (B.perCountry ? ` · ${x.nationality ?? '—'}` : '');
+        const keyOf = (x: Enrolment) => windowKey(per, startOf(x), T.yearStart ?? 1, S.fyStart, x.intake) + (B.perCountry ? ` · ${(B.countryBy === 'Current country' ? x.country : x.nationality) ?? '—'}` : '');
         const groups = new Map<string, Enrolment[]>();
         all.filter((x) => inSpec(x) && !condTest(B.cond, pre.get(x.app)!.who, S).length).forEach((x) => groups.set(keyOf(x), [...(groups.get(keyOf(x)) ?? []), x]));
         open(groups, per, T.yearStart ?? 1, spec.members, B.perCountry).forEach(({ k, xs, end }) => {
@@ -980,6 +980,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           } else steps.push(step('Rate after tier', `The exception (${pct(row.pct ?? 0)}) is not below the band (${pct(tier.pct)}), so it stays.`));
         }
         const extraPromos: typeof promoStates = [];
+        // Jovial, 16 Dec: promotions are GSP's alone (never shared with the RP). A promotion that raises the rate keeps the
+        // course line at the rate before it; the raise is its own Promotion line
+        const preRate = rate;
+        let promoBy: string | null = null;
         if (fixed == null && rate != null && promoStates.length) {
           const on = promoStates.filter((x) => !x.why.length);
           steps.push(step('University promotions', promoStates.map(({ pr, why }) => `${pr.name}: ${why.length ? `doesn’t apply (${why.join('; ')})` : 'applies'}`).join('. ') + '.'));
@@ -987,17 +991,24 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           if (rep) {
             steps.push(step('Rate after promotion', `${rep.pr.name} replaces the rate: ${pct(rate)} → ${pct(rep.pr.pct!)}.`));
             rate = rep.pr.pct!;
+            promoBy = rep.pr.name;
           }
           on.filter((x) => x.pr.combine === 'Highest wins' && x.pr.pct != null).forEach((x) => {
             if (x.pr.pct! > rate!) {
               steps.push(step('Rate after promotion', `${x.pr.name}: ${pct(x.pr.pct!)} is higher than ${pct(rate!)}, so it applies.`));
               rate = x.pr.pct!;
+              promoBy = x.pr.name;
             }
           });
           extraPromos.push(...on.filter((x) => x.pr.combine === 'Additional line'));
         }
         const replaced = promoStates.some((x) => !x.why.length && x.pr.combine === 'Replaces the rate' && x.pr.pct != null);
         const tierUp = tierTp != null && rate != null && !replaced ? Math.max(0, tierTp - rate) : 0;
+        const promoUp = promoBy && preRate != null && rate != null && rate > preRate ? rate - preRate : 0;
+        if (promoUp > 0) {
+          steps.push(step('Promotion line', `The course line stays at ${pct(preRate!)}; ${promoBy}'s extra ${pct(promoUp)} is its own Promotion line, GSP's alone.`));
+          rate = preRate;
+        }
         const baseFee = round2(q.fee * q.frac, cur);
         const amount = fixed != null ? fixed : ((baseFee * (rate ?? 0)) / 100);
         if (q.k === 1) {
@@ -1022,6 +1033,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const date = tier!.spec.retro && tier!.setDate && tier!.setDate > q.date ? tier!.setDate : q.date;
           drafts.push({ fee: baseFee, invoiceFrom: invoiceFrom && date > invoiceFrom ? date : invoiceFrom, slot: `tb:${q.slot}`, type: 'Tier bonus', what: `${q.label}: tier bonus, band ${tier!.bi + 1} ${pct(tier!.pct)} less ${pct(rate!)} = ${pct(tierUp)} of ${money(baseFee, cur)}`, rpWhat: `${q.label} tier bonus`, amount: v, trigger: date, period: q.k, year: q.y, term: q.p, credit, trace: [...steps.filter((x) => x.h !== 'Amount'), step('Tier bonus', `${tier!.spec.name} band ${tier!.bi + 1} is ${pct(tier!.pct)}; the course line is at ${pct(rate!)}, so this line is the difference: ${money(baseFee, cur)} × ${pct(tierUp)} = ${money(round2(v, cur), cur)}${date !== q.date ? `. Dated ${dayText(date)}, when band ${tier!.bi + 1} was reached` : ''}. The RP gets its share of it.`)] });
         }
+        if (promoUp > 0) drafts.push({ fee: baseFee, invoiceFrom, slot: `pu:${q.slot}`, type: 'Promotion', what: `${promoBy} (${q.label}): ${pct(promoUp)} more of ${money(baseFee, cur)}`, rpWhat: promoBy!, amount: (baseFee * promoUp) / 100, trigger: q.date, estimated: q.estimated, period: q.k, year: q.y, term: q.p, trace: [...steps] });
         extraPromos.forEach(({ pr }) => {
           if (pr.amt != null && q.k > 1) return;
           const v = pr.amt != null ? pr.amt : (baseFee * (pr.pct ?? 0)) / 100;
@@ -1356,7 +1368,6 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         from = tpAlone.name;
         rpSteps.push(step('Notice', `${tpAlone.name} pays ${pct(tuitionPctAt(tpAlone, u.id) ?? 0)} of the tuition fee in place of the RP’s agreement: no share of GSP’s commission on this student.`));
       }
-      const addlShare = tpAlone ? 0 : A.addl ?? share;
       // after the first year (annuity): the RP's own %, else Settings' rule
       const ann = tpAlone ? 0 : rec.annuityPct ?? (S.annuity?.rule === 'Flat %' ? S.annuity.pct ?? 0 : S.annuity?.rule === 'None' ? 0 : null);
       const agName = from ? `notice: ${from}` : own ? 'own flat share' : ag.name;
@@ -1390,18 +1401,16 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const label = `Study period ${pr} commission`;
           if (sh > 0) drafts.push({ fee: t.fee, slot: `m:${slot}`, type: t.type, what: `${t.type === 'Adjustment' ? `Adjustment to ${t.adjusts}, ` : ''}${label}: ${pct(sh)} of GSP’s ${money(t.amount, cur)} (${later && ann != null ? 'after year 1' : agName})`, rpWhat: t.type === 'Adjustment' ? `${label}, adjusted` : label, amount: (t.amount * sh) / 100, trigger: t.trigger, period: pr, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, ...(raise ? [step('Retrospective band', `The RP’s count reached ${countNow} enrolments in the window: every enrolment in it is at ${pct(reached)}.`)] : []), ...(later && ann != null ? [step('After the first year', `The RP’s share after year 1: ${pct(ann)}${rec.annuityPct != null ? ' (its own)' : ` (Settings: ${S.annuity.rule})`}.`)] : []), step('GSP’s line', `${money(t.amount, cur)} × ${pct(sh)} = ${money(round2((t.amount * sh) / 100, cur), cur)}.`)] });
           if (reached > share && !later && kept) drafts.push({ fee: t.fee, slot: `rt:${slot}`, type: 'Tier top-up', what: `${label}: retrospective band, ${pct(share)} → ${pct(reached)} of ${money(t.amount, cur)}`, rpWhat: `Tier top-up, study period ${pr}`, amount: (t.amount * (reached - share)) / 100, trigger: t.trigger, period: pr, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, step('Tier top-up', `The RP’s count reached ${pct(reached)} (${countNow} enrolments): every earlier enrolment in the window is raised. ${money(t.amount, cur)} × (${pct(reached)} − ${pct(share)}).`)] });
-        } else if (kind === 'Promotion') {
-          // a university promotion's own line is commission on the course: the RP gets its usual share of it
-          if (sh > 0) drafts.push({ fee: t.fee, slot: `m:${slot}`, type: t.type, what: `${t.what}: ${pct(sh)} of GSP’s ${money(t.amount, cur)}`, rpWhat: t.rpWhat, amount: (t.amount * sh) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, step('Promotion', `${money(t.amount, cur)} × ${pct(sh)}, the RP’s share.`)] });
         } else if (kind === 'Clawback') {
           // R106: the RP gives back its share of what the university took back: what was shared with it on that line
           const L = uniTxs.find((x) => x.id === t.claws);
           const lk = L?.type === 'Adjustment' ? uniTxs.find((x) => x.id === L.adjusts)?.type : L?.type;
-          const shL = !L ? 0 : lk === 'Course commission' || lk === 'Promotion' ? ((L.year ?? 1) > 1 && ann != null ? ann : share) : lk === 'Additional commission' ? addlShare : 0;
+          const shL = !L ? 0 : lk === 'Course commission' ? ((L.year ?? 1) > 1 && ann != null ? ann : share) : 0;
           const cl = (state.clawbacks ?? []).find((c) => `cb:${c.id}` === slot);
           if (L && shL > 0)
             drafts.push({ slot: `rc:${slot}`, type: 'Recovery', what: `Recovery: ${pct(shL)} of ${L.id}’s clawback, ${money(-t.amount, cur)}`, rpWhat: `Recovery: ${u.name} took back commission on this student${cl ? ` (${cl.reason})` : ''}`, amount: (t.amount * shL) / 100, trigger: t.trigger, due: t.trigger, period: L.period, year: L.year, term: L.term, matches: t.id, trace: [...rpSteps, step('Recovery', `${u.name} clawed back ${money(-t.amount, cur)} of ${L.id}. The RP’s share of that line was ${pct(shL)}: ${money(round2((-t.amount * shL) / 100, cur), cur)} is set against its next payment. No time limit.`)] });
-        } else if (kind === 'Additional commission' && addlShare > 0) drafts.push({ fee: t.fee, slot: `m:${slot}`, type: t.type, what: `${t.what}: ${pct(addlShare)} passed on`, rpWhat: t.rpWhat, amount: (t.amount * addlShare) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, step('Additional commission', `${money(t.amount, cur)} × ${pct(addlShare)} passed on.`)] });
+        }
+        // Jovial, 16 Dec: promotions, additional commission and the university's bonuses are GSP's alone: the RP shares none of them
         // a university's bonus to GSP is GSP's alone (9 Nov)
       });
       const firstT = first();
@@ -1466,7 +1475,6 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         msh += sN;
         mSteps.push(step('Notice', `${ntM.name} (issued to ${mpName}): adds ${pct(sN)}, so ${pct(msh)}. It raises only the MP’s line.`));
       }
-      const maddl = M.addl ?? msh;
       const mpDrafts: Draft[] = [];
       uniTxs.forEach((tA) => {
         if (tA.credited) return;
@@ -1475,15 +1483,14 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const t = (!!t0.writtenOff || (t0.received ?? 0) > 0 && (t0.received ?? 0) < t0.amount - 0.005) && t0.amount > 0 ? { ...t0, amount: t0.received ?? 0 } : t0;
         const slot = t.key.slice(`${e.app}|uni|`.length);
         const kind = t.type === 'Adjustment' ? uniTxs.find((x) => x.id === t.adjusts)?.type ?? t.type : t.type;
-        if (kind === 'Course commission' || kind === 'Promotion') {
-          if (msh > 0) mpDrafts.push({ slot: `mp:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${pct(msh)} of GSP’s ${money(t.amount, cur)}${kind === 'Promotion' ? `, ${t.what}` : ''}`, rpWhat: kind === 'Promotion' ? t.rpWhat : `Study period ${t.period} commission`, amount: (t.amount * msh) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...mSteps, step('GSP’s line', `${money(t.amount, cur)} × ${pct(msh)} = ${money(round2((t.amount * msh) / 100, cur), cur)}.`)] });
-        } else if (kind === 'Additional commission' && maddl > 0) {
-          mpDrafts.push({ slot: `mp:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${t.what}, ${pct(maddl)} passed on`, rpWhat: t.rpWhat, amount: (t.amount * maddl) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...mSteps, step('Additional commission', `${money(t.amount, cur)} × ${pct(maddl)} passed on to the MP.`)] });
+        // Jovial, 16 Dec: promotions and additional commission are GSP's alone: the MP shares course commission only
+        if (kind === 'Course commission') {
+          if (msh > 0) mpDrafts.push({ slot: `mp:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${pct(msh)} of GSP’s ${money(t.amount, cur)}`, rpWhat: `Study period ${t.period} commission`, amount: (t.amount * msh) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...mSteps, step('GSP’s line', `${money(t.amount, cur)} × ${pct(msh)} = ${money(round2((t.amount * msh) / 100, cur), cur)}.`)] });
         } else if (kind === 'Clawback') {
           // recover from whoever was paid: the MP its share of the line the university took back
           const L = uniTxs.find((x) => x.id === t.claws);
           const lk = L?.type === 'Adjustment' ? uniTxs.find((x) => x.id === L.adjusts)?.type : L?.type;
-          const shL = !L ? 0 : lk === 'Additional commission' ? maddl : lk === 'Course commission' || lk === 'Promotion' ? msh : 0;
+          const shL = !L ? 0 : lk === 'Course commission' ? msh : 0;
           if (L && shL > 0) mpDrafts.push({ slot: `mprc:${slot}`, mp: mpId, type: 'Recovery', what: `Recovery (MP ${mpName}): ${pct(shL)} of ${L.id}’s clawback, ${money(-t.amount, cur)}`, rpWhat: `Recovery: ${u.name} took back commission on this student`, amount: (t.amount * shL) / 100, trigger: t.trigger, due: t.trigger, period: L.period, year: L.year, term: L.term, matches: t.id, trace: [...mSteps, step('Recovery', `${u.name} clawed back ${money(-t.amount, cur)} of ${L.id}: the MP gives back ${pct(shL)}.`)] });
         }
       });

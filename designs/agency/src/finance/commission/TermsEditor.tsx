@@ -17,12 +17,15 @@ import { CURRENCY } from '../../data/courses';
 import { sampleFx } from '../../admin/data/config';
 import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso } from '../../institution/data/records';
 import { BandsEditor, ContractButton, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
-import { AddlEditor, BandBonusEditor, PromosEditor, RateRowsEditor, SchemesEditor, addlBad, bandBonusBad, cleanCond, condOpts, promoBad, rateRowBad, schemeBad } from './editors';
+import { BandBonusEditor, ExtrasEditor, RateRowsEditor, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad } from './editors';
 import { catalogue, commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   CHARGE_UNITS,
   FEE_BASES,
   FEE_BASIS_LABEL,
+  fromExtras,
+  toExtras,
+  type Extra,
   countedText,
   COUNTRY_BY,
   type CountryBy,
@@ -221,6 +224,8 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const [v, setV] = useState<TermsDraft>(blankTerms);
   const [tried, setTried] = useState(false);
   const [kinds, setKinds] = useState<Partial<Record<Level, 'pct' | 'amt'>>>({});
+  // Jovial, 16 Dec: promotions, additional commission and bonus schemes edited as one list, Extra commission, in its own order
+  const [extras, setExtras] = useState<Extra[]>([]);
   const { ask, dialog } = useAsk();
   // Q41 (Jovial, 10 Nov): an edit applies from a date (intake start); earlier intakes keep the version before
   const [from, setFrom] = useState(todayIso());
@@ -232,6 +237,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     // Jovial, 15 Dec: no Earned on; terms saved with one are read back as their Invoice on
     const io = was ? invoiceOnOf(loaded as TermsBody) : { on: null, weeks: null };
     setV({ ...loaded, invoiceOn: io.on, invoiceWeeks: io.weeks });
+    setExtras(toExtras(loaded));
     setTried(false);
     setKinds({});
     setFrom(was ? nv.initial : todayIso());
@@ -290,9 +296,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     gst: v.gst != null && !(v.gst >= 0 && v.gst <= 100) ? 'A number from 0 to 100.' : null,
     bands: v.bands.length ? bandsError(v.bands) : null,
     bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
-    promos: v.promos.map(promoBad).find(Boolean) ?? null,
-    addl: v.addl.map(addlBad).find(Boolean) ?? null,
-    schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
+    extras: extras.map((x) => extraBad(x)).find(Boolean) ?? null,
     from: was ? nv.error(from) : !from ? 'Choose the first intake these terms apply to.' : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -386,9 +390,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     { id: 'rows', title: 'Exceptions', summary: v.rateRows.length ? plural(v.rateRows.length, 'exception') : 'None', state: st(v.rateRows.length > 0, true, 'rows'), optional: true },
     { id: 'pay', title: 'When GSP is paid', summary: v.invoiceOn ? `Invoiced on ${v.invoiceOn.toLowerCase()}${v.invoiceWeeks ? ` + ${plural(v.invoiceWeeks, 'week')}` : ''} · ${v.payDays ?? '–'} days` : 'When it’s invoiced and paid', state: st(!!v.invoiceOn, false, 'invoice', 'invWeeks', 'charge', 'payDays', 'claim', 'gst') },
     { id: 'tiers', title: 'Volume tiers', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: st(v.bands.length > 0, true, 'bands', 'bandBonuses'), optional: true },
-    { id: 'promos', title: 'Promotions', summary: v.promos.length ? v.promos.map((p) => p.name || 'Unnamed').join(', ') : 'None', state: st(v.promos.length > 0, true, 'promos'), optional: true },
-    { id: 'addl', title: 'Additional commission', summary: v.addl.length ? plural(v.addl.length, 'rule') : 'None', state: st(v.addl.length > 0, true, 'addl'), optional: true },
-    { id: 'bonus', title: 'GSP’s bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: st(v.bonus.length > 0, true, 'schemes'), optional: true },
+    { id: 'extra', title: 'Extra commission', summary: extras.length ? extras.map((x) => x.name || 'Unnamed').join(', ') : 'None', state: st(extras.length > 0, true, 'extras'), optional: true },
     { id: 'notes', title: 'Notes', summary: v.notes.trim() ? v.notes.trim() : 'None', state: state(false, !!v.notes.trim(), true), optional: true },
   ];
   const sec = (id: string) => secs.find((x) => x.id === id)!;
@@ -580,17 +582,21 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           )}
         </ESection>
 
-        <ESection id="promos" title="Promotions" optional filled={v.promos.length > 0} error={bad('promos')} addLabel="Add promotion" info={sec('promos')} lead="A rate that changes or adds to the base for some students, for a while.">
-          <PromosEditor id="cut-promos" items={v.promos} onChange={(promos) => set({ promos })} o={o} cur={cur} tried={tried} />
-        </ESection>
-
-        <ESection id="addl" title="Additional commission" optional filled={v.addl.length > 0} error={bad('addl')} addLabel="Add additional commission" info={sec('addl')} lead="Paid on top of the commission, and never capped. RPs get their share of it.">
-          <AddlEditor id="cut-addl" items={v.addl} onChange={(addl) => set({ addl })} o={o} cur={cur} tried={tried} />
-        </ESection>
-
-        <ESection id="bonus" title="GSP’s bonus schemes" optional filled={v.bonus.length > 0} error={bad('schemes')} addLabel="Add bonus scheme" info={sec('bonus')} lead="Bonuses the university pays GSP for volume. Never shared with RPs.">
-          {!v.bands.length && v.bonus.length > 0 && <Counting idp="cut-bc" v={v} set={tier} lead="Each scheme can count its own way; this is the default." />}
-          <SchemesEditor id="cut-schemes" items={v.bonus} onChange={(bonus) => set({ bonus })} o={o} cur={cur} tried={tried} countedLabel={v.countedPer} />
+        {/* Jovial, 16 Dec: one section for promotions, additional commission and bonus schemes, added any number of times; never shared with RPs */}
+        <ESection id="extra" title="Extra commission" optional filled={extras.length > 0} error={bad('extras')} addLabel="Add extra commission" info={sec('extra')} lead="Anything the university pays GSP beyond the base commission: a promotion, an additional commission, a bonus. GSP’s alone: never shared with RPs, and never capped.">
+          {!v.bands.length && extras.some((x) => x.forWhom !== 'Every student') && <Counting idp="cut-bc" v={v} set={tier} lead="Extra commission counted by numbers of students counts this way unless it says otherwise." />}
+          <ExtrasEditor
+            id="cut-extra"
+            items={extras}
+            onChange={(xs) => {
+              setExtras(xs);
+              set(fromExtras(xs));
+            }}
+            o={o}
+            cur={cur}
+            tried={tried}
+            countedLabel={v.countedPer}
+          />
         </ESection>
 
         <ESection id="notes" title="Notes" optional autoAdd={false} filled={!!v.notes.trim()} addLabel="Add notes" info={sec('notes')} lead="Shown on the university’s Commission tab.">
@@ -616,6 +622,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   const [v, setV] = useState<GroupDraft>(blankGroup);
   const [tried, setTried] = useState(false);
   const [from, setFrom] = useState(todayIso());
+  const [extras, setExtras] = useState<Extra[]>([]);
   const dirty = useDirty(open, { v, from });
   const { ask, dialog } = useAsk();
   const lastFrom = edit ? [...(edit.earlier ?? [])].map((x) => x.until).sort().pop() ?? '' : '';
@@ -624,7 +631,9 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   useEffect(() => {
     if (!open) return;
     // QA r3 (B1): Restore copies the whole version
-    setV(edit ? { ...blankGroup(), id: edit.id, ip: edit.ip, name: edit.name, ...groupBody(edit), ...(seed?.body ?? {}) } : blankGroup());
+    const g = edit ? { ...blankGroup(), id: edit.id, ip: edit.ip, name: edit.name, ...groupBody(edit), ...(seed?.body ?? {}) } : blankGroup();
+    setV(g);
+    setExtras(toExtras({ bonus: g.bonus }));
     setTried(false);
     setFrom(edit ? nv.initial : todayIso());
   }, [open, edit, seed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -641,9 +650,9 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   const err = {
     ip: !v.ip ? 'Choose the institution partner.' : null,
     members: v.ip && v.members.length < 2 ? 'Choose at least two of its universities.' : null,
-    bands: v.bands.length ? bandsError(v.bands) : !v.bonus.length ? 'Add tier bands or a bonus scheme: IP terms need one.' : null,
+    bands: v.bands.length ? bandsError(v.bands) : !v.bonus.length ? 'Add tier bands or extra commission: IP terms need one.' : null,
     bandBonuses: v.bandBonuses.map((b) => bandBonusBad(b, v.bands.length)).find(Boolean) ?? null,
-    schemes: v.bonus.map(schemeBad).find(Boolean) ?? null,
+    extras: extras.map((x) => extraBad(x, true)).find(Boolean) ?? null,
     from: edit ? nv.error(from) : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
@@ -672,7 +681,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
   const secs: SecInfo[] = [
     { id: 'ip', title: 'Institution partner', summary: v.ip ? `${ipName(v.ip)} · ${plural(v.members.length, 'university', 'universities')}` : 'Choose the partner', state: st(!!v.ip && v.members.length >= 2, false, 'ip', 'members') },
     { id: 'tier', title: 'IP tier', summary: v.bands.length ? (bandsError(v.bands) ? plural(v.bands.length, 'band') : bandsText(v.bands, '%', cur)) : 'None', state: st(v.bands.length > 0, true, 'bands', 'bandBonuses'), optional: true },
-    { id: 'bonus', title: 'IP bonus schemes', summary: v.bonus.length ? v.bonus.map((b) => b.name || 'Unnamed').join(', ') : 'None', state: st(v.bonus.length > 0, true, 'schemes'), optional: true },
+    { id: 'extra', title: 'Extra commission', summary: extras.length ? extras.map((x) => x.name || 'Unnamed').join(', ') : 'None', state: st(extras.length > 0, true, 'extras'), optional: true },
     { id: 'notes', title: 'Notes', summary: v.notes.trim() || 'None', state: state(false, !!v.notes.trim(), true), optional: true },
   ];
   const sec = (id: string) => secs.find((x) => x.id === id)!;
@@ -733,8 +742,20 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
           </Group>
         )}
       </ESection>
-      <ESection id="bonus" title="IP bonus schemes" optional filled={v.bonus.length > 0} error={bad('schemes')} addLabel="Add bonus scheme" info={sec('bonus')} lead="GSP’s own, counted across the universities that count. Never shared with RPs.">
-        <SchemesEditor id="cgr-schemes" items={v.bonus} onChange={(bonus) => set({ bonus })} o={o} cur={cur} tried={tried} countedLabel={v.countedPer} />
+      <ESection id="extra" title="Extra commission" optional filled={extras.length > 0} error={bad('extras')} addLabel="Add extra commission" info={sec('extra')} lead="GSP’s own, counted across the universities that count. Never shared with RPs.">
+        <ExtrasEditor
+          id="cgr-extra"
+          items={extras}
+          onChange={(xs) => {
+            setExtras(xs);
+            set({ bonus: fromExtras(xs, true).bonus });
+          }}
+          o={o}
+          cur={cur}
+          tried={tried}
+          countedLabel={v.countedPer}
+          ipOnly
+        />
       </ESection>
       <ESection id="notes" title="Notes" optional autoAdd={false} filled={!!v.notes.trim()} addLabel="Add notes" info={sec('notes')}>
         <Field id="cgr-notes" label="Notes" optional>

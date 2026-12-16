@@ -31,7 +31,8 @@ export const G = {
   ip: (app, key, f = 'ent') => (R) => { const x = ipl(R, app, key); if (!x) return 'no line ' + key; return f === 'st' ? x.l.st[0] : x.l[f]; },
   rp: (app, key, f = 'ent') => (R) => { const x = rpl(R, app, key); if (!x) return 'no line ' + key; return f === 'st' ? x.st[0] : x[f]; },
   // a period's commission: its standard line plus its Tier bonus line (Jovial, 10 Nov: the band above the base rate is its own line)
-  period: (app, key, f = 'ent') => (R) => { const x = ipl(R, app, key); if (!x) return 'no line ' + key; const t = ipl(R, app, 'tb-' + key); return x.l[f] + (t ? t.l[f] : 0); },
+  // Jovial, 16 Dec: a promotion's raise is its own line (pu-), counted with the period's commission
+  period: (app, key, f = 'ent') => (R) => { const x = ipl(R, app, key); if (!x) return 'no line ' + key; const t = ipl(R, app, 'tb-' + key); const pu = ipl(R, app, 'pu-' + key); return x.l[f] + (t ? t.l[f] : 0) + (pu ? pu.l[f] : 0); },
   rpPeriod: (app, key, f = 'ent') => (R) => { const x = rpl(R, app, key); if (!x) return 'no line ' + key; const t = rpl(R, app, key + '-T'); return x[f] + (t ? t[f] : 0); },
   ipDates: (app) => (R) => R.ip.filter((x) => x.app === app && x.l.type === 'standard').map((x) => [x.l.ent, x.l.date]),
   ipCount: (app, type) => (R) => R.ip.filter((x) => x.app === app && (!type || x.l.type === type)).length,
@@ -195,11 +196,11 @@ const add = (c) => C.push(c);
     cfg: world({ unis: [uni('SC-IP9', { name: 'Eastgate University (sample)', promos: [{ id: 'P9', name: 'SEA and India promotion', from: '2026-01-01', to: '2026-12-31', regions: ['SEA', 'India'], pct: 20, combine: 'highest' }] })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
     apps: byId(L),
     checks: [
-      { what: 'India, July 2026', calc: '30,000 × 20% = 6,000', exp: 6000, got: G.ip('ip9-01', 'ip1') },
-      { what: 'Vietnam (SEA), July 2026', calc: '30,000 × 20% = 6,000', exp: 6000, got: G.ip('ip9-02', 'ip1') },
+      { what: 'India, July 2026', calc: '30,000 × 20% = 6,000', exp: 6000, got: G.period('ip9-01', 'ip1') },
+      { what: 'Vietnam (SEA), July 2026', calc: '30,000 × 20% = 6,000', exp: 6000, got: G.period('ip9-02', 'ip1') },
       { what: 'Nepal: outside the promotion', calc: '30,000 × 15% = 4,500', exp: 4500, got: G.ip('ip9-03', 'ip1') },
       { what: 'India, Feb 2027: after the window', calc: '30,000 × 15% = 4,500', exp: 4500, got: G.ip('ip9-04', 'ip1') },
-      { what: 'RP share follows GSP’s promoted line', calc: '6,000 × 80% = 4,800', exp: 4800, got: G.rp('ip9-01', 'rp1') },
+      { what: 'RP shares the base line only (Jovial, 16 Dec: promotions are GSP’s alone)', calc: 'base 4,500 × 80% = 3,600; the 1,500 promotion line isn’t shared', exp: 3600, got: G.rp('ip9-01', 'rp1') },
     ] });
 }
 {
@@ -210,10 +211,10 @@ const add = (c) => C.push(c);
     cfg: world({ unis: [uni('SC-IP10', { name: 'Westbury University (sample)', promos: [{ id: 'P10a', name: 'July 2026 intake promotion', intakes: ['2026-07'], pct: 20, combine: 'highest' }, { id: 'P10b', name: 'Academic year 2027 promotion', from: '2027-01-01', to: '2027-12-31', pct: 18, combine: 'highest' }] })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
     apps: byId(L),
     checks: [
-      { what: 'July 2026 intake, enrolment marked in June', calc: 'intake July 2026 → 30,000 × 20% = 6,000', exp: 6000, got: G.ip('ip10-01', 'ip1') },
+      { what: 'July 2026 intake, enrolment marked in June', calc: 'intake July 2026 → 30,000 × 20% = 6,000', exp: 6000, got: G.period('ip10-01', 'ip1') },
       { what: 'February 2026 intake', calc: '30,000 × 15% = 4,500', exp: 4500, got: G.ip('ip10-02', 'ip1') },
       { what: 'August 2026 intake', calc: '30,000 × 15% = 4,500', exp: 4500, got: G.ip('ip10-03', 'ip1') },
-      { what: 'February 2027 intake (AY 2027 promotion)', calc: '30,000 × 18% = 5,400', exp: 5400, got: G.ip('ip10-04', 'ip1') },
+      { what: 'February 2027 intake (AY 2027 promotion)', calc: '30,000 × 18% = 5,400', exp: 5400, got: G.period('ip10-04', 'ip1') },
     ] });
 }
 {
@@ -224,10 +225,10 @@ const add = (c) => C.push(c);
     cfg: world({ unis: [uni('SC-IP11', { name: 'Northshore University (sample)', levels: { UG: 15, PG: 15 }, promos: [{ id: 'P11a', name: 'Nursing and IT promotion', courses: ['Nursing', 'IT'], from: '2026-01-01', to: '2026-12-31', pct: 20, combine: 'highest' }, { id: 'P11b', name: 'PG sector promotion', levels: ['PG'], from: '2026-01-01', to: '2026-12-31', pct: 17, combine: 'highest' }] })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
     apps: byId(L),
     checks: [
-      { what: 'UG Nursing', calc: '30,000 × 20% = 6,000', exp: 6000, got: G.ip('ip11-01', 'ip1') },
+      { what: 'UG Nursing', calc: '30,000 × 20% = 6,000', exp: 6000, got: G.period('ip11-01', 'ip1') },
       { what: 'UG Business (no promotion)', calc: '30,000 × 15% = 4,500', exp: 4500, got: G.ip('ip11-02', 'ip1') },
-      { what: 'PG Business (sector promotion)', calc: '30,000 × 17% = 5,100', exp: 5100, got: G.ip('ip11-03', 'ip1') },
-      { what: 'PG IT (both: highest wins)', calc: 'max(20%, 17%) → 30,000 × 20% = 6,000', exp: 6000, got: G.ip('ip11-04', 'ip1') },
+      { what: 'PG Business (sector promotion)', calc: '30,000 × 17% = 5,100', exp: 5100, got: G.period('ip11-03', 'ip1') },
+      { what: 'PG IT (both: highest wins)', calc: 'max(20%, 17%) → 30,000 × 20% = 6,000', exp: 6000, got: G.period('ip11-04', 'ip1') },
     ] });
 }
 {
@@ -382,7 +383,7 @@ const add = (c) => C.push(c);
 {
   const L = [app('ip19-01', { uni: 'SC-IP19', rp: 'SC-R80', course: 'Business' }), app('ip19-02', { uni: 'SC-IP19', rp: 'SC-R80', level: 'PG', course: 'Business' }), app('ip19-03', { uni: 'SC-IP19', rp: 'SC-R80', course: 'Nursing', intake: '2026-07-20', census: '2026-08-31' })];
   add({ id: 'IP19', tab: 'IP', sheetNo: 'Scenario 19', title: 'Course Commission/Bonu/Additional commission ', sheet: 'Identifies whether the configured amount represents a standard course commission, bonus, or additional commission.',
-    terms: ['Standard commission: UG 15%, PG 15%.', 'Tier (prospective, calendar year): 1–2 students 15%; 3+ 15% plus a band bonus of AUD 500 per student.', 'Bonus scheme “PG bonus”: 2% of the first-year fee per PG student.', 'Bonus scheme “3rd enrolment bonus”: AUD 2,000 once 3 students enrol in the calendar year.', 'Additional commission: 5% for Nursing, intakes in 2026.', 'Bonuses are GSP’s; additional commission is shared with the RP.'],
+    terms: ['Standard commission: UG 15%, PG 15%.', 'Tier (prospective, calendar year): 1–2 students 15%; 3+ 15% plus a band bonus of AUD 500 per student.', 'Bonus scheme “PG bonus”: 2% of the first-year fee per PG student.', 'Bonus scheme “3rd enrolment bonus”: AUD 2,000 once 3 students enrol in the calendar year.', 'Additional commission: 5% for Nursing, intakes in 2026.', 'Bonuses, promotions and additional commission are GSP’s alone (Jovial, 16 Dec).'],
     today: '2026-09-15', focus: 'ip19-03',
     cfg: world({ unis: [uni('SC-IP19', { name: 'Bonus University (sample)', levels: { UG: 15, PG: 15 }, tier: { retro: false, window: 'CY', scope: 'all', pool: 'uni', levels: [], bands: [[1, 2, 15], [3, null, 15]], bandBonus: { 2: { kind: 'fixed', v: 500 } } }, bonuses: [{ id: 'B1', name: 'PG bonus', kind: 'pct', v: 2, per: 'student', levels: ['PG'] }, { id: 'B2', name: '3rd enrolment bonus', kind: 'fixed', v: 2000, per: 'threshold', threshold: 3, window: 'CY' }], promos: [{ id: 'A1', name: 'Nursing additional commission', courses: ['Nursing'], pct: 5, combine: 'additional', from: '2026-01-01', to: '2026-12-31' }] })], rps: [rp('SC-R80', { name: 'Harbour Education (sample)' })] }),
     apps: byId(L),
@@ -393,8 +394,8 @@ const add = (c) => C.push(c);
       { what: 'Band bonus on the 3rd student', calc: 'band 2: AUD 500', exp: 500, got: G.ip('ip19-03', 'ipb') },
       { what: 'Scheme bonus on the 3rd enrolment', calc: 'AUD 2,000 lump sum', exp: 2000, got: G.ip('ip19-03', 'bo-B2') },
       { what: 'Additional commission', calc: '30,000 × 5% = 1,500', exp: 1500, got: G.ip('ip19-03', 'ad-A1-1') },
-      { what: 'RP shares the additional commission', calc: '1,500 × 80% = 1,200', exp: 1200, got: G.rp('ip19-03', 'rpA1-A1') },
-      { what: 'RP gets no bonus lines', calc: 'standard + additional = 2 lines', exp: 2, got: G.rpCount('ip19-03') },
+      { what: 'RP gets no share of the additional commission (Jovial, 16 Dec)', calc: 'GSP’s alone: no RP line', exp: 'no line rpA1-A1', got: G.rp('ip19-03', 'rpA1-A1') },
+      { what: 'RP gets no bonus or additional lines', calc: 'standard only = 1 line', exp: 1, got: G.rpCount('ip19-03') },
     ] });
 }
 
@@ -566,7 +567,7 @@ const paidU = (a) => paid(a, 'ip1', '2026-04-02', '2026-04-30', 4500);
       { what: 'Tier beats a lower promotion', calc: '6 → 20% vs promo 18%: 30,000 × 20% = 6,000', exp: 6000, got: G.period('c1-01', 'ip1', 'fullEnt') },
       { what: 'Adds on, capped at 100%', calc: '80% + 30% = 110% → 100%', exp: 100, got: G.app('c1-01', (r) => r.rpPct) },
       { what: 'RP never above GSP’s line', calc: 'base 5,400 × 100% = 5,400 (the 600 tier bonus is GSP’s alone)', exp: 5400, got: G.rpPeriod('c1-01', 'rp1') },
-      { what: 'A notice adds on, on GSP’s base line only', calc: '80% + 5% of the base (promotion 18%: 5,400); the 600 tier bonus is GSP’s alone: 5,400 × 85% = 4,590', exp: 4590, got: G.rpPeriod('c1-06', 'rp1') },
+      { what: 'A notice adds on, on GSP’s base line only', calc: '80% + 5% of the base line (15%: 4,500); the promotion’s 3% and the 600 tier bonus are GSP’s alone: 4,500 × 85% = 3,825', exp: 3825, got: G.rpPeriod('c1-06', 'rp1') },
     ] });
 }
 {
@@ -686,7 +687,7 @@ const paidU = (a) => paid(a, 'ip1', '2026-04-02', '2026-04-30', 4500);
       { what: 'Nepal Nursing, Jan 27: 3 lines', calc: '12% + 5.5% + 5%', exp: 3, got: G.ipCount('c8-np') },
       { what: 'July 2027 intake: no extra', calc: 'Jan 2027 only', exp: 2, got: G.ipCount('c8-jul') },
       { what: 'Student from Vietnam: no extra', calc: 'India and Nepal only', exp: 2, got: G.ipCount('c8-vn') },
-      { what: 'RP shares the additional commission', calc: '1,650 × 80% = 1,320', exp: 1320, got: G.rp('c8-it', 'rpA1-A1', 'ent') },
+      { what: 'RP gets no share of the additional commission (Jovial, 16 Dec)', calc: 'GSP’s alone: no RP line', exp: 'no line rpA1-A1', got: G.rp('c8-it', 'rpA1-A1', 'ent') },
     ] });
 }
 

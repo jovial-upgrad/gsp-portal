@@ -11,8 +11,8 @@ const FORMS = [
   ['Agreements', 'Add agreement', ['The agreement', 'The RP’s share', 'Payment']],
   ['Notices', 'Add Notice', ['The notice', 'Who gets it', 'Which enrolments count', 'What the RP gets']],
   // 2 Dec (A11): optional sections fold until used (15 Dec: Nesil's layout, no section map)
-  ['University terms', 'Add university terms', ['University', 'What GSP earns', 'Exceptions', 'When GSP is paid', 'Volume tiers', 'Promotions', 'Additional commission', 'GSP’s bonus schemes', 'Notes']],
-  ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'IP bonus schemes', 'Notes']],
+  ['University terms', 'Add university terms', ['University', 'What GSP earns', 'Exceptions', 'When GSP is paid', 'Volume tiers', 'Extra commission', 'Notes']], // Jovial, 16 Dec: one Extra commission section
+  ['Institution partners', 'Add IP terms', ['Institution partner', 'IP tier', 'Extra commission', 'Notes']],
   ['Settings', 'Edit settings', ['Counting and dates', 'RPs', 'GST', 'Invoice numbers']],
 ];
 async function open(b, width) {
@@ -35,7 +35,7 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
       await p.getByRole('button', { name: add }).first().click(); await wait(700);
       const heads = await p.locator('.sheet .cform__sech, .sheet .ced__sect h3, .sheet .cedm__sect h3').allInnerTexts();
       ok(secs.every((x) => heads.includes(x)), `${width}px ${tab}: sections ${secs.join(', ')}${secs.every((x) => heads.includes(x)) ? '' : ' (found ' + heads.join(', ') + ')'}`);
-      if (tab === 'University terms') { for (const n of ['Add exception', 'Add promotion', 'Add additional commission', 'Add bonus scheme', 'Add tiers']) await p.getByRole('button', { name: n }).first().click(); await wait(400); }
+      if (tab === 'University terms') { for (const n of ['Add exception', 'Add extra commission', 'Add tiers']) await p.getByRole('button', { name: n }).first().click(); await wait(400); }
       const ov = await overflow(p);
       ok(!ov, `${width}px ${tab}: nothing wider than the form ${ov}`);
       await close(p);
@@ -51,13 +51,13 @@ const close = async (p) => { await p.keyboard.press('Escape'); await wait(300); 
     const uni = (await row.locator('td').first().innerText()).split('\n')[0].trim();
     await row.locator('button').last().click(); await wait(300);
     await p.getByRole('menuitem', { name: /^Edit/ }).first().click(); await wait(800);
-    await p.getByRole('button', { name: 'Add promotion' }).click(); await wait(300);
-    const n = (await p.locator('.sheet [id^="cut-promos-name-"]').count()) - 1;
-    await p.fill(`#cut-promos-name-${n}`, 'Test India promotion');
-    await p.fill(`#cut-promos-rate-${n}-v`, '19');
-    await p.locator(`#cut-promos-cond-${n}-add-field`).click(); await wait(200);
+    await p.getByRole('button', { name: 'Add extra commission' }).click(); await wait(300);
+    const n = (await p.locator('.sheet [id^="cut-extra-name-"]').count()) - 1;
+    await p.fill(`#cut-extra-name-${n}`, 'Test India promotion');
+    await p.fill(`#cut-extra-v-${n}-v`, '19');
+    await p.locator(`#cut-extra-cond-${n}-add-field`).click(); await wait(200);
     await p.locator('[role=option]', { hasText: 'Student’s nationality' }).first().click(); await wait(300);
-    await p.locator(`#cut-promos-cond-${n}-regions`).click().catch(() => {}); await wait(300);
+    await p.locator(`#cut-extra-cond-${n}-regions`).click().catch(() => {}); await wait(300);
     await p.locator('[role=option], .mpick__opt, label', { hasText: /^India$/ }).first().click().catch(() => {}); await wait(200);
     await p.keyboard.press('Escape'); await wait(200);
     // Jovial, 15 Dec: every level the university teaches needs a rate; a seeded gap (Rate missing) is filled first

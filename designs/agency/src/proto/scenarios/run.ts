@@ -160,6 +160,8 @@ function sandboxKey(t, T, side) {
     if ((m = /^tb:(.+)$/.exec(s))) { const b = periodKey(m[1]); return b && { ip: `tb-${b.ip}`, rp: `${b.rp}-T` }; }
     // the IP's own line (17 Nov): an extra % on top of the university's
     if ((m = /^ip:(.+)$/.exec(s))) { const b = periodKey(m[1]); return b && { ip: `ipc-${b.ip}`, rp: `${b.rp}-IP` }; }
+    // Jovial, 16 Dec: a promotion's raise on its own line
+    if ((m = /^pu:(.+)$/.exec(s))) { const b = periodKey(m[1]); return b && { ip: `pu-${b.ip}` }; }
     if ((m = /^pr:(.+):(\d+)$/.exec(s))) return { ip: `ad-${m[1]}-${m[2]}`, rp: `A${m[2]}-${m[1]}` };
     if ((m = /^bn:(.+)$/.exec(s))) return { ip: `bo-${m[1]}` };
     if ((m = /^gb:(.+)$/.exec(s))) return { ip: `gbo-${m[1]}` };

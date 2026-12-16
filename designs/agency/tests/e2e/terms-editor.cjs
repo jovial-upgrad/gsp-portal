@@ -28,7 +28,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     // 15 Dec (Nesil's layout): no section map; the 9 sections one under another
     // Jovial, 15 Dec 09:24: our editor, the section map on the left
     const map = await p.locator('.cedm__map .cedm__link').count();
-    ok(map === 9, `${width}px: the map lists the 9 sections (${map})`);
+    ok(map === 7, `${width}px: the editor has its 7 sections (${map}; 16 Dec: one Extra commission)`);
     ok((await p.locator('.cedm__ver').innerText()).includes('Saving makes version'), `${width}px: an edit says which version it makes`);
     ok((await p.locator('#cut-from').count()) === 1, `${width}px: and the date it applies from`);
     ok((await p.locator('.sheet input[type=file]').count()) === 0, `${width}px A1: no contract upload; the contract is with the IP`);
@@ -36,7 +36,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     ok((await p.locator('#cut-invoice').count()) === 1, `${width}px A7: Invoice on`);
     ok(!(await p.locator('.sheet').innerText()).includes('First-year cap'), `${width}px A5: the cap is per student over the course`);
     const folded = await p.locator('.cedm__sec--opt:not(.is-open)').count();
-    ok(folded >= 3, `${width}px: optional sections fold until used (${folded})`);
+    ok(folded >= 1, `${width}px: optional sections fold until used (${folded})`);
     ok(/No changes yet/.test(await p.locator('.sheet__foot').innerText()), `${width}px: the footer says nothing changed yet`);
     // Add opens a section with its first item
     await p.locator('.sheet').getByRole('button', { name: 'Add exception', exact: true }).first().click(); await wait(500);

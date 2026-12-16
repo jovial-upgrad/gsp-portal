@@ -200,7 +200,7 @@ try {
   ok('#13: a notice used on a line is one that covers its enrolment', usedNotice.every((t) => { const a = res.byApp.get(t.app); return !a?.rpUsed || a.rpUsed.notices.includes(t.notice) || a.rpUsed.mpNotices.includes(t.notice); }), usedNotice.slice(0, 2).map((t) => t.id).join());
 
   // S10–S12, P3: one wording
-  ok('S10: IP Versions use the IP editor’s names', words.groupWords({ members: [], bands: [], countedPer: 'Calendar year', tierRetro: false, tierPerCountry: false, tierLevels: [], bandBonuses: [], bonus: [], notes: '' }, 'AUD', (x) => x).map(([k]) => k).join('|').includes('IP tier|Band bonuses|IP bonus schemes'));
+  ok('S10: IP Versions use the IP editor’s names', words.groupWords({ members: [], bands: [], countedPer: 'Calendar year', tierRetro: false, tierPerCountry: false, tierLevels: [], bandBonuses: [], bonus: [], notes: '' }, 'AUD', (x) => x).map(([k]) => k).join('|').includes('IP tier|Band bonuses|Extra commission'));
   ok('S11: the confirm and the Working call an exception an Exception', /^Exception 1:/.test(pricing.rowLabel({ regions: ['India'], pct: 20, amt: null, src: 'row', idx: 1 }, 'AUD')));
   const ed = await vite.ssrLoadModule('/src/finance/commission/editors.tsx');
   const grp = Object.keys(S.regionGroups).find((k) => S.regionGroups[k].length > 1);

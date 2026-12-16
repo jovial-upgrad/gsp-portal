@@ -8,7 +8,7 @@ import { STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue } from './store';
 import { Toggle } from './layout';
-import { ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { COUNTRY_BY, type CountryBy, EXTRA_FOR, EXTRA_WITH, type AddlPaid, type AddlWhen, type Extra, type ExtraFor, type ExtraWith, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -468,6 +468,124 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
           </div>
         </RuleCard>
       ))}
+    </RuleList>
+  );
+}
+
+/* ---------- extra commission (Jovial, 16 Dec: promotions, additional commission and bonus schemes as one) ---------- */
+
+export const extraBad = (x: Extra, ipOnly = false) =>
+  !x.name.trim()
+    ? 'Name the extra commission.'
+    : x.forWhom === 'By count, per student'
+      ? !x.bands.length || x.bands.some((b) => !(b.value > 0) || !(b.from >= 1)) ? 'Add the counts and what each pays.' : condBad(x.cond)
+      : !(x.value > 0)
+        ? 'Enter what it pays.'
+        : x.kind === '%' && x.value > 100
+          ? 'A % is from 0 to 100.'
+          : !ipOnly && x.withBase !== 'On top, as its own line' && x.kind !== '%'
+            ? 'A rate that’s higher or replaces the base is a %.'
+            : x.forWhom === 'Once, at a number' && !((x.threshold ?? 0) >= 1)
+              ? 'Enter the number of students.'
+              : condBad(x.cond);
+/**
+ * Extra commission: one card per item, added any number of times. GSP's alone: never shared with the RP. `ipOnly`: IP
+ * terms, where there is no base rate (it's always on top).
+ */
+export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel, ipOnly = false }: { id: string; items: Extra[]; onChange: (x: Extra[]) => void; o: CondOpts; cur: string; tried: boolean; countedLabel: string; ipOnly?: boolean }) {
+  const up = (i: number, p: Partial<Extra>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const blank = (): Extra => ({ id: newRowId('ex'), name: '', kind: '%', value: NaN, withBase: EXTRA_WITH[0], forWhom: EXTRA_FOR[0], threshold: null, bands: [], retro: true, perCountry: false, when: ADDL_WHEN[1], cond: {} });
+  return (
+    <RuleList id={id} empty="No extra commission." add="Add extra commission" onAdd={() => onChange([...items, blank()])} error={tried ? items.map((x) => extraBad(x, ipOnly)).find(Boolean) : null}>
+      {items.map((x, i) => {
+        const onTop = ipOnly || x.withBase === 'On top, as its own line';
+        const every = x.forWhom === 'Every student';
+        const bad = tried && !!extraBad(x, ipOnly);
+        return (
+          <RuleCard key={x.id} title={x.name || `Extra commission ${i + 1}`} removeLabel={`Remove extra commission ${i + 1}`} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
+            <Field id={`${id}-name-${i}`} label="Name" required className="crule__wide">
+              <TextInput id={`${id}-name-${i}`} placeholder="Like: Nursing promotion 2027, Volume bonus" value={x.name} invalid={tried && !x.name.trim()} onChange={(e) => up(i, { name: e.target.value })} />
+            </Field>
+            {!ipOnly && (
+              <Field id={`${id}-with-${i}`} label="With the base rate" required hint={x.withBase === 'Higher of the two' ? 'The student’s rate is the higher of the base and this %; the difference is its own line.' : x.withBase === 'Replaces the rate' ? 'The student’s rate is this %, whatever the base; any raise is its own line.' : 'Paid on top of the base commission, as its own line.'}>
+                <SelectInput id={`${id}-with-${i}`} value={x.withBase} onChange={(e) => up(i, { withBase: e.target.value as ExtraWith, ...(e.target.value !== EXTRA_WITH[0] ? { forWhom: EXTRA_FOR[0], kind: '%' as const } : {}) })}>
+                  {opts(EXTRA_WITH)}
+                </SelectInput>
+              </Field>
+            )}
+            {onTop && (
+              <Field id={`${id}-for-${i}`} label="Paid for" required hint={every ? 'Each student the conditions cover.' : x.forWhom === 'Once, at a number' ? 'One payment when that many students have enrolled in the year.' : 'Each student, at the band the year’s count reaches.'}>
+                <SelectInput id={`${id}-for-${i}`} value={x.forWhom} onChange={(e) => up(i, { forWhom: e.target.value as ExtraFor })}>
+                  {opts(EXTRA_FOR)}
+                </SelectInput>
+              </Field>
+            )}
+            {x.forWhom === 'Once, at a number' && (
+              <Field id={`${id}-n-${i}`} label="At student number" required>
+                <TextInput id={`${id}-n-${i}`} inputMode="numeric" value={numText(x.threshold)} invalid={tried && !((x.threshold ?? 0) >= 1)} onChange={(e) => up(i, { threshold: numOf(e.target.value) })} />
+              </Field>
+            )}
+            {x.forWhom === 'By count, per student' ? (
+              <div className="crule__wide">
+                <p className="cform__hint">Each band is a number of students enrolled in the year. Every student is paid the band’s amount{x.retro ? ': the band reached sets it for every student in the year' : ': the band they fell in'}.</p>
+                <CountBands id={`${id}-cb-${i}`} bands={x.bands} cur={cur} onChange={(bands) => up(i, { bands })} />
+              </div>
+            ) : onTop ? (
+              <KindValue id={`${id}-v-${i}`} label={x.forWhom === 'Once, at a number' ? 'Pays, once' : 'Pays per student'} pctOf={every && !x.src ? 'the tuition fee' : 'the first-year fee'} kind={x.kind} value={x.value} cur={cur} invalid={bad} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
+            ) : (
+              <Field id={`${id}-v-${i}-v`} label="Rate" required hint="% of the tuition fee.">
+                <UnitInput id={`${id}-v-${i}-v`} label="Rate" unit="pct" cur={cur} value={Number.isNaN(x.value) ? null : x.value} invalid={bad} onUnit={() => undefined} onValue={(n) => up(i, { value: n ?? NaN })} fixedUnit />
+              </Field>
+            )}
+            {onTop && every && x.src !== 'bonus' && !ipOnly && (
+              <>
+                <Field id={`${id}-w-${i}`} label="Earned" required>
+                  <SelectInput id={`${id}-w-${i}`} value={x.when} onChange={(e) => up(i, { when: e.target.value as AddlWhen })}>
+                    {opts(ADDL_WHEN)}
+                  </SelectInput>
+                </Field>
+                <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required>
+                  <SelectInput id={`${id}-p-${i}`} value={addlPaidOf({ kind: x.kind, paid: x.paid })} onChange={(e) => up(i, { paid: e.target.value as AddlPaid })}>
+                    {opts(ADDL_PAID)}
+                  </SelectInput>
+                </Field>
+              </>
+            )}
+            {!every && (
+              <>
+                <Field id={`${id}-cp-${i}`} label="Counted per" optional hint={`Empty: ${countedText(countedLabel)}.`}>
+                  <SelectInput id={`${id}-cp-${i}`} placeholder={`As the terms (${countedText(countedLabel)})`} allowEmpty value={x.countedPer ?? ''} onChange={(e) => up(i, { countedPer: (e.target.value || undefined) as UniCountedPer | undefined })}>
+                    {opts(UNI_COUNTED_PER)}
+                  </SelectInput>
+                </Field>
+                <div className="crule__wide ced__toggles">
+                  <Toggle id={`${id}-retro-${i}`} label="Retrospective" hint="On: students who enrolled before the number was reached get it too. Off: only those from then on." checked={x.retro} onChange={(retro) => up(i, { retro })} />
+                  <Toggle id={`${id}-pc-${i}`} label="Counted per country" hint="On: students of each country are counted on their own." checked={x.perCountry} onChange={(perCountry) => up(i, { perCountry })} />
+                </div>
+                {/* Jovial, 16 Dec: as a tier, by nationality or where the student lives now */}
+                {x.perCountry && (
+                  <Field id={`${id}-cby-${i}`} label="Country by" required>
+                    <SelectInput id={`${id}-cby-${i}`} value={x.countryBy ?? COUNTRY_BY[0]} onChange={(e) => up(i, { countryBy: e.target.value as CountryBy })}>
+                      {COUNTRY_BY.map((c) => (
+                        <option key={c} value={c}>
+                          {c === 'Nationality' ? 'Student’s nationality' : 'Student’s current country'}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                )}
+              </>
+            )}
+            {/* Jovial, 15 Dec 10:09: additional commission asks for the study mode, every time */}
+            <Field id={`${id}-modes-${i}`} label="Study mode" optional className="crule__wide" hint="Pathway: courses whose study mode is Pathway.">
+              <MultiPick id={`${id}-modes-${i}`} label="Study mode" value={x.cond?.modes ?? []} options={[...STUDY_MODES]} onChange={(m) => up(i, { cond: { ...(x.cond ?? {}), modes: m } })} empty="Any study mode" />
+            </Field>
+            <div className="crule__wide">
+              <CondEditor id={`${id}-cond-${i}`} value={x.cond} o={o} onChange={(cond) => up(i, { cond })} omit={['modes']} />
+            </div>
+          </RuleCard>
+        );
+      })}
     </RuleList>
   );
 }

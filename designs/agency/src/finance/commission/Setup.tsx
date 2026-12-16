@@ -720,7 +720,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                 <th scope="col">Institution partner</th>
                 <th scope="col">Universities that count</th>
                 <th scope="col">IP tier</th>
-                <th scope="col">GSP’s bonus schemes</th>
+                <th scope="col">Extra commission</th>
                 <th scope="col">
                   <span className="vh">Actions</span>
                 </th>
@@ -1046,9 +1046,8 @@ function Rates({ t, cur }: { t: TermsBody; cur: string }) {
     levels.some((l) => byYear(t, l)) && 'Rates by year',
     t.bands.length && 'Tiers',
     t.rateRows.length && 'Exceptions',
-    t.promos.length && 'Promotions',
-    t.addl.length && 'Additional commission',
-    t.bonus.length && 'Bonus schemes',
+    // Jovial, 16 Dec: one Extra commission
+    (t.promos.length || t.addl.length || t.bonus.length) && 'Extra commission',
   ].filter(Boolean) as string[];
   return (
     <span className="cset-rates">
