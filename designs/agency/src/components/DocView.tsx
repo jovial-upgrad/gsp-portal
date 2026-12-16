@@ -153,7 +153,7 @@ export const ZOOM = { min: 0.5, max: 3, step: 0.25 };
  * The document, opened (Demo 1, 30 Nov: a larger window, with zoom in and out and rotate): its first page in a
  * viewer that scrolls when zoomed, a toolbar above it, and Download. One preview for every role.
  */
-export function PreviewSheet({ d, s, open, onClose, note }: { d: DocRef; s?: Student; open: boolean; onClose: () => void; /** A line above the page, like a rejected file's state. */ note?: ReactNode }) {
+export function PreviewSheet({ d, s, open, onClose, note, closeButton = true }: { d: DocRef; s?: Student; open: boolean; onClose: () => void; /** A line above the page, like a rejected file's state. */ note?: ReactNode; /** Jovial, 16 Dec: false drops the footer's Close (the header's close stays). */ closeButton?: boolean }) {
   const [zoom, setZoom] = useState(1);
   const [turn, setTurn] = useState(0);
   const [seen, setSeen] = useState(open);
@@ -175,9 +175,11 @@ export function PreviewSheet({ d, s, open, onClose, note }: { d: DocRef; s?: Stu
       footer={
         <div className="asf">
           <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Close
-            </Button>
+            {closeButton && (
+              <Button variant="secondary" onClick={onClose}>
+                Close
+              </Button>
+            )}
             <Button iconLeft={<Icon name="download" size={16} />} onClick={() => downloadDoc(d, s)}>
               Download
             </Button>

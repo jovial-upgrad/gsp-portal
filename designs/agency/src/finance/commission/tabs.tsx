@@ -67,7 +67,8 @@ function PreviewButton({ file, label }: { file: FileRef | null | undefined; labe
       <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} className="rpc-prev" onClick={() => setOpen(true)}>
         Preview<span className="vh"> {file.name}</span>
       </Button>
-      <PreviewSheet d={{ name: label, file: file.name }} open={open} onClose={() => setOpen(false)} />
+      {/* Jovial, 16 Dec: no Close at the bottom of the commission previews; the header's close shuts it */}
+      <PreviewSheet d={{ name: label, file: file.name }} open={open} onClose={() => setOpen(false)} closeButton={false} />
     </>
   );
 }
@@ -138,7 +139,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
           items={[
             ['Agreement', ag.name],
             ['On it since', <span key="f" className="num">{onSince ? dayText(onSince) : '—'}{nextMove && <UpcomingNote v={{ n: 0, from: nextMove.from }} text={`Moves to ${s.agreements.find((a) => a.id === nextMove.agreement)?.name ?? 'another agreement'}`} />}</span>],
-            ...(agVs.length > 1 && agV ? ([['Version', <span key="v">{`Version ${agV.n} of ${agVs.length}${agV.from ? `, in force since ${dayText(agV.from)}` : ''}`}{agUp.map((x) => <UpcomingNote key={x.n} v={x} detail={x.body.shareType === 'Flat' ? `${pct(x.body.share ?? 0)} flat` : bandsText(x.body.bands)} />)}</span>]] as [string, React.ReactNode][]) : []),
+            ...(agVs.length > 1 && agV ? ([['Version', <span key="v">{`Version ${agV.n} of ${agVs.length}${agV.from ? `, active since ${dayText(agV.from)}` : ''}`}{agUp.map((x) => <UpcomingNote key={x.n} v={x} detail={x.body.shareType === 'Flat' ? `${pct(x.body.share ?? 0)} flat` : bandsText(x.body.bands)} />)}</span>]] as [string, React.ReactNode][]) : []),
             ...(A.shareType === 'Flat'
               ? ([['Share', `${pct(A.share ?? 0)} of GSP’s commission`]] as [string, string][])
               : ([
@@ -156,7 +157,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
       </Section>
       {/* Jovial, 18 Nov: no per-RP What the RP sees or share after year 1; fixed in the product */}
       {/* Finance, 2 Dec: the active notices with their own fields, so nobody opens a PDF; the rest in a line each */}
-      <Section title="Active notices" id="crp-notices" note={active.length ? `${active.length} in force today, granted in Commission Setup.` : 'Offers for a time, granted in Commission Setup.'}>
+      <Section title="Active notices" id="crp-notices" note={active.length ? `${active.length} active today, granted in Commission Setup.` : 'Offers for a time, granted in Commission Setup.'}>
         {active.length ? (
           <ul className="rpc-notices">
             {active.map((n) => (
@@ -174,7 +175,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
             ))}
           </ul>
         ) : (
-          <p className="rpc-none">No notice in force today for {rp.name}.</p>
+          <p className="rpc-none">No notice active today for {rp.name}.</p>
         )}
       </Section>
       {others.length > 0 && (
@@ -250,7 +251,7 @@ export function UniCommissionTab({ uni }: { uni: { id: string; name: string; cou
         items={[
           ['Currency', cur],
           ['Status', <Pill key="st" tone="ok">Entered</Pill>],
-          ...(vs.length > 1 && tv ? ([['Version', <span key="v">{`Version ${tv.n} of ${vs.length}${tv.from ? `, in force since ${dayText(tv.from)}` : ''}`}{up.map((x) => <UpcomingNote key={x.n} v={x} text={changesText(x.n, tv.body, x.body, cur)} />)}</span>]] as [string, React.ReactNode][]) : []),
+          ...(vs.length > 1 && tv ? ([['Version', <span key="v">{`Version ${tv.n} of ${vs.length}${tv.from ? `, active since ${dayText(tv.from)}` : ''}`}{up.map((x) => <UpcomingNote key={x.n} v={x} text={changesText(x.n, tv.body, x.body, cur)} />)}</span>]] as [string, React.ReactNode][]) : []),
           ...termsFacts({ ...t, ...tv.body }, cur),
           ['Institution partner terms', group ? `${group.name}${group.bands.length ? `: tier ${bandsText(group.bands)}` : ''}${group.bonus.length ? `; ${group.bonus.map((b) => `${b.name}: ${bonusText(b, cur)}`).join('; ')}` : ''}` : 'None', 'wide'],
         ]}
@@ -349,7 +350,7 @@ function AppTerms({ lines, rpOnly }: { lines: AppLines; rpOnly?: boolean }) {
                 ['Commission is paid', paid],
                 ...(rpOnly ? [] : ([['Invoice on', m.trigger ?? '—'], ['University pays GSP', m.uniRate ? `${m.uniRate}${m.uniRateWhy ? ` (${m.uniRateWhy})` : ''}` : '—']] as [string, string][])),
                 [rpOnly ? 'Your terms' : 'GSP pays the RP', rpTerms, 'wide'],
-                ...(rpOnly ? [] : ([['Terms in force', lines.terms ?? 'None', 'wide']] as [string, string, 'wide'][])),
+                ...(rpOnly ? [] : ([['Active terms', lines.terms ?? 'None', 'wide']] as [string, string, 'wide'][])),
               ] as ([string, string] | [string, string, 'wide'])[]
             ).map(([k, v, w]) => (
               <div key={k} className={w ? 'is-wide' : undefined}>

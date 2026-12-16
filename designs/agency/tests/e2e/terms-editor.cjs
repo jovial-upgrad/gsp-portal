@@ -77,7 +77,7 @@ const rowMenu = async (p, name, item) => { const row = p.locator('main tbody tr'
     await rowMenu(p, uni, /Versions/);
     const vs = await p.locator('.cver__item').count();
     ok(vs === Number(n.replace('v', '')), `Versions: ${vs} versions, newest first`);
-    ok((await p.locator('.cver__item').first().innerText()).includes('In force') && /4,321/.test(await p.locator('.cver__diff').first().innerText()), 'Versions: the version in force, with what changed');
+    ok((await p.locator('.cver__item').first().innerText()).includes('Active') && /4,321/.test(await p.locator('.cver__diff').first().innerText()), 'Versions: the version in force, with what changed');
     await p.locator('.cver__item').nth(1).getByRole('button', { name: 'Restore' }).click(); await wait(900);
     ok(/Restoring version/.test(await p.locator('.sheet').last().innerText()), 'Restore: opens the editor with the earlier terms, to save as a new version');
     await esc(p, 400);
@@ -125,7 +125,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     // B1: Restore the version before: every field comes back, and saving it today withdraws the mistake
     await rowMenu(p, uni, /Versions/);
     const nBefore = await p.locator('.cver__item').count();
-    ok(/In force today/.test(await p.locator('.cver__item').first().innerText()), 'B3: the version from today is In force today');
+    ok(/Active today/.test(await p.locator('.cver__item').first().innerText()), 'B3: the version from today is In force today');
     await p.locator('.cver__item').nth(1).getByRole('button', { name: 'Restore' }).click(); await wait(900);
     ok((await p.locator('#cut-invoice-field').innerText()) === invBefore, `B1: Restore brings back Invoice on (${invBefore.trim()})`);
     ok((await p.inputValue('#cut-from')) === shown(today) && !(await p.locator('#cut-from-error').count()), 'B2: Restore defaults to today, with no error');
@@ -146,7 +146,7 @@ const shown = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)
     ok(!/77 days/.test(rowText) && /From /.test(rowText) && (await r2.locator('.cup').count()) > 0, 'B3: the list shows the terms in force today, the upcoming version under them');
     await rowMenu(p, uni, /Versions/);
     const first = await p.locator('.cver__item').first().innerText();
-    ok(/Upcoming/.test(first) && !/In force/.test(first) && /In force today/.test(await p.locator('.cver__item').nth(1).innerText()), 'B3: Versions: the newest is Upcoming, the one before In force today');
+    ok(/Upcoming/.test(first) && !/Active today/.test(first) && /Active today/.test(await p.locator('.cver__item').nth(1).innerText()), 'B3: Versions: the newest is Upcoming, the one before Active today');
     await esc(p, 500);
     // S11: an exception: a region and its own countries aren't both picked; intakes before the version are flagged
     await rowMenu(p, uni, /^Edit/);

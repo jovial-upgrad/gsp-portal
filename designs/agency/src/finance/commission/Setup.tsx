@@ -116,7 +116,7 @@ const range = (b: Band) => `${b.from}${b.to === null ? '+' : `–${b.to}`}`;
  * missing, its search and filters, a table and Logs folded at its foot. `start` opens a tab (and a record's form) from a
  * Commission tab's Edit in Setup.
  */
-export function Setup({ me, say, start, openRp, apps, students, only, page, noticeRpsOnly }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** Jovial, 9 Dec: the portal may only pick a notice's RPs and master partners (no adding, editing or ending notices). */ noticeRpsOnly?: boolean; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
+export function Setup({ me, say, start, apps, students, only, page, noticeRpsOnly }: { me: string; say: (m: string) => void; start?: SetupStart; openRp?: (id: string) => void; apps?: Application[]; only?: SetupTab[]; students?: Student[]; /** Jovial, 9 Dec: the portal may only pick a notice's RPs and master partners (no adding, editing or ending notices). */ noticeRpsOnly?: boolean; /** S23: the portal's key for this page, so the tab shows in the address (`#home/setup/notices`). */ page?: string }) {
   const extra = useMemo(() => (apps && students ? enrolmentsOf(apps, students) : []), [apps, students]);
   const s = useComm();
   const tabKeys = useMemo(() => TABS.map((t) => t.key as string).filter((k) => !only || only.includes(k as SetupTab)), [only]);
@@ -209,13 +209,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   const recShown = rpRows.filter((x) => has(q, x.rp.name, x.rp.code) && (!region || x.rp.region === region) && (!agFilter || x.r.agreement === agFilter));
   const waitShown = withoutRecord.filter((r) => has(q, r.name, r.code) && (!region || r.region === region));
   const recPg = usePaged(recShown, [q, region, agFilter]);
-  /** The agreement's version in force today: its share in words. */
-  const agNow = (id: string) => {
-    const rec = s.agreements.find((a) => a.id === id);
-    if (!rec) return undefined;
-    const vs = versionsOf<AgreementTerms>(agTermsOf(rec), rec.earlier);
-    return { rec, vs, cv: versionNow(vs, today) ?? vs[vs.length - 1] };
-  };
 
   const rpsTab = (
     <>
@@ -285,16 +278,12 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                     <th scope="col">Sales region</th>
                     <th scope="col">Agreement</th>
                     <th scope="col">Notices</th>
-                    <th scope="col">In force</th>
-                    <th scope="col">
-                      <span className="vh">Actions</span>
-                    </th>
+                    {/* Jovial, 16 Dec: "Active", not "In force"; no actions column (a record changes through RP Ops' Send agreement) */}
+                    <th scope="col">Active</th>
                   </tr>
                 </thead>
                 <tbody>
                   {recPg.rows.map(({ r, rp, ag, notices }) => {
-                    const now = ag ? agNow(ag.id) : undefined;
-                    const items: MenuItem[] = [{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setRecForm({ rp: r.rp }) }, ...(openRp ? [{ id: 'open', label: 'Open RP', icon: 'external' as const, onPick: () => openRp(r.rp) }] : [])];
                     return (
                       <tr key={r.rp}>
                         <td>
@@ -307,7 +296,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                             {ag?.name}
                             {ag?.status === 'Retired' && <Pill tone="grey">Retired</Pill>}
                           </span>
-                          <span className="iw-sub">{r.ownFlat != null ? `Own terms: ${pct(r.ownFlat)} flat` : now ? shareText(now.cv.body) : ''}</span>
+                          {/* Jovial, 16 Dec: the agreement's name only, no share under it */}
                         </td>
                         <td>
                           {notices.length ? (
@@ -322,9 +311,6 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                         <td className="iw-nowrap">
                           <span className="num">{dayText(r.from)}</span>
                           <span className="iw-sub num">{r.to ? `to ${dayText(r.to)}` : 'No end date'}</span>
-                        </td>
-                        <td className="iw-acts">
-                          <MoreMenu id={`cset-rp-${r.rp}`} label={`More for ${rp.name}`} items={items} />
                         </td>
                       </tr>
                     );
@@ -626,7 +612,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                     <th scope="col">What GSP earns</th>
                     <th scope="col">Paid</th>
                     <th scope="col">Pays within</th>
-                    <th scope="col">In force</th>
+                    <th scope="col">Active</th>
                     <th scope="col">
                       <span className="vh">Actions</span>
                     </th>

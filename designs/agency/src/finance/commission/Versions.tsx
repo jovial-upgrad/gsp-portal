@@ -69,7 +69,7 @@ export function VersionsSheet<T>({
                   <div className="cver__ht">
                     <p className="cver__name">
                       Version {v.n}
-                      {now && <span className="cver__now">In force today</span>}
+                      {now && <span className="cver__now">Active today</span>}
                       {when === 'upcoming' && <span className="cver__now cver__now--up">Upcoming</span>}
                     </p>
                     <p className="cver__span num">{spanText(v)}</p>

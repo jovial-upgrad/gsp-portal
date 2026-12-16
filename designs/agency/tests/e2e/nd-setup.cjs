@@ -26,11 +26,13 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
     ok(tabs.join('|') === 'RP records|Agreements|Notices|Master partners|University terms|Institution partners|Settings', `${width}px: Nesil's tab order (${tabs.join(', ')})`);
     ok((await head()) === 'Add RP record', `${width}px: RP records: Add RP record in the page head`);
     const heads = (await p.locator('main thead th').allInnerTexts()).map((x) => x.trim());
-    ok(heads.includes('In force') && !heads.includes('From') && !heads.includes('To'), `${width}px: RP records: In force in place of From and To`);
+    ok(heads.includes('Active') && !heads.includes('In force') && !heads.includes('From') && !heads.includes('To'), `${width}px: RP records: Active in place of From and To`);
+    // Jovial, 16 Dec: no actions column (no Edit or Open RP)
+    ok(await p.locator('main tbody tr .iw-acts').count() === 0 && heads.length === 5, `${width}px: RP records: no ⋯ column`);
     ok(await p.locator('#cset-rp-region').count() === 1, `${width}px: RP records: a Sales region filter`);
     const ag = await p.locator('main tbody tr td:nth-child(3)').first().innerText();
-    ok(/flat|by enrolments/.test(ag), `${width}px: RP records: the agreement with its terms in words (${ag.replace(/\n/g, ' / ')})`);
-    ok(/No end date|to \d/.test(await p.locator('main tbody tr td:nth-child(5)').first().innerText()), `${width}px: RP records: In force says when it ends`);
+    ok(!/flat|by enrolments/.test(ag) && ag.trim().length > 0, `${width}px: RP records: the agreement's name, no text under it (${ag.replace(/\n/g, ' / ')})`);
+    ok(/No end date|to \d/.test(await p.locator('main tbody tr td:nth-child(5)').first().innerText()), `${width}px: RP records: Active says when it ends`);
     ok(await p.locator('#cset-rp-logs').count() === 1, `${width}px: RP records: Logs at the foot`);
     ok((await over()) <= 1, `${width}px: RP records: nothing wider than the page`);
 
@@ -62,7 +64,7 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
     ok((await head()) === 'Add university terms', `${width}px: University terms: Add university terms in the page head`);
     ok((await p.locator('main tbody .cset-rate').count()) > 0, `${width}px: University terms: rate chips`);
     const theads = (await p.locator('main thead th').allInnerTexts()).map((x) => x.trim());
-    ok(['What GSP earns', 'Paid', 'Pays within', 'In force'].every((h) => theads.includes(h)), `${width}px: University terms: Nesil's columns`);
+    ok(['What GSP earns', 'Paid', 'Pays within', 'Active'].every((h) => theads.includes(h)), `${width}px: University terms: Nesil's columns`);
     if (await p.locator('main .cset-note').count()) {
       await p.locator('main .cset-note button').click(); await wait(500);
       ok((await p.locator('main thead th').allInnerTexts()).map((x) => x.trim()).includes('Destination'), `${width}px: University terms: Show them lists the universities without terms`);
