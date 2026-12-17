@@ -1681,7 +1681,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
       // Jovial, 17 Dec (demo): an RP line is Ready to request only once GSP has its money (rule 10.2): a More credit note's
       // share waits for its own plus line (no "at once"); an RP line not kept that followed a More note waits for it too
-      const moreDue = !fr && anchor && t.matches === anchor.id && !anchor.adjusts ? uniTxs.find((x) => x.adjusts === anchor.id && x.amount > 0 && !x.credited && groupOf0('uni', x.status) !== 'paid' && groupOf0('uni', x.status) !== 'none') : undefined;
+      const moreDue = !fr && anchor && t.matches === anchor.id && !anchor.adjusts ? uniTxs.find((x) => x.adjusts === anchor.id && x.amount > 0 && !x.credited && !x.cnMore && groupOf0('uni', x.status) !== 'paid' && groupOf0('uni', x.status) !== 'none') : undefined;
       t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor && groupOf0('uni', anchor.status) === 'paid' && moreDue ? moreDue.status : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       // Jovial, 17 Dec (U29, rule 16): the student withdrew before the university line's date; while that line is invoiced
       // and not credited yet, the RP's unpaid matching line is Not payable (once credited, the credit note rules apply)
@@ -1883,7 +1883,7 @@ const paidOf = (state: CommState, t: Pick<Tx, 'id' | 'side'>) => (t.side === 'un
 /**
  * Suman, 8 Dec: a credit note (less or more) on a university line whose RP line isn't kept yet (not requested, billed or
  * paid) changes that RP line itself: no RP Adjustment line is made for it. Only once the RP's line is kept does the
- * difference go on an RP line of its own. Returns the university line to work the RP's line from, or null to skip it.
+ * difference go on an RP line of its own. Jovial, 17 Dec (3): a More credit note is always a line of its own. Returns the university line to work the RP's line from, or null to skip it.
  */
 function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: CommState): Tx | null {
   const keptRp = (u: Tx) => {
@@ -1895,11 +1895,15 @@ function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: Com
     if (!base || base.type === 'Adjustment') return t0;
     // Jovial, 17 Dec (demo, CN-0001 taken twice): a difference raised before the RP line was kept is already in the kept
     // line's amount (the line followed it), so it reaches the RP once: no own line (Recovery or Adjustment) for it later
+    // Jovial, 17 Dec (3): a More credit note's plus line is always the RP's (and MP's) own Adjustment line, kept or not:
+    // it waits for that plus line to be paid, while the line it adjusts stays as it was (payable once its own is Paid)
+    if (t0.cnMore) return t0;
     return !keptRp(base) || foldedIn(t0, base, app, prefix, state) ? null : t0;
   }
   // Jovial, 17 Dec: a kept RP line still follows the differences raised before it was kept (its kept amount has them);
   // those raised after it are lines of their own
-  const all = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited);
+  // Jovial, 17 Dec (3): a More credit note's plus line is never folded in (it's a line of its own, see above)
+  const all = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited && !x.cnMore);
   const adds = keptRp(t0) ? all.filter((x) => foldedIn(x, t0, app, prefix, state)) : all;
   const add = adds.reduce((n, x) => n + x.amount, 0);
   // credited down to nothing: the RP line keeps its amount and is Not payable with the university line
@@ -1934,7 +1938,8 @@ export function creditFollows(res: Pick<Result, 'txs'>, t: Tx, delta: number): {
     .map((r) => {
       const mine = res.txs.filter((x) => x.side === 'rp' && x.rp === r.rp && (x.mp ?? '') === (r.mp ?? '') && !!x.matches && on.has(x.matches) && ['Course commission', 'Adjustment', 'Recovery'].includes(x.type) && x.status !== 'Not payable');
       const sharePct = Math.round((mine.reduce((n, x) => n + x.amount, 0) / now) * 10000) / 100;
-      return { r, n: roundMoney((delta * sharePct) / 100, r.currency), kept: !!r.frozen };
+      // Jovial, 17 Dec (3): a More note's share is always its own line (kept or not); a Less note's changes a line not kept
+      return { r, n: roundMoney((delta * sharePct) / 100, r.currency), kept: !!r.frozen || delta > 0 };
     })
     .filter((x) => Math.abs(x.n) >= 0.01);
 }
@@ -2090,6 +2095,21 @@ export function setOff(lines: Pick<Tx, 'amount' | 'currency' | 'type'>[], recs: 
       room.set(r.currency, round2((room.get(r.currency) ?? 0) - take, r.currency));
     });
   return out;
+}
+/**
+ * Mark paid (RP side): the RP's recoveries this payment can set off. `auto`: asked for with its invoice, or (Q117) a
+ * recovery on a line being paid now. Jovial, 17 Dec (1): `offered`: its other open recoveries (To recover, not asked
+ * for) in a currency being paid, listed in Mark paid ticked by default, set off unless Finance unticks them.
+ */
+export function payRecoveries(all: Tx[], pick: Tx[], byId: Map<string, Tx>): { auto: Tx[]; offered: Tx[] } {
+  const rp = pick[0]?.rp;
+  const mp = pick[0]?.mp ?? '';
+  const curs = new Set(pick.filter((t) => t.type !== 'Recovery' && t.amount > 0).map((t) => t.currency));
+  const clawedLine = (r: Tx) => byId.get(r.matches ?? '')?.claws;
+  const open = all.filter((t) => t.side === 'rp' && t.rp === rp && t.type === 'Recovery' && t.status === 'To recover' && !pick.some((x) => x.id === t.id));
+  const auto = open.filter((t) => !!t.requested || pick.some((x) => x.matches && x.matches === clawedLine(t)));
+  const offered = open.filter((t) => !auto.includes(t) && (t.mp ?? '') === mp && curs.has(t.currency));
+  return { auto, offered };
 }
 /** Adds money by currency: "AUD 2,000 + GBP 300". */
 /** Totals by currency, always in the same order (QA round 3, P7: it no longer changes with the filter). */

@@ -18,7 +18,7 @@ import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
-import { setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
+import { payRecoveries, setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
 import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
@@ -69,8 +69,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /** Finance, 1 Dec: a line whose application isn't in Applications (a commission record only) opens its own record here. */
   const [peekApp, setPeekApp] = useState<string | null>(null);
   const [inv, setInv] = useState<InvoiceDoc | null>(null);
-  const [paidOut, setPaidOut] = useState<Tx[] | null>(null);
-  const [paidOff, setPaidOff] = useState<Record<string, number>>({});
+  // Jovial, 17 Dec (1): Mark paid's lines, the recoveries set off with them, and the RP's other open ones offered (ticked)
+  const [paidOut, setPaidOut] = useState<PayDraft | null>(null);
   const [over, setOver] = useState<Tx | null>(null);
   // R493 (Suman, 7 Dec): the month a kept line can still be edited in place ('' : not this month)
   const [overMonth, setOverMonth] = useState('');
@@ -401,14 +401,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
    * Mark paid (Jovial, 13 Nov): the RP's recoveries asked for with its invoice, and (Q117) any recovery on a line being
    * paid now, come off this payment, each only up to what's paid in its currency (Q123, Q124); the rest stays To recover.
    */
-  const startPay = (pick: Tx[] = sel) => {
-    const rp = pick[0].rp;
-    const clawedLine = (r: Tx) => res.byId.get(r.matches ?? '')?.claws;
-    const cands = res.txs.filter((t) => t.side === 'rp' && t.rp === rp && t.status === TO_RECOVER && !pick.some((x) => x.id === t.id) && (!!t.requested || pick.some((x) => x.matches && x.matches === clawedLine(t))));
-    const off = setOff(pick, cands);
-    setPaidOff(Object.fromEntries(off));
-    setPaidOut([...pick, ...cands.filter((t) => off.has(t.id)).map((t) => ({ ...t, amount: -off.get(t.id)! }))]);
-  };
+  const startPay = (pick: Tx[] = sel) => setPaidOut({ pick, ...payRecoveries(res.txs, pick, res.byId) });
 
 
   /**
@@ -546,7 +539,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.withdrewWhy,
       t.statusWhy,
       t.refundWhy,
-      t.status === TO_RECOVER && !t.requested ? `Taken off ${rpName(t.rp)}’s next invoice request with a ${t.currency} line; after ${s.settings.recoveryChaseDays} days with none, Recoveries to chase (debit note).` : '',
+      t.status === TO_RECOVER && !t.requested ? `Taken off ${rpName(t.rp)}’s next invoice request or payment with a ${t.currency} line; after ${s.settings.recoveryChaseDays} days with none, Recoveries to chase (debit note).` : '',
       t.credited && !t.reverses ? `Reversed by credit note ${t.credited}; a new line takes its place` : '',
       t.reverses ? `Credit note: reverses ${t.reverses}` : '',
       t.followsWhy ? `Follows ${t.matches} (moved by ${t.followsWhy})` : '',
@@ -705,12 +698,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         }}
       />
       <PaidSheet
-        txs={paidOut}
+        draft={paidOut}
         onClose={() => setPaidOut(null)}
         ask={ask}
-        onDone={(date, paid, ref) => {
-          markPaid(paidOut![0].rp, paidOut!.map((x) => x.id), date, who.name, paidOff, paid, ref);
-          say(`${paidOut!.length} ${paidOut!.length === 1 ? 'line' : 'lines'} marked paid to ${paidOut![0].rpName}.`);
+        onDone={(date, paid, ref, off) => {
+          const p = paidOut!;
+          markPaid(p.pick[0].rp, [...p.pick.map((x) => x.id), ...Object.keys(off)], date, who.name, off, paid, ref);
+          const k = Object.keys(off).length;
+          say(`${p.pick.length} ${p.pick.length === 1 ? 'line' : 'lines'} marked paid to ${p.pick[0].rpName}${k ? `, less ${k} ${k === 1 ? 'recovery' : 'recoveries'}` : ''}.`);
           setPaidOut(null);
           setTicked([]);
         }}
@@ -1338,8 +1333,18 @@ function ClawbackSheet({ t, already, onClose, onDone, ask }: { t: Tx | null; alr
   );
 }
 
-/** Mark paid: the day GSP paid, then asked. */
-function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => void; onDone: (date: string, paid?: RpPayment['paid'], ref?: string) => void; ask?: AskFn }) {
+/** Jovial, 17 Dec (1): what Mark paid starts from: the lines ticked, the recoveries that go with them, and those offered. */
+type PayDraft = { pick: Tx[]; auto: Tx[]; offered: Tx[] };
+
+/**
+ * Mark paid: the day GSP paid, then asked. Jovial, 17 Dec (1): the RP's open recoveries not asked for with the invoice
+ * (same currency) are listed ticked; each ticked one is set off in this payment (Q123, Q124: up to what's paid in its
+ * currency, oldest first), so the amount paid is the lines less the recoveries, 0 or more.
+ */
+function PaidSheet({ draft, onClose, onDone }: { draft: PayDraft | null; onClose: () => void; onDone: (date: string, paid: RpPayment['paid'] | undefined, ref: string | undefined, off: Record<string, number>) => void; ask?: AskFn }) {
+  const [skip, setSkip] = useState<string[]>([]);
+  const off = useMemo(() => (draft ? setOff(draft.pick, [...draft.auto, ...draft.offered.filter((t) => !skip.includes(t.id))]) : new Map<string, number>()), [draft, skip]);
+  const txs = draft ? [...draft.pick, ...[...draft.auto, ...draft.offered].filter((t) => off.has(t.id)).map((t) => ({ ...t, amount: -off.get(t.id)! }))] : null;
   const [ref, setRef] = useState('');
   // Lav, 18 Nov: GSP pays in the currency the RP asks for; the rate comes from that week's Currency exchange, editable
   const fx = useMemo(() => sampleFx()[0]?.rows ?? [], []);
@@ -1358,11 +1363,16 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
   useEffect(() => {
     setDate(todayIso());
     setRef('');
+    setSkip([]);
+    setTried(false);
+  }, [draft]);
+  // the amount follows the lines less the recoveries ticked (and the currency and rate picked)
+  const due = from ? sums[from] : null;
+  useEffect(() => {
     setCur(from);
     setRate(null);
-    setAmount(from ? roundMoney(sums[from], from) : null);
-    setTried(false);
-  }, [txs]); // eslint-disable-line react-hooks/exhaustive-deps
+    setAmount(from && due != null ? roundMoney(due, from) : null);
+  }, [draft, due, from]);
   const pick = (to: string) => {
     setCur(to);
     const r = to === from ? null : rateOf(to);
@@ -1380,12 +1390,43 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
     if (Object.values(err).some(Boolean) || !txs) return;
     const paid = from && cur && amount != null ? { currency: cur, amount, ...(cur !== from && rate ? { rate } : {}) } : undefined;
     // Jovial, 8 Dec: one pop-up at a time: no second window to confirm
-    onDone(date, paid, ref.trim() || undefined);
+    onDone(date, paid, ref.trim() || undefined, Object.fromEntries(off));
   };
   const codes = [...new Set([from, ...fx.map((r) => r.code)].filter(Boolean))];
   return (
-    <Sheet open={!!txs} onClose={onClose} center className="iform" title="Mark paid" sub={txs ? `${txs.length} ${txs.length === 1 ? 'line' : 'lines'} to ${txs[0].rpName}: ${totalsText(sums)}` : undefined} footer={<Foot onClose={onClose} label="Mark paid" onGo={go} />}>
+    <Sheet open={!!txs} onClose={onClose} center className="iform" title="Mark paid" sub={draft ? `${draft.pick.length} ${draft.pick.length === 1 ? 'line' : 'lines'} to ${draft.pick[0].rpName}: ${totalsText(sums)}` : undefined} footer={<Foot onClose={onClose} label="Mark paid" onGo={go} />}>
       <div className="iform__grid">
+        {draft && (draft.auto.length > 0 || draft.offered.length > 0) && (
+          <dl className="iform__wide cl-sum">
+            <div>
+              <dt>Lines</dt>
+              <dd className="num">{totalsText(sumBy(draft.pick))}</dd>
+            </div>
+            {draft.auto.length > 0 && (
+              <div>
+                <dt>Recoveries asked for</dt>
+                <dd>{draft.auto.map((t) => `${t.id}: ${off.has(t.id) ? `less ${money(off.get(t.id)!, t.currency)}` : 'waits (nothing left to set it against)'}`).join('; ')}</dd>
+              </div>
+            )}
+            {draft.offered.length > 0 && (
+              <div>
+                <dt>Open recoveries</dt>
+                <dd>
+                  {draft.offered.map((t) => (
+                    <Checkbox key={t.id} id={`cpaid-rec-${t.id}`} checked={!skip.includes(t.id)} onChange={(on) => setSkip(on ? skip.filter((x) => x !== t.id) : [...skip, t.id])}>
+                      {t.id} · {t.student}: {money(-t.amount - (t.recovered ?? 0), t.currency)}
+                      {!skip.includes(t.id) ? (off.has(t.id) ? `, less ${money(off.get(t.id)!, t.currency)}` : ', waits: nothing left to set it against') : ', stays To recover'}
+                    </Checkbox>
+                  ))}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>To pay</dt>
+              <dd className="num">{totalsText(sums)}</dd>
+            </div>
+          </dl>
+        )}
         <Field id="cpaid-date" label="Date paid" required error={tried ? err.date : null}>
           <DateInput id="cpaid-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
         </Field>
