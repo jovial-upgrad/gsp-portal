@@ -767,7 +767,25 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
      */
     // Jovial, 17 Dec: RP slots whose kept line (requested, invoiced or paid) a notice saved after it was kept would change:
     // the kept line stays exactly as it was, with no Adjustment
-    const keepAsIs = new Set<string>();
+    const keepAsIs = new Map<string, string>(); // slot → the notice's name
+    // Jovial, 17 Dec: what the kept RP lines of a study period (left as they were for a later notice) already pay
+    const keptBefore = (period: number | undefined) => {
+      const ids: string[] = [];
+      let sum = 0;
+      let paid = true;
+      keepAsIs.forEach((_, slot) => {
+        const key = lineKey(e.app, 'rp', slot);
+        const id = state.ids[key];
+        const f = id ? state.frozen[id] : undefined;
+        // (an ID kept for a slot this application never made can point at another application's line: skip it)
+        if (!f || f.key !== key || f.period !== period) return;
+        ids.push(id);
+        sum += f.base;
+        paid &&= paidRp.has(id);
+        for (let n = 1; state.frozen[state.ids[`${key}~${n}`] ?? ''] != null; n++) sum += state.frozen[state.ids[`${key}~${n}`]].base;
+      });
+      return ids.length ? { ids, sum: round2(sum, cur), paid } : null;
+    };
     const chain = (side: Side, slot: string, d: Draft | undefined, revised?: { amount: number; cn: CreditNote; was: string }): (Tx & { _base: number })[] => {
       const key = lineKey(e.app, side, slot);
       const id = idOf(key);
@@ -840,7 +858,15 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
       // E27: kept lines on an application that no longer earns stay exactly as they were, with nothing taken back
       if (e.only && !over.get(id)) return lines;
-      if (side === 'rp' && keepAsIs.has(slot) && !over.get(id)) return lines;
+      // Jovial, 17 Dec: …and a notice whose share pays more than the kept line adds one line for the difference (no take-back)
+      if (side === 'rp' && keepAsIs.has(slot) && !over.get(id)) {
+        const more = d ? round2(round2(d.amount, d.currency ?? cur) - sum, d.currency ?? fr.currency) : 0;
+        if (d && more >= 0.01) {
+          const k = `${key}~${n}`;
+          lines.push(Object.assign(mk(k, idOf(k), { type: 'Adjustment', what: `Adjustment to ${id}: the notice’s share, the difference`, rpWhat: `Adjustment to ${id}`, amount: more, trigger: d.trigger, due: d.due, period: d.period, year: d.year, term: d.term, matches: d.matches, notice: d.notice, currency: d.currency ?? fr.currency, trace: [...(d.trace ?? []), step('The difference', `${keepAsIs.get(slot)} pays ${money(round2(d.amount, d.currency ?? cur), fr.currency)} in place of the agreement’s ${money(round2(sum, fr.currency), fr.currency)} already ${paidRp.has(id) ? 'paid' : 'requested'} (${id}): the difference, ${money(more, fr.currency)}.`)] }), { adjusts: id }));
+        }
+        return lines;
+      }
       // compare like with like: the line as it would be rounded now against what was kept (no 0.01 ghosts)
       const o = over.get(id);
       // QA round 3: an amount Finance set with Change amount, Credit note, Edit amount or Correct amount stands once the
@@ -1420,7 +1446,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const kept = !!keptId && !!state.frozen[keptId];
         // Jovial, 17 Dec: a notice that came to cover the application (saved) after this line was kept doesn't touch it
         const ntNow = tpAlone ?? nt0;
-        if (kept && ntNow && (ntNow.updated?.at ?? 0) > state.frozen[keptId].at) keepAsIs.add(`m:${slot}`);
+        if (kept && ntNow && (ntNow.updated?.at ?? 0) > state.frozen[keptId].at) keepAsIs.set(`m:${slot}`, ntNow.name);
         const raise = !later && reached > share && !kept;
         const sh = later && ann != null ? ann : raise ? reached : share;
         // GSP's Tier bonus (what GSP's tier with the university unlocks) is GSP's alone: the RP gets only what its own
@@ -1464,8 +1490,14 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           const tp = tuitionPctAt(nt, u.id) ?? 0;
           const own = (nt.tuitionByUni ?? []).some((r) => r.uni === u.id);
           const v = (round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur) * tp) / 100;
+          // Jovial, 17 Dec: the notice came after the RP's line for the same study period was kept (requested, invoiced or
+          // paid): that line stays, and the notice pays only the difference, if any (nothing is taken back)
+          const was = nt === tpAlone ? keptBefore(firstT?.period) : null;
+          const pay = was ? round2(v - was.sum, cur) : v;
+          if (was && pay < 0.01) return;
+          const diffStep = was ? [step('The difference', `${nt.name} pays ${money(round2(v, cur), cur)} in place of the agreement’s ${money(was.sum, cur)} already ${was.paid ? 'paid' : 'requested'} (${was.ids.join(', ')}): the difference, ${money(pay, cur)}.`)] : [];
           // Q151 (Jovial, 16 Nov): if the RP gets more than GSP earns on a student, it gets more: no exception
-          drafts.push({ fee: round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur), slot: `tp:${nt.id}`, type: 'Bonus', what: `${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: v, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}: ${pct(tp)} of the student’s final tuition fee${own ? ` (${u.name}’s own rate in the notice)` : ''}. Paid in place of the RP’s agreement commission.`), ...(tpLost.has(nt.id) ? [step('Notice not applied', `Not payable: ${tpLost.get(nt.id)}.`)] : tpPick.lost.length ? [step('The notice that applies', `${nt.name} applies because ${tpPick.why}; ${tpPick.lost.map((x) => x.name).join(', ')} ${tpPick.lost.length === 1 ? 'isn’t' : 'aren’t'} applied.`)] : [])] });
+          drafts.push({ fee: round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur), slot: `tp:${nt.id}`, type: 'Bonus', what: `${nt.name}: ${pct(tp)} of the tuition fee${was ? `, less ${was.ids.join(', ')}` : ''}`, rpWhat: `Notice: ${nt.name}`, amount: pay, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, trace: [...diffStep, step('Promotion on tuition',`${nt.name}: ${pct(tp)} of the student’s final tuition fee${own ? ` (${u.name}’s own rate in the notice)` : ''}. Paid in place of the RP’s agreement commission.`), ...(tpLost.has(nt.id) ? [step('Notice not applied', `Not payable: ${tpLost.get(nt.id)}.`)] : tpPick.lost.length ? [step('The notice that applies', `${nt.name} applies because ${tpPick.why}; ${tpPick.lost.map((x) => x.name).join(', ')} ${tpPick.lost.length === 1 ? 'isn’t' : 'aren’t'} applied.`)] : [])] });
         });
       (tpAlone ? [] : A.bonuses ?? []).forEach((b) => {
         if (b.when === 'Every enrolment' || n === b.nth) drafts.push({ slot: `ab:${b.id}`, type: 'Bonus', what: `${b.desc} (${ag.name})${b.when === 'Every enrolment' ? '' : `: enrolment ${b.nth}`}`, rpWhat: `Bonus: ${b.desc}`, amount: b.amount, trigger: firstT?.trigger ?? e.enrolled, currency: b.currency || undefined, trace: [step('Agreement bonus', `${b.desc}: ${money(b.amount, b.currency || cur)}${b.when === 'Every enrolment' ? ' on every enrolment' : `, on the ${b.nth}th enrolment GSP is paid for in the window`}.`)] });

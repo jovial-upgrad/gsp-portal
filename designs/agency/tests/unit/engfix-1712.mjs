@@ -84,8 +84,29 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
   ok(t15?.status === 'Paid' && t15.amount === 918.75, `T00492015 stays Paid at GBP 918.75 (${t15?.status} ${t15?.amount})`);
   ok(t19?.status === 'Invoice requested' && t19.amount === 918.75, `T00492019 stays Invoice requested at GBP 918.75 (${t19?.status} ${t19?.amount})`);
   ok(!rp.some((t) => t.type === 'Adjustment' && ['T00492015', 'T00492019'].includes(t.adjusts)), 'no Adjustment takes the kept lines back', rp.filter((t) => t.type === 'Adjustment').map((t) => t.what).join(' | '));
-  ok(rp.some((t) => t.type === 'Bonus' && t.amount === 1750), 'the notice’s % of tuition line (GBP 1,750) is there');
+  // Jovial, 17 Dec: the notice pays only the difference for the kept line's study period: 1,750 − 918.75
+  const tp = rp.find((t) => t.type === 'Bonus' && t.notice === 'nt-uk-tuition-2027');
+  ok(tp?.amount === 831.25, `the notice adds GBP 831.25, the difference (was 1,750 on top) (${tp?.amount})`);
+  ok(/pays GBP 1,750 in place of the agreement’s GBP 918.75 already paid \(T00492015\): the difference, GBP 831.25/.test(stepOf(tp, 'The difference')), 'its working says it pays the difference', stepOf(tp, 'The difference'));
   ok(!rp.some((t) => t.type === 'Course commission' && !t.frozen), 'the lines not kept yet follow the notice (no agreement share)');
+}
+
+/* 4b. Jovial, 17 Dec: a share notice that comes later: one line for the difference, none when it pays less */
+{
+  const later = (share) => {
+    let st = E.settleAll(structuredClone(seed.sampleComm()), ctx, extra);
+    st = structuredClone(st);
+    const n = st.notices.find((x) => x.id === 'nt-uk-tuition-2027');
+    Object.assign(n, { starts: '2025-01-01', benefit: 'Share', share, updated: { ...n.updated, at: Date.now() + 1000 } });
+    st = E.settleAll(st, ctx, extra);
+    return E.compute(st, ctx, extra).txs.filter((t) => t.app === 'GSP-23305' && t.side === 'rp');
+  };
+  let rp = later(90);
+  const a15 = rp.find((t) => t.type === 'Adjustment' && t.adjusts === 'T00492015');
+  ok(rp.find((t) => t.id === 'T00492015')?.amount === 918.75 && a15?.amount === 262.5, `90% notice: T00492015 stays 918.75, one line adds 1,181.25 − 918.75 = 262.50 (${a15?.amount})`);
+  ok(/in place of the agreement’s GBP 918.75 already paid \(T00492015\): the difference, GBP 262.50/.test(stepOf(a15, 'The difference')), 'its working says the difference', stepOf(a15, 'The difference'));
+  rp = later(60);
+  ok(!rp.some((t) => t.type === 'Adjustment' && ['T00492015', 'T00492019'].includes(t.adjusts)), '60% notice (pays less): nothing added, nothing taken back');
 }
 
 /* 5. Mark paid at 0 when the recoveries cover the payment */

@@ -755,7 +755,6 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const set = (p: Partial<Settings>) => setV((x) => ({ ...x, ...p }));
   const up = (k: keyof typeof t) => (e: { target: { value: string } }) => setT((x) => ({ ...x, [k]: e.target.value }));
   const err = {
-    review: !wholeIn(v.reviewDueDays ?? 30, 1, 365) ? 'A whole number of days, 1 to 365.' : null,
     claim: !wholeIn(v.rpClaimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     chase: !wholeIn(v.recoveryChaseDays ?? 90, 1, 730) ? 'A whole number of days, 1 to 730.' : null,
     gst: gstRows.some((g) => !g.dest || pctBad(g.pct, true)) ? 'Choose the destination and a % from 0 to 100.' : new Set(gstRows.map((g) => g.dest)).size < gstRows.length ? 'Each destination once.' : null,
@@ -793,9 +792,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </Field>
       {/* Jovial, 16 Dec: no Census fallback field (the estimate stays the engine's, from Settings' stored value) */}
       {/* Jovial, 10 Dec: no "Not enrolled after": an application stops earning when Admissions closes or defers it, or Finance marks its lines Not payable */}
-      <Field id="cst-review" label="To review: Expected lines due within (days)" required error={show('review')} hint="Commission lines’ To review takes Ready to invoice lines, plus Expected lines due within these days.">
-        <TextInput id="cst-review" inputMode="numeric" value={numText(v.reviewDueDays ?? 30)} invalid={!!show('review')} onChange={(e) => set({ reviewDueDays: numOf(e.target.value) ?? NaN })} />
-      </Field>
+      {/* Jovial, 17 Dec: no "To review: Expected lines due within (days)" field (the stored setting, 30, still sets To review) */}
       </NPart>
       <NPart title="RPs" text="The defaults for every RP; an RP’s record can change them.">
       {/* Jovial, 10 Dec: no subtext on these two */}
