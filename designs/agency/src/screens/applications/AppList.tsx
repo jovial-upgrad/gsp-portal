@@ -1,4 +1,4 @@
-import { usePartnerScope } from '../../masterpartner/scope';
+import { rpOfRec, usePartnerScope } from '../../masterpartner/scope';
 import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -87,7 +87,7 @@ export function AppList({
   // Jovial, 14 Dec: a Master Partner's applications are its RPs': whose each is, an RP filter, the RPs' counsellors
   const scope = usePartnerScope();
   const [rpPick, setRpPick] = useState('');
-  const rpOfApp = (a: Application) => a.rp ?? stu(a)?.rp ?? '';
+  const rpOfApp = (a: Application) => a.rp ?? rpOfRec(stu(a) ?? {});
   const counsellorOf = (a: Application) => (scope ? scope.rps.flatMap((r) => r.team) : team).find((m) => m.id === stu(a)?.counsellor);
   const owners = { '': apps.length, you: 0, gsp: 0, uni: 0 } as Record<OwnerView, number>;
   for (const a of apps) {

@@ -92,6 +92,15 @@ export const setEarnAs = (rp: string) => {
 };
 export const useEarnAs = () => useSyncExternalStore((f) => (earnSubs.add(f), () => void earnSubs.delete(f)), () => earnAs, () => earnAs);
 
+/** Jovial, 17 Dec: the Role panel's "Sign in as" for the Master Partner role: which Master Partner (its id); empty is the default (masters.ts mpSignIn). */
+let mpAs = '';
+const mpAsSubs = new Set<() => void>();
+export const setMpAs = (mp: string) => {
+  mpAs = mp;
+  mpAsSubs.forEach((f) => f());
+};
+export const useMpAs = () => useSyncExternalStore((f) => (mpAsSubs.add(f), () => void mpAsSubs.delete(f)), () => mpAs, () => mpAs);
+
 /* ---------- what the engine reads from other modules ---------- */
 
 let unis: CtxUni[] | null = null;

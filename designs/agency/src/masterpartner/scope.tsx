@@ -8,6 +8,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Member, Student } from '../data/students';
 import type { Application } from '../data/applications';
+import { HOME_RP } from '../institution/rps';
 
 export type ScopeRp = {
   name: string;
@@ -28,15 +29,17 @@ export const PartnerScopeProvider = ({ scope, children }: { scope: PartnerScope;
 /** The Master Partner's scope, or null in every other portal. */
 export const usePartnerScope = () => useContext(Ctx);
 
+/** Jovial, 17 Dec: whose a record is; a record with no RP is the home agency's (Horizon Overseas), as everywhere else (institution/rps.ts). */
+export const rpOfRec = (x: { rp?: string }) => x.rp ?? HOME_RP;
 const dayOf = (t: number | string | undefined) => (typeof t === 'number' ? new Date(t).toISOString().slice(0, 10) : (t ?? '').slice(0, 10));
 /** Is a student one of the scope's (its RP is linked, and it was added on or after the link)? */
 export const studentInScope = (sc: PartnerScope, s: Pick<Student, 'rp' | 'added'>) => {
-  const r = sc.rps.find((x) => x.name === s.rp);
+  const r = sc.rps.find((x) => x.name === rpOfRec(s));
   return !!r && dayOf(s.added as never) >= r.since;
 };
 /** Is an application one of the scope's (its RP is linked, created on or after the link)? */
 export const appInScope = (sc: PartnerScope, a: Pick<Application, 'rp' | 'created'>) => {
-  const r = sc.rps.find((x) => x.name === a.rp);
+  const r = sc.rps.find((x) => x.name === rpOfRec(a));
   return !!r && dayOf(a.created as never) >= r.since;
 };
 /** The team members a student can have as counsellor: the team of the RP's branch. */

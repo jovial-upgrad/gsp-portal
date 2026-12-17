@@ -21,7 +21,12 @@ const ctxFor = async (b, role, width) => {
     await p.locator('.shell__side nav button', { hasText: /^Master Partners$/ }).first().click({ timeout: T });
     await p.getByRole('button', { name: 'South Asia Study Alliance' }).first().click({ timeout: T });
     await p.getByRole('tab', { name: /^Users/ }).click({ timeout: T });
-    ok(/No users yet/.test(await p.locator('main').innerText()), 'a Master Partner with no users says so');
+    // Jovial, 17 Dec: its contact, Neha Kulkarni, is its seeded user (the Master Partner role can sign in as it)
+    ok(/Neha Kulkarni/.test(await p.locator('main').innerText()), 'its seeded user is listed');
+    // the only user who can sign in can't be deactivated
+    await p.locator('main tbody tr', { hasText: 'Neha Kulkarni' }).getByRole('button', { name: /^Deactivate/ }).click(); await p.waitForTimeout(300);
+    ok(/only user who can sign in/.test(await p.getByRole('alertdialog').innerText()), 'GSP: the last user who can sign in can’t be deactivated');
+    await p.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click(); await p.waitForTimeout(300);
     await p.getByRole('button', { name: 'Add user' }).click();
     await p.getByRole('button', { name: 'Add and send invite' }).click();
     ok(/Enter the user’s name/.test(await p.getByRole('dialog').innerText()), 'name, email and phone are required');
@@ -40,13 +45,6 @@ const ctxFor = async (b, role, width) => {
     ok(/Your upGrad GSP login for South Asia Study Alliance/.test(inv) && /priya@sasalliance.in/.test(inv), 'the invite goes to the user, about this Master Partner');
     await p.getByRole('dialog').getByRole('button', { name: /Close|Cancel/ }).first().click();
     // Jovial, 2 Dec: GSP deactivates and reactivates a Master Partner user; the only user who can sign in stays
-    await row.getByRole('button', { name: /^Deactivate/ }).click(); await p.waitForTimeout(300);
-    ok(/only user who can sign in/.test(await p.getByRole('alertdialog').innerText()), 'GSP: the last user who can sign in can’t be deactivated');
-    await p.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click(); await p.waitForTimeout(300);
-    await p.getByRole('button', { name: 'Add user' }).click();
-    await p.fill('#mpu-name', 'Arjun Patil'); await p.fill('#mpu-email', 'arjun@sasalliance.in');
-    await p.locator('#mpu-phone').locator('input').last().fill('98220 11111').catch(async () => p.fill('#mpu-phone', '98220 11111'));
-    await p.getByRole('button', { name: 'Add and send invite' }).click(); await p.waitForTimeout(500);
     await row.getByRole('button', { name: /^Deactivate/ }).click(); await p.waitForTimeout(300);
     await p.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click(); await p.waitForTimeout(400);
     ok(/Deactivated/.test(await row.innerText()) && /Can’t sign in/.test(await row.innerText()), 'GSP deactivates a user: Deactivated, can’t sign in');

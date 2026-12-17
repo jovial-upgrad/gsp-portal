@@ -9,14 +9,14 @@ import { Button } from '../../components/Button';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { sampleOps, type OpsRp } from '../../rpops/records/data';
-import { mpInvite, mpOfUser, setUserOn, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
+import { mpInvite, mpOfUser, mpSignIn, setUserOn, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
 import { USER_TONE, UserOnOff, UserSheet } from '../../rpops/records/MasterPartners';
 import { Sheet } from '../../components/Sheet';
 import { RecordTabs, Toast } from '../../institution/records/parts';
 import { dateTimeText, nowIso, rpStatusLabel } from '../../institution/data/records';
 import { dateText } from '../../institution/data/records';
 import { Facts, Pill, Section as Block, type Tone } from '../../institution/records/parts';
-import { useComm } from '../../finance/commission/store';
+import { useComm, useMpAs } from '../../finance/commission/store';
 import { MpEarningTiles, MpEarnings } from '../../finance/commission/MpEarnings';
 type MpTileKey = Parameters<Parameters<typeof MpEarningTiles>[0]['onPick']>[0];
 import { HIDE, NAV, TABS, type NavItem, type ProfileTab, type Section } from './model';
@@ -51,11 +51,17 @@ const RP_TONE: Record<string, Tone> = { 'Not Activated': 'you', 'Under review': 
 export type PortalStart = { key: string; section: string };
 
 /**
- * The Master Partner's portal (Jovial, 2 Dec): signed in as a user on a Master Partner's record (the first active one
- * in the sample). It sees only its own linked RPs and its own commission; it can't change its record. Its users add and
+ * The Master Partner's portal (Jovial, 2 Dec): signed in as a user on a Master Partner's record (the one picked in
+ * the Role panel; Jovial, 17 Dec). It sees only its own linked RPs and its own commission; it can't change its record. Its users add and
  * deactivate other users (Jovial, 2 Dec).
  */
-export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: SignupState | null; set?: (fn: (s: SignupState) => SignupState) => void; scrollTop: () => void; onSignOut: () => void; start?: PortalStart }) {
+type PortalProps = { acc: Account; join: SignupState | null; set?: (fn: (s: SignupState) => SignupState) => void; scrollTop: () => void; onSignOut: () => void; start?: PortalStart };
+/** Jovial, 17 Dec: signed in as the Master Partner picked in the Role panel ("Sign in as"); picking another signs in afresh. */
+export function Portal(props: PortalProps) {
+  const as = useMpAs();
+  return <MpPortal key={as} {...props} as={as} />;
+}
+function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: string }) {
   const reduce = useReducedMotion();
   const [mps, setMps] = useState<MasterPartner[]>(sampleMps);
   const [pop, setPop] = useState<{ kind: 'add' } | { kind: 'invite'; u: MpUser } | { kind: 'user-off' | 'user-on'; u: MpUser } | null>(null);
@@ -71,7 +77,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
   const [jump, setJump] = useState<{ key: string; section: Section; open?: string; tab?: RecordTab; app?: Omit<AppsStart, 'key'> } | undefined>();
   const [navKey, setNavKey] = useState(0);
   // the signed-in user: the first active user on a record (kept by id once found)
-  const [who] = useState(() => mpOfUser(sampleMps())?.user.email);
+  const [who] = useState(() => mpSignIn(sampleMps(), as)?.user.email);
   const me = useMemo(() => mpOfUser(mps, who), [mps, who]);
   const keys = NAV.map((n) => n.key) as string[];
   const [section, setSection] = useState<Section>(start && keys.includes(start.section) ? (start.section as Section) : 'home');
@@ -243,7 +249,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
           </button>
         </div>
         <Block title="Your commission" id="mp-home-comm" action={<Button variant="secondary" onClick={() => go('earnings')}>Open Commission</Button>}>
-          <MpEarningTiles mp={mp.id} onPick={(k) => (setEarnStart({ tile: k, key: Date.now() }), go('earnings'))} />
+          <MpEarningTiles mp={mp.id} apps={apps} students={students} onPick={(k) => (setEarnStart({ tile: k, key: Date.now() }), go('earnings'))} />
         </Block>
       </div>
     ) : section === 'students' ? (
@@ -295,7 +301,7 @@ export function Portal({ onSignOut, scrollTop, start }: { acc: Account; join: Si
       />
     ) : section === 'earnings' ? (
       <div className="ipage">
-        <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} start={earnStart?.tile ?? ''} />
+        <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} me={user.name} apps={apps} students={students} start={earnStart?.tile ?? ''} />
       </div>
     ) : (
       <div className="ipage">

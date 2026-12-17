@@ -1,4 +1,4 @@
-import { usePartnerScope } from '../../masterpartner/scope';
+import { rpOfRec, usePartnerScope } from '../../masterpartner/scope';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -117,7 +117,7 @@ export function Students({
   const counts = { '': list.length, inc: list.filter((s) => !ready.get(s.id)!.complete).length, com: list.filter((s) => ready.get(s.id)!.complete).length };
 
   const [rpPick, setRpPick] = useState('');
-  const teamOf = (s: Student) => (scope ? scope.rps.find((r) => r.name === s.rp)?.team ?? [] : team);
+  const teamOf = (s: Student) => (scope ? scope.rps.find((r) => r.name === rpOfRec(s))?.team ?? [] : team);
   const ql = q.trim().toLowerCase().replace(/\s+/g, '');
   const rows = list
     .filter((s) => {
@@ -125,7 +125,7 @@ export function Students({
       if (status === 'inc' && r.complete) return false;
       if (status === 'com' && !r.complete) return false;
       if (who && s.counsellor !== who) return false;
-      if (rpPick && s.rp !== rpPick) return false;
+      if (rpPick && rpOfRec(s) !== rpPick) return false;
       if (apps === 'none' && s.apps.length) return false;
       if (apps === 'some' && !s.apps.length) return false;
       if (apps === 'you' && !s.apps.some((a) => a.owner === 'you')) return false;
@@ -383,7 +383,7 @@ export function Students({
                           <button type="button" className="srow__open" onClick={(e) => (e.stopPropagation(), openStudent(s.id))}>
                             {fullName(s)}
                           </button>
-                          <span className="srow__sub">{scope && s.rp ? `${s.rp} · ` : ''}{[s.state, s.country].filter(Boolean).join(', ')}</span>
+                          <span className="srow__sub">{scope ? `${rpOfRec(s)} · ` : ''}{[s.state, s.country].filter(Boolean).join(', ')}</span>
                         </span>
                         </div>
                       </td>
