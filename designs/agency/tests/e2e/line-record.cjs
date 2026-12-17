@@ -86,13 +86,17 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const pane = p.getByRole('dialog').locator('.lw-pane');
     ok(await p.getByRole('dialog').count() === 1 && await pane.locator('#cov-status').count() === 1, 'Edit opens inside the record, with the status in it');
     ok(/Reason \(optional\)/.test(await pane.innerText()), 'Edit: the reason is optional (Jovial, 10 Dec)');
-    await p.selectOption('#cov-status', { label: 'Held' }); await p.fill('#cov-reason', 'Waiting for the university’s statement');
+    // Jovial, 17 Dec (U22, rule 17): Held is never set by hand; set the first status it offers
+    const offered = (await pane.locator('#cov-status option').allInnerTexts()).map((x) => x.trim()).filter((x) => x && x !== 'No change');
+    ok(!offered.includes('Held') && offered.length > 0, `Edit's status offers no Held (${offered.join(', ')})`);
+    const setTo = offered[0];
+    await p.selectOption('#cov-status', { label: setTo }); await p.fill('#cov-reason', 'Waiting for the university’s statement');
     await pane.getByRole('button', { name: 'Save' }).click(); await wait(900);
     ok(await p.locator('.lw').count() === 1 && !(await p.locator('.lw-pane').count()), 'the record stays open, the form closed');
     await p.keyboard.press('Escape'); await wait(500);
     const stRow = p.locator('main tbody tr').filter({ hasText: idR2 }).first();
     const st = `${await stRow.innerText()} ${await whyOf(stRow)}`;
-    ok(/Held/.test(st) && /Status set to Held by/.test(st), `${idR2}: status set by hand to Held, and says by whom and why`);
+    ok(st.includes(setTo) && st.includes(`Status set to ${setTo} by`), `${idR2}: status set by hand to ${setTo}, and says by whom and why`);
     // 4. on an invoiced line, Override is only its due date or hold, and says the amount doesn't change
     await search(p, ''); await p.getByRole('button', { name: 'Clear filters' }).first().click().catch(() => {}); await wait(400);
     await p.locator('main .cln-pipe .cln-stage', { hasText: /^Invoiced/ }).click(); await wait(500);

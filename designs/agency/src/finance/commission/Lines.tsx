@@ -18,7 +18,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
-import { blankView, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
+import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -26,7 +26,7 @@ import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
-import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
+import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { XeroExportSheet } from './XeroExport';
 import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix } from './credit';
@@ -421,7 +421,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const kept = !!t.invoice || !!t.bill || !!t.requested;
     const live = groupOf(t.side, t.status) !== 'paid' && canTick(t) && !t.reverses;
     const hand = isHandEntered(t);
-    const hands = handStatuses(t.side).filter((x) => x !== t.status);
+    // Jovial, 17 Dec (U22): never Held or On hold by hand, and nothing on a line a rule holds
+    const hands = statusChoices(t.side, t.status, false);
     const month = monthOpen(t, s, today);
     // Jovial, 8 Dec: an action picked in the line's record opens inside it (no second window); only Raise invoice, its
     // invoice and Add lines open on their own, and the record comes back when they close
@@ -535,6 +536,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       shortWords(t),
       t.heldWhy,
       t.nopayWhy,
+      t.withdrewWhy,
       t.statusWhy,
       t.refundWhy,
       t.status === TO_RECOVER && !t.requested ? `Taken off ${rpName(t.rp)}’s next invoice request with a ${t.currency} line; after ${s.settings.recoveryChaseDays} days with none, Recoveries to chase (debit note).` : '',
@@ -544,6 +546,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.forecast ? 'Estimate: the student isn’t enrolled yet' : '',
       t.override && !t.shortPaid && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}${t.override.reason ? `: ${t.override.reason}` : ""}`) : '',
     ].filter((x): x is string => !!x);
+  // Jovial, 17 Dec (U23): notes read as sentences, one full stop each (a note that ends in one doesn't get a second)
+  const sentences = (xs: string[]) => xs.map((x) => x.replace(/[.\s]+$/, '')).join('. ') + (xs.length ? '.' : '');
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
@@ -741,7 +745,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         }}
       />
       <HistorySheet t={history} onClose={() => setHistory(null)} />
-      <StatusSheet t={statusOf} options={statusOf ? handStatuses(statusOf.side) : []} onClose={() => setStatusOf(null)} onSave={(status, why) => { const t = statusOf!; if (setLineStatus(t.id, status, t.status, why, who.name)) say(`${t.id}: status set to ${status}.`); setStatusOf(null); }} />
+      <StatusSheet t={statusOf} options={statusOf ? statusChoices(statusOf.side, statusOf.status, false) : []} onClose={() => setStatusOf(null)} onSave={(status, why) => { const t = statusOf!; if (setLineStatus(t.id, status, t.status, why, who.name)) say(`${t.id}: status set to ${status}.`); setStatusOf(null); }} />
     </>
   );
   return (
@@ -1060,6 +1064,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       </td>
                       <td className="td-amt">
                         <span className="num cln-money">{money(t.amount, t.currency)}</span>
+                        {recoveryLeft(t) && <span className="cln-sub num">{recoveryLeft(t)}</span>}
                         {!!t.gst && <span className="cln-sub num" title={`GST ${money(t.gst, t.currency)}`}>incl. GST {money(roundMoney(t.amount + t.gst, t.currency), t.currency)}</span>}
                       </td>
                       <td className="td-due" data-k="Due">
@@ -1072,7 +1077,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         ) : (
                           <span className="cl-muted cln-date">Not set yet</span>
                         )}
-                        <span className="cln-sub cln-date">{txDate ? `Dated ${dayText(txDate)}` : 'Not dated yet'}</span>
+                        {/* Jovial, 17 Dec (U41): the line's date (its Invoice on date), estimated where it is */}
+                        <span className="cln-sub cln-date">{txDate ? `Dated ${dayText(txDate)}${t.estimated && !t.txDateSet ? ' (estimated)' : ''}` : 'Not dated yet'}</span>
                         {side === 'uni' && !t.invoice && t.claimEnds && <span className="cln-sub">Invoice by {dayText(t.claimEnds)}</span>}
                       </td>
                       <td className="clines__st td-st">
@@ -1080,7 +1086,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                         <span className="cln-st">
                           <StatusPill s={t.status} />
                           {notes.length > 0 && (
-                            <span className="cln-info clines__why" tabIndex={0} role="note" aria-label={notes.join('. ')} data-tip={notes.join('\n')}>
+                            <span className="cln-info clines__why" tabIndex={0} role="note" aria-label={sentences(notes)} data-tip={notes.join('\n')}>
                               <Icon name="info" size={16} />
                             </span>
                           )}
@@ -1142,6 +1148,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       </td>
                       <td className="num ctab__num">
                         <span className="iw-nowrap">{money(t.amount, t.currency)}</span>
+                        {recoveryLeft(t) && <span className="iw-sub">{recoveryLeft(t)}</span>}
                         {!!t.gst && <span className="iw-sub iw-nowrap">{`+ GST ${money(t.gst, t.currency)}`}</span>}
                         {!!t.gst && total !== '' && <span className="iw-sub iw-nowrap">{`= ${money(total as number, t.currency)}`}</span>}
                       </td>
@@ -1483,7 +1490,8 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   const locked = !month && (uni ? !!t.invoice || hand : hand);
   const gstOn = true;
   const total = amount != null && gst != null ? roundMoney(amount + gst, t.currency) : null;
-  const statuses = (month ? (uni ? UNI_STATUSES : RP_STATUSES).filter((x) => x !== t.status && x !== OWED_UNI) : hands) as readonly string[];
+  // Jovial, 17 Dec (U22): in place (this month, or paid) any status but a rule's (Held, On hold) or one with its own action (Paid, Not payable)
+  const statuses = (month ? statusChoices(t.side, t.status, true) : hands) as readonly string[];
   const err = {
     amount: !locked && !(amount !== null && amount >= 0) ? 'Enter the amount.' : null,
     gst: gstOn && !locked && !(gst !== null && gst >= 0) ? 'Enter the GST (0 for none).' : null,
@@ -1533,7 +1541,7 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
             </Field>
           </>
         )}
-        <Field id="cov-txdate" label="Transaction date" hint={txDateOf(t, s) ? `Now ${dayText(txDateOf(t, s))}` : 'Not invoiced yet: empty until it is, unless you set it.'}>
+        <Field id="cov-txdate" label="Line date" hint={txDateOf(t, s) ? `Now ${dayText(txDateOf(t, s))}${t.estimated && !t.txDateSet ? ' (estimated)' : ''}: its Invoice on date.` : 'Not known yet: it’s the Invoice on date once the application has it.'}>
           <DateInput id="cov-txdate" value={txDate} onChange={(e) => setTxDate(e.target.value)} />
         </Field>
         <Field id="cov-fee" label={`Course fee (${t.currency})`} error={tried ? err.fee : null} hint="The fee the line was worked out on, as the university has it. Empty: as worked out.">

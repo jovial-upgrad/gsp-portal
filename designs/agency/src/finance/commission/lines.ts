@@ -4,7 +4,7 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { GROUPS, HELD, LINE_TABS, QUICK, SIDES, UNI_STATUSES, groupOf, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
+import { GROUPS, HELD, LINE_TABS, QUICK, SIDES, TO_RECOVER, UNI_STATUSES, groupOf, money, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
@@ -133,12 +133,15 @@ export const viewText = (v: LineView, names: (id: string) => string, ipNames: (i
     .join(' · ');
 
 /**
- * Finance, 1 Dec: a line's transaction date: the date of the invoice it's on (GSP's to the university), or the day the
- * RP's invoice for it came in. Empty: not invoiced yet.
+ * A line's date (its transaction date): Jovial, 17 Dec (U41, rule 3.2, R606): the line's Invoice on date (`trigger`; an
+ * RP line takes its university line's), estimated where the line is (`t.estimated`). Empty: not known yet. Suman, 7 Dec
+ * (R492): a date Finance set by Edit wins. The invoice's own date is `invoiceDateOf`.
  */
-export function txDateOf(t: Tx, s: Pick<CommState, 'invoices' | 'rpInvoices'>): string {
-  // Suman, 7 Dec (R492): a transaction date Finance set by override wins
-  if (t.txDateSet) return t.txDateSet;
+export function txDateOf(t: Tx, _s?: Pick<CommState, 'invoices' | 'rpInvoices'>): string {
+  return t.txDateSet || t.trigger || '';
+}
+/** The date of the invoice a line is on (GSP's to the university), or the day the RP's invoice for it came in. Empty: not invoiced yet. */
+export function invoiceDateOf(t: Tx, s: Pick<CommState, 'invoices' | 'rpInvoices'>): string {
   if (t.side === 'uni') return (t.invoice && s.invoices.find((i) => i.number === t.invoice)?.date) || '';
   const r = t.rpInvoice ? s.rpInvoices.find((i) => i.id === t.rpInvoice) : s.rpInvoices.find((i) => i.txs.includes(t.id));
   return r ? new Date(r.at).toISOString().slice(0, 10) : '';
@@ -190,3 +193,7 @@ export function monthOpen(t: Tx, s: Pick<CommState, 'invoices' | 'receipts' | 'r
 }
 /** Jovial, 17 Dec: Mark paid's amount: above 0, or 0 when the recoveries set off cover the whole payment (the lines go Paid). */
 export const paidAmountOk = (amount: number | null, due: number) => amount !== null && (amount > 0 || (amount === 0 && Math.abs(due) < 0.005));
+
+/** Jovial, 17 Dec (B15): a recovery partly set off against a payment: what's still to recover, and what was set off. Empty when nothing was. */
+export const recoveryLeft = (t: Pick<Tx, 'status' | 'amount' | 'recovered' | 'currency'>): string =>
+  t.status === TO_RECOVER && (t.recovered ?? 0) > 0.005 ? `${money(roundMoney(t.amount + t.recovered!, t.currency), t.currency)} still to recover; ${money(t.recovered!, t.currency)} set off` : '';

@@ -348,7 +348,8 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
 
 /**
  * Student withdrew (17 Nov): the university says the student left, usually in reply to an invoice. Finance records the
- * date; the application's stage stays. Lines after the date become Not payable, and the invoiced ones are credited.
+ * date; the application's stage stays. Lines after the date become Not payable; the invoiced ones stay as they are and
+ * Finance raises their credit notes by hand (Jovial, 15 Dec, R600; U29, 17 Dec).
  */
 export function WithdrawSheet({ app, res, by, onClose, onDone, ask }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn }) {
   const [date, setDate] = useState('');

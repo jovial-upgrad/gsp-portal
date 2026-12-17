@@ -146,6 +146,8 @@ export type Tx = {
   heldWhy?: string;
   /** Why a Not payable line isn't (16 Nov): from the withdrawal date and the trigger it came before. */
   nopayWhy?: string;
+  /** Jovial, 17 Dec (U29, rule 16, R600): the student withdrew before this invoiced line's date: it stays Invoiced and Finance raises its credit note by hand. */
+  withdrewWhy?: string;
   /** The credit note that reversed it (17 Nov): the line stays as a record, a new line takes its place. */
   credited?: string;
   /** Suman, 18 Nov: a credit note line, minus the line it reverses (that line's ID), dated the day the note was recorded. */
@@ -567,7 +569,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       dropped = pr.dropped;
       const ag = u.agreement;
       if (ag?.start && startOf(e) < ag.start) add('Agreement not yet in force', `${u.name}’s agreement starts ${dayText(ag.start)}; this intake (${dayText(startOf(e))}) is before it. Held until Finance confirms which terms apply.`);
-      if (ag?.end && startOf(e) > ag.end) add('Contract ended', `${u.name}’s agreement ended ${dayText(ag.end)}. Enrolments after that are held until a renewal is entered.`);
+      if (ag?.end && startOf(e) > ag.end) add('Contract ended', `${u.name}’s agreement ${ag.end < today ? 'ended' : 'ends'} ${dayText(ag.end)}, before this intake (${dayText(startOf(e))}). Enrolments after that are held until a renewal is entered.`); // Jovial, 17 Dec (U23): an end still to come "ends"
       const anyRate = periods.some((q) => pickRate(T, who, q.k, S).best);
       if (periods.length && !anyRate) add('Rate missing', `${u.name} has no rate for ${c.level}${c.name ? ` (${c.name})` : ''}. Add it to the university’s terms.`);
     }
@@ -1239,6 +1241,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
       if (t.type === 'Clawback') t.status = 'Paid';
+      // Jovial, 17 Dec (U29): withdrew before an invoiced line's date: it stays, with its credit note to raise by hand
+      if (e.withdrawn && t.invoice && !isHand(t) && !t.credited && !t.adjusts && !t.reverses && t.amount > 0 && (!t.trigger || e.withdrawn < t.trigger) && groupOf0('uni', t.status) === 'progress')
+        t.withdrewWhy = `Student withdrew ${dayText(e.withdrawn)}, before ${t.trigger ? `its date (${dayText(t.trigger)})` : 'its date'}: invoiced on ${t.invoice}, so it stays; raise its credit note with Credit note`;
       if (t.status === 'Not payable' && e.withdrawn)
         t.nopayWhy = e.ended && e.estimate ? e.ended : e.ended ? `${e.ended}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}` : `Student withdrew ${dayText(e.withdrawn)}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}${(() => {
           const f = (state.withdrawals ?? []).find((w) => w.app === e.app)?.file;
@@ -1663,6 +1668,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // a withdrawn student earns the RP no bonus (D28); a milestone counts students GSP was paid for, so it stands
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
       t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor?.cnMore && groupOf0('uni', anchor.status) === 'progress' ? 'Paid' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      // Jovial, 17 Dec (U29, rule 16): the student withdrew before the university line's date; that line stays invoiced
+      // (credited by hand) but the RP's unpaid matching line becomes Not payable
+      if (anchor?.withdrewWhy && t.type !== 'Recovery' && !paidRp.has(t.id) && t.status !== 'Not payable') {
+        t.status = 'Not payable';
+        t.nopayWhy = `Student withdrew ${dayText(e.withdrawn!)}, before ${anchor.id}’s date${anchor.trigger ? ` (${dayText(anchor.trigger)})` : ''}`;
+      }
       byHand(t);
       if (e.estimate && !paidRp.has(t.id) && !isHand(t)) {
         // a forecast (17 Nov): the student isn't enrolled yet; E28: not payable once the application ended
@@ -1677,7 +1688,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         t.nopayWhy = `Notice not applied: ${tpLost.get(t.notice)}`;
       }
       if (t.status === 'Not payable' && e.ended) t.nopayWhy = e.ended;
-      else if (t.status === 'Not payable' && !t.nopayWhy?.startsWith('Notice not applied')) t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
+      else if (t.status === 'Not payable' && !t.nopayWhy?.startsWith('Notice not applied') && !(anchor?.withdrewWhy && t.nopayWhy)) t.nopayWhy = noBonus ? `Student withdrew ${dayText(e.withdrawn!)}; an RP bonus isn’t paid for a withdrawn student` : anchor?.nopayWhy ?? (uniNote ? `No university line yet: ${uniNote}` : 'GSP isn’t paid on this student');
       // Jovial, 17 Dec: the university took back the whole line this one shares: not paid yet, so nothing is owed
       const clawL = t.type !== 'Recovery' && !paidRp.has(t.id) && t.matches ? uniTxs.find((x) => x.id === t.matches) : undefined;
       if (clawL && clawedAll(clawL)) {
@@ -1966,7 +1977,8 @@ export function settleAll(state: CommState, ctx: Ctx, extra: Enrolment[] = []): 
 /** A University → GSP line's status, from what's happened to it and today. A line with no trigger date yet is Expected. */
 export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom' | 'estimated'>, o: { withdrawn?: string; paid: boolean; part?: boolean; invoiced: boolean; hold: boolean; today: string }): UniStatus {
   if (o.paid) return 'Paid';
-  if (o.withdrawn && (!t.trigger || o.withdrawn < t.trigger)) return 'Not payable';
+  // Jovial, 17 Dec (U29, rule 16, R600): an invoiced line stays as it is: Finance raises its credit note by hand
+  if (o.withdrawn && !o.invoiced && (!t.trigger || o.withdrawn < t.trigger)) return 'Not payable';
   if (o.hold) return 'Held';
   // Jovial, 8 Dec (Q31): no Part paid: a line paid in part stays Invoiced (or Overdue) for what's still owed, until it's
   // paid or settled through Paid less
@@ -2166,7 +2178,7 @@ export function commNotes(state: CommState, res: Result, rpName: (id: string) =>
     ...state.rpPayments
       .map((p) => ({ ...p, txs: seen(p.txs) }))
       .filter((p) => p.txs.length)
-      .map((p): CommNote => ({ id: `n18-${p.id}`, to: 'rp', rp: p.rp, code: 'N18', title: `GSP paid you ${total(p.txs)}`, text: `${p.txs.length} ${p.txs.length === 1 ? 'line' : 'lines'}, paid on ${dayText(p.date)}.`, at: p.at })),
+      .map((p): CommNote => ({ id: `n18-${p.id}`, to: 'rp', rp: p.rp, code: 'N18', title: `GSP paid you ${total(p.txs)}`, text: `${p.txs.length} ${p.txs.length === 1 ? 'line' : 'lines'}, paid on ${dayText(p.date)}${p.ref ? `, reference ${p.ref}` : ''}.`, at: p.at })), // Jovial, 17 Dec (B11): with the remittance reference
     // N26 (R106, Q54's "recovery applied"): the RP is told when GSP will recover a university's clawback from its next
     // payment: since 13 Nov (R112), when Finance's invoice request takes the recovery with it
     ...res.txs

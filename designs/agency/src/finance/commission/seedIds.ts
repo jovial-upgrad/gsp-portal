@@ -26,7 +26,8 @@ export const SEEDED_IDS: Record<string, number> = {
   "GSP-23305|rp|m:p2": 492020,
   "GSP-23318|rp|m:p1": 492021,
   "GSP-23120|rp|m:p1": 492022,
-  "GSP-23490|rp|m:p1": 492023,
+  // Jovial, 17 Dec (C60, B25): Himalayan Study Centre is under an Only MP master partner: with no hand-set hold, the line is the MP's
+  "GSP-23490|rp|mp:p1": 492023,
   "GSP-23120|rp|m:p2": 492024,
   "GSP-23120|rp|ms:nt-vn-milestone:1": 492025,
   "GSP-23120|uni|p2": 492026,
