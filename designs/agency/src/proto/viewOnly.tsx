@@ -37,16 +37,14 @@ export type Feature =
   | 'app.mail.linked'
   | 'app.documents'
   | 'app.submission'
-  | 'app.commission'
   | 'courses.commission'
   | 'student.documents.view'
-  | 'rp.commission'
   | 'uni.qs'
   | 'uni.scholarships'
   | 'uni.territory'
   | 'uni.submission'
-  // Jovial, 13 Nov: a university's Commission tab (GSP · Admissions and RP Ops see no commission at all)
-  | 'uni.commission'
+  // Jovial, 17 Dec: commission tabs, Contract details and Commission lines no longer come from these lists: every GSP role
+  // reads Permission Roles through proto/commAccess.tsx
   // GSP · Global Ops (6 Nov)
   | 'app.base-commission'
   | 'rp.documents'
@@ -55,8 +53,6 @@ export type Feature =
   | 'mp.documents'
   // Jovial, 2 Dec: only the GSP team's RP Ops and GSP · Admin add a Master Partner's users
   | 'mp.users.add'
-  | 'mp.commission'
-  | 'ip.commission'
   | 'uni.qs-update'
   | 'uni.add'
   | 'uni.territory.view'
@@ -64,17 +60,13 @@ export type Feature =
   | 'course.english'
   // GSP · Admissions (6 Nov)
   | 'rp.master'
-  // GSP · Recruitment (6 Nov): commission to look at, an application's chat to use, a partner's documents to look at
-  | 'app.commission.view'
+  // GSP · Recruitment (6 Nov): an application's chat to use, a partner's documents to look at
   | 'app.chat.edit'
   | 'rp.documents.view'
-  | 'rp.commission.view'
   // GSP · Finance: a Master Partner's commission terms to change inside a view-only page
   | 'mp.commission.edit'
   // GSP · Finance and GSP · RP Ops (Jovial, 11 Nov): what an RP is shown of its commission, on its Commission tab
   | 'rp.view.edit'
-  // 17 Nov (Jovial, the Finance demo): an application's commission Key details to change inside a view-only page
-  | 'app.keydetails.edit'
   // GSP · Finance (Jovial, 18 Nov, after Suman): an application's documents GSP added (offer letters, CoE, visa…), to look at and download
   | 'app.documents.gsp-only'
   // GSP · Finance (Deepesh, 10 Nov): an application without what's only Admissions' (offer facts, counsellor) and without the enrolled banner

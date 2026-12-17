@@ -9,7 +9,7 @@ import type { Feature } from '../../proto/viewOnly';
  * commission), Institution partners (no Commission), the Universities list (no Update QS ranking or Add), Courses (its
  * Academic and English rules to change). `profile` is the account page, opened from the initials.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | 'dashboards';
+export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | 'commlines' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 
@@ -43,8 +43,6 @@ export const HIDE: Feature[] = [
   'rp.branches',
   'rp.team',
   'mp.documents',
-  'mp.commission',
-  'ip.commission',
   'uni.qs-update',
   'uni.add',
   'uni.territory.view',

@@ -219,7 +219,11 @@ const P: [string, string][] = [
   ['University microsites', 'V V V E E V V V M V V V V V'],
   ['Courses, intakes and entry rules', 'V V V M E V V V M VX V V V V'],
   ['Held changes', 'V V V M E N V V M V N N N N'],
-  ['Commission terms', 'N N N N V N V M M V N N N N'],
+  // Jovial, 17 Dec (V30, PRD: University, IP and MP › Commission tab: Finance and Admin only): the IP team and Leadership
+  // (View Only) no longer View; the grid now drives those tabs (proto/commAccess.tsx)
+  ['Commission terms', 'N N N N N N V M M N N N N N'],
+  // Jovial, 17 Dec (R625): an RP record's Commission tab (its agreement, own share, notices): RP Ops (BAP) looks at it
+  ['RP commission records', 'N N V N N N N M M N N N N N'],
   // 17 Nov (Jovial, the Finance demo): an application's commission Key details; Finance edits them after Student enrolled
   ['Commission Key details', 'E E N N N N N E M V N N N N'],
   ['Commission lines', 'N N N N N N N M M VX V N N V'],

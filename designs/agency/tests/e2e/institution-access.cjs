@@ -72,7 +72,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await nav('Institution partners').click(); await wait(700);
   ok(await has(/^Add a partner$/), 'Institution partners list: E');
   await p.locator('main .irow__open').first().click(); await wait(800);
-  ok((await tabNames()).includes('Commission'), 'Institution partner: Commission shown');
+  // Jovial, 17 Dec (V30): Permission Roles gives GSP · Institution No Access on Commission terms (PRD: Finance and Admin only)
+  ok(!(await tabNames()).includes('Commission'), 'Institution partner: no Commission tab (grid: Commission terms No Access)');
   await tab('Documents').click(); await wait(300);
   ok(await has(/^Add /), 'Institution partner › Documents: E');
 

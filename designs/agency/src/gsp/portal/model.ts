@@ -4,7 +4,7 @@ import type { Account } from '../../screens/signin/model';
 import { SAMPLE, accountCreated, type SignupState } from '../../screens/signup/model';
 import { SAMPLE_FILES, docsFor } from '../../screens/signup/docs';
 
-export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'universities' | 'catalogue' | 'earnings' | 'profile' | 'dashboards';
+export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'universities' | 'catalogue' | 'earnings' | 'profile' | 'commlines' | 'dashboards';
 
 /**
  * setup: the account exists, but the business details and documents haven't gone to GSP; only Home is open.

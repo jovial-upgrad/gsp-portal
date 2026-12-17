@@ -64,4 +64,4 @@ export const EDIT: Section[] = ['home', 'inbox', 'work', 'courses', 'commission'
  * university tab to look at (Scholarships, Territory, Submission and contacts too); only QS ranking stays out.
  */
 export const HIDE: Feature[] = ['app.admissions-facts', 'app.celebrate', 'app.chat', 'app.mail', 'app.submission', 'courses.commission', 'student.documents.view', 'uni.qs'];
-export const SHOW: Feature[] = ['app.documents.gsp-only', 'app.mail.linked', 'app.commission', 'rp.commission', 'mp.commission.edit', 'rp.view.edit'];
+export const SHOW: Feature[] = ['app.documents.gsp-only', 'app.mail.linked', 'mp.commission.edit', 'rp.view.edit'];

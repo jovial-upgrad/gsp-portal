@@ -14,6 +14,8 @@ import { Setup } from '../../finance/commission/Setup';
 import { FIRST, NAV as MENU, DASH_AFTER, TABS, VIEW, type NavItem, type Section, SETUP_TABS, NOTICE_RPS_ONLY } from './model';
 import { Dashboards } from '../../insights/Dashboards';
 import { useDashMenu } from '../../insights/nav';
+import { useLinesMenu } from '../../proto/commAccess';
+import { CommLinesPage } from '../../finance/commission/LinesPage';
 import { AccessProvider, ViewOnlyNote, ViewOnlyProvider, type Feature } from '../../proto/viewOnly';
 import { InstitutionPartners } from '../../institution/records/InstitutionPartners';
 import type { Focus, PageProps, Target } from '../../institution/portal/model';
@@ -197,7 +199,9 @@ export function Portal({
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
   // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
-  const { nav: NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, 'rp-ops', GSP_USER.email, {});
+  const { nav: DASH_NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, 'rp-ops', GSP_USER.email, {})
+  // Jovial, 17 Dec (V29, V32): Commission lines, for a role Permission Roles gives it to
+  const NAV = useLinesMenu(DASH_NAV, 'applications');
   useEffect(() => {
     if (section === 'dashboards' && !dashOn) go('home');
   }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -226,12 +230,12 @@ export function Portal({
   /** What RP Ops leaves out of the pages it shares, and adds (6 Nov access sheet; src/proto/viewOnly.tsx). */
   // Jovial, 13 Nov: RP Ops sees no commission details, not even to look at (an RP's, a Master Partner's, an
   // institution partner's or a university's); what an RP is shown is Finance's alone
-  const HIDE: Feature[] = ['courses.commission', 'app.mail', 'app.submission', 'app.base-commission', 'uni.commission', 'ip.commission', 'mp.commission'];
+  const HIDE: Feature[] = ['courses.commission', 'app.mail', 'app.submission', 'app.base-commission'];
   // Jovial, 2 Dec: RP Ops adds a Master Partner's users
   // S18 (QA, 2 Dec): the mail RP Ops links from its Inbox shows on the application
   // Jovial, 3 Dec: RP Ops adds, replaces and deletes an RP's and a Master Partner's Documents
   // Jovial, 16 Dec: an RP's Commission tab, to look at, as in Nesil's (replaces the 13 Nov answer: no RP commission for RP Ops)
-  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked', 'partner.documents.edit', 'rp.status.change', 'rp.commission'];
+  const SHOW: Feature[] = ['mp.users.add', 'app.mail.linked', 'partner.documents.edit', 'rp.status.change'];
   /** Link an RP to a Master Partner, or unlink it (null): the RP's Logs and both Master Partners' Logs say so. */
   const link = (rpId: string, mpId: string | null) => {
     const r = rps.find((x) => x.id === rpId);
@@ -338,6 +342,8 @@ export function Portal({
         appList={apps}
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
+    ) : section === 'commlines' ? (
+      <CommLinesPage apps={apps} students={students} setApps={setApps} me={GSP_USER.name} email={GSP_USER.email} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'applications' ? (
       <MailboxContext.Provider value={mailbox}>
         <Applications

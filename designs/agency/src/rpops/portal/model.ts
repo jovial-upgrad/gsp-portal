@@ -8,7 +8,7 @@ import type { IconName } from '../../components/Icon';
  * Partners** is RP Ops' own page. 4 Nov (later): **Home**, RP Ops' own queue, comes first and the portal opens on it.
  * `profile` is the account page, opened from the initials.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'mps' | 'ips' | 'notices' | 'commsetup' | 'profile' | 'dashboards';
+export type Section = 'home' | 'inbox' | 'work' | 'applications' | 'students' | 'courses' | 'rps' | 'mps' | 'ips' | 'notices' | 'commsetup' | 'profile' | 'commlines' | 'dashboards';
 
 export type NavItem = { key: Section; label: string; short: string; icon: IconName };
 

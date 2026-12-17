@@ -37,7 +37,8 @@ try {
   });
   ok('the RP’s view never shows GSP’s rate or amount from the university', leaks.length === 0, leaks.map((t) => `${t.id}: ${parts.rpFeeText(t)}`).slice(0, 3).join('; '));
   const one = withFee.find((t) => t.type === 'Course commission');
-  ok('the RP sees its own share of the fee', !!one && parts.rpFeeText(one).includes('On a tuition fee of') && parts.rpFeeText(one).includes(`${Math.round((one.amount / one.fee) * 10000) / 100}%`), one && parts.rpFeeText(one));
+  // Jovial, 3 Dec (decision, R495/R548): the RP sees the fee and its amount, never a % of the fee
+  ok('the RP sees the fee its line was worked out on, never a %', !!one && parts.rpFeeText(one).includes('On a tuition fee of') && !parts.rpFeeText(one).includes('%'), one && parts.rpFeeText(one));
   ok('a line with no fee behind it says it’s a fixed amount', parts.rpFeeText({ amount: 100, currency: 'AUD' }).startsWith('A fixed amount'));
 
   // R496: the RP Admin's own agency has a line at every stage it can see

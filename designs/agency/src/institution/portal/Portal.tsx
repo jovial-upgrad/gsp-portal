@@ -13,6 +13,8 @@ import type { SignupState } from '../../screens/signup/model';
 import { NAV as MENU, DASH_AFTER, TABS, VIEW, type Focus, type PageProps, type Section, type Target } from './model';
 import { Dashboards } from '../../insights/Dashboards';
 import { useDashMenu } from '../../insights/nav';
+import { useLinesMenu } from '../../proto/commAccess';
+import { CommLinesPage } from '../../finance/commission/LinesPage';
 // 6 Nov (Nesil's access sheet): RP Ops' Recruitment partners (agreements, branches and team) and Master Partners, to look at
 import { RecruitmentPartners as OpsRecruitmentPartners } from '../../rpops/records/RecruitmentPartners';
 import { MasterPartners } from '../../rpops/records/MasterPartners';
@@ -40,7 +42,7 @@ import { ViewOnlyNote, ViewOnlyProvider } from '../../proto/viewOnly';
 /** What GSP · Institution leaves out of the pages it shares (6 Nov access sheet; src/proto/viewOnly.tsx). */
 // Jovial, 3 Dec: the Institution Team adds, replaces and deletes a university's Documents (View Only looks)
 const SHOW: Feature[] = ['uni.documents.edit'];
-const HIDE: Feature[] = ['courses.commission', 'app.documents', 'app.base-commission', 'mp.documents', 'mp.commission'];
+const HIDE: Feature[] = ['courses.commission', 'app.documents', 'app.base-commission', 'mp.documents'];
 import { sampleDb } from '../data/store';
 import { forSearch, searchable } from '../data/catalogue';
 import { TeamHome } from '../records/Home';
@@ -205,7 +207,9 @@ export function Portal({
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
   // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
-  const { nav: NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, viewOnly ? 'gsp-view' : 'institution-partner', GSP_USER.email, {});
+  const { nav: DASH_NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, viewOnly ? 'gsp-view' : 'institution-partner', GSP_USER.email, {})
+  // Jovial, 17 Dec (V29, V32): Commission lines, for a role Permission Roles gives it to
+  const NAV = useLinesMenu(DASH_NAV, 'applications');
   useEffect(() => {
     if (section === 'dashboards' && !dashOn) go('home');
   }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -303,6 +307,8 @@ export function Portal({
         appList={apps}
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
+    ) : section === 'commlines' ? (
+      <CommLinesPage apps={apps} students={students} setApps={setApps} me={GSP_USER.name} email={GSP_USER.email} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'applications' ? (
       <MailboxContext.Provider value={mailbox}>
         <Applications

@@ -3,7 +3,9 @@ import { gspKeyPanels } from '../../institution/applications/KeyPanels';
 import { HOME_RP } from '../rps';
 import { sampleRps } from '../../institution/data/records';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { useHides } from '../../proto/viewOnly';
+import { ViewOnlyProvider, useHides } from '../../proto/viewOnly';
+import { useCanEdit, useCanSee, useCommLevel } from '../../proto/commAccess';
+import { AppCommissionTab } from '../../finance/commission/tabs';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
@@ -60,8 +62,8 @@ import { GSP_USER } from '../user';
 import { AppBdmRow, AppAllocatedRow } from '../../institution/applications/AppDetail';
 import { DeferBanner, DeferSheet, DeferredFoot } from './Defer';
 
-export type AppTab = 'chat' | 'mail' | 'documents' | 'submission' | 'activity';
-const TABS: [AppTab, string, IconName][] = [
+export type AppTab = 'chat' | 'mail' | 'documents' | 'submission' | 'commission' | 'activity';
+const ALL_TABS: [AppTab, string, IconName][] = [
   ['chat', 'Chat', 'chat'],
   ['mail', 'Mail', 'mail'],
   ['documents', 'Documents', 'folder'],
@@ -137,6 +139,11 @@ export function AppDetail({
 }) {
   // 6 Nov (access sheet): no commission on the application
   const noBaseCommission = useHides('app.base-commission');
+  // Jovial, 17 Dec (V27, V32): Contract details and a Commission tab (before Logs) only as Permission Roles gives them
+  const contractLevel = useCommLevel('contract');
+  const withComm = useCanSee('appCommission');
+  const commEdit = useCanEdit('appCommission');
+  const TABS = withComm ? ALL_TABS.flatMap((t) => (t[0] === 'activity' ? [['commission', 'Commission', 'wallet'] as [AppTab, string, IconName], t] : [t])) : ALL_TABS;
   const reduce = useReducedMotion();
   const c = courseOf(a);
   const d = c.uni.country;
@@ -625,6 +632,11 @@ export function AppDetail({
               />
             )}
             {tab === 'submission' && <SubmissionTab a={a} desk={desk} onRef={setRef} say={say} />}
+            {tab === 'commission' && withComm && (
+              <ViewOnlyProvider on={!commEdit}>
+                <AppCommissionTab a={a} s={s} />
+              </ViewOnlyProvider>
+            )}
             {tab === 'activity' && <Activity a={a} agency={agency} />}
           </motion.div>
         </AnimatePresence>
@@ -705,6 +717,7 @@ export function AppDetail({
                 </>
               ),
               baseCommission: noBaseCommission ? undefined : earn.text,
+              contract: contractLevel,
             })}
           />
         </aside>
