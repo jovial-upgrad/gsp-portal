@@ -661,8 +661,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         </Field>
       )}
       {(use.amount || use.milestones) && (
-        <Field id="cnt-cur" label="Currency" optional hint="From Currency exchange. Empty: each enrolment’s university currency.">
-          <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder="University’s currency" allowEmpty onChange={(e) => set({ currency: e.target.value || undefined })}>
+        <Field id="cnt-cur" label="Currency" optional hint="Leave empty to pay each enrolment in its university’s currency.">
+          <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder="Each university’s own" allowEmpty onChange={(e) => set({ currency: e.target.value || undefined })}>
             {fxCodes().map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -693,7 +693,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         </div>
       )}
       {use.tuition && !allOwn && (
-        <Field id="cnt-tuition" label={uniRates.length ? '% of the tuition fee, other universities' : '% of the tuition fee'} required error={show('tuition')} hint={uniRates.length ? 'For the chosen universities without their own %.' : TUITION_BASIS}>
+        <Field id="cnt-tuition" label={v.unis.length ? 'Fallback %: universities left empty' : '% of the tuition fee'} required error={show('tuition')} hint={v.unis.length ? 'For the chosen universities without their own %.' : TUITION_BASIS}>
           <TextInput id="cnt-tuition" inputMode="decimal" value={numText(v.tuitionPct ?? null)} invalid={!!show('tuition')} onChange={(e) => set({ tuitionPct: numOf(e.target.value) })} />
         </Field>
       )}
@@ -714,7 +714,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         <div className="cform__wide">
           <p className="cform__label">Milestones</p>
           <p className="cform__hint">A lump sum once GSP is paid for that many enrolments under the notice, even after it ends.</p>
-          <MilestonesEditor id="cnt-ms" items={v.milestones ?? []} onChange={(milestones) => set({ milestones })} tried={tried} />
+          <MilestonesEditor id="cnt-ms" items={v.milestones ?? []} onChange={(milestones) => set({ milestones })} tried={tried} cur={v.currency} />
         </div>
       )}
       {summary && (

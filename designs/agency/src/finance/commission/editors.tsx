@@ -672,7 +672,7 @@ function CountBands({ id, bands, cur, onChange }: { id: string; bands: CountBand
 /* ---------- notice milestones ---------- */
 
 export const milestoneBad = (m: Milestone) => (!(m.count >= 1) ? 'Enter the number of enrolments.' : !(m.amount > 0) ? 'Enter the milestone’s amount.' : null);
-export function MilestonesEditor({ id, items, onChange, tried }: { id: string; items: Milestone[]; onChange: (m: Milestone[]) => void; tried: boolean }) {
+export function MilestonesEditor({ id, items, onChange, tried, cur }: { id: string; items: Milestone[]; onChange: (m: Milestone[]) => void; tried: boolean; cur?: string }) {
   const up = (i: number, p: Partial<Milestone>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
     <RuleList id={id} empty="No milestones yet." add="Add milestone" onAdd={() => onChange([...items, { count: NaN, amount: NaN }])} error={tried ? (items.length ? items.map(milestoneBad).find(Boolean) : 'Add at least one milestone.') : null}>
@@ -681,7 +681,8 @@ export function MilestonesEditor({ id, items, onChange, tried }: { id: string; i
           <Field id={`${id}-n-${i}`} label="Enrolments GSP is paid for" required>
             <TextInput id={`${id}-n-${i}`} inputMode="numeric" value={numText(m.count)} invalid={tried && !(m.count >= 1)} onChange={(e) => up(i, { count: numOf(e.target.value) ?? NaN })} />
           </Field>
-          <Field id={`${id}-a-${i}`} label="Lump sum (university’s currency)" required>
+          {/* Jovial, 17 Dec: the notice's currency in the label (one line, so the two fields line up); none → each university's */}
+          <Field id={`${id}-a-${i}`} label={cur ? `Lump sum (${cur})` : 'Lump sum'} hint={cur ? undefined : 'In each university’s currency'} required>
             <TextInput id={`${id}-a-${i}`} inputMode="decimal" value={numText(m.amount)} invalid={tried && !(m.amount > 0)} onChange={(e) => up(i, { amount: numOf(e.target.value) ?? NaN })} />
           </Field>
         </RuleCard>
