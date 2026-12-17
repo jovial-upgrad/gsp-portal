@@ -469,7 +469,7 @@ export type AddlKind = (typeof ADDL_KINDS)[number];
 /** When an additional commission is earned: on enrolment, or with study period 1's trigger. */
 export const ADDL_WHEN = ['On enrolment', 'With study period 1'] as const;
 /** Jovial, 16 Dec: the same words as University terms' Invoice on: the day the line is dated and can be invoiced. */
-export const ADDL_WHEN_LABEL: Record<(typeof ADDL_WHEN)[number], string> = { 'On enrolment': 'Enrolment confirmed', 'With study period 1': 'With study period 1’s Invoice on date' };
+export const ADDL_WHEN_LABEL: Record<(typeof ADDL_WHEN)[number], string> = { 'On enrolment': 'Enrolment confirmed', 'With study period 1': 'With first study period' };
 export type AddlWhen = (typeof ADDL_WHEN)[number];
 /**
  * Suman with Jovial, 8 Dec: how an additional commission (or a bonus per student) is paid, like the base commission's
