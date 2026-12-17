@@ -240,7 +240,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
         <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s approved invoice.">
           <TextInput id="cag-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) ?? NaN })} />
         </Field>
-        <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it the line stays and Finance adjusts the books; the RP isn’t told.`}>
+        <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it, a line not yet requested is Not payable (claim window ended) until Finance reopens it; a line already requested stays payable.`}>
           <TextInput id="cag-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
         </Field>
       </NPart>
@@ -576,7 +576,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
   const summary = !sumOk
     ? null
     : v.benefit === 'Share plus amount per enrolment'
-      ? `${pct(v.share ?? 0)} of GSP’s commission on each enrolment, plus ${amtWords(v.amount ?? 0)} per enrolment. Paid on top of the RP’s agreement.`
+      ? `${pct(v.share ?? 0)} of GSP’s commission on each enrolment, in place of the share in the RP’s agreement, plus ${amtWords(v.amount ?? 0)} per enrolment on top.`
+      : v.benefit === 'Share'
+        ? `${pct(v.share ?? 0)} of GSP’s commission on each enrolment, in place of the share in the RP’s agreement (it doesn’t add to it).`
       : v.benefit === 'Bonus per enrolment'
         ? `${amtWords(v.amount ?? 0)} per enrolment. Paid on top of the RP’s agreement.`
         : v.benefit === 'Milestone'

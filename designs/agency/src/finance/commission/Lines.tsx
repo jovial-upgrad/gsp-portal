@@ -18,7 +18,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
-import { blankView, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView } from './lines';
+import { blankView, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, netOf, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, paidAmountOk, type LineView } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -1511,13 +1511,14 @@ function PaidSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => 
   };
   const err = {
     date: !date ? 'Choose the date.' : date > todayIso() ? 'It can’t be in the future.' : null,
-    amount: from && !(amount !== null && amount > 0) ? 'Enter the amount paid.' : null,
+    // Jovial, 17 Dec: recoveries that cover the whole payment leave 0 to pay: the lines are Paid, the recoveries set off
+    amount: from && !paidAmountOk(amount, sums[from] ?? 0) ? 'Enter the amount paid.' : null,
     rate: from && cur !== from && !(rate !== null && rate > 0) ? 'Enter the rate.' : null,
   };
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean) || !txs) return;
-    const paid = from && cur && amount ? { currency: cur, amount, ...(cur !== from && rate ? { rate } : {}) } : undefined;
+    const paid = from && cur && amount != null ? { currency: cur, amount, ...(cur !== from && rate ? { rate } : {}) } : undefined;
     // Jovial, 8 Dec: one pop-up at a time: no second window to confirm
     onDone(date, paid, ref.trim() || undefined);
   };

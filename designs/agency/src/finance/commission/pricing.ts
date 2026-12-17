@@ -26,10 +26,18 @@ export function plusMonths(d: string, n: number) {
   const out = isoOf(t.getTime());
   return n === whole ? out : plusDays(out, Math.round((n - whole) * 30.4));
 }
+/**
+ * Jovial, 17 Dec: a part year is pro-rated by whole months, never by days: the months from the course start to the day
+ * after Course ends, to the nearest whole month (1 Jul to 31 Dec is 6 months).
+ */
+export const wholeMonths = (a: string, b: string) => Math.max(0, Math.round(monthsBetween(a, plusDays(b, 1))));
 const monthsBetween = (a: string, b: string) => {
   const x = new Date(ms(a)), y = new Date(ms(b));
   return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()) + (y.getUTCDate() - x.getUTCDate()) / 31;
 };
+/** Jovial, 17 Dec: what Net tuition takes off, in the Amount sum: "the scholarship 2,000 and the material fee 480". */
+const netOffNums = (f: { scholarship?: number | null; material?: number | null }) =>
+  [f.scholarship ? `the scholarship ${f.scholarship.toLocaleString('en-GB')}` : '', f.material ? `the material fee ${f.material.toLocaleString('en-GB')}` : ''].filter(Boolean).join(' and ');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthName = (ym: string) => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const lc = (s?: string) => String(s ?? '').trim().toLowerCase().replace(/[’']/g, "'");
@@ -190,6 +198,8 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
   const fb = S.fallbackWeeks || 4;
   const pay = PAY_UNITS.find((x) => x.label === T.payUnit) ?? PAY_UNITS[0];
   const trig = TRIGGERS.find((x) => x.label === T.trigger) ?? TRIGGERS[0];
+  // Jovial, 17 Dec: "the fees paid date on the application", never "the fees paid on on the application"
+  const dateName = trig.date.toLowerCase().replace(/ on$/, ' date');
   const net = (gross: number) => (T.feeBasis === 'Tuition before scholarship' ? gross : gross - netOff(f));
   const out: Period[] = [];
   const missing: string[] = [];
@@ -207,7 +217,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
     }
     if (trig.field === 'confirmed' && k === 1) return { date: e.enrolled, estimated: false, why: `enrolment confirmed: the day it became Student enrolled, ${dayText(e.enrolled)}` };
     const held = f[trig.field]?.[k - 1];
-    if (held) return { date: held, estimated: false, why: `the ${trig.date.toLowerCase()} on the application, ${dayText(held)}` };
+    if (held) return { date: held, estimated: false, why: `the ${dateName} on the application, ${dayText(held)}` };
     // a later period with no census date of its own: study period 1's census date moved on by the months between them,
     // kept in the month (31 Mar + 5 months is 31 Aug, + 8 is 30 Nov: the sandbox's IP15), estimated
     const first = f[trig.field]?.[0];
@@ -221,7 +231,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
       return { date: d, estimated: true, why: `no census date for study period ${k} on the application: study period 1’s ${dayText(first)} + ${months} months = ${dayText(d)} (estimated)` };
     }
     if (trig.field === 'census') return { date: plusDays(periodStart, 7 * fb), estimated: true, why: `no census date on the application: the period’s start ${dayText(periodStart)} + ${fb} weeks = ${dayText(plusDays(periodStart, 7 * fb))} (estimated)` };
-    return { date: '', estimated: false, why: `waiting for the ${trig.date.toLowerCase()} for study period ${k}` };
+    return { date: '', estimated: false, why: `waiting for the ${dateName} for study period ${k}` };
   };
   const dateHeld = (k: number) => !!f[trig.field]?.[k - 1];
   if (pay.per) {
@@ -229,7 +239,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
     stepMonths = 12 / per;
     // Jovial, 16 Dec: the periods run from the course start to Course ends (the CoE's end date) when it's entered, else
     // for the course's own length; a last period the course ends inside is pro-rated by the months it covers
-    const len = f.end && start && f.end > start ? monthsBetween(start, f.end) : months;
+    const len = f.end && start && f.end > start ? wholeMonths(start, f.end) : months;
     const total = Math.max(1, Math.ceil((len / 12) * per - 1e-9));
     for (let k = 1; k <= total; k++) {
       const y = Math.ceil(k / per), p = ((k - 1) % per) + 1;
@@ -248,7 +258,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
       const fee = actual ? roundMoney(net(gross) / inYear) : roundMoney((net(gross) / per) * (part < 1 - 1e-9 ? part : 1));
       const proRated = !actual && part < 1 - 1e-9;
       const estimateFee = y > 1 && yearFee == null;
-      const feeWhy = `${y === 1 ? 'the tuition fee a year' : yearFee != null ? `year ${y}’s fee` : `no fee for year ${y} on the application, so the first year’s (an estimate until Admissions adds it)`} ${gross.toLocaleString('en-GB')}` + (proRated ? `, pro-rated: the course ends ${Math.round(part * (12 / per) * 10) / 10} months into this ${pay.one.toLowerCase()}` : '') + (T.feeBasis === 'Tuition after scholarship' && f.scholarship ? ` less the scholarship ${f.scholarship.toLocaleString('en-GB')}` : '') + (per > 1 ? `, ÷ ${per}` : '');
+      const feeWhy = `${y === 1 ? 'the tuition fee a year' : yearFee != null ? `year ${y}’s fee` : `no fee for year ${y} on the application, so the first year’s (an estimate until Admissions adds it)`} ${gross.toLocaleString('en-GB')}` + (proRated ? `, pro-rated by whole months: the course ends ${Math.round(part * (12 / per) * 10) / 10} of its ${12 / per} months into this ${pay.one.toLowerCase()}` : '') + (T.feeBasis !== 'Tuition before scholarship' && netOff(f) ? ` less ${netOffNums(f)}` : '') + (per > 1 ? `, ÷ ${per}` : '');
       out.push({ k, y, p, slot: `p${k}`, label: per === 1 ? `Year ${y}` : `${pay.one} ${k}${per > 1 ? ` (year ${y}, ${pay.one.toLowerCase()} ${p})` : ''}`, start: pStart, date: d.date, estimated: d.estimated, dateWhy: d.why, fee, feeWhy, frac: 1, chargeWhy: '', estimateFee });
     }
   }

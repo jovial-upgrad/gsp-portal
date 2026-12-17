@@ -127,7 +127,8 @@ try {
   {
     const ready = r0.txs.filter((t) => t.side === 'rp' && ['Ready to request', 'Invoice requested'].includes(t.status));
     ok('R105 a fresh RP line inside 12 months isn’t flagged', ready.every((t) => !t.claimLapsed), ready.filter((t) => t.claimLapsed).map((t) => t.id).join(' '));
-    ok('R105 its claim window ends 12 months after its study period ends', ready.length > 0 && ready.every((t) => !!t.claimEnds));
+    // Jovial, 17 Dec: only a line not requested yet has a claim window; a requested one stays payable
+    ok('R105 its claim window ends 12 months after its study period ends', ready.length > 0 && ready.every((t) => (t.status === 'Ready to request' && !t.requested ? !!t.claimEnds : !t.claimEnds)));
     const s1m = { ...s0, settings: { ...s0.settings, rpClaimMonths: 1 } };
     const r1m = run(s1m);
     const lapsedRp = r1m.txs.filter((t) => t.side === 'rp' && t.claimLapsed);
