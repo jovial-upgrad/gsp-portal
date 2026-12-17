@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Sheet } from '../../components/Sheet';
-import { Field, SelectInput, TextInput } from '../../components/forms';
+import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
 import { todayIso } from '../../institution/data/records';
 import { downloadCsv, useAsk } from '../../institution/records/parts';
 import { Icon } from '../../components/Icon';
@@ -625,16 +625,22 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
  * the invoice date and how many days it's due in (the university's Pay within by default; the due date shown under).
  * Ours keeps Finance's invoice number (it goes to Xero) and the note when a line is before its earned date.
  */
-export function RaiseSheet({ open, title, sub, note, total, credits, sentTo, reminders, days, taken, go, onClose }: { open: boolean; title: string; sub?: string; note?: ReactNode; total: string; credits: string; sentTo: string; reminders: number[]; days: number; taken: string[]; go: (number: string, date: string, days: number) => void; onClose: () => void }) {
+/**
+ * Jovial, 17 Dec: the credits on the invoice can be left off (each one ticked at first); one left off stays Ready to
+ * invoice and goes on the university's next invoice. An invoice whose total is below zero can't be raised.
+ */
+export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, reminders, days, taken, go, onClose }: { open: boolean; title: string; sub?: string; note?: ReactNode; totalOf: (off: string[]) => { text: string; below: string | null }; credits: { id: string; text: string }[]; sentTo: string; reminders: number[]; days: number; taken: string[]; go: (number: string, date: string, days: number, off: string[]) => void; onClose: () => void }) {
   const [n, setN] = useState('');
   const [date, setDate] = useState(todayIso());
   const [d, setD] = useState(String(days));
   const [tried, setTried] = useState(false);
+  const [off, setOff] = useState<string[]>([]);
   useEffect(() => {
     setN('');
     setDate(todayIso());
     setD(String(days));
     setTried(false);
+    setOff([]);
   }, [open, days]);
   if (!open) return null;
   const full = withPrefix(n, commState().settings.invPrefix);
@@ -644,9 +650,10 @@ export function RaiseSheet({ open, title, sub, note, total, credits, sentTo, rem
     date: !date ? 'Enter the invoice date.' : null,
     days: !d || !Number.isInteger(nd) || nd < 1 ? 'Enter the days, 1 or more.' : null,
   };
+  const tot = totalOf(off);
   const submit = () => {
     setTried(true);
-    if (!errs.no && !errs.date && !errs.days) go(full, date, nd);
+    if (!errs.no && !errs.date && !errs.days && !tot.below) go(full, date, nd, off);
   };
   const plus = (iso: string, k: number) => new Date(new Date(`${iso}T00:00:00Z`).getTime() + k * 86_400_000).toISOString().slice(0, 10);
   const remind = reminders.length ? `At ${reminders.map((r) => (r === 0 ? 'the due date' : `+${r}`)).join(', ').replace(/, ([^,]*)$/, ' and $1')} days, until it’s paid` : 'None set in Settings';
@@ -674,11 +681,19 @@ export function RaiseSheet({ open, title, sub, note, total, credits, sentTo, rem
         <dl className="iform__wide cl-sum">
           <div>
             <dt>Invoice total</dt>
-            <dd className="num">{total}</dd>
+            <dd className="num">{tot.text}</dd>
           </div>
           <div>
             <dt>Credits on it</dt>
-            <dd>{credits}</dd>
+            <dd>
+              {credits.length
+                ? credits.map((c) => (
+                    <Checkbox key={c.id} id={`craise-cr-${c.id}`} checked={!off.includes(c.id)} onChange={(on) => setOff(on ? off.filter((x) => x !== c.id) : [...off, c.id])}>
+                      {c.text}
+                    </Checkbox>
+                  ))
+                : 'None'}
+            </dd>
           </div>
           <div>
             <dt>Sent to</dt>
@@ -689,6 +704,11 @@ export function RaiseSheet({ open, title, sub, note, total, credits, sentTo, rem
             <dd>{remind}</dd>
           </div>
         </dl>
+        {tot.below && (
+          <p className="iform__wide cmp-warn" role="alert" id="craise-below">
+            {tot.below}
+          </p>
+        )}
         <Field id="craise-date" label="Invoice date" required error={tried ? errs.date : null}>
           <DateInput id="craise-date" value={date} invalid={tried && !!errs.date} onChange={(e) => setDate(e.target.value)} />
         </Field>
