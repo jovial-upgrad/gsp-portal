@@ -87,12 +87,31 @@ try {
     ok('4. Won’t be collected is a credit note coded to bad debt', !!wo && wo.cells['*AccountCode'] === X.badDebtAccount && Number(wo.cells['*UnitAmount']) < 0, wo ? `${wo.cells['*AccountCode']} ${wo.cells['*UnitAmount']}` : 'none');
   }
 
+  // 4b. Jovial, 17 Dec: a refund to the university (Mark refunded on a line Owed to the university) is a payment against
+  // its credit note, in the Payments file: its bank account from Settings, the credit note's account rule, out once
+  {
+    let rr = res();
+    const u = rr.txs.find((x) => x.side === 'uni' && x.type === 'Course commission' && x.status === 'Paid' && x.invoice && x.amount > 300 && !rr.txs.some((y) => y.adjusts === x.id));
+    store.changeAmounts([{ tx: u.id, invoice: u.invoice, uni: u.uni, amount: u.amount - 300 }], '', 'Test', undefined, extra, 'Credit note', 'CN-XR1'); settle(); rr = res();
+    const cnl = rr.txs.find((x) => x.adjusts === u.id && x.invoice === 'CN-XR1');
+    ok('4b. the Less note on a paid line is Owed to the university', cnl?.status === 'Owed to the university', cnl?.status);
+    const before = xero.xeroRows(rr, store.commState(), apps, students, month).filter((x) => x.file === 'payments').length;
+    store.markRefunded(u.uni, [cnl.id], 300, u.currency, ctx.today, 'BANK-RF-1', 'Test'); settle(); rr = res();
+    const pr = xero.xeroRows(rr, store.commState(), apps, students, month).filter((x) => x.file === 'payments' && x.tx?.id === cnl.id);
+    const bank = X.banks.find((b) => b.currency === u.currency) ?? X.banks[0];
+    const p0 = pr[0];
+    ok('4b. a refund is one Payments row against the credit note', before === 0 && pr.length === 1 && p0.cells['*InvoiceNumber'] === 'CN-XR1' && p0.cells['*Amount'] === 300, pr.map((x) => `${x.cells['*InvoiceNumber']} ${x.cells['*Amount']}`).join());
+    ok('4b. its bank account, account rule, date and reference come from Settings and the refund', !!p0 && p0.cells['*BankAccountCode'] === bank.code && !p0.problems.length && accounts.has(String(p0.cells['*AccountCode'])) && String(p0.cells.Reference).startsWith('BANK-RF-1 ') && /^\d+-[A-Z][a-z]{2}-\d\d$/.test(String(p0.cells['*PaymentDate'])), p0 ? JSON.stringify(p0.cells) + p0.problems : 'none');
+    const csvP = xero.xeroCsv(pr, X.paymentColumns);
+    ok('4b. the Payments file has Settings’ headings', csvP.split('\n')[0] === X.paymentColumns.join(',') && X.paymentColumns.includes('*BankAccountCode'));
+  }
+
   // 5. each line goes out once
   rows = xero.xeroRows(res(), store.commState(), apps, students, month);
   const good = rows.filter((x) => !x.problems.length);
-  store.recordExport(month, good.filter((x) => x.file === 'sales').map((x) => x.key), good.filter((x) => x.file === 'bills').map((x) => x.key), 'Test');
+  store.recordExport(month, good.filter((x) => x.file !== 'bills').map((x) => x.key), good.filter((x) => x.file === 'bills').map((x) => x.key), 'Test');
   const again = xero.xeroRows(res(), store.commState(), apps, students, month).filter((x) => !x.problems.length);
-  ok('5. an exported line isn’t exported again', good.length > 0 && again.length === 0, `${good.length} then ${again.length}`);
+  ok('5. an exported line (and refund) isn’t exported again', good.length > 0 && good.some((x) => x.file === 'payments') && again.length === 0, `${good.length} then ${again.length}`);
 
   // 6. a university's own GST (Jovial, 27 Nov) wins over its country's rate
   const tr = store.commState().terms[0];

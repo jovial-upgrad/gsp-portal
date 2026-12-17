@@ -134,6 +134,8 @@ export type XeroSettings = {
   /** Finance's import file headings (Suman's own templates). */
   salesColumns: string[];
   billColumns: string[];
+  /** Jovial, 17 Dec: the Payments file's headings: a refund GSP made against a credit note (Mark refunded). */
+  paymentColumns?: string[];
 };
 /**
  * What an RP is shown of its commission (Jovial, 11 Nov): which kinds of line, and which study periods. GSP sees every

@@ -35,18 +35,21 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
   const gaps = rows.filter((r) => r.problems.length);
   const sales = ok.filter((r) => r.file === 'sales');
   const bills = ok.filter((r) => r.file === 'bills');
+  // Jovial, 17 Dec: refunds to universities, payments against their credit notes (kept with the sales side once exported)
+  const pays = ok.filter((r) => r.file === 'payments');
   const past = (s.exports ?? []).slice().reverse();
   const file = (rs: XeroRow[], cols: string[]) => [cols, ...rs.map((r) => cols.map((c) => r.cells[c] ?? ''))];
   const go = () => {
     if (!ok.length) return;
     if (sales.length) downloadCsv(`xero-sales-${month}.csv`, file(sales, X.salesColumns));
     if (bills.length) downloadCsv(`xero-bills-${month}.csv`, file(bills, X.billColumns));
-    recordExport(month, sales.map((r) => r.key), bills.map((r) => r.key), by);
-    say(`Exported for Xero, up to the end of ${monthText(month)}: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} bill ${bills.length === 1 ? 'line' : 'lines'}. Import both files in Xero.`);
+    if (pays.length) downloadCsv(`xero-payments-${month}.csv`, file(pays, X.paymentColumns ?? []));
+    recordExport(month, [...sales, ...pays].map((r) => r.key), bills.map((r) => r.key), by);
+    say(`Exported for Xero, up to the end of ${monthText(month)}: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} bill ${bills.length === 1 ? 'line' : 'lines'}${pays.length ? `, and ${pays.length} ${pays.length === 1 ? 'refund' : 'refunds'}` : ''}. Import the files in Xero.`);
     onClose();
   };
   const total = (rs: XeroRow[]) =>
-    Object.entries(rs.reduce<Record<string, number>>((m, r) => ((m[String(r.cells.Currency)] = (m[String(r.cells.Currency)] ?? 0) + Number(r.cells['*UnitAmount'])), m), {}))
+    Object.entries(rs.reduce<Record<string, number>>((m, r) => ((m[String(r.cells.Currency)] = (m[String(r.cells.Currency)] ?? 0) + Number(r.cells['*UnitAmount'] ?? r.cells['*Amount'])), m), {}))
       .map(([c, n]) => money(n, c))
       .join(', ') || '—';
   if (!open) return null;
@@ -89,6 +92,11 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
           <p>
             <strong>Bills file</strong>: {bills.length} {bills.length === 1 ? 'line' : 'lines'} ({total(bills)}): RP invoices Finance approved. The RP’s cost reaches the books here.
           </p>
+          {pays.length > 0 && (
+            <p>
+              <strong>Payments file</strong>: {pays.length} {pays.length === 1 ? 'refund' : 'refunds'} ({total(pays)}): what GSP paid back to universities, each against its credit note.
+            </p>
+          )}
           {/* UI review, 8 Dec (C15): how a line is labelled, folded away; an example instead of the raw pattern */}
           <details className="cxe__how">
             <summary>How each line is labelled</summary>
@@ -107,7 +115,7 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
             <ul className="cxe__gaps">
               {gaps.map((r) => (
                 <li key={r.key}>
-                  {r.tx?.id} · {r.tx?.student} ({r.file === 'sales' ? r.cells.Reference : String(r.cells['*InvoiceNumber'])}): {r.problems.join('; ')}
+                  {r.tx?.id} · {r.tx?.student} ({r.file !== 'bills' ? r.cells.Reference : String(r.cells['*InvoiceNumber'])}): {r.problems.join('; ')}
                 </li>
               ))}
             </ul>
@@ -130,15 +138,15 @@ export function XeroExportSheet({ open, res, apps, students, by, onClose, say }:
               <tbody>
                 {ok.map((r) => (
                   <tr key={r.key}>
-                    <td>{r.file === 'sales' ? 'Sales' : 'Bills'}</td>
+                    <td>{r.file === 'sales' ? 'Sales' : r.file === 'payments' ? 'Payments' : 'Bills'}</td>
                     <td>{r.cells['*InvoiceNumber'] && String(r.cells['*InvoiceNumber']).split('/')[0]}</td>
-                    <td>{r.file === 'sales' ? r.cells.Reference : String(r.cells['*InvoiceNumber']).split('/').slice(1).join('/')}</td>
+                    <td>{r.file !== 'bills' ? r.cells.Reference : String(r.cells['*InvoiceNumber']).split('/').slice(1).join('/')}</td>
                     <td>{r.cells['*AccountCode']}</td>
                     <td>{r.cells['*TaxType']}</td>
                     <td>
                       {r.cells.TrackingOption1} · {r.cells.TrackingOption2}
                     </td>
-                    <td className="num">{money(Number(r.cells['*UnitAmount']), String(r.cells.Currency))}</td>
+                    <td className="num">{money(Number(r.cells['*UnitAmount'] ?? r.cells['*Amount']), String(r.cells.Currency))}</td>
                   </tr>
                 ))}
               </tbody>

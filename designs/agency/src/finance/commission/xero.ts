@@ -13,10 +13,14 @@ import type { Result, Tx } from './engine';
 import { lineFees } from './applied';
 import { roundMoney, type CommState, type XeroSettings } from './model';
 
-export const xeroSettings = (s: CommState): XeroSettings => s.settings.xero ?? sampleSettings().xero!;
+export const xeroSettings = (s: CommState): XeroSettings => {
+  const X = s.settings.xero ?? sampleSettings().xero!;
+  // Jovial, 17 Dec: settings saved before the Payments file keep their own columns and take its headings from the defaults
+  return X.paymentColumns ? X : { ...X, paymentColumns: sampleSettings().xero!.paymentColumns };
+};
 
 /** A row of a file, as its columns name it, and what stops the line going out. */
-export type XeroRow = { key: string; tx?: Tx; file: 'sales' | 'bills'; cells: Record<string, string | number>; problems: string[] };
+export type XeroRow = { key: string; tx?: Tx; file: 'sales' | 'bills' | 'payments'; cells: Record<string, string | number>; problems: string[] };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 2026-11-19 → 19-Nov-26, as Finance's files have it. */
@@ -145,6 +149,38 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
         },
       });
     });
+  // Jovial, 17 Dec: a refund GSP made to the university (Mark refunded on a line Owed to the university) is a payment
+  // against its credit note: one row per line, from Settings' bank account, coded like the credit note it pays (the same
+  // account rules)
+  (s.refunds ?? [])
+    .filter((f) => f.date <= end)
+    .forEach((f) =>
+      f.txs.forEach((id) => {
+        const key = `rf:${f.id}:${id}`;
+        const t = byId.get(id);
+        if (!t || sent.has(key)) return;
+        const c = common(t, f.date);
+        // the bank account in its currency, else Settings' first (the exchange difference stays in Xero, R202)
+        const bank = X.banks.find((b) => b.currency === t.currency) ?? X.banks[0];
+        rows.push({
+          key,
+          tx: t,
+          file: 'payments',
+          problems: [...c.problems, ...(bank ? [] : ['No bank account in Settings']), ...(t.invoice ? [] : ['Not on a credit note'])],
+          cells: {
+            '*ContactName': ipName(unis.get(t.uni)?.ip) || uniName(t.uni),
+            '*InvoiceNumber': t.invoice ?? '',
+            '*PaymentDate': xDate(f.date),
+            '*Amount': roundMoney(-t.amount, t.currency),
+            '*BankAccountCode': bank?.code ?? '',
+            Reference: f.ref ? `${f.ref} ${c.ref}/${c.period}` : `${c.ref}/${c.period}`,
+            '*AccountCode': accountOf(X, 'uni', c.root.type, c.earlier),
+            ...tracking(c.rpCountry, c.onshore),
+            Currency: t.currency,
+          },
+        });
+      }),
+    );
   // the RP side: approved bills (the RP's cost reaches the books only now, Jovial 27 Nov), recoveries as bill credits
   const approved = new Set(s.rpInvoices.filter((i) => i.state === 'Approved' && (i.decided?.at ?? 0) <= Date.parse(`${end}T23:59:59`)).flatMap((i) => i.txs));
   res.txs
