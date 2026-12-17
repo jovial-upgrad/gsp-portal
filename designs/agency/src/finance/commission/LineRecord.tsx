@@ -223,11 +223,13 @@ export function LineRecord({
     const tops = top?.(t) ?? [];
     const mains = main(t);
     const seen = new Set<string>();
-    const all = [...tops, ...mains].filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
-    // as buttons: Edit, its invoice (raise, view or request) and Mark paid; Add lines, Credit note and the rest in More
-    const asButton = (x: MenuItem) => x.id === 'edit' || x.id === primary || ['raise1', 'view-inv', 'rp-inv', 'request1', 'pay1'].includes(x.id);
+    // Jovial, 17 Dec: no View invoice in the record; Edit goes under More, first
+    const all = [...tops, ...mains].filter((x) => x.id !== 'view-inv' && (seen.has(x.id) ? false : (seen.add(x.id), true)));
+    // as buttons: its invoice (raise or request) and Mark paid; Edit, Credit note, Add lines and the rest in More
+    const asButton = (x: MenuItem) => x.id !== 'edit' && (x.id === primary || ['raise1', 'rp-inv', 'request1', 'pay1'].includes(x.id));
     const buttons = all.filter(asButton).sort((x, y) => Number(x.id === primary) - Number(y.id === primary));
-    const menu: MenuItem[] = [{ id: 'copy-link', label: copied ? 'Link copied' : 'Copy link', icon: copied ? 'check' : 'copy', onPick: copy }, ...all.filter((x) => !asButton(x)), ...more(t)];
+    const rest = [...all.filter((x) => !asButton(x)), ...more(t)].filter((x) => x.id !== 'view-inv');
+    const menu: MenuItem[] = [...rest.filter((x) => x.id === 'edit'), ...rest.filter((x) => x.id !== 'edit'), { id: 'copy-link', label: copied ? 'Link copied' : 'Copy link', icon: copied ? 'check' : 'copy', onPick: copy }];
     return (
       <div className="clr lw lw--page">
         <button type="button" className="clr-back" onClick={onClose}>
