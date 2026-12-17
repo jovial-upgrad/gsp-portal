@@ -23,7 +23,7 @@ import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
-import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
+import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
 import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, UNI_STATUSES, RP_STATUSES, handStatuses, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
@@ -129,6 +129,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [recordAt, setRecordAt] = useState<'' | 'invoice'>('');
   // Jovial, 8 Dec: Mark paid (no bank account or date: Xero has them), the credit note, and the notices chosen
   const [marking, setMarking] = useState<Tx[] | null>(null);
+  // Jovial, 17 Dec: lines Owed to the university being marked refunded
+  const [refunding, setRefunding] = useState<Tx[] | null>(null);
   const [creditNote, setCreditNote] = useState<Tx[] | null>(null);
   const [picking, setPicking] = useState<Tx | null>(null);
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
@@ -213,6 +215,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Jovial, 17 Dec: one RP invoice request is for one RP in one currency, as Raise invoice is for one IP in one currency
   const oneCurrency = new Set(sel.map((t) => t.currency)).size === 1;
   const request = all(ACTION_FROM.request) && onlyOne('rp') && oneCurrency && !hiddenSel.length;
+  // Jovial, 17 Dec: Mark refunded, for lines Owed to the university of one university in one currency
+  const refund = all([OWED_UNI]) && onlyOne('uni') && oneCurrency;
 
   /**
    * 15 Dec (Nesil's ticked-lines bar): one hint under the buttons when one of them can't be used now, then ours where a
@@ -221,7 +225,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const bulkHint = !sel.length
     ? ''
     : side === 'uni'
-      ? sel.every((t) => t.amount < 0)
+      ? sel.some((t) => t.status === OWED_UNI)
+        ? refund
+          ? ''
+          : `Mark refunded: lines ${OWED_UNI} of one university, in one currency.`
+        : sel.every((t) => t.amount < 0)
         ? 'A credit goes on GSP’s next invoice to the university, not on its own: tick a line to invoice and it’s added.'
         : !raise || !record || !canCreditNote(sel, payerOf, res0)
           ? 'Raise invoice: lines to invoice from one institution partner, in one currency. Mark paid: its invoiced lines.'
@@ -483,6 +491,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(editAll ? [{ id: 'edit', label: month ? 'Edit (this month)' : paidLine ? 'Edit (paid)' : 'Edit', icon: 'edit' as const, onPick: editAll }] : []),
       ...(invoice ? [invoice] : []),
       ...(paid ? [paid] : []),
+      // Jovial, 17 Dec: GSP paid the university back what a credit note took off a line it had paid in full
+      ...(uni && t.status === OWED_UNI ? [{ id: 'refund1', label: 'Mark refunded', icon: 'check' as const, onPick: go(() => setRefunding([t])) }] : []),
       ...(canCreditNote([t], payerOf, res0) ? [{ id: 'creditnote', label: 'Credit note', icon: 'minus' as const, onPick: go(() => setCreditNote([t])) }] : []),
     ];
     const more: MenuItem[] = [
@@ -526,6 +536,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.heldWhy,
       t.nopayWhy,
       t.statusWhy,
+      t.refundWhy,
       t.status === TO_RECOVER && !t.requested ? `Taken off ${rpName(t.rp)}’s next invoice request with a ${t.currency} line; after ${s.settings.recoveryChaseDays} days with none, Recoveries to chase (debit note).` : '',
       t.credited && !t.reverses ? `Reversed by credit note ${t.credited}; a new line takes its place` : '',
       t.reverses ? `Credit note: reverses ${t.reverses}` : '',
@@ -536,7 +547,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
-  const anySheet = !!(inv || noPay || raising || creditNote || marking || picking || following || keysOf || addTo || leaving || versioning || correcting || clawing || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
+  const anySheet = !!(inv || noPay || raising || creditNote || marking || refunding || picking || following || keysOf || addTo || leaving || versioning || correcting || clawing || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
   useEffect(() => {
     if (!anySheet && inPane) setInPane(false);
   }, [anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -564,7 +575,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setOpenTx(null);
     setRecordAt('');
     if (!inPane) return;
-    [setNoPay, setCreditNote, setMarking, setPicking, setFollowing, setKeysOf, setLeaving, setVersioning, setCorrecting, setClawing, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
+    [setNoPay, setCreditNote, setMarking, setRefunding, setPicking, setFollowing, setKeysOf, setLeaving, setVersioning, setCorrecting, setClawing, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
     setInPane(false);
   };
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
@@ -590,6 +601,19 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           if (aud != null && came > 0) pick.forEach((x) => enterAudFromXero(x.id, roundMoney((aud * owedGross(x)) / came, 'AUD'), who.name, x.audXero?.aud));
           say(`${invoice ? `Invoice ${invoice} raised. ` : ''}${ids.length === 1 ? `${ids[0]} is Paid` : `${ids.length} lines Paid`}: ${money(came, t.currency)} from ${t.uniName}${aud != null ? `, ${money(aud, 'AUD')} in Xero` : ''}.`);
           setMarking(null);
+          setTicked([]);
+        }}
+      />
+      <RefundSheet
+        txs={refunding}
+        onClose={() => setRefunding(null)}
+        onDone={(date, ref) => {
+          const pick = refunding!;
+          const t = pick[0];
+          const amount = roundMoney(pick.reduce((n, x) => n - x.amount, 0), t.currency);
+          markRefunded(t.uni, pick.map((x) => x.id), amount, t.currency, date, ref, who.name);
+          say(`${pick.length === 1 ? `${t.id} is Paid` : `${pick.length} lines Paid`}: ${money(amount, t.currency)} refunded to ${t.uniName} on ${dayText(date)}.`);
+          setRefunding(null);
           setTicked([]);
         }}
       />
@@ -914,6 +938,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   <Button size="sm" variant="secondary" disabled={!canCreditNote(sel, payerOf, res0)} onClick={() => setCreditNote(sel)}>
                     Credit note
                   </Button>
+                  {sel.some((t) => t.status === OWED_UNI) && (
+                    <Button size="sm" variant="secondary" disabled={!refund} onClick={() => setRefunding(sel)}>
+                      Mark refunded
+                    </Button>
+                  )}
                 </>
               ) : (
                 <>
@@ -1693,6 +1722,50 @@ function UniPaidSheet({ txs, taken, onClose, onDone }: { txs: Tx[] | null; taken
             <TextInput id="cmp-aud" inputMode="decimal" value={numText(aud)} invalid={tried && !!err.aud} onChange={(e) => setAud(numOf(e.target.value))} />
           </Field>
         )}
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * Jovial, 17 Dec: Mark refunded. Lines Owed to the university (a credit note on a line it had paid in full), of one
+ * university and currency: the day GSP refunded it (today unless changed) and the bank's reference (optional).
+ */
+function RefundSheet({ txs, onClose, onDone }: { txs: Tx[] | null; onClose: () => void; onDone: (date: string, ref: string) => void }) {
+  const [date, setDate] = useState(todayIso());
+  const [ref, setRef] = useState('');
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setDate(todayIso());
+    setRef('');
+    setTried(false);
+  }, [txs]);
+  if (!txs) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
+  const cur = txs[0].currency;
+  const total = roundMoney(txs.reduce((n, t) => n - t.amount, 0), cur);
+  const err = !date ? 'Enter the day it was refunded.' : date > todayIso() ? 'It can’t be after today.' : null;
+  const go = () => {
+    setTried(true);
+    if (err) return;
+    onDone(date, ref);
+  };
+  return (
+    <Sheet open onClose={onClose} center className="iform" title={`Mark refunded: ${txs.length === 1 ? txs[0].id : `${txs.length} lines`}`} sub={`${money(total, cur)} paid back to ${txs[0].uniName}`} footer={<Foot onClose={onClose} label="Mark refunded" onGo={go} />}>
+      <div className="iform__grid">
+        <ul className="iform__wide cline">
+          {txs.map((t) => (
+            <li key={t.id}>
+              <span className="num">{t.id}</span> · {t.student} · {money(-t.amount, t.currency)}
+              {t.invoice ? ` on ${t.invoice}` : ''}
+            </li>
+          ))}
+        </ul>
+        <Field id="crf-date" label="Refund date" required error={tried ? err : null}>
+          <DateInput id="crf-date" value={date} invalid={tried && !!err} onChange={({ target: { value: v } }) => setDate(v)} />
+        </Field>
+        <Field id="crf-ref" label="Bank reference (optional)">
+          <TextInput id="crf-ref" value={ref} onChange={(e) => setRef(e.target.value)} />
+        </Field>
       </div>
     </Sheet>
   );

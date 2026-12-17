@@ -28,7 +28,7 @@ import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -174,7 +174,7 @@ export function LineRecord({
   const counts: Partial<Record<TabKey, number>> = { docs: docs.length, log: logs.length };
   // UI review, 8 Dec (C9): one primary button per state, wherever it sits: Raise invoice (or Request invoice) when the
   // line is ready for it, Mark paid once it's invoiced (or approved); an RP invoice in review is approved in its own row
-  const primary = (ACTION_FROM.raise as readonly string[]).includes(t.status) ? 'raise1' : (ACTION_FROM.request as readonly string[]).includes(t.status) ? 'request1' : [...ACTION_FROM.record, ...ACTION_FROM.pay].includes(t.status as never) ? 'pay1' : '';
+  const primary = (ACTION_FROM.raise as readonly string[]).includes(t.status) ? 'raise1' : (ACTION_FROM.request as readonly string[]).includes(t.status) ? 'request1' : [...ACTION_FROM.record, ...ACTION_FROM.pay].includes(t.status as never) ? 'pay1' : t.status === OWED_UNI ? 'refund1' : '';
   const kicker = (
     <p className="clr-head__kicker">
       <span className="clr-id">{t.id}</span>
@@ -232,7 +232,7 @@ export function LineRecord({
     // Jovial, 17 Dec: no View invoice in the record; Edit goes under More, first
     const all = [...tops, ...mains].filter((x) => x.id !== 'view-inv' && (seen.has(x.id) ? false : (seen.add(x.id), true)));
     // as buttons: its invoice (raise or request) and Mark paid; Edit, Credit note, Add lines and the rest in More
-    const asButton = (x: MenuItem) => x.id !== 'edit' && (x.id === primary || ['raise1', 'rp-inv', 'request1', 'pay1'].includes(x.id));
+    const asButton = (x: MenuItem) => x.id !== 'edit' && (x.id === primary || ['raise1', 'rp-inv', 'request1', 'pay1', 'refund1'].includes(x.id));
     const buttons = all.filter(asButton).sort((x, y) => Number(x.id === primary) - Number(y.id === primary));
     const rest = [...all.filter((x) => !asButton(x)), ...more(t)].filter((x) => x.id !== 'view-inv');
     const menu: MenuItem[] = [...rest.filter((x) => x.id === 'edit'), ...rest.filter((x) => x.id !== 'edit'), { id: 'copy-link', label: copied ? 'Link copied' : 'Copy link', icon: copied ? 'check' : 'copy', onPick: copy }];
@@ -326,7 +326,7 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
   const here = QUICK.findIndex((q) => q.key === quickOfTx(t));
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const off = here < 0;
-  const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? '';
+  const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? t.refundWhy ?? '';
   return (
     <section className="card clr-hero" aria-label="The line at a glance">
       <div className="clr-hero__money">
@@ -531,6 +531,7 @@ function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: C
           {/* UI review, 8 Dec (C12): numbers as chips that never wrap; an RP line shows its bill and the RP's invoice once */}
           {/* Jovial, 10 Dec: an RP line's invoice is the RP's file, shown once below as RP's invoice */}
           {(t.side === 'uni' || (t.invoice && !rpInv)) && <Row k={inv?.credit ? 'Credit note' : 'Invoice'}>{t.invoice ? <><span className="clr-id" title={t.invoice}>{t.invoice}</span>{inv ? ` · ${dayText(inv.date)}, ${inv.by}` : ''}</> : 'Not invoiced yet'}</Row>}
+          {t.refunded && <Row k="Refunded">{dayText(t.refunded.date)}{t.refunded.ref ? ` · Ref ${t.refunded.ref}` : ''}, {t.refunded.by}</Row>}
           {t.bill && <Row k="Bill"><span className="clr-id">{t.bill}</span></Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
           {rpInv && (

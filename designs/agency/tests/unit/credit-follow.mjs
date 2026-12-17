@@ -29,6 +29,14 @@ try {
     ok('B20 less on a paid line: only the difference, −400, on the credit note', !!cn && cn.amount === -400 && res.byId.get(u.id).status === 'Paid', `${cn?.amount} ${res.byId.get(u.id).status}`);
     ok('U20 less on a paid line: the minus line is Owed to the university, not owed to GSP', cn?.status === 'Owed to the university' && cn.owed === 0, `${cn?.status} ${cn?.owed}`);
     ok('B20 the kept RP line stays; its share is a Recovery, To recover', res.byId.get(rpK.id).amount === rpK.amount && rec?.type === 'Recovery' && rec.status === 'To recover' && Math.abs(rec.amount - (-400 * rpK.amount) / u.amount) < 0.02, `${rec?.type} ${rec?.status} ${rec?.amount}`);
+    // Jovial, 17 Dec: Mark refunded writes a refund record; the engine reads it and the line is Paid, refunded
+    const logs0 = store.commState().logs.length;
+    store.markRefunded(cn.uni, [cn.id], 400, cn.currency, '2026-12-10', 'BNK-77', 'Test'); res = run();
+    const cnR = res.byId.get(cn.id);
+    const rf = (store.commState().refunds ?? []).find((r) => r.txs.includes(cn.id));
+    ok('Refund: a refund record with the date and reference, no status written', !!rf && rf.date === '2026-12-10' && rf.ref === 'BNK-77' && !store.commState().overrides.some((o) => o.tx === cn.id && o.status), JSON.stringify(rf));
+    ok('Refund: the line is Paid, "Refunded to the university on …"', cnR.status === 'Paid' && cnR.owed === 0 && /^Refunded to the university on /.test(cnR.refundWhy ?? '') && cnR.refunded?.ref === 'BNK-77', `${cnR.status} ${cnR.refundWhy}`);
+    ok('Refund: logged on the line', store.commState().logs.length > logs0 && store.commState().logs.some((l) => /refunded to/.test(l.text) && l.txs?.includes(cn.id)), store.commState().logs[0]?.text);
     const n0 = res.txs.filter((x) => x.app === u.app && x.side === 'rp').length;
     store.requestInvoice(rpK.rp, [rec.id], 'Test'); res = run();
     ok('B20 once asked for, the recovery is kept once and adds no other line', res.txs.filter((x) => x.app === u.app && x.side === 'rp').length === n0 && res.txs.filter((x) => x.id === rec.id).length === 1, res.txs.filter((x) => x.app === u.app && x.side === 'rp').map((x) => `${x.id} ${x.type} ${x.amount}`).join());

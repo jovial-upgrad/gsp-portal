@@ -120,6 +120,9 @@ export type Tx = {
   payUnit?: string;
   /** QA r3b (N11): a minus line that went out on a credit note (an Adjustment the engine posted): shown as a Credit note. */
   onCreditNote?: boolean;
+  /** Jovial, 17 Dec: a line Owed to the university that GSP refunded (a refund record): when, its bank reference, who; and the words for it. */
+  refunded?: { date: string; ref?: string; by: string };
+  refundWhy?: string;
   /** Jovial, 17 Dec: a plus line raised by a More credit note (the university owes more): its RP and MP shares are Ready to request at once. */
   cnMore?: boolean;
   /** How it's worked out (GSP's views only: the sandbox's trace). */
@@ -1292,6 +1295,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     uniTxs.forEach((x) => {
       const t = x.onCreditNote ? uniTxs.find((b) => b.id === x.adjusts) : undefined;
       if (t && groupOf0('uni', t.status) === 'paid' && !t.creditSettled && (t.received ?? 0) >= t.amount - 0.005 && groupOf0('uni', x.status) === 'progress') Object.assign(x, { status: OWED_UNI, owed: 0, owedGross: 0 });
+      // Jovial, 17 Dec: once GSP has refunded it (Mark refunded, a refund record), it's Paid
+      const rf = x.status === OWED_UNI ? (state.refunds ?? []).find((r) => r.txs.includes(x.id)) : undefined;
+      if (rf) Object.assign(x, { status: 'Paid', refunded: { date: rf.date, ...(rf.ref ? { ref: rf.ref } : {}), by: rf.by }, refundWhy: `Refunded to the university on ${dayText(rf.date)}${rf.ref ? ` · Ref ${rf.ref}` : ''}` });
     });
     // Jovial, 2 Dec: the RP's master partner, its terms when the student starts. "All through the MP": GSP pays only the
     // MP and the RP gets no lines from GSP, unless an RP line on this student was already earned (it never moves).
