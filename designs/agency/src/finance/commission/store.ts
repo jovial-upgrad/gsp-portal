@@ -20,7 +20,7 @@ import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
+import { COMM_RULES, RECORD_STATUSES, RULE_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
@@ -823,6 +823,8 @@ export function pickTermsVersion(app: string, uni: string, until: string | null,
 export function setLineStatus(tx: string, status: TxStatus, was: string, reason: string, by: string) {
   // QA round 3 (S19): Invoiced, Paid and the other statuses a record gives come only from that record
   if ([...RECORD_STATUSES.uni, ...RECORD_STATUSES.rp].includes(status)) return false;
+  // Jovial, 17 Dec (U22, rule 17): Held and On hold come only from the rules
+  if ([...RULE_STATUSES.uni, ...RULE_STATUSES.rp].includes(status)) return false;
   setComm((s) => {
     const last = [...s.overrides].filter((o) => o.tx === tx).sort((a, b) => b.at - a.at)[0];
     const o = { id: id('ov'), tx, amount: last?.amount ?? null, due: last?.due ?? null, hold: last?.hold ?? false, reason, by, at: Date.now(), status };

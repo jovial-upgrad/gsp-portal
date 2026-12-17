@@ -258,7 +258,7 @@ try {
     const h = csv[0];
     const inv = uniL.find((t) => t.invoice && !t.reverses);
     const row = csv.find((r) => r[0] === inv?.id);
-    ok('1 Dec the CSV has Calculation ID, Promotion, Course, Transaction date and GST', ['Calculation ID', 'Promotion', 'Course', 'Transaction date', 'GST'].every((c) => h.includes(c)) && !!row && row[h.indexOf('Transaction date')] === state.invoices.find((i) => i.number === inv.invoice)?.date && row[h.indexOf('Calculation ID')] === inv.calc);
+    ok('1 Dec the CSV has Calculation ID, Promotion, Course, Transaction date and GST', ['Calculation ID', 'Promotion', 'Course', 'Transaction date', 'GST'].every((c) => h.includes(c)) && !!row && row[h.indexOf('Transaction date')] === (inv.txDateSet || inv.trigger) /* Jovial, 17 Dec (U41): the line's date, its Invoice on date */ && row[h.indexOf('Calculation ID')] === inv.calc);
     const aud = uniL.find((t) => t.currency === 'AUD' && t.gst), other = uniL.find((t) => t.currency !== 'AUD');
     ok('1 Dec GST is its own figure on AUD lines, blank on others', !!aud && lines.gstOf(aud) === aud.gst && (!other || lines.gstOf(other) === ''), `${aud?.id} ${aud?.gst}`);
   }

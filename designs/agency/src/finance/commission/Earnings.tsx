@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
+import { recoveryLeft } from './lines';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
@@ -665,6 +666,7 @@ function RpLines({ txs, paidOn, paidRef, invoices, note, onPreview, openApp }: {
                 </td>
                 <td className="num ern-r cstack__half" data-k="Amount">
                   {money(t.amount, t.currency)}
+                  {recoveryLeft(t) && <span className="ern-sub num">{recoveryLeft(t)}</span>}
                   {isEstimate(t) && <span className="ern-sub">{ESTIMATE}</span>}
                   {/* S15: shown as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
                   {t.status === READY_RP && <span className="ern-sub">GSP has been paid: this amount stands.</span>}

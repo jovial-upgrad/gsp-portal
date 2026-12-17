@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
+import { recoveryLeft } from './lines';
 import { Icon } from '../../components/Icon';
 import { PreviewSheet } from '../../components/DocView';
 import { Sheet } from '../../components/Sheet';
@@ -368,6 +369,7 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, pai
               </td>
               <td className="num ctab__num cstack__half" data-k={rpView ? 'Amount' : undefined}>
                 {money(t.amount, t.currency)}
+                {recoveryLeft(t) && <span className="iw-sub">{recoveryLeft(t)}</span>}
                 {!rpView && !!t.gst && <span className="iw-sub">+ GST {money(t.gst, t.currency)}</span>}
                 {isEstimate(t) && <span className="iw-sub">{ESTIMATE}</span>}
                 {/* S15: shown to the RP as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}

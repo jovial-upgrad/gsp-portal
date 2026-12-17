@@ -37,7 +37,7 @@ const ID = 'T00492014';
     const over = await p.locator('.lw-panel').innerText();
     ok(/Who pays whom/.test(over) && (await p.locator('.clr-node--uni').count()) === 1 && (await p.locator('.clr-node--gsp').count()) === 1 && (await p.locator('.clr-node--rp').count()) === 1, `${W} Overview: Who pays whom, University → GSP → RP`);
     ok(/This line/.test(await p.locator('.clr-flow').innerText()), `${W} the flow marks this line's leg`);
-    ok(/The line/.test(over) && /Application/.test(over) && /Transaction date/.test(over) && /Due/.test(over) && /Invoice/.test(over) && /AUD/.test(over) && /Earned on/.test(over), `${W} Overview: The line, with AUD and Earned on`);
+    ok(/The line/.test(over) && /Application/.test(over) && /Line date/.test(over) && !/Transaction date/.test(over) && /Invoice date/.test(over) && /Due/.test(over) && /Invoice/.test(over) && /AUD/.test(over), `${W} Overview: The line, with AUD, one Line date and the invoice date (Jovial, 17 Dec, U41)`);
     await p.locator('.lw [role=tab]', { hasText: /^Line$/ }).first().click(); await wait(300);
     const line = await p.locator('.lw-panel').innerText();
     ok(/Key details[\s\S]*Tuition fee a year/.test(line) && /What it is/.test(line) && /Invoice and payment/.test(line), `${W} Line: Key details, What it is, Invoice and payment`);

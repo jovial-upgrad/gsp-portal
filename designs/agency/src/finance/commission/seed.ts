@@ -629,9 +629,8 @@ export const sampleRpPayments = (): RpPayment[] => [
   { id: 'rpp-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-26', by: JOANA, at: at('2026-05-26'), ref: 'AWX-20260526-0918' },
 ];
 
-export const sampleOverrides = (): Override[] => [
-  { id: 'ov-1', tx: r('GSP-23490', 'p1'), amount: null, due: null, hold: true, reason: 'Waiting for Himalayan Study Centre’s payment details by email before paying.', by: RHYTHM, at: at('2026-10-02') },
-];
+// Jovial, 17 Dec (B25, C60, rule 17): no hold set by hand (ov-1, on GSP-23490's RP line, is gone): holds come from the rules only
+export const sampleOverrides = (): Override[] => [];
 
 /**
  * QA round 3: the monthly Exports for Xero Finance has already done, as records. Each month up to November 2026 went

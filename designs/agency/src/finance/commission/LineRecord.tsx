@@ -25,10 +25,10 @@ import { StatusPill, reducedWords, shortWords } from './parts';
 import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
-import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
+import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, OWED_UNI, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -326,12 +326,13 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
   const here = QUICK.findIndex((q) => q.key === quickOfTx(t));
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const off = here < 0;
-  const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? t.refundWhy ?? '';
+  const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? t.withdrewWhy ?? t.refundWhy ?? '';
   return (
     <section className="card clr-hero" aria-label="The line at a glance">
       <div className="clr-hero__money">
         <span className="clr-k">Amount</span>
         <span className={`clr-hero__amt num${off ? ' is-void' : ''}`}>{money(t.amount, t.currency)}</span>
+        {recoveryLeft(t) && <span className="clr-hero__gst num">{recoveryLeft(t)}</span>}
         <span className="clr-hero__gst num">
           {t.gst ? (
             <>
@@ -388,6 +389,7 @@ function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; 
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   const txDate = txDateOf(t, s);
+  const invDate = invoiceDateOf(t, s);
   const late = LATE.includes(t.status);
   return (
     <div className="clr-over">
@@ -414,7 +416,9 @@ function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; 
           {t.side === 'rp' && <Fact k={t.mp ? 'Master partner' : 'RP'}>{t.rpName}{t.viaRpName ? <span className="clr-fact__note">via {t.viaRpName}</span> : null}</Fact>}
           <Fact k="Course">{t.course || none}</Fact>
           {/* Suman, 7 Dec (R492): a transaction date Finance set by hand says so */}
-          <Fact k="Transaction date">{t.txDateSet ? <>{dayText(t.txDateSet)}<span className="clr-fact__note">Set by Finance</span></> : txDate ? dayText(txDate) : <span className="cmuted">Once invoiced</span>}</Fact>
+          {/* Jovial, 17 Dec (U41, rule 3.2): one date for the line, its Invoice on date (Transaction date and Line date were the same thing), and the invoice's date where it's invoiced */}
+          <Fact k="Line date">{t.txDateSet ? <>{dayText(t.txDateSet)}<span className="clr-fact__note">Set by Finance</span></> : txDate ? <>{dayText(txDate)}{t.estimated ? <span className="clr-fact__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Fact>
+          {invDate && <Fact k={t.side === 'uni' ? 'Invoice date' : 'RP’s invoice date'}>{dayText(invDate)}</Fact>}
           {/* QA round 3 (S20): a university line is due only once it's invoiced */}
           <Fact k="Due">
             {t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <><span className="cmuted">Once invoiced</span>{t.claimEnds ? <span className="clr-fact__note">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? <span className={late ? 'clr-late' : undefined}>{dayText(t.due)}</span> : <span className="cmuted">Not filled in yet</span>}
@@ -422,7 +426,6 @@ function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; 
           <Fact k={t.side === 'uni' ? (inv?.credit ? 'Credit note' : 'Invoice') : 'RP’s invoice'}>
             {t.side === 'uni' ? t.invoice ? <span className="clr-id" title={t.invoice}>{t.invoice}</span> : <span className="cmuted">Not invoiced yet</span> : rpInv ? <span className="clr-id" title={rpInv.file.name}>{rpInv.file.name}</span> : t.requested ? <span className="cmuted">Asked {dayText(t.requested)}, not sent yet</span> : <span className="cmuted">Not asked yet</span>}
           </Fact>
-          <Fact k="Line date">{t.trigger ? <>{dayText(t.trigger)}{t.estimated ? <span className="clr-fact__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Fact>
           {/* Jovial, 14 Dec: the line in AUD, at the rate kept for it, or as Finance entered it (R494) */}
           <Fact k="AUD">{t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="clr-fact__note">{audSource(t).replace(/^./, (c) => c.toUpperCase())}</span></> : <span className="cmuted">No AUD rate for {t.currency} in Admin › Currency exchange</span>}</Fact>
           {t.feeSet != null && <Fact k="Course fee">{money(t.feeSet, t.currency)}<span className="clr-fact__note">Set by Finance</span></Fact>}
@@ -740,7 +743,8 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
           {sum?.uniRate && <Row k="Rate">{sum.uniRate}{sum.uniRateWhy ? <span className="lw-quiet"> · {sum.uniRateWhy}</span> : null}</Row>}
           {t.feeSet != null && <Row k="Course fee">{money(t.feeSet, t.currency)}<span className="lw-quiet"> · set by Finance</span></Row>}
           {sum?.fee != null && <Row k="Fee a year">{money(sum.fee, sum.currency)}{sum.scholarship ? <span className="lw-quiet"> · scholarship {money(sum.scholarship, sum.currency)}</span> : null}</Row>}
-          {sum?.trigger && <Row k="Earned">{sum.trigger}</Row>}
+          {/* Jovial, 17 Dec (U42, R606): no Earned on: Invoice on dates the line and makes it Ready to invoice */}
+          {sum?.trigger && <Row k="Invoice on">{invoiceOnText(T)}</Row>}
           {sum?.payUnit && <Row k="Paid per">{sum.payUnit}{sum.periods ? <span className="lw-quiet"> · {sum.periods} study periods</span> : null}</Row>}
           {sum?.chargeable && <Row k="Chargeable for">{sum.chargeable}</Row>}
         </dl>
@@ -750,13 +754,12 @@ function UniTab({ t, s, res, a, en }: { t: Tx; s: CommState; res: Result; a?: Ap
           <Row k="Rates by level">{ratesText(T, cur) || none}</Row>
           {T.rateRows.length > 0 && <Row k="Exceptions"><span className="cpre">{T.rateRows.map((r, i) => rowLabel({ ...r, src: 'row', idx: i + 1 }, cur)).join('\n')}</span></Row>}
           <Row k="Fee basis">{FEE_BASIS_LABEL[T.feeBasis] ?? T.feeBasis}</Row>
-          <Row k="When earned">{T.trigger}{T.trigger === 'Withdrawal deadline' && T.triggerWeeks != null ? `, ${T.triggerWeeks} weeks after the start` : ''}</Row>
           <Row k="Commission frequency">{T.payUnit}</Row>
           <Row k="Chargeable for">{chargeText(T.charge, cur)}</Row>
           <Row k="Pays within">{T.payDays} days</Row>
           {T.claimMonths != null && <Row k="Invoice window">{T.claimMonths} months after the study period</Row>}
           {T.gst != null && <Row k="GST">{pct(T.gst)}</Row>}
-          <Row k="Invoiced on">{T.invoiceOn ? `${T.invoiceOn}${T.invoiceWeeks ? `, plus ${T.invoiceWeeks} weeks` : ''}` : 'When earned'}</Row>
+          <Row k="Invoice on">{invoiceOnText(T)}<span className="lw-quiet"> · the line’s date; Ready to invoice from it{invoiceOnOf(T).weeks ? ' plus the weeks' : ''}</span></Row>
           {T.cap != null && <Row k="Cap per student">{money(T.cap, cur)}<span className="lw-quiet"> · the whole commission over the course</span></Row>}
         </dl>
       </Card>
@@ -972,7 +975,7 @@ function WorkingTab({ t, s, res, apps }: { t: Tx; s: CommState; res: Result; app
 
 /** The log (Nesil's timeline): newest first, with who did it. */
 function LogTab({ t, logs }: { t: Tx; logs: CommState['logs'] }) {
-  if (!logs.length) return <Empty icon="clock" title="Nothing done to this line yet" text={`Its status comes from ${t.side === 'uni' ? 'its earned date' : 'its university line'}.`} />;
+  if (!logs.length) return <Empty icon="clock" title="Nothing done to this line yet" text={`Its status comes from ${t.side === 'uni' ? 'its date (Invoice on)' : 'its university line'}.`} />;
   return (
     <div className="card clr-card">
       <ol className="clr-log">

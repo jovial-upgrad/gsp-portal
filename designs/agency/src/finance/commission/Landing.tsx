@@ -23,7 +23,8 @@ import '../../admin/dashboards/dashboards.css';
 import './overview-n.css';
 
 /** What's still owed on a line: its amount less what's already come in. */
-const owed = (t: Tx) => t.amount - (t.received ?? 0);
+// Jovial, 17 Dec (B15): a recovery partly set off counts only what's still to recover
+const owed = (t: Tx) => t.amount - (t.received ?? 0) + (t.recovered ?? 0);
 const owedAud = (t: Tx) => (t.aud ? (t.aud.aud * owed(t)) / (t.amount || 1) : null);
 /** Lines' money: by currency, and in AUD (lines with no AUD rate are counted apart). */
 function totals(xs: Tx[]) {

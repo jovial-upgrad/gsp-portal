@@ -687,8 +687,21 @@ export const RECORD_STATUSES: Record<Side, readonly TxStatus[]> = {
   uni: ['Invoiced', 'Overdue', 'Owed to the university', 'Paid', 'Not payable'],
   rp: ['Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'],
 };
-/** What Change status offers a line's side: every status no record has to stand behind. */
-export const handStatuses = (side: Side): TxStatus[] => STATUSES_OF[side].filter((x) => !RECORD_STATUSES[side].includes(x));
+/** Jovial, 17 Dec (U22, rules 10.3 and 17): Held and On hold come only from the rules (missing terms or key details, a
+ *  suspended RP): never set by hand. Paid and Not payable have their own actions (Mark paid, Mark not payable, Credit
+ *  note); a recovery's To recover and Recovered come from its clawback and the payment that sets it off. */
+export const RULE_STATUSES: Record<Side, readonly TxStatus[]> = { uni: ['Held'], rp: ['On hold'] };
+const OWN_ACTION: Record<Side, readonly TxStatus[]> = { uni: ['Paid', 'Not payable', 'Owed to the university'], rp: ['Paid', 'Not payable', 'To recover', 'Recovered'] };
+/** What Change status offers a line's side: every status no record or rule has to stand behind. */
+export const handStatuses = (side: Side): TxStatus[] => STATUSES_OF[side].filter((x) => !RECORD_STATUSES[side].includes(x) && !RULE_STATUSES[side].includes(x));
+/** Jovial, 17 Dec (U22): what Change status offers a line, from where it is: nothing on a line a rule holds (it moves
+ *  once the cause is fixed); on a line edited in place (invoiced, requested or paid this month, or Edit (paid)) any
+ *  status but a rule's or one with its own action; else the hand statuses. */
+export function statusChoices(side: Side, now: TxStatus, inPlace: boolean): TxStatus[] {
+  if (RULE_STATUSES[side].includes(now)) return [];
+  const all = inPlace ? STATUSES_OF[side].filter((x) => !RULE_STATUSES[side].includes(x) && !OWN_ACTION[side].includes(x)) : handStatuses(side);
+  return all.filter((x) => x !== now);
+}
 
 /** The status groups (the Commission lines page's tabs, but Not counted, which shows under All). */
 export const GROUPS = [
