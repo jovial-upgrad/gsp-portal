@@ -5,6 +5,7 @@
 // Runs the engine and the store over the seeded records (no browser).
 //   cd designs/agency && node tests/unit/line-rules.mjs
 import { createServer } from 'vite';
+import * as legacy from './legacy-records.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -274,7 +275,7 @@ try {
     const d = fresh().find((x) => ![a.id, b.id, c.id].includes(x.id));
     if (d) {
       const got = Math.round(d.amount * 50) / 100;
-      const outD = store.shortPayment([{ tx: d.id, invoice: d.invoice, uni: d.uni, paid: got }], 'SP-L1', 'Lower fee', '2026-12-01', 'Tester', d.currency, undefined, extra);
+      const outD = legacy.shortPayment(store, engine, [{ tx: d.id, invoice: d.invoice, uni: d.uni, paid: got }], 'SP-L1', 'Lower fee', '2026-12-01', 'Tester', d.currency, extra);
       r = run().res;
       // R281 (Jovial, 3 Dec): not in an Export for Xero yet, it's edited down and Paid; once exported, credit and re-invoice
       if (outD.edited.includes(d.id)) ok('R281 paid less, not exported yet: the line is edited down to what came in, Paid, no credit note', !r.byId.get(d.id)?.credited && Math.abs(r.byId.get(d.id).amount - got) < 0.01 && r.byId.get(d.id).status === 'Paid' && !outD.credits.length);
@@ -287,7 +288,7 @@ try {
       store.recordPayment(e.uni, [e.id], part, e.currency, '2026-12-01', 'Tester', { [e.id]: part }, {});
       r = run().res;
       const pp = r.byId.get(e.id);
-      store.writeOff(e.id, Math.round((e.amount - part) * 100) / 100, e.currency, 'Won’t be collected', 'Tester');
+      legacy.writeOff(store, e.id, Math.round((e.amount - part) * 100) / 100, 'Won’t be collected', 'Tester');
       r = run().res;
       ok('E39 write off the rest of a line paid in part (old data): it counts as Paid', ['Invoiced', 'Overdue'].includes(pp?.status) && r.byId.get(e.id)?.status === 'Paid', `${pp?.status} → ${r.byId.get(e.id)?.status}`);
     } else ok('E39 write off: a line to test', false, 'none left');

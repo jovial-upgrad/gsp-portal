@@ -3,6 +3,7 @@
 // (/ADJ{n}, on a new invoice or CN-{invoice}); a write-off is Not owed or Won't be collected (bad debt); each line goes
 // out once.   cd designs/agency && node tests/unit/xero.mjs
 import { createServer } from 'vite';
+import * as legacy from './legacy-records.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -76,7 +77,7 @@ try {
   const pp = r.txs.find((x) => x.side === 'uni' && ['Invoiced', 'Overdue'].includes(x.status) && x.amount > 0 && !x.adjusts && x.id !== t?.id);
   if (pp) {
     store.recordPayment(pp.uni, [pp.id], pp.amount / 2, pp.currency, ctx.today, 'Test', { [pp.id]: pp.amount / 2 }, { [pp.id]: 'Part payment' }, { name: X.banks[0].name, got: { amount: pp.amount / 2, currency: X.banks[0].currency } });
-    store.writeOff(pp.id, pp.amount / 2, pp.currency, 'Rate dispute', 'Test', X.writeOffKinds[1]);
+    legacy.writeOff(store, pp.id, pp.amount / 2, 'Rate dispute', 'Test', X.writeOffKinds[1]);
     settle();
     r = res();
     ok('4. the receipt keeps its bank account and what landed', store.commState().receipts.slice(-1)[0].bank === X.banks[0].name && store.commState().receipts.slice(-1)[0].got.currency === X.banks[0].currency);

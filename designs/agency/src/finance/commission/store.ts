@@ -20,7 +20,7 @@ import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, roundMoney, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, type ShortPay, payFor } from './model';
+import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
@@ -631,7 +631,8 @@ export function changeAmounts(items: { tx: string; invoice: string; uni: string;
     let invoices = s.invoices;
     const uni = items[0]?.uni ?? '';
     if (ups.length && number) {
-      invoices = [...invoices, { number, uni, date: day, txs: ups, by, at }];
+      // Jovial, 17 Dec: a More credit note carries the difference on its own number, paid like an invoice
+      invoices = [...invoices, { number, uni, date: day, txs: ups, by, at, ...(via === 'Credit note' ? { creditMore: true } : {}) }];
       out.invoice = number;
     }
     let k = 0;
@@ -655,7 +656,6 @@ export function changeAmounts(items: { tx: string; invoice: string; uni: string;
 export function recordExport(month: string, sales: string[], bills: string[], by: string) {
   setComm((s) => withLog({ ...s, exports: [...(s.exports ?? []), { id: id('xe'), month, sales, bills, by, at: Date.now() }] }, lineLog(by, `${by} exported ${month} for Xero: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} ${bills.length === 1 ? 'bill line' : 'bill lines'}`, [...sales, ...bills].filter((x) => !x.startsWith('wo:')))));
 }
-/** Writes off the rest of a line paid short (Q44): the same Finance person may do it; the line counts as Paid. */
 /** A university's clawback on a line it paid (R106): the RP's share becomes a recovery line, set against its next payment. */
 export function recordClawback(tx: string, amount: number, cur: string, reason: string, date: string, by: string) {
   setComm((s) => withLog({ ...s, clawbacks: [...(s.clawbacks ?? []), { id: id('cb'), tx, amount, reason, date, by, at: Date.now() }] }, lineLog(by, `${by} recorded a clawback of ${money(amount, cur)} on ${tx}: ${reason}`, [tx])));
@@ -697,80 +697,8 @@ export function creditAndReinvoice(items: { tx: string; invoice: string; uni: st
   });
   return made;
 }
-/**
- * The way a short payment goes for a line (Jovial, 3 Dec, in Suman's doc; R281): **edit** while it isn't in an Export
- * for Xero yet (its invoice is still this month's in the books), **credit** once it has gone out.
- */
-export const shortPathOf = (s: Pick<CommState, 'exports'>, tx: string): ShortPay['path'] => (exportedTx(s, tx) ? 'credit' : 'edit');
-/**
- * A university paid less than invoiced and no more is coming (Jovial, 3 Dec, R281; was Suman, 1 Dec: always credit and
- * re-invoice). Line by line, by `shortPathOf`:
- * - **edit**: the line isn't in an Export for Xero yet, so it's edited down to what came in (in place, as Edit amount
- *   does, logged with the old and new amounts) and the payment is recorded on it: Paid. No credit note.
- * - **credit**: it has gone out to Xero, so its invoice is credited in full (CN-{invoice}) and the line invoiced again
- *   at what came in on a new invoice (`number`, typed by Finance), with the payment recorded on that: Paid.
- * Either way the short payment is kept (`shorts`), so the RP's line and its notice lines on top shrink by the same
- * proportion. Small amounts the same (no write-off threshold). `extra`: the portal's enrolments, so new lines get IDs.
- */
-export function shortPayment(items: { tx: string; invoice: string; uni: string; paid: number; also?: string[] }[], number: string, reason: string, date: string, by: string, cur: string, bank?: { name: string; got: { amount: number; currency: string } }, extra: Enrolment[] = []) {
-  const out = { credits: [] as string[], invoice: '', paid: [] as string[], edited: [] as string[] };
-  if (!items.length) return out;
-  // every line kept as the portal keeps it first, so the edited line's kept amount is the one that changes
-  setComm((s) => settleAll(s, ctxOf(), extra));
-  const res0 = compute(state, ctxOf(), extra);
-  const lineOf = (tx: string) => res0.byId.get(tx);
-  const edits = items.filter((x) => shortPathOf(state, x.tx) === 'edit');
-  const credits = items.filter((x) => shortPathOf(state, x.tx) === 'credit');
-  const at = Date.now();
-  const rec = (x: (typeof items)[number], path: ShortPay['path'], more: Partial<ShortPay> = {}): ShortPay => {
-    const t = lineOf(x.tx);
-    const invoiced = t?.amount ?? x.paid;
-    // what the line ends at: anything that came in on it before, plus this payment
-    const paidAll = roundMoney((path === 'edit' ? t?.received ?? 0 : 0) + x.paid, cur);
-    return { id: id('sp'), tx: x.tx, invoice: x.invoice, uni: x.uni, invoiced, paid: paidAll, path, reason, date, by, at, ...more };
-  };
-  // the same month: the invoiced line is edited down to what came in, then paid
-  if (edits.length) {
-    const recs = edits.map((x) => rec(x, 'edit'));
-    setComm((s) => {
-      let next: CommState = { ...s, shorts: [...(s.shorts ?? []), ...recs] };
-      recs.forEach((r) => {
-        const fr = next.frozen[r.tx];
-        next = withLog(
-          {
-            ...next,
-            frozen: fr ? { ...next.frozen, [r.tx]: { ...fr, amount: r.paid, base: r.paid } } : next.frozen,
-            overrides: [...next.overrides, { id: id('ov'), tx: r.tx, amount: r.paid, due: null, hold: false, reason: `Paid less: ${reason}`, by, at, via: 'Edit amount' as const }],
-          },
-          lineLog(by, `${by} edited ${r.tx} on ${r.invoice} down to what ${uniName(r.uni)} paid: ${money(r.invoiced, cur)} → ${money(r.paid, cur)}. Not in an Export for Xero yet, so no credit note. Paid less: ${reason}`, [r.tx], { uni: r.uni }),
-        );
-      });
-      return next;
-    });
-    setComm((s) => settleAll(s, ctxOf(), extra));
-    const paid = Object.fromEntries(edits.map((x) => [x.tx, x.paid]));
-    recordPayment(edits[0].uni, edits.map((x) => x.tx), roundMoney(edits.reduce((n, x) => n + x.paid, 0), cur), cur, date, by, paid, {}, bank && credits.length ? { ...bank, got: { ...bank.got, amount: roundMoney((bank.got.amount * edits.reduce((n, x) => n + x.paid, 0)) / Math.max(0.01, items.reduce((n, x) => n + x.paid, 0)), bank.got.currency) } } : bank);
-    out.edited = edits.map((x) => x.tx);
-    out.paid.push(...out.edited);
-  }
-  // an earlier month, already exported: credit in full and invoice again at what came in
-  if (credits.length) {
-    const recs = credits.map((x) => rec(x, 'credit', { reissue: number.trim() }));
-    out.credits = creditAndReinvoice(credits.map((x) => ({ tx: x.tx, invoice: x.invoice, uni: x.uni, amount: x.paid, also: x.also })), `Paid less: ${reason}`, by, true, number);
-    setComm((s) => ({ ...s, shorts: [...(s.shorts ?? []), ...recs.map((r) => ({ ...r, credit: out.credits.find((c) => c.startsWith(`CN-${r.invoice}`)) }))] }));
-    setComm((s) => settleAll(s, ctxOf(), extra));
-    const res = compute(commState(), ctxOf(), extra);
-    const inv = number.trim();
-    const fresh = res.txs.filter((t) => t.side === 'uni' && t.invoice === inv && !t.credited);
-    const paid = Object.fromEntries(fresh.map((t) => [t.id, t.amount]));
-    const amount = roundMoney(fresh.reduce((n, t) => n + t.amount, 0), cur);
-    const part = bank && edits.length ? { ...bank, got: { ...bank.got, amount: roundMoney((bank.got.amount * amount) / Math.max(0.01, items.reduce((n, x) => n + x.paid, 0)), bank.got.currency) } } : bank;
-    if (fresh.length) recordPayment(credits[0].uni, fresh.map((t) => t.id), amount, cur, date, by, paid, {}, part);
-    out.invoice = inv;
-    out.paid.push(...fresh.map((t) => t.id));
-  }
-  return out;
-}
+// Jovial, 17 Dec (R507, R536): no Paid less (short payment) or Write off actions: old shorts and writeOffs records stay
+// readable (the engine reads them), but nothing records new ones
 /**
  * Finance records that a student withdrew (17 Nov): the university said so. The application's stage stays. Lines
  * triggered after the date become Not payable; the invoiced ones not yet paid are credited (no new invoice).
@@ -802,9 +730,6 @@ export function followUniLine(tx: string, uni: string, reason: string, by: strin
 /** 18 Nov: a follow-up on an unpaid invoice (expected payment date, comment, escalate), logged on its lines. */
 export function saveFollowUp(f: Omit<FollowUp, 'by' | 'at'>, txs: string[], by: string) {
   setComm((s) => withLog({ ...s, followUps: [...(s.followUps ?? []), { ...f, by, at: Date.now() }] }, lineLog(by, `${by} followed up invoice ${f.invoice}${f.expected ? `: expected ${f.expected}` : ''}${f.escalate ? ', escalated' : ''}${f.comment ? `. ${f.comment}` : ''}`, txs)));
-}
-export function writeOff(tx: string, amount: number, cur: string, reason: string, by: string, kind?: string) {
-  setComm((s) => withLog({ ...s, writeOffs: [...(s.writeOffs ?? []), { id: id('wo'), tx, amount, reason, by, at: Date.now(), ...(kind ? { kind } : {}) }] }, lineLog(by, `${by} wrote off ${money(amount, cur)} on ${tx}${kind ? ` (${kind})` : ''}: ${reason}`, [tx])));
 }
 export function requestInvoice(rp: string, txs: string[], by: string) {
   setComm((s) => withLog({ ...s, requests: [...s.requests, { id: id('rq'), rp, txs, date: todayIso(), by, at: Date.now() }] }, lineLog(by, `${by} requested ${rpName(rp)}’s invoice`, txs, { rp })));

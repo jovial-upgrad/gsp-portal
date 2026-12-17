@@ -5,6 +5,7 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { todayIso } from '../../institution/data/records';
 import { downloadCsv, useAsk } from '../../institution/records/parts';
 import { Icon } from '../../components/Icon';
+import { Seg } from '../../admin/dashboards/shared';
 import '../../components/filepick.css';
 import { FilePick, numOf, numText } from './parts';
 import { DateInput } from '../../components/DateInput';
@@ -13,7 +14,7 @@ import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
 import { addLines, changeAmounts, commState, studentWithdrew } from './store';
 import type { Enrolment } from './model';
-import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
+import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, NOT_PAYABLE, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
@@ -238,6 +239,8 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
  */
 export const canCreditNote = (sel: Tx[], payerOf: (uni: string) => string = (u) => u, res?: Result) => sel.length > 0 && sel.every((t) => (!res || roundMoney(t.amount + res.txs.filter((x) => x.adjusts === t.id && !x.credited).reduce((n, x) => n + x.amount, 0), t.currency) > 0.005) && t.side === 'uni' && !!t.invoice && (CREDITABLE.includes(t.status) || groupOf(t.side, t.status) === 'paid') && !t.adjusts && !t.reverses && !t.credited && t.amount > 0) && new Set(sel.map((t) => `${payerOf(t.uni)}|${t.currency}`)).size === 1;
 export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = [] }: { txs: Tx[] | null; res: Result; by: string; taken: string[]; onClose: () => void; onDone: (msg: string) => void; extra?: Enrolment[] }) {
+  // Jovial, 17 Dec: Nesil's credit note: a Less / More switch, the amount to credit (empty), the next number filled in,
+  // an optional why, and the RP's line that follows. Only the difference is posted (our model: an Adjustment line).
   const [way, setWay] = useState<'less' | 'more'>('less');
   const [amt, setAmt] = useState<Record<string, number | null>>({});
   const [no, setNo] = useState('');
@@ -247,22 +250,30 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
   const nowOf = (t: Tx) => roundMoney(t.amount + res.txs.filter((x) => x.adjusts === t.id && !x.credited).reduce((n, x) => n + x.amount, 0), t.currency);
   useEffect(() => {
     setWay('less');
-    setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, nowOf(t)])));
+    setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, null])));
     // the next number of Finance's own sequence, free to change
-    let n = commState().invoices.filter((i) => i.credit).length + 1;
+    let n = commState().invoices.filter((i) => i.credit || i.creditMore).length + 1;
     while (taken.includes(withPrefix(String(n).padStart(4, '0'), prefix))) n++;
-    setNo(String(n).padStart(4, '0'));
+    setNo(withPrefix(String(n).padStart(4, '0'), prefix));
     setWhy('');
     setTried(false);
   }, [txs]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!txs) return null;
   const cur = txs[0].currency;
-  const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || !(amt[t.id]! > 0) ? 'Enter the amount to credit.' : way === 'less' && amt[t.id]! > nowOf(t) + 0.005 ? `It can’t be more than the line: ${money(nowOf(t), t.currency)}.` : null);
+  const one = txs.length === 1;
+  const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || !(amt[t.id]! > 0) ? 'Enter the amount to credit, as a number.' : way === 'less' && amt[t.id]! > nowOf(t) + 0.005 ? `No more than the line’s ${money(nowOf(t), t.currency)}.` : null);
   const full = no.trim() ? withPrefix(no, prefix) : '';
   const noErr = cnNumberErr(full, taken);
   const bad = txs.some(lineErr) || !!noErr;
   const sum = roundMoney(txs.reduce((n, t) => n + (amt[t.id] ?? 0), 0), cur);
-  const newOf = (t: Tx) => roundMoney(nowOf(t) + (way === 'less' ? -1 : 1) * (amt[t.id] ?? 0), t.currency);
+  const sign = way === 'less' ? -1 : 1;
+  const newOf = (t: Tx) => roundMoney(nowOf(t) + sign * (amt[t.id] ?? 0), t.currency);
+  // the RP's (and its MP's) lines that follow: kept ones get the difference as their own line (a Recovery when less)
+  const follows = txs.flatMap((t) =>
+    res.txs
+      .filter((r) => r.side === 'rp' && r.matches === t.id && r.status !== NOT_PAYABLE && t.amount)
+      .map((r) => ({ r, n: roundMoney((sign * (amt[t.id] ?? 0) * r.amount) / t.amount, r.currency) })),
+  ).filter((x) => Math.abs(x.n) >= 0.01);
   const go = () => {
     setTried(true);
     if (bad) {
@@ -270,9 +281,9 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
       return;
     }
     const out = changeAmounts(txs.map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, amount: newOf(t) })), why.trim(), by, way === 'more' ? full : undefined, extra, 'Credit note', way === 'less' ? full : undefined);
-    const who = txs.length === 1 ? txs[0].id : `${txs.length} lines`;
-    const settled = way === 'less' && txs.every((t) => newOf(t) <= 0.005);
-    onDone(way === 'less' ? `Credit note ${out.credits.join(', ') || full} raised: ${money(sum, cur)} off ${who}${settled ? ', credited in full' : ''}. It goes to Xero in the next Export for Xero.` : `Credit note ${out.invoice || full} raised: ${money(sum, cur)} more on ${who}. It goes to Xero in the next Export for Xero.`);
+    const who = one ? txs[0].id : `${txs.length} lines`;
+    const rps = [...new Set(follows.map((x) => x.r.rpName))];
+    onDone(`Credit note ${(way === 'less' ? out.credits.join(', ') : out.invoice) || full} raised: ${way} ${money(sum, cur)} on ${who}.${rps.length ? ` ${rps.join(' and ')}’s ${rps.length === 1 ? 'line follows' : 'lines follow'}.` : ''}`);
   };
   return (
     <Sheet
@@ -280,13 +291,15 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
       onClose={onClose}
       center
       className="iform ccn2"
-      title={`Credit note: ${txs.length === 1 ? txs[0].id : `${txs.length} lines`}`}
-      sub={`${txs[0].uniName} · invoice ${[...new Set(txs.map((t) => t.invoice))].join(', ')}`}
+      title={`Credit note on ${one ? txs[0].id : `${txs.length} lines`}`}
+      sub={`${txs[0].uniName} · invoice ${[...new Set(txs.map((t) => t.invoice))].join(', ')} · ${money(roundMoney(txs.reduce((n, t) => n + nowOf(t), 0), cur), cur)}`}
       footer={
         <div className="asf">
-          <p className="asf__say" role="status">
-            {bad && tried ? 'Check the fields marked above.' : `${way === 'less' ? 'Takes' : 'Adds'} ${money(sum, cur)} ${way === 'less' ? 'off' : 'to'} ${txs.length === 1 ? 'the line' : `${txs.length} lines`}, on ${full || 'its number'}, dated today.`}
-          </p>
+          {bad && tried && (
+            <p className="asf__say" role="status">
+              Check the fields marked above.
+            </p>
+          )}
           <div className="asf__acts">
             <Button variant="secondary" onClick={onClose}>
               Cancel
@@ -297,28 +310,37 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
       }
     >
       <div className="iform__grid">
-        <fieldset className="iform__wide ccn2__way">
-          <legend>The university pays</legend>
-          <label className="ichoice">
-            <input type="radio" name="ccn2-way" checked={way === 'less'} onChange={() => (setWay('less'), setAmt(Object.fromEntries(txs.map((t) => [t.id, nowOf(t)]))))} />
-            <span>Less than invoiced <span className="cmuted">(a credit note)</span></span>
-          </label>
-          <label className="ichoice">
-            <input type="radio" name="ccn2-way" checked={way === 'more'} onChange={() => (setWay('more'), setAmt(Object.fromEntries(txs.map((t) => [t.id, null]))))} />
-            <span>More than invoiced <span className="cmuted">(a positive credit note)</span></span>
-          </label>
-        </fieldset>
+        <div className="iform__wide">
+          <Seg
+            label="Less or more"
+            id="ccn2-way"
+            opts={[
+              ['less', 'Less: GSP gives money back'],
+              ['more', 'More: the university owes more'],
+            ]}
+            value={way}
+            onChange={setWay}
+          />
+        </div>
         {txs.map((t) => (
-          <Field key={t.id} id={`ccn2-${t.id}`} className="iform__wide" label={`${t.id} · ${t.student}: amount to ${way === 'less' ? 'take off' : 'add'} (${t.currency})`} required error={tried ? lineErr(t) : null} hint={`The line is ${money(nowOf(t), t.currency)}${groupOf(t.side, t.status) === 'paid' ? ', paid' : ''}. After this: ${money(newOf(t), t.currency)}.`}>
+          <Field key={t.id} id={`ccn2-${t.id}`} label={one ? `Amount to credit (${t.currency})` : `${t.id} · ${t.student}: amount to credit (${t.currency})`} required error={tried ? lineErr(t) : null} hint={one ? undefined : `The line is ${money(nowOf(t), t.currency)}.`}>
             <TextInput id={`ccn2-${t.id}`} inputMode="decimal" value={numText(amt[t.id] ?? null)} invalid={tried && !!lineErr(t)} onChange={(e) => setAmt((x) => ({ ...x, [t.id]: numOf(e.target.value) }))} />
           </Field>
         ))}
-        <Field id="ccn2-no" label="Credit note number" required error={tried ? noErr : null} hint={`The next in Finance’s sequence${prefix ? `, saved as ${full || `${prefix}…`}` : ''}. Change it if Xero has another.`}>
+        <Field id="ccn2-no" label="Credit note number" required error={tried ? noErr : null} hint="The next number, filled in.">
           <TextInput id="ccn2-no" value={no} invalid={tried && !!noErr} onChange={(e) => setNo(e.target.value)} />
         </Field>
-        <Field id="ccn2-why" label="Why (optional)" className="iform__wide">
-          <TextInput id="ccn2-why" value={why} onChange={(e) => setWhy(e.target.value)} />
+        <Field id="ccn2-why" label="Why" optional className="iform__wide">
+          <TextInput id="ccn2-why" value={why} placeholder="Like: the university applied a late scholarship" onChange={(e) => setWhy(e.target.value)} />
         </Field>
+        {follows.map(({ r, n }) => (
+          <p key={r.id} className="clr-follow iform__wide">
+            <Icon name="partner" size={16} />
+            <span>
+              {r.rpName}’s line follows: <span className="num">{money(n, r.currency)}</span>, {r.frozen ? (n < 0 ? 'to recover' : 'ready to request') : n < 0 ? 'taken off its line' : 'added to its line'}.
+            </span>
+          </p>
+        ))}
       </div>
     </Sheet>
   );
