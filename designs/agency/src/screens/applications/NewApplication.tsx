@@ -1,4 +1,4 @@
-import { usePartnerScope } from '../../masterpartner/scope';
+import { rpOfRec, usePartnerScope } from '../../masterpartner/scope';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Sheet } from '../../components/Sheet';
@@ -197,7 +197,7 @@ export function NewApplication({
     // the application keeps what it asked for: anything later is GSP's to ask for in the chat
     const a0 = newApplication({ id: nextId(apps), s, c, intake, me, uploads, asks: docs });
     // Jovial, 14 Dec: a Master Partner's application is the student's RP's
-    const a = scope && s.rp ? { ...a0, rp: s.rp } : a0;
+    const a = scope ? { ...a0, rp: rpOfRec(s) } : a0;
     // the profile's documents (passport, marksheets, the score report, CV...) are kept there too, for the next application
     const keep = sent.filter((d) => keptOnProfile(d.key));
     if (keep.length)

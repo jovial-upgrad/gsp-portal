@@ -1,4 +1,5 @@
-import { ctxRps, setEarnAs, useComm, useEarnAs } from '../finance/commission/store';
+import { ctxRps, setEarnAs, setMpAs, useComm, useEarnAs, useMpAs } from '../finance/commission/store';
+import { mpLogins, mpSignIn, sampleMps } from '../rpops/records/masters';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useOpenLine, type OpenLine } from './lineStage';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -207,6 +208,7 @@ export function ProtoPanel({
                   </button>
                 ))}
               </div>
+              {role === 'master-partner' && <MpAs />}
               <div className="proto__link">
                 <p className="proto__label" id="proto-link">
                   Connect {PAIR.map(roleLabel).join(' and ')}
@@ -269,6 +271,28 @@ export function ProtoPanel({
         </button>
       </div>
       )}
+    </div>
+  );
+}
+
+/** Master Partner: which Master Partner's user signs in (Jovial, 17 Dec): any with an active user, from the records. */
+function MpAs() {
+  const as = useMpAs();
+  const all = useMemo(sampleMps, []);
+  const now = mpSignIn(all, as)?.mp.id ?? '';
+  return (
+    <div className="proto__link">
+      <p className="proto__label" id="proto-mp">
+        Sign in as
+      </p>
+      <p className="proto__note">The Master Partner whose portal to open: its lines, requests and invoices, its RPs and team.</p>
+      <select className="proto__select" aria-labelledby="proto-mp" value={now} onChange={(e) => setMpAs(e.target.value)}>
+        {mpLogins(all).map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name} ({m.code})
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

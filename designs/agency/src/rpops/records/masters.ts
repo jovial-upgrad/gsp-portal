@@ -70,10 +70,11 @@ export function sampleMps(): MasterPartner[] {
       recruitment: 'Saurabh Chaudhary',
       status: 'Active',
       docs: sampleMpDocs('mp-1002'),
-      users: [],
+      // Jovial, 17 Dec: its contact has a login too, so the Master Partner role can sign in as either Master Partner
+      users: [{ id: 'mpu-2', name: 'Neha Kulkarni', email: 'neha@sasalliance.in', phone: '+91 98220 31877', status: 'Active', added: { by: 'Garima Bhardwaj', at: '2026-10-21T10:30' }, sent: '2026-10-21T10:30' }],
       created: { by: 'Garima Bhardwaj', at: '2026-10-21T10:00' },
-      last: { by: 'Garima Bhardwaj', at: '2026-10-21T10:00' },
-      log: [],
+      last: { by: 'Garima Bhardwaj', at: '2026-10-21T10:30' },
+      log: [{ id: 'mpl-5', at: '2026-10-21T10:30', by: 'Garima Bhardwaj', part: 'users', what: 'Added user Neha Kulkarni (neha@sasalliance.in); invite sent' }],
     },
     {
       id: 'mp-1001',
@@ -135,3 +136,15 @@ export const mpOfUser = (l: MasterPartner[], email?: string) => {
   const m = l.find((x) => x.users.some((u) => (email ? u.email === email && u.status !== 'Deactivated' : u.status === 'Active')));
   return m ? { mp: m, user: m.users.find((u) => (email ? u.email === email : u.status === 'Active'))! } : null;
 };
+
+/**
+ * Jovial, 17 Dec: who the Master Partner role signs in as (the Role panel's "Sign in as"): the picked Master Partner's
+ * first active user; with none picked, the first Master Partner by code that has one.
+ */
+export const mpSignIn = (l: MasterPartner[], mp = '') => {
+  const can = (m: MasterPartner) => m.users.some((u) => u.status === 'Active');
+  const m = (mp && l.find((x) => x.id === mp && can(x))) || [...l].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })).find(can);
+  return m ? { mp: m, user: m.users.find((u) => u.status === 'Active')! } : null;
+};
+/** The Master Partners the role can sign in as: those with an active user, by code. */
+export const mpLogins = (l: MasterPartner[]) => l.filter((m) => m.users.some((u) => u.status === 'Active')).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
