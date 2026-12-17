@@ -718,15 +718,16 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, r
   const [tried, setTried] = useState(false);
   const [off, setOff] = useState<string[]>([]);
   useEffect(() => {
-    // Jovial, 17 Dec (2): the next invoice number in the sequence (Settings' invoice prefix), filled in as the credit note's is; editable
-    setN(open ? nextNumber(commState().settings.invPrefix ?? '', commState().invoices.filter((i) => !i.credit && !i.creditMore).length, taken) : '');
+    // Jovial, 17 Dec: the invoice number starts empty; Finance enters it in its own format
+    setN('');
     setDate(todayIso());
     setD(String(days));
     setTried(false);
     setOff([]);
   }, [open, days]);
   if (!open) return null;
-  const full = withPrefix(n, commState().settings.invPrefix);
+  // Jovial, 17 Dec: Finance's own format, as typed (no prefix added)
+  const full = n.trim();
   const nd = Number(d);
   const errs = {
     no: !n.trim() ? 'Enter the invoice number.' : taken.includes(full) ? 'That number is already used.' : null,
