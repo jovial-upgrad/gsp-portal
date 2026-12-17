@@ -658,6 +658,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         app={leaving}
         res={res}
         by={who.name}
+        extra={extra}
         ask={ask}
         onClose={() => setLeaving(null)}
         onDone={(msg) => {
@@ -670,6 +671,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         open={bulkOut}
         res={res}
         by={who.name}
+        extra={extra}
         ask={ask}
         onClose={() => setBulkOut(false)}
         onDone={(msg) => {

@@ -346,47 +346,52 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
 
 /**
  * Student withdrew (17 Nov): the university says the student left, usually in reply to an invoice. Finance records the
- * date; the application's stage stays. Lines after the date become Not payable; the invoiced ones stay as they are and
- * Finance raises their credit notes by hand (Jovial, 15 Dec, R600; U29, 17 Dec).
+ * date; the application's stage stays. Lines after the date not yet invoiced become Not payable; lines already paid stay.
+ * Jovial, 17 Dec (keeps 15 Dec, Q49/Q50; replaces U29's "credit by hand"): each invoiced line after the date is credited
+ * in full on its own credit note, its number typed by Finance (no pre-fill, checked as Credit note checks it).
  */
-export function WithdrawSheet({ app, res, by, onClose, onDone, ask }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn }) {
+export function WithdrawSheet({ app, res, by, onClose, onDone, ask, extra = [] }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; extra?: Enrolment[] }) {
   const [date, setDate] = useState('');
   const [reason, setReason] = useState('');
   const [proof, setProof] = useState<{ name: string; size: number } | null>(null);
+  const [cns, setCns] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   useEffect(() => {
     setDate(todayIso());
     setReason('');
     setProof(null);
+    setCns({});
     setTried(false);
   }, [app]);
   if (!app) return null;
   const a = res.byApp.get(app);
-  const mine = res.txs.filter((t) => t.app === app && t.side === 'uni');
-  const credit = mine.filter((t) => !!t.invoice && CREDITABLE.includes(t.status) && !t.adjusts && !!t.trigger && t.trigger > date && !t.credited);
-  const nopay = mine.filter((t) => !t.invoice && !!t.trigger && t.trigger > date && groupOf(t.side, t.status) !== 'paid' && !t.credited);
+  const { credit, nopay } = withdrawEffect(res, app, date);
   const err = { date: !date ? 'Choose the date.' : date > todayIso() ? 'It can’t be in the future.' : null, reason: reason.trim() ? null : 'Say what the university told you.' };
-  // Jovial, 15 Dec 12:54: the system credits nothing; Finance raises credit notes on invoiced lines by hand (Credit note)
-  const invs = [...new Set(credit.map((t) => t.invoice!))];
+  // Jovial, 17 Dec: one credit note per invoiced line, each number Finance's
+  const cn = cnNumbersOf(credit.map((t) => t.id), cns);
   const go = () => {
     setTried(true);
-    if (err.date || err.reason) return;
+    if (err.date || err.reason || cn.bad) {
+      requestAnimationFrame(() => (document.querySelector('.cwd [aria-invalid="true"]') as HTMLElement | null)?.focus());
+      return;
+    }
     ask(
       `Record that ${a?.student ?? app} withdrew on ${dayText(date)}?`,
       'Record withdrawal',
       <p>
-        {nopay.length} {nopay.length === 1 ? 'line becomes' : 'lines become'} Not payable.{credit.length ? ` ${credit.length} invoiced ${credit.length === 1 ? 'line stays' : 'lines stay'} as ${credit.length === 1 ? 'it is' : 'they are'} (${invs.join(', ')}): raise the credit ${invs.length === 1 ? 'note' : 'notes'} by hand with Credit note.` : ''} Lines already paid stay; record a clawback if the university takes money back. The application’s stage doesn’t change.
+        {nopay.length} {nopay.length === 1 ? 'line becomes' : 'lines become'} Not payable.{credit.length ? ` ${credit.length} invoiced ${credit.length === 1 ? 'line is' : 'lines are'} credited in full (${credit.map((t) => `${cn.full[t.id]} on ${t.id}`).join(', ')}); the RP’s lines follow.` : ''} Lines already paid stay; record a clawback if the university takes money back. The application’s stage doesn’t change.
       </p>,
       () => {
-        studentWithdrew(
+        const made = studentWithdrew(
           app,
           date,
           reason.trim(),
           by,
-          [],
+          credit.map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, number: cn.full[t.id] })),
           proof ?? undefined,
+          extra,
         );
-        onDone(`Withdrawal recorded for ${a?.student ?? app}${proof ? `; ${proof.name} is in the application’s Documents` : ''}.`);
+        onDone(`Withdrawal recorded for ${a?.student ?? app}${made.length ? `; credit ${made.length === 1 ? 'note' : 'notes'} ${made.join(', ')} raised` : ''}${proof ? `; ${proof.name} is in the application’s Documents` : ''}.`);
       },
     );
   };
@@ -395,7 +400,7 @@ export function WithdrawSheet({ app, res, by, onClose, onDone, ask }: { app: str
       open
       onClose={onClose}
       center
-      className="iform"
+      className="iform cwd"
       title="Student withdrew"
       sub={a ? `${a.student} · ${a.uniName}` : app}
       footer={
@@ -419,16 +424,44 @@ export function WithdrawSheet({ app, res, by, onClose, onDone, ask }: { app: str
         <Field id="cwd-file" label="Proof from the university" optional className="iform__wide" hint="Its email or statement. It goes in the application’s Documents (Suman, 18 Nov).">
           <FilePick id="cwd-file" value={proof} accept=".pdf,.png,.jpg,.jpeg,.eml,.msg,.csv" maxMb={20} onChange={setProof} onTooBig={() => undefined} />
         </Field>
-        {invs.length > 0 && (
-          <p className="iform__wide cmuted">
-            Already invoiced: {invs.join(', ')}. Nothing is credited here: raise each credit note by hand with Credit note on its lines.
-          </p>
-        )}
+        {credit.map((t) => (
+          <CnField key={t.id} id={`cwd-cn-${t.id}`} k={t.id} cn={cn} tried={tried} set={setCns} label={`Credit note number for ${t.id}`} t={t} />
+        ))}
       </div>
     </Sheet>
   );
 }
 
+/**
+ * What recording a withdrawal on a date does to an application's University → GSP lines: invoiced (not paid) lines after
+ * it are credited in full (each one Credit note can take, with something left on it); those not invoiced are Not payable.
+ */
+const withdrawEffect = (res: Result, app: string, date: string) => {
+  const mine = res.txs.filter((t) => t.app === app && t.side === 'uni');
+  return {
+    credit: mine.filter((t) => !!t.invoice && CREDITABLE.includes(t.status) && !!t.trigger && t.trigger > date && canCreditNote([t], (u) => u, res)),
+    nopay: mine.filter((t) => !t.invoice && !!t.trigger && t.trigger > date && groupOf(t.side, t.status) !== 'paid' && !t.credited),
+  };
+};
+/**
+ * Jovial, 17 Dec (15 Dec, Q49/Q50): the credit note numbers a withdrawal asks for, one per invoiced line credited (keyed by
+ * line ID). Each is Finance's, with Settings' CN prefix, empty to start, checked as Credit note checks its number (not
+ * empty, not already used, not typed twice in the same form).
+ */
+function cnNumbersOf(keys: string[], typed: Record<string, string>) {
+  const prefix = commState().settings.cnPrefix ?? '';
+  const taken = takenNumbers();
+  const full = Object.fromEntries(keys.map((k) => [k, (typed[k] ?? '').trim() ? withPrefix(typed[k], prefix) : '']));
+  const err = Object.fromEntries(keys.map((k) => [k, cnNumberErr(full[k], taken, keys.filter((o) => o !== k).map((o) => full[o]).filter(Boolean))]));
+  return { prefix, full, err, typed, bad: keys.some((k) => !!err[k]) };
+}
+function CnField({ id, k, cn, tried, set, label, t }: { id: string; k: string; cn: ReturnType<typeof cnNumbersOf>; tried: boolean; set: (f: (x: Record<string, string>) => Record<string, string>) => void; label: string; t: Tx }) {
+  return (
+    <Field id={id} label={label} required className="iform__wide" error={tried ? cn.err[k] : null} hint={`Credits ${t.id} (${money(t.amount, t.currency)}, invoice ${t.invoice}) in full. Finance’s number, its own sequence${cn.prefix ? ` (saved as ${cn.full[k] || `${cn.prefix}…`})` : ''}. It goes to Xero in the next Export for Xero.`}>
+      <TextInput id={id} value={cn.typed[k] ?? ''} invalid={tried && !!cn.err[k]} onChange={(e) => set((x) => ({ ...x, [k]: e.target.value }))} />
+    </Field>
+  );
+}
 
 /** One row of a withdrawals file: application ID, the date the student withdrew, and what the university said. */
 type WithdrawRow = { app: string; date: string; reason: string };
@@ -449,14 +482,6 @@ export function readWithdrawals(text: string): { rows: WithdrawRow[]; error?: st
   return { rows: lines.slice(1).map((l) => split(l)).map((c) => ({ app: (c[cApp] ?? '').toUpperCase(), date: iso(c[cDate] ?? ''), reason: cWhy >= 0 ? c[cWhy] ?? '' : '' })) };
 }
 
-/** What recording a withdrawal on a date does to an application's University → GSP lines. */
-const withdrawEffect = (res: Result, app: string, date: string) => {
-  const mine = res.txs.filter((t) => t.app === app && t.side === 'uni');
-  return {
-    credit: mine.filter((t) => !!t.invoice && CREDITABLE.includes(t.status) && !t.adjusts && !!t.trigger && t.trigger > date && !t.credited),
-    nopay: mine.filter((t) => !t.invoice && !!t.trigger && t.trigger > date && groupOf(t.side, t.status) !== 'paid' && !t.credited),
-  };
-};
 
 /**
  * Students withdrew, in bulk (Jovial, 17 Nov: "much needed"): universities send a list of students who left. Finance
@@ -465,18 +490,23 @@ const withdrawEffect = (res: Result, app: string, date: string) => {
  */
 /** Jovial, 3 Dec: the columns of the template Finance can download (each read by `readWithdrawals`). */
 export const WITHDRAW_TEMPLATE = ['GSP application ID', 'Withdrew on (YYYY-MM-DD)', 'Reason (what the university said)'];
-export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { open: boolean; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn }) {
+export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask, extra = [] }: { open: boolean; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; extra?: Enrolment[] }) {
   const [rows, setRows] = useState<WithdrawRow[]>([]);
   const [fileName, setFileName] = useState('');
   const [why, setWhy] = useState('');
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
+  // Jovial, 17 Dec (15 Dec, Q49/Q50): a review step asks each invoiced line's credit note number before anything is recorded
+  const [step, setStep] = useState<'file' | 'review'>('file');
+  const [cns, setCns] = useState<Record<string, string>>({});
   useEffect(() => {
     setRows([]);
     setFileName('');
     setWhy('');
     setNote('');
     setTried(false);
+    setStep('file');
+    setCns({});
   }, [open]);
   if (!open) return null;
   const check = (r: WithdrawRow) =>
@@ -489,30 +519,41 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
     setNote(error ?? `${got.length} ${got.length === 1 ? 'row' : 'rows'} read.`);
   };
   const eff = good.map((r) => withdrawEffect(res, r.app, r.date));
-  // Jovial, 15 Dec 12:54: nothing is credited; Finance raises credit notes on invoiced lines by hand
-  const invs = [...new Set(eff.flatMap((e) => e.credit.map((t) => t.invoice!)))];
+  // Jovial, 17 Dec: each invoiced line credited takes its own credit note number, asked in the review step
+  const toCredit = eff.flatMap((e) => e.credit);
+  const cn = cnNumbersOf(toCredit.map((t) => t.id), cns);
   const go = () => {
     setTried(true);
     if (!good.length) return;
+    if (step === 'file' && toCredit.length) {
+      setTried(false);
+      setStep('review');
+      return;
+    }
+    if (cn.bad) {
+      requestAnimationFrame(() => (document.querySelector('.cbwr [aria-invalid="true"]') as HTMLElement | null)?.focus());
+      return;
+    }
     const nNo = eff.reduce((n, e) => n + e.nopay.length, 0);
-    const nCr = eff.reduce((n, e) => n + e.credit.length, 0);
     ask(
       `Record ${good.length} ${good.length === 1 ? 'withdrawal' : 'withdrawals'}?`,
       'Record withdrawals',
       <p>
-        {nNo} {nNo === 1 ? 'line becomes' : 'lines become'} Not payable.{nCr ? ` ${nCr} invoiced ${nCr === 1 ? 'line stays' : 'lines stay'} as ${nCr === 1 ? 'it is' : 'they are'} (${invs.join(', ')}): raise the credit notes by hand with Credit note.` : ''} {rows.length - good.length ? `${rows.length - good.length} ${rows.length - good.length === 1 ? 'row is' : 'rows are'} left out. ` : ''}Lines already paid stay; record a clawback if the university takes money back.
+        {nNo} {nNo === 1 ? 'line becomes' : 'lines become'} Not payable.{toCredit.length ? ` ${toCredit.length} invoiced ${toCredit.length === 1 ? 'line is' : 'lines are'} credited in full (${toCredit.map((t) => `${cn.full[t.id]} on ${t.id}`).join(', ')}); the RP’s lines follow.` : ''} {rows.length - good.length ? `${rows.length - good.length} ${rows.length - good.length === 1 ? 'row is' : 'rows are'} left out. ` : ''}Lines already paid stay; record a clawback if the university takes money back.
       </p>,
       () => {
-        good.forEach((r) =>
+        const made = good.flatMap((r, i) =>
           studentWithdrew(
             r.app,
             r.date,
             (r.reason || why).trim(),
             by,
-            [],
+            eff[i].credit.map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, number: cn.full[t.id] })),
+            undefined,
+            extra,
           ),
         );
-        onDone(`${good.length} ${good.length === 1 ? 'withdrawal' : 'withdrawals'} recorded.`);
+        onDone(`${good.length} ${good.length === 1 ? 'withdrawal' : 'withdrawals'} recorded${made.length ? `; credit ${made.length === 1 ? 'note' : 'notes'} ${made.join(', ')} raised` : ''}.`);
       },
     );
   };
@@ -521,22 +562,43 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
       open
       onClose={onClose}
       center
-      className="iform"
+      className="iform cbwr"
       title="Upload withdrawals"
-      sub="The university’s list of students who withdrew"
+      sub={step === 'review' ? 'Review: the credit note numbers' : 'The university’s list of students who withdrew'}
       footer={
         <div className="asf">
+          {step === 'review' && tried && cn.bad && (
+            <p className="asf__say" role="status">
+              Check the fields marked above.
+            </p>
+          )}
           <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
+            {step === 'review' ? (
+              <Button variant="secondary" onClick={() => (setStep('file'), setTried(false))}>
+                Back
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={onClose}>
+                Cancel
+              </Button>
+            )}
             <Button onClick={go} disabled={!good.length}>
-              {`Record ${good.length || ''} ${good.length === 1 ? 'withdrawal' : 'withdrawals'}`}
+              {step === 'file' && toCredit.length ? 'Review' : `Record ${good.length || ''} ${good.length === 1 ? 'withdrawal' : 'withdrawals'}`}
             </Button>
           </div>
         </div>
       }
     >
+      {step === 'review' ? (
+        <div className="iform__grid">
+          <p className="iform__wide cmuted">
+            {toCredit.length === 1 ? 'One invoiced line is credited in full, on a credit note of its own.' : `${toCredit.length} invoiced lines are credited in full, each on a credit note of its own.`} Enter each credit note’s number.
+          </p>
+          {toCredit.map((t) => (
+            <CnField key={t.id} id={`cbw-cn-${t.id}`} k={t.id} cn={cn} tried={tried} set={setCns} label={`Credit note number: ${t.student}, ${t.id}`} t={t} />
+          ))}
+        </div>
+      ) : (
       <div className="iform__grid">
         <Field id="cbw-file" label="Withdrawals file" required className="iform__wide" hint="A CSV with the GSP application ID, the date the student withdrew and what the university said." error={tried && !rows.length ? 'Choose a file.' : null}>
           {/* UI review, 8 Dec (C16, X3): the portal's upload box, never the browser's "Choose File" */}
@@ -581,7 +643,7 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
                     <td>{r.app || '—'}</td>
                     <td>{a ? `${a.student} · ${a.uniName}` : '—'}</td>
                     <td>{/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? dayText(r.date) : r.date || '—'}</td>
-                    <td>{bad ?? `${e!.nopay.length} Not payable${e!.credit.length ? `, ${e!.credit.length} invoiced (credit by hand)` : ''}`}</td>
+                    <td>{bad ?? `${e!.nopay.length} Not payable${e!.credit.length ? `, ${e!.credit.length} credited` : ''}`}</td>
                   </tr>
                 );
               })}
@@ -589,6 +651,7 @@ export function BulkWithdrawSheet({ open, res, by, onClose, onDone, ask }: { ope
           </table>
         )}
       </div>
+      )}
     </Sheet>
   );
 }

@@ -711,11 +711,16 @@ export function creditAndReinvoice(items: { tx: string; invoice: string; uni: st
 // readable (the engine reads them), but nothing records new ones
 /**
  * Finance records that a student withdrew (17 Nov): the university said so. The application's stage stays. Lines
- * triggered after the date become Not payable; the invoiced ones not yet paid are credited (no new invoice).
+ * triggered after the date become Not payable (the engine works that out from the withdrawal).
+ * Jovial, 17 Dec (keeps 15 Dec, Q49/Q50): each invoiced university line after the date is credited in full on a credit
+ * note of its own, numbered by Finance (`credits`, one per line), exactly as Credit note raises one: the RP's (and MP's)
+ * lines follow by the credit note rules (not kept: down to nothing, Not payable; kept: a Recovery).
  */
-export function studentWithdrew(app: string, date: string, reason: string, by: string, invoiced: { tx: string; invoice: string; uni: string; also?: string[] }[], file?: FileRef, /** Jovial, 15 Dec: Finance's credit note number for each invoice credited (no automatic number). */ cnOf?: Record<string, string>) {
-  setComm((s) => withLog({ ...s, withdrawals: [...(s.withdrawals ?? []).filter((w) => w.app !== app), { id: id('wd'), app, date, reason, by, at: Date.now(), ...(file ? { file } : {}) }] }, lineLog(by, `${by} recorded that the student on ${app} withdrew on ${date}: ${reason}`, invoiced.map((x) => x.tx))));
-  if (invoiced.length) creditAndReinvoice(invoiced, `Student withdrew ${date}: ${reason}`, by, false, undefined, cnOf);
+export function studentWithdrew(app: string, date: string, reason: string, by: string, credits: { tx: string; invoice: string; uni: string; number: string }[], file?: FileRef, extra: Enrolment[] = []) {
+  // the invoiced lines are kept first (as the page keeps them), so each credit note posts only the difference
+  if (credits.length) setComm((s) => settleAll(s, ctxOf(), extra));
+  setComm((s) => withLog({ ...s, withdrawals: [...(s.withdrawals ?? []).filter((w) => w.app !== app), { id: id('wd'), app, date, reason, by, at: Date.now(), ...(file ? { file } : {}) }] }, lineLog(by, `${by} recorded that the student on ${app} withdrew on ${date}: ${reason}`, credits.map((x) => x.tx))));
+  return credits.flatMap((x) => changeAmounts([{ tx: x.tx, invoice: x.invoice, uni: x.uni, amount: 0 }], `Student withdrew ${date}: ${reason}`, by, undefined, extra, 'Credit note', x.number).credits);
 }
 /** Finance adds lines to an application by hand (17 Nov), one or several at once, with why. */
 export function addLines(app: string, lines: { side: 'uni' | 'rp'; type: (typeof TX_TYPES)[number]; amount: number; period?: number; date: string }[], reason: string, by: string) {
