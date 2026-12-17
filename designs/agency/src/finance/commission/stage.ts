@@ -7,7 +7,7 @@
 // engine gives the status. A status the records can't give a line (Ready to invoice before its date, say) isn't offered.
 import { addDays, type Result, type Tx } from './engine';
 import { nextInvoiceNumber } from './engine';
-import { GROUPS, MINUS_TYPES, RECOVERED, SENT_BACK, TO_RECOVER, type CommState, type Override, type Side, type TxStatus, type TxType } from './model';
+import { GROUPS, MINUS_TYPES, OWED_UNI, RECOVERED, SENT_BACK, TO_RECOVER, type CommState, type Override, type Side, type TxStatus, type TxType } from './model';
 
 /** One pick in the pop-up: a status, and for a paid university line, how it was settled after (a credit note, a clawback). */
 export type StageItem = { key: string; status: TxStatus; label: string; via?: TxType };
@@ -77,6 +77,7 @@ export function strip(s: CommState, ids: Set<string>): CommState {
     rpPayments: s.rpPayments.map((r) => ({ ...r, txs: keep(r.txs), recovered: omit(r.recovered) })).filter((r) => r.txs.length),
     debitNotes: (s.debitNotes ?? []).map((r) => ({ ...r, txs: keep(r.txs) })).filter((r) => r.txs.length),
     credits: (s.credits ?? []).map((r) => ({ ...r, txs: keep(r.txs) })).filter((r) => r.txs.length),
+    refunds: (s.refunds ?? []).map((r) => ({ ...r, txs: keep(r.txs) })).filter((r) => r.txs.length),
     writeOffs: (s.writeOffs ?? []).filter((x) => !ids.has(x.tx)),
     clawbacks: (s.clawbacks ?? []).filter((x) => !ids.has(x.tx)),
     shorts: (s.shorts ?? []).filter((x) => !ids.has(x.tx)),
@@ -127,6 +128,13 @@ function uniTo(s: CommState, u: Tx, st: TxStatus, w: Who, why: string): CommStat
 export function planMove(start: CommState, t: Tx, it: StageItem, res: Result, run: Run, w: Who): { s: CommState; show: string } | null {
   const why = `${it.label} (prototype)`;
   if (t.side === 'uni') {
+    // Jovial, 17 Dec: a credit note's minus line on a line paid in full: Owed to the university until GSP refunds it
+    // (a refund record, as Mark refunded writes), then Paid. Its other records (the credit note) stay as they are.
+    if (t.onCreditNote && (t.status === OWED_UNI || t.refunded)) {
+      if (it.status !== OWED_UNI && it.status !== 'Paid') return null;
+      const kept = { ...start, refunds: (start.refunds ?? []).map((r) => ({ ...r, txs: r.txs.filter((x) => x !== t.id) })).filter((r) => r.txs.length) };
+      return { s: it.status === 'Paid' ? { ...kept, refunds: [...(kept.refunds ?? []), { id: uid('rf', w), uni: t.uni, txs: [t.id], date: w.today, by: w.by, at: w.at + 7 }] } : kept, show: t.id };
+    }
     let s = strip(start, familyOf(t, res));
     s = uniTo(s, t, it.status, w, why);
     if (it.via === CREDIT) {

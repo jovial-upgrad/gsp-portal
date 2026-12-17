@@ -607,6 +607,15 @@ export function recordPayment(uni: string, txs: string[], amount: number, cur: s
   setComm((s) => withLog({ ...s, receipts: [...s.receipts, { id: id('rc'), uni, txs, amount, paid, short, date, by, at: Date.now(), ...(bank ? { bank: bank.name, got: bank.got } : {}), ...(gross && Object.keys(gross).length ? { gross } : {}) }] }, lineLog(by, `${by} recorded ${money(amount, cur)} received from ${uniName(uni)} on ${date}${bankTxt}${shortTxt}`, txs, { uni })));
 }
 /**
+ * Jovial, 17 Dec: Mark refunded. GSP paid a university back what credit notes took off lines it had paid in full (lines
+ * Owed to the university), one university and currency: a refund record with the day and the bank's reference, logged.
+ * The engine reads it and the lines are Paid.
+ */
+export function markRefunded(uni: string, txs: string[], amount: number, cur: string, date: string, ref: string, by: string) {
+  const r = ref.trim();
+  setComm((s) => withLog({ ...s, refunds: [...(s.refunds ?? []), { id: id('rf'), uni, txs, date, ...(r ? { ref: r } : {}), by, at: Date.now() }] }, lineLog(by, `${by} recorded ${money(amount, cur)} refunded to ${uniName(uni)} on ${dayText(date)}${r ? ` (ref ${r})` : ''}`, txs, { uni })));
+}
+/**
  * R202 (Jovial and Suman, 27 Nov): Change amount posts only the difference. Each kept line takes an override at its new
  * amount, which the engine turns into an Adjustment for the difference (the kept line never changes). The differences
  * that are more go on one new invoice, its number typed by Finance; those that are less on a credit note per original

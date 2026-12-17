@@ -828,6 +828,9 @@ export type UniInvoice = { number: string; uni: string; date: string; txs: strin
  * line paid short, why (`short`, one of Settings' part-payment reasons). A line is Paid once what came in for it,
  * over all receipts, reaches its amount, or the rest is written off.
  */
+/** Jovial, 17 Dec: GSP paid back to a university what a credit note took off a line it had paid in full (a line Owed to
+ *  the university): the day it went and the bank's reference. The engine reads it: the line is Paid, refunded. */
+export type Refund = { id: string; uni: string; txs: string[]; date: string; ref?: string; by: string; at: number };
 export type Receipt = { id: string; uni: string; txs: string[]; amount: number | null; paid: Record<string, number>; short: Record<string, string>; date: string; by: string; at: number; /** R202: the bank account it landed in, and what landed, in that account's currency. */ bank?: string; got?: { amount: number; currency: string }; /** QA round 3 (B4): what came in for each line including GST, where the line has GST; `paid` is before GST. */ gross?: Record<string, number> };
 /** The rest of a line paid short, written off by Finance (the same person may do it): the line counts as Paid. */
 /** A note on an unpaid university invoice (18 Nov): the latest per invoice counts. */
@@ -932,6 +935,8 @@ export type CommState = {
   enrolments: Enrolment[];
   invoices: UniInvoice[];
   receipts: Receipt[];
+  /** Jovial, 17 Dec: refunds GSP made to universities (lines Owed to the university). */
+  refunds?: Refund[];
   requests: InvoiceRequest[];
   rpInvoices: RpInvoice[];
   debitNotes?: DebitNote[];

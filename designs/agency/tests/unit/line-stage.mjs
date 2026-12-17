@@ -49,6 +49,26 @@ try {
   }
   const must = ['uni:Invoiced', 'uni:Overdue', 'uni:Held', 'uni:Paid', 'uni:Not payable', 'uni:Paid · Credit note', 'uni:Paid · Clawback', 'rp:Waiting for university', 'rp:Ready to request', 'rp:Invoice requested', 'rp:Invoice in review', 'rp:Approved', 'rp:Overdue to pay', 'rp:On hold', 'rp:Sent back', 'rp:Paid', 'rp:To recover', 'rp:Recovered', 'rp:Not payable', 'rp-mp:Paid', 'rp-mp:Approved'];
   must.forEach((k) => ok(`reached ${k}`, reached[k]?.every((x) => x), JSON.stringify(reached[k])));
+  // Jovial, 17 Dec: a credit note's minus line on a line paid in full: Owed to the university, and Paid once refunded
+  {
+    const u = base.res.byId.get('T00492009');
+    store.setComm(() => base.s);
+    store.changeAmounts([{ tx: u.id, invoice: u.invoice, uni: u.uni, amount: u.amount - 400 }], '', 'Test', undefined, extra, 'Credit note', 'CN-ST1');
+    const r0 = run(store.commState());
+    const cn = r0.res.txs.find((x) => x.adjusts === u.id && x.invoice === 'CN-ST1');
+    ok('credit note line is Owed to the university', cn?.status === model.OWED_UNI, cn?.status);
+    const items = st.stagesOf(cn).flatMap((g) => g.items);
+    const paid = items.find((i) => i.key === 'Paid');
+    const p = st.planMove(r0.s, cn, paid, r0.res, run, w);
+    const r1 = p && run(p.s);
+    ok('Stage: Owed → Paid lands by a refund record', !!p && st.landed(r1.res, p.show, paid) && (r1.s.refunds ?? []).some((r) => r.txs.includes(cn.id)) && /^Refunded to the university/.test(r1.res.byId.get(cn.id).refundWhy ?? ''), r1?.res.byId.get(cn.id).status);
+    const back = items.find((i) => i.key === model.OWED_UNI);
+    const t1 = r1.res.byId.get(cn.id);
+    const p2 = st.planMove(r1.s, t1, back, r1.res, run, w);
+    ok('Stage: Paid (refunded) → Owed to the university takes the refund off', !!p2 && st.landed(run(p2.s).res, p2.show, back) && !(p2.s.refunds ?? []).some((r) => r.txs.includes(cn.id)));
+    const inv = items.find((i) => i.key === 'Invoiced');
+    ok('Stage: other statuses not offered on it', !st.planMove(r0.s, cn, inv, r0.res, run, w));
+  }
   console.log(Object.entries(reached).map(([k, v]) => `${k} ${v.join('')}`).join('\n'));
 } finally {
   await vite.close();
