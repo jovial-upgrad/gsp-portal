@@ -1,5 +1,5 @@
 // Jovial, 15 Dec: (1) a % of tuition notice says how its % is worked out; (2) a withdrawal's credit notes take
-// Finance's numbers (no automatic CN-{invoice}), one at a time and in the upload's review step; (3) the Commissions
+// Finance's numbers (no automatic CN-{invoice}), one per invoiced line, and in the upload's review step (Jovial, 17 Dec); (3) the Commissions
 // email on RP Admin's Profile and RP Ops' record, one value, every change logged.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
@@ -45,25 +45,27 @@ const STEP = process.env.STEP || 'all';
     await p.getByRole('menuitem', { name: 'Student withdrew' }).click(); await wait(800);
     await p.fill('#cwd-date', '2020-01-01'); await wait(300);
     await p.fill('#cwd-why', 'The university says the student left');
-    // Jovial, 15 Dec 12:54: the system credits nothing; Finance raises credit notes on invoiced lines by hand
-    ok(await p.locator('input[id^="cwd-cn-"]').count() === 0, `${id}: no credit note number fields`);
-    ok(/Nothing is credited here/.test(await p.locator('main').innerText()), 'the sheet says the invoiced lines are credited by hand');
+    // Jovial, 17 Dec (keeps 15 Dec, Q49/Q50): a credit note number for each invoiced line, empty, Finance's
+    const cnIds = await p.locator('input[id^="cwd-cn-"]').evaluateAll((els) => els.map((e) => e.id));
+    ok(cnIds.length > 0 && cnIds.includes(`cwd-cn-${id}`), `${id}: a credit note number for each invoiced line (${cnIds.length})`);
+    for (let i = 0; i < cnIds.length; i++) await p.fill(`#${cnIds[i]}`, `WD-${i + 1}`);
     await p.locator('main .asf__acts').getByRole('button', { name: 'Record withdrawal' }).click(); await wait(600);
     const ask = T(await p.locator('.confirm').innerText());
-    ok(/stays? as (it is|they are).*raise the credit notes? by hand/.test(ask), 'the confirmation: invoiced lines stay, credit by hand: ' + ask);
+    ok(/credited in full \(CN-WD-1 on /.test(ask), 'the confirmation: invoiced lines credited on Finance’s numbers: ' + ask);
     await p.locator('.confirm').getByRole('button', { name: 'Record withdrawal' }).click(); await wait(1000);
-    await p.locator('main [role=tab]', { hasText: /^Log/ }).first().click(); await wait(500);
-    ok(!/issued credit note/.test(await p.locator('main').innerText()), 'no credit note issued by the withdrawal');
-    // the upload: no review step, nothing credited
+    // the upload: a review step asks each invoiced line's number
     await p.locator('main button', { hasText: /^Commission lines$/ }).first().click(); await p.waitForSelector('main .cln-tab', { timeout: 120000 }); await wait(800);
     await p.locator('#clines-stage-invoiced').click(); await wait(600);
     const apps = (await p.locator('main .cln-tab tbody').innerText()).match(/GSP-\d{3,}/g) || [];
     const app2 = apps.find((x) => x !== app);
     await p.getByRole('button', { name: 'Upload withdrawals' }).click(); await wait(600);
     await p.setInputFiles('#cbw-file', { name: 'w.csv', mimeType: 'text/csv', buffer: Buffer.from(`GSP application ID,Withdrew on,Reason\n${app2},2020-01-01,Left before census\n`) }); await wait(600);
-    ok(await dlg().last().getByRole('button', { name: 'Review' }).count() === 0, 'upload: no review step for credit note numbers');
+    await dlg().last().getByRole('button', { name: 'Review' }).click(); await wait(600);
+    const bIds = await p.locator('input[id^="cbw-cn-"]').evaluateAll((els) => els.map((e) => e.id));
+    ok(bIds.length > 0, `upload: the review step asks ${bIds.length} credit note number(s)`);
+    for (let i = 0; i < bIds.length; i++) await p.fill(`#${bIds[i]}`, `WB-${i + 1}`);
     await dlg().last().getByRole('button', { name: /^Record 1 withdrawal/ }).click(); await wait(600);
-    ok(/raise the credit notes by hand/.test(T(await p.locator('.confirm').innerText())), 'upload: invoiced lines are credited by hand');
+    ok(/credited in full \(CN-WB-1 on /.test(T(await p.locator('.confirm').innerText())), 'upload: invoiced lines are credited on Finance’s numbers');
     await p.locator('.confirm').getByRole('button', { name: 'Record withdrawals' }).click(); await wait(1000);
     ok(!errs.length, 'no page errors: ' + errs.join(' | '));
     await ctx.close();
