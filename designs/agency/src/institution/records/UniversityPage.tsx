@@ -2,6 +2,7 @@ import { useRecordThreads } from '../../components/Threads';
 import { sampleThreads } from '../../data/threads';
 import { useEffect, useRef, useState } from 'react';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
+import { useCanSee } from '../../proto/commAccess';
 import { RecordDocs } from '../../components/RecordDocs';
 import { DOCS_NOTE, UNI_DOC_CATEGORIES, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine } from '../../data/recordDocs';
 import { Sheet } from '../../components/Sheet';
@@ -59,7 +60,8 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
   const noScholarships = useHides('uni.scholarships');
   const noTerritory = useHides('uni.territory');
   const noSubmission = useHides('uni.submission');
-  const noCommission = useHides('uni.commission');
+  // Jovial, 17 Dec (V30): the Commission tab as Permission Roles' Commission terms gives it
+  const noCommission = !useCanSee('uniCommission');
   // GSP · Global Ops (6 Nov): Territory to look at
   const territoryView = useHides('uni.territory.view');
   const viewOnly = useViewOnly();

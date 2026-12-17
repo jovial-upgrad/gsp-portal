@@ -7,7 +7,7 @@ import type { Db, SetDb } from '../data/store';
  * courses. 29 Oct (2nd round), from the PM prototype's IP team: Announcements, after Courses; Home is the team's
  * queue. `profile` is the account page, opened from the initials on phones.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | 'dashboards';
+export type Section = 'home' | 'inbox' | 'work' | 'students' | 'applications' | 'courses' | 'rps' | 'mps' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | 'commlines' | 'dashboards';
 
 export const NAV: { key: Section; label: string; short: string; icon: IconName }[] = [
   { key: 'home', label: 'Home', short: 'Home', icon: 'home' },

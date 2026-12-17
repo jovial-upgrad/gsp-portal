@@ -14,6 +14,8 @@ import type { SignupState } from '../../screens/signup/model';
 import { NAV as MENU, DASH_AFTER, VIEW, accessOf, expectedBy, phaseOf, sentDocs, type Section } from './model';
 import { Dashboards } from '../../insights/Dashboards';
 import { useDashMenu } from '../../insights/nav';
+import { useLinesMenu } from '../../proto/commAccess';
+import { CommLinesPage } from '../../finance/commission/LinesPage';
 // 6 Nov (Nesil's access sheet): Recruitment partners (RP Ops' page), Universities and Courses (GSP · Institution's), to look at
 import { AccessProvider, ViewOnlyNote, ViewOnlyProvider, type Feature } from '../../proto/viewOnly';
 import { RecruitmentPartners } from '../../rpops/records/RecruitmentPartners';
@@ -234,7 +236,9 @@ export function Portal({
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
   // 3 Dec: Dashboards is in the menu while Admin's dashboard access gives this person a section
-  const { nav: NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, 'gsp-team', GSP_USER.email, { locked: false });
+  const { nav: DASH_NAV, on: dashOn } = useDashMenu<(typeof MENU)[number]>(MENU, DASH_AFTER, 'gsp-team', GSP_USER.email, { locked: false })
+  // Jovial, 17 Dec (V29, V32): Commission lines, for a role Permission Roles gives it to
+  const NAV = useLinesMenu(DASH_NAV, 'applications');
   useEffect(() => {
     if (section === 'dashboards' && !dashOn) go('home');
   }, [section, dashOn]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -253,7 +257,7 @@ export function Portal({
     scrollTop();
   };
   /** What GSP · Admissions leaves out of the pages it shares (6 Nov access sheet; src/proto/viewOnly.tsx). */
-  const HIDE: Feature[] = ['courses.commission', 'app.base-commission', 'rp.documents', 'rp.branches', 'rp.team', 'rp.master', 'uni.qs-update', 'uni.commission', 'ip.commission', 'mp.commission'];
+  const HIDE: Feature[] = ['courses.commission', 'app.base-commission', 'rp.documents', 'rp.branches', 'rp.team', 'rp.master', 'uni.qs-update'];
   const openDocs = () => setDocsOpen(true);
   const openNote = (t: NoteTarget) => {
     if ('app' in t) jumpTo({ section: 'applications', app: { open: t.app } });
@@ -418,6 +422,8 @@ export function Portal({
         appList={apps}
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
+    ) : section === 'commlines' ? (
+      <CommLinesPage apps={apps} students={students} setApps={setApps} me={GSP_USER.name} email={GSP_USER.email} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
     ) : section === 'applications' ? (
       <MailboxContext.Provider value={mailbox}>
         <Applications

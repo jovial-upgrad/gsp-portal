@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { RecordDocs } from '../../components/RecordDocs';
 import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine } from '../../data/recordDocs';
 import { EditOnly, useHides, useShows } from '../../proto/viewOnly';
+import { useCanSee } from '../../proto/commAccess';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -239,7 +240,8 @@ function MpPage({
   const [pop, setPop] = useState<Pop | null>(null);
   // GSP · Global Ops (6 Nov): no Documents or Commission
   const noDocs = useHides('mp.documents');
-  const noCommission = useHides('mp.commission');
+  // Jovial, 17 Dec (V28, V30): the Commission tab as Permission Roles' Commission terms gives it
+  const noCommission = !useCanSee('mpCommission');
   const addUsers = useShows('mp.users.add');
   const editDocs = useShows('partner.documents.edit');
   const close = () => setPop(null);

@@ -401,7 +401,7 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
   return (
     <div className="capp apc-wrap">
       {!rpOnly && <Exceptions lines={lines} />}
-      <CommissionSummary uni={lines.uniItem} rp={lines.rpItem} rpOnly={rpOnly} />
+      <CommissionSummary uni={lines.uniItem} rp={rpOnly ? ownLines(lines.rpItem, lines.rp) : lines.rpItem} rpOnly={rpOnly} />
       <AppTerms lines={lines} rpOnly={rpOnly} />
       {/* Jovial, 14 Dec: no Tiers section on an application record (tiers show on Commission lines) */}
       {work ? (
@@ -416,7 +416,7 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
       ) : (
         <>
           {!rpOnly && <ItemCard item={lines.uniItem} />}
-          <ItemCard item={rpOnly ? shownToRp(lines.rpItem) : lines.rpItem} rp rpView={rpOnly} />
+          <ItemCard item={rpOnly ? shownToRp(ownLines(lines.rpItem, lines.rp)) : lines.rpItem} rp rpView={rpOnly} />
         </>
       )}
       {!rpOnly && <RpInvoices ids={lines.rpItem.txs.map((t) => t.id)} invoices={st.rpInvoices} />}
@@ -572,6 +572,15 @@ function RpInvoices({ ids, invoices }: { ids: string[]; invoices: CommState['rpI
       </ul>
     </Section>
   );
+}
+
+/**
+ * Jovial, 17 Dec (V07, rule 18): the RP's own lines only. A master partner's line on the application (Both MP & RP) is
+ * paid to the MP, not to the RP, so the RP's Commission tab leaves it out, as its Commission page does.
+ */
+function ownLines(item: Item, rp: string): Item {
+  const txs = item.txs.filter((t) => !t.mp && t.rp === rp);
+  return { ...item, txs, totals: sumBy(txs.filter((t) => groupOf('rp', t.status) !== 'none')), settled: sumBy(txs.filter((t) => groupOf('rp', t.status) === 'paid')) };
 }
 
 /** The RP's own view of its item: only the lines it's shown (Jovial, 11 Nov), with totals of those. */

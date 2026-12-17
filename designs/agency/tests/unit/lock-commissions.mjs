@@ -65,7 +65,8 @@ try {
   // 1's course commission) as an estimate; every line once Finance asks for it; a kind it isn't shown, never
   {
     const rpl = r0.txs.filter((t) => t.side === 'rp');
-    const notAsked = rpl.filter((t) => !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Sent back'].includes(t.status));
+    // Jovial, 17 Dec (V17): recoveries are shown from the day they're made (journey 9.2), so they aren't counted here
+    const notAsked = rpl.filter((t) => t.type !== 'Recovery' && !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Sent back'].includes(t.status));
     const shownEarly = notAsked.filter((t) => t.rpSees);
     // Jovial, 2 Dec (Q13): the first year's course commission (every study period of year 1), not only study period 1
     ok('R112 before a request the RP sees only its first year’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => ['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.year ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => (t.year ?? 1) !== 1).map((t) => t.id).join(','));
@@ -161,7 +162,8 @@ try {
     const share = rpL.amount / paidU.amount;
     ok('R106 the RP gives back its share of what was taken back', !!rec && Math.abs(rec.amount + half * share) <= 0.02, rec && `${rec.amount} vs ${-half * share}`);
     ok('R106 the recovery waits for the RP’s next payment: To recover', rec.status === 'To recover');
-    ok('R112 the RP doesn’t see the recovery, or hear of it, until Finance asks for an invoice', rec.rpSees === false && !engine.commNotes(sC, rC, (x) => x, TODAY).some((n) => n.code === 'N26' && n.rp === rec.rp));
+    // Jovial, 17 Dec (V17, journey 9.2; replaces R112 for recoveries): the RP sees its recovery To recover at once, with the reason (N26)
+    ok('V17 the RP sees its recovery To recover, with the reason, before any request', rec.rpSees === true && rec.rpWhat.includes('Withdrew in semester 1'));
     const sR = { ...sC, requests: [...sC.requests, { id: 'rq-r', rp: rec.rp, txs: [rec.id], date: TODAY, by: 'Fin', at: 9.5 }] };
     const rR = run(sR);
     ok('R106 once asked for, the RP sees its recovery, with the reason', rR.byId.get(rec.id).rpSees === true && rec.rpWhat.includes('Withdrew in semester 1'));

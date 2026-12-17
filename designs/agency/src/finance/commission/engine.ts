@@ -2121,7 +2121,8 @@ export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'y
     if (at) base = at.type;
   }
   const asked = !!t.requested || (!!t.status && (AFTER_ASK as readonly string[]).includes(t.status));
-  if (t.type === 'Recovery') return asked;
+  // Jovial, 17 Dec (V17, journey 9.2): a recovery (To recover) is shown to the RP from the day it's made, with its reason
+  if (t.type === 'Recovery') return true;
   const kind = base === 'Promotion' ? 'Course commission' : base;
   if (!(v.kinds as readonly string[]).includes(kind)) return false;
   if (asked) return true;

@@ -46,6 +46,7 @@ import { AuthScene } from './shell/AuthScene';
 import { ProtoPanel, type Device } from './proto/ProtoPanel';
 import { ScenarioBar } from './proto/scenarios/Scenario';
 import { roleOf, type Role } from './proto/roles';
+import { RoleProvider } from './proto/commAccess';
 import { setLink, useLink } from './proto/link';
 import { SideBySide } from './proto/SideBySide';
 import { sampleApplications, courseOf } from './data/applications';
@@ -308,10 +309,13 @@ export default function App() {
             )}
           </AuthScene>
         )}
+        {/* Jovial, 17 Dec: the signed-in role, for the commission areas that read Permission Roles (proto/commAccess) */}
+        <RoleProvider role={role}>
         {route === 'portal' && (
           <RolePortal acc={portalAccount(signup)} join={signup} set={setSignupFree} scrollTop={scrollTop} onSignOut={() => signOut(signup.form.email)} start={start} />
         )}
         {route === 'home' && <RolePortal acc={account} join={null} scrollTop={scrollTop} onSignOut={() => signOut(readPref('gsp-remember-id', ''))} />}
+        </RoleProvider>
       </motion.div>
     </AnimatePresence>
   );

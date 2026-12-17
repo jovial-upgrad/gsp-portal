@@ -7,6 +7,7 @@
 // route, the actions on the right), her two top cards (Amount, Where it is) and her tabs, Overview first, carrying our
 // content. `asPage` draws it as a page in place of the list; without it, it's the pop-up as before.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useViewOnly } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { Button } from '../../components/Button';
@@ -122,6 +123,8 @@ export function LineRecord({
   /** Stage + Status (prototype): opens the line a move landed on (a clawback's recovery line). */
   onStageLine?: (id: string) => void;
 }) {
+  // Jovial, 17 Dec (V29): a role with View on Commission lines looks: no Mark verified, Approve or Send back
+  const looking = useViewOnly();
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;
   const [tab, setTab] = useState<TabKey>('overview');
@@ -250,7 +253,7 @@ export function LineRecord({
           </div>
           {!pane && (
             <div className="clr-head__acts lw-top" role="group" aria-label={`${t.id}: actions`}>
-              {who && (
+              {who && !looking && (
                 <Button variant="secondary" iconLeft={<Icon name={review ? 'refresh' : 'check'} size={18} />} onClick={verify} id="clr-verify">
                   {review ? 'Back to To review' : 'Mark verified'}
                 </Button>
@@ -278,7 +281,7 @@ export function LineRecord({
       className={`iform crec lw ${pane ? 'is-editing' : ''}`}
       actions={
         <div className="lw-top" role="group" aria-label={`${t.id}: verify and invoice`}>
-          {who && (
+          {who && !looking && (
             <Button size="sm" variant="secondary" iconLeft={review ? undefined : <Icon name="check" size={16} />} onClick={verify}>
               {review ? 'Back to To review' : 'Mark verified'}
             </Button>
@@ -501,6 +504,7 @@ function Flow({ t, res, onOpenLine }: { t: Tx; res: Result; onOpenLine?: (id: st
 function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
   const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   const [approving, setApproving] = useState(false);
+  const looking = useViewOnly();
   useEffect(() => setApproving(false), [t.id]);
   useEffect(() => {
     if (focus === 'invoice') document.getElementById(`lw-rpinv-${t.id}`)?.scrollIntoView({ block: 'center' });
@@ -562,7 +566,7 @@ function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: C
                 {rpInvoice && (
                   <span className="lw-rpinv__acts">
                     {/* Jovial, 10 Dec: Approve first, so it never sits alone on a row */}
-                    {rpInv.state === 'To check' && !approving && (
+                    {rpInv.state === 'To check' && !approving && !looking && (
                       <>
                         <Button size="sm" onClick={() => setApproving(true)}>
                           Approve

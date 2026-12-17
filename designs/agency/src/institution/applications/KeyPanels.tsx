@@ -6,6 +6,7 @@ import { blankFees, courseOf, type Application, type KeyTab, type Offer } from '
 import type { Member, Student } from '../../data/students';
 import { ctxRps } from '../../finance/commission/store';
 import { HOME_RP } from '../rps';
+import type { Level } from '../../admin/data/config';
 import { campusLabel, duration } from '../courses/parts';
 import { KeyRow, OfferRows, branchOf, keyDay as day } from '../../screens/applications/KeyDetails';
 
@@ -35,6 +36,7 @@ export function gspKeyPanels({
   showOffer = true,
   showCounsellor: _showCounsellor = true,
   baseCommission,
+  contract = 'E',
 }: {
   a: Application;
   me: string;
@@ -56,6 +58,8 @@ export function gspKeyPanels({
   showCounsellor?: boolean;
   /** The base commission's words, or nothing where the role sees no commission. */
   baseCommission?: string;
+  /** Jovial, 17 Dec (V26): the role's Permission Roles level on Commission Key details; No Access leaves Contract details out. */
+  contract?: Level;
 }): Partial<Record<KeyTab, ReactNode>> {
   const c = courseOf(a);
   const f = a.fees ?? blankFees();
@@ -127,7 +131,7 @@ export function gspKeyPanels({
         {people}
       </>
     ),
-    contract: (
+    contract: contract === 'N' ? undefined : (
       <>
         {/* the fee and dates commission is worked out from, filled in by Admissions (9 Nov) */}
         <FeeRows a={a} me={me} currency={c.currency} update={update} log={log} say={say} />

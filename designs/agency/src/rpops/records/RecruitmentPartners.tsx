@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { RecordDocs } from '../../components/RecordDocs';
 import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docKind, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine, type RecordDoc, type RecordDocAction } from '../../data/recordDocs';
 import { EditOnly, ViewOnlyProvider, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
+import { useCanEdit, useCanSee } from '../../proto/commAccess';
 import { commEmailKey, commEmailText, setCommEmail, useCommEmail } from '../../data/rpCommEmail';
 import { RpCommissionTab } from '../../finance/commission/tabs';
 import { Sheet } from '../../components/Sheet';
@@ -276,7 +277,8 @@ function RpPage({
   const [tab, setTab] = useState<Tab>(start === 'files' ? 'documents' : start === 'documents' || start === 'logs' || start === 'threads' || start === 'branches' || start === 'team' ? start : 'overview');
   const [pop, setPop] = useState<Pop | null>(null);
   const [docTab, setDocTab] = useState<'onboarding' | 'others'>(start === 'files' ? 'others' : 'onboarding');
-  const showCommission = useShows('rp.commission');
+  // Jovial, 17 Dec (V28, R625): the Commission tab as Permission Roles' RP commission records gives it (View: to look at)
+  const showCommission = useCanSee('rpCommission');
   // Jovial, 8 Dec: RP Ops and GSP · Admin change an RP's standing; a BDM asks RP Ops in a thread
   const changeStatus = useShows('rp.status.change');
   // GSP · Global Ops (6 Nov): no Documents (and agreements), no commission details
@@ -285,7 +287,7 @@ function RpPage({
   const noTeam = useHides('rp.team');
   // GSP · Recruitment (6 Nov): documents and agreements, and commission, to look at in an editable record
   const docsView = useHides('rp.documents.view');
-  const commissionView = useHides('rp.commission.view');
+  const commissionView = !useCanEdit('rpCommission');
   const viewOnly = useViewOnly();
   // Jovial, 3 Dec: RP Ops adds, replaces and deletes the Documents tab's files; every other role looks
   const editFiles = useShows('partner.documents.edit');

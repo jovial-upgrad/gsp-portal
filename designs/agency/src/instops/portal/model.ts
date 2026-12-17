@@ -7,7 +7,7 @@ import type { Feature } from '../../proto/viewOnly';
  * commission; with no students, no student picker, shortlist or Apply), Universities, Courses, Announcements.
  * V: Institution partners (Documents and Commission too). Home is GSP · Institution's.
  */
-export type Section = 'home' | 'inbox' | 'work' | 'courses' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | Hidden | 'dashboards';
+export type Section = 'home' | 'inbox' | 'work' | 'courses' | 'ips' | 'universities' | 'catalogue' | 'announcements' | 'profile' | Hidden | 'commlines' | 'dashboards';
 /** Pages the shared code can link to (a notification about an application, a partner) that Institution Ops doesn't have: they open Home. */
 export type Hidden = 'students' | 'applications' | 'rps' | 'mps';
 export const HIDDEN: Section[] = ['students', 'applications', 'rps', 'mps'];

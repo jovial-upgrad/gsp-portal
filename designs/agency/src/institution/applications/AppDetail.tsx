@@ -11,6 +11,7 @@ import { cfgState } from '../../admin/data/cfg';
 import { appBdmOf } from './columns';
 import { KeyDetails, goToFeeRow } from '../../screens/applications/KeyDetails';
 import { gspKeyPanels } from './KeyPanels';
+import { useCanEdit, useCanSee, useCommLevel } from '../../proto/commAccess';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Sheet } from '../../components/Sheet';
 import { Field, SelectInput, TextInput } from '../../components/forms';
@@ -153,8 +154,10 @@ export function AppDetail({
   // GSP · Finance (Deepesh, 10 Nov): the status shows once, and Key details keeps what commission needs
   const noAdmFacts = useHides('app.admissions-facts');
   const noCelebrate = useHides('app.celebrate');
-  // GSP · Recruitment (6 Nov): commission to look at; the chat can be used inside a view-only application
-  const commissionView = useHides('app.commission.view');
+  // Jovial, 17 Dec (V28, V29, V32): the Commission tab follows Permission Roles' Commission lines (View: to look at)
+  const commissionView = !useCanEdit('appCommission');
+  // Contract details follow Commission Key details (No Access: no Contract tab; View: no pencils)
+  const contractLevel = useCommLevel('contract');
   const chatEdit = useShows('app.chat.edit');
   // GSP · Finance (Jovial, 18 Nov): only the documents GSP or the university added, to look at and download
   const gspDocsOnly = useShows('app.documents.gsp-only');
@@ -164,7 +167,7 @@ export function AppDetail({
   const linkedMailOnly = useShows('app.mail.linked') && noMailDesk;
   const hidden: Partial<Record<AppTab, boolean>> = { chat: useHides('app.chat'), mail: noMailDesk && !linkedMailOnly, documents: useHides('app.documents'), submission: useHides('app.submission') };
   // Jovial, 19 Nov: Commission sits between Submission and Logs
-  const withComm = useShows('app.commission');
+  const withComm = useCanSee('appCommission');
   const tabs: [AppTab, string, IconName][] = TABS.filter(([k]) => !hidden[k]).flatMap((t) => (t[0] === 'activity' && withComm ? [['commission', 'Commission', 'wallet'] as [AppTab, string, IconName], t] : [t]));
   const shown: AppTab = tabs.some(([k]) => k === tab) ? tab : withComm ? 'commission' : tabs[0][0];
   const reduce = useReducedMotion();
@@ -737,6 +740,7 @@ export function AppDetail({
                 </>
               ),
               baseCommission: noBaseCommission ? undefined : earn.text,
+              contract: contractLevel,
             })}
           />
         </aside>

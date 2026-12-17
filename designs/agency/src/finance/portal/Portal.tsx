@@ -24,15 +24,13 @@ import { liveIwTasks, type IwTask } from '../work/data';
 import { panelFor } from '../work/panels';
 import { CommOverview } from '../commission/Overview';
 import type { TaskLink } from '../work/data';
-import { useCfg } from '../../admin/data/cfg';
-import { ROLES as PROTO_ROLES } from '../../proto/roles';
 /**
  * 17 Nov: Finance edits commission Key details (Contract details) when GSP · Admin's permissions give its role Edit on
  * them. 16 Dec: read from Admin's live permissions, by the role's own column (it read a column name that doesn't exist,
  * so Finance never got the pencils).
  */
-const FINANCE_ROLE = PROTO_ROLES.find((r) => r.key === 'gsp-finance')?.label ?? '';
 import { AccessProvider, ViewOnlyNote, ViewOnlyProvider } from '../../proto/viewOnly';
+import { useCanEdit } from '../../proto/commAccess';
 // GSP · Institution's own pages, as GSP · Admin uses them: a change there shows here too
 import { FindCourses } from '../../institution/courses/FindCourses';
 import { newSearch, runSearch, setCatalogue, type CourseSearch } from '../../institution/courses/search';
@@ -129,8 +127,7 @@ export function Portal({
   start?: PortalStart;
 }) {
   const reduce = useReducedMotion();
-  const [cfg] = useCfg();
-  const KEYS_EDIT = cfg.perms['Commission Key details']?.[FINANCE_ROLE] === 'E';
+  const linesEdit = useCanEdit('lines');
   // the shared pages act as GSP · Institution's signed-in person: while RP Ops is open, that's Rohan
   const [handBack] = useState(() => {
     const was = { ...INSTITUTION_USER };
@@ -469,7 +466,8 @@ export function Portal({
     if (t.rule === 'T96') return () => (setSetupStart({ tab: 'terms', key: Date.now() }), go('setup'));
     return null;
   };
-  const lineHost = lineLink && section !== 'lines' && !deepLink.current ? <Lines windowOnly apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} /> : null;
+  // Jovial, 17 Dec (V31, V32): a line opened over any page is worked as Permission Roles' Commission lines allows
+  const lineHost = lineLink && section !== 'lines' && !deepLink.current ? <ViewOnlyProvider on={!linesEdit}><Lines windowOnly apps={apps} students={students} setApps={setApps} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} /></ViewOnlyProvider> : null;
   const content =
     section === 'home' ? (
       <FinanceHome
@@ -497,7 +495,7 @@ export function Portal({
     ) : section === 'commission' ? (
       <CommLanding res={lines} today={todayIso()} toCheck={comm.rpInvoices.filter((i) => i.state === 'To check').length} onOpen={(sd, st) => (setLinesStart({ side: sd, who: [], statuses: st, key: Date.now() }), go('lines'))} onOpenLines={(sd, ids, title) => (setLinesStart({ side: sd, who: [], statuses: [], ids, title, key: Date.now() }), go('lines'))} />
     ) : section === 'lines' ? (
-      <Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} />
+      <ViewOnlyProvider on={!linesEdit}><Lines apps={apps} students={students} setApps={setApps} start={linesStart} who={whoIs(GSP_USER.name, GSP_USER.email)} say={say} onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id, tab: 'commission' } })} /></ViewOnlyProvider>
     ) : section === 'dashboards' ? (
       <Dashboards role="gsp-finance" me={GSP_USER.name} email={GSP_USER.email} apps={apps} students={students} courses={db.courses} ips={db.ips} say={say}  onOpenApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} onOpenApps={(ids, title) => jumpTo({ section: 'applications', app: { only: { ids, title } } })} onOpenLines={(ids, title, side) => (setLinesStart({ side, who: [], statuses: [], ids, title, key: Date.now() }), go('lines'))} />
     ) : section === 'setup' ? (
@@ -602,7 +600,7 @@ export function Portal({
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.22, ease }}
         >
-          <AccessProvider hide={HIDE} show={KEYS_EDIT ? [...SHOW, 'app.keydetails.edit'] : SHOW}>
+          <AccessProvider hide={HIDE} show={SHOW}>
             <CommNavProvider nav={commNav}>
             <ViewOnlyProvider on={!EDIT.includes(section)}>
               {!EDIT.includes(section) && (

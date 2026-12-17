@@ -1,7 +1,8 @@
 import { useRecordThreads } from '../../components/Threads';
 import { sampleThreads } from '../../data/threads';
 import { useRef, useState } from 'react';
-import { EditOnly, useHides } from '../../proto/viewOnly';
+import { EditOnly } from '../../proto/viewOnly';
+import { useCanSee } from '../../proto/commAccess';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -39,7 +40,8 @@ const PARTS: Record<string, string> = { status: 'Status', details: 'Details', do
 export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, say, me, appsByUni }: PageProps & { p: InstitutionPartner; tab?: string; backLabel: string; onBack: () => void; appsByUni: Record<string, number> }) {
   const [tab, setTab] = useState<Tab>(TABS.includes(start as Tab) ? (start as Tab) : 'overview');
   // GSP · Global Ops (6 Nov): no Commission
-  const noCommission = useHides('ip.commission');
+  // Jovial, 17 Dec (V30): the Commission tab as Permission Roles' Commission terms gives it
+  const noCommission = !useCanSee('ipCommission');
   const [status, setStatus] = useState<PartnerStatus>(p.status);
   const [ending, setEnding] = useState<PartnerStatus | null>(null);
   // the status shows as it is; Change opens its menu (29 Oct, 6th round)

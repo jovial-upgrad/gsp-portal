@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useViewOnly } from '../../proto/viewOnly';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { DateInput } from '../../components/DateInput';
@@ -173,7 +174,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const pg = usePaged(shown, [JSON.stringify(v)]);
   useEffect(() => setTicked([]), [JSON.stringify(v)]); // eslint-disable-line react-hooks/exhaustive-deps
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
-  const canTick = (t: Tx) => groupOf(t.side, t.status) !== 'none';
+  // Jovial, 17 Dec (V29): a role with View on Commission lines looks: no ticking, no line actions, no uploads
+  const viewOnly = useViewOnly();
+  const canTick = (t: Tx) => !viewOnly && groupOf(t.side, t.status) !== 'none';
   // Jovial, 17 Dec (U20): money GSP owes a university back (a credit note on a paid line) isn't in the totals owed to GSP
   const inTotals = (t: Tx) => canTick(t) && t.status !== OWED_UNI;
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
@@ -415,6 +418,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
    * changes only the due date or the hold, and says so. Change status offers only what no record has to stand behind.
    */
   const menuOf = (t: Tx) => {
+    const m = menuOfAll(t);
+    return viewOnly ? { ...m, main: [], more: [], top: [], foot: [], hands: [] } : m;
+  };
+  const menuOfAll = (t: Tx) => {
     const canOpen = !!onOpenApp && apps.some((a) => a.id === t.app);
     const uni = t.side === 'uni';
     // invoiced (or asked for, on the RP side): its amount is kept as it was
@@ -753,9 +760,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       {!onlyApp && !windowOnly && !asPage && (
       <PageHead title="Commission lines" lead="Every transaction GSP gets from universities and pays to RPs. The work on them is in My work.">
         {/* UI review, 8 Dec (C4): an action's name, on the title row; the two exports under one Export menu */}
+        {!viewOnly && (
         <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setBulkOut(true)}>
           Upload withdrawals
         </Button>
+        )}
         <MoreMenu
           id="clines-export"
           label="Export"
@@ -764,7 +773,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           size="md"
           items={[
             { id: 'csv', label: 'Export CSV', icon: 'download', note: 'The lines shown, with the columns you pick', onPick: exportCsv },
-            { id: 'xero', label: 'Export for Xero', icon: 'download', note: 'Sales and Bills files for Xero', onPick: () => setXeroOut(true) },
+            ...(viewOnly ? [] : [{ id: 'xero', label: 'Export for Xero', icon: 'download' as const, note: 'Sales and Bills files for Xero', onPick: () => setXeroOut(true) }]),
           ]}
         />
       </PageHead>
@@ -985,9 +994,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <thead>
                 <tr>
                   <th scope="col" className="cln-tick">
+                    {!viewOnly && (
                     <Checkbox id="clines-all" checked={pg.rows.some(canTick) && pg.rows.filter(canTick).every((t) => ticked.includes(t.id))} onChange={(on) => setTicked(on ? [...new Set([...ticked, ...pg.rows.filter(canTick).map((t) => t.id)])] : ticked.filter((x) => !pg.rows.some((t) => t.id === x)))}>
                       <span className="vh">Tick every line on this page</span>
                     </Checkbox>
+                    )}
                   </th>
                   <th scope="col">Line</th>
                   <th scope="col">Student</th>
@@ -1109,9 +1120,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <thead>
                 <tr>
                   <th scope="col" className="iw-tick">
+                    {!viewOnly && (
                     <Checkbox id="clines-all" checked={pg.rows.some(canTick) && pg.rows.filter(canTick).every((t) => ticked.includes(t.id))} onChange={(on) => setTicked(on ? [...new Set([...ticked, ...pg.rows.filter(canTick).map((t) => t.id)])] : ticked.filter((x) => !pg.rows.some((t) => t.id === x)))}>
                       <span className="vh">Tick every line on this page</span>
                     </Checkbox>
+                    )}
                   </th>
                   <th scope="col">Line</th>
                   <th scope="col">{side === 'uni' ? 'Invoice' : 'Bill'} and date</th>

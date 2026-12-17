@@ -13,16 +13,13 @@ import { DateInput } from '../../components/DateInput';
  * is kept (D7). GSP's roles only: the RP never sees any of this.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useShows, useViewOnly } from '../../proto/viewOnly';
+import { useCanEdit } from '../../proto/commAccess';
 /**
- * Key details' pencils (17 Nov): where changes are allowed, and for a role whose permissions let it change commission Key
- * details inside a view-only application (GSP · Finance).
+ * Key details' pencils (17 Nov): for a role whose permissions let it change commission Key details, even inside a
+ * view-only application. Jovial, 17 Dec (V26, V32): read from Permission Roles' Commission Key details for every GSP role
+ * (View and Edit: pencils; View: none), no longer from a role's own list.
  */
-const EditOnly = ({ children }: { children: ReactNode }) => {
-  const viewOnly = useViewOnly();
-  const keys = useShows('app.keydetails.edit');
-  return viewOnly && !keys ? null : <>{children}</>;
-};
+const EditOnly = ({ children }: { children: ReactNode }) => (useCanEdit('contract') ? <>{children}</> : null);
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { money } from '../../data/courses';
