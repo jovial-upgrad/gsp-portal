@@ -24,6 +24,7 @@ import { COMM_RULES, RECORD_STATUSES, TX_TYPES, benefitText, dayText, money, rou
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
+import { landed, planMove, stagesOf } from './stage';
 
 /* ---------- the store ---------- */
 
@@ -938,4 +939,46 @@ export function markReviewed(app: string, by: string, note: string, txs: string[
 /** Undo a review: the application goes back to To review, logged. */
 export function unmarkReviewed(app: string, by: string, txs: string[]) {
   setComm((s) => withLog({ ...s, reviews: (s.reviews ?? []).filter((r) => r.app !== app) }, lineLog(by, `${by} sent ${app} back to To review`, txs)));
+}
+/**
+ * Stage + Status (Jovial, 17 Dec, prototype only): puts a line at a stage and status by writing the records the engine
+ * works statuses out from (stage.ts), on the full set of enrolments, logged on the line. False when the records can't.
+ */
+export function moveLineTo(id: string, key: string, apps: Application[], students: StudentLite[], by: string): { show: string; label: string } | false {
+  const extra = enrolmentsOf(apps, students);
+  const ctx = ctxOf();
+  const run = (x: CommState) => {
+    const k = settleAll(x, ctx, extra);
+    return { s: k, res: compute(k, ctx, extra) };
+  };
+  const now = run(state);
+  const t = now.res.byId.get(id);
+  const it = t && stagesOf(t).flatMap((g) => g.items).find((x) => x.key === key);
+  if (!t || !it) return false;
+  const p = planMove(now.s, t, it, now.res, run, { by, today: ctx.today, at: Date.now() });
+  if (!p || !landed(run(p.s).res, p.show, it)) return false;
+  setComm(() => withLog(p.s, lineLog(by, `${by} moved ${t.id} to “${it.label}” (prototype: Stage + Status)`, [...new Set([t.id, p.show])])));
+  return { show: p.show, label: it.label };
+}
+/** Stage + Status: the picks the records can reach for a line, checked on its application alone (quick enough to list). */
+export function reachableFor(id: string, apps: Application[], students: StudentLite[], by: string): Set<string> {
+  const ctx = ctxOf();
+  const now0 = compute(state, ctx, enrolmentsOf(apps, students));
+  const t0 = now0.byId.get(id);
+  if (!t0) return new Set();
+  const extra = enrolmentsOf(apps, students).filter((e) => e.app === t0.app);
+  const run = (x: CommState) => {
+    const k = settleAll({ ...x, enrolments: x.enrolments.filter((e) => e.app === t0.app) }, ctx, extra);
+    return { s: k, res: compute(k, ctx, extra) };
+  };
+  const now = run(state);
+  const t = now.res.byId.get(id) ?? t0;
+  const out = new Set<string>();
+  stagesOf(t).forEach((g) =>
+    g.items.forEach((it) => {
+      const p = planMove(now.s, t, it, now.res, run, { by, today: ctx.today, at: Date.now() });
+      if (p && landed(run(p.s).res, p.show, it)) out.add(it.key);
+    }),
+  );
+  return out;
 }

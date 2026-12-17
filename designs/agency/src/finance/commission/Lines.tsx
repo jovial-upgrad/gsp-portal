@@ -1191,7 +1191,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {(!inPane || !openTx) && sheets}
-      <LineRecord asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
+      <LineRecord asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} onStageLine={setOpenTx} pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{

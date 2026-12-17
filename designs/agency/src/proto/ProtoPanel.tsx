@@ -1,5 +1,6 @@
 import { ctxRps, setEarnAs, useComm, useEarnAs } from '../finance/commission/store';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useOpenLine, type OpenLine } from './lineStage';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../components/Icon';
 import type { Theme } from '../theme';
@@ -74,7 +75,10 @@ export function ProtoPanel({
   onReset: () => void;
 }) {
   // one of the two opens at a time: the prototype controls, or the role menu
-  const [shown, setShown] = useState<'proto' | 'role' | null>(null);
+  const [shown, setShown] = useState<'proto' | 'role' | 'stage' | null>(null);
+  // Jovial, 17 Dec: Stage + Status (Nesil's, for an application) for GSP · Finance on a commission line's record
+  const openLine = useOpenLine();
+  const stageOn = !!openLine && role === 'gsp-finance';
   // UI review X12 (8 Dec): the two buttons fold into one small icon, so they don't cover a page's foot
   const [mini, setMini] = useState(false);
   const open = shown === 'proto';
@@ -174,6 +178,7 @@ export function ProtoPanel({
         <button type="button" className="proto__fold" aria-label="Fold the prototype buttons into one icon" title="Fold away" onClick={() => (setMini(true), setShown(null))}>
           <Icon name="collapse" size={16} />
         </button>
+        {stageOn && openLine && <LineStage line={openLine} open={shown === 'stage'} onOpen={(v) => setShown(v ? 'stage' : null)} />}
         {/* in a pane of Side by side the role is the pane's */}
         {!pane && (
         <div className="proto__rolewrap">
@@ -288,5 +293,60 @@ function EarnAs() {
         ))}
       </select>
     </>
+  );
+}
+
+/**
+ * Stage + Status for a commission line (Jovial, 17 Dec), as Nesil's for an application: the line's stages in order (the
+ * model's status groups), each with its statuses; picking one moves the line there by its records. Only the picks its
+ * records can reach are listed (worked out when the pop-up opens).
+ */
+function LineStage({ line, open, onOpen }: { line: OpenLine; open: boolean; onOpen: (v: boolean) => void }) {
+  const can = useMemo(() => (open ? line.reachable() : new Set<string>()), [open, line]);
+  const stageNow = line.stages.find((g) => g.items.some((i) => i.key === line.now));
+  return (
+    <div className="proto__rolewrap">
+      {open && (
+        <div className="proto__panel proto__roles proto__stages" role="dialog" aria-label="Stage and status">
+          <p className="proto__title">Stage + Status</p>
+          <p className="proto__note">For testing: puts {line.id} at any stage and status, by the records that give it (an invoice, a payment, the RP’s invoice…).</p>
+          {line.stages.map((st) => {
+            const items = st.items.filter((i) => can.has(i.key) || i.key === line.now);
+            if (!items.length) return null;
+            return (
+              <div key={st.label} className="proto__stage" role="group" aria-label={`${st.n}. ${st.label}`}>
+                <p className="proto__label">
+                  {st.n}. {st.label}
+                </p>
+                <div className="proto__states" role="radiogroup" aria-label={st.label}>
+                  {items.map((i) => (
+                    <button
+                      key={i.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={line.now === i.key}
+                      className={`proto__role ${line.now === i.key ? 'is-on' : ''}`}
+                      onClick={() => {
+                        if (line.now !== i.key) line.move(i.key);
+                        onOpen(false);
+                      }}
+                    >
+                      <span className="proto__role-name">{i.label}</span>
+                      {line.now === i.key && <Icon name="check" size={16} strokeWidth={2.4} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <button type="button" className="proto__rolebtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpen(!open)}>
+        <Icon name="sort" size={18} />
+        <span className="proto__fab-k">Stage + Status</span>
+        {stageNow ? `${stageNow.n}. ${stageNow.label}` : line.now}
+        <Icon name="chevronDown" size={16} className="proto__fab-chev" />
+      </button>
+    </div>
   );
 }

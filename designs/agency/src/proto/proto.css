@@ -206,3 +206,8 @@ body:has(.layer .mmenu) .proto {
 .proto__mini { width: 36px; height: 36px; opacity: .85; }
 .proto__fold:hover, .proto__mini:hover { opacity: 1; }
 .proto__fold:focus-visible, .proto__mini:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Jovial, 17 Dec: Stage + Status (Nesil's, 14 Nov), beside Role: the stages in order, each with its statuses */
+.proto__stages { width: min(340px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+.proto__stage { display: grid; gap: var(--sp-4); }
+.proto__stage .proto__label { margin: var(--sp-8) 0 0; }

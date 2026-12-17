@@ -24,6 +24,7 @@ import { lineFees, termsApplied } from './applied';
 import { StatusPill, reducedWords, shortWords } from './parts';
 import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
+import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
@@ -89,6 +90,7 @@ export function LineRecord({
   focus = '',
   keysOpen = false,
   asPage = false,
+  onStageLine,
 }: {
   id: string | null;
   res: Result;
@@ -117,6 +119,8 @@ export function LineRecord({
   keysOpen?: boolean;
   /** Jovial, 15 Dec: a full page in place of the list (Nesil's layout), with "← Commission lines" calling onClose. */
   asPage?: boolean;
+  /** Stage + Status (prototype): opens the line a move landed on (a clawback's recovery line). */
+  onStageLine?: (id: string) => void;
 }) {
   const s = useComm();
   const t = id ? res.byId.get(id) : undefined;
@@ -132,6 +136,8 @@ export function LineRecord({
     if (focus === 'invoice') setTab('line');
   }, [focus]);
   const mails = useLinkedMails(t?.app ?? '');
+  // Jovial, 17 Dec: the prototype's Stage + Status (beside Role) puts this line at any stage and status, by its records
+  useLineStage(t, res, apps, students, who?.name ?? '', say, onStageLine ?? onOpenLine);
   useEffect(() => {
     if (pane) {
       setTab('line');
