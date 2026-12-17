@@ -1,3 +1,4 @@
+import { shortDate } from '../../data/dates';
 import { enrolBlock, leaveBlock } from '../../finance/commission/AppFees';
 import { useEffect, useState, type DragEvent } from 'react';
 import { Sheet } from '../../components/Sheet';
@@ -47,7 +48,7 @@ const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB`
  * letter and at Visa everywhere, and the confirmation letter is just "Confirmation letter": the destination's own
  * name for it (the CAS, the CoE…) is the hint under its upload. Withdrawn carries its line from END_HINT.
  */
-export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked }: { open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
+export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked, onAskIntake }: { /** Jovial, 17 Dec: Deferred with no later intake asks the Institution team for one (a task, T109), in the body under the status. */ onAskIntake?: () => void; open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
   const c = courseOf(a);
   const [stage, setStage] = useState<number>(stageOf(a));
   const [k, setK] = useState<string>(a.status);
@@ -89,8 +90,11 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const stages: MenuOption[] = STAGES.map((st, i) => ({ value: String(i), label: `${i + 1}. ${st}`, note: i === stageOf(a) ? 'Now' : i < stageOf(a) && !back ? 'Only Global Ops can move back' : undefined, disabled: i < stageOf(a) && !back }));
   const statuses: MenuOption[] = [
     ...statusesAt(stage).map((x) => ({ value: x, label: STATUS[x].text, note: x === a.status ? 'Now' : STATUS[x].closes ? `Closes as ${STATUS[x].closes!.toLowerCase()}` : undefined })),
-    ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : END_HINT[kind], disabled: kind === DEFER_KIND && !!onDefer && !!deferBlocked })),
+    ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : END_HINT[kind] })),
+    // Jovial, 17 Dec: Deferred can always be picked; with no later intake the body explains it and asks the Institution team for one
   ];
+  const deferPicked = k.startsWith('end:') && k.split(':')[2] === DEFER_KIND && !!onDefer;
+  const deferStuck = deferPicked && !!deferBlocked;
   const picked = k && !k.startsWith('end:') && k in STATUS ? (k as StatusKey) : undefined;
   const need = picked ? STATUS_NEEDS[picked] : undefined;
   // the lodger just picked here counts (Visa decision pending asks who lodges, then the proof when it's GSP)
@@ -109,7 +113,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
     setTried(true);
     if (!okStatus || enrolErr) return;
     const [, at, kind] = k.split(':');
-    if (k.startsWith('end:') && kind === DEFER_KIND && onDefer) return onDefer();
+    if (k.startsWith('end:') && kind === DEFER_KIND && onDefer) return deferBlocked ? undefined : onDefer();
     if (k.startsWith('end:')) return setClosing({ end: kind as EndKind, stage: Number(at) });
     const ends = picked && STATUS[picked].closes;
     if (ends) return setClosing({ end: ends, stage, from: picked });
@@ -146,7 +150,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
                 Cancel
               </Button>
               {/* UI review A12 (8 Dec): nothing to save until another status is picked */}
-              <Button onClick={go} disabled={!k || k === a.status}>Change status</Button>
+              <Button onClick={go} disabled={!k || k === a.status || deferStuck}>Change status</Button>
             </div>
           </div>
         }
@@ -186,6 +190,20 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
             <button type="button" className="btn btn--link gstat-fees" onClick={onFees}>
               Go to {keyTabLabel('contract')} in Key details
             </button>
+          )}
+
+          {/* Jovial, 17 Dec: Deferred with no later intake: why, and the ask to the Institution team (T109), under the status */}
+          {deferStuck && (
+            <div className="gstat__more gstat-defer">
+              <p className="field__hint">{deferBlocked}</p>
+              {a.deferAsked ? (
+                <p className="field__hint">The Institution team was asked on {shortDate(new Date(a.deferAsked.at))}.</p>
+              ) : onAskIntake ? (
+                <button type="button" className="btn btn--link gstat-ask" onClick={onAskIntake}>
+                  Ask the Institution team to add one
+                </button>
+              ) : null}
+            </div>
           )}
 
           {need?.reference && okStatus && (

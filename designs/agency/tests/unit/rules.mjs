@@ -254,6 +254,16 @@ try {
     config.publishRequestDocs(before);
   }
 
+  // Jovial, 17 Dec: Deferred with no later intake, asked from Change status, makes the Institution team's task (T109)
+  {
+    const rec = mw.sampleRecords();
+    const a = rec.apps.find((x) => x.id === 'GSP-23944');
+    const asked = { ...rec, apps: rec.apps.map((x) => (x === a ? { ...x, deferAsked: { at: Date.now(), by: 'Test' } } : x)) };
+    const t109 = (r) => mw.runRules(cfg.taskRules, r, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T109');
+    const made = t109(asked).filter((t) => !t109(rec).some((o) => o.id === t.id));
+    ok('T109: asking the Institution team for an intake on GSP-23944 makes its IP Ops task', made.length === 1 && made[0].queue === 'q-ip-ops' && /Add the next intake for/.test(made[0].title), JSON.stringify(made.map((t) => [t.queue, t.title])));
+  }
+
   // QA round 3 (S6): T95 follows the invoice's latest follow-up, and closes when the lead clears it
   {
     const rec = mw.sampleRecords();

@@ -677,6 +677,12 @@ export function AppDetail({
         onCancel={() => setChanging(false)}
         onConfirm={changeStatus}
         deferBlocked={deferNo}
+        onAskIntake={() => {
+          // Jovial, 17 Dec: restored from the old footer line; marks the application so T109 asks the Institution team
+          const now = Date.now();
+          update((x) => ({ ...x, deferAsked: { at: now, by: gsp.name }, history: [...x.history, { at: now, who: 'gsp', by: gsp.name, text: `Asked the Institution team for an intake after ${x.intake}, to defer` }] }));
+          say('The Institution team is asked to add the next intake.');
+        }}
         onDefer={
           deferOk
             ? () => {

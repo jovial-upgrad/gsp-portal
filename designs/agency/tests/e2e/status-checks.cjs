@@ -60,6 +60,20 @@ await pick('Enrolment', 'Student enrolled'); t = await dlgText(); ok(!(await p.l
 // Jovial, 17 Dec: the footer holds only Cancel and Change status (no Deferred line, no Logs note)
 { const ft = (await p.locator('.gstat .asf').first().innerText()).replace(/\s+/g, ' ').trim(); ok(!/Deferred needs|goes into Logs|Ask the Institution team/.test(ft) && (await p.locator('.gstat .asf .asf__note').count()) === 0 && (await p.locator('.gstat .asf button').count()) === 2, 'footer: only Cancel and Change status', ft); }
 await p.locator('.gstat button', { hasText: /^Cancel$/ }).click(); await wait(300);
+// Jovial, 17 Dec: Deferred can be picked with no later intake; the body (not the footer) says why and asks the
+// Institution team to add one, which marks the application so T109 makes the Institution team's task (rules.mjs checks the task)
+await pick('Visa', /^Deferred/);
+{ const box = p.locator('.gstat .gstat-defer'); t = await dlgText();
+  ok((await box.count()) === 1 && /No intake after .+ yet/.test(await box.innerText()), 'Deferred, no later intake: the body explains it under the status', t.slice(0, 300));
+  ok((await p.locator('.gstat .gstat-defer .gstat-ask', { hasText: /^Ask the Institution team to add one$/ }).count()) === 1, 'Deferred: the Ask the Institution team to add one action shows');
+  ok((await p.locator('.gstat .asf .asf__note').count()) === 0 && !/goes into Logs|Deferred needs/.test(await p.locator('.gstat .asf').first().innerText()), 'Deferred: nothing in the footer, no Logs note');
+  ok(await p.locator('.gstat button', { hasText: /^Change status$/ }).isDisabled(), 'Deferred: Change status waits for the intake');
+  await p.locator('.gstat .gstat-ask').click(); await wait(500);
+  ok(/The Institution team was asked on/.test(await box.innerText()) && !(await p.locator('.gstat .gstat-ask').count()), 'Deferred: sent, it says when the Institution team was asked'); }
+await p.locator('.gstat button', { hasText: /^Cancel$/ }).click(); await wait(300);
+// another status at the same stage shows no ask
+await pick('Visa', 'Visa decision pending'); ok(!(await p.locator('.gstat .gstat-defer').count()), 'another status: no intake ask');
+await p.locator('.gstat button', { hasText: /^Cancel$/ }).click(); await wait(300);
 // Jovial, 17 Dec: no GSP Assist card offering a university letter from the mail
 ok(!(await p.locator('.gnudge').count()) && !/we’ve received the|Yes, add to documents/.test(await p.locator('main').first().innerText()), 'no GSP Assist mail-letter card on the application');
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
