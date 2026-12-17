@@ -47,7 +47,9 @@ export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [],
  */
 export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'>): string => (t.reverses || t.onCreditNote ? 'Credit note' : t.type);
 /** QA r3b (N3): the study period a line is for, as "Year 1, S2" (the year of the course, the period in that year). */
-export const periodOf = (t: Pick<Tx, 'period' | 'year' | 'term'>): string => (t.period == null ? '' : t.year && t.term ? `Year ${t.year}, S${t.term}` : `Study period ${t.period}`);
+// Jovial, 17 Dec: the period's letter from how the university pays: S for a semester, T for a trimester, Term for a term
+const termLetter = (u?: string) => (u === 'Trimester' ? 'T' : u === 'Term' ? 'Term ' : 'S');
+export const periodOf = (t: Pick<Tx, 'period' | 'year' | 'term' | 'payUnit'>): string => (t.period == null ? '' : t.year && t.payUnit === 'Year' ? `Year ${t.year}` : t.year && t.term ? `Year ${t.year}, ${termLetter(t.payUnit)}${t.term}` : `Study period ${t.period}`);
 /** "Course commission · Year 1, S2". */
 export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'period' | 'year' | 'term'>) => [typeOf(t), periodOf(t)].filter(Boolean).join(' · ');
 /**
@@ -182,3 +184,5 @@ export function monthOpen(t: Tx, s: Pick<CommState, 'invoices' | 'receipts' | 'r
   ];
   return dates.some((d) => d && d.startsWith(month)) ? month : '';
 }
+/** Jovial, 17 Dec: Mark paid's amount: above 0, or 0 when the recoveries set off cover the whole payment (the lines go Paid). */
+export const paidAmountOk = (amount: number | null, due: number) => amount !== null && (amount > 0 || (amount === 0 && Math.abs(due) < 0.005));

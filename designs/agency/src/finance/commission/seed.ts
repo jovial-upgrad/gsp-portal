@@ -249,7 +249,7 @@ const seededNotices = (): Notice[] => [
     created: by(JOANA, '2026-10-28'),
     updated: by(JOANA, '2026-10-28'),
   },
-  // Jovial, 10 Nov: the sandbox's notice structures. 14 Dec: a notice adds on (no separate box), so 10% on top
+  // Jovial, 10 Nov: the sandbox's notice structures. 17 Dec: a notice's share replaces the agreement's (70%): 80% in all
   {
     id: 'nt-uk-ug-box',
     name: 'UK undergraduate extra share 2026',
@@ -261,7 +261,7 @@ const seededNotices = (): Notice[] => [
     levels: ['Undergraduate'],
     benefit: 'Share',
     amount: null,
-    share: 10,
+    share: 80,
     bands: [],
     retro: false,
     rps: ['rp-delhi'],

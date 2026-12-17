@@ -474,7 +474,7 @@ export type AddlWhen = (typeof ADDL_WHEN)[number];
 /**
  * Suman with Jovial, 8 Dec: how an additional commission (or a bonus per student) is paid, like the base commission's
  * "How and when GSP is paid". Same as base commission: one line with each study period the base is paid on (a % of that
- * period's fee; an amount split evenly over them). Unset: Same as base commission for a %, Once for an amount.
+ * period's fee; an amount paid in full each time: Jovial, 16 Dec). Unset: Same as base commission for a %, Once for an amount.
  */
 export const ADDL_PAID = ['Same as base commission', 'Once', 'Each year of the course'] as const;
 export type AddlPaid = (typeof ADDL_PAID)[number];
@@ -1036,14 +1036,14 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
   (n.benefit === 'Bonus per enrolment'
     ? `${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} bonus per enrolment${n.currency ? '' : ', in each university’s currency'}`
     : n.benefit === 'Tiered share'
-      ? `Share ${bandsText(n.bands)}`
+      ? `Share ${bandsText(n.bands)} (in place of the agreement’s)`
       : n.benefit === 'Milestone'
         ? `Milestones: ${(n.milestones ?? []).map((m) => `${m.count} ${m.count === 1 ? 'enrolment' : 'enrolments'} → ${n.currency ? `${n.currency} ` : ''}${m.amount.toLocaleString('en-GB')}`).join(', ')}`
         : n.benefit === '% of tuition'
           ? tuitionText(n, nameOf)
           : n.benefit === 'Share plus amount per enrolment'
-            ? `Share ${pct(n.share ?? 0)} plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment${n.currency ? '' : ', in each university’s currency'}`
-            : `Share ${pct(n.share ?? 0)}`) + (n.benefit === 'Tiered share' && !countsToTier(n) ? ' (not counted toward the RP’s own tier)' : '');
+            ? `Share ${pct(n.share ?? 0)} (in place of the agreement’s) plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment${n.currency ? '' : ', in each university’s currency'}`
+            : `Share ${pct(n.share ?? 0)} (in place of the agreement’s)`) + (n.benefit === 'Tiered share' && !countsToTier(n) ? ' (not counted toward the RP’s own tier)' : '');
 /** "3 Nov 2026". */
 export const dayText = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T00:00`);

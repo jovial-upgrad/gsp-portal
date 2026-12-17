@@ -52,8 +52,9 @@ try {
 
   /* ---------- notices: always on top; a tiered one may keep its students out of the RP's tier ---------- */
   ok('a tiered notice counts toward the RP’s tier unless it says not (an old "separate box" reads as No)', model.countsToTier({ benefit: 'Tiered share' }) && !model.countsToTier({ benefit: 'Tiered share', countsToTier: false }) && !model.countsToTier({ benefit: 'Tiered share', combine: model.SEPARATE }) && model.countsToTier({ benefit: 'Share', combine: model.SEPARATE }));
-  const rpNotice = r.txs.find((t) => t.side === 'rp' && t.trace?.some((s) => s.h === 'Notice' && /on top of the standard share/.test(s.t)));
-  ok('a notice’s share is added on top of the RP’s own', !!rpNotice && rpNotice.trace.some((s) => s.h === 'Notice' && /adds .* on top/.test(s.t)), rpNotice?.trace.find((s) => s.h === 'Notice')?.t);
+  // Jovial, 17 Dec: a notice's share replaces the agreement's (it doesn't add on)
+  const rpNotice = r.txs.find((t) => t.side === 'rp' && t.trace?.some((s) => s.h === 'Notice' && /in place of the agreement’s/.test(s.t)));
+  ok('a notice’s share replaces the RP’s own', !!rpNotice && rpNotice.trace.some((s) => s.h === 'Notice' && /the RP’s share is .* in place of the agreement’s/.test(s.t)), rpNotice?.trace.find((s) => s.h === 'Notice')?.t);
 
   /* ---------- Net tuition takes off scholarships, discounts and the material fee ---------- */
   ok('Net tuition takes off the scholarship and the material fee', model.netOff({ scholarship: 2000, material: 300 }) === 2300 && model.netOff({ scholarship: null }) === 0);
