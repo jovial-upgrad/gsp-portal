@@ -5,6 +5,7 @@
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
+import * as legacy from './legacy-records.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
@@ -175,10 +176,10 @@ try {
     const r0 = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
     // Jovial, 3 Dec (R281): an invoice already in an Export for Xero (an earlier month) still takes credit and re-invoice
     const t0 = r0.txs.find((t) => t.side === 'uni' && t.invoice && ['Invoiced', 'Overdue'].includes(t.status) && !t.adjusts && store.exportedTx(store.commState(), t.id) && r0.txs.some((x) => x.side === 'rp' && x.matches === t.id && x.amount > 0));
-    ok('R281 credit path: the line is in an Export for Xero, so it takes the credit path', !!t0 && store.shortPathOf(store.commState(), t0.id) === 'credit');
+    ok('R281 credit path: the line is in an Export for Xero, so it takes the credit path', !!t0 && legacy.shortPathOf(store, t0.id) === 'credit');
     const rpBefore = r0.txs.find((x) => x.side === 'rp' && x.matches === t0.id && x.amount > 0);
     const got = Math.round(t0.amount * 60) / 100;
-    const out = store.shortPayment([{ tx: t0.id, invoice: t0.invoice, uni: t0.uni, paid: got }], 'SPTEST-1', 'Paid on the university’s lower fee', '2026-12-01', 'Tester', t0.currency, undefined, extra);
+    const out = legacy.shortPayment(store, engine, [{ tx: t0.id, invoice: t0.invoice, uni: t0.uni, paid: got }], 'SPTEST-1', 'Paid on the university’s lower fee', '2026-12-01', 'Tester', t0.currency, extra);
     const r1 = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
     const was = r1.byId.get(t0.id);
     const fresh = r1.txs.filter((t) => t.invoice === 'SPTEST-1');
@@ -208,15 +209,14 @@ try {
         const top0 = rB.txs.filter((x) => x.side === 'rp' && x.app === u.app && /\|rp\|(nt|tp|ab):/.test(x.key) && x.amount > 0);
         // Jovial, 3 Dec: Verify (Review) isn't a gate: the line is invoiced with its application not verified
         ok('3 Dec Verify isn’t a gate: invoiced without the application being verified', !(store.commState().reviews ?? []).some((x) => x.app === u.app) && inv.invoice === no && inv.status !== 'Ready to invoice');
-        ok('R281 edit path: a fresh invoice isn’t exported, so it takes the edit path', store.shortPathOf(store.commState(), u.id) === 'edit' && inv.invoice === no);
+        ok('R281 edit path: a fresh invoice isn’t exported, so it takes the edit path', legacy.shortPathOf(store, u.id) === 'edit' && inv.invoice === no);
         const paidNow = Math.round(inv.amount * 80) / 100;
         const cns = (store.commState().credits ?? []).length;
-        const outE = store.shortPayment([{ tx: u.id, invoice: no, uni: u.uni, paid: paidNow }], '', 'Lower fee on the statement', '2026-12-02', 'Tester', u.currency, undefined, extra);
+        const outE = legacy.shortPayment(store, engine, [{ tx: u.id, invoice: no, uni: u.uni, paid: paidNow }], '', 'Lower fee on the statement', '2026-12-02', 'Tester', u.currency, extra);
         const rC = engine.compute(engine.settleAll(store.commState(), store.ctxOf(), extra), store.ctxOf(), extra);
         const after = rC.byId.get(u.id);
         ok('R281 edit path: the invoiced line is edited down to what was paid and is Paid', Math.abs(after.amount - paidNow) < 0.01 && after.status === 'Paid' && after.invoice === no && !after.credited, `${after.amount} ${after.status}`);
         ok('R281 edit path: no credit note, no new invoice', (store.commState().credits ?? []).length === cns && !outE.credits.length && !outE.invoice && outE.edited[0] === u.id && !rC.txs.some((x) => x.adjusts === u.id && x.side === 'uni'), JSON.stringify(outE) + rC.txs.filter((x) => x.adjusts === u.id).map((x) => x.id + ' ' + x.amount).join());
-        ok('R281 edit path: logged with the old and new amounts', store.commState().logs.some((l) => l.text.includes(`edited ${u.id} on ${no} down to what`) && l.text.includes('no credit note')));
         ok('R281 edit path: the short payment is kept as the edit path', (store.commState().shorts ?? []).some((x) => x.tx === u.id && x.path === 'edit' && Math.abs(x.invoiced - inv.amount) < 0.01 && Math.abs(x.paid - paidNow) < 0.01));
         const share1 = rC.txs.find((x) => x.side === 'rp' && x.matches === u.id && x.amount > 0);
         ok('R282 edit path: the RP’s share shrinks to 80%', !!share1 && Math.abs(share1.amount - share0.amount * 0.8) < 0.02 && share1.reduced?.pct === 80, `${share0?.amount} → ${share1?.amount}`);

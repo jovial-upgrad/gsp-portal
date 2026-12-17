@@ -663,7 +663,8 @@ export type TxType = (typeof TX_TYPES)[number];
 
 /** Jovial, 8 Dec (Q31): no Part paid (a payment for less goes through Paid less) and no Credited (a line credited in full
  *  is settled by its credit note: Paid, R491). */
-export const UNI_STATUSES = ['Expected', 'Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Paid', 'Not payable'] as const;
+// Jovial, 17 Dec (U20): Owed to the university, a credit note's minus line on a line the university had paid (GSP owes it back)
+export const UNI_STATUSES = ['Expected', 'Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Owed to the university', 'Paid', 'Not payable'] as const;
 /**
  * The RP's statuses (Jovial, 10 Nov, Q50, the Commissions flow's #21): Expected, Waiting for university (GSP's line is
  * due but not paid yet), Ready to request (GSP is paid; Finance hasn't asked for the RP's invoice yet), Invoice requested
@@ -681,7 +682,7 @@ export const STATUSES_OF: Record<Side, readonly TxStatus[]> = { uni: UNI_STATUSE
  * Mark paid do. Not payable has its own action (Mark not payable, with a reason).
  */
 export const RECORD_STATUSES: Record<Side, readonly TxStatus[]> = {
-  uni: ['Invoiced', 'Overdue', 'Paid', 'Not payable'],
+  uni: ['Invoiced', 'Overdue', 'Owed to the university', 'Paid', 'Not payable'],
   rp: ['Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'],
 };
 /** What Change status offers a line's side: every status no record has to stand behind. */
@@ -690,7 +691,7 @@ export const handStatuses = (side: Side): TxStatus[] => STATUSES_OF[side].filter
 /** The status groups (the Commission lines page's tabs, but Not counted, which shows under All). */
 export const GROUPS = [
   { key: 'estimate', label: 'Not yet ready', uni: ['Expected'], rp: ['Expected'], tab: true },
-  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held'], rp: ['Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover'], tab: true },
+  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Owed to the university'], rp: ['Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover'], tab: true },
   { key: 'paid', label: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'], tab: true },
   { key: 'none', label: 'Not counted', uni: ['Not payable'], rp: ['Not payable'], tab: false },
 ] as const satisfies readonly { key: string; label: string; uni: readonly UniStatus[]; rp: readonly RpStatus[]; tab: boolean }[];
@@ -746,6 +747,8 @@ export const CLAIM_ENDED = 'Claim window ended';
 export const recordClass = (s: TxStatus) => (s === NOT_PAYABLE ? 'is-void' : '');
 /** University → GSP lines Finance can invoice, and those past due. */
 export const READY_UNI: UniStatus = 'Ready to invoice';
+/** Jovial, 17 Dec (U20): a credit note's minus line on a university line already paid in full: GSP owes it back, so it isn't owed to GSP. */
+export const OWED_UNI: UniStatus = 'Owed to the university';
 export const OVERDUE_UNI: UniStatus = 'Overdue';
 /** Finance, 1 Dec: a university line can be paid early (before it's invoiced) from these statuses: Record payment raises its invoice first. */
 export const PAY_EARLY_FROM: readonly UniStatus[] = ['Expected', 'Ready to invoice'];
@@ -797,6 +800,7 @@ export const STATUS_TONE: Record<TxStatus, 'ok' | 'gsp' | 'you' | 'bad' | 'uni' 
   'Overdue to pay': 'bad',
   'To recover': 'you',
   Recovered: 'ok',
+  'Owed to the university': 'gsp',
 };
 
 /**
@@ -818,7 +822,7 @@ export type Exc = { app: string; type: ExceptionType; text: string; hold: boolea
 /* ---------- what people do (records the statuses are worked out from) ---------- */
 
 /** GSP's invoice to a university, raised on Commission lines. */
-export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** Jovial, 17 Dec: Due in (days) as raised; else the university's Pay within. */ dueDays?: number; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; sent?: { from: string; to: string; by: string; at: number } };
+export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** Jovial, 17 Dec: Due in (days) as raised; else the university's Pay within. */ dueDays?: number; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; /** Jovial, 17 Dec: a More credit note (the university owes more): paid like an invoice; its RP and MP shares are Ready to request at once. */ creditMore?: boolean; sent?: { from: string; to: string; by: string; at: number } };
 /**
  * A payment received from a university (Jovial, 10 Nov, Q44): what came in for each line it covers (`paid`), and for a
  * line paid short, why (`short`, one of Settings' part-payment reasons). A line is Paid once what came in for it,

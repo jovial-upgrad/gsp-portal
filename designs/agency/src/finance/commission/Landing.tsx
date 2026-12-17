@@ -128,7 +128,7 @@ export function CommLanding({ res, today, toCheck, onOpen, onOpenLines }: { res:
     { key: 'look-held', label: 'Held lines', side: 'uni', statuses: [HELD[0]], xs: held.filter((t) => t.side === 'uni'), tone: 'bad', note: 'Universities’ lines: the terms or key details need fixing' },
     { key: 'look-hold', label: 'RP lines on hold', side: 'rp', statuses: [HELD[1]], xs: rp.filter((t) => t.status === HELD[1]), tone: 'bad', note: 'Waiting for their university line' },
     { key: 'look-back', label: 'Sent back to RPs', side: 'rp', statuses: [SENT_BACK], xs: rp.filter((t) => t.status === SENT_BACK), tone: 'bad', note: 'Waiting for a new invoice' },
-    { key: 'look-rec', label: 'To recover from RPs', side: 'rp', statuses: [TO_RECOVER], xs: recover, tone: 'you', note: 'Their share of a university clawback' },
+    { key: 'look-rec', label: 'To recover from RPs', side: 'rp', statuses: [TO_RECOVER], xs: recover, tone: 'you', note: 'Their share of a university clawback or credit note' },
     { key: 'look-lapsed', label: 'RP claim windows ended', side: 'rp', statuses: ['Not payable'], xs: lapsed, tone: 'grey', note: 'Not payable until Finance reopens the claim' },
   ].filter((r) => r.xs.length > 0) as Row[];
 

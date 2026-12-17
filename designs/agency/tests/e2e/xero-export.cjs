@@ -27,7 +27,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const id2 = (await rows.nth(1).locator('td').nth(1).locator('.iw-strong').innerText()).trim();
   await row.locator('button[aria-label^="More for"]').click(); await wait(300);
   await p.getByRole('menuitem', { name: 'Credit note' }).click(); await wait(500);
-  await p.getByRole('dialog').getByText('More than invoiced').click(); await wait(200);
+  await p.getByRole('dialog').getByRole('button', { name: /^More: the university owes more/ }).click(); await wait(200);
   await p.fill(`#ccn2-${id}`, '100');
   await p.fill('#ccn2-no', '90001');
   await p.fill('#ccn2-why', 'Fee revised (statement of 27 Nov)');
@@ -47,7 +47,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.fill('#clines-q', id2); await wait(500);
   await p.locator('main tbody tr').filter({ hasText: id2 }).first().locator('button[aria-label^="More for"]').click(); await wait(300);
   await p.getByRole('menuitem', { name: 'Credit note' }).click(); await wait(500);
-  const owed = Number((await p.inputValue(`#ccn2-${id2}`)).replace(/,/g, ''));
+  // Jovial, 17 Dec (Nesil's form): the amount to credit starts empty; the line's amount is in the form's lead
+  const owed = Number(((await p.getByRole('dialog').innerText()).match(/· [A-Z]{3} ([\d,.]+)/) || [])[1].replace(/,/g, ''));
   await p.fill(`#ccn2-${id2}`, String(Math.round(owed / 2)));
   await p.fill('#ccn2-no', '90002');
   await p.getByRole('dialog').getByRole('button', { name: 'Raise credit note' }).click(); await wait(1200);

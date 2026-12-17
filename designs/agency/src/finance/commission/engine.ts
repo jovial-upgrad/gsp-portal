@@ -14,7 +14,7 @@
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
-import { addlPaidOf, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
+import { addlPaidOf, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, OWED_UNI, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -120,6 +120,8 @@ export type Tx = {
   payUnit?: string;
   /** QA r3b (N11): a minus line that went out on a credit note (an Adjustment the engine posted): shown as a Credit note. */
   onCreditNote?: boolean;
+  /** Jovial, 17 Dec: a plus line raised by a More credit note (the university owes more): its RP and MP shares are Ready to request at once. */
+  cnMore?: boolean;
   /** How it's worked out (GSP's views only: the sandbox's trace). */
   trace?: Step[];
   /** GST on GSP's invoice to the university (C6), for a University → GSP line. */
@@ -1228,6 +1230,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const onCreditNote = (x: Tx) => x.amount < 0 && !!x.adjusts && !!x.invoice && !!state.invoices.find((i) => i.number === x.invoice)?.credit;
     uniTxs.forEach((x) => {
       if (onCreditNote(x)) x.onCreditNote = true;
+      if (x.amount > 0 && !!x.adjusts && !!x.invoice && !!state.invoices.find((i) => i.number === x.invoice)?.creditMore) x.cnMore = true;
     });
     uniTxs.forEach((t) => {
       const rate = t.gst && t.amount ? t.gst / t.amount : 0;
@@ -1258,6 +1261,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       }
     });
 
+    // Jovial, 17 Dec (U20): a credit note on a line the university had paid in full is money GSP owes back: Owed to the
+    // university, not a receivable (not counted in what's owed to GSP)
+    uniTxs.forEach((x) => {
+      const t = x.onCreditNote ? uniTxs.find((b) => b.id === x.adjusts) : undefined;
+      if (t && groupOf0('uni', t.status) === 'paid' && !t.creditSettled && (t.received ?? 0) >= t.amount - 0.005 && groupOf0('uni', x.status) === 'progress') Object.assign(x, { status: OWED_UNI, owed: 0, owedGross: 0 });
+    });
     // Jovial, 2 Dec: the RP's master partner, its terms when the student starts. "All through the MP": GSP pays only the
     // MP and the RP gets no lines from GSP, unless an RP line on this student was already earned (it never moves).
     const mpOn = mpTermsOn(state, rp, startOf(e));
@@ -1420,7 +1429,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (kind === 'Course commission') {
           const pr = t.period;
           const label = `Study period ${pr} commission`;
-          if (sh > 0) drafts.push({ fee: t.fee, slot: `m:${slot}`, type: t.type, what: `${t.type === 'Adjustment' ? `Adjustment to ${t.adjusts}, ` : ''}${label}: ${pct(sh)} of GSP’s ${money(t.amount, cur)} (${later && ann != null ? 'after year 1' : agName})`, rpWhat: t.type === 'Adjustment' ? `${label}, adjusted` : label, amount: (t.amount * sh) / 100, trigger: t.trigger, period: pr, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, ...(raise ? [step('Retrospective band', `The RP’s count reached ${countNow} enrolments in the window: every enrolment in it is at ${pct(reached)}.`)] : []), ...(later && ann != null ? [step('After the first year', `The RP’s share after year 1: ${pct(ann)}${rec.annuityPct != null ? ' (its own)' : ` (Settings: ${S.annuity.rule})`}.`)] : []), step('GSP’s line', `${money(t.amount, cur)} × ${pct(sh)} = ${money(round2((t.amount * sh) / 100, cur), cur)}.`)] });
+          // Jovial, 17 Dec (B20, Nesil's credit note): a Less credit note once the RP line is kept: the RP's share is a Recovery
+          // (its own slot, cn:, so the kept line's chain doesn't count it as one of its adjustments)
+          if (sh > 0 && t.onCreditNote) drafts.push({ slot: `cn:${slot}`, type: 'Recovery', what: `Recovery: ${pct(sh)} of credit note ${t.invoice} on ${t.adjusts}, ${money(-t.amount, cur)}`, rpWhat: `Recovery: ${u.name}’s credit note on this student`, amount: (t.amount * sh) / 100, trigger: t.trigger, due: t.trigger, period: pr, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, step('Recovery', `${u.name}’s credit note ${t.invoice} takes ${money(-t.amount, cur)} off ${t.adjusts}, whose RP line is already kept. The RP’s ${pct(sh)}, ${money(round2((-t.amount * sh) / 100, cur), cur)}, is set against its next payment.`)] });
+          else if (sh > 0) drafts.push({ fee: t.fee, slot: `${t.cnMore ? 'cn' : 'm'}:${slot}`, type: t.type, what: `${t.type === 'Adjustment' ? `Adjustment to ${t.adjusts}, ` : ''}${label}: ${pct(sh)} of GSP’s ${money(t.amount, cur)} (${later && ann != null ? 'after year 1' : agName})`, rpWhat: t.type === 'Adjustment' ? `${label}, adjusted` : label, amount: (t.amount * sh) / 100, trigger: t.trigger, period: pr, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, ...(raise ? [step('Retrospective band', `The RP’s count reached ${countNow} enrolments in the window: every enrolment in it is at ${pct(reached)}.`)] : []), ...(later && ann != null ? [step('After the first year', `The RP’s share after year 1: ${pct(ann)}${rec.annuityPct != null ? ' (its own)' : ` (Settings: ${S.annuity.rule})`}.`)] : []), step('GSP’s line', `${money(t.amount, cur)} × ${pct(sh)} = ${money(round2((t.amount * sh) / 100, cur), cur)}.`)] });
           if (reached > share && !later && kept) drafts.push({ fee: t.fee, slot: `rt:${slot}`, type: 'Tier top-up', what: `${label}: retrospective band, ${pct(share)} → ${pct(reached)} of ${money(t.amount, cur)}`, rpWhat: `Tier top-up, study period ${pr}`, amount: (t.amount * (reached - share)) / 100, trigger: t.trigger, period: pr, year: t.year, term: t.term, matches: t.id, trace: [...rpSteps, step('Tier top-up', `The RP’s count reached ${pct(reached)} (${countNow} enrolments): every earlier enrolment in the window is raised. ${money(t.amount, cur)} × (${pct(reached)} − ${pct(share)}).`)] });
         } else if (kind === 'Clawback') {
           // R106: the RP gives back its share of what the university took back: what was shared with it on that line
@@ -1512,7 +1524,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const kind = t.type === 'Adjustment' ? uniTxs.find((x) => x.id === t.adjusts)?.type ?? t.type : t.type;
         // Jovial, 16 Dec: promotions and additional commission are GSP's alone: the MP shares course commission only
         if (kind === 'Course commission') {
-          if (msh > 0) mpDrafts.push({ slot: `mp:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${pct(msh)} of GSP’s ${money(t.amount, cur)}`, rpWhat: `Study period ${t.period} commission`, amount: (t.amount * msh) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...mSteps, step('GSP’s line', `${money(t.amount, cur)} × ${pct(msh)} = ${money(round2((t.amount * msh) / 100, cur), cur)}.`)] });
+          if (msh > 0 && t.onCreditNote) mpDrafts.push({ slot: `mpcn:${slot}`, mp: mpId, type: 'Recovery', what: `Recovery (MP ${mpName}): ${pct(msh)} of credit note ${t.invoice} on ${t.adjusts}, ${money(-t.amount, cur)}`, rpWhat: `Recovery: ${u.name}’s credit note on this student`, amount: (t.amount * msh) / 100, trigger: t.trigger, due: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...mSteps, step('Recovery', `${u.name}’s credit note ${t.invoice} takes ${money(-t.amount, cur)} off ${t.adjusts}: the MP gives back ${pct(msh)}.`)] });
+          else if (msh > 0) mpDrafts.push({ slot: `${t.cnMore ? 'mpcn' : 'mp'}:${slot}`, mp: mpId, type: t.type, what: `${mpName} (MP): ${pct(msh)} of GSP’s ${money(t.amount, cur)}`, rpWhat: `Study period ${t.period} commission`, amount: (t.amount * msh) / 100, trigger: t.trigger, period: t.period, year: t.year, term: t.term, matches: t.id, trace: [...mSteps, step('GSP’s line', `${money(t.amount, cur)} × ${pct(msh)} = ${money(round2((t.amount * msh) / 100, cur), cur)}.`)] });
         } else if (kind === 'Clawback') {
           // recover from whoever was paid: the MP its share of the line the university took back
           const L = uniTxs.find((x) => x.id === t.claws);
@@ -1611,7 +1624,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (rpHeld) t.heldWhy = rpHeld;
       // a withdrawn student earns the RP no bonus (D28); a milestone counts students GSP was paid for, so it stands
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
-      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor?.cnMore && groupOf0('uni', anchor.status) === 'progress' ? 'Paid' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       byHand(t);
       if (e.estimate && !paidRp.has(t.id) && !isHand(t)) {
         // a forecast (17 Nov): the student isn't enrolled yet; E28: not payable once the application ended
@@ -1820,7 +1833,8 @@ function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: Com
   if (keptRp(t0)) return t0;
   const add = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited).reduce((n, x) => n + x.amount, 0);
   // credited down to nothing: the RP line keeps its amount and is Not payable with the university line
-  return add && t0.amount + add > 0.005 ? { ...t0, amount: t0.amount + add } : t0;
+  // Jovial, 17 Dec (B21): a line paid in full and then credited more or less stays paid in full (not paid short)
+  return add && t0.amount + add > 0.005 ? { ...t0, amount: t0.amount + add, ...((t0.received ?? 0) >= t0.amount - 0.005 && (t0.received ?? 0) > 0 ? { received: t0.amount + add } : {}) } : t0;
 }
 
 /**
