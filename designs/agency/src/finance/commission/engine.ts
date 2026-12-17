@@ -78,6 +78,8 @@ export const periodCount = (T: Pick<TermsBody, 'payUnit'> | undefined, months: n
 /* ---------- what the engine gives ---------- */
 
 export type Tx = {
+  /** Jovial, 17 Dec: an RP line kept before a notice that came later: worked out on the agreement, not the notice. */
+  beforeNotice?: boolean;
   id: string;
   key: string;
   side: Side;
@@ -865,6 +867,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (e.only && !over.get(id)) return lines;
       // Jovial, 17 Dec: …and a notice whose share pays more than the kept line adds one line for the difference (no take-back)
       if (side === 'rp' && keepAsIs.has(slot) && !over.get(id)) {
+        // Jovial, 17 Dec: the kept line was worked out before the notice, so it doesn't carry the notice's tag
+        for (const l of lines) if (!l.adjusts) l.beforeNotice = true;
         const more = d ? round2(round2(d.amount, d.currency ?? cur) - sum, d.currency ?? fr.currency) : 0;
         if (d && more >= 0.01) {
           const k = `${key}~${n}`;
@@ -2270,7 +2274,7 @@ function stampCalc(out: Tx[], byId: Map<string, Tx>, byApp: Map<string, AppLines
     const base = t.matches ? byId.get(t.matches) : t.adjusts ? byId.get(t.adjusts) : t.reverses ? byId.get(t.reverses) : t;
     if (base && base !== t && (base.type === 'Promotion' || base.type === 'Additional commission')) return base.rpWhat;
     if (t.type === 'Promotion' || t.type === 'Additional commission') return t.rpWhat;
-    if (t.side === 'rp') {
+    if (t.side === 'rp' && !t.beforeNotice) {
       const rpTerms = byApp.get(t.app)?.summary.rpTerms ?? '';
       if (rpTerms.startsWith('Notice: ')) return rpTerms.slice("Notice: ".length);
     }

@@ -89,6 +89,8 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
   ok(tp?.amount === 831.25, `the notice adds GBP 831.25, the difference (was 1,750 on top) (${tp?.amount})`);
   ok(/pays GBP 1,750 in place of the agreement’s GBP 918.75 already paid \(T00492015\): the difference, GBP 831.25/.test(stepOf(tp, 'The difference')), 'its working says it pays the difference', stepOf(tp, 'The difference'));
   ok(!rp.some((t) => t.type === 'Course commission' && !t.frozen), 'the lines not kept yet follow the notice (no agreement share)');
+  // Jovial, 17 Dec: only the line the notice pays carries its tag; the kept lines were worked out on the agreement
+  ok(!t15?.promo && !t19?.promo && /UK tuition offer/.test(tp?.promo ?? ''), `the notice's tag is on its own line only (T00492015 ${t15?.promo}, T00492019 ${t19?.promo}, bonus ${tp?.promo})`);
 }
 
 /* 4b. Jovial, 17 Dec: a share notice that comes later: one line for the difference, none when it pays less */
