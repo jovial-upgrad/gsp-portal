@@ -94,7 +94,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Edit picked from a row's three dots: its record opens for the edit and closes again once the edit is done
   const [editRow, setEditRow] = useState(false);
   const [addTo, setAddTo] = useState<string | null>(null);
-  const [raising, setRaising] = useState<{ title: string; sub: string; note?: ReactNode; total: string; credits: string; sentTo: string; days: number; go: (xero: string, date: string, days: number) => void } | null>(null);
+  const [raising, setRaising] = useState<{ title: string; sub: string; note?: ReactNode; totalOf: (off: string[]) => { text: string; below: string | null }; credits: { id: string; text: string }[]; sentTo: string; days: number; go: (xero: string, date: string, days: number, off: string[]) => void } | null>(null);
   const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
   const [history, setHistory] = useState<Tx | null>(null);
   // Finance, 1 Dec: every transaction opens as a record
@@ -208,7 +208,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const pay = all(ACTION_FROM.pay) && onlyOne('rp');
   // R112: lines of a kind the RP isn't shown ("What the RP sees") can't be asked for
   const hiddenSel = sel.filter((t) => t.side === 'rp' && t.rpKind === false);
-  const request = all(ACTION_FROM.request) && onlyOne('rp') && !hiddenSel.length;
+  // Jovial, 17 Dec: one RP invoice request is for one RP in one currency, as Raise invoice is for one IP in one currency
+  const oneCurrency = new Set(sel.map((t) => t.currency)).size === 1;
+  const request = all(ACTION_FROM.request) && onlyOne('rp') && oneCurrency && !hiddenSel.length;
 
   /**
    * 15 Dec (Nesil's ticked-lines bar): one hint under the buttons when one of them can't be used now, then ours where a
@@ -227,7 +229,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         : !request && !pay && sel.every((t) => t.status === ASKED_RP) && onlyOne('rp')
           ? `Waiting for ${sel[0].rpName}’s invoice, asked for on ${dayText(sel.map((t) => t.requested ?? '').sort()[0])}. No reminders go to the RP; when it arrives, it’s in To do › Invoices to check.`
           : !request || !pay
-            ? `Request invoice: ${ACTION_FROM.request.join(' or ')} lines of one RP. Mark paid: its ${ACTION_FROM.pay.join(' or ')} lines.`
+            ? `Request invoice: ${ACTION_FROM.request.join(' or ')} lines of one RP, in one currency. Mark paid: its ${ACTION_FROM.pay.join(' or ')} lines.`
             : '';
   // 15 Dec (Nesil's tiles): each stage's share of every line in view
   const allN = tabCount('all');
@@ -316,11 +318,22 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           Not at the earned date yet: {early.map((t) => `${t.id} (${t.trigger ? `earned ${dayText(t.trigger)}` : 'earned date not known yet'}${t.forecast ? ', an estimate' : ''})`).join('; ')}. The invoice goes out now; the lines stay as worked out.
         </p>
       ) : undefined,
-      total: `${totalsText(sumBy(lines))}${lines.some((t) => t.gst) ? ', plus GST' : ''}`,
-      credits: credits.length ? credits.map((c) => `${c.id} (${money(c.amount, c.currency)})`).join(', ') : 'None',
+      // Jovial, 17 Dec: Finance can leave a credit off (it stays Ready to invoice for the next invoice); an invoice whose
+      // total, credits included, is below zero isn't raised
+      totalOf: (off: string[]) => {
+        const on = lines.filter((t) => !off.includes(t.id));
+        const sum = sumBy(on);
+        const neg = Object.entries(sum).filter(([, n]) => n < 0);
+        return {
+          text: `${totalsText(sum)}${on.some((t) => t.gst) ? ', plus GST' : ''}`,
+          below: neg.length ? `The credits are more than the lines (${neg.map(([c, n]) => money(n, c)).join(', ')}). Add lines, or leave a credit off: it waits for the next invoice.` : null,
+        };
+      },
+      credits: credits.map((c) => ({ id: c.id, text: `${c.id} (${money(c.amount, c.currency)})` })),
       sentTo: `${uniName(uni)}’s finance team, from ${s.settings.invoiceFrom}`,
       days,
-      go: (xero: string, date: string, d: number) => {
+      go: (xero: string, date: string, d: number, off: string[]) => {
+        const ids = lines.filter((t) => !off.includes(t.id)).map((t) => t.id);
         const number = raiseInvoice(uni, ids, who.name, xero, date, d);
         setTicked([]);
         setRaising(null);
@@ -555,7 +568,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     <>
       <InvoiceSheet doc={inv} onClose={() => setInv(null)} />
       <NotPayableSheet t={noPay} reasons={s.settings.notPayableReasons ?? []} onClose={() => setNoPay(null)} onDone={(reason) => (markNotPayable([noPay!.id], reason, who.name), say(`${noPay!.id} marked not payable.`), setNoPay(null))} />
-      <RaiseSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} note={raising?.note} total={raising?.total ?? ''} credits={raising?.credits ?? ''} sentTo={raising?.sentTo ?? ''} reminders={s.settings.reminders?.uniPayment ?? []} days={raising?.days ?? 1} taken={takenNos} go={(n, d, k) => raising?.go(n, d, k)} onClose={() => setRaising(null)} />
+      <RaiseSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} note={raising?.note} totalOf={(off) => raising?.totalOf(off) ?? { text: '', below: null }} credits={raising?.credits ?? []} sentTo={raising?.sentTo ?? ''} reminders={s.settings.reminders?.uniPayment ?? []} days={raising?.days ?? 1} taken={takenNos} go={(n, d, k, off) => raising?.go(n, d, k, off)} onClose={() => setRaising(null)} />
       <CreditNoteSheet txs={creditNote} res={res} taken={takenNos} by={who.name} extra={extra} onClose={() => setCreditNote(null)} onDone={(msg) => (say(msg), setCreditNote(null), setTicked([]))} />
       <UniPaidSheet
         txs={marking}
