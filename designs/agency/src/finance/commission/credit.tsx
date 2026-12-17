@@ -253,9 +253,7 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
     setWay('less');
     setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, null])));
     // the next number of Finance's own sequence, free to change
-    let n = commState().invoices.filter((i) => i.credit || i.creditMore).length + 1;
-    while (taken.includes(withPrefix(String(n).padStart(4, '0'), prefix))) n++;
-    setNo(withPrefix(String(n).padStart(4, '0'), prefix));
+    setNo(nextNumber(prefix, commState().invoices.filter((i) => i.credit || i.creditMore).length, taken));
     setWhy('');
     setTried(false);
   }, [txs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -720,7 +718,8 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, r
   const [tried, setTried] = useState(false);
   const [off, setOff] = useState<string[]>([]);
   useEffect(() => {
-    setN('');
+    // Jovial, 17 Dec (2): the next invoice number in the sequence (Settings' invoice prefix), filled in as the credit note's is; editable
+    setN(open ? nextNumber(commState().settings.invPrefix ?? '', commState().invoices.filter((i) => !i.credit && !i.creditMore).length, taken) : '');
     setDate(todayIso());
     setD(String(days));
     setTried(false);
@@ -799,7 +798,7 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, r
         <Field id="craise-days" label="Due in (days)" required error={tried ? errs.days : null} hint={!errs.days && date ? `Due ${dayText(plus(date, nd))}` : undefined}>
           <TextInput id="craise-days" inputMode="numeric" value={d} invalid={tried && !!errs.days} onChange={(e) => setD(e.target.value.replace(/\D/g, ''))} />
         </Field>
-        <Field id="cxero-no" label="Invoice number" required error={tried ? errs.no : null} hint={`Finance’s number for this invoice. It goes to Xero in the next Export for Xero.`}>
+        <Field id="cxero-no" label="Invoice number" required error={tried ? errs.no : null} hint="The next number, filled in; change it if needed. It goes to Xero in the next Export for Xero.">
           <TextInput id="cxero-no" value={n} invalid={tried && !!errs.no} onChange={(e) => setN(e.target.value)} />
         </Field>
       </div>
@@ -974,6 +973,12 @@ export function KeyDetailsSheet({ app, res, apps, setApps, by, onClose, say }: {
 }
 
 /** Suman, 18 Nov: an invoice number with the invoice prefix in front, unless it was typed with it. */
+/** Finance's next number in a sequence: the prefix and the count so far plus one (four digits), skipping numbers taken. */
+export function nextNumber(prefix: string, count: number, taken: string[]) {
+  let n = count + 1;
+  while (taken.includes(withPrefix(String(n).padStart(4, '0'), prefix))) n++;
+  return withPrefix(String(n).padStart(4, '0'), prefix);
+}
 export const withPrefix = (n: string, prefix?: string) => {
   const x = n.trim();
   return !x || !prefix || x.toUpperCase().startsWith(prefix.toUpperCase()) ? x : `${prefix}${x}`;

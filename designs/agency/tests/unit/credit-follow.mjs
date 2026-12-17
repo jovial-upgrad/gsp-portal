@@ -1,5 +1,5 @@
 // Suman, 8 Dec: a credit note on a university line whose RP line isn't asked for yet changes that RP line itself (no RP
-// Adjustment line): credited in full, the RP line is Not payable; more, the RP line rises. Once the RP line is kept
+// Adjustment line): credited in full, the RP line is Not payable; more (Jovial, 17 Dec): its own line, waiting for the +line. Once the RP line is kept
 // (requested, billed, paid), the difference is an RP line of its own.
 //   cd designs/agency && node tests/unit/credit-follow.mjs
 import { createServer } from 'vite';
@@ -51,7 +51,9 @@ try {
     ok('B21 the kept RP line gets its share, Waiting for university until the +200 is paid', res.byId.get(rpM.id).amount === rpM.amount && adjRp?.status === 'Waiting for university' && Math.abs(adjRp.amount - (200 * rpM.amount) / m.amount) < 0.02, `${adjRp?.status} ${adjRp?.amount}`);
     store.recordPayment(plus.uni, [plus.id], plus.amount, plus.currency, '2026-12-17', 'Test', { [plus.id]: plus.amount }); res = run();
     ok('B21 …and Ready to request once the university pays the +200', res.byId.get(adjRp.id)?.status === 'Ready to request', res.byId.get(adjRp.id)?.status);
-    ok('B21 the MP line not kept rises with it', !!mp0 && Math.abs(res.byId.get(mp0.id).amount - (mp0.amount * (m.amount + 200)) / m.amount) < 0.02, `${mp0?.amount} → ${res.byId.get(mp0?.id)?.amount}`);
+    // Jovial, 17 Dec (3): the MP line not kept keeps its amount; the MP's share of the +200 is its own Adjustment line
+    const adjMp = res.txs.find((x) => x.side === 'rp' && x.matches === plus?.id && x.mp);
+    ok('B21 the MP line not kept keeps its amount; its share is its own line', !!mp0 && Math.abs(res.byId.get(mp0.id).amount - mp0.amount) < 0.005 && !!adjMp && adjMp.type === 'Adjustment' && Math.abs(adjMp.amount - (200 * mp0.amount) / m.amount) < 0.02, `${mp0?.amount} → ${res.byId.get(mp0?.id)?.amount}; ${adjMp?.type} ${adjMp?.amount}`);
   }
   // Jovial, 17 Dec (the demo walk on GSP-23944): two notes before the RP line is kept, then two after. The preview is what
   // is posted; each note reaches the RP once; a More note's share waits for the university; Owed to the university shows
@@ -79,9 +81,13 @@ try {
     const plus1 = cn(100, 'CN-D2');
     const owedD = res.byId.get(d.id).owed;
     store.recordPayment(d.uni, [d.id], owedD, d.currency, '2026-12-17', 'Test', { [d.id]: owedD }); res = run();
-    ok('demo the RP line that followed the More note waits for its +100 (Waiting for university)', res.byId.get(rpD.id).status === 'Waiting for university' && Math.abs(res.byId.get(rpD.id).amount - (rpD.amount * nowD()) / d.amount) < 0.02, `${res.byId.get(rpD.id).status} ${res.byId.get(rpD.id).amount}`);
+    // Jovial, 17 Dec (3): a More note on a line not kept no longer raises (and holds) the RP line: the line follows only
+    // the Less note and is payable once its university line is Paid; the +100's share is its own line, waiting for it
+    const adj100 = () => res.txs.find((x) => x.side === 'rp' && !x.mp && x.matches === plus1.id);
+    ok('demo the RP line not kept is payable once its university line is Paid (not held for the +100)', res.byId.get(rpD.id).status === 'Ready to request' && Math.abs(res.byId.get(rpD.id).amount - (rpD.amount * (d.amount - 200)) / d.amount) < 0.02, `${res.byId.get(rpD.id).status} ${res.byId.get(rpD.id).amount}`);
+    ok('demo the +100’s RP share is its own Adjustment line, Waiting for university', adj100()?.type === 'Adjustment' && adj100()?.status === 'Waiting for university' && Math.abs(adj100().amount - (100 * rpD.amount) / d.amount) < 0.02, `${adj100()?.type} ${adj100()?.status} ${adj100()?.amount}`);
     store.recordPayment(d.uni, [plus1.id], plus1.amount, d.currency, '2026-12-17', 'Test', { [plus1.id]: plus1.amount }); res = run();
-    ok('demo …Ready to request once the university paid the +100', res.byId.get(rpD.id).status === 'Ready to request', res.byId.get(rpD.id).status);
+    ok('demo …Ready to request once the university paid the +100', adj100()?.status === 'Ready to request', adj100()?.status);
     const keptAmt = res.byId.get(rpD.id).amount;
     const n0 = rpSide().length;
     store.requestInvoice(rpD.rp, [rpD.id], 'Test'); res = run();
@@ -107,8 +113,11 @@ try {
   const r1 = rpOf(u.id)[0]; const share = r1.amount / u.amount;
   store.changeAmounts([{ tx: u.id, invoice: 'INV-T2', uni: u.uni, amount: u.amount + 500 }], '', 'Test', 'CN-T2', extra, 'Credit note'); res = run();
   const adj2 = res.txs.find((x) => x.adjusts === u.id);
-  ok('more: the RP line rises with it', Math.abs(res.byId.get(r1.id).amount - (u.amount + 500) * share) < 0.02, `${res.byId.get(r1.id).amount}`);
-  ok('more: no RP Adjustment line', !res.txs.some((x) => x.side === 'rp' && x.matches === adj2.id));
+  // Jovial, 17 Dec (3): a More credit note on a line not kept: the RP line keeps its amount; the share is its own line
+  ok('more: the RP line keeps its amount', Math.abs(res.byId.get(r1.id).amount - r1.amount) < 0.005, `${res.byId.get(r1.id).amount}`);
+  const adjR2 = res.txs.find((x) => x.side === 'rp' && !x.mp && x.matches === adj2.id);
+  ok('more: the RP share is its own Adjustment line, Waiting for university', adjR2?.type === 'Adjustment' && adjR2.status === 'Waiting for university' && Math.abs(adjR2.amount - 500 * share) < 0.02, `${adjR2?.type} ${adjR2?.status} ${adjR2?.amount}`);
+  ok('more: the preview says its own line', engine.creditFollows(res, res.byId.get(u.id), 10).every((x) => x.kept));
   // kept RP line
   const k = res.txs.find((t) => t.side === 'rp' && t.requested && !t.mp && res.byId.get(t.matches)?.invoice && res.byId.get(t.matches)?.type === 'Course commission');
   const ku = res.byId.get(k.matches);
