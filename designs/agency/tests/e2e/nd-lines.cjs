@@ -69,6 +69,57 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   if (await p.locator('.clr-back, .lw-back, [data-back]').count()) await p.locator('.clr-back, .lw-back, [data-back]').first().click(); else await p.keyboard.press('Escape');
   await wait(800);
   ok(await p.locator('main .cln-tab').count() === 1 && (await p.locator('#clines-q').inputValue()) === 'GSP-', 'back on the list, the search is kept');
+
+  // Jovial, 16 Dec: All institution partners beside All universities; one partner's lines, from any of its universities,
+  // tick all and Raise invoice make one invoice. The partner is found from the data: lines at two or more universities.
+  await p.locator('#clines-q').fill(''); await p.locator('#clines-stage-all').click(); await wait(400);
+  const fids = await p.locator('main .cln-filters [id]').evaluateAll((xs) => xs.map((x) => x.id));
+  ok(fids.indexOf('clines-ip') === fids.indexOf('clines-who') + 1, 'Institution partners sits beside Universities');
+  ok(/All institution partners/.test(await p.locator('#clines-ip').innerText()), 'it reads All institution partners');
+  const togIp = async (n) => { await p.locator('#clines-ip').click(); await wait(300); await p.locator('.imp__panel .imp__opt', { hasText: n }).first().click(); await wait(400); await p.keyboard.press('Escape'); await wait(400); };
+  await p.locator('#clines-ip').click(); await wait(300);
+  const ipNames = (await p.locator('.imp__panel .imp__opt:not(.imp__opt--all)').allInnerTexts()).map((x) => x.trim());
+  await p.keyboard.press('Escape'); await wait(200);
+  ok(ipNames.length > 1, `partners listed from the data (${ipNames.length})`);
+  const uniOfRow = (tr) => tr.locator('td').nth(3).evaluate((td) => td.innerText.split('\n')[0].trim());
+  let multi = null;
+  for (const n of ipNames) {
+    await togIp(n);
+    const trs = p.locator('main .cln-tab tbody tr');
+    const k = await trs.count(); const rowsOf = [];
+    for (let i = 0; i < k; i++) {
+      const tr = trs.nth(i); const txt = await tr.innerText();
+      if (await tr.locator('.cln-tick input').count() && /Ready to invoice|Expected/.test(txt) && !/GSP-[A-Z]+-\d{4}-\d+/.test(txt)) rowsOf.push({ id: (await tr.locator('.cln-id').innerText()).trim(), uni: await uniOfRow(tr), cur: (txt.match(/\b([A-Z]{3}) [\d,.]+/) || [])[1], ready: /Ready to invoice/.test(txt) });
+    }
+    const cur = rowsOf.find((r) => r.ready)?.cur;
+    const pick = rowsOf.filter((r) => r.cur === cur);
+    if (cur && new Set(pick.map((r) => r.uni)).size > 1) { multi = { n, pick }; break; }
+    await togIp(n);
+  }
+  ok(!!multi, multi ? `a partner with lines at two universities: ${multi.n} (${[...new Set(multi.pick.map((r) => r.uni))].join(', ')})` : 'no partner has lines to invoice at two universities');
+  if (multi) {
+    // Ready to invoice + the partner: tick all, Raise invoice is there
+    await p.locator('#clines-stage-ready').click(); await wait(500);
+    const rN = await p.locator('main .cln-tab tbody tr').count();
+    await p.getByRole('checkbox', { name: /Tick every line on this page/ }).check({ force: true }); await wait(300);
+    ok(rN > 0 && await p.locator('.cln-bulk').getByRole('button', { name: /^Raise invoice/ }).isEnabled(), `Ready to invoice + ${multi.n}: tick all (${rN}), Raise invoice can be used`);
+    await p.locator('.cln-bulk').getByRole('button', { name: 'Clear' }).click(); await wait(200);
+    // lines at two of its universities, in one currency: one invoice for all of them
+    await p.locator('#clines-stage-all').click(); await wait(500);
+    for (const r of multi.pick) await p.locator('main .cln-tab tbody tr', { hasText: r.id }).locator('.cln-tick input').first().check({ force: true });
+    await wait(300);
+    await p.locator('.cln-bulk').getByRole('button', { name: /^Raise invoice/ }).click(); await wait(600);
+    const sheet = p.locator('[role=dialog]').filter({ hasText: 'Invoice number' }).last();
+    const st = (await sheet.innerText()).replace(/\s+/g, ' ');
+    ok(st.includes(multi.n), `the invoice is to the partner (${st.slice(0, 160)})`);
+    await sheet.locator('#cxero-no').fill('INV-IP-E2E-1'); await sheet.getByRole('button', { name: 'Raise invoice' }).click(); await wait(1000);
+    const said = (await p.locator('body').innerText()).match(/Invoice (\S+) recorded on (\d+) lines/);
+    ok(!!said && Number(said[2]) >= multi.pick.length, `one invoice raised (${said ? said[0] : 'no message'})`);
+    await p.locator('#clines-q').fill(said ? said[1] : 'INV-IP-E2E-1'); await wait(600);
+    const onInv = (await p.locator('main .cln-tab tbody .cln-id').allInnerTexts()).map((x) => x.trim());
+    ok(multi.pick.every((r) => onInv.includes(r.id)), `one invoice for all ${multi.pick.length} lines (${onInv.join(', ')})`);
+    await p.locator('#clines-q').fill(''); await togIp(multi.n);
+  }
   ok(!errs.length, `no page errors ${errs.join(' | ')}`);
   await b.close();
   console.log(`${pass} passed, ${fail} failed`);

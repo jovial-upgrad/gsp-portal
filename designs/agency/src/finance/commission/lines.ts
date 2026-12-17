@@ -27,6 +27,8 @@ export type LineView = {
   mps?: string[];
   /** Suman, 7 Dec (R497): the other party: on University lines, these RPs' students; on RP lines, these universities. */
   others?: string[];
+  /** Jovial, 16 Dec: University lines whose university belongs to these institution partners (each university's `ip`). */
+  ips?: string[];
   /** Suman, 7 Dec: only these intakes ("Jul 2026"). */
   intakes?: string[];
   /** Suman, 7 Dec: only lines for RPs these BDMs look after (RP Ops' records). */
@@ -79,7 +81,7 @@ export const settledText = (side: Side) => {
 };
 
 /** The lines a view shows, soonest due first. */
-export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', reviewOf: (t: Tx) => string = () => '', bdmOf: (rp: string) => string = () => ''): Tx[] {
+export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string = (t) => t.invoice ?? '', appliedOf: (t: Tx) => string = () => '', reviewOf: (t: Tx) => string = () => '', bdmOf: (rp: string) => string = () => '', ipOf: (uni: string) => string = () => ''): Tx[] {
   const q = v.q.trim().toLowerCase();
   return txs
     .filter((t) => t.side === v.side)
@@ -95,6 +97,7 @@ export function filterLines(txs: Tx[], v: LineView, invoiceNo: (t: Tx) => string
     .filter((t) => !v.promos?.length || v.promos.includes(t.promo ?? ''))
     .filter((t) => !v.mps?.length || v.mps.includes(t.mp ?? ''))
     .filter((t) => !v.others?.length || v.others.includes(otherOf(t)))
+    .filter((t) => !v.ips?.length || v.ips.includes(ipOf(t.uni)))
     .filter((t) => !v.intakes?.length || v.intakes.includes(t.intake))
     .filter((t) => !v.bdms?.length || v.bdms.includes(bdmOf(studentRp(t))))
     .filter((t) => !v.review?.length || v.review.includes(reviewOf(t)))
@@ -109,7 +112,7 @@ export const studentRp = (t: Pick<Tx, 'rp' | 'viaRp'>) => t.viaRp ?? t.rp;
 export const otherOf = (t: Tx) => (t.side === 'uni' ? studentRp(t) : t.uni);
 
 /** What the filters say, for Admin › Logs: "RPs · In progress · Due 2026-11-01 to 2026-11-30". */
-export const viewText = (v: LineView, names: (id: string) => string) =>
+export const viewText = (v: LineView, names: (id: string) => string, ipNames: (id: string) => string = (id) => id) =>
   [
     v.side === 'uni' ? 'Universities' : 'RPs',
     (LINE_TABS.find((x) => x.key === v.tab) ?? LINE_TABS[0])[v.side === 'uni' ? 'label' : 'rpLabel'],
@@ -119,6 +122,7 @@ export const viewText = (v: LineView, names: (id: string) => string) =>
     v.statuses.join(', '),
     (v.promos ?? []).join(', '),
     (v.mps ?? []).map(names).join(', '),
+    (v.ips ?? []).map(ipNames).join(', '),
     (v.intakes ?? []).join(', '),
     (v.bdms ?? []).join(', '),
     (v.review ?? []).join(', '),

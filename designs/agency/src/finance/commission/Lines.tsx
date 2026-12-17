@@ -38,6 +38,8 @@ import './lines-n.css';
 type Who = { name: string; email: string; role: string; region: string };
 
 /** Suman, 7 Dec (R497): the BDM who looks after an RP, from RP Ops' records. */
+/** Jovial, 16 Dec: the institution partner a university belongs to (its `ip`), for the Institution partners filter. */
+const ipOfUni = (uni: string) => ctxUnis().find((u) => u.id === uni)?.ip ?? '';
 const bdmOfRp = (rp: string) => (ctxRps().find((r) => r.id === rp) as { recruitment?: string } | undefined)?.recruitment ?? '';
 
 /**
@@ -164,8 +166,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const today = todayIso();
   const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t, today, reviewDays) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
   const txs = useMemo(() => (only ? res.txs.filter((t) => only.ids.has(t.id)) : res.txs), [res, only]);
-  const shown = useMemo(() => filterLines(txs, v, undefined, appliedOf, reviewOf, bdmOfRp), [txs, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tabCount = (k: LineView['tab']) => filterLines(txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp).length;
+  const shown = useMemo(() => filterLines(txs, v, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni), [txs, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabCount = (k: LineView['tab']) => filterLines(txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
   useEffect(() => setTicked([]), [JSON.stringify(v)]); // eslint-disable-line react-hooks/exhaustive-deps
   // 16 Nov (Jovial): a line that counts toward nothing (Not payable) can't be ticked; it's there as a record
@@ -173,7 +175,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Jovial, 17 Dec (U20): money GSP owes a university back (a credit note on a paid line) isn't in the totals owed to GSP
   const inTotals = (t: Tx) => canTick(t) && t.status !== OWED_UNI;
   const sel = shown.filter((t) => ticked.includes(t.id) && canTick(t));
-  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.intakes?.length ?? 0) + (v.bdms?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
+  const filtered = v.who.length + v.regions.length + v.types.length + v.statuses.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.others?.length ?? 0) + (v.ips?.length ?? 0) + (v.intakes?.length ?? 0) + (v.bdms?.length ?? 0) > 0 || !!v.from || !!v.to || !!v.q || !!v.lapsed;
   const clear = () => setV((x) => ({ ...blankView(x.side), tab: x.tab }));
   // Jovial, 8 Dec: the filters under More filters, how many are set, and whether they show (open when any is set)
   const advN = v.regions.length + v.types.length + (v.applied?.length ?? 0) + (v.promos?.length ?? 0) + (v.mps?.length ?? 0) + (v.review?.length ?? 0) + (v.bdms?.length ?? 0) + (v.from || v.to ? 1 : 0);
@@ -234,6 +236,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // 15 Dec (Nesil's tiles): each stage's share of every line in view
   const allN = tabCount('all');
   const whoOptions = side === 'uni' ? [...new Set(res.txs.filter((t) => t.side === 'uni').map((t) => t.uni))] : [...new Set(res.txs.filter((t) => t.side === 'rp').map((t) => t.rp))];
+  // Jovial, 16 Dec: the institution partners of the universities with University lines (each university's `ip`)
+  const ipOptions = [...new Set(res.txs.filter((t) => t.side === 'uni').map((t) => ipOfUni(t.uni)))].filter(Boolean).sort((a, b) => (ipName(a) || a).localeCompare(ipName(b) || b));
   const regions = [...new Set(ctxRps().map((r) => r.region))].sort();
   // Suman, 7 Dec (R497): the other party, the intake and the RP's BDM, from the lines there are (every RP with a line is listed)
   const sideTxs = res.txs.filter((t) => t.side === side);
@@ -291,7 +295,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   }, [appOf, s, applied]); // eslint-disable-line react-hooks/exhaustive-deps
   const exportCsv = () => setExporting(true);
   const exported = (text: string) => {
-    logDownload({ who: who.name, email: who.email, role: who.role, region: who.region, filters: viewText(v, (id) => (side === 'uni' ? uniName(id) : rpName(id))), records: shown.length });
+    logDownload({ who: who.name, email: who.email, role: who.role, region: who.region, filters: viewText(v, (id) => (side === 'uni' ? uniName(id) : rpName(id)), (id) => ipName(id) || id), records: shown.length });
     say(text);
   };
   // 1 Dec: Commission review raises the invoice for one application's lines
@@ -330,7 +334,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         };
       },
       credits: credits.map((c) => ({ id: c.id, text: `${c.id} (${money(c.amount, c.currency)})` })),
-      sentTo: `${uniName(uni)}’s finance team, from ${s.settings.invoiceFrom}`,
+      // Jovial, 16 Dec: lines from more than one of an institution partner's universities go to the partner
+      sentTo: `${new Set(lines.map((t) => t.uni)).size > 1 ? ipName(payerOf(uni)) || uniName(uni) : uniName(uni)}’s finance team, from ${s.settings.invoiceFrom}`,
       days,
       go: (xero: string, date: string, d: number, off: string[]) => {
         const ids = lines.filter((t) => !off.includes(t.id)).map((t) => t.id);
@@ -798,6 +803,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
               <input id="clines-q" type="search" placeholder="Student, GSP ID, line or invoice" value={v.q} onChange={(e) => set({ q: e.target.value })} />
             </label>
             <Filter id="clines-who" label={side === 'uni' ? 'Universities' : 'RPs'} all={side === 'uni' ? 'All universities' : 'All RPs'} value={v.who} options={whoOptions} labels={side === 'uni' ? uniName : rpName} onChange={(who) => set({ who })} search />
+            {/* Jovial, 16 Dec: Universities side, the institution partners the universities belong to (one invoice per partner) */}
+            {side === 'uni' && ipOptions.length > 0 && <Filter id="clines-ip" label="Institution partners" all="All institution partners" value={v.ips ?? []} options={ipOptions} labels={(id) => ipName(id) || id} onChange={(x) => set({ ips: x })} search />}
             {/* Suman, 8 Dec: the other side in view too (an RP's students at some universities, or the reverse) */}
             <Filter id="clines-other" label={side === 'uni' ? 'RPs' : 'Universities'} all={side === 'uni' ? 'All RPs' : 'All universities'} value={v.others ?? []} options={otherOptions} labels={side === 'uni' ? rpName : uniName} onChange={(x) => set({ others: x })} search />
             <Filter id="clines-status" label="Statuses" all="All statuses" value={v.statuses} options={STATUSES_OF[side]} onChange={(statuses) => set({ statuses })} />
