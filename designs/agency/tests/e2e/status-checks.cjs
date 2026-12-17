@@ -3,7 +3,7 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let pass = 0, fail = 0;
-const ok=(c,m)=>{ c ? pass++ : fail++; console.log((c?'PASS ':'FAIL ')+m); };
+const ok=(c,m,d)=>{ c ? pass++ : fail++; console.log((c?'PASS ':'FAIL ')+m+(!c&&d?' :: '+d:'')); };
 (async () => { const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
 await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-team'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} });
 const p = await ctx.newPage(); p.setDefaultTimeout(90000); const errs=[];  p.on('pageerror', e => errs.push(e.message));
@@ -55,7 +55,12 @@ await p.setInputFiles('#gstat-letter', { name: 'immi_lodgement.pdf', mimeType: '
 await pick('Visa', 'Visa granted');
 t = await dlgText(); ok(/Visa grant letter/.test(t), 'Granted: asks grant letter when GSP lodged'); await change(); ok(await open(), 'Granted: blocked without it');
 await p.setInputFiles('#gstat-letter', { name: 'grant.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change(); ok(!(await open()), 'Granted: moves once uploaded');
-// Student enrolled: optional confirmation letter offered
-await pick('Enrolment', 'Student enrolled'); t = await dlgText(); ok(/\(optional\)/.test(t) || /already in Documents/.test(t), 'Enrolled: confirmation letter offered as optional'); await p.locator('.gstat button', { hasText: /^Cancel$/ }).click(); await wait(300);
+// Jovial, 17 Dec: Student enrolled asks nothing for the Confirmation letter (it came in at Confirmation letter received)
+await pick('Enrolment', 'Student enrolled'); t = await dlgText(); ok(!(await p.locator('#gstat-letter').count()) && !/\(optional\)/.test(t) && !/already in Documents/.test(t) && !/Confirmation of Acceptance/.test(t), 'Enrolled: no Confirmation letter upload, no note about it', t.slice(0, 300));
+// Jovial, 17 Dec: the footer holds only Cancel and Change status (no Deferred line, no Logs note)
+{ const ft = (await p.locator('.gstat .asf').first().innerText()).replace(/\s+/g, ' ').trim(); ok(!/Deferred needs|goes into Logs|Ask the Institution team/.test(ft) && (await p.locator('.gstat .asf .asf__note').count()) === 0 && (await p.locator('.gstat .asf button').count()) === 2, 'footer: only Cancel and Change status', ft); }
+await p.locator('.gstat button', { hasText: /^Cancel$/ }).click(); await wait(300);
+// Jovial, 17 Dec: no GSP Assist card offering a university letter from the mail
+ok(!(await p.locator('.gnudge').count()) && !/we’ve received the|Yes, add to documents/.test(await p.locator('main').first().innerText()), 'no GSP Assist mail-letter card on the application');
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 console.log(`${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0); })().catch(e=>{console.log('THROW',e.message);process.exit(1)});

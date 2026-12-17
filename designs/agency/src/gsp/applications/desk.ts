@@ -29,8 +29,7 @@ export type Mail = {
 export type Channel = { via: 'mail'; email: string } | { via: 'studylink' | 'portal'; url: string; username: string; password: string };
 export const CHANNEL_NAME: Record<Channel['via'], string> = { mail: 'Through mail', studylink: 'Through StudyLink', portal: 'Through the university portal' };
 
-/** `dismissed`: university documents in the mail GSP chose not to add to Documents. */
-export type Desk = { mails: Mail[]; channel: Channel; dismissed?: string[] };
+export type Desk = { mails: Mail[]; channel: Channel };
 
 const DAY = 86_400_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -240,30 +239,4 @@ export function rpContact(name: string, role: string, agency: string) {
   };
 }
 
-/** A university document that came in GSP's mail and isn't in Documents yet: GSP Assist offers to add it for the RP. `org`: who sent it. */
-export type MailDoc = { mail: Mail; file: string; name: string; org: string };
-/** What a university document is, from its file name: offer letters, the confirmation letter (a CoE, CAS, I-20 or LOA file is filed as the Confirmation letter: 3 Dec), the visa. */
-function uniDocName(file: string, a: Application) {
-  if (/uncond/i.test(file)) return 'Unconditional offer letter';
-  if (/conditional/i.test(file)) return 'Conditional offer letter';
-  if (/(^|[^a-z])(coe|cas|i-?20|loa)([^a-z]|$)|acceptance|confirmation[-_ ](of[-_ ]enrol|letter)|offer[-_ ]of[-_ ]place/i.test(file)) return CONFIRM_DOC;
-  if (/visa|grant/i.test(file)) return 'Visa grant letter';
-  if (/offer/i.test(file)) return a.offer?.file === file ? (a.offer.kind === 'conditional' ? 'Conditional offer letter' : 'Unconditional offer letter') : 'Offer letter';
-  return undefined;
-}
-/** The document each status waits on from the mail: the offer letters, the confirmation letter, the visa grant. */
-function nudgeFor(a: Application) {
-  return a.status === 'conditions' ? 'Conditional offer letter' : a.status === 'uol' ? 'Unconditional offer letter' : a.status === 'waitad' ? CONFIRM_DOC : a.status === 'startdate' ? 'Visa grant letter' : undefined;
-}
-/** The university documents in the mail that aren't in Documents: only the one the status is about (Nesil, 28 Oct). */
-export function mailDocs(desk: Desk, a: Application): MailDoc[] {
-  const want = nudgeFor(a);
-  const out: MailDoc[] = [];
-  if (!want) return out;
-  for (const m of desk.mails.filter((x) => x.box === 'in').sort((x, y) => y.at - x.at))
-    for (const file of m.files ?? []) {
-      const name = uniDocName(file, a);
-      if (name === want && !a.files.some((f) => f.file === file) && !desk.dismissed?.includes(file)) out.push({ mail: m, file, name, org: m.org ?? courseOf(a).uni.name });
-    }
-  return out;
-}
+// Jovial, 17 Dec: GSP Assist no longer offers to add a university letter from the mail to Documents (mailDocs and its card are gone).

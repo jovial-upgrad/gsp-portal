@@ -56,7 +56,7 @@ import { StatusDialog, type StatusPick } from './StatusDialog';
 import { ReopenApp } from './Reopen';
 import { ReviewDialog, whereFrom } from './ReviewDialog';
 import { isSentBack, onProfile, reviewsOf, toReview, type Review } from './review';
-import { mailDocs, rpContact, statusMail, type Desk, type MailDoc } from './desk';
+import { rpContact, statusMail, type Desk } from './desk';
 import { DocButtons, downloadDoc } from '../../components/DocView';
 import { Celebrate } from '../../components/Celebrate';
 import { CondCard, CondDialog, condViews } from '../../screens/applications/Conditions';
@@ -373,23 +373,6 @@ export function AppDetail({
     setTab('chat');
   };
 
-  // a university document that came by mail: GSP Assist offers to add it to Documents and tell the RP
-  const nudge = isOpen(a) ? mailDocs(desk, a)[0] : undefined;
-  const addFromMail = (m: MailDoc) => {
-    const now = Date.now();
-    update((x) => ({
-      ...x,
-      files: [...x.files, { name: m.name, file: m.file, from: 'uni', at: now, status: 'verified' }],
-      unread: (x.unread ?? 0) + 1,
-      chat: [...x.chat, { id: `m${now}`, at: now, from: 'gsp', name: gsp.name, text: `${m.org} sent ${s.first}’s ${m.name}. I’ve added it to Documents.`, files: [m.file] }],
-      history: [...x.history, { at: now, who: 'gsp', text: `Added the ${m.name} from ${m.org}’s mail to Documents, and let the RP know`, by: gsp.name }],
-    }));
-    say(`${m.name} added to Documents. ${agency} has been told in the chat.`);
-  };
-  const skipMail = (m: MailDoc) => {
-    setDesk((x) => ({ ...x, dismissed: [...(x.dismissed ?? []), m.file] }));
-    say(`${m.name} left in the mail.`);
-  };
 
   // 2 Dec: an interview's Failed closes it (`from`): the status goes into Logs first, then how it closed
   const close = (kind: EndKind, reason: string, stage = stageOf(a), from?: StatusKey) => {
@@ -476,45 +459,8 @@ export function AppDetail({
         <StageTrack stage={stageOf(a)} owner={o} dates={reached} who={false} />
       </header>
 
-      {/* GSP Assist's nudge, what's GSP's to do, what's with the RP, or why it's closed */}
+      {/* Jovial, 17 Dec: no GSP Assist mail-letter card. What's GSP's to do, what's with the RP, or why it's closed */}
       <AnimatePresence initial={false}>
-        {nudge && !viewOnly && (
-          <motion.section
-            key={`mail-${nudge.file}`}
-            className="aneed gnudge"
-            aria-label="GSP Assist"
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease }}
-          >
-            <span className="gnudge__mark" aria-hidden="true">
-              <AssistMark size={22} motion="idle" />
-            </span>
-            <div className="aneed__t">
-              <p className="gnudge__k">GSP Assist</p>
-              <p className="aneed__title">
-                Hi {gsp.name.split(' ')[0]}, we’ve received the {nudge.name} for {fullName(s)}.
-              </p>
-              <p className="aneed__text">
-                It came from {nudge.mail.from.name} by mail. Should I add it to Documents, so {agency} can access it, and let them know?
-              </p>
-              <span className="gnudge__file">
-                <Icon name="file" size={16} />
-                <span className="gnudge__fname">{nudge.file}</span>
-                <DocButtons d={{ name: nudge.name, file: nudge.file }} s={s} />
-              </span>
-            </div>
-            <EditOnly>
-            <span className="gnudge__acts">
-              <Button variant="secondary" onClick={() => skipMail(nudge)}>
-                No
-              </Button>
-              <Button onClick={() => addFromMail(nudge)}>Yes, add to documents</Button>
-            </span>
-            </EditOnly>
-          </motion.section>
-        )}
         {a.status === 'enrolled' && !noCelebrate && <Celebrate key="enrolled" title={`${s.first} is enrolled`} text={`${fullName(s)} is enrolled at ${c.uni.name} for the ${c.name}, ${a.intake} intake.`} />}
         {/* UI review A8 (8 Dec): only for whoever reviews documents, not a view-only page (Finance) */}
         {pending.length > 0 && isOpen(a) && !hidden.documents && !ownerWords.viewOnly && (
@@ -752,11 +698,6 @@ export function AppDetail({
         onCancel={() => setChanging(false)}
         onConfirm={changeStatus}
         deferBlocked={deferNo}
-        onAskIntake={() => {
-          const now = Date.now();
-          update((x) => ({ ...x, deferAsked: { at: now, by: gsp.name }, history: [...x.history, { at: now, who: 'gsp', by: gsp.name, text: `Asked the Institution team for an intake after ${x.intake}, to defer` }] }));
-          say('The Institution team is asked to add the next intake.');
-        }}
         onDefer={
           deferOk
             ? () => {

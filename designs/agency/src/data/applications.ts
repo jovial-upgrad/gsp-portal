@@ -278,12 +278,13 @@ export function migrateApplication<T extends { status: string; end?: { kind: str
  * - **reference**: the university reference ID, or a tick on No reference ID.
  * - **lodger**: who lodges the visa, the RP or GSP, with no default (who has it follows it: `ownerAt`).
  * - **letter**: a document uploaded with the status, into Documents. `ifGspLodged`: only when GSP lodged the visa.
- *   `optional`: offered, not required. A copy already in Documents (from GSP or the university) counts.
+ *   A copy already in Documents (from GSP or the university) counts.
+ * Jovial, 17 Dec: Student enrolled asks for nothing: the Confirmation letter came in at Confirmation letter received.
  */
 export type StatusNeed = {
   reference?: true;
   lodger?: true;
-  letter?: { name: string; hint?: (d: Destination) => string | undefined; ifGspLodged?: true; optional?: true };
+  letter?: { name: string; hint?: (d: Destination) => string | undefined; ifGspLodged?: true };
 };
 /**
  * Helper text under the confirmation letter's upload: what the destination calls it ("In the UK this is the
@@ -298,14 +299,13 @@ export const STATUS_NEEDS: Partial<Record<StatusKey, StatusNeed>> = {
   // the visa lodgement proof comes in here (2 Dec): from the RP in the chat, or with the status when GSP lodged it
   visasub: { lodger: true, letter: { name: 'Visa lodgement proof', ifGspLodged: true } },
   startdate: { letter: { name: 'Visa grant letter', ifGspLodged: true } },
-  enrolled: { letter: { name: CONFIRM_DOC, hint: confirmHint, optional: true } },
 };
 /** The letter a status asks for on this application (none when the visa letter is the RP's to upload). */
-export function letterFor(k: StatusKey, a: Application, lodger?: 'you' | 'gsp'): { name: string; hint?: string; optional: boolean } | undefined {
+export function letterFor(k: StatusKey, a: Application, lodger?: 'you' | 'gsp'): { name: string; hint?: string } | undefined {
   const l = STATUS_NEEDS[k]?.letter;
   if (!l) return undefined;
   if (l.ifGspLodged && (lodger ?? a.visaBy) !== 'gsp') return undefined;
-  return { name: l.name, hint: l.hint?.(destOf(a)), optional: !!l.optional };
+  return { name: l.name, hint: l.hint?.(destOf(a)) };
 }
 /** A document's name as it reads now: a confirmation letter filed under the destination's own name (before 3 Dec) is the Confirmation letter. */
 export const docNameNow = (name: string) => (Object.values(ENROL_DOC_LONG).some((x) => x.toLowerCase() === name.toLowerCase()) ? CONFIRM_DOC : name);
