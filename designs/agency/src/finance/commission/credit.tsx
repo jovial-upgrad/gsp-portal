@@ -12,9 +12,10 @@ import { DateInput } from '../../components/DateInput';
 import { FeeRows } from './AppFees';
 import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
+import { creditFollows } from './engine';
 import { addLines, changeAmounts, commState, studentWithdrew } from './store';
 import type { Enrolment } from './model';
-import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, NOT_PAYABLE, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
+import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
@@ -269,11 +270,8 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
   const sign = way === 'less' ? -1 : 1;
   const newOf = (t: Tx) => roundMoney(nowOf(t) + sign * (amt[t.id] ?? 0), t.currency);
   // the RP's (and its MP's) lines that follow: kept ones get the difference as their own line (a Recovery when less)
-  const follows = txs.flatMap((t) =>
-    res.txs
-      .filter((r) => r.side === 'rp' && r.matches === t.id && r.status !== NOT_PAYABLE && t.amount)
-      .map((r) => ({ r, n: roundMoney((sign * (amt[t.id] ?? 0) * r.amount) / t.amount, r.currency) })),
-  ).filter((x) => Math.abs(x.n) >= 0.01);
+  // Jovial, 17 Dec (demo): worked out as the engine posts it (the payee's share, not its line over the first amount)
+  const follows = txs.flatMap((t) => creditFollows(res, t, sign * (amt[t.id] ?? 0)));
   const go = () => {
     setTried(true);
     if (bad) {
@@ -333,11 +331,11 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
         <Field id="ccn2-why" label="Why" optional className="iform__wide">
           <TextInput id="ccn2-why" value={why} placeholder="Like: the university applied a late scholarship" onChange={(e) => setWhy(e.target.value)} />
         </Field>
-        {follows.map(({ r, n }) => (
+        {follows.map(({ r, n, kept }) => (
           <p key={r.id} className="clr-follow iform__wide">
             <Icon name="partner" size={16} />
             <span>
-              {r.rpName}’s line follows: <span className="num">{money(n, r.currency)}</span>, {r.frozen ? (n < 0 ? 'to recover' : 'ready to request') : n < 0 ? 'taken off its line' : 'added to its line'}.
+              {r.rpName}’s line follows: <span className="num">{money(n, r.currency)}</span>, {kept ? (n < 0 ? 'to recover' : 'its own line, ready to request once the university pays it') : n < 0 ? 'taken off its line' : 'added to its line'}.
             </span>
           </p>
         ))}

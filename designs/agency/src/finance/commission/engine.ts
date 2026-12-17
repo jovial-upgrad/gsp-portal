@@ -120,7 +120,7 @@ export type Tx = {
   payUnit?: string;
   /** QA r3b (N11): a minus line that went out on a credit note (an Adjustment the engine posted): shown as a Credit note. */
   onCreditNote?: boolean;
-  /** Jovial, 17 Dec: a plus line raised by a More credit note (the university owes more): its RP and MP shares are Ready to request at once. */
+  /** Jovial, 17 Dec: a plus line raised by a More credit note (the university owes more). Its RP and MP shares wait for it to be paid, like any line (rule 10.2). */
   cnMore?: boolean;
   /** How it's worked out (GSP's views only: the sandbox's trace). */
   trace?: Step[];
@@ -1291,7 +1291,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     // university, not a receivable (not counted in what's owed to GSP)
     uniTxs.forEach((x) => {
       const t = x.onCreditNote ? uniTxs.find((b) => b.id === x.adjusts) : undefined;
-      if (t && groupOf0('uni', t.status) === 'paid' && !t.creditSettled && (t.received ?? 0) >= t.amount - 0.005 && groupOf0('uni', x.status) === 'progress') Object.assign(x, { status: OWED_UNI, owed: 0, owedGross: 0 });
+      // Jovial, 17 Dec (demo): paid in full is what was owed before this note (the line less its other credit notes), so an
+      // earlier note on the line doesn't hide it
+      const before = t ? t.amount + uniTxs.filter((y) => y !== x && y.adjusts === t.id && y.onCreditNote && !y.credited).reduce((n, y) => n + y.amount, 0) : 0;
+      if (t && groupOf0('uni', t.status) === 'paid' && !t.creditSettled && (t.received ?? 0) > 0 && (t.received ?? 0) >= before - 0.005 && (groupOf0('uni', x.status) === 'progress' || (groupOf0('uni', x.status) === 'paid' && !x.creditSettled))) Object.assign(x, { status: OWED_UNI, owed: 0, owedGross: 0 });
     });
     // Jovial, 2 Dec: the RP's master partner, its terms when the student starts. "All through the MP": GSP pays only the
     // MP and the RP gets no lines from GSP, unless an RP line on this student was already earned (it never moves).
@@ -1656,7 +1659,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (rpHeld) t.heldWhy = rpHeld;
       // a withdrawn student earns the RP no bonus (D28); a milestone counts students GSP was paid for, so it stands
       const noBonus = t.type === 'Bonus' && !!e.withdrawn && !t.key.includes('|ms:');
-      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor?.cnMore && groupOf0('uni', anchor.status) === 'progress' ? 'Paid' : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      // Jovial, 17 Dec (demo): an RP line is Ready to request only once GSP has its money (rule 10.2): a More credit note's
+      // share waits for its own plus line (no "at once"); an RP line not kept that followed a More note waits for it too
+      const moreDue = !fr && anchor && t.matches === anchor.id && !anchor.adjusts ? uniTxs.find((x) => x.adjusts === anchor.id && x.amount > 0 && !x.credited && groupOf0('uni', x.status) !== 'paid' && groupOf0('uni', x.status) !== 'none') : undefined;
+      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor && groupOf0('uni', anchor.status) === 'paid' && moreDue ? moreDue.status : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       byHand(t);
       if (e.estimate && !paidRp.has(t.id) && !isHand(t)) {
         // a forecast (17 Nov): the student isn't enrolled yet; E28: not payable once the application ended
@@ -1860,13 +1866,51 @@ function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: Com
   };
   if (t0.type === 'Adjustment') {
     const base = uniTxs.find((x) => x.id === t0.adjusts);
-    return base && base.type !== 'Adjustment' && !keptRp(base) ? null : t0;
+    if (!base || base.type === 'Adjustment') return t0;
+    // Jovial, 17 Dec (demo, CN-0001 taken twice): a difference raised before the RP line was kept is already in the kept
+    // line's amount (the line followed it), so it reaches the RP once: no own line (Recovery or Adjustment) for it later
+    return !keptRp(base) || foldedIn(t0, base, app, prefix, state) ? null : t0;
   }
-  if (keptRp(t0)) return t0;
-  const add = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited).reduce((n, x) => n + x.amount, 0);
+  // Jovial, 17 Dec: a kept RP line still follows the differences raised before it was kept (its kept amount has them);
+  // those raised after it are lines of their own
+  const all = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited);
+  const adds = keptRp(t0) ? all.filter((x) => foldedIn(x, t0, app, prefix, state)) : all;
+  const add = adds.reduce((n, x) => n + x.amount, 0);
   // credited down to nothing: the RP line keeps its amount and is Not payable with the university line
-  // Jovial, 17 Dec (B21): a line paid in full and then credited more or less stays paid in full (not paid short)
-  return add && t0.amount + add > 0.005 ? { ...t0, amount: t0.amount + add, ...((t0.received ?? 0) >= t0.amount - 0.005 && (t0.received ?? 0) > 0 ? { received: t0.amount + add } : {}) } : t0;
+  // Jovial, 17 Dec (B21): a line paid in full and then credited more or less stays paid in full (not paid short).
+  // Paid in full is what the university owed on it: the line less its credit notes (a More note is its own receivable)
+  const got = t0.received ?? 0;
+  const owedOn = t0.amount + all.filter((x) => x.amount < 0).reduce((n, x) => n + x.amount, 0);
+  const full = got > 0 && (got >= t0.amount - 0.005 || got >= owedOn - 0.005);
+  const amount = add && t0.amount + add > 0.005 ? t0.amount + add : t0.amount;
+  return amount === t0.amount && !full ? t0 : { ...t0, amount, ...(full ? { received: amount } : {}) };
+}
+/** Jovial, 17 Dec: a university difference line already in its kept RP line's amount: raised before that line was kept. */
+function foldedIn(adj: Pick<Tx, 'id'>, base: Tx, app: string, prefix: string, state: CommState) {
+  const rpId = state.ids[lineKey(app, 'rp', `${prefix}${base.key.slice(`${app}|uni|`.length)}`)];
+  const kept = rpId ? state.frozen[rpId] : undefined;
+  const made = state.frozen[adj.id]?.at;
+  return !!kept && made != null && made <= kept.at;
+}
+
+/**
+ * Jovial, 17 Dec (demo): what a credit note of `delta` (minus: less) on university line `t` does to each RP and MP line
+ * that follows it, as the engine will post it: the payee's share of the line (all its lines on `t` and its differences,
+ * over what the university line is now) times the difference. Kept: the difference is its own line (a Recovery when less).
+ */
+export function creditFollows(res: Pick<Result, 'txs'>, t: Tx, delta: number): { r: Tx; n: number; kept: boolean }[] {
+  const adj = res.txs.filter((x) => x.side === 'uni' && x.adjusts === t.id && !x.credited);
+  const now = t.amount + adj.reduce((n, x) => n + x.amount, 0);
+  if (Math.abs(now) < 0.005) return [];
+  const on = new Set([t.id, ...adj.map((x) => x.id)]);
+  return res.txs
+    .filter((r) => r.side === 'rp' && r.matches === t.id && r.type === 'Course commission' && r.status !== 'Not payable')
+    .map((r) => {
+      const mine = res.txs.filter((x) => x.side === 'rp' && x.rp === r.rp && (x.mp ?? '') === (r.mp ?? '') && !!x.matches && on.has(x.matches) && ['Course commission', 'Adjustment', 'Recovery'].includes(x.type) && x.status !== 'Not payable');
+      const sharePct = Math.round((mine.reduce((n, x) => n + x.amount, 0) / now) * 10000) / 100;
+      return { r, n: roundMoney((delta * sharePct) / 100, r.currency), kept: !!r.frozen };
+    })
+    .filter((x) => Math.abs(x.n) >= 0.01);
 }
 
 /**

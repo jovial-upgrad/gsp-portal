@@ -39,8 +39,53 @@ try {
     const plus = res.txs.find((x) => x.adjusts === m.id && x.invoice === 'CN-B21');
     const adjRp = res.txs.find((x) => x.side === 'rp' && x.matches === plus?.id && !x.mp);
     ok('B21 more on a paid line: +200 on its own credit note number, to be paid', !!plus && plus.amount === 200 && plus.status === 'Invoiced', `${plus?.amount} ${plus?.status}`);
-    ok('B21 the kept RP line gets its share, Ready to request', res.byId.get(rpM.id).amount === rpM.amount && adjRp?.status === 'Ready to request' && Math.abs(adjRp.amount - (200 * rpM.amount) / m.amount) < 0.02, `${adjRp?.status} ${adjRp?.amount}`);
+    // Jovial, 17 Dec (demo): the share waits for the university's +200 like any RP line (rule 10.2), then is Ready to request
+    ok('B21 the kept RP line gets its share, Waiting for university until the +200 is paid', res.byId.get(rpM.id).amount === rpM.amount && adjRp?.status === 'Waiting for university' && Math.abs(adjRp.amount - (200 * rpM.amount) / m.amount) < 0.02, `${adjRp?.status} ${adjRp?.amount}`);
+    store.recordPayment(plus.uni, [plus.id], plus.amount, plus.currency, '2026-12-17', 'Test', { [plus.id]: plus.amount }); res = run();
+    ok('B21 …and Ready to request once the university pays the +200', res.byId.get(adjRp.id)?.status === 'Ready to request', res.byId.get(adjRp.id)?.status);
     ok('B21 the MP line not kept rises with it', !!mp0 && Math.abs(res.byId.get(mp0.id).amount - (mp0.amount * (m.amount + 200)) / m.amount) < 0.02, `${mp0?.amount} → ${res.byId.get(mp0?.id)?.amount}`);
+  }
+  // Jovial, 17 Dec (the demo walk on GSP-23944): two notes before the RP line is kept, then two after. The preview is what
+  // is posted; each note reaches the RP once; a More note's share waits for the university; Owed to the university shows
+  // on a Less note after an earlier note on the same line.
+  {
+    const d = res.txs.find((t) => t.side === 'uni' && t.status === 'Ready to invoice' && t.type === 'Course commission' && !used.has(t.app) && res.txs.some((r) => r.side === 'rp' && r.matches === t.id && r.mp) && res.txs.some((r) => r.side === 'rp' && r.matches === t.id && !r.mp));
+    used.add(d.app);
+    store.raiseInvoice(d.uni, [d.id], 'Test', 'INV-D1'); res = run();
+    const rpD = res.txs.find((r) => r.side === 'rp' && r.matches === d.id && !r.mp);
+    const mpD = res.txs.find((r) => r.side === 'rp' && r.matches === d.id && r.mp);
+    const nowD = () => res.byId.get(d.id).amount + res.txs.filter((x) => x.adjusts === d.id && !x.credited).reduce((n, x) => n + x.amount, 0);
+    const rpSide = () => res.txs.filter((x) => x.app === d.app && x.side === 'rp');
+    const sumOf = (who) => rpSide().filter((x) => x.rp === who.rp && (x.mp ?? '') === (who.mp ?? '')).reduce((n, x) => n + x.amount, 0);
+    const cn = (delta, no) => {
+      const pv = engine.creditFollows(res, res.byId.get(d.id), delta);
+      const was = { rp: sumOf(rpD), mp: sumOf(mpD) };
+      store.changeAmounts([{ tx: d.id, invoice: 'INV-D1', uni: d.uni, amount: nowD() + delta }], '', 'Test', delta > 0 ? no : undefined, extra, 'Credit note', delta < 0 ? no : undefined); res = run();
+      const line = res.txs.find((x) => x.adjusts === d.id && x.invoice === no);
+      const got = { rp: sumOf(rpD) - was.rp, mp: sumOf(mpD) - was.mp };
+      const pr = pv.find((x) => !x.r.mp)?.n ?? 0, pm = pv.find((x) => x.r.mp)?.n ?? 0;
+      ok(`demo ${no}: the preview is what is posted (RP ${pr}, MP ${pm})`, Math.abs(got.rp - pr) < 0.005 && Math.abs(got.mp - pm) < 0.005, `posted RP ${got.rp.toFixed(2)} MP ${got.mp.toFixed(2)}`);
+      return line;
+    };
+    cn(-200, 'CN-D1');
+    const plus1 = cn(100, 'CN-D2');
+    const owedD = res.byId.get(d.id).owed;
+    store.recordPayment(d.uni, [d.id], owedD, d.currency, '2026-12-17', 'Test', { [d.id]: owedD }); res = run();
+    ok('demo the RP line that followed the More note waits for its +100 (Waiting for university)', res.byId.get(rpD.id).status === 'Waiting for university' && Math.abs(res.byId.get(rpD.id).amount - (rpD.amount * nowD()) / d.amount) < 0.02, `${res.byId.get(rpD.id).status} ${res.byId.get(rpD.id).amount}`);
+    store.recordPayment(d.uni, [plus1.id], plus1.amount, d.currency, '2026-12-17', 'Test', { [plus1.id]: plus1.amount }); res = run();
+    ok('demo …Ready to request once the university paid the +100', res.byId.get(rpD.id).status === 'Ready to request', res.byId.get(rpD.id).status);
+    const keptAmt = res.byId.get(rpD.id).amount;
+    const n0 = rpSide().length;
+    store.requestInvoice(rpD.rp, [rpD.id], 'Test'); res = run();
+    ok('demo CN-D1 and CN-D2 reach the RP once: no Recovery or Adjustment for them once the RP line is kept', rpSide().length === n0 && res.byId.get(rpD.id).amount === keptAmt, rpSide().map((x) => `${x.id} ${x.type} ${x.amount} ${x.status}`).join('; '));
+    const plus2 = cn(50, 'CN-D3');
+    const adj50 = rpSide().find((x) => !x.mp && x.matches === plus2.id);
+    ok('demo a More note on a kept RP line: its share waits for the university (not Ready to request at once)', adj50?.status === 'Waiting for university' && plus2.status === 'Invoiced', `${adj50?.status} ${plus2.status}`);
+    const minus = cn(-100, 'CN-D4');
+    const rec = rpSide().find((x) => !x.mp && x.matches === minus.id);
+    ok('demo a Less note on the kept RP line is a Recovery, To recover', rec?.type === 'Recovery' && rec.status === 'To recover', `${rec?.type} ${rec?.status}`);
+    ok('demo a Less note on a line paid in full is Owed to the university, though an earlier note changed the line', minus.status === 'Owed to the university', minus.status);
+    ok('demo CN-D1 (raised before payment) stays Paid, not Owed to the university', res.txs.find((x) => x.adjusts === d.id && x.invoice === 'CN-D1')?.status === 'Paid');
   }
   // less, in full
   let u = pick(); store.raiseInvoice(u.uni, [u.id], 'Test', 'INV-T1'); res = run();
