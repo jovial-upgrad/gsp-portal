@@ -14,6 +14,7 @@ import { DateInput } from '../../components/DateInput';
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCanEdit } from '../../proto/commAccess';
+import { useKeepTop } from './parts';
 /**
  * Key details' pencils (17 Nov): for a role whose permissions let it change commission Key details, even inside a
  * view-only application. Jovial, 17 Dec (V26, V32): read from Permission Roles' Commission Key details for every GSP role
@@ -411,6 +412,8 @@ export function FeesFrame(props: FeeProps & { title?: string; bare?: boolean; ch
   const canEdit = useCanEdit('contract');
   const [open, setOpen] = useState(false);
   const [tried, setTried] = useState(false);
+  // Jovial, 18 Dec: Edit and Cancel keep the frame's top where it was on screen
+  const frameRef = useKeepTop<HTMLElement>(open);
   type Draft = { tuition: number | null; scholarship: number | null; yearFees: (number | null)[]; studentType: string; start: string; dates: string[]; campus: string };
   const draftOf = (): Draft => ({ tuition: f.tuition ?? null, scholarship: f.scholarship ?? null, yearFees: Array.from({ length: Math.max(0, years - 1) }, (_, i) => f.yearFees?.[i + 1] ?? null), studentType: f.studentType ?? '', start: f.start ?? '', dates: Array.from({ length: periods }, (_, k) => f[trig.field][k] ?? ''), campus: f.campus ?? '' });
   const [d, setD] = useState<Draft>(draftOf);
@@ -457,7 +460,7 @@ export function FeesFrame(props: FeeProps & { title?: string; bare?: boolean; ch
   const money0 = (n: number | null | undefined) => (n != null ? money(n, currency) : <span className="cmuted">Not added yet</span>);
   const date0 = (x?: string) => (x ? dayText(x) : <span className="cmuted">Not added yet</span>);
   return (
-    <section className={bare ? 'cfr cfr--bare' : 'card clr-card cfr'} aria-labelledby={bare ? undefined : `cfr-${props.a.id}`} aria-label={bare ? title : undefined}>
+    <section ref={frameRef} className={bare ? 'cfr cfr--bare' : 'card clr-card cfr'} aria-labelledby={bare ? undefined : `cfr-${props.a.id}`} aria-label={bare ? title : undefined}>
       <div className="cfr__head">
         {!bare && <h2 className="clr-card__title" id={`cfr-${props.a.id}`}>{title}</h2>}
         {editable && !open && (

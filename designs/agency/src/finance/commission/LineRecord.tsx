@@ -7,6 +7,7 @@
 // route, the actions on the right), her two top cards (Amount, Where it is) and her tabs, Overview first, carrying our
 // content. `asPage` draws it as a page in place of the list; without it, it's the pop-up as before.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useKeepTop } from './parts';
 import { useViewOnly } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
@@ -23,7 +24,7 @@ import { agreementOn, mpTermsOn, noticeStatus, startOf, type Result, type Tx } f
 import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
-import { StatusPill, reducedWords, shortWords } from './parts';
+import { FrameRowsCtx, StatusPill, reducedWords, shortWords } from './parts';
 import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
@@ -141,7 +142,12 @@ export function LineRecord({
   useEffect(() => {
     if (pane) {
       setTab('overview');
-      requestAnimationFrame(() => document.querySelector('.lw-pane')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      // Jovial, 18 Dec: no jump on Edit: scroll only when the frame is out of sight (opened from the list's three dots)
+      requestAnimationFrame(() => {
+        const fr = document.querySelector('.lw-pane')?.closest<HTMLElement>('.cfr');
+        const top = fr?.getBoundingClientRect().top ?? 0;
+        if (fr && (top < 0 || top > window.innerHeight - 120)) fr.scrollIntoView({ block: 'start' });
+      });
     }
   }, [!!pane]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!t) return asPage ? null : <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
@@ -379,12 +385,27 @@ function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onO
   const late = LATE.includes(t.status);
   const fee = useMemo(() => lineFees(res, s, apps).get(t.id), [res, s, apps, t.id]);
   const lastWhy = s.overrides.filter((o) => o.tx === t.id && o.reason).sort((a, b) => b.at - a.at)[0];
+  // Jovial, 18 Dec: Edit and Cancel keep the frame's top where it was on screen (no jump)
+  const frameRef = useKeepTop(!!pane);
+  // Jovial, 18 Dec (edit in the same rows): the rows Edit doesn't change, shown the same way read and editing
+  const fixedRows = (
+    <>
+      <Row k="Type">{typeOf(t)}</Row>
+      <Row k="What it’s for">{t.what}</Row>
+      {t.period != null && <Row k="Study period">{periodOf(t)}{t.year && t.term ? ` (period ${t.period} of the course)` : ''}</Row>}
+      {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
+      <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
+      {t.side === 'rp' && <Row k="Sales region">{t.region || none}</Row>}
+      {t.shortPaid && <Row k="Paid less">{shortWords(t).replace(/^Paid less: /, '')}</Row>}
+      {t.reduced && <Row k="Reduced">{reducedWords(t).replace(/^Reduced /, '')}<span className="clr-row__note">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></Row>}
+    </>
+  );
   return (
     <div className="clr-over">
       <section className="card clr-card">
         <Flow t={t} res={res} onOpenLine={onOpenLine} />
       </section>
-      <section className="card clr-card cfr" aria-labelledby={`clr-line-${t.id}`}>
+      <section ref={frameRef} className="card clr-card cfr" aria-labelledby={`clr-line-${t.id}`}>
         <div className="cfr__head">
           <h2 className="clr-card__title" id={`clr-line-${t.id}`}>
             The line
@@ -396,7 +417,9 @@ function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onO
           )}
         </div>
         {pane ? (
-          <div className="lw-pane clr-pane">{pane}</div>
+          <div className="lw-pane clr-pane">
+            <FrameRowsCtx.Provider value={<dl className="clr-rows cfr__fixed">{fixedRows}</dl>}>{pane}</FrameRowsCtx.Provider>
+          </div>
         ) : (
           <dl className="clr-rows">
             <Row k="Amount">
@@ -416,14 +439,7 @@ function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onO
               {(t.statusWhy || t.heldWhy) && <span className="clr-row__note">{t.statusWhy || t.heldWhy}</span>}
             </Row>
             {lastWhy && <Row k="Reason">{lastWhy.reason}<span className="clr-row__note">{`${lastWhy.by}, ${at(lastWhy.at)}`}</span></Row>}
-            <Row k="Type">{typeOf(t)}</Row>
-            <Row k="What it’s for">{t.what}</Row>
-            {t.period != null && <Row k="Study period">{periodOf(t)}{t.year && t.term ? ` (period ${t.period} of the course)` : ''}</Row>}
-            {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
-            <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
-            {t.side === 'rp' && <Row k="Sales region">{t.region || none}</Row>}
-            {t.shortPaid && <Row k="Paid less">{shortWords(t).replace(/^Paid less: /, '')}</Row>}
-            {t.reduced && <Row k="Reduced">{reducedWords(t).replace(/^Reduced /, '')}<span className="clr-row__note">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></Row>}
+            {fixedRows}
           </dl>
         )}
       </section>
