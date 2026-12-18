@@ -179,7 +179,7 @@ function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid, pctO
 
 const COND_KINDS = [
   // Jovial, 18 Dec: Universities (a destination first, then its universities) when the editor is given them (notices)
-  { key: 'unis', label: 'Universities' },
+  { key: 'unis', label: 'Universities and campuses' },
   { key: 'levels', label: 'Program levels' },
   { key: 'areas', label: 'Study areas' },
   // Jovial, 15 Dec 10:07–10:09: no "Every level except" (Program levels does it) and no "Course type": a pathway is a
@@ -213,16 +213,21 @@ export type UniCond = { dests: string[]; unis: string[]; dOpts: string[]; all: {
 export function CondEditor({ id, value, onChange, o, omit = [], only, single = [], uni }: { id: string; value: Cond | undefined; onChange: (c: Cond) => void; o: CondOpts; /** Conditions asked for on their own, above. */ omit?: CondKey[]; only?: CondKey[]; single?: CondKey[]; uni?: UniCond }) {
   const c = value ?? {};
   const [uniOn, setUniOn] = useState(false);
-  const has = (k: CondKey) => (k === 'unis' ? !!uni && (uniOn || uni.dests.length > 0 || uni.unis.length > 0) : k in c);
-  const offered = (k: CondKey) => !omit.includes(k) && (k !== 'unis' || !!uni) && (only ? only.includes(k) : !OLD_CONDS.includes(k));
+  const has = (k: CondKey) => (k === 'unis' ? !!uni && (uniOn || uni.dests.length > 0 || uni.unis.length > 0 || !!c.campuses?.length) : k in c);
+  const offered = (k: CondKey) => !omit.includes(k) && (k !== 'unis' || !!uni) && !(k === 'campuses' && !!uni) && (only ? only.includes(k) : !OLD_CONDS.includes(k));
   // Intakes (From–To) is one condition: To shows on its own only when saved without a From
-  const on = COND_KINDS.filter((k) => has(k.key) && (offered(k.key) || OLD_CONDS.includes(k.key)) && !omit.includes(k.key) && !(k.key === 'to' && 'from' in c));
+  const on = COND_KINDS.filter((k) => has(k.key) && (offered(k.key) || OLD_CONDS.includes(k.key)) && !omit.includes(k.key) && !(k.key === 'to' && 'from' in c) && !(k.key === 'campuses' && !!uni));
   const left = COND_KINDS.filter((k) => !has(k.key) && offered(k.key));
   const set = (k: CondKey, v: unknown) => onChange({ ...c, [k]: v });
   const drop = (k: CondKey) => {
     if (k === 'unis') {
       setUniOn(false);
       uni?.onChange([], []);
+      if (c.campuses) {
+        const n = { ...c };
+        delete n.campuses;
+        onChange(n);
+      }
       return;
     }
     const n = { ...c } as Record<string, unknown>;
@@ -235,12 +240,32 @@ export function CondEditor({ id, value, onChange, o, omit = [], only, single = [
   const courseList = c.areas?.length && o.areaOf ? o.courses.filter((x) => c.areas!.includes(o.areaOf![x] ?? '')) : o.courses;
   const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? courseList : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : k === 'countries' ? o.countries : k === 'areas' ? o.areas ?? [...AREAS] : k === 'studentTypes' ? o.studentTypes ?? [] : o.intakes.map((x) => x.label));
   const destUnis = uni ? uni.all.filter((u) => uni.dests.includes(u.country)) : [];
+  /** The chosen universities' campuses: each campus name and the universities that have it. */
+  const campusesOf = (ids: string[]) => {
+    const m = new Map<string, string[]>();
+    catalogue().filter((x) => ids.includes(x.uni) && x.campus).forEach((x) => {
+      const n = uni?.all.find((a) => a.id === x.uni)?.name ?? x.uni;
+      m.set(x.campus, [...new Set([...(m.get(x.campus) ?? []), n])]);
+    });
+    return m;
+  };
   const row = (k: (typeof COND_KINDS)[number]) => {
     if (k.key === 'unis' && uni)
       return (
         <span className="ccond__uni">
+          <span className="ccond__mini">Destinations</span>
+          <span className="ccond__mini">Universities</span>
+          <span className="ccond__mini">Campuses</span>
           <MultiPick id={`${id}-dests`} label="Destinations" value={uni.dests} options={uni.dOpts} onChange={(x) => uni.onChange(x, uni.unis.filter((u) => x.includes(uni.all.find((a) => a.id === u)?.country ?? '')))} empty="Choose destinations" />
-          <MultiPick id={`${id}-unis`} label="Universities" value={uni.unis.map((u) => uni.all.find((a) => a.id === u)?.name ?? u)} options={destUnis.map((u) => u.name)} onChange={(x) => uni.onChange(uni.dests, x.map((n) => uni.all.find((a) => a.name === n)?.id ?? n))} empty={uni.dests.length ? 'Every university there' : 'Choose a destination first'} search selectAll disabled={!uni.dests.length} />
+          <MultiPick id={`${id}-unis`} label="Universities" value={uni.unis.map((u) => uni.all.find((a) => a.id === u)?.name ?? u)} options={destUnis.map((u) => u.name)} onChange={(x) => {
+            const ids = x.map((n) => uni.all.find((a) => a.name === n)?.id ?? n);
+            uni.onChange(uni.dests, ids);
+            // campuses of universities no longer chosen drop out
+            const keep = campusesOf(ids);
+            if (c.campuses) onChange({ ...c, campuses: c.campuses.filter((k) => keep.has(k)) });
+          }} empty={uni.dests.length ? 'Every university there' : 'Choose a destination first'} search selectAll disabled={!uni.dests.length} />
+          {/* Jovial, 18 Dec: campuses come with the universities, and wait for at least one university */}
+          <MultiPick id={`${id}-campuses`} label="Campuses" value={c.campuses ?? []} options={[...campusesOf(uni.unis).keys()]} notes={Object.fromEntries([...campusesOf(uni.unis)].map(([k, us]) => [k, us.join(', ')]))} onChange={(x) => set('campuses', x)} empty={uni.unis.length ? 'Every campus' : 'Choose a university first'} search selectAll disabled={!uni.unis.length} />
         </span>
       );
     if (k.key === 'from') return <IntakeRange id={`${id}-intake`} from={c.from} to={c.to} months={o.ahead} onChange={(from, to) => onChange({ ...c, from, ...(to ? { to } : {}), ...(to ? {} : { to: undefined }) })} />;
@@ -283,7 +308,7 @@ export function CondEditor({ id, value, onChange, o, omit = [], only, single = [
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
       {on.map((k) => (
-        <div key={k.key} className="ccond__row">
+        <div key={k.key} className={`ccond__row ${k.key === 'unis' ? 'ccond__row--uni' : ''}`}>
           <span className="ccond__label">{k.key === 'intakes' && only?.includes('intakes') ? 'Intakes' : k.label}</span>
           {row(k)}
           <button type="button" className="icon-btn" aria-label={`Remove the condition ${k.label}`} onClick={() => drop(k.key)}>

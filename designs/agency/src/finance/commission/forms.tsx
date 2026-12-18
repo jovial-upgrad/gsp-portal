@@ -522,11 +522,13 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     amountDest: use.amount && (v.amountByDest ?? []).some((r) => !r.dest || !(r.amount > 0)) ? 'Choose each destination and its amount.' : null,
     area: use.tuition && (v.tuitionByArea ?? []).some((r) => !r.area || pctBad(r.pct, true)) ? 'Choose each study area and a % from 0 to 100.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
+    currency: use.milestones && !v.currency ? 'Choose the currency.' : null,
     amount: use.amount && !(v.amount !== null && v.amount > 0) ? 'Enter the amount.' : null,
     share: use.share && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
     bands: use.bands ? bandsError(v.bands) : null,
     milestones: use.milestones ? (!(v.milestones ?? []).length ? 'Add at least one milestone.' : (v.milestones ?? []).map(milestoneBad).find(Boolean) ?? null) : null,
-    tuition: use.tuition && !allOwn && pctBad(v.tuitionPct ?? null, true) ? (uniRates.length ? 'A number from 0 to 100, for the universities without their own %.' : 'A number from 0 to 100.') : null,
+    // Jovial, 18 Dec: no fallback: with universities chosen, each one has its own %; with none, one % for every university
+    tuition: !use.tuition ? null : v.unis.length ? (!allOwn ? 'Enter a % for every university.' : null) : pctBad(v.tuitionPct ?? null, true) ? 'A number from 0 to 100.' : null,
     tuitionUni: use.tuition && uniRates.some((r) => pctBad(r.pct, true)) ? 'Each university’s % is a number from 0 to 100.' : null,
     // Jovial, 2 Dec: a notice can be issued to master partners; never to an RP whose MP takes all its commission
     who: !v.rps.length && !(v.regions ?? []).length && !(v.mps ?? []).length ? 'Choose a sales region, an RP or a master partner.' : blocked.length ? `${blocked.map((b) => `${rpName(b.rp)} is paid through ${mpName(b.mp)}`).join('; ')}: issue the notice to the master partner instead.` : null,
@@ -557,7 +559,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         share: u.share ? v.share : null,
         bands: u.bands ? v.bands : [],
         milestones: u.milestones ? [...(v.milestones ?? [])].sort((a, b) => a.count - b.count) : [],
-        tuitionPct: u.tuition && !allOwn ? v.tuitionPct : null,
+        tuitionPct: u.tuition && !v.unis.length ? v.tuitionPct : null,
         tuitionByUni: u.tuition ? [...uniRates].sort((a, b) => v.unis.indexOf(a.uni) - v.unis.indexOf(b.uni)) : [],
         combine: undefined,
         countsToTier: u.bands ? countsToTier(v as Notice) : undefined,
@@ -608,7 +610,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         <FilePick id="cnt-doc" value={v.doc} accept=".pdf,application/pdf" maxMb={s.settings.maxFileMb} invalid={!!show('doc')} onTooBig={setBig} onChange={(doc) => set({ doc })} />
       </Field>
       {/* Jovial, 2 Dec: the dates are when the application was created; Intake months (below) is when the student starts */}
-      <Field id="cnt-starts" label="Applications created from" required error={show('dates')} hint="The day each application was created. When students start is Intake months, below.">
+      <Field id="cnt-starts" label="Applications created from" required error={show('dates')} hint="The day each application was created. When students start is the Intakes condition, below.">
         <DateInput id="cnt-starts" value={v.starts} invalid={!!show('dates')} onChange={({ target: { value: v } }) => set({ starts: v })} />
       </Field>
       <Field id="cnt-ends" label="Applications created until" required>
@@ -653,7 +655,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           value={v.cond}
           onChange={(cond) => set({ cond })}
           o={condOpts(v.unis.length ? v.unis : null, commLevels(), s.settings.regionGroups ?? {}, todayIso())}
-          only={['unis', 'levels', 'areas', 'courses', 'campuses', 'modes', 'from', 'regions', 'countries', 'studentTypes', 'onshore', 'minMonths']}
+          only={['unis', 'levels', 'areas', 'courses', 'modes', 'from', 'regions', 'countries', 'studentTypes', 'onshore', 'minMonths']}
           uni={{ dests: v.dests, unis: v.unis, dOpts: [...DESTINATIONS], all: unis, onChange: (dests, us) => set({ dests: dests as NtDraft['dests'], unis: us }) }}
         />
         {show('intake') && <ErrorText>{show('intake')}</ErrorText>}
@@ -706,8 +708,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         </div>
       )}
       {(use.amount || use.milestones) && (
-        <Field id="cnt-cur" label="Currency" optional hint="Leave empty to pay each enrolment in its university’s currency.">
-          <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder="Each university’s own" allowEmpty onChange={(e) => set({ currency: e.target.value || undefined })}>
+        // Jovial, 18 Dec: a milestone is one lump sum across universities, so it has one currency, chosen
+        <Field id="cnt-cur" label="Currency" required={!!use.milestones} optional={!use.milestones} error={show('currency')} hint={use.milestones ? 'The lump sums are paid in this currency.' : 'Leave empty to pay each enrolment in its university’s currency.'}>
+          <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder={use.milestones ? 'Choose the currency' : 'Each university’s own'} allowEmpty={!use.milestones} invalid={!!show('currency')} onChange={(e) => set({ currency: e.target.value || undefined })}>
             {fxCodes().map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -725,32 +728,27 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         <div className="cform__wide">
           <p className="cform__label">% of the tuition fee, by university</p>
           {/* Jovial, 15 Dec: say how the % is worked out (as the engine does): year 1's net tuition, once per student, paid alone */}
-          <p className="cform__hint">{TUITION_BASIS} Give a university its own %, or leave it empty for the notice’s %.</p>
+          <p className="cform__hint">{TUITION_BASIS} Enter a % for each university.</p>
           <div className="ctuni" role="group" aria-label="% of the tuition fee, by university">
             {v.unis.map((id) => (
               <label key={id} className="ctuni__row" htmlFor={`cnt-tu-${id}`}>
                 <span className="ctuni__name">{uniLabel(id)}</span>
-                <TextInput id={`cnt-tu-${id}`} inputMode="decimal" value={numText(rateOf(id))} invalid={!!show('tuitionUni') && pctBad(rateOf(id), false)} placeholder={v.tuitionPct != null && !Number.isNaN(v.tuitionPct) ? `${v.tuitionPct}` : '%'} onChange={(e) => setRate(id, numOf(e.target.value))} />
+                <TextInput id={`cnt-tu-${id}`} inputMode="decimal" value={numText(rateOf(id))} invalid={(!!show('tuitionUni') || !!show('tuition')) && pctBad(rateOf(id), true)} placeholder="%" onChange={(e) => setRate(id, numOf(e.target.value))} />
               </label>
             ))}
           </div>
-          {show('tuitionUni') && <ErrorText>{show('tuitionUni')}</ErrorText>}
+          {(show('tuitionUni') || show('tuition')) && <ErrorText>{show('tuitionUni') ?? show('tuition')}</ErrorText>}
         </div>
       )}
       {use.tuition && (
         // Jovial, 18 Dec (Nepal: ULaw 15% on Law, 20% on the rest): a study area's own %, at one university or all of them
         <div className="cform__wide">
           <p className="cform__label">Exceptions by study area</p>
-          <p className="cform__hint">A study area’s own %, in place of the university’s. Leave University empty for every university.</p>
+          <p className="cform__hint">A study area’s own %, in place of the university’s. Leave Universities empty for every university.</p>
           {(v.tuitionByArea ?? []).map((r, i) => (
             <div key={i} className="cform__row" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 96px 40px' }}>
-              <SelectInput id={`cnt-ta-u-${i}`} aria-label={`Study area exception ${i + 1}: university`} placeholder="Every university" allowEmpty value={r.uni ?? ''} onChange={(e) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((x, j) => (j === i ? { ...x, uni: e.target.value || undefined } : x)) })}>
-                {(v.unis.length ? v.unis : destUnis.map((u) => u.id)).map((id) => (
-                  <option key={id} value={id}>
-                    {uniLabel(id)}
-                  </option>
-                ))}
-              </SelectInput>
+              {/* Jovial, 18 Dec: several universities, searchable (none: every university) */}
+              <MultiPick id={`cnt-ta-u-${i}`} label={`Study area exception ${i + 1}: universities`} value={(r.unis ?? (r.uni ? [r.uni] : [])).map(uniLabel)} options={(v.unis.length ? v.unis : destUnis.map((u) => u.id)).map(uniLabel)} onChange={(x) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((y, j) => (j === i ? { ...y, uni: undefined, unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) } : y)) })} empty="Every university" search selectAll />
               <SelectInput id={`cnt-ta-a-${i}`} aria-label={`Study area exception ${i + 1}: study area`} placeholder="Study area" value={r.area} onChange={(e) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((x, j) => (j === i ? { ...x, area: e.target.value } : x)) })}>
                 {AREAS.map((a) => (
                   <option key={a} value={a}>
@@ -772,8 +770,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           </div>
         </div>
       )}
-      {use.tuition && !allOwn && (
-        <Field id="cnt-tuition" label={v.unis.length ? 'Fallback %: universities left empty' : '% of the tuition fee'} required error={show('tuition')} hint={v.unis.length ? 'For the chosen universities without their own %.' : TUITION_BASIS}>
+      {use.tuition && !v.unis.length && (
+        <Field id="cnt-tuition" label="% of the tuition fee" required error={show('tuition')} hint={TUITION_BASIS}>
           <TextInput id="cnt-tuition" inputMode="decimal" value={numText(v.tuitionPct ?? null)} invalid={!!show('tuition')} onChange={(e) => set({ tuitionPct: numOf(e.target.value) })} />
         </Field>
       )}

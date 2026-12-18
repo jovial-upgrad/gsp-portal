@@ -287,6 +287,8 @@ const seededNotices = (): Notice[] => [
       { count: 1, amount: 500 },
       { count: 3, amount: 1500 },
     ],
+    // Jovial, 18 Dec: a milestone has one currency
+    currency: 'AUD',
     amount: null,
     share: null,
     bands: [],
