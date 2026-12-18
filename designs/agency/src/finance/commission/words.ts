@@ -63,7 +63,6 @@ export function agreementWords(a: AgreementTerms): Words {
     ['The RP’s share', shareText(a)],
     ...(a.shareType === 'Flat' ? [] : ([['Bands counted per', a.countedPer], ['Retrospective', a.retro ? (a.retroTop ? 'Yes, at the top band' : 'Yes') : 'No']] as Words)),
     ['Pay within', `${a.payDays} days`],
-    ['RP can invoice for', a.claimMonths ? `${a.claimMonths} months after the study period ends` : 'Settings’ default'],
     ['Details', a.details || 'None'],
   ];
 }

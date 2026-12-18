@@ -1744,7 +1744,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // unclaimed, the line is Not payable ("Claim window ended") until Finance reopens it
       // Jovial, 17 Dec: only a line not requested by then; one already requested (or later) stays payable
       if (t.status === 'Ready to request' && !t.requested && !inv) {
-        const months = (ag ? termsAt<AgreementTerms>(ag, startOf(e)).claimMonths : null) ?? S.rpClaimMonths;
+        // Jovial, 18 Dec: Settings' claim window for every RP (no agreement's own)
+        const months = S.rpClaimMonths;
         t.claimEnds = keepMonth(periodEnd(anchor ?? t), months);
         t.claimLapsed = today > t.claimEnds;
         const re = reopened.get(t.id);

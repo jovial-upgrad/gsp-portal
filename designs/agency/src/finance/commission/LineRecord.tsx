@@ -838,7 +838,6 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
               {A.shareType !== 'Flat' && <Row k="Bands counted per">{A.countedPer}{A.retro ? `, retrospective${A.retroTop ? ' at the top band' : ''}` : ''}</Row>}
               {rec?.annuityPct != null && <Row k="After year 1">{pct(rec.annuityPct)}</Row>}
               <Row k="Pays within">{A.payDays} days</Row>
-              {A.claimMonths != null && <Row k="Invoice window">{A.claimMonths} months</Row>}
               {used?.agreementFrom && <Row k="On this agreement since">{dayText(used.agreementFrom)}</Row>}
               {A.details && <Row k="Details">{A.details}</Row>}
             </dl>
