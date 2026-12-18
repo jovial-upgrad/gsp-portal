@@ -13,7 +13,7 @@
  *
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
-import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
+import type { PromoCombine, Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { addlPaidOf, bonusAmountIn, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, OWED_UNI, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
@@ -966,7 +966,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const tierSteps: Step[] = (tier ? [tier] : []).map((t) =>
         step(`${t.spec.who === 'group' ? 'IP tier' : 'University tier'}: ${t.spec.name}`, `${t.spec.retro ? 'Retrospective' : 'Prospective'}, counted per ${windowWords(t.spec.countedPer, t.spec.yearStart)}${t.spec.perCountry ? ' and per source country' : ''}${t.spec.levels.length ? `, levels ${t.spec.levels.join(', ')}` : ''}. ${t.key}: ${t.total} student${t.total === 1 ? '' : 's'} counted; this student is number ${t.rank}. ${t.spec.retro ? `The total (${t.total})` : `This student’s own place (${t.rank})`} sets the band: band ${t.bi + 1}, ${pct(t.pct)}.`),
       );
-      const promoStates = (T.promos ?? []).map((pr) => ({ pr, why: condTest(pr.cond, p.who, S) }));
+      // Jovial, 18 Dec: an exception sets the rate; extra commission is always on top, as its own line (an older
+      // "Highest wins" or "Replaces the rate" is read as on top)
+      const promoStates = (T.promos ?? []).map((pr) => ({ pr: { ...pr, combine: 'Additional line' as PromoCombine }, why: condTest(pr.cond, p.who, S) }));
       const drafts: Draft[] = [];
       const credit = tier?.end && tier.end > today ? tier.end : undefined;
       for (const q of p.periods) {
@@ -1104,13 +1106,18 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // lines, not additional commission (Q59)
       const capped = drafts.filter((d) => d.type === 'Course commission' || d.type === 'Tier bonus');
       const tot = capped.reduce((s2, d) => s2 + d.amount, 0);
+      // Jovial, 18 Dec (engineering call 17 Dec): the cap fills the lines in order, earliest first; once it's used up the
+      // rest are 0 and stay, so Finance sees every study period
       if (T.cap != null && tot > T.cap && tot > 0) {
-        const k = T.cap / tot;
-        capped.forEach((d) => {
+        let left = T.cap;
+        [...capped].sort((a, b) => (a.trigger ?? '').localeCompare(b.trigger ?? '') || (a.period ?? 0) - (b.period ?? 0) || (a.type === 'Course commission' ? -1 : 1)).forEach((d) => {
           const was = d.amount;
-          d.amount = d.amount * k;
-          d.what += `, capped`;
-          d.trace = [...(d.trace ?? []), step('Cap', `The commission for this student, every year of the course (${money(round2(tot, cur), cur)}), is over the cap of ${money(T.cap!, cur)} a student, so each line is scaled by ${Math.round(k * 10000) / 100}%: ${money(round2(was, cur), cur)} → ${money(round2(d.amount, cur), cur)}.`)];
+          const pay = Math.max(0, Math.min(was, left));
+          left -= pay;
+          if (pay >= was - 0.005) return;
+          d.amount = pay;
+          d.what += pay > 0 ? `, capped` : `, cap reached`;
+          d.trace = [...(d.trace ?? []), step('Cap', `The cap is ${money(T.cap!, cur)} a student, every year of the course, filled line by line in order. ${pay > 0 ? `This line takes what was left: ${money(round2(was, cur), cur)} → ${money(round2(pay, cur), cur)}.` : `It was used up by the earlier lines, so this line is 0 (kept so the study period still shows).`}`)];
         });
       }
       const first = drafts.find((d) => d.type === 'Course commission');

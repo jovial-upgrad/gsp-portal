@@ -47,13 +47,16 @@ export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [],
  * QA r3b (N11): what a line is, by one name everywhere (the table, its window, the CSV, the Type filter): a minus line on
  * a credit note, or one reversing a line, is a Credit note, whatever the engine posted it as.
  */
-export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'>): string => (t.reverses || t.onCreditNote ? 'Credit note' : t.type);
+// Jovial, 18 Dec: promotions, additional commission and bonus schemes are one thing now, Extra commission (GSP's alone)
+const EXTRA_TYPES: readonly string[] = ['Promotion', 'Additional commission', 'Bonus'];
+export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'> & { side?: Tx['side'] }): string =>
+  t.reverses || t.onCreditNote ? 'Credit note' : t.side === 'uni' && EXTRA_TYPES.includes(t.type) ? 'Extra commission' : t.type;
 /** QA r3b (N3): the study period a line is for, as "Year 1, S2" (the year of the course, the period in that year). */
 // Jovial, 17 Dec: the period's letter from how the university pays: S for a semester, T for a trimester, Term for a term
 const termLetter = (u?: string) => (u === 'Trimester' ? 'T' : u === 'Term' ? 'Term ' : 'S');
 export const periodOf = (t: Pick<Tx, 'period' | 'year' | 'term' | 'payUnit'>): string => (t.period == null ? '' : t.year && t.payUnit === 'Year' ? `Year ${t.year}` : t.year && t.term ? `Year ${t.year}, ${termLetter(t.payUnit)}${t.term}` : `Study period ${t.period}`);
 /** "Course commission · Year 1, S2". */
-export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'period' | 'year' | 'term'>) => [typeOf(t), periodOf(t)].filter(Boolean).join(' · ');
+export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'period' | 'year' | 'term'> & { side?: Tx['side'] }) => [typeOf(t), periodOf(t)].filter(Boolean).join(' · ');
 /**
  * QA r3b (N4): a line's quick filter. A held line sits where its invoice does: Invoiced once it's on one (or, for an
  * RP, once its invoice was asked for), otherwise Not ready yet (it can't be invoiced while held).

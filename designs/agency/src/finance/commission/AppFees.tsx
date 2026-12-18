@@ -12,7 +12,7 @@ import { DateInput } from '../../components/DateInput';
  * course intake's (D6); a census date left empty is estimated (start + Settings' weeks). Who entered the fee, and when,
  * is kept (D7). GSP's roles only: the RP never sees any of this.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCanEdit } from '../../proto/commAccess';
 /**
  * Key details' pencils (17 Nov): for a role whose permissions let it change commission Key details, even inside a
@@ -24,11 +24,11 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { money } from '../../data/courses';
 import { STATUS, STATUS_ORDER, blankFees, courseOf, type AppFees, type Application, type StatusKey } from '../../data/applications';
-import { feesMissing } from './engine';
+import { compute, feesMissing, settleAll } from './engine';
 import { PAY_UNITS, TRIGGERS, dayText, type FeeGateField } from './model';
 import { SelectInput } from '../../components/forms';
 import { plusDays } from './pricing';
-import { commState, earningPeriods, intakeCensus, pastAcceptance, termsForCourse, useComm } from './store';
+import { commState, ctxOf, earningPeriods, enrolmentsOf, intakeCensus, pastAcceptance, termsForCourse, useComm } from './store';
 
 /** Finance, 1 Dec: the fee details Settings' gate asks for that aren't in yet (per unit and per payment: no tuition a year). */
 export function gateMissing(a: Pick<Application, 'courseId' | 'fees'>): string[] {
@@ -90,6 +90,15 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
   const earn = earningPeriods(a.courseId, a.fees);
   const periods = earn.periods;
   const course = courseOf(a);
+  // Jovial, 18 Dec: once a year-1 university line is invoiced the fees stay as they are: Finance corrects a line by
+  // hand or with a credit note. A study period's date locks once its own line is invoiced; later periods still take theirs.
+  const kept = useMemo(() => {
+    const extra = enrolmentsOf([a], []);
+    return compute(settleAll(st, ctxOf(), extra), ctxOf(), extra).txs.filter((x) => x.app === a.id && x.side === 'uni' && x.type === 'Course commission' && (x.year ?? 1) <= 1 && !!x.invoice);
+  }, [st, a]);
+  const keptPeriods = new Set(kept.map((x) => (x.period ?? 1) - 1));
+  const locked = kept.length > 0;
+  const lockNote = 'Year 1 is invoiced: Finance corrects the lines by hand or with a credit note.';
   const set = (p: Partial<AppFees>, line: string) => {
     update((x) => ({ ...x, fees: { ...(x.fees ?? blankFees()), ...p } }));
     log(line);
@@ -129,21 +138,22 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
   };
   return (
     <>
-      {byYear && <FeeRow id="fee" k="Tuition fee a year" kind="money" currency={currency} value={f.tuition} note={f.feeBy?.by ? `Entered by ${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))}` : undefined} onSave={(n) => setFee({ tuition: n as number }, `Set the tuition fee to ${money(n as number, currency)} a year`)} />}
-      <FeeRow id="schol" k="Scholarships and discounts, first year" kind="money" currency={currency} zero hint="Everything the university takes off the tuition fee a year, scholarships and discounts together, as on the COI or offer letter (0 for none). Net tuition takes it off." value={f.scholarship} onSave={(n) => setFee({ scholarship: n as number }, `Set the scholarship to ${money(n as number, currency)} a year`)} />
+      {locked && <p className="cfee-lock muted">{lockNote}</p>}
+      {byYear && <FeeRow locked={locked} id="fee" k="Tuition fee a year" kind="money" currency={currency} value={f.tuition} note={f.feeBy?.by ? `Entered by ${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))}` : undefined} onSave={(n) => setFee({ tuition: n as number }, `Set the tuition fee to ${money(n as number, currency)} a year`)} />}
+      <FeeRow locked={locked} id="schol" k="Scholarships and discounts, first year" kind="money" currency={currency} zero hint="Everything the university takes off the tuition fee a year, scholarships and discounts together, as on the COI or offer letter (0 for none). Net tuition takes it off." value={f.scholarship} onSave={(n) => setFee({ scholarship: n as number }, `Set the scholarship to ${money(n as number, currency)} a year`)} />
       {/* Jovial, 18 Dec: no material fee field */}
       {byYear && years > 1 &&
         Array.from({ length: years - 1 }, (_, i) => (
-          <FeeRow key={`y${i}`} id={`yfee-${i}`} k={`Tuition fee, year ${i + 2}`} kind="money" currency={currency} value={f.yearFees?.[i + 1] ?? null} note="Empty: the same as year 1." onSave={(n) => {
+          <FeeRow locked={locked} key={`y${i}`} id={`yfee-${i}`} k={`Tuition fee, year ${i + 2}`} kind="money" currency={currency} value={f.yearFees?.[i + 1] ?? null} note="Empty: the same as year 1." onSave={(n) => {
             const list = [...(f.yearFees ?? [])];
             while (list.length <= i + 1) list.push(null);
             list[i + 1] = n as number;
             setFee({ yearFees: list }, `Set the year ${i + 2} tuition fee to ${money(n as number, currency)}`);
           }} />
         ))}
-      {isAU && st.settings.studentTypes.length > 0 && <FeeRow id="stype" k="Student type" kind="select" options={st.settings.studentTypes} value={f.studentType ?? null} onSave={(v) => set({ studentType: v as string }, `Set the student type to ${v}`)} />}
+      {isAU && st.settings.studentTypes.length > 0 && <FeeRow locked={locked} id="stype" k="Student type" kind="select" options={st.settings.studentTypes} value={f.studentType ?? null} onSave={(v) => set({ studentType: v as string }, `Set the student type to ${v}`)} />}
       {/* Jovial, 18 Dec: no Course ends and no leave of absence: the study periods run for the course's own length */}
-      <FeeRow id="start" k="Course starts" kind="date" value={f.start || null} onSave={(v) => set({ start: v as string }, `Set the course start date to ${dayText(v as string)}`)} />
+      <FeeRow locked={locked} id="start" k="Course starts" kind="date" value={f.start || null} onSave={(v) => set({ start: v as string }, `Set the course start date to ${dayText(v as string)}`)} />
       {periods > (trig.field === 'confirmed' ? 1 : 0) && (
         <PeriodDates
           label={trig.date}
@@ -152,10 +162,11 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
           values={f[trig.field]}
           est={est}
           onSave={setDate}
+          locked={keptPeriods}
         />
       )}
       {/* Q138 (Jovial, 16 Nov): the campus once. The student's campus stands in for the course's campuses on the line after it */}
-      {campuses.length > 1 && <FeeRow id="campus" k="Campus" kind="select" options={campuses} value={f.campus ?? null} onSave={(v) => set({ campus: v as string }, `Set the campus to ${v}`)} className="cfee--campus" />}
+      {campuses.length > 1 && <FeeRow locked={locked} id="campus" k="Campus" kind="select" options={campuses} value={f.campus ?? null} onSave={(v) => set({ campus: v as string }, `Set the campus to ${v}`)} className="cfee--campus" />}
     </>
   );
 }
@@ -166,7 +177,7 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
  * so the fee gate's link only looks at Contract details' rows).
  */
 export const KeyEditRow = (p: Parameters<typeof FeeRow>[0]) => <FeeRow {...p} />;
-function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, options = [], validate, className = '', prefix = 'gfee' }: { id: string; k: string; kind: Kind; value: number | string | null; currency?: string; zero?: boolean; onSave: (v: number | string) => void; note?: string; hint?: string; options?: string[]; validate?: (v: string) => boolean; className?: string; prefix?: string }) {
+function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, options = [], validate, className = '', prefix = 'gfee', locked = false }: { /** Jovial, 18 Dec: no pencil once year 1 is invoiced */ locked?: boolean; id: string; k: string; kind: Kind; value: number | string | null; currency?: string; zero?: boolean; onSave: (v: number | string) => void; note?: string; hint?: string; options?: string[]; validate?: (v: string) => boolean; className?: string; prefix?: string }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState('');
   const [bad, setBad] = useState(false);
@@ -288,11 +299,11 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
           <span className="gedit__val">
             {shown}
             {note && <span className="iw-sub">{note}</span>}
-            <EditOnly>
+            {!locked && <EditOnly>
               <button ref={pencil} type="button" className="scopy gedit__pen" aria-label={`${empty ? 'Add' : 'Edit'} the ${k.toLowerCase()}`} title={`${empty ? 'Add' : 'Edit'} the ${k.toLowerCase()}`} onClick={begin}>
                 <Icon name="edit" size={14} />
               </button>
-            </EditOnly>
+            </EditOnly>}
           </span>
         )}
       </dd>
@@ -305,7 +316,7 @@ function FeeRow({ id, k, kind, value, currency, zero, onSave, note, hint, option
  * line each: a small grid of numbered periods, each with its date (or the estimate, or Not added yet) and a pencil.
  * Editing one opens a date field in its place.
  */
-function PeriodDates({ label, n, skipFirst, values, est, onSave }: { label: string; n: number; skipFirst: boolean; values: string[]; est: (k: number) => string; onSave: (k: number, v: string) => void }) {
+function PeriodDates({ label, n, skipFirst, values, est, onSave, locked = new Set<number>() }: { /** study periods already invoiced (0-based) */ locked?: Set<number>; label: string; n: number; skipFirst: boolean; values: string[]; est: (k: number) => string; onSave: (k: number, v: string) => void }) {
   const [edit, setEdit] = useState<number | null>(null);
   const [v, setV] = useState('');
   const [bad, setBad] = useState(false);
@@ -363,11 +374,11 @@ function PeriodDates({ label, n, skipFirst, values, est, onSave }: { label: stri
                   {k + 1}
                 </span>
                 {values[k] ? <span className="num">{dayText(values[k])}</span> : est(k) ? <span className="num muted">Est. {dayText(est(k))}</span> : <span className="muted">Not added yet</span>}
-                <EditOnly>
+                {!locked.has(k) && <EditOnly>
                   <button ref={(el) => { pens.current[k] = el; }} type="button" className="scopy gedit__pen" aria-label={`${values[k] ? 'Edit' : 'Add'} the ${one.toLowerCase()} for study period ${k + 1}`} title={`${values[k] ? 'Edit' : 'Add'} the ${one.toLowerCase()} for study period ${k + 1}`} onClick={() => begin(k)}>
                     <Icon name="edit" size={14} />
                   </button>
-                </EditOnly>
+                </EditOnly>}
               </li>
             ))}
           </ol>

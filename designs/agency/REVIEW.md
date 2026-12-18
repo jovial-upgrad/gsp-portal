@@ -939,7 +939,7 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [x] **Intake (monthly)** for Counted per: Intake. (16 Dec 2026, R608)
 - [x] **No retiring agreements**. (16 Dec 2026, R609)
 - [x] **Renewal task** to RP Ops before an agreement's To date (T112). (16 Dec 2026, R610)
-- [ ] **GST**: already a separate amount on each line (from the terms' % or the country's rate); Finance to confirm whether to calculate it or show the % only.
+- [x] **GST**: worked out on each line from the % and shown apart; Finance can edit it in the line's Edit (GST amount or total). (Engineering call 17 Dec; 18 Dec 2026, branch engfix-1812)
 - [x] **Promotions, additional commission and bonus schemes as one "Extra commission" section**, repeatable, and **none shared with the RP or MP** (Jovial, 16 Dec: "Not shared, confirmed"). (16 Dec 2026, R611)
 - [x] **Study mode is a condition** in Extra commission (Add condition), not a field of its own (Jovial, 16 Dec). (16 Dec 2026)
 - [x] **Four commission frequencies only** (Year, Semester, Trimester, Term); no Credit points; Course ends from the CoE; last part-period pro-rated; estimated dates stay Expected. (16 Dec 2026, R613)
