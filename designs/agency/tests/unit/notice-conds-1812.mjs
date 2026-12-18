@@ -86,6 +86,24 @@ const runWith = (notices) => {
   ok(E.rpSees(v, { type: 'Bonus', key: 'a|rp|tp:nt-x', year: 1, status: 'Expected' }, []), 'a % of tuition line shows as an estimate');
   ok(!E.rpSees(v, { type: 'Bonus', key: 'a|rp|nt:nt-x', year: 1, status: 'Expected' }, []), 'a bonus waits until it’s asked for');
 }
+/* 7. a clawback on a % of tuition student: the RP gives back the same share of its % of tuition line */
+{
+  const all0 = E.compute(E.settleAll(structuredClone(base), ctx, structuredClone(extra)), ctx, structuredClone(extra)).txs;
+  const tpl = all0.find((t) => t.side === 'rp' && (t.key ?? '').split('|')[2]?.startsWith('tp:') && t.status !== 'Not payable');
+  ok(!!tpl, 'a seeded % of tuition line');
+  if (tpl) {
+    const y1 = all0.filter((t) => t.app === tpl.app && t.side === 'uni' && t.type === 'Course commission' && (t.year ?? 1) <= 1 && t.amount > 0);
+    const sum = y1.reduce((n, t) => n + t.amount, 0);
+    const runCb = (cbs) => { const st = structuredClone(base); st.clawbacks = cbs; const ex = structuredClone(extra); return E.compute(E.settleAll(st, ctx, ex), ctx, ex).txs; };
+    const half = runCb([{ id: 'cbx', tx: y1[0].id, amount: Math.round(y1[0].amount / 2), date: '2026-12-18', reason: 'test', by: 'x', at: 1 }]);
+    const rec = half.find((t) => t.app === tpl.app && t.side === 'rp' && t.type === 'Recovery' && (t.key ?? '').includes('rtp:'));
+    const want = -(tpl.amount * Math.round(y1[0].amount / 2)) / sum;
+    ok(rec && Math.abs(rec.amount - want) < 1, 'part of year 1 taken back: the same share of the % of tuition line is recovered', [rec?.amount, want]);
+    const full = runCb(y1.map((L, i) => ({ id: `cbf${i}`, tx: L.id, amount: L.amount, date: '2026-12-18', reason: 'test', by: 'x', at: 1 })));
+    const tp2 = full.find((t) => t.key === tpl.key);
+    ok(tp2?.status === 'Not payable' || full.some((t) => t.app === tpl.app && t.type === 'Recovery' && (t.key ?? '').includes('rtp:')), 'all of year 1 taken back: Not payable if unpaid, else recovered', tp2?.status);
+  }
+}
 console.log(`${pass} passed, ${fail} failed`);
 await vite.close();
 process.exit(fail ? 1 : 0);
