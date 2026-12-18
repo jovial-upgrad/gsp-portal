@@ -138,7 +138,6 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   const set = (p: Partial<AgDraft>) => setV((x) => ({ ...x, ...p }));
   const flat = v.shareType === 'Flat';
   const err = {
-    claim: v.claimMonths != null && !wholeIn(v.claimMonths, 1, 120) ? 'A whole number of months, 1 to 120.' : null,
     name: !v.name.trim() ? 'Name the agreement.' : s.agreements.some((a) => a.id !== v.id && a.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already an agreement with this name.' : null,
     share: flat && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
     bands: !flat ? bandsError(v.bands) : null,
@@ -240,9 +239,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
         <Field id="cag-pay" label="Pay within (days)" required error={show('payDays')} hint="Days after GSP receives the RP’s approved invoice.">
           <TextInput id="cag-pay" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) ?? NaN })} />
         </Field>
-        <Field id="cag-claim" label="The RP can claim for (months)" optional error={show('claim')} hint={`After the study period ends. Empty: Settings’ ${s.settings.rpClaimMonths} months. Past it, a line not yet requested is Not payable (claim window ended) until Finance reopens it; a line already requested stays payable.`}>
-          <TextInput id="cag-claim" inputMode="numeric" value={numText(v.claimMonths ?? null)} invalid={!!show('claim')} onChange={(e) => set({ claimMonths: numOf(e.target.value) })} />
-        </Field>
+        {/* Jovial, 18 Dec: no claim window on an agreement: Settings' RPs can claim for is enough */}
       </NPart>
       {/* 1 Dec (Finance): no additional commission or bonus on an agreement; notices cover both */}
     </FormSheet>

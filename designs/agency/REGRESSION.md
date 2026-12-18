@@ -465,3 +465,4 @@ Decisions that change something already written in the PRD or built in the proto
 | R665 | **% of tuition study-area exceptions only once universities are chosen**; each exception picks some of those universities (searchable, required), with its study area and %. | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
 | R666 | **A bonus has one fixed currency, required** (as a milestone): no "each university's own". Seeded bonuses: NZD, GBP, AUD. | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
 | R667 | **% of tuition hint**: "Worked out on year 1's net tuition fee" (no breakdown of the net). | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
+| R668 | **No claim window on an RP agreement**: Settings' "RPs can claim for" applies to every RP (an agreement's own months, if saved, are ignored). | Jovial, 18 Dec | Agreements form, engine | n/a | Done (18 Dec) |

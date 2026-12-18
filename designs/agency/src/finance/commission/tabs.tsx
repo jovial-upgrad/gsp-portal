@@ -150,7 +150,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
             ['Counted per', A.shareType === 'Flat' ? 'Not tiered' : A.countedPer],
             ['Retrospective', A.retro ? (A.retroTop ? 'Yes, once the top band is reached' : 'Yes') : 'No'],
             ['Pay within', `${A.payDays} days of GSP receiving the approved invoice`],
-            ['The RP can claim for', `${A.claimMonths ?? s.settings.rpClaimMonths} months after the study period ends${A.claimMonths == null ? ' (Settings)' : ''}`],
+            ['The RP can claim for', `${s.settings.rpClaimMonths} months after the study period ends (Settings)`],
             ['Registered for tax', rec.abn ? `Yes: GST on GSP’s filled-in invoice, ABN ${rec.abn}` : 'No'],
             ['Details', A.details || 'None', 'wide'],
             ['Document', fileText(A.doc ?? ag.doc), 'wide'],
