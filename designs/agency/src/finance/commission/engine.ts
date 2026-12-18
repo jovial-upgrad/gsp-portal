@@ -1507,6 +1507,18 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
           // once paid, the whole of what the RP was paid on it
           const all = clawedAll(L);
           const paidL = L && all ? sharePaid(L, 'm:') : null;
+          // Jovial, 18 Dec: a % of tuition notice paid in place of the share: a clawback on year 1 takes back the same
+          // proportion of the RP's % of tuition line; all of year 1 taken back: the whole line if paid (else Not payable)
+          if (L && tpAlone && lk === 'Course commission' && (L.year ?? 1) <= 1) {
+            const y1 = uniTxs.filter((x) => x.type === 'Course commission' && (x.year ?? 1) <= 1 && x.amount > 0 && !x.reverses);
+            const y1Sum = y1.reduce((n, x) => n + x.amount, 0);
+            const tpV = (round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur) * (tuitionPctAt(tpAlone, u.id, c.area) ?? 0)) / 100;
+            const tpId = state.ids[lineKey(e.app, 'rp', `tp:${tpAlone.id}`)];
+            const tpPaid = !!tpId && paidRp.has(tpId);
+            const allY1 = y1.length > 0 && y1.every((x) => clawedAll(x));
+            if (y1Sum > 0 && tpV > 0 && (!allY1 || tpPaid))
+              drafts.push({ slot: `rtp:${slot}`, type: 'Recovery', what: `Recovery: ${tpAlone.name}, ${money(-t.amount, cur)} of ${money(round2(y1Sum, cur), cur)} taken back on year 1`, rpWhat: `Recovery: ${u.name} took back commission on this student${cl ? ` (${cl.reason})` : ''}`, amount: -(tpV * Math.min(1, -t.amount / y1Sum)), trigger: t.trigger, due: t.trigger, period: L.period, year: L.year, term: L.term, matches: t.id, trace: [step('Recovery', `${u.name} took back ${money(-t.amount, cur)} of GSP’s year 1 commission (${money(round2(y1Sum, cur), cur)}): the RP gives back the same share of its ${tpAlone.name} line (${money(round2(tpV, cur), cur)}).`)] });
+          }
           if (L && shL > 0 && (!all || paidL))
             drafts.push({ slot: `rc:${slot}`, type: 'Recovery', what: `Recovery: ${pct(shL)} of ${L.id}’s clawback, ${money(-t.amount, cur)}`, rpWhat: `Recovery: ${u.name} took back commission on this student${cl ? ` (${cl.reason})` : ''}`, amount: (t.amount * shL) / 100, trigger: t.trigger, due: t.trigger, period: L.period, year: L.year, term: L.term, matches: t.id, trace: [...rpSteps, step('Recovery', `${u.name} clawed back ${money(-t.amount, cur)} of ${L.id}. The RP’s share of that line was ${pct(shL)}: ${money(round2((-t.amount * shL) / 100, cur), cur)} is set against its next payment. No time limit.`)] });
         }
@@ -1732,6 +1744,14 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (clawL && clawedAll(clawL)) {
         t.status = 'Not payable';
         t.nopayWhy = `${u.name} took back all of ${clawL.id}: nothing to pay`;
+      }
+      // Jovial, 18 Dec: a % of tuition line not paid yet, with all of year 1 taken back: nothing to pay
+      if (t.key.split('|')[2]?.startsWith('tp:') && !paidRp.has(t.id) && t.status !== 'Not payable') {
+        const y1 = uniTxs.filter((x) => x.type === 'Course commission' && (x.year ?? 1) <= 1 && x.amount > 0 && !x.reverses);
+        if (y1.length && y1.every((x) => clawedAll(x))) {
+          t.status = 'Not payable';
+          t.nopayWhy = `${u.name} took back all of year 1: nothing to pay`;
+        }
       }
       // R106: a recovery waits for the RP's next payment, which it's set against
       if (t.type === 'Recovery') {
