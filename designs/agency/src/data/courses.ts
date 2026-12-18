@@ -226,6 +226,8 @@ export type Course = {
   level: Level;
   area: Area;
   months: number;
+  /** Jovial, 18 Dec: a course whose length is given in credits (its months then come from Settings' credits a year). */
+  credits?: number;
   /** Per year, in the destination's currency. */
   tuition: number;
   currency: string;

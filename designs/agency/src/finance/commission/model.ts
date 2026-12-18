@@ -50,6 +50,8 @@ export type Settings = {
   invoiceFormat: string;
   /** GST on GSP's invoices to universities, by destination (Jovial, 10 Nov, C6: 10% for Australia, nowhere else). */
   gst: Partial<Record<Destination, number>>;
+  /** Jovial, 18 Dec: a full-time year's credits in each destination, to turn a course's length in credits into months. */
+  creditsPerYear?: Partial<Record<Destination, number>>;
   /** Region groups a rate row, promotion or bonus can name instead of one country (SEA, South Asia…). */
   regionGroups: Record<string, string[]>;
   /** The RP's share after the first year (annuity), unless its record has its own: the same as year 1, a flat %, or none. */

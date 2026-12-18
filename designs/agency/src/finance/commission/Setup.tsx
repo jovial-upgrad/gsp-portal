@@ -819,6 +819,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
             ['Largest file', `${S.maxFileMb} MB`],
           ]],
           ['doc', 'RP invoices and numbers', [
+            ['Credits a year', Object.entries(S.creditsPerYear ?? {}).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || 'None'],
             ['GST on RP invoices', Object.entries(S.rpGst ?? {}).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
             ['Invoice, credit note and bill number prefixes', `${S.invPrefix || 'None'} · ${S.cnPrefix || 'None'} · ${S.billPrefix || 'None'}`],
           ]],

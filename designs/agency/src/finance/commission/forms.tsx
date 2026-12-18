@@ -855,6 +855,19 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       </Field>
       {/* Jovial, 10 Dec: no region groups; a condition picks countries */}
       </NPart>
+      {/* Jovial, 18 Dec: credits a year by destination: a course whose length is in credits is that many years long */}
+      <NPart title="Credits a year">
+      <div className="cform__wide">
+        <p className="cform__hint">A full-time year’s credits in each destination. A course whose length is given in credits runs for credits ÷ this many years (180 credits at 120 a year: 18 months).</p>
+        <div className="ccredits">
+          {DESTINATIONS.map((d) => (
+            <Field key={d} id={`cst-cr-${d}`} label={d}>
+              <TextInput id={`cst-cr-${d}`} inputMode="numeric" value={numText(v.creditsPerYear?.[d] ?? null)} onChange={(e) => set({ creditsPerYear: { ...(v.creditsPerYear ?? {}), [d]: numOf(e.target.value) ?? undefined } })} />
+            </Field>
+          ))}
+        </div>
+      </div>
+      </NPart>
       <NPart title="GST">
       <div className="cform__wide">
         <p className="cform__label">GST on GSP’s invoices to universities</p>
