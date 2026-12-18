@@ -304,7 +304,7 @@ export type Notice = {
   /** % of tuition per university (Jovial, 30 Nov): a chosen university's own %, in place of `tuitionPct`. */
   tuitionByUni?: { uni: string; pct: number }[];
   /** Jovial, 18 Dec (Nepal: ULaw 15% on Law, 20% the rest): a study area's own % at a university (no university: everywhere). */
-  tuitionByArea?: { uni?: string; area: string; pct: number }[];
+  tuitionByArea?: { /** Jovial, 18 Dec: several universities (none: every one); `uni` is the single one saved before. */ unis?: string[]; uni?: string; area: string; pct: number }[];
   /** Jovial, 18 Dec (Vietnam bonus: AUD 300 in Australia or New Zealand, AUD 200 elsewhere): a destination's own amount. */
   amountByDest?: { dest: string; amount: number }[];
   /** Jovial, 18 Dec: which enrolments count, as conditions (program level, study area, courses, intake, nationality, current country, student type, onshore, course length). Destinations and universities stay `dests` and `unis`. */
@@ -1057,7 +1057,7 @@ export const tuitionText = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, name
 };
 /** The % of tuition a notice gives at a university: its own rate, else the notice's (null: none). */
 export const tuitionPctAt = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni' | 'tuitionByArea'>, uni: string, area?: string) =>
-  (area ? (n.tuitionByArea ?? []).find((r) => r.area === area && r.uni === uni)?.pct ?? (n.tuitionByArea ?? []).find((r) => r.area === area && !r.uni)?.pct : undefined) ?? (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
+  (area ? (n.tuitionByArea ?? []).find((r) => r.area === area && (r.unis?.includes(uni) || r.uni === uni))?.pct ?? (n.tuitionByArea ?? []).find((r) => r.area === area && !r.uni && !r.unis?.length)?.pct : undefined) ?? (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
 /** Jovial, 18 Dec: a bonus notice's amount in a destination: its own, else the notice's. */
 export const bonusAmountIn = (n: Pick<Notice, 'amount' | 'amountByDest'>, dest: string) => (n.amountByDest ?? []).find((r) => r.dest === dest)?.amount ?? n.amount ?? null;
 /**
@@ -1085,7 +1085,7 @@ export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'ba
       : n.benefit === 'Milestone'
         ? `Milestones: ${(n.milestones ?? []).map((m) => `${m.count} ${m.count === 1 ? 'enrolment' : 'enrolments'} → ${n.currency ? `${n.currency} ` : ''}${m.amount.toLocaleString('en-GB')}`).join(', ')}`
         : n.benefit === '% of tuition'
-          ? `${tuitionText(n, nameOf)}${(n.tuitionByArea ?? []).map((r) => `; ${r.area}${r.uni ? ` at ${nameOf ? nameOf(r.uni) : r.uni}` : ''}: ${pct(r.pct)}`).join('')}`
+          ? `${tuitionText(n, nameOf)}${(n.tuitionByArea ?? []).map((r) => { const us = r.unis?.length ? r.unis : r.uni ? [r.uni] : []; return `; ${r.area}${us.length ? ` at ${us.map((u) => (nameOf ? nameOf(u) : u)).join(', ')}` : ''}: ${pct(r.pct)}`; }).join('')}`
           : n.benefit === 'Share plus amount per enrolment'
             ? `Share ${pct(n.share ?? 0)} (in place of the agreement’s) plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment${n.currency ? '' : ', in each university’s currency'}`
             : `Share ${pct(n.share ?? 0)} (in place of the agreement’s)`) + (n.benefit === 'Tiered share' && !countsToTier(n) ? ' (not counted toward the RP’s own tier)' : '');

@@ -924,8 +924,14 @@
 @media (max-width: 640px) { .cl-sum > div { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); } }
 
 /* Jovial, 18 Dec: conditions you add: Universities (destinations, then universities), Course length, Onshore only */
-.ccond__uni { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8); min-width: 0; }
+.ccond__uni { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); min-width: 0; }
 .ccond__num { display: inline-flex; align-items: center; gap: var(--sp-8); }
 .ccond__num .control, .ccond__num input { width: 88px; }
 .ccond__note { font-size: var(--t-caption); color: var(--text-2); }
 @media (max-width: 640px) { .ccond__uni { grid-template-columns: 1fr; } }
+/* Jovial, 18 Dec: Universities and campuses: its label on top, then destinations, universities and campuses side by side, each named */
+.ccond__row--uni { grid-template-columns: minmax(0, 1fr) 40px; }
+.ccond__row--uni > .ccond__label { grid-column: 1 / -1; }
+.ccond__row--uni > .ccond__uni { grid-row: 2; }
+.ccond__row--uni > .icon-btn { grid-row: 2; align-self: end; }
+.ccond__mini { font-size: var(--t-caption); color: var(--text-3); grid-row: 1; }
