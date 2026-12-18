@@ -519,7 +519,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the notice.' : null,
     dates: !v.starts || !v.ends ? 'Choose the dates.' : v.ends <= v.starts ? 'It has to end after it starts.' : null,
     intake: v.cond?.to && !v.cond?.from ? 'Choose the first intake month.' : null,
-    area: use.tuition && (v.tuitionByArea ?? []).some((r) => !r.area || pctBad(r.pct, true)) ? 'Choose each study area and a % from 0 to 100.' : null,
+    area: use.tuition && (v.tuitionByArea ?? []).some((r) => !(r.unis?.length || r.uni) || !r.area || pctBad(r.pct, true)) ? 'Choose the universities, the study area and a % from 0 to 100 for each exception.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
     currency: use.milestones && !v.currency ? 'Choose the currency.' : null,
     amount: use.amount && !(v.amount !== null && v.amount > 0) ? 'Enter the amount.' : null,
@@ -553,7 +553,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         intakeTo: undefined,
         cond: cleanCond(v.cond),
         amountByDest: [],
-        tuitionByArea: u.tuition ? (v.tuitionByArea ?? []).filter((r) => r.pct >= 0 && !Number.isNaN(r.pct)) : [],
+        tuitionByArea: u.tuition && v.unis.length ? (v.tuitionByArea ?? []).filter((r) => r.pct >= 0 && !Number.isNaN(r.pct)).map((r) => ({ ...r, unis: (r.unis ?? (r.uni ? [r.uni] : [])).filter((x) => v.unis.includes(x)) })) : [],
         amount: u.amount ? v.amount : null,
         share: u.share ? v.share : null,
         bands: u.bands ? v.bands : [],
@@ -712,15 +712,18 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           {(show('tuitionUni') || show('tuition')) && <ErrorText>{show('tuitionUni') ?? show('tuition')}</ErrorText>}
         </div>
       )}
-      {use.tuition && (
-        // Jovial, 18 Dec (Nepal: ULaw 15% on Law, 20% on the rest): a study area's own %, at one university or all of them
+      {use.tuition && !v.unis.length && (
+        <p className="cform__wide cform__hint">To give a study area its own %, choose the universities first (Which enrolments count › Universities and campuses).</p>
+      )}
+      {use.tuition && v.unis.length > 0 && (
+        // Jovial, 18 Dec (Nepal: ULaw 15% on Law, 20% on the rest): a study area's own % at some of the chosen universities
         <div className="cform__wide">
           <p className="cform__label">Exceptions by study area</p>
-          <p className="cform__hint">A study area’s own %, in place of the university’s. Leave Universities empty for every university.</p>
+          <p className="cform__hint">A study area’s own %, in place of the university’s, at the universities you pick.</p>
           {(v.tuitionByArea ?? []).map((r, i) => (
             <div key={i} className="cform__row" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 96px 40px' }}>
               {/* Jovial, 18 Dec: several universities, searchable (none: every university) */}
-              <MultiPick id={`cnt-ta-u-${i}`} label={`Study area exception ${i + 1}: universities`} value={(r.unis ?? (r.uni ? [r.uni] : [])).map(uniLabel)} options={(v.unis.length ? v.unis : destUnis.map((u) => u.id)).map(uniLabel)} onChange={(x) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((y, j) => (j === i ? { ...y, uni: undefined, unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) } : y)) })} empty="Every university" search selectAll />
+              <MultiPick id={`cnt-ta-u-${i}`} label={`Study area exception ${i + 1}: universities`} value={(r.unis ?? (r.uni ? [r.uni] : [])).map(uniLabel)} options={v.unis.map(uniLabel)} onChange={(x) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((y, j) => (j === i ? { ...y, uni: undefined, unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) } : y)) })} empty="Choose universities" search selectAll />
               <SelectInput id={`cnt-ta-a-${i}`} aria-label={`Study area exception ${i + 1}: study area`} placeholder="Study area" value={r.area} onChange={(e) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((x, j) => (j === i ? { ...x, area: e.target.value } : x)) })}>
                 {AREAS.map((a) => (
                   <option key={a} value={a}>
