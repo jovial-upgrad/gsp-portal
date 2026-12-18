@@ -621,7 +621,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const pool = all
       .filter((x) => {
         const px = pre.get(x.app);
-        return !!px?.T && spec.members.includes(px.uni.id) && (!spec.levels.length || spec.levels.includes(px.level)) && keyOf(x) === k0 && payable(x);
+        return !!px?.T && spec.members.includes(px.uni.id) && (!spec.levels.length || spec.levels.includes(px.level)) && !condTest(spec.cond, px.who, S).length && keyOf(x) === k0 && payable(x);
       })
       .sort((x, y) => (before(x, y) ? -1 : 1));
     const rank = pool.findIndex((x) => x.app === e.app) + 1;
@@ -722,7 +722,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       if (spec.bands.length) {
         const keyOf = (x: Enrolment) => windowKey(spec.countedPer, startOf(x), spec.yearStart, S.fyStart, x.intake) + (spec.perCountry ? ` · ${(spec.countryBy === 'Current country' ? x.country : x.nationality) ?? '—'}` : '');
         const groups = new Map<string, Enrolment[]>();
-        all.filter((x) => inSpec(x) && (!spec.levels.length || spec.levels.includes(pre.get(x.app)!.level))).forEach((x) => groups.set(keyOf(x), [...(groups.get(keyOf(x)) ?? []), x]));
+        all.filter((x) => inSpec(x) && (!spec.levels.length || spec.levels.includes(pre.get(x.app)!.level)) && !condTest(spec.cond, pre.get(x.app)!.who, S).length).forEach((x) => groups.set(keyOf(x), [...(groups.get(keyOf(x)) ?? []), x]));
         open(groups, spec.countedPer, spec.yearStart, spec.members, spec.perCountry).forEach(({ k, xs, end }) => {
           const n = xs.length;
           const bi = bandIndex(spec.bands, Math.max(1, n));

@@ -303,16 +303,16 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
 
 /* ---------- tiers ---------- */
 
-export type TierSpec = { who: 'university' | 'group'; name: string; members: string[]; bands: Band[]; countedPer: UniCountedPer; yearStart: number; retro: boolean; perCountry: boolean; /** Jovial, 15 Dec: per country by nationality (unset) or where the student lives now. */ countryBy?: CountryBy; levels: Level[]; bandBonuses: TermsBody['bandBonuses'] };
+export type TierSpec = { /** Jovial, 18 Dec: the students it counts, as conditions. */ cond?: Cond; who: 'university' | 'group'; name: string; members: string[]; bands: Band[]; countedPer: UniCountedPer; yearStart: number; retro: boolean; perCountry: boolean; /** Jovial, 15 Dec: per country by nationality (unset) or where the student lives now. */ countryBy?: CountryBy; levels: Level[]; bandBonuses: TermsBody['bandBonuses'] };
 export const bandIndex = (bands: { from: number; to: number | null }[], n: number) => {
   let i = bands.findIndex((b) => n >= b.from && (b.to === null || n <= b.to));
   if (i < 0) i = n < (bands[0]?.from ?? 1) ? 0 : bands.length - 1;
   return i;
 };
 export const tierOfTerms = (T: TermsBody, uni: string, name: string): TierSpec | null =>
-  T.bands?.length ? { who: 'university', name, members: [uni], bands: T.bands, countedPer: T.countedPer ?? 'Calendar year', yearStart: T.yearStart ?? 1, retro: !!T.tierRetro, perCountry: !!T.tierPerCountry, countryBy: T.tierCountryBy, levels: T.tierLevels ?? [], bandBonuses: T.bandBonuses ?? [] } : null;
+  T.bands?.length ? { cond: T.tierCond, who: 'university', name, members: [uni], bands: T.bands, countedPer: T.countedPer ?? 'Calendar year', yearStart: T.yearStart ?? 1, retro: !!T.tierRetro, perCountry: !!T.tierPerCountry, countryBy: T.tierCountryBy, levels: T.tierLevels ?? [], bandBonuses: T.bandBonuses ?? [] } : null;
 export const tierOfGroup = (g: UniGroup): TierSpec | null =>
-  g.bands?.length ? { who: 'group', name: g.name, members: g.members, bands: g.bands, countedPer: g.countedPer ?? 'Calendar year', yearStart: g.yearStart ?? 1, retro: !!g.tierRetro, perCountry: !!g.tierPerCountry, countryBy: g.tierCountryBy, levels: g.tierLevels ?? [], bandBonuses: g.bandBonuses ?? [] } : null;
+  g.bands?.length ? { cond: g.tierCond, who: 'group', name: g.name, members: g.members, bands: g.bands, countedPer: g.countedPer ?? 'Calendar year', yearStart: g.yearStart ?? 1, retro: !!g.tierRetro, perCountry: !!g.tierPerCountry, countryBy: g.tierCountryBy, levels: g.tierLevels ?? [], bandBonuses: g.bandBonuses ?? [] } : null;
 
 /** A band's rate or amount, in words (Jovial, 2 Dec: a band pays a % or a fixed amount per student). */
 export const bandValue = (b: Band, cur: string) => (b.amt != null ? `${money(b.amt, cur)} a student` : pct(b.pct));

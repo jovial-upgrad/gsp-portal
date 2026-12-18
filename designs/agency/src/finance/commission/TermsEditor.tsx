@@ -18,7 +18,7 @@ import { sampleFx } from '../../admin/data/config';
 import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso, type PartnerDoc } from '../../institution/data/records';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
 import { BandsEditor, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
-import { BandBonusEditor, ExtrasEditor, RateRowsEditor, RuleCard, RuleList, newRowId, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad } from './editors';
+import { BandBonusEditor, CondEditor, ExtrasEditor, RateRowsEditor, RuleCard, RuleList, newRowId, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad, type CondOpts } from './editors';
 import { catalogue, commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   CHARGE_UNITS,
@@ -177,7 +177,7 @@ function Counting({ idp, v, set, lead }: { idp: string; v: Pick<TermsBody, 'coun
 }
 
 /** A tier's rules: counting, retrospective, per nationality, the levels it counts. Shared by University and IP terms. */
-function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierCountryBy' | 'tierLevels'>; set: (p: Partial<TermsBody>) => void }) {
+function TierRules({ idp, v, set, o }: { idp: string; v: Pick<TermsBody, 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierCountryBy' | 'tierLevels' | 'tierCond'>; set: (p: Partial<TermsBody>) => void; o: CondOpts }) {
   return (
     <>
       <Counting idp={idp} v={v} set={set} lead="Only students GSP will be paid for count." />
@@ -191,9 +191,19 @@ function TierRules({ idp, v, set }: { idp: string; v: Pick<TermsBody, 'countedPe
           <Segmented id={`${idp}-countryby`} label="Country by" value={v.tierCountryBy ?? COUNTRY_BY[0]} options={COUNTRY_BY} labels={{ Nationality: 'Student’s nationality', 'Current country': 'Student’s current country' }} onChange={(tierCountryBy: CountryBy) => set({ tierCountryBy })} />
         </Field>
       )}
-      <Field id={`${idp}-levels`} label="Levels in the tier" optional hint="Empty: every level counts.">
-        <MultiPick id={`${idp}-levels`} label="Levels in the tier" value={v.tierLevels} options={commLevels()} onChange={(x) => set({ tierLevels: x as Level[] })} empty="Every level" />
-      </Field>
+      {/* Jovial, 18 Dec: which students the tier counts, as conditions picked from Add a condition (not only levels) */}
+      <div>
+        <p className="cform__label">Students in the tier</p>
+        <CondEditor
+          id={`${idp}-tcond`}
+          value={{ ...(v.tierCond ?? {}), ...(v.tierLevels.length ? { levels: v.tierLevels } : {}) }}
+          onChange={(c) => {
+            const { levels, ...rest } = c;
+            set({ tierLevels: (levels ?? []) as Level[], tierCond: Object.keys(rest).length ? rest : undefined });
+          }}
+          o={o}
+        />
+      </div>
     </>
   );
 }
@@ -679,7 +689,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
           <Field id="cut-bands" label="Bands" required error={show('bands')}>
             <BandsEditor id="cut-bands" bands={v.bands} cur={cur} invalid={!!show('bands')} onChange={(bands: Band[]) => set({ bands })} />
           </Field>
-          {v.bands.length > 0 && <TierRules idp="cut" v={v} set={tier} />}
+          {v.bands.length > 0 && <TierRules idp="cut" v={v} set={tier} o={o} />}
           {v.bands.length > 0 && (
             <Group title="Band bonuses">
               <BandBonusEditor id="cut-bb" items={v.bandBonuses} bands={v.bands.length} onChange={(bandBonuses) => set({ bandBonuses })} cur={cur} tried={tried} />
@@ -719,7 +729,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
 
 type GroupDraft = Omit<UniGroup, 'created' | 'updated' | 'earlier'>;
 const blankGroup = (): GroupDraft => ({ id: '', ip: '', name: '', members: [], bands: [], countedPer: 'Calendar year', yearStart: 1, tierRetro: true, tierPerCountry: false, tierLevels: [], bandBonuses: [], bonus: [], notes: '' });
-const groupBody = (g: GroupDraft | UniGroup): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
+const groupBody = (g: GroupDraft | UniGroup): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, tierCond: g.tierCond, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
 
 /** Add and Edit IP terms (Q56; 16 Nov an institution partner): some or all of its universities counted together for a tier and GSP's bonus schemes; an edit is a new version from a date. */
 export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }: { open: boolean; edit: UniGroup | null; seed?: { body: GroupTerms; n: number }; me: string; onClose: () => void; onSaved: (name: string) => void; onVersions?: () => void }) {
@@ -840,7 +850,7 @@ export function GroupForm({ open, edit, seed, me, onClose, onSaved, onVersions }
         <Field id="cgr-bands" label="Bands" required error={show('bands')}>
           <BandsEditor id="cgr-bands" bands={v.bands} cur={cur} invalid={!!show('bands')} onChange={(bands: Band[]) => set({ bands })} />
         </Field>
-        {v.bands.length > 0 && <TierRules idp="cgr" v={v} set={(p) => set(p as Partial<GroupDraft>)} />}
+        {v.bands.length > 0 && <TierRules idp="cgr" v={v} set={(p) => set(p as Partial<GroupDraft>)} o={o} />}
         {v.bands.length > 0 && (
           <Group title="Band bonuses">
             <BandBonusEditor id="cgr-bb" items={v.bandBonuses} bands={v.bands.length} onChange={(bandBonuses) => set({ bandBonuses })} cur={cur} tried={tried} />
