@@ -9,7 +9,8 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const SHOT = process.env.SHOT;
 const ID = 'T00492014';
-const TABS = ['Overview', 'Line', 'Documents', 'Terms', 'Application', 'How it was worked out', 'Log'];
+// Jovial, 18 Dec: Overview holds the line and its working; Application the student, application and commission details
+const TABS = ['Overview', 'Documents', 'Terms', 'Application', 'Log'];
 (async () => {
   const b = await chromium.launch();
   for (const width of [1440, 390]) {
@@ -27,14 +28,14 @@ const TABS = ['Overview', 'Line', 'Documents', 'Terms', 'Application', 'How it w
     // Jovial, 15 Dec (Nesil's layout): the Amount and Where it is cards on top; the line's facts on Overview, the first tab
     const hero = await p.locator('.clr-hero').innerText();
     const over = await p.locator('.lw-panel').innerText();
-    ok(/AMOUNT|Amount/.test(hero) && /AUD/.test(hero) && /WHERE IT IS|Where it is/.test(hero) && !/Calculation ID/.test(hero + over) && /Earned on/.test(over) && /AUD/.test(over), `${width}px: the top shows the amount and status path, Overview the key facts`);
+    ok(/AMOUNT|Amount/.test(hero) && /AUD/.test(hero) && /WHERE IT IS|Where it is/.test(hero) && !/Calculation ID/.test(hero + over) && /Line date/.test(over) && /AUD/.test(over), `${width}px: the top shows the amount and status path, Overview the key facts`);
     ok((await p.locator('.clr-path li').count()) === 4, `${width}px: the path has the four steps`);
     const tabs = (await p.locator('.lw [role=tab]').allInnerTexts()).map((x) => x.replace(/\s*\d+$/, '').trim());
     ok(TABS.every((t) => tabs.includes(t)), `${width}px: the tabs (${tabs.join(', ')})`);
     for (const t of TABS) {
       await p.locator('.lw [role=tab]', { hasText: new RegExp(`^${t}`) }).first().click(); await wait(250);
       const txt = await p.locator('.lw-panel').innerText();
-      const want = { Overview: /Who pays whom[\s\S]*The line/, Line: /Key details[\s\S]*What it is/, Documents: /Proof of enrolment|No GSP documents/, Terms: /How and when it pays[\s\S]*Agreement|Agreement[\s\S]*How and when it pays/, Application: /The application/, 'How it was worked out': /How the amount was worked out/, Log: /Nothing done to this line yet|\d/ }[t];
+      const want = { Overview: /Who pays whom[\s\S]*The line[\s\S]*Invoice and payment[\s\S]*How the amount was worked out/, Documents: /Proof of enrolment|No GSP documents/, Terms: /How and when it pays[\s\S]*Agreement|Agreement[\s\S]*How and when it pays/, Application: /Student[\s\S]*Application[\s\S]*Course[\s\S]*(Commission details|Key details)/, Log: /Nothing done to this line yet|\d/ }[t];
       ok(want.test(txt), `${width}px: ${t} shows its content`);
       if (t === 'Documents') ok((await p.locator('.lw-docs .dpaper').count()) === 1, `${width}px: a GSP document shows as a preview`);
       // Jovial, 3 Dec (R286): every GSP document for the application, grouped by where it came from, with who and when; no destination names

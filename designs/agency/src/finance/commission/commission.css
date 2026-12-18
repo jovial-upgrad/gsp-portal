@@ -944,3 +944,11 @@
 @media (max-width: 640px) { .ccredits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Jovial, 18 Dec: Contract details once year 1 is invoiced */
 .cfee-lock { margin: 0 0 var(--sp-8); font-size: var(--t-caption); }
+/* Jovial, 18 Dec: a frame with one Edit (the line record's The line and Commission details) */
+.cfr__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); margin-bottom: var(--sp-8); }
+.cfr__head .clr-card__title { margin: 0; }
+.cfr__acts { display: flex; justify-content: flex-end; gap: var(--sp-8); }
+.cfr .lw-pane { margin: 0; }
+/* the line's form sits in its frame: no second card, title or close (Cancel closes it) */
+.cfr .lw-pane .sheet-inline { border: 0; padding: 0; background: none; box-shadow: none; }
+.cfr .lw-pane .sheet-inline__head { display: none; }

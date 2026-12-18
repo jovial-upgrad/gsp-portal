@@ -17,6 +17,7 @@ import { RecordTabs } from '../../institution/records/parts';
 import { MAIL_GROUPS, messagesOf, type BoxMail } from '../../data/mailbox';
 import { useLinkedMails } from '../../mailbox/LinkedMail';
 import { STATUS, courseOf, statusText, type Application } from '../../data/applications';
+import { FeesFrame } from './AppFees';
 import type { Student } from '../../data/students';
 import { agreementOn, mpTermsOn, noticeStatus, startOf, type Result, type Tx } from './engine';
 import { todayIso } from '../../institution/data/records';
@@ -34,24 +35,18 @@ import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
 const TABS = [
+  // Jovial, 18 Dec: Overview is the line (with Who pays whom and How it was worked out); Application holds the student,
+  // the application and its commission details; no separate Line or How it was worked out tabs
   { key: 'overview', label: 'Overview' },
-  { key: 'line', label: 'Line' },
   { key: 'docs', label: 'Documents' },
   { key: 'terms', label: 'Terms' },
   { key: 'app', label: 'Application' },
-  { key: 'working', label: 'How it was worked out' },
   { key: 'log', label: 'Log' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
 const Row = ({ k, children }: { k: string; children: ReactNode }) => (
   <div className="clr-row">
-    <dt>{k}</dt>
-    <dd>{children}</dd>
-  </div>
-);
-const Fact = ({ k, children }: { k: string; children: ReactNode }) => (
-  <div className="clr-fact">
     <dt>{k}</dt>
     <dd>{children}</dd>
   </div>
@@ -89,9 +84,9 @@ export function LineRecord({
   pane,
   rpInvoice,
   focus = '',
-  keysOpen = false,
   asPage = false,
   onStageLine,
+  setApps,
 }: {
   id: string | null;
   res: Result;
@@ -122,6 +117,8 @@ export function LineRecord({
   asPage?: boolean;
   /** Stage + Status (prototype): opens the line a move landed on (a clawback's recovery line). */
   onStageLine?: (id: string) => void;
+  /** Jovial, 18 Dec: the Application tab's Commission details are edited in place (one Edit). */
+  setApps?: (fn: (l: Application[]) => Application[]) => void;
 }) {
   // Jovial, 17 Dec (V29): a role with View on Commission lines looks: no Mark verified, Approve or Send back
   const looking = useViewOnly();
@@ -131,20 +128,20 @@ export function LineRecord({
   const [copied, setCopied] = useState(false);
   // a new line opens on its first tab (the RP's invoice opens on Line, where it is)
   useEffect(() => {
-    setTab(focus === 'invoice' ? 'line' : 'overview');
+    setTab('overview');
     setCopied(false);
     if (asPage && id) window.scrollTo?.({ top: 0 });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (focus === 'invoice') setTab('line');
+    if (focus === 'invoice') setTab('overview');
   }, [focus]);
   const mails = useLinkedMails(t?.app ?? '');
   // Jovial, 17 Dec: the prototype's Stage + Status (beside Role) puts this line at any stage and status, by its records
   useLineStage(t, res, apps, students, who?.name ?? '', say, onStageLine ?? onOpenLine);
   useEffect(() => {
     if (pane) {
-      setTab('line');
-      requestAnimationFrame(() => document.querySelector('.lw-pane')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+      setTab('overview');
+      requestAnimationFrame(() => document.querySelector('.lw-pane')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     }
   }, [!!pane]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!t) return asPage ? null : <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
@@ -175,6 +172,7 @@ export function LineRecord({
     }
   };
   const counts: Partial<Record<TabKey, number>> = { docs: docs.length, log: logs.length };
+  const editItem = [...(top?.(t) ?? []), ...main(t), ...more(t)].find((x) => x.id === 'edit');
   // UI review, 8 Dec (C9): one primary button per state, wherever it sits: Raise invoice (or Request invoice) when the
   // line is ready for it, Mark paid once it's invoiced (or approved); an RP invoice in review is approved in its own row
   const primary = (ACTION_FROM.raise as readonly string[]).includes(t.status) ? 'raise1' : (ACTION_FROM.request as readonly string[]).includes(t.status) ? 'request1' : [...ACTION_FROM.record, ...ACTION_FROM.pay].includes(t.status as never) ? 'pay1' : t.status === OWED_UNI ? 'refund1' : '';
@@ -197,19 +195,13 @@ export function LineRecord({
   const route = t.side === 'uni' ? `${SIDES.uni} · ${t.student}${rpOfApp ? ` · through ${rpOfApp}` : ''}` : `${SIDES.rp} · ${t.student} · ${t.rpName}${t.viaRpName ? ` via ${t.viaRpName}` : ''}`;
   const body = (
     <>
-      <Hero t={t} s={s} />
-      {pane && <div className="lw-pane clr-pane">{pane}</div>}
+      <Hero t={t} />
       <div className={asPage ? 'clr-tabs' : 'lw-tabs clr-tabs'}>
         <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.label, n: counts[x.key] || undefined }))} />
       </div>
       <div className="lw-panel clr-panelwrap" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
-        {tab === 'overview' && <OverviewTab t={t} s={s} res={res} openApp={openApp} onOpenLine={onOpenLine} />}
-        {/* Jovial, 10 Dec: Key details shown by default, above the line (while Edit has them open above, they aren't repeated) */}
-        {tab === 'line' && (
-          <div className="clr-grid">
-            {!keysOpen && <KeyDetailsCard t={t} a={a} en={en} res={res} />}
-            <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} onOpenLine={onOpenLine} />
-          </div>
+        {tab === 'overview' && (
+          <OverviewTab t={t} s={s} res={res} apps={apps} pane={pane} onEdit={looking ? undefined : editItem?.onPick} rpInvoice={rpInvoice} focus={focus} who={who} onOpenLine={onOpenLine} />
         )}
         {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
         {tab === 'terms' && (
@@ -220,8 +212,7 @@ export function LineRecord({
             <RpTab t={t} s={s} res={res} />
           </div>
         )}
-        {tab === 'app' && <AppTab t={t} a={a} res={res} openApp={openApp} />}
-        {tab === 'working' && <WorkingTab t={t} s={s} res={res} apps={apps} />}
+        {tab === 'app' && <AppTab t={t} a={a} en={en} res={res} openApp={openApp} students={students} setApps={setApps} who={who} say={say} />}
         {tab === 'log' && <LogTab t={t} logs={logs} />}
       </div>
     </>
@@ -324,10 +315,9 @@ export function LineRecord({
 }
 
 /** Nesil's two top cards: the Amount (with GST, total and status) and Where it is (the line's path, our stages). */
-function Hero({ t, s }: { t: Tx; s: CommState }) {
+function Hero({ t }: { t: Tx }) {
   const steps = QUICK.map((q) => (t.side === 'uni' ? q.label : q.rpLabel));
   const here = QUICK.findIndex((q) => q.key === quickOfTx(t));
-  const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const off = here < 0;
   const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? t.withdrewWhy ?? t.refundWhy ?? '';
   return (
@@ -336,21 +326,10 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
         <span className="clr-k">Amount</span>
         <span className={`clr-hero__amt num${off ? ' is-void' : ''}`}>{money(t.amount, t.currency)}</span>
         {recoveryLeft(t) && <span className="clr-hero__gst num">{recoveryLeft(t)}</span>}
-        <span className="clr-hero__gst num">
-          {t.gst ? (
-            <>
-              <span>+ GST {money(t.gst, t.currency)}</span>
-              <span>Total {money(t.amount + t.gst, t.currency)}</span>
-            </>
-          ) : (
-            <span>No GST</span>
-          )}
-          {t.base.amount !== t.amount && <span className="clr-row__note">Worked out {money(t.base.amount, t.currency)}, changed by hand</span>}
-          {/* QA round 3 (B4, B5): what's still owed, once something came in or a credit note took some off */}
-          {t.side === 'uni' && !!t.invoice && !inv?.credit && t.owedGross != null && t.owedGross > 0 && Math.abs(t.owedGross - (t.amount + (t.gst ?? 0))) > 0.005 && (
-            <span className="clr-row__note">Still owed {money(t.owedGross, t.currency)}{t.gst ? ' including GST' : ''}</span>
-          )}
-        </span>
+        {/* Jovial, 18 Dec: the hero keeps the amount and where the line is; GST and the total are on Overview */}
+        {t.side === 'uni' && !!t.invoice && t.owedGross != null && t.owedGross > 0 && Math.abs(t.owedGross - (t.amount + (t.gst ?? 0))) > 0.005 && (
+          <span className="clr-row__note">Still owed {money(t.owedGross, t.currency)}{t.gst ? ' including GST' : ''}</span>
+        )}
         <span className="clr-hero__pill">
           <StatusPill s={t.status} />
           {t.forecast && <span className="lw-tag">Estimate</span>}
@@ -387,56 +366,70 @@ function Hero({ t, s }: { t: Tx; s: CommState }) {
   );
 }
 
-/** Overview: Nesil's Who pays whom, from our linked lines, then her The line card with our AUD and the line date. */
-function OverviewTab({ t, s, res, openApp, onOpenLine }: { t: Tx; s: CommState; res: Result; openApp?: (app: string) => void; onOpenLine?: (id: string) => void }) {
+/**
+ * Overview (Jovial, 18 Dec): Who pays whom, then the line in one frame (its amount, GST, total, dates, course fee,
+ * status and why) with one Edit that turns the frame into the line's form, then its invoice and payments, linked
+ * lines, and How it was worked out at the end.
+ */
+function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: CommState; res: Result; apps: Application[]; pane?: ReactNode; onEdit?: () => void; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
-  const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   const txDate = txDateOf(t, s);
   const invDate = invoiceDateOf(t, s);
   const late = LATE.includes(t.status);
+  const fee = useMemo(() => lineFees(res, s, apps).get(t.id), [res, s, apps, t.id]);
+  const lastWhy = s.overrides.filter((o) => o.tx === t.id && o.reason).sort((a, b) => b.at - a.at)[0];
   return (
     <div className="clr-over">
       <section className="card clr-card">
         <Flow t={t} res={res} onOpenLine={onOpenLine} />
       </section>
-      <section className="card clr-card" aria-labelledby={`clr-facts-${t.id}`}>
-        <h2 className="clr-card__title" id={`clr-facts-${t.id}`}>
-          The line
-        </h2>
-        <dl className="clr-facts">
-          {/* QA round 3 (S4): the application opens from here (it's no longer in Actions or the footer too) */}
-          <Fact k="Application">
-            {openApp ? (
-              <button type="button" className="btn btn--link num lw-applink" onClick={() => openApp(t.app)}>
-                {t.app}
-              </button>
-            ) : (
-              <span className="num">{t.app}</span>
-            )}
-            <span className="clr-fact__note">{t.student}</span>
-          </Fact>
-          <Fact k="University">{t.uniName}</Fact>
-          {t.side === 'rp' && <Fact k={t.mp ? 'Master partner' : 'RP'}>{t.rpName}{t.viaRpName ? <span className="clr-fact__note">via {t.viaRpName}</span> : null}</Fact>}
-          <Fact k="Course">{t.course || none}</Fact>
-          {/* Suman, 7 Dec (R492): a transaction date Finance set by hand says so */}
-          {/* Jovial, 17 Dec (U41, rule 3.2): one date for the line, its Invoice on date (Transaction date and Line date were the same thing), and the invoice's date where it's invoiced */}
-          <Fact k="Line date">{t.txDateSet ? <>{dayText(t.txDateSet)}<span className="clr-fact__note">Set by Finance</span></> : txDate ? <>{dayText(txDate)}{t.estimated ? <span className="clr-fact__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Fact>
-          {invDate && <Fact k={t.side === 'uni' ? 'Invoice date' : 'RP’s invoice date'}>{dayText(invDate)}</Fact>}
-          {/* QA round 3 (S20): a university line is due only once it's invoiced */}
-          <Fact k="Due">
-            {t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <><span className="cmuted">Once invoiced</span>{t.claimEnds ? <span className="clr-fact__note">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? <span className={late ? 'clr-late' : undefined}>{dayText(t.due)}</span> : <span className="cmuted">Not filled in yet</span>}
-          </Fact>
-          <Fact k={t.side === 'uni' ? (inv?.credit ? 'Credit note' : 'Invoice') : 'RP’s invoice'}>
-            {t.side === 'uni' ? t.invoice ? <span className="clr-id" title={t.invoice}>{t.invoice}</span> : <span className="cmuted">Not invoiced yet</span> : rpInv ? <span className="clr-id" title={rpInv.file.name}>{rpInv.file.name}</span> : t.requested ? <span className="cmuted">Asked {dayText(t.requested)}, not sent yet</span> : <span className="cmuted">Not asked yet</span>}
-          </Fact>
-          {/* Jovial, 14 Dec: the line in AUD, at the rate kept for it, or as Finance entered it (R494) */}
-          <Fact k="AUD">{t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="clr-fact__note">{audSource(t).replace(/^./, (c) => c.toUpperCase())}</span></> : <span className="cmuted">No AUD rate for {t.currency} in Admin › Currency exchange</span>}</Fact>
-          {t.feeSet != null && <Fact k="Course fee">{money(t.feeSet, t.currency)}<span className="clr-fact__note">Set by Finance</span></Fact>}
-          {/* Jovial, 3 Dec (R281, R282): a short payment, and an RP line reduced by it, with the working */}
-          {t.shortPaid && <Fact k="Paid less">{shortWords(t).replace(/^Paid less: /, '')}</Fact>}
-          {t.reduced && <Fact k="Reduced">{reducedWords(t).replace(/^Reduced /, '')}<span className="clr-fact__note">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></Fact>}
-        </dl>
+      <section className="card clr-card cfr" aria-labelledby={`clr-line-${t.id}`}>
+        <div className="cfr__head">
+          <h2 className="clr-card__title" id={`clr-line-${t.id}`}>
+            The line
+          </h2>
+          {onEdit && !pane && (
+            <Button size="sm" variant="secondary" iconLeft={<Icon name="edit" size={16} />} onClick={onEdit}>
+              Edit
+            </Button>
+          )}
+        </div>
+        {pane ? (
+          <div className="lw-pane clr-pane">{pane}</div>
+        ) : (
+          <dl className="clr-rows">
+            <Row k="Amount">
+              {money(t.amount, t.currency)}
+              {t.base.amount !== t.amount && <span className="clr-row__note">{`Worked out ${money(t.base.amount, t.currency)}, changed by hand`}</span>}
+            </Row>
+            <Row k="GST amount">{t.gst ? money(t.gst, t.currency) : <span className="cmuted">None</span>}</Row>
+            <Row k="Total incl. GST">{money(t.amount + (t.gst ?? 0), t.currency)}</Row>
+            <Row k="Line date">{t.txDateSet ? <>{dayText(t.txDateSet)}<span className="clr-row__note">Set by Finance</span></> : txDate ? <>{dayText(txDate)}{t.estimated ? <span className="clr-row__note">Estimated</span> : null}</> : <span className="cmuted">Not filled in yet</span>}</Row>
+            {invDate && <Row k={t.side === 'uni' ? 'Invoice date' : 'RP’s invoice date'}>{dayText(invDate)}</Row>}
+            <Row k="Course fee">{t.feeSet != null ? <>{money(t.feeSet, t.currency)}<span className="clr-row__note">Set by Finance</span></> : fee != null ? money(fee, t.currency) : <span className="cmuted">None (a fixed amount)</span>}</Row>
+            <Row k="Due date">
+              {t.reverses || inv?.credit || t.credited ? none : t.side === 'uni' && !t.invoice ? <><span className="cmuted">Once invoiced</span>{t.claimEnds ? <span className="clr-row__note">{`Invoice by ${dayText(t.claimEnds)}`}</span> : null}</> : t.due ? <span className={late ? 'clr-late' : undefined}>{dayText(t.due)}</span> : <span className="cmuted">Not filled in yet</span>}
+            </Row>
+            <Row k="Status">
+              <StatusPill s={t.status} />
+              {(t.statusWhy || t.heldWhy) && <span className="clr-row__note">{t.statusWhy || t.heldWhy}</span>}
+            </Row>
+            {lastWhy && <Row k="Reason">{lastWhy.reason}<span className="clr-row__note">{`${lastWhy.by}, ${at(lastWhy.at)}`}</span></Row>}
+            <Row k="Type">{typeOf(t)}</Row>
+            <Row k="What it’s for">{t.what}</Row>
+            {t.period != null && <Row k="Study period">{periodOf(t)}{t.year && t.term ? ` (period ${t.period} of the course)` : ''}</Row>}
+            {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
+            <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
+            {t.side === 'rp' && <Row k="Sales region">{t.region || none}</Row>}
+            {t.shortPaid && <Row k="Paid less">{shortWords(t).replace(/^Paid less: /, '')}</Row>}
+            {t.reduced && <Row k="Reduced">{reducedWords(t).replace(/^Reduced /, '')}<span className="clr-row__note">{`Was ${money(t.reduced.full, t.currency)} at the full amount`}</span></Row>}
+          </dl>
+        )}
       </section>
+      <div className="clr-grid">
+        <LineTab t={t} s={s} res={res} rpInvoice={rpInvoice} focus={focus} who={who} onOpenLine={onOpenLine} />
+      </div>
+      <WorkingTab t={t} s={s} res={res} apps={apps} />
     </div>
   );
 }
@@ -521,18 +514,6 @@ function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: C
   const related = [...(matched ? [matched] : []), ...follows, ...adjs];
   return (
     <>
-      <Card title="What it is">
-        <dl className="clr-rows">
-          <Row k="What it’s for">{t.what}</Row>
-          <Row k="Type">{typeOf(t)}</Row>
-          <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
-          {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}
-          {t.period != null && <Row k="Study period">{periodOf(t)}{t.year && t.term ? ` (period ${t.period} of the course)` : ''}</Row>}
-          {t.side === 'rp' && <Row k="Sales region">{t.region || none}</Row>}
-          {t.statusWhy && <Row k="Status set by hand">{t.statusWhy}</Row>}
-          {t.heldWhy && <Row k="Held">{t.heldWhy}</Row>}
-        </dl>
-      </Card>
       <Card title={t.side === 'uni' ? 'Invoice and payment' : 'RP invoice and payment'}>
         <dl className="clr-rows">
           {/* UI review, 8 Dec (C12): numbers as chips that never wrap; an RP line shows its bill and the RP's invoice once */}
@@ -901,14 +882,30 @@ function KeyDetailsCard({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolm
   );
 }
 
-function AppTab({ t, a, res, openApp }: { t: Tx; a?: Application; res: Result; openApp?: (app: string) => void }) {
+/**
+ * Application (Jovial, 18 Dec): the student, the application and its course as Key details has them, then the
+ * commission details (Contract details) in one frame with one Edit.
+ */
+function AppTab({ t, a, en, res, openApp, students, setApps, who, say }: { t: Tx; a?: Application; en?: Enrolment; res: Result; openApp?: (app: string) => void; students: Student[]; setApps?: (fn: (l: Application[]) => Application[]) => void; who?: { name: string }; say?: (m: string) => void }) {
   const appRes = res.byApp.get(t.app);
   const c = a ? courseOf(a) : undefined;
+  const st = a ? students.find((x) => x.id === a.studentId) : undefined;
+  const rpRec = ctxRps().find((r) => r.id === (appRes?.rp ?? t.rp));
+  const member = st && rpRec?.team.find((m) => m.id === st.counsellor);
+  const branchId = st?.branch ?? member?.branch;
+  const branch = branchId ? rpRec?.branches.find((b) => b.id === branchId || b.name === branchId)?.name : undefined;
+  const update = (fn: (x: Application) => Application) => setApps?.((list) => list.map((x) => (x.id === t.app ? fn(x) : x)));
+  const log = (text: string) => update((x) => ({ ...x, history: [...x.history, { at: Date.now(), who: 'gsp', text, by: who?.name ?? '' }] }));
   return (
     <div className="clr-grid">
-      <Card title="The student and course">
+      <Card title="Student">
         <dl className="clr-rows">
           <Row k="Student">{t.student}</Row>
+          <Row k="Nationality">{st?.nationality || none}</Row>
+        </dl>
+      </Card>
+      <Card title="Application">
+        <dl className="clr-rows">
           <Row k="Application">
             {openApp ? (
               <button type="button" className="btn btn--link num lw-applink" onClick={() => openApp(t.app)}>
@@ -918,20 +915,31 @@ function AppTab({ t, a, res, openApp }: { t: Tx; a?: Application; res: Result; o
               <span className="num">{t.app}</span>
             )}
           </Row>
-          <Row k="Course">{t.course || none}</Row>
-          <Row k="University">{t.uniName}</Row>
-          {c && <Row k="Level">{c.level}</Row>}
-        </dl>
-      </Card>
-      <Card title="The application">
-        <dl className="clr-rows">
           <Row k="Status">{a ? statusText(a) : appRes?.withdrawn ? `Withdrew ${dayText(appRes.withdrawn)}` : 'Enrolled (commission record)'}</Row>
           <Row k="Intake">{appRes?.intake ?? t.intake ?? none}</Row>
           {appRes?.enrolled && <Row k={a && a.status !== 'enrolled' ? 'Estimate from' : 'Enrolled'}>{dayText(appRes.enrolled)}</Row>}
           <Row k="RP">{rpName(appRes?.rp ?? t.rp)}</Row>
-          {a && STATUS[a.status] && a.uniRef && <Row k="University’s student ID">{a.uniRef}</Row>}
+          {a && <Row k="RP branch">{branch || none}</Row>}
+          {a && <Row k="RP counsellor">{member?.name || none}</Row>}
+          {a && STATUS[a.status] && <Row k="Acceptance ID">{a.acceptanceId || none}</Row>}
+          {a && STATUS[a.status] && <Row k="Institution ID">{a.uniRef || none}</Row>}
         </dl>
       </Card>
+      <Card title="Course">
+        <dl className="clr-rows">
+          <Row k="Course">{t.course || none}</Row>
+          <Row k="University">{t.uniName}</Row>
+          {c && <Row k="Program level">{c.level}</Row>}
+          {c && <Row k="Study area">{c.area || none}</Row>}
+          {c && <Row k="Study mode">{c.mode || none}</Row>}
+          {c && <Row k="Campus">{a?.fees?.campus || c.campus.name}</Row>}
+        </dl>
+      </Card>
+      {a && setApps ? (
+        <FeesFrame a={a} me={who?.name} currency={c?.currency ?? t.currency} update={update} log={log} say={say ?? (() => {})} />
+      ) : (
+        <KeyDetailsCard t={t} a={a} en={en} res={res} />
+      )}
     </div>
   );
 }
@@ -951,7 +959,6 @@ function WorkingTab({ t, s, res, apps }: { t: Tx; s: CommState; res: Result; app
           </p>
         )}
         <dl className="clr-rows">
-          <Row k="Terms applied">{termsApplied(t, s, res) || none}</Row>
           {fee != null && <Row k="Fee it was worked out on">{money(fee, t.currency)}</Row>}
           <Row k="Amount">{money(t.base.amount, t.currency)}{t.base.amount !== t.amount ? <span className="clr-row__note">Now {money(t.amount, t.currency)}</span> : null}</Row>
         </dl>

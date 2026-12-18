@@ -31,7 +31,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const r0 = p.locator('main tbody tr').first(); const id0 = await idOf(r0);
     await r0.getByRole('button', { name: `Open ${id0}` }).click(); await wait(600);
     const rec = await p.getByRole('dialog').innerText();
-    ok(rec.includes(id0) && /What it is/.test(rec) && /Invoice and payment/.test(rec) && /Documents/.test(rec) && /Terms/.test(rec) && /How it was worked out/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
+    ok(rec.includes(id0) && /The line/.test(rec) && /Invoice and payment/.test(rec) && /Documents/.test(rec) && /Terms/.test(rec) && /How the amount was worked out/.test(rec) && /Log/.test(rec), `clicking ${id0} opens its record`);
     // Jovial, 8 Dec: the record's footer has the line's few actions as buttons, and the rest under More
     ok(await p.getByRole('dialog').locator('.lw-foot__acts').getByRole('button', { name: /^(More|Edit|Raise invoice|Mark paid|Credit note|View invoice)/ }).count() >= 1, 'the record has the line’s actions');
     await p.keyboard.press('Escape'); await wait(400);

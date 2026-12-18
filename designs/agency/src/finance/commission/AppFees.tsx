@@ -26,7 +26,8 @@ import { money } from '../../data/courses';
 import { STATUS, STATUS_ORDER, blankFees, courseOf, type AppFees, type Application, type StatusKey } from '../../data/applications';
 import { compute, feesMissing, settleAll } from './engine';
 import { PAY_UNITS, TRIGGERS, dayText, type FeeGateField } from './model';
-import { SelectInput } from '../../components/forms';
+import { Field, SelectInput } from '../../components/forms';
+import { MoneyInput } from '../../components/MoneyInput';
 import { plusDays } from './pricing';
 import { commState, ctxOf, earningPeriods, enrolmentsOf, intakeCensus, pastAcceptance, termsForCourse, useComm } from './store';
 
@@ -81,7 +82,9 @@ function datesWanted(courseId: string) {
   return { trig, periods };
 }
 
-export function FeeRows({ a, me, currency, update, log, say }: { a: Application; me?: string; currency: string; update: (fn: (a: Application) => Application) => void; log: (text: string) => void; say: (m: string) => void }) {
+type FeeProps = { a: Application; me?: string; currency: string; update: (fn: (a: Application) => Application) => void; log: (text: string) => void; say: (m: string) => void };
+/** Jovial, 18 Dec: what Contract details needs, shared by its rows (pencils) and the line record's one-Edit frame. */
+function useFeeModel({ a, me, update, log, say }: FeeProps) {
   const st = useComm(); // the university's terms can change while the page is open
   const f = a.fees ?? blankFees();
   const { trig } = datesWanted(a.courseId);
@@ -136,6 +139,12 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
     list[k] = v;
     set({ [trig.field]: list } as Partial<AppFees>, `Set the ${trig.date.toLowerCase()} for study period ${k + 1} to ${dayText(v)}`);
   };
+  return { st, f, trig, terms, periods, course, keptPeriods, locked, lockNote, set, setFee, est, years, byYear, isAU, campuses, setDate };
+}
+
+export function FeeRows(props: FeeProps) {
+  const { currency } = props;
+  const { st, f, trig, periods, keptPeriods, locked, lockNote, set, setFee, est, years, byYear, isAU, campuses, setDate } = useFeeModel(props);
   return (
     <>
       {locked && <p className="cfee-lock muted">{lockNote}</p>}
@@ -385,5 +394,134 @@ function PeriodDates({ label, n, skipFirst, values, est, onSave, locked = new Se
         )}
       </dd>
     </div>
+  );
+}
+
+/**
+ * Jovial, 18 Dec: Contract details as one frame with one Edit (the line record's Application tab): the values read as
+ * rows; Edit turns them all into fields at once, with Save and Cancel at the bottom. Once year 1 is invoiced the fees
+ * stay as they are and only the later study periods' dates can still be entered.
+ */
+export function FeesFrame(props: FeeProps & { title?: string }) {
+  const { currency, title = 'Commission details' } = props;
+  const m = useFeeModel(props);
+  const { f, trig, periods, keptPeriods, locked, lockNote, est, years, isAU, campuses, st } = m;
+  const canEdit = useCanEdit('contract');
+  const [open, setOpen] = useState(false);
+  const [tried, setTried] = useState(false);
+  type Draft = { tuition: number | null; scholarship: number | null; yearFees: (number | null)[]; studentType: string; start: string; dates: string[]; campus: string };
+  const draftOf = (): Draft => ({ tuition: f.tuition ?? null, scholarship: f.scholarship ?? null, yearFees: Array.from({ length: Math.max(0, years - 1) }, (_, i) => f.yearFees?.[i + 1] ?? null), studentType: f.studentType ?? '', start: f.start ?? '', dates: Array.from({ length: periods }, (_, k) => f[trig.field][k] ?? ''), campus: f.campus ?? '' });
+  const [d, setD] = useState<Draft>(draftOf);
+  useEffect(() => setOpen(false), [props.a.id]);
+  const first = trig.field === 'confirmed' ? 1 : 0;
+  const ks = Array.from({ length: periods }, (_, k) => k).filter((k) => k >= first);
+  const openDates = ks.filter((k) => !keptPeriods.has(k));
+  const editable = canEdit && (!locked || openDates.length > 0);
+  const errs = {
+    tuition: !locked && !(d.tuition != null && d.tuition > 0) ? 'Enter the tuition fee.' : null,
+    scholarship: !locked && !(d.scholarship != null && d.scholarship >= 0) ? 'Enter the amount (0 for none).' : null,
+  };
+  const save = () => {
+    setTried(true);
+    if (errs.tuition || errs.scholarship) return;
+    const p: Partial<AppFees> = {};
+    const words: string[] = [];
+    if (!locked) {
+      if (d.tuition !== (f.tuition ?? null)) (p.tuition = d.tuition!, words.push(`tuition fee ${money(d.tuition!, currency)} a year`));
+      if (d.scholarship !== (f.scholarship ?? null)) (p.scholarship = d.scholarship!, words.push(`scholarships and discounts ${money(d.scholarship!, currency)}`));
+      const yf = [f.yearFees?.[0] ?? null, ...d.yearFees];
+      if (d.yearFees.some((n, i) => n !== (f.yearFees?.[i + 1] ?? null))) (p.yearFees = yf, words.push('the later years’ tuition fees'));
+      if (d.studentType && d.studentType !== (f.studentType ?? '')) (p.studentType = d.studentType, words.push(`student type ${d.studentType}`));
+      if (d.start && d.start !== (f.start ?? '')) (p.start = d.start, words.push(`course start ${dayText(d.start)}`));
+      if (d.campus && d.campus !== (f.campus ?? '')) (p.campus = d.campus, words.push(`campus ${d.campus}`));
+    }
+    const list = [...f[trig.field]];
+    let datesChanged = false;
+    openDates.forEach((k) => {
+      if ((d.dates[k] ?? '') !== (list[k] ?? '') && d.dates[k]) {
+        while (list.length <= k) list.push('');
+        list[k] = d.dates[k];
+        datesChanged = true;
+        words.push(`${trig.date.toLowerCase()} ${k + 1} ${dayText(d.dates[k])}`);
+      }
+    });
+    if (datesChanged) (p as Record<string, unknown>)[trig.field] = list;
+    setOpen(false);
+    setTried(false);
+    if (!words.length) return;
+    const feeTouched = p.tuition != null || p.scholarship != null || p.yearFees != null;
+    (feeTouched ? m.setFee : m.set)(p, `Changed the key details: ${words.join(', ')}`);
+  };
+  const money0 = (n: number | null | undefined) => (n != null ? money(n, currency) : <span className="cmuted">Not added yet</span>);
+  const date0 = (x?: string) => (x ? dayText(x) : <span className="cmuted">Not added yet</span>);
+  return (
+    <section className="card clr-card cfr" aria-labelledby={`cfr-${props.a.id}`}>
+      <div className="cfr__head">
+        <h2 className="clr-card__title" id={`cfr-${props.a.id}`}>{title}</h2>
+        {editable && !open && (
+          <Button size="sm" variant="secondary" iconLeft={<Icon name="edit" size={16} />} onClick={() => (setD(draftOf()), setTried(false), setOpen(true))}>
+            Edit
+          </Button>
+        )}
+      </div>
+      {locked && <p className="cfee-lock muted">{lockNote}</p>}
+      {!open ? (
+        <dl className="clr-rows">
+          <div className="clr-row"><dt>Tuition fee a year</dt><dd className="num">{money0(f.tuition)}</dd></div>
+          <div className="clr-row"><dt>Scholarships and discounts, first year</dt><dd className="num">{money0(f.scholarship)}</dd></div>
+          {Array.from({ length: Math.max(0, years - 1) }, (_, i) => (
+            <div key={i} className="clr-row"><dt>{`Tuition fee, year ${i + 2}`}</dt><dd className="num">{f.yearFees?.[i + 1] != null ? money(f.yearFees[i + 1]!, currency) : <span className="cmuted">The same as year 1</span>}</dd></div>
+          ))}
+          {isAU && st.settings.studentTypes.length > 0 && <div className="clr-row"><dt>Student type</dt><dd>{f.studentType || <span className="cmuted">Not added yet</span>}</dd></div>}
+          <div className="clr-row"><dt>Course starts</dt><dd className="num">{date0(f.start)}</dd></div>
+          {ks.length > 0 && (
+            <div className="clr-row"><dt>{trig.date}</dt><dd className="num">{ks.map((k) => (f[trig.field][k] ? dayText(f[trig.field][k]) : est(k) ? `Est. ${dayText(est(k))}` : 'Not added yet')).map((x, i) => `${ks[i] + 1}: ${x}`).join(' · ')}</dd></div>
+          )}
+          {campuses.length > 1 && <div className="clr-row"><dt>Campus</dt><dd>{f.campus || <span className="cmuted">Not added yet</span>}</dd></div>}
+        </dl>
+      ) : (
+        <form className="iform__grid cfr__form" onSubmit={(e) => (e.preventDefault(), save())}>
+          <Field id="cfr-fee" label={`Tuition fee a year (${currency})`} required error={tried ? errs.tuition : null}>
+            <MoneyInput id="cfr-fee" value={d.tuition} disabled={locked} invalid={tried && !!errs.tuition} onChange={(n) => setD({ ...d, tuition: n })} />
+          </Field>
+          <Field id="cfr-schol" label={`Scholarships and discounts, first year (${currency})`} required error={tried ? errs.scholarship : null}>
+            <MoneyInput id="cfr-schol" value={d.scholarship} disabled={locked} invalid={tried && !!errs.scholarship} onChange={(n) => setD({ ...d, scholarship: n })} />
+          </Field>
+          {d.yearFees.map((n, i) => (
+            <Field key={i} id={`cfr-y${i}`} label={`Tuition fee, year ${i + 2} (${currency})`} optional>
+              <MoneyInput id={`cfr-y${i}`} value={n} disabled={locked} onChange={(x) => setD({ ...d, yearFees: d.yearFees.map((y, j) => (j === i ? x : y)) })} />
+            </Field>
+          ))}
+          {isAU && st.settings.studentTypes.length > 0 && (
+            <Field id="cfr-stype" label="Student type">
+              <SelectInput id="cfr-stype" value={d.studentType} placeholder="Choose" disabled={locked} onChange={(e) => setD({ ...d, studentType: e.target.value })}>
+                {st.settings.studentTypes.map((o) => <option key={o} value={o}>{o}</option>)}
+              </SelectInput>
+            </Field>
+          )}
+          <Field id="cfr-start" label="Course starts">
+            <DateInput id="cfr-start" value={d.start} disabled={locked} onChange={(e) => setD({ ...d, start: e.target.value })} />
+          </Field>
+          {campuses.length > 1 && (
+            <Field id="cfr-campus" label="Campus">
+              <SelectInput id="cfr-campus" value={d.campus} placeholder="Choose" disabled={locked} onChange={(e) => setD({ ...d, campus: e.target.value })}>
+                {campuses.map((o) => <option key={o} value={o}>{o}</option>)}
+              </SelectInput>
+            </Field>
+          )}
+          {ks.map((k) => (
+            <Field key={k} id={`cfr-d${k}`} label={`${trig.date}, study period ${k + 1}`} hint={!d.dates[k] && est(k) ? `Estimated ${dayText(est(k))}` : keptPeriods.has(k) ? 'Invoiced: kept as it is.' : undefined}>
+              <DateInput id={`cfr-d${k}`} value={d.dates[k] ?? ''} disabled={keptPeriods.has(k)} onChange={(e) => setD({ ...d, dates: d.dates.map((x, j) => (j === k ? e.target.value : x)) })} />
+            </Field>
+          ))}
+          <div className="iform__wide cfr__acts">
+            <Button type="button" variant="secondary" onClick={() => (setOpen(false), setTried(false))}>
+              Cancel
+            </Button>
+            <Button type="submit">Save</Button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
