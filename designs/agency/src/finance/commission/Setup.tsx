@@ -1210,4 +1210,4 @@ const agTermsOf = (a: { id: string; name: string; status: unknown; created: unkn
   const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
   return body;
 };
-const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
+const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, tierCond: g.tierCond, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });

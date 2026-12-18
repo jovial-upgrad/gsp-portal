@@ -606,6 +606,8 @@ export type TermsBody = {
   /** Jovial, 15 Dec: what “per country” counts by: the student's nationality (unset) or where they live now. */
   tierCountryBy?: CountryBy;
   tierLevels: Level[];
+  /** Jovial, 18 Dec: which students the tier counts, as conditions (levels stay `tierLevels`). */
+  tierCond?: Cond;
   bandBonuses: BandBonus[];
   promos: Promo[];
   addl: Addl[];
@@ -646,6 +648,8 @@ export type UniGroup = {
   /** Jovial, 15 Dec: what “per country” counts by: the student's nationality (unset) or where they live now. */
   tierCountryBy?: CountryBy;
   tierLevels: Level[];
+  /** Jovial, 18 Dec: which students the tier counts, as conditions (levels stay `tierLevels`). */
+  tierCond?: Cond;
   bandBonuses: BandBonus[];
   bonus: BonusScheme[];
   notes: string;
@@ -655,7 +659,7 @@ export type UniGroup = {
   updated: Stamp;
 };
 /** What an IP's terms say, version by version (Jovial, 2 Dec). */
-export type GroupTerms = Pick<UniGroup, 'members' | 'bands' | 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierCountryBy' | 'tierLevels' | 'bandBonuses' | 'bonus' | 'notes'>;
+export type GroupTerms = Pick<UniGroup, 'members' | 'bands' | 'countedPer' | 'yearStart' | 'tierRetro' | 'tierPerCountry' | 'tierCountryBy' | 'tierLevels' | 'tierCond' | 'bandBonuses' | 'bonus' | 'notes'>;
 
 /* ---------- enrolled applications ---------- */
 

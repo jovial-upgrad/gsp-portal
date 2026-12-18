@@ -549,7 +549,7 @@ export const newGroupId = () => id('grp');
 export function saveGroup(g: Omit<UniGroup, 'created' | 'updated' | 'earlier'>, by: string, from = todayIso(), withdraw?: boolean) {
   setComm((s) => {
     const was = (s.groups ?? []).find((x) => x.id === g.id);
-    const body = (x: UniGroup): GroupTerms => ({ members: x.members, bands: x.bands, countedPer: x.countedPer, yearStart: x.yearStart, tierRetro: x.tierRetro, tierPerCountry: x.tierPerCountry, tierCountryBy: x.tierCountryBy, tierLevels: x.tierLevels, bandBonuses: x.bandBonuses, bonus: x.bonus, notes: x.notes });
+    const body = (x: UniGroup): GroupTerms => ({ members: x.members, bands: x.bands, countedPer: x.countedPer, yearStart: x.yearStart, tierRetro: x.tierRetro, tierPerCountry: x.tierPerCountry, tierCountryBy: x.tierCountryBy, tierLevels: x.tierLevels, tierCond: x.tierCond, bandBonuses: x.bandBonuses, bonus: x.bonus, notes: x.notes });
     if (!was) return withLog({ ...s, groups: [...(s.groups ?? []), { ...g, created: stamp(by), updated: stamp(by), earlier: [] }] }, log('groups', by, `${by} saved ${g.name}’s IP terms: ${g.members.map(uniName).join(', ')}`));
     const v = nextEarlier<GroupTerms>(was.earlier ?? [], latestOf(was.earlier), body(was), was.updated, body(g as UniGroup), from, withdraw);
     const next: UniGroup = { ...was, ...g, updated: stamp(by), earlier: v.earlier };
