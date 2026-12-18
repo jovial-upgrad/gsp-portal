@@ -135,9 +135,9 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
   const periods = tx.flatMap((t) => (t.trace ?? []).filter((s) => s.h === 'Period'));
   ok(periods.length > 0 && periods.every((s) => !/ on on /.test(s.t) && !/Due on/.test(s.t) && /Line date: /.test(s.t)), 'no “on on” and no “Due on”: the Period step says Line date', periods.find((s) => / on on |Due on/.test(s.t))?.t);
   const tri = tx.find((t) => t.id === 'T00492241');
-  ok(L.periodOf(tri) === 'Year 1, T3', `a trimester line reads Year 1, T3 (${L.periodOf(tri)})`);
+  ok(L.periodOf(tri) === 'Year 1, Tri 3', `Jovial, 18 Dec: a trimester line reads Year 1, Tri 3 (${L.periodOf(tri)})`);
   const sem = tx.find((t) => t.id === 'T00492007');
-  ok(/^Year \d, S\d$/.test(L.periodOf(sem)), `a semester line still reads Year 1, S1 (${L.periodOf(sem)})`);
+  ok(/^Year \d, Sem \d$/.test(L.periodOf(sem)), `a semester line reads Year 1, Sem 1 (${L.periodOf(sem)})`);
 }
 
 /* 7. the RP's claim window: only lines not requested by its end go Not payable */

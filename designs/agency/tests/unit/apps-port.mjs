@@ -30,7 +30,8 @@ try {
   ok('the RP’s application page passes no Contract details panel', !/contract\s*:/.test(rpPage) && !/FeeRows/.test(rpPage));
   ok('GSP’s two application pages build Key details from the shared panels', /gspKeyPanels\(/.test(src('gsp/applications/AppDetail.tsx')) && /gspKeyPanels\(/.test(src('institution/applications/AppDetail.tsx')));
   const panels = src('institution/applications/KeyPanels.tsx');
-  ok('Contract details holds the commission rows (FeeRows) and the base commission', /contract:[^\n]*\(\s*<>[\s\S]*<FeeRows[\s\S]*Base commission/.test(panels));
+  // Jovial, 18 Dec (Q12): one frame with one Edit (FeesFrame), the base commission inside it
+  ok('Contract details holds the commission frame (FeesFrame) and the base commission', /contract:[^\n]*\(\s*<>[\s\S]*<FeesFrame[\s\S]*Base commission/.test(panels));
   const fees = src('finance/commission/AppFees.tsx');
   ok('the fee gate’s messages point to Contract details', (fees.match(/in Key details › Contract details first/g) ?? []).length === 3 && !/in Key details first/.test(fees));
   ok('the fee gate’s link opens the Contract details tab', /goToFeeRow\(setKeysTab\)/.test(src('gsp/applications/AppDetail.tsx')) && /goToFeeRow\(setKeysTab\)/.test(src('institution/applications/AppDetail.tsx')) && /keyTabLabel\('contract'\)/.test(src('institution/applications/StatusDialog.tsx')));

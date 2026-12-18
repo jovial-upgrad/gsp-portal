@@ -182,7 +182,9 @@ try {
     ok('G6: a census-date line’s trigger is the census date on the application', byKey(r, k('GSP-23305', 'uni', 'p1')).trigger === a.fees.census[0] && byKey(r, k('GSP-23305', 'uni', 'p2')).trigger === a.fees.census[1]);
     ok('G6: Enrolment confirmed’s study period 1 is the day it was enrolled', byKey(r, k('GSP-22950', 'uni', 'p1')).trigger === '2025-09-30');
     const w = byKey(r, k('GSP-23560', 'uni', 'p2'));
-    ok('G6: a Fees paid line with no date yet waits, Expected, with no due date', !!w && w.status === 'Expected' && w.due === '' && w.trigger === '');
+    // Jovial, 18 Dec (Q2): a later period's missing fees paid date is estimated from period 1's by the frequency; the line
+    // still waits, Expected, on its estimated date
+    ok('G6: a Fees paid line with no date yet waits, Expected, on a date estimated from period 1’s', !!w && w.status === 'Expected' && !!w.estimated && !!w.trigger, `${w?.status} ${w?.trigger} ${w?.estimated}`);
     const noFee = { app: 'GSP-88001', student: 'No fee', rp: 'rp-delhi', course: 'coventry-1', intake: 'Sep 2026', enrolled: '2026-09-30' };
     const r2 = run(engine.settleAll({ ...s, enrolments: [...s.enrolments, noFee] }, ctx, baseExtra));
     const al = r2.byApp.get('GSP-88001');

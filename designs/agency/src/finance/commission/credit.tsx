@@ -215,7 +215,7 @@ export function CreditSheet({ txs, res, by, taken, onClose, onDone, ask, initial
         )}
         {ups.length > 0 && (
           <Field id="ccn-xero" label="New invoice number" required error={tried ? err.xero : null} hint="For the differences that are more. It goes to Xero in the next Export for Xero.">
-            <TextInput id="ccn-xero" value={xero} invalid={tried && !!err.xero} onChange={(e) => setXero(e.target.value)} />
+            <TextInput id="ccn-xero" value={xero} leading={invLead()} invalid={tried && !!err.xero} onChange={(e) => setXero(e.target.value)} />
           </Field>
         )}
         {tried && err.lines && (
@@ -694,8 +694,8 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
     >
       <div className="iform__grid">
         <div className="iform__wide">{body}</div>
-        <Field id="cxero-no" label="Invoice number" required error={tried ? err : null} hint={`Finance’s number for this invoice. It goes to Xero in the next Export for Xero.${commState().settings.invPrefix ? ` It’s saved as ${full || `${commState().settings.invPrefix}…`}.` : ''}`}>
-          <TextInput id="cxero-no" value={n} invalid={tried && !!err} onChange={(e) => setN(e.target.value)} />
+        <Field id="cxero-no" label="Invoice number" required error={tried ? err : null} hint="Finance’s number for this invoice. It goes to Xero in the next Export for Xero.">
+          <TextInput id="cxero-no" value={n} leading={invLead()} invalid={tried && !!err} onChange={(e) => setN(e.target.value)} />
         </Field>
       </div>
     </Sheet>
@@ -726,8 +726,8 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, reminders
     setOff([]);
   }, [open, days]);
   if (!open) return null;
-  // Jovial, 17 Dec: Finance's own format, as typed (no prefix added)
-  const full = n.trim();
+  // Jovial, 18 Dec (Q4, replaces 17 Dec's "as typed"): the invoice prefix (a Commission setting) is shown fixed before the box
+  const full = withPrefix(n, commState().settings.invPrefix);
   const nd = Number(d);
   const errs = {
     no: !n.trim() ? 'Enter the invoice number.' : taken.includes(full) ? 'That number is already used.' : null,
@@ -797,7 +797,7 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, reminders
           <TextInput id="craise-days" inputMode="numeric" value={d} invalid={tried && !!errs.days} onChange={(e) => setD(e.target.value.replace(/\D/g, ''))} />
         </Field>
         <Field id="cxero-no" label="Invoice number" required error={tried ? errs.no : null}>
-          <TextInput id="cxero-no" value={n} invalid={tried && !!errs.no} onChange={(e) => setN(e.target.value)} />
+          <TextInput id="cxero-no" value={n} leading={invLead()} invalid={tried && !!errs.no} onChange={(e) => setN(e.target.value)} />
         </Field>
       </div>
     </Sheet>
@@ -809,26 +809,34 @@ type Draft = { side: 'uni' | 'rp' | ''; type: (typeof TX_TYPES)[number]; amount:
  * Add lines (Jovial, 17 Nov, after the Finance demo): what the rules don't make, added to an application by hand, one
  * or several at once, with why. A University → GSP line gives the RP its usual share.
  */
-export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side, currency }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; side?: 'uni' | 'rp'; /** E32: an application with no lines yet: its university's currency. */ currency?: string }) {
+export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side, currency, pick }: { app: string | null; res: Result; by: string; onClose: () => void; onDone: (msg: string) => void; ask: AskFn; side?: 'uni' | 'rp'; /** E32: an application with no lines yet: its university's currency. */ currency?: string; /** Jovial, 18 Dec (Q6): opened from Commission lines with app '': the applications to pick from. */ pick?: { id: string; label: string; currency: string }[] }) {
   // Jovial and Suman, 19 Nov: the side follows where Add lines was opened from (an RP line: GSP → RP); otherwise it's chosen
   const blank = (): Draft => ({ side: side ?? '', type: TX_TYPES[0], amount: null, period: null, date: todayIso() });
   const [rows, setRows] = useState<Draft[]>([blank()]);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
+  const [chosen, setChosen] = useState('');
+  const [q, setQ] = useState('');
   useEffect(() => {
     setRows([blank()]);
     setReason('');
     setTried(false);
-  }, [app, side]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!app) return null;
-  const a = res.byApp.get(app);
-  const cur = a?.summary.currency ?? currency ?? '';
+    setChosen('');
+    setQ('');
+  }, [given, side]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (given === null) return null;
+  const picking = given === '';
+  const app = given || chosen;
+  const a = app ? res.byApp.get(app) : undefined;
+  const cur = a?.summary.currency ?? (picking ? pick?.find((x) => x.id === app)?.currency : currency) ?? '';
+  const qn = q.trim().toLowerCase();
+  const hits = picking && qn && !chosen ? (pick ?? []).filter((x) => x.id.toLowerCase().includes(qn) || x.label.toLowerCase().includes(qn)).slice(0, 6) : [];
   const rowErr = (r: Draft) => (!r.side ? 'Choose the side.' : r.amount == null || Number.isNaN(r.amount) || r.amount === 0 ? 'Enter the amount (a minus for a credit).' : !r.date ? 'Choose the date it’s due from.' : null);
-  const err = { rows: rows.some(rowErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why the rules don’t make this line.' };
+  const err = { app: app ? null : 'Choose the application.', rows: rows.some(rowErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why the rules don’t make this line.' };
   const set = (i: number, p: Partial<Draft>) => setRows((x) => x.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const go = () => {
     setTried(true);
-    if (err.rows || err.reason) return;
+    if (err.app || err.rows || err.reason) return;
     ask(`Add ${rows.length} ${rows.length === 1 ? 'line' : 'lines'} to ${a?.student ?? app}?`, 'Add', <p>{rows.map((r) => `${r.side ? SIDES[r.side] : ''}: ${r.type === 'Clawback' && r.side === 'rp' ? 'Clawback (a recovery)' : r.type}, ${money(MINUS_TYPES.includes(r.type) ? -Math.abs(r.amount!) : r.amount!, cur)}`).join('; ')}. They’re worked like any other line, and logged with why.{rows.some((r) => r.type === 'Clawback' && r.side === 'rp') ? ' A clawback from the RP is taken off its next invoice request.' : ''}</p>, () => {
       addLines(app, rows.map((r) => ({ side: r.side as 'uni' | 'rp', type: r.type, amount: r.amount!, period: r.period ?? undefined, date: r.date })), reason.trim(), by);
       onDone(`${rows.length} ${rows.length === 1 ? 'line' : 'lines'} added to ${app}.`);
@@ -841,8 +849,8 @@ export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side, curren
       center
       expandable
       className="iform"
-      title="Add lines"
-      sub={a ? `${a.student} · ${a.uniName}, in ${cur}` : app}
+      title={picking ? 'Add line' : 'Add lines'}
+      sub={a ? `${a.student} · ${a.uniName}, in ${cur}` : app || 'A line the rules don’t make, on any application'}
       footer={
         <div className="asf">
           <div className="asf__acts">
@@ -855,6 +863,30 @@ export function AddLinesSheet({ app, res, by, onClose, onDone, ask, side, curren
       }
     >
       <div className="iform__grid">
+        {picking && (
+          <Field id="cadd-app" label="Application" required className="iform__wide" error={tried ? err.app : null} hint={chosen ? undefined : 'Search by application ID or student.'}>
+            <TextInput
+              id="cadd-app"
+              value={chosen ? pick?.find((x) => x.id === chosen)?.label ?? chosen : q}
+              invalid={tried && !!err.app}
+              trailing={chosen ? <button type="button" className="btn btn--link" onClick={() => (setChosen(''), setQ(''))}>Change</button> : undefined}
+              readOnly={!!chosen}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            {hits.length > 0 && (
+              <ul className="cadd__hits" role="listbox" aria-label="Applications">
+                {hits.map((x) => (
+                  <li key={x.id} role="option" aria-selected={false}>
+                    <button type="button" className="cadd__hit" onClick={() => (setChosen(x.id), setQ(''))}>
+                      {x.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {qn && !chosen && !hits.length && <p className="cmuted">No application matches.</p>}
+          </Field>
+        )}
         {rows.map((r, i) => (
           <div key={i} className="iform__wide cadd__row">
             <Field id={`cadd-side-${i}`} label="Side" required>
@@ -970,6 +1002,8 @@ export function KeyDetailsSheet({ app, res, apps, setApps, by, onClose, say }: {
   );
 }
 
+/** Jovial, 18 Dec (Q4): the invoice prefix from Settings, shown fixed before every invoice number box. */
+export const invLead = () => commState().settings.invPrefix || undefined;
 /** Suman, 18 Nov: an invoice number with the invoice prefix in front, unless it was typed with it. */
 /** Finance's next number in a sequence: the prefix and the count so far plus one (four digits), skipping numbers taken. */
 export function nextNumber(prefix: string, count: number, taken: string[]) {

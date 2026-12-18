@@ -26,11 +26,11 @@ import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
-import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
+import { enterAudFromXero, setLineStatus, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
 import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { XeroExportSheet } from './XeroExport';
-import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix } from './credit';
+import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix, invLead } from './credit';
 import { LineRecord, audSource } from './LineRecord';
 import { SendBack } from './Worklists';
 import '../../institution/work/work.css';
@@ -82,9 +82,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [versioning, setVersioning] = useState<Tx | null>(null);
   const canEditInPlace = (t: Tx) => !!t.invoice && !t.credited && !t.adjusts && !t.reverses && t.amount > 0 && !t.received && groupOf(t.side, t.status) !== 'paid' && !exportedTx(s, t.id);
   const [addSide, setAddSide] = useState<'uni' | 'rp' | undefined>(undefined);
+  // Jovial, 18 Dec (Q6): Add line on the list picks the application from those the engine has commission for
+  const addPick = useMemo(() => [...res0.byApp.values()].map((v) => ({ id: v.app, label: `${v.app} · ${v.student} · ${v.uniName}`, currency: v.summary.currency })), [res0]);
   const [clawing, setClawing] = useState<Tx | null>(null);
   // 17 Nov (after the Finance demo): Student withdrew
-  const [following, setFollowing] = useState<Tx | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [bulkOut, setBulkOut] = useState(false);
   // R202 (27 Nov): the Export for Xero (any time, by anyone in Finance: Jovial, 3 Dec, R283)
@@ -496,7 +497,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(t.side === 'rp' && rpInv ? [{ id: `rpi-d-${rpInv.id}`, label: 'Download RP invoice', icon: 'download' as const, onPick: () => downloadDoc({ name: `${rpName(rpInv.rp)}: invoice`, file: rpInv.file.name }) }] : []),
       // Lav via Suman, 8 Dec: which notices apply to this application's RP commission
       ...(t.side === 'rp' && (res0.byApp.get(t.app)?.rpUsed?.covering?.length ?? 0) > 0 ? [{ id: 'notices', label: 'Choose notices…', icon: 'edit' as const, onPick: go(() => setPicking(t)) }] : []),
-      ...(t.side === 'rp' && groupOf(t.side, t.status) !== 'paid' && t.type !== 'Recovery' && canTick(t) ? [{ id: 'follows', label: 'Follows university line…', icon: 'link' as const, onPick: go(() => setFollowing(t)) }] : []),
+      // Jovial, 18 Dec: no Follows university line (the RP line always follows its university line)
       // a kept line outside its month: its due date and hold (Edit goes to the same window)
       ...(uni && t.type !== 'Clawback' && groupOf(t.side, t.status) === 'paid' ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: go(() => setClawing(t)) }] : []),
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
@@ -510,7 +511,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     ];
     const app: MenuItem[] = canOpen ? [{ id: 'app', label: 'Open application', icon: 'external', onPick: () => (setOpenTx(null), onOpenApp!(t.app)) }] : [];
     // Jovial, 8 Dec: at the top of the record: Mark verified (the record's own), its invoice, and Add lines
-    const top: MenuItem[] = [...(invoice ? [invoice] : []), { id: 'add-lines', label: 'Add lines', icon: 'plus', onPick: apart(() => (setAddSide(t.side), setAddTo(t.app))) }];
+    // Jovial, 18 Dec (Q6): Add line moved to the list's header
+    const top: MenuItem[] = [...(invoice ? [invoice] : [])];
     const foot = main.filter((x) => x.id !== invoice?.id);
     return { main, more, app, top, foot, hands: live && !kept && !t.received ? hands : [] };
   };
@@ -546,7 +548,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
-  const anySheet = !!(inv || noPay || raising || creditNote || marking || refunding || picking || following || keysOf || addTo || leaving || versioning || correcting || clawing || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
+  const anySheet = !!(inv || noPay || raising || creditNote || marking || refunding || picking || keysOf || addTo || leaving || versioning || correcting || clawing || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
   useEffect(() => {
     if (!anySheet && inPane) setInPane(false);
   }, [anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -574,7 +576,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setOpenTx(null);
     setRecordAt('');
     if (!inPane) return;
-    [setNoPay, setCreditNote, setMarking, setRefunding, setPicking, setFollowing, setKeysOf, setLeaving, setVersioning, setCorrecting, setClawing, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
+    [setNoPay, setCreditNote, setMarking, setRefunding, setPicking, setKeysOf, setLeaving, setVersioning, setCorrecting, setClawing, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
     setInPane(false);
   };
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
@@ -628,11 +630,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           setPicking(null);
         }}
       />
-      <FollowsSheet t={following} res={res0} onClose={() => setFollowing(null)} onDone={(uni, reason) => (followUniLine(following!.id, uni, reason, who.name), say(`${following!.id} now follows ${uni}.`), setFollowing(null))} />
       <KeyDetailsSheet app={keysOf} res={res} apps={apps} setApps={setApps} by={who.name} say={say} onClose={() => setKeysOf(null)} />
       <AddLinesSheet
         side={addSide}
         app={addTo}
+        pick={addPick}
         res={res}
         by={who.name}
         ask={ask}
@@ -756,6 +758,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         <Button variant="secondary" iconLeft={<Icon name="upload" size={18} />} onClick={() => setBulkOut(true)}>
           Upload withdrawals
         </Button>
+        )}
+        {!viewOnly && (
+          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => (setAddSide(undefined), setAddTo(''))}>
+            Add line
+          </Button>
         )}
         <MoreMenu
           id="clines-export"
@@ -1698,42 +1705,6 @@ function HistorySheet({ t, onClose }: { t: Tx | null; onClose: () => void }) {
   );
 }
 
-/** Suman, 18 Nov (Jovial: ok): an RP line moved to follow another of the application's university lines, with why. */
-function FollowsSheet({ t, res, onClose, onDone }: { t: Tx | null; res: { txs: Tx[] }; onClose: () => void; onDone: (uni: string, reason: string) => void }) {
-  const [uni, setUni] = useState('');
-  const [reason, setReason] = useState('');
-  const [tried, setTried] = useState(false);
-  useEffect(() => {
-    setUni(t?.matches ?? '');
-    setReason('');
-    setTried(false);
-  }, [t]);
-  if (!t) return null;
-  const opts = res.txs.filter((x) => x.app === t.app && x.side === 'uni' && !x.reverses && !x.credited);
-  const err = { uni: !uni ? 'Choose the university line.' : uni === t.matches ? 'It already follows this line.' : null, reason: reason.trim() ? null : 'Say why.' };
-  const go = () => {
-    setTried(true);
-    if (!err.uni && !err.reason) onDone(uni, reason.trim());
-  };
-  return (
-    <Sheet open onClose={onClose} center className="iform" title={`${t.id} follows`} sub={`${t.rpName} · ${t.student}: when it's payable and its bill number come from this line`} footer={<Foot onClose={onClose} label="Save" onGo={go} />}>
-      <div className="iform__grid">
-        <Field id="cfol-uni" label="University line" required error={tried ? err.uni : null} className="iform__wide">
-          <SelectInput id="cfol-uni" value={uni} placeholder="Choose the line" invalid={tried && !!err.uni} onChange={(e) => setUni(e.target.value)}>
-            {opts.map((x) => (
-              <option key={x.id} value={x.id}>
-                {`${x.id} · ${x.type}${x.period ? `, study period ${x.period}` : ''} · ${money(x.amount, x.currency)} · ${x.invoice ?? x.status}`}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-        <Field id="cfol-why" label="Why" required error={tried ? err.reason : null} className="iform__wide">
-          <TextInput id="cfol-why" value={reason} invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
-        </Field>
-      </div>
-    </Sheet>
-  );
-}
 
 /**
  * Mark paid (Jovial and Suman, 8 Dec): a university's lines paid in full. No bank account or date received: Xero has
@@ -1773,8 +1744,8 @@ function UniPaidSheet({ txs, taken, onClose, onDone }: { txs: Tx[] | null; taken
           ))}
         </ul>
         {early && (
-          <Field id="cmp-inv" label="Invoice number" required error={tried ? err.no : null} hint={`Paid before it was invoiced: the invoice is raised with this number first.${commState().settings.invPrefix ? ` Saved as ${full || `${commState().settings.invPrefix}…`}.` : ''}`}>
-            <TextInput id="cmp-inv" value={no} invalid={tried && !!err.no} onChange={(e) => setNo(e.target.value)} />
+          <Field id="cmp-inv" label="Invoice number" required error={tried ? err.no : null} hint="Paid before it was invoiced: the invoice is raised with this number first.">
+            <TextInput id="cmp-inv" value={no} leading={invLead()} invalid={tried && !!err.no} onChange={(e) => setNo(e.target.value)} />
           </Field>
         )}
         {cur !== 'AUD' && (

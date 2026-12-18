@@ -43,8 +43,9 @@ const APP = 'GSP-23944';
   await pick('Confirmation letter', 'Confirmation letter received'); await up('cas.pdf'); await change();
   if (await p.locator('.gstat-fees').count()) {
     await p.locator('.gstat-fees').click(); await wait(600);
-    const fee = async (id, v) => { await p.locator(`#gfee-row-${id} button`).first().click(); await p.waitForSelector(`#gfee-${id}`); await p.locator(`#gfee-${id}`).fill(v); await p.locator(`#gfee-row-${id} button[type=submit]`).click(); await wait(400); };
-    await fee('fee', '17500'); await fee('schol', '0'); await fee('start', '2027-01-25'); if (await p.locator('#gfee-row-material').count()) await fee('material', '0');
+    // Jovial, 18 Dec (Q12): Contract details is one frame: Edit (the fee link may have opened it), fill, Save
+    const cpan = p.locator('[data-keytab="contract"]'); if (!(await p.locator('#cfr-fee').count())) await cpan.locator('.cfr__head button').click(); await p.waitForSelector('#cfr-fee');
+    await p.locator('#cfr-fee').fill('17500'); await p.locator('#cfr-schol').fill('0'); await p.locator('#cfr-start').fill('2027-01-25'); await cpan.getByRole('button', { name: 'Save' }).click(); await wait(500);
     await pick('Confirmation letter', 'Confirmation letter received'); await up('cas.pdf'); await change();
   }
   ok(/Status: Confirmation letter received/.test((await p.locator('main').innerText()).replace(/\s+/g, ' ')), 'at Confirmation letter received');

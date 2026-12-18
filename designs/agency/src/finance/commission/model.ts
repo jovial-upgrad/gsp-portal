@@ -393,10 +393,11 @@ export const TRIGGERS = [
  * in the frequency's own period (and years); credit points where the fee is per year of study; units only per unit.
  */
 export const PAY_UNITS = [
-  { label: 'Year', per: 1, one: 'Year', charges: ['Whole course', 'Years'] },
-  { label: 'Semester', per: 2, one: 'Semester', charges: ['Whole course', 'Semesters', 'Years'] },
-  { label: 'Trimester', per: 3, one: 'Trimester', charges: ['Whole course', 'Trimesters', 'Years'] },
-  { label: 'Term', per: 4, one: 'Term', charges: ['Whole course', 'Terms', 'Years'] },
+  // `short` (Jovial, 18 Dec): the period's word in "Year 1, Tri 2"
+  { label: 'Year', per: 1, one: 'Year', short: 'Year', charges: ['Whole course', 'Years'] },
+  { label: 'Semester', per: 2, one: 'Semester', short: 'Sem', charges: ['Whole course', 'Semesters', 'Years'] },
+  { label: 'Trimester', per: 3, one: 'Trimester', short: 'Tri', charges: ['Whole course', 'Trimesters', 'Years'] },
+  { label: 'Term', per: 4, one: 'Term', short: 'Term', charges: ['Whole course', 'Terms', 'Years'] },
   // Jovial, 16 Dec: no Per unit and no Each fee payment: every line, first to last, is worked out at enrolment from the
   // course's dates and the fee a year, for every program level
 ] as const;
@@ -820,7 +821,8 @@ export const ASKED_RP: RpStatus = 'Invoice requested';
  */
 // Jovial, 3 Dec ("estimate is good"): a line GSP has been paid for but hasn't asked the RP to invoice yet stays an
 // Estimate (R214's "To invoice soon" reverted); its note says the amount stands (parts.tsx, TxTable)
-export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Estimate' : s === 'Invoice requested' ? 'To invoice' : s);
+// Jovial, 18 Dec (Q3): the RP reads Expected until its invoice is asked for, then Invoice requested (GSP's own word)
+export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Expected' : s);
 /** Held lines: In progress, but not ready (Earnings leaves them out of Ready to invoice). */
 export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
 /** Commission overview's month ranges (Jovial, 15 Dec 09:56): looking back over lines that were due, or ahead over lines still open. */

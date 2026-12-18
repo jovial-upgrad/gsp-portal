@@ -16,16 +16,15 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
 
   // 1. the test case (GSP-23610): T00492083 (AUD 2,025) with a credit that outweighs it by AUD 48.75. The seed has no
   // ready credit there, so Finance adds one (an Adjustment of −AUD 2,073.75) from the line's record, as Jovial's had
-  await p.locator('#clines-q').fill('T00492083'); await wait(600);
-  await rows.first().getByRole('button', { name: 'Open T00492083' }).click(); await wait(1000);
-  await p.locator('#clr-more-T00492083').click(); await wait(300);
-  await p.getByRole('menuitem', { name: /Add lines/ }).click(); await wait(600);
+  // Jovial, 18 Dec (Q6): Add line is on the list's header; pick the application there
+  await p.locator('main').getByRole('button', { name: 'Add line', exact: true }).click(); await wait(600);
+  await p.locator('#cadd-app').fill('GSP-23610'); await wait(300);
+  await p.locator('.cadd__hit').first().click(); await wait(200);
   await p.locator('#cadd-side-0').selectOption('uni').catch(() => {});
   await p.locator('#cadd-type-0').selectOption('Adjustment');
   await p.locator('#cadd-amt-0').fill('-2073.75'); await p.locator('#cadd-why').fill('A credit for the test');
   await p.getByRole('button', { name: 'Add', exact: true }).click(); await wait(500);
   await p.locator('#layer .confirm').getByRole('button', { name: 'Add', exact: true }).click(); await wait(800);
-  await p.locator('main').getByRole('button', { name: 'Commission lines' }).first().click(); await wait(1200);
   await p.locator('#clines-stage-ready').click(); await wait(400);
   await p.locator('#clines-q').fill('GSP-23610'); await wait(600);
   const line = rows.filter({ has: p.locator('.cln-id', { hasText: 'T00492083' }) });
