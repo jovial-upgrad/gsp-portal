@@ -229,7 +229,8 @@ export function LineRecord({
     const asButton = (x: MenuItem) => x.id !== 'edit' && (x.id === primary || ['raise1', 'rp-inv', 'request1', 'pay1', 'refund1'].includes(x.id));
     const buttons = all.filter(asButton).sort((x, y) => Number(x.id === primary) - Number(y.id === primary));
     const rest = [...all.filter((x) => !asButton(x)), ...more(t)].filter((x) => x.id !== 'view-inv');
-    const menu: MenuItem[] = [...rest.filter((x) => x.id === 'edit'), ...rest.filter((x) => x.id !== 'edit'), { id: 'copy-link', label: copied ? 'Link copied' : 'Copy link', icon: copied ? 'check' : 'copy', onPick: copy }];
+    // Jovial, 18 Dec: no Copy link under More
+    const menu: MenuItem[] = [...rest.filter((x) => x.id === 'edit'), ...rest.filter((x) => x.id !== 'edit')];
     return (
       <div className="clr lw lw--page">
         <button type="button" className="clr-back" onClick={onClose}>
