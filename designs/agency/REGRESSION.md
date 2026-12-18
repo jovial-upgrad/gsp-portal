@@ -493,3 +493,4 @@ Decisions that change something already written in the PRD or built in the proto
 | R693 | **No Follows university line** on an RP line's menu: an RP line always follows its own university line. | Jovial, 18 Dec | Commission lines | Done (18 Dec) | Done (18 Dec) |
 | R694 | **No campus** on Contract details or the line record; the course's campus is used, and How it was worked out names it when a campus rule applied. | Jovial, 18 Dec | Application page, line record, engine | Done (18 Dec) | Done (18 Dec) |
 | R695 | **Migration out of the PRD:** no starting tier counts; tiers count platform enrolments; moving data from the old portal is separate work. | Jovial, 18 Dec (Q1) | PRD | Done (18 Dec) | Nothing to change |
+| R696 | **Line record › Application › Student:** shows Current country (the student record's) under Nationality. | Jovial, 18 Dec | Line record | Done (18 Dec) | Done (18 Dec) |
