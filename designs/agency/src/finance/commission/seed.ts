@@ -181,6 +181,8 @@ const seededNotices = (): Notice[] => [
     unis: [],
     levels: [],
     benefit: 'Bonus per enrolment',
+    // Jovial, 18 Dec: a bonus has one fixed currency
+    currency: 'NZD',
     amount: 400,
     share: null,
     bands: [],
@@ -202,6 +204,8 @@ const seededNotices = (): Notice[] => [
     unis: [],
     levels: [],
     benefit: 'Bonus per enrolment',
+    // Jovial, 18 Dec: a bonus has one fixed currency
+    currency: 'GBP',
     amount: 300,
     share: null,
     bands: [],
@@ -243,6 +247,8 @@ const seededNotices = (): Notice[] => [
     // only the January and February 2027 intakes
     intakes: ['2027-01', '2027-02'],
     benefit: 'Bonus per enrolment',
+    // Jovial, 18 Dec: a bonus has one fixed currency
+    currency: 'AUD',
     amount: 200,
     share: null,
     bands: [],
@@ -331,6 +337,8 @@ const seededNotices = (): Notice[] => [
     unis: [],
     levels: [],
     benefit: 'Bonus per enrolment',
+    // Jovial, 18 Dec: a bonus has one fixed currency
+    currency: 'AUD',
     amount: 150,
     share: null,
     bands: [],

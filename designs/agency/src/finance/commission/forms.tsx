@@ -470,7 +470,7 @@ export function RpPicker({ id, value, onChange, regions, paste: canPaste = true,
 
 type NtDraft = Omit<Notice, 'created' | 'updated' | 'doc' | 'benefit'> & { doc: FileRef | null; benefit: Benefit | '' };
 /** Jovial, 15 Dec: what a % of tuition notice's % is taken of, and how it's paid (the engine's `tp:` line). */
-const TUITION_BASIS = 'Worked out on year 1’s net tuition (the tuition fee less scholarships and discounts, less the material fee), once per student. Paid alone: no agreement commission on that student.';
+const TUITION_BASIS = 'Worked out on year 1’s net tuition fee, once per student. Paid alone: no agreement commission on that student.';
 const blankNt = (): NtDraft => ({ id: '', name: '', doc: null, starts: '', ends: '', intakes: [], dests: [], unis: [], levels: [], benefit: '', amount: null, share: null, bands: [], retro: false, countsToTier: true, milestones: [], tuitionPct: null, tuitionByUni: [], rps: [], mps: [], regions: [], removed: [] });
 /** Which fields a benefit uses. */
 // Jovial, 14 Dec: no "how it combines": every notice is paid on top of the RP's own terms
@@ -521,7 +521,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     intake: v.cond?.to && !v.cond?.from ? 'Choose the first intake month.' : null,
     area: use.tuition && (v.tuitionByArea ?? []).some((r) => !(r.unis?.length || r.uni) || !r.area || pctBad(r.pct, true)) ? 'Choose the universities, the study area and a % from 0 to 100 for each exception.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
-    currency: use.milestones && !v.currency ? 'Choose the currency.' : null,
+    currency: (use.milestones || use.amount) && !v.currency ? 'Choose the currency.' : null,
     amount: use.amount && !(v.amount !== null && v.amount > 0) ? 'Enter the amount.' : null,
     share: use.share && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
     bands: use.bands ? bandsError(v.bands) : null,
@@ -675,8 +675,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       <span aria-hidden="true" />
       {(use.amount || use.milestones) && (
         // Jovial, 18 Dec: a milestone is one lump sum across universities, so it has one currency, chosen
-        <Field id="cnt-cur" label="Currency" required={!!use.milestones} optional={!use.milestones} error={show('currency')} hint={use.milestones ? 'The milestone amounts are paid in this currency.' : 'Leave empty to pay each enrolment in its university’s currency.'}>
-          <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder={use.milestones ? 'Choose the currency' : 'Each university’s own'} allowEmpty={!use.milestones} invalid={!!show('currency')} onChange={(e) => set({ currency: e.target.value || undefined })}>
+        // Jovial, 18 Dec: a bonus or a milestone has one fixed currency, chosen (never each university's own)
+        <Field id="cnt-cur" label="Currency" required error={show('currency')} hint={use.milestones ? 'The milestone amounts are paid in this currency.' : 'The bonus is paid in this currency.'}>
+          <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder="Choose the currency" invalid={!!show('currency')} onChange={(e) => set({ currency: e.target.value || undefined })}>
             {fxCodes().map((c) => (
               <option key={c} value={c}>
                 {c}
