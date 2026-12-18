@@ -519,7 +519,6 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the notice.' : null,
     dates: !v.starts || !v.ends ? 'Choose the dates.' : v.ends <= v.starts ? 'It has to end after it starts.' : null,
     intake: v.cond?.to && !v.cond?.from ? 'Choose the first intake month.' : null,
-    amountDest: use.amount && (v.amountByDest ?? []).some((r) => !r.dest || !(r.amount > 0)) ? 'Choose each destination and its amount.' : null,
     area: use.tuition && (v.tuitionByArea ?? []).some((r) => !r.area || pctBad(r.pct, true)) ? 'Choose each study area and a % from 0 to 100.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
     currency: use.milestones && !v.currency ? 'Choose the currency.' : null,
@@ -553,7 +552,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         intakeFrom: undefined,
         intakeTo: undefined,
         cond: cleanCond(v.cond),
-        amountByDest: u.amount ? (v.amountByDest ?? []).filter((r) => r.amount > 0) : [],
+        amountByDest: [],
         tuitionByArea: u.tuition ? (v.tuitionByArea ?? []).filter((r) => r.pct >= 0 && !Number.isNaN(r.pct)) : [],
         amount: u.amount ? v.amount : null,
         share: u.share ? v.share : null,
@@ -674,39 +673,6 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         </SelectInput>
       </Field>
       <span aria-hidden="true" />
-      {use.amount && (
-        <Field id="cnt-amount" label={`Amount per enrolment (${v.currency || 'the university’s currency'})`} required error={show('amount')} hint="Choose the currency below. Paid on top of the RP’s agreement; only one bonus is paid per student.">
-          <TextInput id="cnt-amount" inputMode="decimal" value={numText(v.amount)} invalid={!!show('amount')} onChange={(e) => set({ amount: numOf(e.target.value) })} />
-        </Field>
-      )}
-      {use.amount && v.benefit === 'Bonus per enrolment' && (
-        // Jovial, 18 Dec (Vietnam bonus: AUD 300 in Australia or New Zealand, AUD 200 elsewhere): a destination's own amount
-        <div className="cform__wide">
-          <p className="cform__label">Amount by destination</p>
-          <p className="cform__hint">A destination’s own amount, in place of the one above. Only one bonus is paid per student: a notice naming the RP first, then the higher amount.</p>
-          {(v.amountByDest ?? []).map((r, i) => (
-            <div key={i} className="cform__row" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 40px' }}>
-              <SelectInput id={`cnt-ad-d-${i}`} aria-label={`Destination ${i + 1}`} placeholder="Destination" value={r.dest} onChange={(e) => set({ amountByDest: (v.amountByDest ?? []).map((x, j) => (j === i ? { ...x, dest: e.target.value } : x)) })}>
-                {DESTINATIONS.filter((d) => d === r.dest || !(v.amountByDest ?? []).some((x) => x.dest === d)).map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </SelectInput>
-              <TextInput id={`cnt-ad-a-${i}`} aria-label={`Amount in destination ${i + 1}`} inputMode="decimal" value={numText(Number.isNaN(r.amount) ? null : r.amount)} onChange={(e) => set({ amountByDest: (v.amountByDest ?? []).map((x, j) => (j === i ? { ...x, amount: numOf(e.target.value) ?? NaN } : x)) })} />
-              <button type="button" className="icon-btn" aria-label={`Remove destination ${i + 1}`} onClick={() => set({ amountByDest: (v.amountByDest ?? []).filter((_, j) => j !== i) })}>
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-          ))}
-          {show('amountDest') && <ErrorText>{show('amountDest')}</ErrorText>}
-          <div>
-          <Button variant="secondary" size="sm" onClick={() => set({ amountByDest: [...(v.amountByDest ?? []), { dest: '', amount: NaN }] })}>
-              Add a destination’s amount
-            </Button>
-          </div>
-        </div>
-      )}
       {(use.amount || use.milestones) && (
         // Jovial, 18 Dec: a milestone is one lump sum across universities, so it has one currency, chosen
         <Field id="cnt-cur" label="Currency" required={!!use.milestones} optional={!use.milestones} error={show('currency')} hint={use.milestones ? 'The milestone amounts are paid in this currency.' : 'Leave empty to pay each enrolment in its university’s currency.'}>
@@ -717,6 +683,12 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
               </option>
             ))}
           </SelectInput>
+        </Field>
+      )}
+      {/* Jovial, 18 Dec: currency first, then the amount, on one row; no amount by destination (one notice per country) */}
+      {use.amount && (
+        <Field id="cnt-amount" label={`Amount per enrolment${v.currency ? ` (${v.currency})` : ''}`} required error={show('amount')} hint="Paid on top of the RP’s agreement; only one bonus is paid per student.">
+          <TextInput id="cnt-amount" inputMode="decimal" value={numText(v.amount)} invalid={!!show('amount')} onChange={(e) => set({ amount: numOf(e.target.value) })} />
         </Field>
       )}
       {use.share && (

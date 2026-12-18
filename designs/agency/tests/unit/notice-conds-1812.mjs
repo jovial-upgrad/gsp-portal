@@ -75,8 +75,8 @@ const runWith = (notices) => {
 /* 5. the real notices are seeded, with their conditions */
 {
   const ns = seed.sampleNotices();
-  const v = ns.find((n) => n.id === 'nt-real-vietnam-bonus');
-  ok(v && v.amountByDest?.length === 2 && v.cond?.minMonths === 12, 'Vietnam bonus: AUD 300 in Australia and New Zealand, 12 months or more');
+  const v = ns.find((n) => n.id === 'nt-real-vietnam-bonus'), v2 = ns.find((n) => n.id === 'nt-real-vietnam-bonus-2');
+  ok(v && v.amount === 300 && v.dests.includes('Australia') && v2 && v2.amount === 200 && !v2.dests.includes('Australia') && v.cond?.minMonths === 12, 'Vietnam bonus: two notices, AUD 300 in Australia and New Zealand, AUD 200 elsewhere, 12 months or more');
   ok(ns.find((n) => n.id === 'nt-real-onshore')?.cond?.onshore === true, 'Onshore progression: onshore only');
   ok(ns.find((n) => n.id === 'nt-real-nepal-uk')?.tuitionByArea?.length === 1, 'Nepal: a Law exception');
 }
