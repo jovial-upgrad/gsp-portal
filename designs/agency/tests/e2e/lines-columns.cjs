@@ -57,14 +57,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(over <= 1, `${width}px nothing wider than the page (${over}px)`);
     if (width === 1440) {
-      await p.locator('#clines-more[aria-expanded=false]').click({ timeout: 1500 }).catch(() => {}); await wait(200); ok(await p.locator('#clines-promo').count() === 1, 'a Promotion filter');
-      await p.locator('#clines-promo').click(); await wait(300);
-      const opt = p.locator('.imp__panel .imp__opt:not(.imp__opt--all)').first();
-      const optText = (await opt.innerText().catch(() => '')).trim();
-      await opt.click().catch(() => {}); await p.locator('.imp__panel .imp__acts button', { hasText: 'Done' }).click().catch(() => {}); await wait(600);
-      const tags = await p.locator('main tbody .clines__promo').allInnerTexts();
-      const rows = await p.locator('main tbody tr').count();
-      ok(rows > 0 && tags.length === rows && new Set(tags).size === 1, `filtered by promotion: ${rows} lines, all tagged ${tags[0]} (${optText})`);
+      // Jovial, 18 Dec: no BDM or promotion filter on the university and IP lines
+      await p.locator('#clines-more[aria-expanded=false]').click({ timeout: 1500 }).catch(() => {}); await wait(200); ok(await p.locator('#clines-promo').count() === 0 && await p.locator('#clines-bdm').count() === 0, 'no BDM or promotion filter on the university lines');
+      await p.keyboard.press('Escape'); await wait(200);
       await p.getByRole('button', { name: 'Clear filters' }).click().catch(() => {}); await wait(400);
       // Jovial with Suman, 8 Dec: Export CSV picks its columns, every one ticked at first
       await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export CSV' }).click()); await wait(500);

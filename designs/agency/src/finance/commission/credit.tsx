@@ -711,7 +711,7 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
  * Jovial, 17 Dec: the credits on the invoice can be left off (each one ticked at first); one left off stays Ready to
  * invoice and goes on the university's next invoice. An invoice whose total is below zero can't be raised.
  */
-export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, reminders, days, taken, go, onClose }: { open: boolean; title: string; sub?: string; note?: ReactNode; totalOf: (off: string[]) => { text: string; below: string | null }; credits: { id: string; text: string }[]; sentTo: string; reminders: number[]; days: number; taken: string[]; go: (number: string, date: string, days: number, off: string[]) => void; onClose: () => void }) {
+export function RaiseSheet({ open, title, sub, note, totalOf, credits, reminders, days, taken, go, onClose }: { open: boolean; title: string; sub?: string; note?: ReactNode; totalOf: (off: string[]) => { text: string; below: string | null }; credits: { id: string; text: string }[]; sentTo: string; reminders: number[]; days: number; taken: string[]; go: (number: string, date: string, days: number, off: string[]) => void; onClose: () => void }) {
   const [n, setN] = useState('');
   const [date, setDate] = useState(todayIso());
   const [d, setD] = useState(String(days));
@@ -779,10 +779,7 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, r
                 : 'None'}
             </dd>
           </div>
-          <div>
-            <dt>Sent to</dt>
-            <dd>{sentTo}</dd>
-          </div>
+          {/* Jovial, 18 Dec: no Sent to */}
           <div>
             <dt>Reminders</dt>
             <dd>{remind}</dd>
@@ -799,7 +796,7 @@ export function RaiseSheet({ open, title, sub, note, totalOf, credits, sentTo, r
         <Field id="craise-days" label="Due in (days)" required error={tried ? errs.days : null} hint={!errs.days && date ? `Due ${dayText(plus(date, nd))}` : undefined}>
           <TextInput id="craise-days" inputMode="numeric" value={d} invalid={tried && !!errs.days} onChange={(e) => setD(e.target.value.replace(/\D/g, ''))} />
         </Field>
-        <Field id="cxero-no" label="Invoice number" required error={tried ? errs.no : null} hint="The next number, filled in; change it if needed. It goes to Xero in the next Export for Xero.">
+        <Field id="cxero-no" label="Invoice number" required error={tried ? errs.no : null}>
           <TextInput id="cxero-no" value={n} invalid={tried && !!errs.no} onChange={(e) => setN(e.target.value)} />
         </Field>
       </div>

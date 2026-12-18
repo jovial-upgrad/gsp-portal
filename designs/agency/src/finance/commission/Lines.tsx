@@ -854,9 +854,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                 <div className="cln-mf__pop" id="clines-adv" role="group" aria-label="More filters" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAdvOpen(() => false); document.getElementById('clines-more')?.focus(); } }}>
                   <div className="cln-mf__grid">
                     <Filter id="clines-region" label="Sales regions" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
-                    {bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDMs" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
+                    {/* Jovial, 18 Dec: no BDM or promotion filter on the university and IP lines */}
+                    {side !== 'uni' && bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDMs" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
                     <Filter id="clines-type" label="Types" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
-                    {promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotions" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
+                    {side !== 'uni' && promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotions" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
                     {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partners" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
                     <div className="ifilter ifilter--one">
                       <SelectInput id="clines-review" aria-label="Review" aria-describedby={v.review?.[0] === REVIEW_STATES[0] ? 'clines-review-hint' : undefined} value={v.review?.[0] ?? ''} onChange={(e) => set({ review: e.target.value ? [e.target.value] : [] })}>
