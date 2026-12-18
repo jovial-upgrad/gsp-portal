@@ -190,8 +190,8 @@ try {
     ok('G5: Student enrolled is blocked until the fee and dates are in', /tuition fee/.test(fees.enrolBlock({ courseId: 'coventry-1' })) && fees.enrolBlock({ courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) }) === '');
     const scholarshipZero = fees.enrolBlock({ courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) });
     ok('G5: a scholarship of 0 counts as filled in', scholarshipZero === '');
-    ok('1 Dec: the material fee is asked for before Student enrolled (Settings’ fee gate)', /material fee/.test(fees.enrolBlock({ courseId: 'coventry-1', fees: { ...fee(19500, 0, '2026-09-21', ['2026-10-16']), material: null } })));
-    ok('1 Dec: past the visa stage needs the fees (leaveBlock)', /tuition fee, material fee and scholarship/.test(fees.leaveBlock({ id: 'x', status: 'startdate', courseId: 'coventry-1', fees: { tuition: null, scholarship: null, start: '', census: [], confirmed: [], paid: [] } }, 'enrolconf')) && fees.leaveBlock({ id: 'x', status: 'startdate', courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) }, 'enrolconf') === '');
+    ok('18 Dec: the material fee is no longer asked for', !/material fee/.test(fees.enrolBlock({ courseId: 'coventry-1', fees: { ...fee(19500, 0, '2026-09-21', ['2026-10-16']), material: null } })));
+    ok('1 Dec: past the visa stage needs the fees (leaveBlock)', /tuition fee and scholarship/.test(fees.leaveBlock({ id: 'x', status: 'startdate', courseId: 'coventry-1', fees: { tuition: null, scholarship: null, start: '', census: [], confirmed: [], paid: [] } }, 'enrolconf')) && fees.leaveBlock({ id: 'x', status: 'startdate', courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) }, 'enrolconf') === '');
   }
 
   /* ---------- G25: no share of a university's bonus to GSP ---------- */

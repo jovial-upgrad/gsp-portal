@@ -49,7 +49,6 @@ const SAME_AS_LIST = new Set(['stage', 'status', 'intake', 'counsellor', 'name',
 const FEE_COLUMNS: ExportColumn[] = [
   { key: 'tuitionE', label: 'Tuition fee (entered)', group: 'Fees and dates', get: (a) => num(a.fees?.tuition) },
   { key: 'scholarship', label: 'Scholarship', group: 'Fees and dates', get: (a) => num(a.fees?.scholarship) },
-  { key: 'material', label: 'Material fee', group: 'Fees and dates', get: (a) => num(a.fees?.material) },
   { key: 'start', label: 'Course start date', group: 'Fees and dates', get: (a) => a.fees?.start ?? '' },
   { key: 'census', label: 'Census dates', group: 'Fees and dates', get: (a) => (a.fees?.census ?? []).filter(Boolean).join('; ') },
   { key: 'uniref', label: 'University reference', group: 'Application', get: (a) => a.uniRef ?? '' },

@@ -889,7 +889,6 @@ function KeyDetailsCard({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolm
         <dl className="clr-rows">
           <Row k="Tuition fee a year">{f.tuition != null ? money(f.tuition, cur) : 'Not entered'}</Row>
           <Row k="Scholarship">{f.scholarship != null ? money(f.scholarship, cur) : 'Not entered'}</Row>
-          {'material' in f && <Row k="Material fee">{(f as { material?: number | null }).material != null ? money((f as { material: number }).material, cur) : 'Not entered'}</Row>}
           <Row k="Course start">{f.start ? dayText(f.start) : 'Not entered'}</Row>
           {f.census?.length ? <Row k="Census dates">{f.census.map(dayText).join(', ')}</Row> : null}
           {f.studentType && <Row k="Student type">{f.studentType}</Row>}

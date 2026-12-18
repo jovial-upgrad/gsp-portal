@@ -229,7 +229,8 @@ export type Agreement = AgreementTerms & { id: string; name: string; status: Agr
  * No tax line (Jovial, 10 Nov, D8: Phase 2) and no payment details (Q45).
  */
 /** The fee details the gate can ask for (Finance, 1 Dec), as Key details names them. */
-export const FEE_GATE_FIELDS = ['tuition fee', 'material fee', 'scholarship'] as const;
+// Jovial, 18 Dec: no material fee field
+export const FEE_GATE_FIELDS = ['tuition fee', 'scholarship'] as const;
 export type FeeGateField = (typeof FEE_GATE_FIELDS)[number];
 export type RpRecord = { rp: string; agreement: string; from: string; /** Jovial, 13 Nov: the last day the agreement applies (empty: open-ended). */ to?: string; /** R158 (Lav, 18 Nov): an Australian-registered RP's ABN, when it's registered for GST (its filled-in invoice adds GST). */ abn?: string; ownFlat?: number | null; annuityPct?: number | null; view?: RpView | null; moves: { agreement: string; from: string }[]; created: Stamp; updated: Stamp };
 
@@ -370,10 +371,11 @@ export const FEE_BASIS_LABEL: Record<FeeBasis, string> = { 'Tuition before schol
  * Jovial, 14 Dec: what Net tuition takes off the tuition fee: everything in the application's fee fields that reduces
  * it: scholarships and discounts (the scholarship field holds both) and the material fee. No setting: the fields say it.
  */
-export const netOff = (f: { scholarship?: number | null; material?: number | null } | undefined | null) => (f?.scholarship ?? 0) + (f?.material ?? 0);
+// Jovial, 18 Dec: no material fee field: Net tuition takes off scholarships and discounts only
+export const netOff = (f: { scholarship?: number | null } | undefined | null) => f?.scholarship ?? 0;
 /** "scholarship GBP 2,000 and material fee GBP 300 a year", for the working. */
 export const netOffWords = (f: { scholarship?: number | null; material?: number | null } | undefined | null, money: (n: number, c: string) => string, cur: string) =>
-  [f?.scholarship ? `scholarships and discounts ${money(f.scholarship, cur)}` : '', f?.material ? `material fee ${money(f.material, cur)}` : ''].filter(Boolean).join(' and ');
+  [f?.scholarship ? `scholarships and discounts ${money(f.scholarship, cur)}` : ''].filter(Boolean).join(' and ');
 /**
  * When a study period's commission is earned, and which of the application's dates (filled in by Admissions) says
  * when that is, per study period. Enrolment confirmed's study period 1 is the day the application became Student enrolled.

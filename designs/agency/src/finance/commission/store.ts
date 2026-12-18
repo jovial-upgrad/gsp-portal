@@ -188,6 +188,11 @@ export const intakeCensus = (courseId: string, intake: string) => {
   const c = (courseRecs ??= sampleCourseRecs()).find((x) => x.id === courseId);
   return c?.dates?.[intake.split(' ')[0]]?.census || c?.dates?.[intake]?.census || '';
 };
+/** Jovial, 18 Dec: the start date the Institution team keeps on a course's intake (Key details shows it as it is). */
+export const intakeStartDate = (courseId: string, intake: string) => {
+  const c = (courseRecs ??= sampleCourseRecs()).find((x) => x.id === courseId);
+  return c?.dates?.[intake.split(' ')[0]]?.start || c?.dates?.[intake]?.start || '';
+};
 /** The program levels a university offers, in the levels' order: University terms asks a rate for each. */
 /**
  * The courses the forms offer (rate rows, promotions, bonus conditions): the catalogue, or a commission scenario's own

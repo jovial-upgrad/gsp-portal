@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { FeeRows, KeyEditRow } from '../../finance/commission/AppFees';
+import { intakeCensus, intakeStartDate } from '../../finance/commission/store';
 import { dayText } from '../../finance/commission/model';
 import { money } from '../../data/courses';
-import { blankFees, courseOf, type Application, type KeyTab, type Offer } from '../../data/applications';
+import { courseOf, type Application, type KeyTab, type Offer } from '../../data/applications';
 import type { Member, Student } from '../../data/students';
 import { ctxRps } from '../../finance/commission/store';
 import { HOME_RP } from '../rps';
@@ -62,12 +63,6 @@ export function gspKeyPanels({
   contract?: Level;
 }): Partial<Record<KeyTab, ReactNode>> {
   const c = courseOf(a);
-  const f = a.fees ?? blankFees();
-  const setFees = (p: Partial<typeof f>, line: string) => {
-    update((x) => ({ ...x, fees: { ...(x.fees ?? blankFees()), ...p } }));
-    log(line);
-    say(`${line}.`);
-  };
   // Jovial, 14 Dec: the RP's branch and counsellor, from the RP's own record (RP Ops'): the student's counsellor on its
   // team, and the branch the student is with (a Master Partner picks it) or that counsellor's branch
   const rpRec = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
@@ -85,15 +80,9 @@ export function gspKeyPanels({
         <KeyRow k="Duration" v={duration(c.months)} />
         <KeyRow k="Campus" v={campusLabel(c.campus)} />
         {c.scholarship > 0 && <KeyRow k="Course scholarship" v={<span className="num">Up to {money(c.scholarship, c.currency)}</span>} />}
-        <KeyEditRow prefix="gkey" id="start" k="Course start date" kind="date" value={f.start || null} onSave={(v) => setFees({ start: v as string }, `Set the course start date to ${dayText(v as string)}`)} />
-        <KeyEditRow
-          prefix="gkey"
-          id="census"
-          k="Census date"
-          kind="date"
-          value={f.census[0] || null}
-          onSave={(v) => setFees({ census: [v as string, ...f.census.slice(1)] }, `Set the census date for study period 1 to ${dayText(v as string)}`)}
-        />
+        {/* Jovial, 18 Dec: course information comes from the course data and isn't edited here */}
+        <KeyRow k="Course start date" v={intakeStartDate(a.courseId, a.intake) ? <span className="num">{dayText(intakeStartDate(a.courseId, a.intake))}</span> : <span className="cdl__soft">Not in the course data</span>} />
+        <KeyRow k="Census date" v={intakeCensus(a.courseId, a.intake) ? <span className="num">{dayText(intakeCensus(a.courseId, a.intake))}</span> : <span className="cdl__soft">Not in the course data</span>} />
       </>
     ),
     more: (

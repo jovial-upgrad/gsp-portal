@@ -124,7 +124,7 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
 {
   let tx = run(({ terms, enr }) => { terms('rmit').feeBasis = 'Tuition after scholarship'; Object.assign(enr('GSP-23666').fees, { scholarship: 2000, material: 480 }); });
   const net = tx.find((t) => t.id === 'T00492200');
-  ok(/less the scholarship 2,000 and the material fee 480, ÷ 2 = AUD 17,000/.test(stepOf(net, 'Amount')), 'Net tuition’s sum names the material fee', stepOf(net, 'Amount'));
+  ok(/less the scholarship 2,000, ÷ 2 = AUD 17,240/.test(stepOf(net, 'Amount')), 'Net tuition’s sum names the scholarship only (18 Dec: no material fee)', stepOf(net, 'Amount'));
   tx = run(({ terms }) => { terms('rmit').promos = [{ id: 'px', name: 'Test promo', amt: null, cond: {}, pct: 3, combine: 'Additional line' }]; });
   const pr = tx.find((t) => t.app === 'GSP-23666' && t.type === 'Promotion');
   ok(pr && !/gets its share/.test(stepOf(pr, 'Promotion')) && /GSP’s alone/.test(stepOf(pr, 'Promotion')), 'a promotion line says it’s GSP’s alone', stepOf(pr, 'Promotion'));
