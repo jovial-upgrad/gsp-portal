@@ -8,7 +8,7 @@ import { AREAS, STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
 import { catalogue, commState } from './store';
 import { Toggle } from './layout';
-import { ADDL_WHEN_LABEL, EXTRA_FOR, EXTRA_WITH, type AddlPaid, type AddlWhen, type Extra, type ExtraFor, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { EXTRA_FOR, EXTRA_WITH, type AddlPaid, type Extra, type ExtraFor, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -563,6 +563,13 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
   );
 }
 
+/** Jovial, 18 Dec: what each "How and when GSP is paid" choice makes, in words. */
+const paidHint = (p: string, kind: string) =>
+  p === 'First line'
+    ? `One line, ready with the first base commission line${kind === '%' ? ': a % of the first-year fee' : ''}.`
+    : p === 'First year'
+      ? `A line with each of the first year’s base commission lines (e.g. 2 for semesters), each ready with its own${kind === '%' ? ': a % of that line’s fee' : '; the amount on each'}.`
+      : `A line with every base commission line, each ready with its own${kind === '%' ? ': a % of that line’s fee' : '; the amount on each line'}.`;
 const EXTRA_FOR_LABEL: Record<ExtraFor, string> = { 'Every student': 'Per student', 'Once, at a number': 'Milestone', 'By count, per student': 'Tier' };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /* ---------- extra commission (Jovial, 16 Dec: promotions, additional commission and bonus schemes as one) ---------- */
@@ -632,7 +639,7 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, ipOnly = fals
                 <CountBands id={`${id}-cb-${i}`} bands={x.bands} cur={cur} onChange={(bands) => up(i, { bands })} />
               </div>
             ) : onTop ? (
-              <KindValue id={`${id}-v-${i}`} label={x.forWhom === 'Once, at a number' ? 'Pays, once' : 'Pays per student'} pctOf={every && !x.src ? 'the tuition fee' : 'the first-year fee'} kind={x.kind} value={x.value} cur={cur} invalid={bad} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
+              <KindValue id={`${id}-v-${i}`} label={x.forWhom === 'Once, at a number' ? 'Pays, once' : 'Pays per student'} pctOf={every && x.src !== 'bonus' && addlPaidOf({ kind: x.kind, paid: x.paid }) !== 'First line' ? 'each line’s fee' : 'the first-year fee'} kind={x.kind} value={x.value} cur={cur} invalid={bad} onKind={(kind) => up(i, { kind })} onValue={(n) => up(i, { value: n ?? NaN })} />
             ) : (
               <Field id={`${id}-v-${i}-v`} label="Rate" required hint="% of the tuition fee.">
                 <UnitInput id={`${id}-v-${i}-v`} label="Rate" unit="pct" cur={cur} value={Number.isNaN(x.value) ? null : x.value} invalid={bad} onUnit={() => undefined} onValue={(n) => up(i, { value: n ?? NaN })} fixedUnit />
@@ -640,17 +647,8 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, ipOnly = fals
             )}
             {onTop && every && x.src !== 'bonus' && !ipOnly && (
               <>
-                {/* Jovial, 16 Dec: the same term as University terms, Invoice on */}
-                <Field id={`${id}-w-${i}`} label="Invoice on" required hint="The day the line is dated and can be invoiced. It matters when GSP is paid once; otherwise each line is invoiced with its study period or year.">
-                  <SelectInput id={`${id}-w-${i}`} value={x.when} onChange={(e) => up(i, { when: e.target.value as AddlWhen })}>
-                    {ADDL_WHEN.map((w) => (
-                      <option key={w} value={w}>
-                        {ADDL_WHEN_LABEL[w]}
-                      </option>
-                    ))}
-                  </SelectInput>
-                </Field>
-                <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required hint={x.kind === 'Amount' ? 'An amount is paid in full each time: each study period, each year, or once.' : 'A % of each study period’s fee, each year’s fees, or the first-year fee.'}>
+                {/* Jovial, 18 Dec: no Invoice on: each extra line is ready with its base line */}
+                <Field id={`${id}-p-${i}`} label="How and when GSP is paid" required hint={paidHint(addlPaidOf({ kind: x.kind, paid: x.paid }), x.kind)}>
                   <SelectInput id={`${id}-p-${i}`} value={addlPaidOf({ kind: x.kind, paid: x.paid })} onChange={(e) => up(i, { paid: e.target.value as AddlPaid })}>
                     {opts(ADDL_PAID)}
                   </SelectInput>

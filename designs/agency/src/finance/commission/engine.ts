@@ -1119,21 +1119,22 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         const why = condTest(a.cond, p.who, S);
         if (why.length) return;
         const how = addlPaidOf(a);
-        const once = a.when === 'On enrolment' ? e.enrolled : firstDate;
-        // Suman with Jovial, 8 Dec: paid the way the base is (each study period), or each year, or once
+        // Jovial, 18 Dec: no Invoice on: a First line extra is ready with the first base line
+        const once = firstDate;
+        // Jovial, 18 Dec: with every base line, with year 1's base lines, or once with the first
         const base = drafts.filter((d) => d.type === 'Course commission' && d.period != null);
-        const parts = how === 'Once' || !base.length ? [] : how === 'Each year of the course' ? base.filter((d, i) => i === 0 || (d.year ?? 0) !== (base[i - 1].year ?? 0)) : base;
+        const parts = how === 'First line' || !base.length ? [] : how === 'First year' ? base.filter((d) => (d.year ?? 1) <= 1) : base;
         if (!parts.length) {
           drafts.push({ fee: a.kind === '%' ? fyFee : undefined, slot: `ad:${a.id}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc}: ${pct(a.value)} of ${money(fyFee, cur)}` : a.desc, rpWhat: a.desc, amount: a.kind === '%' ? (fyFee * a.value) / 100 : a.value, trigger: once, trace: [...head, step('Additional commission', `${a.desc}: ${a.kind === '%' ? `${money(fyFee, cur)} × ${pct(a.value)}` : `${money(a.value, cur)} fixed`}, ${a.when.toLowerCase()}, paid once.`)] });
           return;
         }
         const n = parts.length;
         parts.forEach((d, i) => {
-          const fee = how === 'Each year of the course' ? round2(base.filter((x) => (x.year ?? 0) === (d.year ?? 0)).reduce((t, x) => t + (x.fee ?? 0), 0), cur) : d.fee ?? 0;
+          const fee = d.fee ?? 0;
           // Jovial, 16 Dec: an amount is paid in full each time (each study period, or each year), never split
           const amount = a.kind === '%' ? (fee * a.value) / 100 : a.value;
-          const label = how === 'Each year of the course' ? `year ${d.year ?? i + 1}` : `study period ${d.period}`;
-          drafts.push({ fee: a.kind === '%' ? fee : undefined, slot: i === 0 ? `ad:${a.id}` : `ad:${a.id}:${d.period}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc} (${label}): ${pct(a.value)} of ${money(fee, cur)}` : `${a.desc} (${label}): ${i + 1} of ${n}`, rpWhat: a.desc, amount, trigger: i === 0 && a.when === 'On enrolment' ? e.enrolled : d.trigger, period: d.period, year: d.year, term: d.term, invoiceFrom: d.invoiceFrom, trace: [...head, step('Additional commission', `${a.desc}, paid ${how.toLowerCase()}: ${a.kind === '%' ? `${money(fee, cur)} × ${pct(a.value)} for ${label}` : `${money(a.value, cur)} in full for ${label}, ${i + 1} of ${n} ${how === 'Each year of the course' ? 'years' : 'study periods'}`}.`)] });
+          const label = `study period ${d.period}`;
+          drafts.push({ fee: a.kind === '%' ? fee : undefined, slot: i === 0 ? `ad:${a.id}` : `ad:${a.id}:${d.period}`, type: 'Additional commission', what: a.kind === '%' ? `${a.desc} (${label}): ${pct(a.value)} of ${money(fee, cur)}` : `${a.desc} (${label}): ${i + 1} of ${n}`, rpWhat: a.desc, amount, trigger: i === 0 && a.when === 'On enrolment' ? e.enrolled : d.trigger, period: d.period, year: d.year, term: d.term, invoiceFrom: d.invoiceFrom, trace: [...head, step('Additional commission', `${a.desc}, paid ${how.toLowerCase()}: ${a.kind === '%' ? `${money(fee, cur)} × ${pct(a.value)} for ${label}` : `${money(a.value, cur)} in full for ${label}, ${i + 1} of ${n} study periods`}.`)] });
         });
       });
       if (first && payable(e)) {

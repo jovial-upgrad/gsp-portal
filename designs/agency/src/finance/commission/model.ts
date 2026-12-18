@@ -494,9 +494,16 @@ export type AddlWhen = (typeof ADDL_WHEN)[number];
  * "How and when GSP is paid". Same as base commission: one line with each study period the base is paid on (a % of that
  * period's fee; an amount paid in full each time: Jovial, 16 Dec). Unset: Same as base commission for a %, Once for an amount.
  */
-export const ADDL_PAID = ['Same as base commission', 'Once', 'Each year of the course'] as const;
-export type AddlPaid = (typeof ADDL_PAID)[number];
-export const addlPaidOf = (a: { kind: string; paid?: AddlPaid }): AddlPaid => a.paid ?? (a.kind === '%' ? ADDL_PAID[0] : ADDL_PAID[1]);
+/**
+ * Jovial, 18 Dec: For all lines (one with every base line, each ready with it), First line (once, a % of the first-year
+ * fee, ready with the first base line) or First year (one with each of year 1's base lines). No Invoice on: each extra
+ * line is ready when its base line is. Saved values read: Same as base commission and Each year of the course as For all
+ * lines, Once as First line.
+ */
+export const ADDL_PAID = ['For all lines', 'First line', 'First year'] as const;
+export type AddlPaid = (typeof ADDL_PAID)[number] | 'Same as base commission' | 'Once' | 'Each year of the course';
+export const addlPaidOf = (a: { kind: string; paid?: AddlPaid }): (typeof ADDL_PAID)[number] =>
+  a.paid === 'Once' ? 'First line' : a.paid === 'Same as base commission' || a.paid === 'Each year of the course' ? 'For all lines' : a.paid ?? (a.kind === '%' ? 'For all lines' : 'First line');
 export type Addl = { id: string; desc: string; kind: AddlKind; value: number; when: AddlWhen; cond?: Cond; paid?: AddlPaid };
 /**
  * Extra commission (Jovial, 16 Dec, after the engineering walkthrough): promotions, additional commission and GSP's bonus
@@ -1162,4 +1169,4 @@ export const condText = (c?: Cond) =>
       ]
         .filter(Boolean)
         .join('; ');
-export const addlText = (a: Addl, cur: string) => `${a.desc}: ${a.kind === '%' ? `${pct(a.value)} of the fee` : money(a.value, cur)}, invoiced on ${ADDL_WHEN_LABEL[a.when].toLowerCase()}; paid ${addlPaidOf(a).toLowerCase()}`;
+export const addlText = (a: Addl, cur: string) => `${a.desc}: ${a.kind === '%' ? `${pct(a.value)} of the fee` : money(a.value, cur)}, paid ${addlPaidOf(a) === 'For all lines' ? 'with every base commission line' : addlPaidOf(a) === 'First line' ? 'once, with the first base commission line' : 'with each of the first year’s base commission lines'}`;
