@@ -229,8 +229,8 @@ export function LineRecord({
     const asButton = (x: MenuItem) => x.id !== 'edit' && (x.id === primary || ['raise1', 'rp-inv', 'request1', 'pay1', 'refund1'].includes(x.id));
     const buttons = all.filter(asButton).sort((x, y) => Number(x.id === primary) - Number(y.id === primary));
     const rest = [...all.filter((x) => !asButton(x)), ...more(t)].filter((x) => x.id !== 'view-inv');
-    // Jovial, 18 Dec: no Copy link under More
-    const menu: MenuItem[] = [...rest.filter((x) => x.id === 'edit'), ...rest.filter((x) => x.id !== 'edit')];
+    // Jovial, 18 Dec: no Copy link and no Edit under More (Edit is on the line's frame, on Overview)
+    const menu: MenuItem[] = rest.filter((x) => x.id !== 'edit');
     return (
       <div className="clr lw lw--page">
         <button type="button" className="clr-back" onClick={onClose}>
@@ -300,8 +300,8 @@ export function LineRecord({
             )}
           </div>
           <div className="lw-foot__acts">
-            {more(t).length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t)} />}
-            {main(t).map((x) => (
+            {more(t).filter((x) => x.id !== 'edit').length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t).filter((x) => x.id !== 'edit')} />}
+            {main(t).filter((x) => x.id !== 'edit').map((x) => (
               <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
                 {x.label}
               </Button>
