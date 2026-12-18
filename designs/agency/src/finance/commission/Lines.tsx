@@ -426,10 +426,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     const month = monthOpen(t, s, today);
     // Jovial, 8 Dec: an action picked in the line's record opens inside it (no second window); only Raise invoice, its
     // invoice and Add lines open on their own, and the record comes back when they close
-    const go = (fn: () => void) => () => {
-      if (openTx === t.id) setInPane(true);
-      fn();
-    };
+    // Jovial, 18 Dec: every action is its own popup, over the record too; only Edit draws in the record (in its frame)
+    const go = (fn: () => void) => () => fn();
     const apart = (fn: () => void) => () => {
       // 15 Dec: a line open as its page stays open under the action's window
       if (openTx === t.id && !asPage) {
@@ -474,18 +472,15 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         : null;
     // Jovial, 10 Dec: one Edit for the line and its Key details: the record opens with Key details to edit above the
     // line's own form (or Key details alone when the line itself can't be changed)
-    const keysEditable = !!setApps && apps.some((a) => a.id === t.app);
-    const editAll = edit || keysEditable
+    // Jovial, 18 Dec: Edit changes the line in its frame on the record's Overview; Key details are edited on its
+    // Application tab (Commission details, one Edit)
+    const editAll = edit
       ? () => {
           if (openTx !== t.id) setEditRow(true);
           setOpenTx(t.id);
           setRecordAt('');
           setInPane(true);
-          if (keysEditable) setKeysOf(t.app);
-          if (edit) {
-            setKeysWith(true);
-            edit();
-          }
+          edit();
         }
       : null;
     const main: MenuItem[] = [
@@ -1194,13 +1189,13 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {(!inPane || !openTx) && sheets}
-      <LineRecord asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} onStageLine={setOpenTx} pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
+      <LineRecord setApps={setApps} asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} onStageLine={setOpenTx} pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{
           preview: (i) => (asPage ? null : (setReturnTo(openTx), setOpenTx(null)), setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })),
           accept: (i) => (acceptRpInvoice(i.id, who.name), say(`${i.file.name} approved: its ${i.txs.length === 1 ? 'line is' : `${i.txs.length} lines are`} Approved, to pay. ${rpName(i.rp)} is told.`)),
-          sendBack: (i) => (setInPane(true), setBack(i.id)),
+          sendBack: (i) => setBack(i.id),
         }} onPeekApp={onlyApp ? undefined : setPeekApp} />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}
       {peekApp && (() => {
