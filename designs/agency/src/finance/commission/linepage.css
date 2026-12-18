@@ -256,3 +256,25 @@ span.clr-link:hover { border-color: var(--line); background: var(--surface); }
   .clr-head__acts { margin-left: 0; justify-content: flex-start; }
   .clr-head__acts > * { flex: 0 1 auto; min-width: 0; }
 }
+
+/* Jovial, 18 Dec: Edit in the same rows. Inside a frame (`.cfr`), a form's fields sit as the rows did: the label on the
+   left where the row's name was, the box (and its hint) on the right where the value was; the rows Edit doesn't change
+   follow as they read. Not in the narrow Key details column (`.cfr--bare`), where label stays above the box. */
+.cfr .lw-pane .iform__grid,
+.cfr:not(.cfr--bare) .cfr__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.cfr .lw-pane .iform__grid > .field,
+.cfr:not(.cfr--bare) .cfr__form > .field { display: grid; grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.6fr); column-gap: var(--sp-16); row-gap: 4px; align-items: center; margin: 0; padding: var(--sp-8) 0; border-top: 1px solid var(--line); }
+.cfr .lw-pane .iform__grid > .field:first-child,
+.cfr:not(.cfr--bare) .cfr__form > .field:first-child { border-top: 0; padding-top: 0; }
+.cfr .lw-pane .iform__grid > .field > .field__label,
+.cfr:not(.cfr--bare) .cfr__form > .field > .field__label { grid-column: 1; grid-row: 1 / span 3; align-self: center; margin: 0; font-size: var(--t-label); font-weight: 400; color: var(--text-3); }
+.cfr .lw-pane .iform__grid > .field > :not(.field__label),
+.cfr:not(.cfr--bare) .cfr__form > .field > :not(.field__label) { grid-column: 2; }
+.cfr .lw-pane .cfr__fixed { border-top: 1px solid var(--line); }
+.cfr .lw-pane .cfr__fixed .clr-row:first-child { padding-top: var(--sp-10, 10px); }
+@media (max-width: 760px) {
+  .cfr .lw-pane .iform__grid > .field,
+  .cfr:not(.cfr--bare) .cfr__form > .field { grid-template-columns: minmax(0, 1fr); }
+  .cfr .lw-pane .iform__grid > .field > *,
+  .cfr:not(.cfr--bare) .cfr__form > .field > * { grid-column: 1; grid-row: auto; }
+}

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { recoveryLeft, typeOf } from './lines';
 import { Icon } from '../../components/Icon';
@@ -34,6 +34,39 @@ export const reducedWords = (t: Pick<Tx, 'reduced'>, rpView = false) =>
   !t.reduced ? '' : rpView ? `Reduced to ${pct(t.reduced.pct)}: the university paid less than GSP invoiced` : `Reduced to ${pct(t.reduced.pct)} because the university paid ${money(t.reduced.paid, t.reduced.currency)} of ${money(t.reduced.invoiced, t.reduced.currency)}`;
 
 /** A line's status; `rpView`: as the RP reads it (Jovial, 18 Dec: Expected before its invoice is asked for, then Invoice requested). */
+/**
+ * Jovial, 18 Dec: a frame that switches between its rows and its form keeps its top where it was on screen, whatever
+ * the change in height (no jump on Edit, Cancel or Save). Pass whether it's editing; put the ref on the frame.
+ */
+export function useKeepTop<T extends HTMLElement = HTMLElement>(editing: boolean) {
+  const ref = useRef<T>(null);
+  const last = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (last.current !== null && Math.abs(top - last.current) > 1) {
+      let box: HTMLElement | null = el.parentElement;
+      while (box && !(box.scrollHeight > box.clientHeight && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      const diff = top - last.current;
+      if (box) box.scrollTop += diff;
+      else window.scrollBy(0, diff);
+    }
+    last.current = el.getBoundingClientRect().top;
+  }, [editing]);
+  // the top it shows at before the next switch (scrolling in between moves it)
+  useLayoutEffect(() => {
+    const save = () => ref.current && (last.current = ref.current.getBoundingClientRect().top);
+    window.addEventListener('scroll', save, true);
+    return () => window.removeEventListener('scroll', save, true);
+  }, []);
+  return ref;
+}
+/**
+ * Jovial, 18 Dec (edit in the same rows): a frame's read-only rows, handed to the form that edits it in place, so the
+ * rows that can't change stay where they were while the others turn into their fields.
+ */
+export const FrameRowsCtx = createContext<ReactNode>(null);
 export const StatusPill = ({ s, rpView }: { s: TxStatus; rpView?: boolean }) => <Pill tone={rpView && rpLabel(s) === 'Expected' ? 'grey' : STATUS_TONE[s]}>{rpView ? rpLabel(s) : s}</Pill>;
 
 /** A file and its Preview, as the Commission tabs and Setup show an agreement, a notice or a contract. */

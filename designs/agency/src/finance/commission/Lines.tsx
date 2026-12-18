@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useViewOnly } from '../../proto/viewOnly';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
@@ -17,7 +17,7 @@ import { sampleFx } from '../../admin/data/config';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
-import { InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
+import { FrameRowsCtx, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { payRecoveries, setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
 import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
@@ -1196,7 +1196,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       )}
 
       {(!inPane || !openTx) && sheets}
-      <LineRecord setApps={setApps} asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} onStageLine={setOpenTx} pane={inPane && openTx ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
+      <LineRecord setApps={setApps} asPage={asPage} onOpenLine={asPage ? setOpenTx : undefined} onStageLine={setOpenTx} pane={inPane && openTx && anySheet ? <SheetInline>{sheets}</SheetInline> : null} keysOpen={inPane && !!keysOf && keysOf === res0.byId.get(openTx ?? '')?.app} top={(t) => menuOf(t).top} id={openTx} res={res0} apps={apps} students={students} who={who} say={say} onClose={closeRecord} onOpenApp={onOpenApp && apps.some((a) => a.id === res0.byId.get(openTx ?? '')?.app) ? (app) => (setOpenTx(null), onOpenApp(app)) : undefined} main={(t) => menuOf(t).foot}
         more={(t) => menuOf(t).more}
         focus={recordAt}
         rpInvoice={{
@@ -1585,7 +1585,10 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   const paidNow = groupOf(t.side, t.status) === 'paid' && monthOpen(t, s, todayIso()) !== month;
   const title = paidNow ? `Edit ${t.id} (paid)` : month ? `Edit ${t.id} (this month)` : locked ? `Due date: ${t.id}` : `Edit ${t.id}`;
   const sub = paidNow ? `${SIDES[t.side]} · ${t.what}. Paid: changed in place, as in Xero once a paid invoice is unlocked. Logged with who and when.` : month ? `${SIDES[t.side]} · ${t.what}. ${t.invoice ? `Invoiced` : t.side === 'rp' ? 'Requested or paid' : 'Paid'} this month, so it’s changed in place until the month ends; after that, a credit note.` : `${SIDES[t.side]} · ${t.what}`;
+  // Jovial, 18 Dec: inside the line's frame, the rows that can't change follow the fields, as they read before Edit
+  const frameRows = useContext(FrameRowsCtx);
   const body = (
+    <>
       <div className="iform__grid">
         <Field id="cov-amount" label={`Amount (${t.currency})`} required={!locked} error={tried ? err.amount : null} hint={locked ? `${hand && !t.invoice && !t.bill && !t.requested ? 'Entered by hand: change it with Correct amount' : `${t.invoice ? `Invoiced on ${t.invoice}` : 'Requested by the RP'}: the amount doesn’t change here`}.${t.side === 'uni' && t.invoice ? (exportedTx(commState(), t.id) ? ' Use Change amount or Credit note: only the difference is posted.' : ' Use Edit amount until it’s in an Export for Xero.') : ''}` : `Worked out: ${money(t.base.amount, t.currency)}${!uni && !month && (t.requested || t.bill) ? '. Asked for from the RP: a change is posted as a difference line of its own' : ''}`}>
           <MoneyInput id="cov-amount" value={locked ? t.amount : amount} disabled={locked} invalid={tried && !!err.amount} onChange={setAmount} />
@@ -1626,6 +1629,8 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
           <TextInput id="cov-reason" value={reason} invalid={tried && !!err.reason} placeholder="Like: the university paid a lower rate for this intake" onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>
+      {frameRows}
+    </>
   );
   if (inline)
     return (
