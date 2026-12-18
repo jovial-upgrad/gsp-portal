@@ -939,3 +939,6 @@
 .cbands--ms .cbands__head, .cbands--ms .cbands__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
 .cbands--ms { max-width: 520px; }
 .cbands--ms > .iadd { justify-self: start; }
+/* Jovial, 18 Dec: Settings › Credits a year, one box per destination */
+.ccredits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8) var(--sp-12); }
+@media (max-width: 640px) { .ccredits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

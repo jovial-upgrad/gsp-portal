@@ -29,6 +29,8 @@ export const sampleSettings = (): Settings => ({
   invoiceFormat: 'GSP-{code}-{year}-{seq}',
   // Jovial, 10 Nov (C6): 10% GST on GSP's invoices to Australian universities; no GST anywhere else
   gst: { Australia: 10 },
+  // Jovial, 18 Dec: a full-time year's credits by destination (no credits on a course: its length in credits uses these)
+  creditsPerYear: { Australia: 48, UK: 120, Canada: 30, 'New Zealand': 120, Ireland: 60, USA: 30 },
   // Jovial, 10 Dec: no region groups; conditions pick countries
   regionGroups: {},
   annuity: { rule: 'Same as year 1', pct: null },
