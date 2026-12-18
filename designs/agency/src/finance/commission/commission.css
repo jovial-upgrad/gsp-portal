@@ -935,3 +935,7 @@
 .ccond__row--uni > .ccond__uni { grid-row: 2; }
 .ccond__row--uni > .icon-btn { grid-row: 2; align-self: end; }
 .ccond__mini { font-size: var(--t-caption); color: var(--text-3); grid-row: 1; }
+/* Jovial, 18 Dec: milestones as rows, like tier bands */
+.cbands--ms .cbands__head, .cbands--ms .cbands__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
+.cbands--ms { max-width: 520px; }
+.cbands--ms > .iadd { justify-self: start; }

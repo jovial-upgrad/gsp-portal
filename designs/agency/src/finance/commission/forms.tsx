@@ -709,7 +709,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       )}
       {(use.amount || use.milestones) && (
         // Jovial, 18 Dec: a milestone is one lump sum across universities, so it has one currency, chosen
-        <Field id="cnt-cur" label="Currency" required={!!use.milestones} optional={!use.milestones} error={show('currency')} hint={use.milestones ? 'The lump sums are paid in this currency.' : 'Leave empty to pay each enrolment in its university’s currency.'}>
+        <Field id="cnt-cur" label="Currency" required={!!use.milestones} optional={!use.milestones} error={show('currency')} hint={use.milestones ? 'The milestone amounts are paid in this currency.' : 'Leave empty to pay each enrolment in its university’s currency.'}>
           <SelectInput id="cnt-cur" value={v.currency ?? ''} placeholder={use.milestones ? 'Choose the currency' : 'Each university’s own'} allowEmpty={!use.milestones} invalid={!!show('currency')} onChange={(e) => set({ currency: e.target.value || undefined })}>
             {fxCodes().map((c) => (
               <option key={c} value={c}>
@@ -791,7 +791,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       {use.milestones && (
         <div className="cform__wide">
           <p className="cform__label">Milestones</p>
-          <p className="cform__hint">A lump sum once GSP is paid for that many enrolments under the notice, even after it ends.</p>
+          <p className="cform__hint">An amount paid once the RP reaches that number of enrolments under the notice (enrolments GSP is paid for), even after the notice ends.</p>
           <MilestonesEditor id="cnt-ms" items={v.milestones ?? []} onChange={(milestones) => set({ milestones })} tried={tried} cur={v.currency} />
         </div>
       )}

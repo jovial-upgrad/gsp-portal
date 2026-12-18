@@ -773,21 +773,36 @@ function CountBands({ id, bands, cur, onChange }: { id: string; bands: CountBand
 
 export const milestoneBad = (m: Milestone) => (!(m.count >= 1) ? 'Enter the number of enrolments.' : !(m.amount > 0) ? 'Enter the milestone’s amount.' : null);
 export function MilestonesEditor({ id, items, onChange, tried, cur }: { id: string; items: Milestone[]; onChange: (m: Milestone[]) => void; tried: boolean; cur?: string }) {
+  // Jovial, 18 Dec: rows like tier bands (Number of enrolments, Amount), Add milestone adds a row
   const up = (i: number, p: Partial<Milestone>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const err = tried ? (items.length ? items.map(milestoneBad).find(Boolean) : 'Add at least one milestone.') : null;
   return (
-    <RuleList id={id} empty="No milestones yet." add="Add milestone" onAdd={() => onChange([...items, { count: NaN, amount: NaN }])} error={tried ? (items.length ? items.map(milestoneBad).find(Boolean) : 'Add at least one milestone.') : null}>
+    <div className="cbands cbands--ms" id={id}>
+      {items.length > 0 && (
+        <div className="cbands__head" aria-hidden="true">
+          <span>Number of enrolments</span>
+          <span>{cur ? `Amount (${cur})` : 'Amount'}</span>
+          <span />
+        </div>
+      )}
       {items.map((m, i) => (
-        <RuleCard key={i} title={`Milestone ${i + 1}`} removeLabel={`Remove milestone ${i + 1}`} onRemove={() => onChange(items.filter((_, j) => j !== i))}>
-          <Field id={`${id}-n-${i}`} label="Enrolments GSP is paid for" required>
-            <TextInput id={`${id}-n-${i}`} inputMode="numeric" value={numText(m.count)} invalid={tried && !(m.count >= 1)} onChange={(e) => up(i, { count: numOf(e.target.value) ?? NaN })} />
-          </Field>
-          {/* Jovial, 17 Dec: the notice's currency in the label (one line, so the two fields line up); none → each university's */}
-          <Field id={`${id}-a-${i}`} label={cur ? `Lump sum (${cur})` : 'Lump sum'} hint={cur ? undefined : 'In each university’s currency'} required>
-            <TextInput id={`${id}-a-${i}`} inputMode="decimal" value={numText(m.amount)} invalid={tried && !(m.amount > 0)} onChange={(e) => up(i, { amount: numOf(e.target.value) ?? NaN })} />
-          </Field>
-        </RuleCard>
+        <div key={i} className="cbands__row">
+          <TextInput id={`${id}-n-${i}`} aria-label={`Milestone ${i + 1}: number of enrolments`} inputMode="numeric" value={numText(Number.isNaN(m.count) ? null : m.count)} invalid={tried && !(m.count >= 1)} onChange={(e) => up(i, { count: numOf(e.target.value) ?? NaN })} />
+          <TextInput id={`${id}-a-${i}`} aria-label={`Milestone ${i + 1}: amount`} inputMode="decimal" value={numText(Number.isNaN(m.amount) ? null : m.amount)} invalid={tried && !(m.amount > 0)} onChange={(e) => up(i, { amount: numOf(e.target.value) ?? NaN })} />
+          <button type="button" className="icon-btn" aria-label={`Remove milestone ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
       ))}
-    </RuleList>
+      {err && (
+        <p className="field__msg field__msg--error" role="alert">
+          {err}
+        </p>
+      )}
+      <button type="button" className="btn btn--secondary btn--sm iadd" onClick={() => onChange([...items, { count: NaN, amount: NaN }])}>
+        <Icon name="plus" size={16} /> Add milestone
+      </button>
+    </div>
   );
 }
 
