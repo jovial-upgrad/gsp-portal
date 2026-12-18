@@ -463,3 +463,5 @@ Decisions that change something already written in the PRD or built in the proto
 | R663 | **Milestones as rows**, like tier bands: Number of enrolments and Amount (in the notice's currency), Add milestone adds a row. | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
 | R664 | **Bonus: currency first, then the amount, on one row; no amount by destination** (one notice per country: the Vietnam bonus is two notices, AUD 300 Australia/NZ and AUD 200 elsewhere). Replaces R654's amount by destination. | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
 | R665 | **% of tuition study-area exceptions only once universities are chosen**; each exception picks some of those universities (searchable, required), with its study area and %. | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
+| R666 | **A bonus has one fixed currency, required** (as a milestone): no "each university's own". Seeded bonuses: NZD, GBP, AUD. | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
+| R667 | **% of tuition hint**: "Worked out on year 1's net tuition fee" (no breakdown of the net). | Jovial, 18 Dec | Notices form | n/a | Done (18 Dec) |
