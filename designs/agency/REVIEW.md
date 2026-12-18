@@ -945,7 +945,7 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [x] **Four commission frequencies only** (Year, Semester, Trimester, Term); no Credit points; Course ends from the CoE; last part-period pro-rated; estimated dates stay Expected. (16 Dec 2026, R613)
 - [x] **When GSP is paid by program level**: sets of levels can have their own. (16 Dec 2026, R614)
 - [x] **Notice benefits: replace or add**, a table in the PRD, enforced in code. Flat share, tiered share and % of tuition replace; bonus and milestone on top (`REPLACES` in model.ts; R652). PRD table still to add. (18 Dec 2026, branch notice-conds)
-- [x] Open question: must levels the university doesn't teach have a rate too? Today only the taught ones are required. Jovial, 18 Dec: yes, every level needs a rate (R690).
+- [x] Open question: must levels the university doesn't teach have a rate too? Today only the taught ones are required. Jovial, 18 Dec: yes, every level needs a rate (R690, 2f98b4b).
 
 # Master Partner portal (Jovial, 14 Dec 2026)
 
