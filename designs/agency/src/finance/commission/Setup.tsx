@@ -24,7 +24,7 @@ import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
 import { ErrorText } from '../../institution/records/parts';
 import { addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
-import { AGREEMENT_STATUSES, COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
+import { benefitLabel, AGREEMENT_STATUSES, COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import './setup-n.css';
@@ -95,7 +95,8 @@ const benefitShort = (n: Notice) => {
   const each = n.currency ? '' : ', in each university’s currency';
   switch (n.benefit) {
     case 'Bonus per enrolment':
-      return `${amt(n.amount)} per enrolment${each}`;
+      // Jovial, 18 Dec: a destination's own amount
+      return (n.amountByDest ?? []).length ? `${(n.amountByDest ?? []).map((r) => `${amt(r.amount)} in ${r.dest}`).join(', ')}${n.amount != null ? `, ${amt(n.amount)} elsewhere` : ''} per enrolment${each}` : `${amt(n.amount)} per enrolment${each}`;
     case 'Share':
       return pct(n.share ?? 0);
     case 'Tiered share':
@@ -502,7 +503,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
                       </td>
                       <td>
                         <span className="cset-benefit">
-                          <span className="cset-benefit__k">{n.benefit}</span>
+                          <span className="cset-benefit__k">{benefitLabel(n.benefit)}</span>
                           <span className="cset-benefit__v num">{benefitShort(n)}</span>
                         </span>
                         {n.benefit === 'Tiered share' && n.bands.length > 0 && <ShareSteps label={n.name} bands={n.bands} />}

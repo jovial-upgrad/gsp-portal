@@ -288,8 +288,9 @@
 .ced__level--years { grid-column: 1 / -1; align-items: start; padding-top: var(--sp-10); padding-bottom: var(--sp-10); }
 .ced__lyear { display: block; font-size: var(--t-caption); font-weight: var(--fw-regular, 400); color: var(--text-3); }
 .ced__years { grid-column: 1 / -1; display: grid; gap: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--line); }
-.ced__year { display: grid; grid-template-columns: minmax(0, 1fr) 196px; align-items: center; gap: var(--sp-12); }
-.ced__yin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4, 4px); }
+.ced__year { display: grid; grid-template-columns: 72px auto; justify-content: start; align-items: center; gap: var(--sp-12); }
+/* Jovial, 18 Dec: the year's box at a fixed width, its remove button always beside it (it was squeezed out of sight) */
+.ced__yin { display: grid; grid-template-columns: 160px 36px; align-items: center; gap: var(--sp-8); }
 .ced__years > .ced__lby { justify-self: start; }
 .ced__yhint { margin: 0; font-size: var(--t-caption); color: var(--text-3); }
 .cunit__fixed { flex: none; min-width: 36px; padding: 0 var(--sp-10); font-size: var(--t-caption); font-weight: var(--fw-medium); color: var(--text-3); text-align: center; }
@@ -340,7 +341,7 @@
 
 @container app (max-width: 900px) {
   .ced__level { grid-template-columns: minmax(0, 1fr) 168px; }
-  .ced__year { grid-template-columns: minmax(0, 1fr) 168px; }
+  .ced__year { grid-template-columns: 64px auto; }
   /* a band on a phone: From and To side by side, what it pays under them */
   .cbands--kinds .cbands__head, .cbands--kinds .cbands__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
   .cbands--kinds .cbands__head > :nth-child(3) { display: none; }
@@ -921,3 +922,10 @@
 .cl-sum dt { font-size: var(--t-label); color: var(--text-2); }
 .cl-sum dd { margin: 0; font-size: var(--t-body); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .cl-sum > div { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); } }
+
+/* Jovial, 18 Dec: conditions you add: Universities (destinations, then universities), Course length, Onshore only */
+.ccond__uni { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8); min-width: 0; }
+.ccond__num { display: inline-flex; align-items: center; gap: var(--sp-8); }
+.ccond__num .control, .ccond__num input { width: 88px; }
+.ccond__note { font-size: var(--t-caption); color: var(--text-2); }
+@media (max-width: 640px) { .ccond__uni { grid-template-columns: 1fr; } }

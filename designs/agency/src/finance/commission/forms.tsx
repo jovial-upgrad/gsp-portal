@@ -16,10 +16,11 @@ import { agreementOn, noticeRpsOf } from './engine';
 import { rpsBlockedByMp } from './mp';
 import { BandsEditor, FilePick, bandsError, numOf, numText } from './parts';
 import { COUNTRIES } from '../../data/partners';
+import { AREAS } from '../../data/courses';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { Segmented, Toggle, VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { agreementWords, diffWords, nextVersion, versionLabel, versionState, versionsOf } from './words';
-import { RuleCard, RuleList, IntakeRange, aheadMonths, MilestonesEditor, milestoneBad } from './editors';
+import { RuleCard, RuleList, MilestonesEditor, milestoneBad, CondEditor, condOpts, cleanCond } from './editors';
 import { commLevels, rpCanUse, acceptedOn, acceptedRps, saveRpView, ctxMps, ctxOf, mpName, rpName, ctxRps, ctxUnis, uniCurrency, newAgreementId, newNoticeId, saveAgreement, saveNotice, saveRecord, saveSettings, useComm } from './store';
 import {
   RP_VIEW_KINDS,
@@ -27,7 +28,8 @@ import {
   type RpView,
   type RpViewKind,
   type RpViewPeriods,
-  BENEFITS,
+  NOTICE_BENEFITS,
+  benefitLabel,
   COUNTED_PER,
   DESTINATIONS,
   SHARE_TYPES,
@@ -40,9 +42,7 @@ import {
 
   type Settings,
   type FileRef,
-  type Level,
   type Notice,
-  intakeText,
   countedText,
   benefitText,
   pct,
@@ -495,6 +495,11 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     const d = edit ? { ...blankNt(), ...edit } : blankNt();
     // Jovial, 16 Dec: a notice saved with universities but no destination opens with their destinations (the same enrolments count)
     if (d.unis.length && !d.dests.length) d.dests = [...new Set(d.unis.map((id) => ctxUnis().find((u) => u.id === id)?.country).filter(Boolean))] as NtDraft['dests'];
+    // Jovial, 18 Dec: program levels and intakes are conditions now; a notice saved with them as fields opens with them as conditions
+    const c0 = { ...(d.cond ?? {}) };
+    if (d.levels.length && !c0.levels) c0.levels = d.levels;
+    if (d.intakeFrom && !c0.from) Object.assign(c0, { from: d.intakeFrom, ...(d.intakeTo ? { to: d.intakeTo } : {}) });
+    d.cond = c0;
     setV(d);
     setTried(false);
     setBig(false);
@@ -513,7 +518,9 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     name: !v.name.trim() ? 'Name the notice.' : s.notices.some((n) => n.id !== v.id && n.name.trim().toLowerCase() === v.name.trim().toLowerCase()) ? 'There’s already a notice with this name.' : null,
     doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : !v.doc ? 'Upload the notice.' : null,
     dates: !v.starts || !v.ends ? 'Choose the dates.' : v.ends <= v.starts ? 'It has to end after it starts.' : null,
-    intake: v.intakeTo && !v.intakeFrom ? 'Choose the first intake month.' : null,
+    intake: v.cond?.to && !v.cond?.from ? 'Choose the first intake month.' : null,
+    amountDest: use.amount && (v.amountByDest ?? []).some((r) => !r.dest || !(r.amount > 0)) ? 'Choose each destination and its amount.' : null,
+    area: use.tuition && (v.tuitionByArea ?? []).some((r) => !r.area || pctBad(r.pct, true)) ? 'Choose each study area and a % from 0 to 100.' : null,
     benefit: !v.benefit ? 'Choose the benefit.' : null,
     amount: use.amount && !(v.amount !== null && v.amount > 0) ? 'Enter the amount.' : null,
     share: use.share && pctBad(v.share, true) ? 'A number from 0 to 100.' : null,
@@ -538,7 +545,14 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
         id: v.id || newNoticeId(),
         doc: v.doc!,
         benefit: b,
-        intakes: v.intakeFrom ? [] : v.intakes ?? [],
+        intakes: v.cond?.from ? [] : v.intakes ?? [],
+        // Jovial, 18 Dec: levels and intakes live in the conditions
+        levels: [],
+        intakeFrom: undefined,
+        intakeTo: undefined,
+        cond: cleanCond(v.cond),
+        amountByDest: u.amount ? (v.amountByDest ?? []).filter((r) => r.amount > 0) : [],
+        tuitionByArea: u.tuition ? (v.tuitionByArea ?? []).filter((r) => r.pct >= 0 && !Number.isNaN(r.pct)) : [],
         amount: u.amount ? v.amount : null,
         share: u.share ? v.share : null,
         bands: u.bands ? v.bands : [],
@@ -561,8 +575,8 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
     return rec?.ownFlat == null && agreementOn(s, rp, todayIso())?.shareType !== 'Flat';
   });
   const tierHint = reach.length
-    ? `The notice is paid on top either way. This changes only RPs on a tiered agreement: ${tiered.length} of the ${reach.length} RPs it reaches${tiered.length ? ` (${tiered.slice(0, 4).map(rpName).join(', ')}${tiered.length > 4 ? ` and ${tiered.length - 4} more` : ''})` : ''}. The rest are on a flat share, so it makes no difference to them.`
-    : 'The notice is paid on top either way. This changes only RPs whose agreement is tiered; choose who it’s for to see how many.';
+    ? `This changes only RPs on a tiered agreement: ${tiered.length} of the ${reach.length} RPs it reaches${tiered.length ? ` (${tiered.slice(0, 4).map(rpName).join(', ')}${tiered.length > 4 ? ` and ${tiered.length - 4} more` : ''})` : ''}. The rest are on a flat share, so it makes no difference to them.`
+    : 'This changes only RPs whose agreement is tiered; choose who it’s for to see how many.';
   // Jovial, 16 Dec (Nesil's green box): what the RP gets, in words, once the benefit's fields are filled; an amount says its
   // number and its currency: the notice's, else the university's (named when the chosen universities or destinations say which)
   const curs = [...new Set((v.unis.length ? v.unis : destUnis.map((u) => u.id)).map(uniCurrency).filter(Boolean))];
@@ -585,7 +599,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
           ? `${(v.milestones ?? []).map((m) => `${amtWords(m.amount)} at ${m.count} ${m.count === 1 ? 'enrolment' : 'enrolments'}`).join('; ')}.`
           : `${benefitText({ ...(v as Notice), tuitionByUni: uniRates, tuitionPct: allOwn ? null : v.tuitionPct ?? null }, uniLabel)}.`;
   return (
-    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time, paid on top of their agreement." onClose={onClose} onSave={save} saveLabel={edit ? 'Save' : 'Add notice'} dirty={dirty}>
+    <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add notice'} sub="An offer to RPs for a time: a share or a % of tuition in place of their agreement’s share, or a bonus or milestone on top." onClose={onClose} onSave={save} saveLabel={edit ? 'Save' : 'Add notice'} dirty={dirty}>
       <NPart n={1} title="The notice">
       <Field id="cnt-name" label="Name" required error={show('name')} className="iform__wide">
         <TextInput id="cnt-name" maxLength={80} value={v.name} invalid={!!show('name')} placeholder="Like: UK Promotion 2026" onChange={(e) => set({ name: e.target.value })} />
@@ -629,36 +643,67 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       </p>
       </NPart>
 
-      <NPart n={3} title="Which enrolments count" text="Leave a field empty for every one.">
-      {/* Jovial, 16 Dec: changing the destinations drops the universities outside them */}
-      <Field id="cnt-dests" label="Destinations" optional>
-        <MultiPick id="cnt-dests" label="Destinations" value={v.dests} options={[...DESTINATIONS]} onChange={(x) => set({ dests: x as NtDraft['dests'], unis: v.unis.filter((id) => x.includes(unis.find((u) => u.id === id)?.country as string)) })} empty="Every destination" />
-      </Field>
-      <Field id="cnt-levels" label="Program levels" optional>
-        <MultiPick id="cnt-levels" label="Program levels" value={v.levels} options={commLevels()} onChange={(x) => set({ levels: x as Level[] })} empty="Every program level" />
-      </Field>
-      {/* Jovial, 4 Dec: notices aren't for institution partners: no partner picker (universities are picked one by one) */}
-      {/* Jovial, 16 Dec: Universities waits for a destination, and lists the universities in the chosen destinations */}
-      <Field id="cnt-unis" label="Universities" optional hint={v.dests.length ? undefined : 'Choose a destination first.'}>
-        <MultiPick id="cnt-unis" label="Universities" value={v.unis.map(uniLabel)} options={destUnis.map((u) => u.name)} onChange={(x) => set({ unis: x.map((n) => unis.find((u) => u.name === n)?.id ?? n) })} empty="Every university" search disabled={!v.dests.length} />
-      </Field>
-      {/* Jovial, 15 Dec (engineering walkthrough): one intake condition, From a month to a month (or no end) */}
-      <Field id="cnt-intake" label="Intakes" optional error={show('intake')} hint={v.intakes?.length && !v.intakeFrom ? `Saved before as months: ${v.intakes.map(intakeText).join(', ')}. Choose From to replace them.` : 'Empty: every intake.'}>
-        <IntakeRange id="cnt-intake" from={v.intakeFrom} to={v.intakeTo} months={aheadMonths(todayIso())} onChange={(intakeFrom, intakeTo) => set({ intakeFrom: intakeFrom || undefined, intakeTo: intakeTo || undefined })} />
-      </Field>
+      {/* Jovial, 18 Dec: which enrolments count is conditions, picked from Add a condition: Universities (a destination first),
+          program levels, study areas, courses (of the areas chosen), intakes, nationality, current country, student type,
+          onshore only, course length */}
+      <NPart n={3} title="Which enrolments count" text="Every enrolment of these RPs, unless you add conditions.">
+      <div className="iform__wide">
+        <CondEditor
+          id="cnt-cond"
+          value={v.cond}
+          onChange={(cond) => set({ cond })}
+          o={condOpts(v.unis.length ? v.unis : null, commLevels(), s.settings.regionGroups ?? {}, todayIso())}
+          only={['unis', 'levels', 'areas', 'courses', 'campuses', 'modes', 'from', 'regions', 'countries', 'studentTypes', 'onshore', 'minMonths']}
+          uni={{ dests: v.dests, unis: v.unis, dOpts: [...DESTINATIONS], all: unis, onChange: (dests, us) => set({ dests: dests as NtDraft['dests'], unis: us }) }}
+        />
+        {show('intake') && <ErrorText>{show('intake')}</ErrorText>}
+      </div>
       </NPart>
 
       <NPart n={4} title="What the RP gets">
       <Field id="cnt-benefit" label="Benefit" required error={show('benefit')}>
         <SelectInput id="cnt-benefit" value={v.benefit} placeholder="Choose the benefit" invalid={!!show('benefit')} onChange={(e) => set({ benefit: e.target.value as Benefit })}>
-          {options(BENEFITS)}
+          {/* Jovial, 18 Dec: five benefits; a notice saved with Share plus amount per enrolment keeps it on the list */}
+          {[...NOTICE_BENEFITS, ...(v.benefit && !(NOTICE_BENEFITS as readonly string[]).includes(v.benefit) ? [v.benefit] : [])].map((b) => (
+            <option key={b} value={b}>
+              {benefitLabel(b)}
+            </option>
+          ))}
         </SelectInput>
       </Field>
       <span aria-hidden="true" />
       {use.amount && (
-        <Field id="cnt-amount" label={`Amount per enrolment (${v.currency || 'the university’s currency'})`} required error={show('amount')} hint="Choose the currency below. Bonuses from two notices add up.">
+        <Field id="cnt-amount" label={`Amount per enrolment (${v.currency || 'the university’s currency'})`} required error={show('amount')} hint="Choose the currency below. Paid on top of the RP’s agreement; only one bonus is paid per student.">
           <TextInput id="cnt-amount" inputMode="decimal" value={numText(v.amount)} invalid={!!show('amount')} onChange={(e) => set({ amount: numOf(e.target.value) })} />
         </Field>
+      )}
+      {use.amount && v.benefit === 'Bonus per enrolment' && (
+        // Jovial, 18 Dec (Vietnam bonus: AUD 300 in Australia or New Zealand, AUD 200 elsewhere): a destination's own amount
+        <div className="cform__wide">
+          <p className="cform__label">Amount by destination</p>
+          <p className="cform__hint">A destination’s own amount, in place of the one above. Only one bonus is paid per student: a notice naming the RP first, then the higher amount.</p>
+          {(v.amountByDest ?? []).map((r, i) => (
+            <div key={i} className="cform__row" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 40px' }}>
+              <SelectInput id={`cnt-ad-d-${i}`} aria-label={`Destination ${i + 1}`} placeholder="Destination" value={r.dest} onChange={(e) => set({ amountByDest: (v.amountByDest ?? []).map((x, j) => (j === i ? { ...x, dest: e.target.value } : x)) })}>
+                {DESTINATIONS.filter((d) => d === r.dest || !(v.amountByDest ?? []).some((x) => x.dest === d)).map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </SelectInput>
+              <TextInput id={`cnt-ad-a-${i}`} aria-label={`Amount in destination ${i + 1}`} inputMode="decimal" value={numText(Number.isNaN(r.amount) ? null : r.amount)} onChange={(e) => set({ amountByDest: (v.amountByDest ?? []).map((x, j) => (j === i ? { ...x, amount: numOf(e.target.value) ?? NaN } : x)) })} />
+              <button type="button" className="icon-btn" aria-label={`Remove destination ${i + 1}`} onClick={() => set({ amountByDest: (v.amountByDest ?? []).filter((_, j) => j !== i) })}>
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          ))}
+          {show('amountDest') && <ErrorText>{show('amountDest')}</ErrorText>}
+          <div>
+          <Button variant="secondary" size="sm" onClick={() => set({ amountByDest: [...(v.amountByDest ?? []), { dest: '', amount: NaN }] })}>
+              Add a destination’s amount
+            </Button>
+          </div>
+        </div>
       )}
       {(use.amount || use.milestones) && (
         <Field id="cnt-cur" label="Currency" optional hint="Leave empty to pay each enrolment in its university’s currency.">
@@ -690,6 +735,41 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
             ))}
           </div>
           {show('tuitionUni') && <ErrorText>{show('tuitionUni')}</ErrorText>}
+        </div>
+      )}
+      {use.tuition && (
+        // Jovial, 18 Dec (Nepal: ULaw 15% on Law, 20% on the rest): a study area's own %, at one university or all of them
+        <div className="cform__wide">
+          <p className="cform__label">Exceptions by study area</p>
+          <p className="cform__hint">A study area’s own %, in place of the university’s. Leave University empty for every university.</p>
+          {(v.tuitionByArea ?? []).map((r, i) => (
+            <div key={i} className="cform__row" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 96px 40px' }}>
+              <SelectInput id={`cnt-ta-u-${i}`} aria-label={`Study area exception ${i + 1}: university`} placeholder="Every university" allowEmpty value={r.uni ?? ''} onChange={(e) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((x, j) => (j === i ? { ...x, uni: e.target.value || undefined } : x)) })}>
+                {(v.unis.length ? v.unis : destUnis.map((u) => u.id)).map((id) => (
+                  <option key={id} value={id}>
+                    {uniLabel(id)}
+                  </option>
+                ))}
+              </SelectInput>
+              <SelectInput id={`cnt-ta-a-${i}`} aria-label={`Study area exception ${i + 1}: study area`} placeholder="Study area" value={r.area} onChange={(e) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((x, j) => (j === i ? { ...x, area: e.target.value } : x)) })}>
+                {AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </SelectInput>
+              <TextInput id={`cnt-ta-p-${i}`} aria-label={`Study area exception ${i + 1}: %`} inputMode="decimal" placeholder="%" value={numText(Number.isNaN(r.pct) ? null : r.pct)} onChange={(e) => set({ tuitionByArea: (v.tuitionByArea ?? []).map((x, j) => (j === i ? { ...x, pct: numOf(e.target.value) ?? NaN } : x)) })} />
+              <button type="button" className="icon-btn" aria-label={`Remove study area exception ${i + 1}`} onClick={() => set({ tuitionByArea: (v.tuitionByArea ?? []).filter((_, j) => j !== i) })}>
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          ))}
+          {show('area') && <ErrorText>{show('area')}</ErrorText>}
+          <div>
+          <Button variant="secondary" size="sm" onClick={() => set({ tuitionByArea: [...(v.tuitionByArea ?? []), { area: '', pct: NaN }] })}>
+              Add a study area exception
+            </Button>
+          </div>
         </div>
       )}
       {use.tuition && !allOwn && (

@@ -68,10 +68,12 @@ try {
     // Jovial, 17 Dec (V17): recoveries are shown from the day they're made (journey 9.2), so they aren't counted here
     const notAsked = rpl.filter((t) => t.type !== 'Recovery' && !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Sent back'].includes(t.status));
     const shownEarly = notAsked.filter((t) => t.rpSees);
+    // Jovial, 18 Dec: a % of tuition notice's line (tp:) replaces the agreement's, so it shows in year 1 as the commission does
+    const tpLine = (t) => (t.key ?? '').split('|')[2]?.startsWith('tp:');
     // Jovial, 2 Dec (Q13): the first year's course commission (every study period of year 1), not only study period 1
-    ok('R112 before a request the RP sees only its first year’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => ['Course commission', 'Promotion', 'Adjustment'].includes(t.type) && (t.year ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => (t.year ?? 1) !== 1).map((t) => t.id).join(','));
+    ok('R112 before a request the RP sees only its first year’s course commission, as an estimate', shownEarly.length > 0 && shownEarly.every((t) => (['Course commission', 'Promotion', 'Adjustment'].includes(t.type) || tpLine(t)) && (t.year ?? 1) === 1 && model.RP_ESTIMATE.includes(t.status)), shownEarly.filter((t) => (t.year ?? 1) !== 1).map((t) => t.id).join(','));
     ok('R112 before a request: both of year 1’s study periods can show', shownEarly.some((t) => (t.period ?? 1) > 1) || !rpl.some((t) => (t.year ?? 1) === 1 && (t.period ?? 1) > 1));
-    ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => t.type === 'Bonus' || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
+    ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => (t.type === 'Bonus' && !tpLine(t)) || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
     ok('R112 Ready to request is hidden from the RP but its first year’s estimates', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.year ?? 1) === 1)));
     ok('R112 (Jovial, 3 Dec: R214 reverted) the RP reads Expected and Ready to request as Estimate, Invoice requested as To invoice', model.rpLabel('Expected') === 'Estimate' && model.rpLabel('Ready to request') === 'Estimate' && model.rpLabel('Invoice requested') === 'To invoice' && model.rpLabel('Paid') === 'Paid');
     ok('R112 nothing asks for an invoice by itself', !s0.requests.some((r) => r.by === 'System'));

@@ -27,7 +27,7 @@ import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, setLineStatus, followUniLine, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
-import { CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
+import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { XeroExportSheet } from './XeroExport';
 import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix } from './credit';
@@ -1860,7 +1860,7 @@ function NoticePickSheet({ t, res, onClose, onDone }: { t: Tx | null; res: Resul
             return (
               <Checkbox key={id} id={`cpick-${id}`} checked={on.includes(id)} onChange={() => setOn((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))}>
                 {n?.name ?? id}
-                {n ? <span className="cmuted"> · {n.benefit}</span> : null}
+                {n ? <span className="cmuted"> · {benefitLabel(n.benefit)}</span> : null}
               </Checkbox>
             );
           })}

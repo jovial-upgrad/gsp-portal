@@ -240,6 +240,16 @@ export type RpRecord = { rp: string; agreement: string; from: string; /** Jovial
  */
 export const BENEFITS = ['Bonus per enrolment', 'Share', 'Tiered share', 'Share plus amount per enrolment', 'Milestone', '% of tuition'] as const;
 /**
+ * Jovial, 18 Dec (the real notices): five benefits. A flat share, a tiered share and a % of tuition replace the RP's
+ * agreement share; a bonus and a milestone are paid on top. "Share plus amount per enrolment" is gone (a share notice and
+ * a bonus notice do it, as Vietnam's two documents do); notices saved with it still work.
+ */
+export const NOTICE_BENEFITS = ['Bonus per enrolment', 'Share', 'Tiered share', 'Milestone', '% of tuition'] as const satisfies readonly Benefit[];
+/** A benefit's words: the saved value Share reads "Flat share". */
+export const benefitLabel = (b: string) => (b === 'Share' ? 'Flat share' : b);
+/** Jovial, 18 Dec: does the benefit replace the agreement's share (else it's paid on top)? */
+export const REPLACES: Record<string, boolean> = { 'Bonus per enrolment': false, Share: true, 'Tiered share': true, 'Share plus amount per enrolment': true, Milestone: false, '% of tuition': true };
+/**
  * How a share notice combines with the RP's own terms (D12): it adds on top, or it's a separate box (not counted in the
  * RP's tier). Q142 (Jovial, 16 Nov): the options in plain words. Jovial, 14 Dec (Deepesh, 10 Dec): no "higher of the two"
  * (one notice goes to RPs on different contracts, so there's nothing to compare): a notice is worked out on its own and
@@ -293,6 +303,12 @@ export type Notice = {
   tuitionPct?: number | null;
   /** % of tuition per university (Jovial, 30 Nov): a chosen university's own %, in place of `tuitionPct`. */
   tuitionByUni?: { uni: string; pct: number }[];
+  /** Jovial, 18 Dec (Nepal: ULaw 15% on Law, 20% the rest): a study area's own % at a university (no university: everywhere). */
+  tuitionByArea?: { uni?: string; area: string; pct: number }[];
+  /** Jovial, 18 Dec (Vietnam bonus: AUD 300 in Australia or New Zealand, AUD 200 elsewhere): a destination's own amount. */
+  amountByDest?: { dest: string; amount: number }[];
+  /** Jovial, 18 Dec: which enrolments count, as conditions (program level, study area, courses, intake, nationality, current country, student type, onshore, course length). Destinations and universities stay `dests` and `unis`. */
+  cond?: Cond;
   /** The RPs (by id) that may use it, alongside every RP in `regions` (Jovial, 2 Dec: either or both). */
   rps: string[];
   /** Master partners it's issued to (Jovial, 2 Dec): it raises only the MP's own lines, on its RPs' enrolments. */
@@ -402,7 +418,7 @@ export type Charge = { unit: ChargeUnit; n: number | null };
  * Jovial, 2 Dec (A12): `notLevels`, every level except these ("everything but English"); `courseTypes`, direct entry or a
  * pathway (a course's type comes from its level, by Settings' pathway levels).
  */
-export type Cond = { from?: string; to?: string; intakes?: string[]; /** The student's nationality (the countries chosen). */ regions?: string[]; /** Jovial, 15 Dec: the country the student lives in now (the student record's country). */ countries?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[]; /** Jovial with Suman, 15 Dec: study modes (Full time, Part time, Online, Blended, Pathway). */ modes?: string[] };
+export type Cond = { from?: string; to?: string; intakes?: string[]; /** The student's nationality (the countries chosen). */ regions?: string[]; /** Jovial, 15 Dec: the country the student lives in now (the student record's country). */ countries?: string[]; courses?: string[]; levels?: Level[]; notLevels?: Level[]; courseTypes?: CourseType[]; campuses?: string[]; /** Jovial with Suman, 15 Dec: study modes (Full time, Part time, Online, Blended, Pathway). */ modes?: string[]; /** Jovial, 18 Dec: the course's study areas (Admin's list). */ areas?: string[]; /** Jovial, 18 Dec: the application's student type (New, Progression, Transfer: asked where Settings says). */ studentTypes?: string[]; /** Jovial, 18 Dec: onshore only: the student's current country is the application's destination. */ onshore?: boolean; /** Jovial, 18 Dec (Vietnam bonus): courses this many months long or longer. */ minMonths?: number };
 /** A course's type (Jovial, 2 Dec): direct entry, or a pathway (Settings' pathway levels). */
 export const COURSE_TYPES = ['Direct entry', 'Pathway'] as const;
 export type CourseType = (typeof COURSE_TYPES)[number];
@@ -415,7 +431,7 @@ export const CHARGE_CHOICES = CHARGE_UNITS.filter((x) => x.label !== 'Fees up to
  * (`bands`: the row's students counted on their own, as the terms count, the band setting the row's rate or amount).
  * `region` and `period` are the old single country and study period, still read for records saved with them.
  */
-export type RateRow = { level?: Level; course?: string; campus?: string; regions?: string[]; /** Jovial, 15 Dec: the student's current country. */ countries?: string[]; intakes?: string[]; /** Jovial with Suman, 15 Dec: the course's study modes. */ modes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null; /** Jovial with Suman, 15 Dec: the rate by year of the course (year 2 on; the last carries on); `pct` is year 1. */ yearPcts?: number[] };
+export type RateRow = { /** Jovial, 18 Dec: an exception's other conditions (study area, student type, onshore, course length). */ cond?: Cond; level?: Level; course?: string; campus?: string; regions?: string[]; /** Jovial, 15 Dec: the student's current country. */ countries?: string[]; intakes?: string[]; /** Jovial with Suman, 15 Dec: the course's study modes. */ modes?: string[]; bands?: Band[]; region?: string; period?: string; pct: number | null; amt: number | null; /** Jovial with Suman, 15 Dec: the rate by year of the course (year 2 on; the last carries on); `pct` is year 1. */ yearPcts?: number[] };
 /** How a university promotion combines with the rate: the higher wins, it replaces the rate, or it adds its own line. */
 export const PROMO_COMBINES = ['Highest wins', 'Replaces the rate', 'Additional line'] as const;
 export type PromoCombine = (typeof PROMO_COMBINES)[number];
@@ -432,7 +448,7 @@ export type BonusPer = (typeof BONUS_PER)[number];
 /** Jovial, 10 Dec: what each way of paying a bonus scheme means, in the picker. */
 export const BONUS_PER_LABEL: Record<BonusPer, string> = { 'Per student': 'Every student', 'At a number': 'Once, at a number', 'By count': 'By count, per student' };
 export type CountBand = { from: number; to: number | null; value: number; kind: AddlKind };
-export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; retro: boolean; perCountry: boolean; /** Jovial, 16 Dec: per country by nationality (unset) or where the student lives now. */ countryBy?: CountryBy; cond: Cond };
+export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlKind; value: number; threshold: number | null; bands: CountBand[]; countedPer?: UniCountedPer; /** Jovial, 18 Dec: its own academic year's first month. */ yearStart?: number; retro: boolean; perCountry: boolean; /** Jovial, 16 Dec: per country by nationality (unset) or where the student lives now. */ countryBy?: CountryBy; cond: Cond };
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
 /** The work rules commission tasks come from (Admin › Work rules). */
@@ -503,6 +519,8 @@ export type Extra = {
   threshold: number | null;
   bands: CountBand[];
   countedPer?: UniCountedPer;
+  /** Jovial, 18 Dec: an academic year's first month, when this item counts per academic year. */
+  yearStart?: number;
   retro: boolean;
   perCountry: boolean;
   countryBy?: CountryBy;
@@ -518,7 +536,7 @@ export function toExtras(t: { promos?: Promo[]; addl?: Addl[]; bonus?: BonusSche
   return [
     ...(t.promos ?? []).map((p): Extra => ({ ...blankExtra(), id: p.id, src: 'promo', name: p.name, kind: p.amt != null ? 'Amount' : '%', value: p.amt ?? p.pct ?? NaN, withBase: WITH_OF[p.combine], forWhom: 'Every student', cond: p.cond ?? {} })),
     ...(t.addl ?? []).map((a): Extra => ({ ...blankExtra(), id: a.id, src: 'addl', name: a.desc, kind: a.kind, value: a.value, withBase: 'On top, as its own line', forWhom: 'Every student', when: a.when, paid: a.paid, cond: a.cond ?? {} })),
-    ...(t.bonus ?? []).map((b): Extra => ({ ...blankExtra(), id: b.id, src: 'bonus', name: b.name, kind: b.kind, value: b.value, withBase: 'On top, as its own line', forWhom: (Object.keys(PER_OF) as ExtraFor[]).find((k) => PER_OF[k] === b.per) ?? 'Every student', threshold: b.threshold, bands: b.bands, countedPer: b.countedPer, retro: b.retro, perCountry: b.perCountry, countryBy: b.countryBy, cond: b.cond ?? {} })),
+    ...(t.bonus ?? []).map((b): Extra => ({ ...blankExtra(), id: b.id, src: 'bonus', name: b.name, kind: b.kind, value: b.value, withBase: 'On top, as its own line', forWhom: (Object.keys(PER_OF) as ExtraFor[]).find((k) => PER_OF[k] === b.per) ?? 'Every student', threshold: b.threshold, bands: b.bands, countedPer: b.countedPer, yearStart: b.yearStart, retro: b.retro, perCountry: b.perCountry, countryBy: b.countryBy, cond: b.cond ?? {} })),
   ];
 }
 /** Extra commission items back as the engine's three kinds. `ipOnly`: IP terms, which keep bonus schemes only. */
@@ -526,7 +544,7 @@ export function fromExtras(xs: Extra[], ipOnly = false): { promos: Promo[]; addl
   const out = { promos: [] as Promo[], addl: [] as Addl[], bonus: [] as BonusScheme[] };
   for (const x of xs) {
     const name = x.name.trim();
-    const scheme = (): BonusScheme => ({ id: x.id, name, per: PER_OF[x.forWhom], kind: x.kind, value: x.forWhom === 'By count, per student' ? 0 : x.value, threshold: x.forWhom === 'Once, at a number' ? x.threshold : null, bands: x.forWhom === 'By count, per student' ? x.bands : [], countedPer: x.countedPer, retro: x.retro, perCountry: x.perCountry, ...(x.perCountry && x.countryBy ? { countryBy: x.countryBy } : {}), cond: x.cond });
+    const scheme = (): BonusScheme => ({ id: x.id, name, per: PER_OF[x.forWhom], kind: x.kind, value: x.forWhom === 'By count, per student' ? 0 : x.value, threshold: x.forWhom === 'Once, at a number' ? x.threshold : null, bands: x.forWhom === 'By count, per student' ? x.bands : [], countedPer: x.countedPer, ...(x.countedPer === 'Academic year' && x.yearStart ? { yearStart: x.yearStart } : {}), retro: x.retro, perCountry: x.perCountry, ...(x.perCountry && x.countryBy ? { countryBy: x.countryBy } : {}), cond: x.cond });
     if (ipOnly) out.bonus.push(scheme());
     else if (x.withBase !== 'On top, as its own line') out.promos.push({ id: x.id, name, pct: x.value, amt: null, combine: x.withBase === 'Higher of the two' ? 'Highest wins' : 'Replaces the rate', cond: x.cond });
     else if (x.forWhom !== 'Every student' || x.src === 'bonus') out.bonus.push(scheme());
@@ -1038,7 +1056,10 @@ export const tuitionText = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, name
   return `${own.map((r) => `${nameOf(r.uni)} ${pct(r.pct)}`).join(', ')} of the tuition fee${n.tuitionPct != null ? `; ${pct(n.tuitionPct)} at every other university` : ''}`;
 };
 /** The % of tuition a notice gives at a university: its own rate, else the notice's (null: none). */
-export const tuitionPctAt = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni'>, uni: string) => (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
+export const tuitionPctAt = (n: Pick<Notice, 'tuitionPct' | 'tuitionByUni' | 'tuitionByArea'>, uni: string, area?: string) =>
+  (area ? (n.tuitionByArea ?? []).find((r) => r.area === area && r.uni === uni)?.pct ?? (n.tuitionByArea ?? []).find((r) => r.area === area && !r.uni)?.pct : undefined) ?? (n.tuitionByUni ?? []).find((r) => r.uni === uni)?.pct ?? n.tuitionPct ?? null;
+/** Jovial, 18 Dec: a bonus notice's amount in a destination: its own, else the notice's. */
+export const bonusAmountIn = (n: Pick<Notice, 'amount' | 'amountByDest'>, dest: string) => (n.amountByDest ?? []).find((r) => r.dest === dest)?.amount ?? n.amount ?? null;
 /**
  * Jovial, 15 Dec: only one % of tuition notice applies to an application. Of those covering it at this university, a
  * notice that names the RP beats one given by region; then the higher %; then the one issued first. Returns the one
@@ -1056,15 +1077,15 @@ export function tuitionNoticeFor<N extends Pick<Notice, 'id' | 'name' | 'benefit
   const why = names(win) > names(next) ? 'it names the RP; the others are by region' : (tuitionPctAt(win, uni) ?? 0) > (tuitionPctAt(next, uni) ?? 0) ? 'its % is the highest' : 'it was issued first';
   return { win, why, lost };
 }
-export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'tuitionByUni' | 'combine' | 'countsToTier' | 'currency'>, nameOf?: (id: string) => string) =>
+export const benefitText = (n: Pick<Notice, 'benefit' | 'amount' | 'share' | 'bands' | 'milestones' | 'tuitionPct' | 'tuitionByUni' | 'combine' | 'countsToTier' | 'currency'> & Partial<Pick<Notice, 'amountByDest' | 'tuitionByArea'>>, nameOf?: (id: string) => string) =>
   (n.benefit === 'Bonus per enrolment'
-    ? `${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} bonus per enrolment${n.currency ? '' : ', in each university’s currency'}`
+    ? `${(n.amountByDest ?? []).map((r) => `${n.currency ? `${n.currency} ` : ''}${r.amount.toLocaleString('en-GB')} in ${r.dest}, `).join('')}${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} bonus per enrolment${(n.amountByDest ?? []).length ? ' elsewhere' : ''}${n.currency ? '' : ', in each university’s currency'}, on top of the agreement (one bonus per student)`
     : n.benefit === 'Tiered share'
       ? `Share ${bandsText(n.bands)} (in place of the agreement’s)`
       : n.benefit === 'Milestone'
         ? `Milestones: ${(n.milestones ?? []).map((m) => `${m.count} ${m.count === 1 ? 'enrolment' : 'enrolments'} → ${n.currency ? `${n.currency} ` : ''}${m.amount.toLocaleString('en-GB')}`).join(', ')}`
         : n.benefit === '% of tuition'
-          ? tuitionText(n, nameOf)
+          ? `${tuitionText(n, nameOf)}${(n.tuitionByArea ?? []).map((r) => `; ${r.area}${r.uni ? ` at ${nameOf ? nameOf(r.uni) : r.uni}` : ''}: ${pct(r.pct)}`).join('')}`
           : n.benefit === 'Share plus amount per enrolment'
             ? `Share ${pct(n.share ?? 0)} (in place of the agreement’s) plus ${n.currency ? `${n.currency} ` : ''}${(n.amount ?? 0).toLocaleString('en-GB')} per enrolment${n.currency ? '' : ', in each university’s currency'}`
             : `Share ${pct(n.share ?? 0)} (in place of the agreement’s)`) + (n.benefit === 'Tiered share' && !countsToTier(n) ? ' (not counted toward the RP’s own tier)' : '');

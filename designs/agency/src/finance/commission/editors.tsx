@@ -1,14 +1,14 @@
 import { DateInput } from '../../components/DateInput';
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { MultiPick } from '../../components/MultiPick';
 import { Field, SelectInput, TextInput } from '../../components/forms';
 import { COUNTRIES } from '../../data/partners';
-import { STUDY_MODES } from '../../data/courses';
+import { AREAS, STUDY_MODES } from '../../data/courses';
 import { BandsEditor, numOf, numText, UnitInput, bandsError } from './parts';
-import { catalogue } from './store';
+import { catalogue, commState } from './store';
 import { Toggle } from './layout';
-import { ADDL_WHEN_LABEL, COUNTRY_BY, type CountryBy, EXTRA_FOR, EXTRA_WITH, type AddlPaid, type AddlWhen, type Extra, type ExtraFor, type ExtraWith, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
+import { ADDL_WHEN_LABEL, EXTRA_FOR, EXTRA_WITH, type AddlPaid, type AddlWhen, type Extra, type ExtraFor, type UniCountedPer, ADDL_KINDS, countedText, ADDL_PAID, ADDL_WHEN, addlPaidOf, BONUS_PER, BONUS_PER_LABEL, COMM_LEVELS, PROMO_COMBINES, UNI_COUNTED_PER, type Addl, type AddlKind, type BandBonus, type BonusScheme, type Cond, type CountBand, type Level, type Milestone, type Promo, type RateRow } from './model';
 
 /*
  * Structured editors for the terms forms (Jovial, 11 Nov: clean forms, easy to understand). Each rule is a row of
@@ -20,7 +20,7 @@ let seq = 0;
 export const newRowId = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
 
 /** What a condition can be chosen from, for one university (or every university, on a group). */
-export type CondOpts = { levels: string[]; courses: string[]; campuses: string[]; regions: string[]; /** Jovial, 15 Dec: countries a student can live in (the student's current country). */ countries: string[]; /** Jovial, 15 Dec: the intake condition's months, this month to 12 months ahead. */ ahead: { value: string; label: string }[]; intakes: { value: string; label: string }[]; /** Settings' region groups, so a region and its own countries aren't both picked (QA r3, S11). */ groups?: Record<string, string[]>; /** The day the version being edited starts: intakes before it never use it (QA r3, S11). */ from?: string };
+export type CondOpts = { levels: string[]; courses: string[]; /** Jovial, 18 Dec: study areas, each course's area (Courses filters by the areas chosen), and Settings' student types. */ areas?: string[]; areaOf?: Record<string, string>; studentTypes?: string[]; campuses: string[]; regions: string[]; /** Jovial, 15 Dec: countries a student can live in (the student's current country). */ countries: string[]; /** Jovial, 15 Dec: the intake condition's months, this month to 12 months ahead. */ ahead: { value: string; label: string }[]; intakes: { value: string; label: string }[]; /** Settings' region groups, so a region and its own countries aren't both picked (QA r3, S11). */ groups?: Record<string, string[]>; /** The day the version being edited starts: intakes before it never use it (QA r3, S11). */ from?: string };
 const MONTH = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 /** Intake months from last January to the end of the year after next (a calendar, not data). */
 const intakeMonths = (today: string) => {
@@ -83,6 +83,9 @@ export function condOpts(unis: string[] | null, levels: readonly string[], group
   const all = intakeMonths(today);
   return {
     levels: [...levels],
+    areas: [...AREAS],
+    areaOf: Object.fromEntries(cs.filter((c) => c.area).map((c) => [c.name, c.area!])),
+    studentTypes: [...(commState().settings.studentTypes ?? [])],
     courses: [...new Set(cs.map((c) => c.name))].sort(),
     campuses: [...new Set(cs.map((c) => c.campus).filter(Boolean))].sort(),
     regions: [...Object.keys(groups), ...COUNTRIES.map((c) => c.name)],
@@ -98,11 +101,6 @@ export function condOpts(unis: string[] | null, levels: readonly string[], group
 const inside = (groups: Record<string, string[]> | undefined, outer: string, x: string) => outer !== x && (groups?.[outer] ?? []).some((c) => c.toLowerCase() === x.toLowerCase());
 export const pruneRegions = (xs: string[], groups?: Record<string, string[]>) => xs.filter((x) => !xs.some((y) => inside(groups, y, x)));
 const regionChoices = (chosen: string[], all: string[], groups?: Record<string, string[]>) => [...new Set([...chosen, ...all])].filter((x) => chosen.includes(x) || !chosen.some((y) => inside(groups, y, x)));
-/** "Includes India, Nepal, …": what a chosen region already covers. */
-const regionHint = (chosen: string[], groups?: Record<string, string[]>) => {
-  const g = chosen.filter((x) => (groups?.[x] ?? []).length);
-  return g.length ? `${g.join(', ')} already ${g.length === 1 ? 'covers its' : 'cover their'} countries.` : undefined;
-};
 /** "Jul 2026 starts before this version (from 2 Dec 2026), so it can't use it." */
 const earlyIntakes = (intakes: string[] | undefined, from?: string) => {
   const early = from ? (intakes ?? []).filter((m) => m < from.slice(0, 7)) : [];
@@ -180,7 +178,10 @@ function KindValue({ id, label, kind, value, cur, onKind, onValue, invalid, pctO
 /* ---------- conditions ---------- */
 
 const COND_KINDS = [
+  // Jovial, 18 Dec: Universities (a destination first, then its universities) when the editor is given them (notices)
+  { key: 'unis', label: 'Universities' },
   { key: 'levels', label: 'Program levels' },
+  { key: 'areas', label: 'Study areas' },
   // Jovial, 15 Dec 10:07–10:09: no "Every level except" (Program levels does it) and no "Course type": a pathway is a
   // course whose study mode is Pathway, nothing else
   { key: 'modes', label: 'Study mode' },
@@ -189,6 +190,9 @@ const COND_KINDS = [
   // Jovial, 15 Dec (engineering walkthrough): the student's current country (contracts go by it), and nationality kept too
   { key: 'countries', label: 'Student’s current country' },
   { key: 'regions', label: 'Student’s nationality' },
+  { key: 'studentTypes', label: 'Student type' },
+  { key: 'onshore', label: 'Onshore only' },
+  { key: 'minMonths', label: 'Course length' },
   // one intake condition, From (required) to To (optional); Intake months and Intakes to stay only on rules saved with them
   { key: 'from', label: 'Intakes' },
   { key: 'intakes', label: 'Intake months' },
@@ -196,54 +200,114 @@ const COND_KINDS = [
 ] as const;
 /** Conditions kept only for rules saved with them (Jovial, 15 Dec): shown and removable, never added. */
 const OLD_CONDS: readonly string[] = ['intakes', 'to'];
-type CondKey = (typeof COND_KINDS)[number]['key'];
+export type CondKey = (typeof COND_KINDS)[number]['key'];
 /** Drops empty conditions before saving. */
 export const cleanCond = (c?: Cond): Cond => Object.fromEntries(Object.entries(c ?? {}).filter(([, v]) => (Array.isArray(v) ? v.length : !!v))) as Cond;
-/** Who a rule covers: everyone, unless conditions are added (each one a dropdown, or a date). */
-export function CondEditor({ id, value, onChange, o, omit = [] }: { id: string; value: Cond | undefined; onChange: (c: Cond) => void; o: CondOpts; /** Conditions asked for on their own, above. */ omit?: CondKey[] }) {
+/** Universities as a condition (Jovial, 18 Dec): the destinations, then their universities, kept on the record that owns them. */
+export type UniCond = { dests: string[]; unis: string[]; dOpts: string[]; all: { id: string; name: string; country: string }[]; onChange: (dests: string[], unis: string[]) => void };
+/**
+ * Who a rule covers: everyone, unless conditions are added (Jovial, 18 Dec: picked from Add a condition, then set).
+ * `only`: the conditions this editor offers (else all but the old ones); `single`: picked one at a time (an exception's
+ * level, course and campus); `uni`: Universities, held outside the conditions (a notice's destinations and universities).
+ */
+export function CondEditor({ id, value, onChange, o, omit = [], only, single = [], uni }: { id: string; value: Cond | undefined; onChange: (c: Cond) => void; o: CondOpts; /** Conditions asked for on their own, above. */ omit?: CondKey[]; only?: CondKey[]; single?: CondKey[]; uni?: UniCond }) {
   const c = value ?? {};
+  const [uniOn, setUniOn] = useState(false);
+  const has = (k: CondKey) => (k === 'unis' ? !!uni && (uniOn || uni.dests.length > 0 || uni.unis.length > 0) : k in c);
+  const offered = (k: CondKey) => !omit.includes(k) && (k !== 'unis' || !!uni) && (only ? only.includes(k) : !OLD_CONDS.includes(k));
   // Intakes (From–To) is one condition: To shows on its own only when saved without a From
-  const on = COND_KINDS.filter((k) => k.key in c && !omit.includes(k.key) && !(k.key === 'to' && 'from' in c));
-  const left = COND_KINDS.filter((k) => !(k.key in c) && !omit.includes(k.key) && !OLD_CONDS.includes(k.key));
+  const on = COND_KINDS.filter((k) => has(k.key) && (offered(k.key) || OLD_CONDS.includes(k.key)) && !omit.includes(k.key) && !(k.key === 'to' && 'from' in c));
+  const left = COND_KINDS.filter((k) => !has(k.key) && offered(k.key));
   const set = (k: CondKey, v: unknown) => onChange({ ...c, [k]: v });
   const drop = (k: CondKey) => {
-    const n = { ...c };
+    if (k === 'unis') {
+      setUniOn(false);
+      uni?.onChange([], []);
+      return;
+    }
+    const n = { ...c } as Record<string, unknown>;
     delete n[k];
-    onChange(n);
+    if (k === 'from') delete n.to;
+    // Courses follow the study areas: dropping the areas keeps the courses chosen
+    onChange(n as Cond);
   };
-  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? o.courses : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : k === 'countries' ? o.countries : o.intakes.map((x) => x.label));
+  // Jovial, 18 Dec: Courses lists the courses of the study areas chosen (all of them when none are)
+  const courseList = c.areas?.length && o.areaOf ? o.courses.filter((x) => c.areas!.includes(o.areaOf![x] ?? '')) : o.courses;
+  const list = (k: CondKey): string[] => (k === 'levels' ? o.levels : k === 'modes' ? [...STUDY_MODES] : k === 'courses' ? courseList : k === 'campuses' ? o.campuses : k === 'regions' ? o.regions : k === 'countries' ? o.countries : k === 'areas' ? o.areas ?? [...AREAS] : k === 'studentTypes' ? o.studentTypes ?? [] : o.intakes.map((x) => x.label));
+  const destUnis = uni ? uni.all.filter((u) => uni.dests.includes(u.country)) : [];
+  const row = (k: (typeof COND_KINDS)[number]) => {
+    if (k.key === 'unis' && uni)
+      return (
+        <span className="ccond__uni">
+          <MultiPick id={`${id}-dests`} label="Destinations" value={uni.dests} options={uni.dOpts} onChange={(x) => uni.onChange(x, uni.unis.filter((u) => x.includes(uni.all.find((a) => a.id === u)?.country ?? '')))} empty="Choose destinations" />
+          <MultiPick id={`${id}-unis`} label="Universities" value={uni.unis.map((u) => uni.all.find((a) => a.id === u)?.name ?? u)} options={destUnis.map((u) => u.name)} onChange={(x) => uni.onChange(uni.dests, x.map((n) => uni.all.find((a) => a.name === n)?.id ?? n))} empty={uni.dests.length ? 'Every university there' : 'Choose a destination first'} search selectAll disabled={!uni.dests.length} />
+        </span>
+      );
+    if (k.key === 'from') return <IntakeRange id={`${id}-intake`} from={c.from} to={c.to} months={o.ahead} onChange={(from, to) => onChange({ ...c, from, ...(to ? { to } : {}), ...(to ? {} : { to: undefined }) })} />;
+    if (k.key === 'to') return <DateInput id={`${id}-${k.key}`} aria-label={k.label} value={(c.to as string) ?? ''} onChange={(v) => set('to', v)} />;
+    if (k.key === 'onshore') return <span className="ccond__note">The student lives in the destination country now (their current country is the university’s country).</span>;
+    if (k.key === 'minMonths')
+      return (
+        <span className="ccond__num">
+          <span>At least</span>
+          <TextInput id={`${id}-minMonths`} aria-label="Course length, at least, in months" inputMode="numeric" value={numText(c.minMonths ?? null)} onChange={(e) => set('minMonths', numOf(e.target.value) ?? undefined)} />
+          <span>months</span>
+        </span>
+      );
+    const cur = k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key as keyof Cond] as string[] | undefined) ?? []);
+    if (single.includes(k.key))
+      return (
+        <SelectInput id={`${id}-${k.key}`} aria-label={k.label} placeholder="Choose" allowEmpty value={cur[0] ?? ''} onChange={(e) => set(k.key, e.target.value ? [e.target.value] : [])}>
+          {[...new Set([...cur, ...list(k.key)])].map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </SelectInput>
+      );
+    return (
+      <MultiPick
+        id={`${id}-${k.key}`}
+        label={k.label}
+        value={cur}
+        // values saved earlier stay on the list even when the catalogue no longer has them
+        options={k.key === 'regions' ? regionChoices(c.regions ?? [], o.regions, o.groups) : [...new Set([...cur, ...list(k.key)])]}
+        onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' ? (x as Level[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
+        empty="Choose"
+        search={list(k.key).length > 10}
+        selectAll={k.key === 'courses' || k.key === 'areas'}
+      />
+    );
+  };
   return (
     <div className="ccond" id={id}>
       <span className="ccond__lead">{on.length ? 'Only for' : 'Applies to every student. Add a condition to narrow it.'}</span>
       {on.map((k) => (
         <div key={k.key} className="ccond__row">
-          <span className="ccond__label">{k.label}</span>
-          {k.key === 'from' ? (
-            <IntakeRange id={`${id}-intake`} from={c.from} to={c.to} months={o.ahead} onChange={(from, to) => onChange({ ...c, from, ...(to ? { to } : {}), ...(to ? {} : { to: undefined }) })} />
-          ) : k.key === 'to' ? (
-            <DateInput id={`${id}-${k.key}`} aria-label={k.label} value={(c[k.key] as string) ?? ''} onChange={(v) => set(k.key, v)} />
-          ) : (
-            <MultiPick
-              id={`${id}-${k.key}`}
-              label={k.label}
-              value={k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])}
-              // values saved earlier stay on the list even when the catalogue no longer has them
-              options={k.key === 'regions' ? regionChoices(c.regions ?? [], o.regions, o.groups) : [...new Set([...(k.key === 'intakes' ? (c.intakes ?? []).map(MONTH) : ((c[k.key] as string[] | undefined) ?? [])), ...list(k.key)])]}
-              onChange={(x) => set(k.key, k.key === 'intakes' ? x.map((l) => o.intakes.find((i) => i.label === l)?.value ?? l) : k.key === 'levels' ? (x as Level[]) : k.key === 'regions' ? pruneRegions(x, o.groups) : x)}
-              empty="Choose"
-              search={list(k.key).length > 10}
-            />
-          )}
-          <button type="button" className="icon-btn" aria-label={`Remove the condition ${k.label}`} onClick={() => (k.key === 'from' ? onChange(Object.fromEntries(Object.entries(c).filter(([x]) => x !== 'from' && x !== 'to')) as Cond) : drop(k.key))}>
+          <span className="ccond__label">{k.key === 'intakes' && only?.includes('intakes') ? 'Intakes' : k.label}</span>
+          {row(k)}
+          <button type="button" className="icon-btn" aria-label={`Remove the condition ${k.label}`} onClick={() => drop(k.key)}>
             <Icon name="close" size={16} />
           </button>
         </div>
       ))}
       {left.length > 0 && (
-        <SelectInput id={`${id}-add`} aria-label="Add a condition" placeholder="Add a condition" value="" className="ccond__add" onChange={(e) => e.target.value && set(e.target.value as CondKey, e.target.value === 'from' || e.target.value === 'to' ? '' : [])}>
+        <SelectInput
+          id={`${id}-add`}
+          aria-label="Add a condition"
+          placeholder="Add a condition"
+          value=""
+          className="ccond__add"
+          onChange={(e) => {
+            const k = e.target.value as CondKey;
+            if (!k) return;
+            if (k === 'unis') return setUniOn(true);
+            set(k, k === 'from' || k === 'to' ? '' : k === 'onshore' ? true : k === 'minMonths' ? 12 : []);
+          }}
+        >
           {left.map((k) => (
             <option key={k.key} value={k.key}>
-              {k.label}
+              {k.key === 'intakes' && only?.includes('intakes') ? 'Intakes' : k.label}
             </option>
           ))}
         </SelectInput>
@@ -255,7 +319,7 @@ export function CondEditor({ id, value, onChange, o, omit = [] }: { id: string; 
 /* ---------- rate rows ---------- */
 
 export const rateRowBad = (r: RateRow) =>
-  !(r.level || r.course || r.campus || r.regions?.length || r.countries?.length || r.region || r.intakes?.length || r.modes?.length || r.period)
+  !(r.level || r.course || r.campus || r.regions?.length || r.countries?.length || r.region || r.intakes?.length || r.modes?.length || r.period || r.cond?.areas?.length || r.cond?.studentTypes?.length || r.cond?.onshore || r.cond?.minMonths)
     ? 'Choose who the exception is for.'
     : r.bands?.length
       ? bandsError(r.bands)
@@ -271,48 +335,50 @@ export const rateRowBad = (r: RateRow) =>
  * intakes: all dropdowns from the data) and what it pays: a rate or amount, or its own tier bands. The most specific
  * exception that matches wins.
  */
+/** The conditions an exception can have (one level, course and campus each; intakes as months). */
+const ROW_CONDS: CondKey[] = ['levels', 'areas', 'courses', 'campuses', 'modes', 'countries', 'regions', 'studentTypes', 'onshore', 'intakes'];
+/** An exception's fields as conditions, and back: an empty value ('' or []) is a condition added but not yet set. */
+const rowCond = (r: RateRow): Cond => {
+  const c: Cond = { ...(r.cond ?? {}) };
+  if (r.level !== undefined) c.levels = r.level ? [r.level] : [];
+  if (r.course !== undefined) c.courses = r.course ? [r.course] : [];
+  if (r.campus !== undefined) c.campuses = r.campus ? [r.campus] : [];
+  if (r.modes) c.modes = r.modes;
+  if (r.countries) c.countries = r.countries;
+  if (r.regions || r.region) c.regions = r.regions ?? (r.region ? [r.region] : []);
+  if (r.intakes) c.intakes = r.intakes;
+  return c;
+};
+const condRow = (c: Cond): Partial<RateRow> => {
+  const { levels, courses, campuses, modes, countries, regions, intakes, ...rest } = c;
+  return {
+    level: levels ? ((levels[0] ?? '') as Level) : undefined,
+    course: courses ? courses[0] ?? '' : undefined,
+    campus: campuses ? campuses[0] ?? '' : undefined,
+    modes,
+    countries,
+    regions,
+    region: undefined,
+    intakes,
+    ...(intakes ? { period: undefined } : {}),
+    cond: Object.keys(rest).length ? rest : undefined,
+  };
+};
 export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: string; rows: RateRow[]; onChange: (r: RateRow[]) => void; o: CondOpts; cur: string; tried: boolean }) {
   const up = (i: number, p: Partial<RateRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  const one = (k: 'level' | 'course' | 'campus', label: string, xs: string[], i: number, r: RateRow) => (
-    <Field id={`${id}-${k}-${i}`} label={label} optional>
-      <SelectInput id={`${id}-${k}-${i}`} placeholder="Any" allowEmpty value={(r[k] as string) ?? ''} onChange={(e) => up(i, { [k]: e.target.value || undefined } as Partial<RateRow>)}>
-        {/* a value saved earlier stays on the list even when the catalogue no longer has it */}
-        {opts(r[k] && !xs.includes(r[k] as string) ? [r[k] as string, ...xs] : xs)}
-      </SelectInput>
-    </Field>
-  );
   return (
     <RuleList id={id} empty="" add="Add exception" onAdd={() => onChange([...rows, { pct: null, amt: null }])} error={tried ? rows.map(rateRowBad).find(Boolean) : null}>
       {rows.map((r, i) => {
-        const regs = r.regions ?? (r.region ? [r.region] : []);
         const tiered = !!r.bands?.length;
         const bad = tried && !!rateRowBad(r);
         return (
           <RuleCard key={i} title={`Exception ${i + 1}`} removeLabel={`Remove exception ${i + 1}`} onRemove={() => onChange(rows.filter((_, j) => j !== i))}>
             <p className="crule__part">Who it’s for</p>
-            {one('level', 'Program level', o.levels, i, r)}
-            {one('course', 'Course', o.courses, i, r)}
-            {one('campus', 'Campus', o.campuses, i, r)}
-            <Field id={`${id}-modes-${i}`} label="Study mode" optional className="crule__wide">
-              <MultiPick id={`${id}-modes-${i}`} label="Study mode" value={r.modes ?? []} options={[...STUDY_MODES]} onChange={(x) => up(i, { modes: x.length ? x : undefined })} empty="Any study mode" />
-            </Field>
-            <Field id={`${id}-countries-${i}`} label="Student’s current country" optional className="crule__wide">
-              <MultiPick id={`${id}-countries-${i}`} label="Student’s current country" value={r.countries ?? []} options={[...new Set([...(r.countries ?? []), ...o.countries])]} onChange={(x) => up(i, { countries: x.length ? x : undefined })} empty="Any country" search />
-            </Field>
-            <Field id={`${id}-regions-${i}`} label="Student’s nationality" optional hint={regionHint(regs, o.groups)} className="crule__wide">
-              <MultiPick id={`${id}-regions-${i}`} label="Student’s nationality" value={regs} options={regionChoices(regs, o.regions, o.groups)} onChange={(x) => up(i, { regions: pruneRegions(x, o.groups), region: undefined })} empty="Anywhere" search />
-            </Field>
-            <Field id={`${id}-intakes-${i}`} label="Intakes" optional className="crule__wide" hint={earlyIntakes(r.intakes, o.from) ? <span className="cfield-warn">{earlyIntakes(r.intakes, o.from)}</span> : undefined}>
-              <MultiPick
-                id={`${id}-intakes-${i}`}
-                label="Intakes"
-                value={(r.intakes ?? []).map(MONTH)}
-                options={[...new Set([...(r.intakes ?? []).map(MONTH), ...o.intakes.map((x) => x.label)])]}
-                onChange={(x) => up(i, { intakes: x.map((l) => o.intakes.find((m) => m.label === l)?.value ?? l), period: undefined })}
-                empty="Every intake"
-                search
-              />
-            </Field>
+            {/* Jovial, 18 Dec: an exception's "who" is conditions picked from Add a condition, then set (as notices and rules) */}
+            <div className="crule__wide">
+              <CondEditor id={`${id}-cond-${i}`} value={rowCond(r)} onChange={(c) => up(i, condRow(c))} o={o} only={ROW_CONDS} single={['levels', 'courses', 'campuses']} />
+              {earlyIntakes(r.intakes, o.from) && <p className="cfield-warn">{earlyIntakes(r.intakes, o.from)}</p>}
+            </div>
             <p className="crule__part">What it pays</p>
             <div className="crule__wide cseg" role="radiogroup" aria-label={`Exception ${i + 1}: pays`}>
               <button type="button" role="radio" aria-checked={!tiered} onClick={() => tiered && up(i, { bands: undefined })}>
@@ -356,7 +422,7 @@ export function RateRowsEditor({ id, rows, onChange, o, cur, tried }: { id: stri
                         <span className="ced__yin">
                           <UnitInput id={`${id}-year-${i}-${j + 2}`} label={`Exception ${i + 1}, year ${j + 2}`} unit="pct" cur={cur} value={Number.isNaN(y) ? null : y} invalid={bad} onUnit={() => undefined} onValue={(x) => up(i, { yearPcts: r.yearPcts!.map((z, m) => (m === j ? x ?? NaN : z)) })} fixedUnit />
                           <button type="button" className="icon-btn" aria-label={`Remove exception ${i + 1} year ${j + 2}`} onClick={() => up(i, { yearPcts: r.yearPcts!.length > 1 ? r.yearPcts!.filter((_, m) => m !== j) : undefined })}>
-                            <Icon name="x" size={16} />
+                            <Icon name="close" size={16} />
                           </button>
                         </span>
                       </div>
@@ -472,6 +538,8 @@ export function AddlEditor({ id, items, onChange, o, cur, tried }: { id: string;
   );
 }
 
+const EXTRA_FOR_LABEL: Record<ExtraFor, string> = { 'Every student': 'Per student', 'Once, at a number': 'Milestone', 'By count, per student': 'Tier' };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /* ---------- extra commission (Jovial, 16 Dec: promotions, additional commission and bonus schemes as one) ---------- */
 
 export const extraBad = (x: Extra, ipOnly = false) =>
@@ -492,7 +560,7 @@ export const extraBad = (x: Extra, ipOnly = false) =>
  * Extra commission: one card per item, added any number of times. GSP's alone: never shared with the RP. `ipOnly`: IP
  * terms, where there is no base rate (it's always on top).
  */
-export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel, ipOnly = false }: { id: string; items: Extra[]; onChange: (x: Extra[]) => void; o: CondOpts; cur: string; tried: boolean; countedLabel: string; ipOnly?: boolean }) {
+export function ExtrasEditor({ id, items, onChange, o, cur, tried, ipOnly = false }: { id: string; items: Extra[]; onChange: (x: Extra[]) => void; o: CondOpts; cur: string; tried: boolean; countedLabel: string; ipOnly?: boolean }) {
   const up = (i: number, p: Partial<Extra>) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const blank = (): Extra => ({ id: newRowId('ex'), name: '', kind: '%', value: NaN, withBase: EXTRA_WITH[0], forWhom: EXTRA_FOR[0], threshold: null, bands: [], retro: true, perCountry: false, when: ADDL_WHEN[1], cond: {} });
   return (
@@ -506,17 +574,25 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel,
             <Field id={`${id}-name-${i}`} label="Name" required className="crule__wide">
               <TextInput id={`${id}-name-${i}`} placeholder="Like: Nursing promotion 2027, Volume bonus" value={x.name} invalid={tried && !x.name.trim()} onChange={(e) => up(i, { name: e.target.value })} />
             </Field>
-            {!ipOnly && (
-              <Field id={`${id}-with-${i}`} label="With the base rate" required hint={x.withBase === 'Higher of the two' ? 'The student’s rate is the higher of the base and this %; the difference is its own line.' : x.withBase === 'Replaces the rate' ? 'The student’s rate is this %, whatever the base; any raise is its own line.' : 'Paid on top of the base commission, as its own line.'}>
-                <SelectInput id={`${id}-with-${i}`} value={x.withBase} onChange={(e) => up(i, { withBase: e.target.value as ExtraWith, ...(e.target.value !== EXTRA_WITH[0] ? { forWhom: EXTRA_FOR[0], kind: '%' as const } : {}) })}>
-                  {opts(EXTRA_WITH)}
-                </SelectInput>
-              </Field>
+            {/* Jovial, 18 Dec: no "With the base rate": extra commission is always on top (an exception changes the base rate).
+                An item saved as "higher" or "replaces" keeps working and says so */}
+            {!onTop && (
+              <p className="crule__wide cform__hint">
+                Saved as “{x.withBase}”. Extra commission is now always on top; to change the base rate, add an exception.{' '}
+                <button type="button" className="btn btn--link" onClick={() => up(i, { withBase: EXTRA_WITH[0] })}>
+                  Make it on top
+                </button>
+              </p>
             )}
             {onTop && (
-              <Field id={`${id}-for-${i}`} label="Paid for" required hint={every ? 'Each student the conditions cover.' : x.forWhom === 'Once, at a number' ? 'One payment when that many students have enrolled in the year.' : 'Each student, at the band the year’s count reaches.'}>
+              // Jovial, 18 Dec: Paid: Per student, Milestone or Tier
+              <Field id={`${id}-for-${i}`} label="Paid" required hint={every ? 'Each student the conditions cover.' : x.forWhom === 'Once, at a number' ? 'One payment when that many students have enrolled in the year.' : 'Each student, at the band the year’s count reaches.'}>
                 <SelectInput id={`${id}-for-${i}`} value={x.forWhom} onChange={(e) => up(i, { forWhom: e.target.value as ExtraFor })}>
-                  {opts(EXTRA_FOR)}
+                  {EXTRA_FOR.map((f) => (
+                    <option key={f} value={f}>
+                      {EXTRA_FOR_LABEL[f]}
+                    </option>
+                  ))}
                 </SelectInput>
               </Field>
             )}
@@ -557,27 +633,26 @@ export function ExtrasEditor({ id, items, onChange, o, cur, tried, countedLabel,
               </>
             )}
             {!every && (
+              // Jovial, 18 Dec: a milestone or a tier asks how its students are counted, here (not at the top of the page);
+              // no Retrospective or Counted per country (a tier's band sets every student in the year)
               <>
-                <Field id={`${id}-cp-${i}`} label="Counted per" optional hint={`Empty: ${countedText(countedLabel)}.`}>
-                  <SelectInput id={`${id}-cp-${i}`} placeholder={`As the terms (${countedText(countedLabel)})`} allowEmpty value={x.countedPer ?? ''} onChange={(e) => up(i, { countedPer: (e.target.value || undefined) as UniCountedPer | undefined })}>
+                <Field id={`${id}-cp-${i}`} label="Counted per" required>
+                  <SelectInput id={`${id}-cp-${i}`} value={x.countedPer ?? 'Calendar year'} onChange={(e) => up(i, { countedPer: e.target.value as UniCountedPer })}>
                     {opts(UNI_COUNTED_PER)}
                   </SelectInput>
                 </Field>
-                <div className="crule__wide ced__toggles">
-                  <Toggle id={`${id}-retro-${i}`} label="Retrospective" hint="On: students who enrolled before the number was reached get it too. Off: only those from then on." checked={x.retro} onChange={(retro) => up(i, { retro })} />
-                  <Toggle id={`${id}-pc-${i}`} label="Counted per country" hint="On: students of each country are counted on their own." checked={x.perCountry} onChange={(perCountry) => up(i, { perCountry })} />
-                </div>
-                {/* Jovial, 16 Dec: as a tier, by nationality or where the student lives now */}
-                {x.perCountry && (
-                  <Field id={`${id}-cby-${i}`} label="Country by" required>
-                    <SelectInput id={`${id}-cby-${i}`} value={x.countryBy ?? COUNTRY_BY[0]} onChange={(e) => up(i, { countryBy: e.target.value as CountryBy })}>
-                      {COUNTRY_BY.map((c) => (
-                        <option key={c} value={c}>
-                          {c === 'Nationality' ? 'Student’s nationality' : 'Student’s current country'}
+                {(x.countedPer ?? 'Calendar year') === 'Academic year' ? (
+                  <Field id={`${id}-ys-${i}`} label="The academic year starts in" required hint="As the contract has it.">
+                    <SelectInput id={`${id}-ys-${i}`} value={String(x.yearStart ?? 1)} onChange={(e) => up(i, { yearStart: Number(e.target.value) })}>
+                      {MONTHS.map((m, j) => (
+                        <option key={m} value={String(j + 1)}>
+                          {m}
                         </option>
                       ))}
                     </SelectInput>
                   </Field>
+                ) : (
+                  <span aria-hidden="true" />
                 )}
               </>
             )}

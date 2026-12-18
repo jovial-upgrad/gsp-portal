@@ -14,7 +14,7 @@
  * Lines that were invoiced, requested or paid never change (9 Nov): later differences become Adjustment lines.
  */
 import type { Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
-import { addlPaidOf, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, OWED_UNI, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
+import { addlPaidOf, bonusAmountIn, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, OWED_UNI, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
@@ -29,7 +29,7 @@ export type CtxRp = { id: string; name: string; code: string; country: string; r
 /** A master partner, as the engine reads it (Jovial, 2 Dec). */
 export type CtxMp = { id: string; name: string; code?: string };
 /** A course as the engine reads it: no fee (the application holds the student's own). */
-export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string; /** The course's study mode (Courses). */ mode?: string };
+export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string; /** The course's study mode (Courses). */ mode?: string; /** Jovial, 18 Dec: the course's study area. */ area?: string };
 /** `claimWarnDays`: how near the end of an invoice window a line is flagged (claimSoon): work rule T105's days. */
 /** `fx` (Jovial, 14 Dec): Admin › Currency exchange's current week, AUD for one unit of each currency. */
 export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[]; claimWarnDays?: number; fx?: { week: string; rows: { code: string; aud: number }[] } };
@@ -368,8 +368,19 @@ export const noticeCovers = (n: Notice, e: Enrolment, uni: CtxUni, level: Level,
   // Jovial, 2 Dec: listed RPs and sales regions together (either or both)
   const who = (listed && (n.rps.includes(e.rp) || (n.removed ?? []).some((r) => r.rp === e.rp && e.enrolled < r.on))) || (!!rp && noticeRegionHas(n, rp, groups));
   const month = startOf(e).slice(0, 7);
-  return who && made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && intakeIn(n, startOf(e)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  return who && made >= n.starts && (!n.ends || made <= n.ends) && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && intakeIn(n, startOf(e)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level)) && condsMet(n, e, groups);
 };
+/**
+ * Jovial, 18 Dec: a notice's conditions (study area, courses, nationality, current country, student type, onshore, course
+ * length, intake) on the enrolment, read from what `compute` knows of it (`noticeWho`). Outside `compute` nothing is known,
+ * so the conditions aren't tested.
+ */
+let noticeWho: ((app: string) => Who | undefined) | null = null;
+export const noticeWhy = (n: Pick<Notice, 'cond'>, e: Pick<Enrolment, 'app'>, groups: Record<string, string[]> = {}) => {
+  const w = noticeWho?.(e.app);
+  return w && n.cond ? condTest(n.cond, w, { regionGroups: groups }) : [];
+};
+const condsMet = (n: Pick<Notice, 'cond'>, e: Pick<Enrolment, 'app'>, groups: Record<string, string[]>) => !noticeWhy(n, e, groups).length;
 /** Jovial, 15 Dec: a notice's one intake condition, From a month (and To one, or open), on the intake start. */
 const intakeIn = (n: Notice, start: string) => (!n.intakeFrom || start >= n.intakeFrom) && (!n.intakeTo || start <= n.intakeTo);
 /** Jovial, 2 Dec: a notice issued to a master partner covers its RPs' enrolments (dates, intakes, destinations, universities, levels as for an RP). */
@@ -377,7 +388,7 @@ export const noticeCoversMp = (n: Notice, e: Enrolment, uni: CtxUni, level: Leve
   if (!n.issued || !(n.mps ?? []).includes(mp)) return false;
   const month = startOf(e).slice(0, 7);
   const made = e.created ?? e.enrolled;
-  return made >= n.starts && made <= n.ends && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && intakeIn(n, startOf(e)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level));
+  return made >= n.starts && (!n.ends || made <= n.ends) && (!(n.intakes ?? []).length || n.intakes!.includes(month)) && intakeIn(n, startOf(e)) && (!n.dests.length || n.dests.includes(uni.country)) && (!n.unis.length || n.unis.includes(uni.id)) && (!n.levels.length || n.levels.includes(level)) && condsMet(n, e, {});
 };
 /** Jovial, 2 Dec: the master partner an RP is linked to and its terms on a day (none before its terms' first From). */
 export function mpTermsOn(state: Pick<CommState, 'mpTerms'>, rp: Pick<CtxRp, 'mp'> | undefined, day: string): { mp: string; T: MpTermsBody; rec: MpTerms } | undefined {
@@ -554,6 +565,8 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
   /* ---------- pass 1: each enrolment's terms, inputs and study periods ---------- */
   type Pre = { e: Enrolment; cur: string; uni: CtxUni; level: Level; months: number; course: string; T?: TermsBody; who: Who; periods: ReturnType<typeof periodsOf>['periods']; dropped: number; trig1: string; exc: Exc[]; missing: string[] };
   const pre = new Map<string, Pre>();
+  // Jovial, 18 Dec: notices test their conditions on what this run knows of each enrolment
+  noticeWho = (app) => pre.get(app)?.who;
   for (const e of all) {
     const c = courseOf(e);
     const u = c ? uniOf.get(c.uni) : undefined;
@@ -561,7 +574,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     // Jovial, 16 Dec: the course's level may have its own "When GSP is paid"
     const T0 = termsOfUni(u.id, startOf(e), e.app);
     const T = T0 && payFor(T0, c.level);
-    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, country: e.country, start: startOf(e), mode: c.mode };
+    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, country: e.country, start: startOf(e), mode: c.mode, area: c.area, studentType: e.fees?.studentType, months: c.months, dest: u.country };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
     const missing = feesMissing(e, T, { country: u.country, studentTypes: S.studentTypes, typeCountries: S.studentTypeCountries });
@@ -730,10 +743,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         });
       }
       bonus.forEach(({ B, per, T }) => {
-        const keyOf = (x: Enrolment) => windowKey(per, startOf(x), T.yearStart ?? 1, S.fyStart, x.intake) + (B.perCountry ? ` · ${(B.countryBy === 'Current country' ? x.country : x.nationality) ?? '—'}` : '');
+        const keyOf = (x: Enrolment) => windowKey(per, startOf(x), B.yearStart ?? T.yearStart ?? 1, S.fyStart, x.intake) + (B.perCountry ? ` · ${(B.countryBy === 'Current country' ? x.country : x.nationality) ?? '—'}` : '');
         const groups = new Map<string, Enrolment[]>();
         all.filter((x) => inSpec(x) && !condTest(B.cond, pre.get(x.app)!.who, S).length).forEach((x) => groups.set(keyOf(x), [...(groups.get(keyOf(x)) ?? []), x]));
-        open(groups, per, T.yearStart ?? 1, spec.members, B.perCountry).forEach(({ k, xs, end }) => {
+        open(groups, per, B.yearStart ?? T.yearStart ?? 1, spec.members, B.perCountry).forEach(({ k, xs, end }) => {
           const n = xs.length;
           const fees = xs.reduce((t, x) => t + feeOf(x), 0);
           const val = (kind: typeof B.kind, v: number) => (kind === '%' ? `${pct(v)} of the first-year fee` : money(v, cur));
@@ -1139,7 +1152,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
             return !!px && members.includes(px.uni.id) && !condTest(B.cond, px.who, S).length && (!B.perCountry || x.nationality === e.nationality) && payable(x);
           };
           const per = bonusWindow(B, T);
-          const wk = (x: Enrolment) => windowKey(per, startOf(x), T.yearStart ?? 1, S.fyStart, x.intake);
+          const wk = (x: Enrolment) => windowKey(per, startOf(x), B.yearStart ?? T.yearStart ?? 1, S.fyStart, x.intake);
           const pool = all.filter((x) => meets(x) && wk(x) === wk(e)).sort((x, y) => (before(x, y) ? -1 : 1));
           const rank = pool.findIndex((x) => x.app === e.app) + 1;
           if (!rank) return;
@@ -1442,12 +1455,12 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         share = 0;
         reached = 0;
         from = tpAlone.name;
-        rpSteps.push(step('Notice', `${tpAlone.name} pays ${pct(tuitionPctAt(tpAlone, u.id) ?? 0)} of the tuition fee in place of the RP’s agreement: no share of GSP’s commission on this student.`));
+        rpSteps.push(step('Notice', `${tpAlone.name} pays ${pct(tuitionPctAt(tpAlone, u.id, c.area) ?? 0)} of the tuition fee in place of the RP’s agreement: no share of GSP’s commission on this student.`));
       }
       // after the first year (annuity): the RP's own %, else Settings' rule
       const ann = tpAlone ? 0 : rec.annuityPct ?? (S.annuity?.rule === 'Flat %' ? S.annuity.pct ?? 0 : S.annuity?.rule === 'None' ? 0 : null);
       const agName = from ? `notice: ${from}` : own ? 'own flat share' : ag.name;
-      summary.rpShare = tpAlone ? `${pct(tuitionPctAt(tpAlone, u.id) ?? 0)} of the tuition fee` : `${pct(share)} of GSP’s base commission`;
+      summary.rpShare = tpAlone ? `${pct(tuitionPctAt(tpAlone, u.id, c.area) ?? 0)} of the tuition fee` : `${pct(share)} of GSP’s base commission`;
       summary.rpShareWhy = own ? 'its own flat share' : from ? `notice ${from}` : A.shareType === 'Flat' ? `${ag.name}, flat` : `${ag.name}, band of enrolment ${n}${retroOn && reached > share ? ` (raised to ${pct(reached)} by the retrospective band)` : ''}`;
       summary.rpTerms = from ? `Notice: ${from}` : own ? 'Own flat share' : A.shareType === 'Flat' ? ag.name : `${ag.name}, enrolment ${n} in ${windowWords(A.countedPer as never, A.yearStart ?? 1)}`;
       summary.rpLater = ann != null ? `${pct(ann)} after year 1` : undefined;
@@ -1502,15 +1515,24 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const firstT = first();
       // the RP's own bonuses: its agreement's and its notices', whether or not GSP meets a university's tier
       // Jovial, 8 Dec: a notice Finance didn't choose keeps its line, Not payable (byHand says why)
+      // Jovial, 18 Dec (Vietnam bonus: "cannot be combined with any other bonus"): one bonus notice per student: a notice
+      // naming the RP, then the higher amount, then the one issued first; a bonus can have its own amount per destination
+      const bonusNts = covering0.filter((nt) => nt.benefit === 'Bonus per enrolment' && bonusAmountIn(nt, u.country) != null);
+      const bonusWin = [...bonusNts].sort((a, b) => Number(b.rps.includes(e.rp)) - Number(a.rps.includes(e.rp)) || (bonusAmountIn(b, u.country) ?? 0) - (bonusAmountIn(a, u.country) ?? 0) || (a.issued?.at ?? a.created.at) - (b.issued?.at ?? b.created.at))[0];
+      const bonusLost = bonusNts.filter((nt) => nt !== bonusWin);
       covering0
-        .filter((nt) => nt.benefit === 'Bonus per enrolment' || (nt.benefit === 'Share plus amount per enrolment' && nt === nt0))
-        .forEach((nt) => drafts.push({ slot: `nt:${nt.id}`, type: 'Bonus', what: `Notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment, ${nt.currency ? 'in the notice’s currency' : 'in the university’s currency'}.`)] }));
+        .filter((nt) => nt === bonusWin || (nt.benefit === 'Share plus amount per enrolment' && nt === nt0))
+        .forEach((nt) => {
+          const amt = nt.benefit === 'Bonus per enrolment' ? bonusAmountIn(nt, u.country) ?? 0 : nt.amount ?? 0;
+          const byDest = (nt.amountByDest ?? []).some((r) => r.dest === u.country);
+          drafts.push({ slot: `nt:${nt.id}`, type: 'Bonus', what: `Notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: amt, trigger: firstT?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}: ${money(amt, nt.currency || cur)} per enrolment${byDest ? ` (its amount in ${u.country})` : ''}, ${nt.currency ? 'in the notice’s currency' : 'in the university’s currency'}. Paid on top of the RP’s agreement.`), ...(nt === bonusWin && bonusLost.length ? [step('One bonus per student', `${bonusLost.map((x) => x.name).join(', ')} also ${bonusLost.length === 1 ? 'covers' : 'cover'} this student; only one bonus is paid: ${nt.name}.`)] : [])] });
+        });
       // % of tuition (the sandbox's RP7): its own line, in place of the RP's agreement (14 Dec, late)
       covering0
-        .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null)
+        .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id, c.area) != null)
         .forEach((nt) => {
           // Jovial, 30 Nov: the university's own % when the notice gives it one, else the notice's
-          const tp = tuitionPctAt(nt, u.id) ?? 0;
+          const tp = tuitionPctAt(nt, u.id, c.area) ?? 0;
           const own = (nt.tuitionByUni ?? []).some((r) => r.uni === u.id);
           const v = (round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur) * tp) / 100;
           // Jovial, 17 Dec: the notice came after the RP's line for the same study period was kept (requested, invoiced or
@@ -1594,11 +1616,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const firstM = first();
       mpCovering
         .filter((nt) => nt.benefit === 'Bonus per enrolment' || (nt.benefit === 'Share plus amount per enrolment' && nt === ntM))
-        .forEach((nt) => mpDrafts.push({ slot: `mpnt:${nt.id}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: nt.amount ?? 0, trigger: firstM?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}, issued to ${mpName}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment of its RPs.`)] }));
+        .forEach((nt) => mpDrafts.push({ slot: `mpnt:${nt.id}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), notice: ${nt.name}`, rpWhat: `Notice: ${nt.name}`, amount: (nt.benefit === 'Bonus per enrolment' ? bonusAmountIn(nt, u.country) : nt.amount) ?? 0, trigger: firstM?.trigger ?? e.enrolled, notice: nt.id, currency: nt.currency || undefined, trace: [step('Notice', `${nt.name}, issued to ${mpName}: ${money(nt.amount ?? 0, nt.currency || cur)} per enrolment of its RPs.`)] }));
       mpCovering
-        .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id) != null)
+        .filter((nt) => nt.benefit === '% of tuition' && tuitionPctAt(nt, u.id, c.area) != null)
         .forEach((nt) => {
-          const tp = tuitionPctAt(nt, u.id) ?? 0;
+          const tp = tuitionPctAt(nt, u.id, c.area) ?? 0;
           mpDrafts.push({ slot: `mptp:${nt.id}`, mp: mpId, type: 'Bonus', what: `${mpName} (MP), ${nt.name}: ${pct(tp)} of the tuition fee`, rpWhat: `Notice: ${nt.name}`, amount: (round2((e.fees?.tuition ?? 0) - netOff(e.fees), cur) * tp) / 100, trigger: firstM?.trigger ?? e.enrolled, notice: nt.id, trace: [step('Promotion on tuition', `${nt.name}, issued to ${mpName}: ${pct(tp)} of the student’s final tuition fee.`)] });
         });
       // a milestone notice issued to an MP counts the enrolments GSP was paid for across all its RPs
@@ -2142,7 +2164,7 @@ export type CommNote = { id: string; to: 'rp' | 'finance'; rp: string; code: 'N1
  * commission, bonus, promotion, tier top-up, notice or adjustment line until it's asked for. The view's kinds (What the
  * RP sees) still hide lines; its periods setting ('First study period only', 'Nothing') can narrow it further.
  */
-export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { key?: string; requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
+export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'year'> & { notice?: string; key?: string; requested?: string; status?: string }, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
   let base: TxType = t.type;
   let at: Pick<Tx, 'type' | 'adjusts'> | undefined = t;
   for (let i = 0; at && at.type === 'Adjustment' && i < 5; i++) {
@@ -2152,11 +2174,15 @@ export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'y
   const asked = !!t.requested || (!!t.status && (AFTER_ASK as readonly string[]).includes(t.status));
   // Jovial, 17 Dec (V17, journey 9.2): a recovery (To recover) is shown to the RP from the day it's made, with its reason
   if (t.type === 'Recovery') return true;
-  const kind = base === 'Promotion' ? 'Course commission' : base;
+  const kind = base === 'Promotion' || (t.key ?? '').split('|')[2]?.startsWith('tp:') ? 'Course commission' : base;
   if (!(v.kinds as readonly string[]).includes(kind)) return false;
   if (asked) return true;
   // before it's asked for: the first year's course commission only, and only the line itself (not a promotion or an adjustment)
-  if (t.type !== 'Course commission' || v.periods === 'Nothing') return false;
+  // Jovial, 18 Dec: a notice that replaces the agreement's share counts as the RP's commission: a % of tuition line (paid
+  // once, in year 1), and a share notice's difference on a year-1 line already asked for, show as the first year does
+  const slot0 = (t.key ?? '').split('|')[2] ?? '';
+  const replacing = slot0.startsWith('tp:') || (t.type === 'Adjustment' && base === 'Course commission' && !!t.notice);
+  if ((t.type !== 'Course commission' && !replacing) || v.periods === 'Nothing') return false;
   // as an estimate while it's still coming (a line not payable, or held, isn't shown until it's asked for)
   if (t.status && !(RP_ESTIMATE as readonly string[]).includes(t.status)) return false;
   const slot = (t.key ?? '').split('|')[2] ?? '';
