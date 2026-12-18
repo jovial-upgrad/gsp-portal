@@ -34,7 +34,7 @@ import { commState, earningPeriods, intakeCensus, pastAcceptance, termsForCourse
 export function gateMissing(a: Pick<Application, 'courseId' | 'fees'>): string[] {
   const s = commState().settings;
   const f = a.fees;
-  const empty: Record<FeeGateField, boolean> = { 'tuition fee': f?.tuition == null, 'material fee': f?.material == null, scholarship: f?.scholarship == null };
+  const empty: Record<FeeGateField, boolean> = { 'tuition fee': f?.tuition == null, scholarship: f?.scholarship == null };
   return (s.feeGateFields ?? []).filter((k) => empty[k]);
 }
 /** Whether a status is at or past Settings' fee gate (the first status past the visa stage). */
@@ -44,8 +44,7 @@ const listText = (miss: string[]) => (miss.length === 1 ? miss[0] : `${miss.slic
 /** Why the application can't be Student enrolled yet (empty: it can). */
 export function enrolBlock(a: Pick<Application, 'courseId' | 'fees'>): string {
   const { terms } = termsForCourse(a.courseId);
-  const gate = gateMissing(a);
-  const miss = [...gate.filter((g) => g === 'material fee'), ...feesMissing({ fees: a.fees }, terms, { country: courseOf(a)?.uni.country, studentTypes: commState().settings.studentTypes, typeCountries: commState().settings.studentTypeCountries })];
+  const miss = [...feesMissing({ fees: a.fees }, terms, { country: courseOf(a)?.uni.country, studentTypes: commState().settings.studentTypes, typeCountries: commState().settings.studentTypeCountries })];
   if (!miss.length) return '';
   const list = miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`;
   return `Add the ${list} in Key details › Contract details first: commission is worked out from them.`;
@@ -130,10 +129,9 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
   };
   return (
     <>
-      {byYear && <FeeRow id="fee" k="Tuition fee a year" kind="money" currency={currency} hint="The first-year tuition fee on the student’s COI, before any scholarship, discount or material fee." value={f.tuition} note={f.feeBy?.by ? `Entered by ${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))}` : undefined} onSave={(n) => setFee({ tuition: n as number }, `Set the tuition fee to ${money(n as number, currency)} a year`)} />}
-      <FeeRow id="schol" k="Scholarships and discounts a year" kind="money" currency={currency} zero hint="Everything the university takes off the tuition fee a year, scholarships and discounts together, as on the COI or offer letter (0 for none). Net tuition takes it off." value={f.scholarship} onSave={(n) => setFee({ scholarship: n as number }, `Set the scholarship to ${money(n as number, currency)} a year`)} />
-      {/* Finance, 1 Dec: entered so Finance can tell it from the tuition fee; commission isn't worked out on it */}
-      {(st.settings.feeGateFields ?? []).includes('material fee') && <FeeRow id="material" k="Material fee a year" kind="money" currency={currency} zero hint="Fees for materials, equipment or lab kits, charged apart from tuition (0 for none). Net tuition takes it off the tuition fee." value={f.material ?? null} onSave={(n) => set({ material: n as number }, `Set the material fee to ${money(n as number, currency)} a year`)} />}
+      {byYear && <FeeRow id="fee" k="Tuition fee a year" kind="money" currency={currency} value={f.tuition} note={f.feeBy?.by ? `Entered by ${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))}` : undefined} onSave={(n) => setFee({ tuition: n as number }, `Set the tuition fee to ${money(n as number, currency)} a year`)} />}
+      <FeeRow id="schol" k="Scholarships and discounts, first year" kind="money" currency={currency} zero hint="Everything the university takes off the tuition fee a year, scholarships and discounts together, as on the COI or offer letter (0 for none). Net tuition takes it off." value={f.scholarship} onSave={(n) => setFee({ scholarship: n as number }, `Set the scholarship to ${money(n as number, currency)} a year`)} />
+      {/* Jovial, 18 Dec: no material fee field */}
       {byYear && years > 1 &&
         Array.from({ length: years - 1 }, (_, i) => (
           <FeeRow key={`y${i}`} id={`yfee-${i}`} k={`Tuition fee, year ${i + 2}`} kind="money" currency={currency} value={f.yearFees?.[i + 1] ?? null} note="Empty: the same as year 1." onSave={(n) => {

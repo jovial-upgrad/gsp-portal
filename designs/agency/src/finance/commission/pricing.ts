@@ -37,7 +37,7 @@ const monthsBetween = (a: string, b: string) => {
 };
 /** Jovial, 17 Dec: what Net tuition takes off, in the Amount sum: "the scholarship 2,000 and the material fee 480". */
 const netOffNums = (f: { scholarship?: number | null; material?: number | null }) =>
-  [f.scholarship ? `the scholarship ${f.scholarship.toLocaleString('en-GB')}` : '', f.material ? `the material fee ${f.material.toLocaleString('en-GB')}` : ''].filter(Boolean).join(' and ');
+  [f.scholarship ? `the scholarship ${f.scholarship.toLocaleString('en-GB')}` : ''].filter(Boolean).join(' and ');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthName = (ym: string) => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const lc = (s?: string) => String(s ?? '').trim().toLowerCase().replace(/[’']/g, "'");

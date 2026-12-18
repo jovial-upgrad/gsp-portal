@@ -57,7 +57,7 @@ try {
   ok('a notice’s share replaces the RP’s own', !!rpNotice && rpNotice.trace.some((s) => s.h === 'Notice' && /the RP’s share is .* in place of the agreement’s/.test(s.t)), rpNotice?.trace.find((s) => s.h === 'Notice')?.t);
 
   /* ---------- Net tuition takes off scholarships, discounts and the material fee ---------- */
-  ok('Net tuition takes off the scholarship and the material fee', model.netOff({ scholarship: 2000, material: 300 }) === 2300 && model.netOff({ scholarship: null }) === 0);
+  ok('Net tuition takes off scholarships and discounts only (18 Dec)', model.netOff({ scholarship: 2000, material: 300 }) === 2000 && model.netOff({ scholarship: null }) === 0);
   const netLine = r.txs.find((t) => t.side === 'uni' && t.trace?.some((s) => s.h === 'Fee basis' && /Net tuition/.test(s.t)));
   ok('the working names Net tuition and what it takes off', !!netLine, netLine?.trace.find((s) => s.h === 'Fee basis')?.t);
 

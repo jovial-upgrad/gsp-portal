@@ -960,7 +960,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       });
       const head: Step[] = [
         step('Terms', `${u.name}, in ${cur}. ${pick ? 'The version Finance put this application on' : `The terms in force on the intake start, ${dayText(startOf(e))}`}: ${version}.`),
-        step('Fee basis', `${T.feeBasis === 'Tuition before scholarship' ? 'Gross tuition: the tuition fee before any reduction' : 'Net tuition: the tuition fee less scholarships, discounts and the material fee'}: ${money(f.tuition ?? 0, cur)}${netOffWords(f, money, cur) ? ` (${netOffWords(f, money, cur)} a year)` : ''}, as Admissions entered it${f.feeBy ? ` (${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))})` : ''}.`),
+        step('Fee basis', `${T.feeBasis === 'Tuition before scholarship' ? 'Gross tuition: the tuition fee before any reduction' : 'Net tuition: the tuition fee less scholarships and discounts'}: ${money(f.tuition ?? 0, cur)}${netOffWords(f, money, cur) ? ` (${netOffWords(f, money, cur)} a year)` : ''}, as Admissions entered it${f.feeBy ? ` (${f.feeBy.by}, ${dayText(new Date(f.feeBy.at).toISOString().slice(0, 10))})` : ''}.`),
         step('Paid and chargeable', `Paid ${T.payUnit.toLowerCase()}${PAY_UNITS.find((x) => x.label === T.payUnit)?.per ? '' : ''}; chargeable for ${T.charge?.unit === 'Whole course' ? 'the whole course' : `${T.charge?.n ?? 1} ${(T.charge?.n ?? 1) === 1 ? (T.charge?.unit ?? 'Years').replace(/s$/, '').toLowerCase() : (T.charge?.unit ?? 'Years').toLowerCase()}`}.${p.dropped ? ` ${p.dropped} later period${p.dropped === 1 ? ' is' : 's are'} outside the chargeable time, so no line.` : ''}`),
       ];
       const tierSteps: Step[] = (tier ? [tier] : []).map((t) =>
