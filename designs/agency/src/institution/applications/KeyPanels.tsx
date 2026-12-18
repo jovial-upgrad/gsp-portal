@@ -77,6 +77,8 @@ export function gspKeyPanels({
         <KeyRow k="Intake" v={intake} />
         <KeyRow k="Program level" v={c.level} />
         <KeyRow k="Study area" v={c.area} />
+        {/* Jovial, 18 Dec: study mode is a commission condition, shown as the course data has it */}
+        <KeyRow k="Study mode" v={c.mode || <span className="cdl__soft">Not in the course data</span>} />
         <KeyRow k="Duration" v={duration(c.months)} />
         <KeyRow k="Campus" v={campusLabel(c.campus)} />
         {c.scholarship > 0 && <KeyRow k="Course scholarship" v={<span className="num">Up to {money(c.scholarship, c.currency)}</span>} />}
@@ -114,6 +116,8 @@ export function gspKeyPanels({
           }}
         />
         {showOffer && <OfferRows offer={offer} currency={c.currency} />}
+        {/* Jovial, 18 Dec: nationality is a commission condition (exceptions, tiers, notices); from the student record */}
+        <KeyRow k="Nationality" v={student?.nationality || <span className="cdl__soft">Not on the student record</span>} />
         <KeyRow k="RP" v={agency} />
         <KeyRow k="RP branch" v={branch || <span className="cdl__soft">Not set</span>} />
         <KeyRow k="RP counsellor" v={member?.name || <span className="cdl__soft">Not set</span>} />
