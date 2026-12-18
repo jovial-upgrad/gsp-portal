@@ -902,6 +902,8 @@ function AppTab({ t, a, en, res, openApp, students, setApps, who, say }: { t: Tx
         <dl className="clr-rows">
           <Row k="Student">{t.student}</Row>
           <Row k="Nationality">{st?.nationality || none}</Row>
+          {/* Jovial, 18 Dec: the country the student lives in now (the student record's), a commission condition too */}
+          <Row k="Current country">{st?.country || none}</Row>
         </dl>
       </Card>
       <Card title="Application">
