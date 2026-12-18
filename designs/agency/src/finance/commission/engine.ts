@@ -29,7 +29,7 @@ export type CtxRp = { id: string; name: string; code: string; country: string; r
 /** A master partner, as the engine reads it (Jovial, 2 Dec). */
 export type CtxMp = { id: string; name: string; code?: string };
 /** A course as the engine reads it: no fee (the application holds the student's own). */
-export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string; /** The course's study mode (Courses). */ mode?: string; /** Jovial, 18 Dec: the course's study area. */ area?: string };
+export type CtxCourse = { id: string; name: string; level: Level; months: number; currency: string; uni: string; /** The course's study mode (Courses). */ mode?: string; /** Jovial, 18 Dec: the course's study area. */ area?: string; /** Jovial, 18 Dec: the course's campus (campus is no longer asked on the application). */ campus?: string };
 /** `claimWarnDays`: how near the end of an invoice window a line is flagged (claimSoon): work rule T105's days. */
 /** `fx` (Jovial, 14 Dec): Admin › Currency exchange's current week, AUD for one unit of each currency. */
 export type Ctx = { unis: CtxUni[]; rps: CtxRp[]; course: (id: string) => CtxCourse | undefined; today: string; mps?: CtxMp[]; claimWarnDays?: number; fx?: { week: string; rows: { code: string; aud: number }[] } };
@@ -574,7 +574,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     // Jovial, 16 Dec: the course's level may have its own "When GSP is paid"
     const T0 = termsOfUni(u.id, startOf(e), e.app);
     const T = T0 && payFor(T0, c.level);
-    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus, nationality: e.nationality, country: e.country, start: startOf(e), mode: c.mode, area: c.area, studentType: e.fees?.studentType, months: c.months, dest: u.country };
+    const who: Who = { level: c.level, course: c.name, campus: e.fees?.campus || c.campus, nationality: e.nationality, country: e.country, start: startOf(e), mode: c.mode, area: c.area, studentType: e.fees?.studentType, months: c.months, dest: u.country };
     const exc: Exc[] = [];
     const add = (type: ExceptionType, text: string) => exc.push({ app: e.app, type, text, hold: HOLDS.has(type) });
     const missing = feesMissing(e, T, { country: u.country, studentTypes: S.studentTypes, typeCountries: S.studentTypeCountries });

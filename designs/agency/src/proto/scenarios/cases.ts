@@ -138,7 +138,7 @@ const add = (c) => C.push(c);
     checks: [
       { what: 'Three chargeable semesters', calc: '3 lines', exp: 3, got: G.ipCount('ip5-01', 'standard') },
       { what: 'Semester 1', calc: '30,000 ÷ 2 = 15,000 × 20% = 3,000 on 31 Mar 2026', exp: [3000, '2026-03-31'], got: (R) => G.ipDates('ip5-01')(R)[0] },
-      { what: 'Semester 2', calc: '15,000 × 10% = 1,500 on 31 Aug 2026 (+5 months)', exp: [1500, '2026-08-31'], got: (R) => G.ipDates('ip5-01')(R)[1] },
+      { what: 'Semester 2', calc: '15,000 × 10% = 1,500 on 30 Sep 2026 (+6 months, Jovial 18 Dec)', exp: [1500, '2026-09-30'], got: (R) => G.ipDates('ip5-01')(R)[1] },
       { what: 'Semester 3 uses year 2’s own fee', calc: '32,000 ÷ 2 = 16,000 × 5% = 800 on 31 Mar 2027', exp: [800, '2027-03-31'], got: (R) => G.ipDates('ip5-01')(R)[2] },
       { what: 'RP share of semester 3', calc: '800 × 80% = 640', exp: 640, got: G.rp('ip5-01', 'rpY2-1') },
     ] });

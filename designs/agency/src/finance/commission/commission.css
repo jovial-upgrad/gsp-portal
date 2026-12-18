@@ -947,8 +947,16 @@
 /* Jovial, 18 Dec: a frame with one Edit (the line record's The line and Commission details) */
 .cfr__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); margin-bottom: var(--sp-8); }
 .cfr__head .clr-card__title { margin: 0; }
+.cfr--bare .cfr__head { justify-content: flex-end; }
+.cfr--bare .cfr__head:empty { display: none; }
+.cfr--bare .cfr__form { grid-template-columns: minmax(0, 1fr); }
+.cfr--bare .cfr__form > * { grid-column: 1 / -1; }
 .cfr__acts { display: flex; justify-content: flex-end; gap: var(--sp-8); }
 .cfr .lw-pane { margin: 0; }
 /* the line's form sits in its frame: no second card, title or close (Cancel closes it) */
 .cfr .lw-pane .sheet-inline { border: 0; padding: 0; background: none; box-shadow: none; }
 .cfr .lw-pane .sheet-inline__head { display: none; }
+/* Jovial, 18 Dec (Q6): Add line on Commission lines: the application search's matches */
+.cadd__hits { list-style: none; margin: var(--sp-8) 0 0; padding: 0; display: grid; gap: var(--sp-4); }
+.cadd__hit { width: 100%; text-align: left; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.cadd__hit:hover, .cadd__hit:focus-visible { border-color: var(--focus); }

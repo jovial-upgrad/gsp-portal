@@ -48,7 +48,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).first().click(); await wait(400);
     const st = await p.locator('main tbody').innerText();
     ok(!/Ready to request|Invoice requested|Waiting for university|\bExpected\b/.test(st), `${width}px: the RP never reads Finance's statuses`);
-    ok(/Estimate|To invoice|Paid/.test(st), `${width}px: the RP reads Estimate, To invoice or later`);
+    ok(/Expected|Invoice requested|Paid/.test(st), `${width}px: the RP reads Expected, Invoice requested or later (18 Dec)`);
     ok(errs.length === 0, `${width}px: no page errors ${errs.slice(0, 2).join(' | ')}`);
     await ctx.close();
   }

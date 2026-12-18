@@ -28,7 +28,7 @@ import { compute, feesMissing, settleAll } from './engine';
 import { PAY_UNITS, TRIGGERS, dayText, type FeeGateField } from './model';
 import { Field, SelectInput } from '../../components/forms';
 import { MoneyInput } from '../../components/MoneyInput';
-import { plusDays } from './pricing';
+import { keepMonth, periodMonths, plusDays } from './pricing';
 import { commState, ctxOf, earningPeriods, enrolmentsOf, intakeCensus, pastAcceptance, termsForCourse, useComm } from './store';
 
 /** Finance, 1 Dec: the fee details Settings' gate asks for that aren't in yet (per unit and per payment: no tuition a year). */
@@ -120,6 +120,8 @@ function useFeeModel({ a, me, update, log, say }: FeeProps) {
     });
   }, [fromIntake]); // eslint-disable-line react-hooks/exhaustive-deps
   const est = (k: number) => {
+    // Jovial, 18 Dec (Q2): a later study period's fees paid date is estimated from period 1's by the frequency; shown, never saved
+    if (trig.field === 'paid' && k > 0 && f.paid[0] && terms) return keepMonth(f.paid[0], periodMonths(PAY_UNITS.find((x) => x.label === terms.payUnit)?.per || 1, k + 1));
     // an empty census date is estimated from the study period's start (Settings' weeks); shown, never saved
     if (trig.field !== 'census' || !f.start || !terms) return '';
     const months = 12 / Math.max(1, PAY_UNITS.find((x) => x.label === terms.payUnit)?.per || 1);
@@ -132,19 +134,18 @@ function useFeeModel({ a, me, update, log, say }: FeeProps) {
   // Jovial, 16 Dec: every frequency is a period of the year, so the fee a year is always asked
   const byYear = true;
   const isAU = st.settings.studentTypeCountries.includes(course.uni.country);
-  const campuses = course.uni.campuses.map((c) => c.name);
   const setDate = (k: number, v: string) => {
     const list = [...f[trig.field]];
     while (list.length <= k) list.push('');
     list[k] = v;
     set({ [trig.field]: list } as Partial<AppFees>, `Set the ${trig.date.toLowerCase()} for study period ${k + 1} to ${dayText(v)}`);
   };
-  return { st, f, trig, terms, periods, course, keptPeriods, locked, lockNote, set, setFee, est, years, byYear, isAU, campuses, setDate };
+  return { st, f, trig, terms, periods, course, keptPeriods, locked, lockNote, set, setFee, est, years, byYear, isAU, setDate };
 }
 
 export function FeeRows(props: FeeProps) {
   const { currency } = props;
-  const { st, f, trig, periods, keptPeriods, locked, lockNote, set, setFee, est, years, byYear, isAU, campuses, setDate } = useFeeModel(props);
+  const { st, f, trig, periods, keptPeriods, locked, lockNote, set, setFee, est, years, byYear, isAU, setDate } = useFeeModel(props);
   return (
     <>
       {locked && <p className="cfee-lock muted">{lockNote}</p>}
@@ -174,8 +175,7 @@ export function FeeRows(props: FeeProps) {
           locked={keptPeriods}
         />
       )}
-      {/* Q138 (Jovial, 16 Nov): the campus once. The student's campus stands in for the course's campuses on the line after it */}
-      {campuses.length > 1 && <FeeRow locked={locked} id="campus" k="Campus" kind="select" options={campuses} value={f.campus ?? null} onSave={(v) => set({ campus: v as string }, `Set the campus to ${v}`)} className="cfee--campus" />}
+      {/* Jovial, 18 Dec: no campus here; the course's campus is used, and How it was worked out names it when a rule used it */}
     </>
   );
 }
@@ -402,10 +402,12 @@ function PeriodDates({ label, n, skipFirst, values, est, onSave, locked = new Se
  * rows; Edit turns them all into fields at once, with Save and Cancel at the bottom. Once year 1 is invoiced the fees
  * stay as they are and only the later study periods' dates can still be entered.
  */
-export function FeesFrame(props: FeeProps & { title?: string }) {
-  const { currency, title = 'Commission details' } = props;
+// Jovial, 18 Dec (Q12): the application page's Contract details use this frame too; `bare` sits it in the Key details tab
+// (no card, no title: the tab names it), `children` adds rows after the fees (Base commission)
+export function FeesFrame(props: FeeProps & { title?: string; bare?: boolean; children?: ReactNode }) {
+  const { currency, title = 'Commission details', bare, children } = props;
   const m = useFeeModel(props);
-  const { f, trig, periods, keptPeriods, locked, lockNote, est, years, isAU, campuses, st } = m;
+  const { f, trig, periods, keptPeriods, locked, lockNote, est, years, isAU, st } = m;
   const canEdit = useCanEdit('contract');
   const [open, setOpen] = useState(false);
   const [tried, setTried] = useState(false);
@@ -455,9 +457,9 @@ export function FeesFrame(props: FeeProps & { title?: string }) {
   const money0 = (n: number | null | undefined) => (n != null ? money(n, currency) : <span className="cmuted">Not added yet</span>);
   const date0 = (x?: string) => (x ? dayText(x) : <span className="cmuted">Not added yet</span>);
   return (
-    <section className="card clr-card cfr" aria-labelledby={`cfr-${props.a.id}`}>
+    <section className={bare ? 'cfr cfr--bare' : 'card clr-card cfr'} aria-labelledby={bare ? undefined : `cfr-${props.a.id}`} aria-label={bare ? title : undefined}>
       <div className="cfr__head">
-        <h2 className="clr-card__title" id={`cfr-${props.a.id}`}>{title}</h2>
+        {!bare && <h2 className="clr-card__title" id={`cfr-${props.a.id}`}>{title}</h2>}
         {editable && !open && (
           <Button size="sm" variant="secondary" iconLeft={<Icon name="edit" size={16} />} onClick={() => (setD(draftOf()), setTried(false), setOpen(true))}>
             Edit
@@ -477,7 +479,7 @@ export function FeesFrame(props: FeeProps & { title?: string }) {
           {ks.length > 0 && (
             <div className="clr-row"><dt>{trig.date}</dt><dd className="num">{ks.map((k) => (f[trig.field][k] ? dayText(f[trig.field][k]) : est(k) ? `Est. ${dayText(est(k))}` : 'Not added yet')).map((x, i) => `${ks[i] + 1}: ${x}`).join(' · ')}</dd></div>
           )}
-          {campuses.length > 1 && <div className="clr-row"><dt>Campus</dt><dd>{f.campus || <span className="cmuted">Not added yet</span>}</dd></div>}
+          {children}
         </dl>
       ) : (
         <form className="iform__grid cfr__form" onSubmit={(e) => (e.preventDefault(), save())}>
@@ -502,13 +504,6 @@ export function FeesFrame(props: FeeProps & { title?: string }) {
           <Field id="cfr-start" label="Course starts">
             <DateInput id="cfr-start" value={d.start} disabled={locked} onChange={(e) => setD({ ...d, start: e.target.value })} />
           </Field>
-          {campuses.length > 1 && (
-            <Field id="cfr-campus" label="Campus">
-              <SelectInput id="cfr-campus" value={d.campus} placeholder="Choose" disabled={locked} onChange={(e) => setD({ ...d, campus: e.target.value })}>
-                {campuses.map((o) => <option key={o} value={o}>{o}</option>)}
-              </SelectInput>
-            </Field>
-          )}
           {ks.map((k) => (
             <Field key={k} id={`cfr-d${k}`} label={`${trig.date}, study period ${k + 1}`} hint={!d.dates[k] && est(k) ? `Estimated ${dayText(est(k))}` : keptPeriods.has(k) ? 'Invoiced: kept as it is.' : undefined}>
               <DateInput id={`cfr-d${k}`} value={d.dates[k] ?? ''} disabled={keptPeriods.has(k)} onChange={(e) => setD({ ...d, dates: d.dates.map((x, j) => (j === k ? e.target.value : x)) })} />

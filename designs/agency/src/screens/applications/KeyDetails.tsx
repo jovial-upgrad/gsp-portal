@@ -54,9 +54,16 @@ export function KeyDetails({ panels, tab, onTab }: { panels: Partial<Record<KeyT
         ))}
       </div>
       {tabs.map((t) => (
-        <dl key={t.key} className="cdl akeys__panel" id={`akeys-panel-${t.key}`} data-keytab={t.key} role="tabpanel" aria-labelledby={`akeys-${t.key}`} tabIndex={0} hidden={shown !== t.key}>
-          {panels[t.key]}
-        </dl>
+        // Jovial, 18 Dec: Contract details is one frame with its own Edit (a div), the other tabs are rows (a dl)
+        t.key === 'contract' ? (
+          <div key={t.key} className="akeys__panel" id={`akeys-panel-${t.key}`} data-keytab={t.key} role="tabpanel" aria-labelledby={`akeys-${t.key}`} tabIndex={0} hidden={shown !== t.key}>
+            {panels[t.key]}
+          </div>
+        ) : (
+          <dl key={t.key} className="cdl akeys__panel" id={`akeys-panel-${t.key}`} data-keytab={t.key} role="tabpanel" aria-labelledby={`akeys-${t.key}`} tabIndex={0} hidden={shown !== t.key}>
+            {panels[t.key]}
+          </dl>
+        )
       ))}
     </section>
   );
@@ -76,13 +83,18 @@ export function KeyRow({ k, v }: { k: string; v: ReactNode }) {
  * The fee gate's link (Finance, 1 Dec; Jovial, 3 Dec: to Contract details): the first commission row still "Not added
  * yet", else the first; opens its tab, scrolls to it and focuses its pencil.
  */
+// Jovial, 18 Dec: Contract details is one frame: open its Edit, then focus the first field still empty
 export function goToFeeRow(onTab: (t: KeyTab) => void) {
-  const rows = [...document.querySelectorAll<HTMLElement>('[data-keytab="contract"] [id^="gfee-row-"]')];
-  const row = rows.find((r) => /Not added yet/.test(r.textContent ?? '')) ?? rows[0];
   onTab('contract');
   window.setTimeout(() => {
-    row?.scrollIntoView({ block: 'center' });
-    row?.querySelector('button')?.focus();
+    const panel = document.querySelector<HTMLElement>('[data-keytab="contract"]');
+    panel?.querySelector<HTMLButtonElement>('.cfr__head button')?.click();
+    window.setTimeout(() => {
+      const fields = [...(panel?.querySelectorAll<HTMLInputElement>('.cfr__form input:not([disabled])') ?? [])];
+      const field = fields.find((x) => !x.value) ?? fields[0];
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus();
+    }, 60);
   }, 60);
 }
 

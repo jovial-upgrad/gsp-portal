@@ -138,7 +138,7 @@ const course = (id: string): CtxCourse | undefined => {
   // no fee: commission is worked out from the student's own fee on the application (9 Nov)
   // Jovial, 18 Dec: a length in credits becomes months by the destination's credits a year (Settings)
   const per = c?.credits ? state.settings.creditsPerYear?.[c.uni.country] : undefined;
-  return c && { id: c.id, name: c.name, level: c.level, months: per ? Math.max(1, Math.round((c.credits! / per) * 12)) : c.months, currency: c.currency, uni: c.uni.id, mode: c.mode, area: c.area };
+  return c && { id: c.id, name: c.name, level: c.level, months: per ? Math.max(1, Math.round((c.credits! / per) * 12)) : c.months, currency: c.currency, uni: c.uni.id, mode: c.mode, area: c.area, campus: c.campus?.name };
 };
 /** Master partners (Jovial, 2 Dec): RP Ops' records, as the engine reads them. */
 let mps: { id: string; name: string; code: string; status: string }[] | null = null;

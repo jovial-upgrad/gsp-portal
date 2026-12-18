@@ -281,28 +281,19 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     // census date and fee: Key details' fee rows since the commission work (17 Nov: a year's tuition fee, scholarship,
     // course start and a census date a study period, which commission is worked out from)
     await p.getByRole('tab', { name: 'Contract details' }).click(); await p.waitForTimeout(300); // 3 Dec: Key details in tabs
-    await p.getByRole('button', { name: 'Add the census date for study period 1' }).click(); await p.waitForTimeout(300);
-    ok(await p.locator('#gfee-period').evaluate((el) => el === document.activeElement), 'census field has focus');
-    await p.locator('#gfee-period').fill('2027-03-15');
-    await p.locator('#gfee-period').press('Enter');
-    await p.waitForTimeout(400);
-    ok(/Census date 1 15 Mar 2027/.test((await p.locator('.abody__side').innerText()).replace(/\s+/g, ' ')), 'census date saved');
-    await p.getByRole('button', { name: 'Add the tuition fee a year' }).click(); await p.waitForTimeout(200);
-    await p.locator('#gfee-fee').fill('abc');
-    await p.locator('#gfee-row-fee button[type=submit]').click();
-    ok((await p.locator('#gfee-row-fee .gedit__err').innerText()) === 'Enter the fee as a number.', 'fee: number required');
-    await p.locator('#gfee-fee').fill('32,500');
-    await p.locator('#gfee-row-fee button[type=submit]').click();
-    await p.waitForTimeout(300);
-    const fee = (await p.locator('#gfee-row-fee').innerText()).replace(/\s+/g, ' ');
-    ok(fee.includes('AUD 32,500') && fee.includes('Entered by Freddy Forrest'), 'fee saved, with who entered it: ' + fee);
-    await p.getByRole('button', { name: 'Edit the tuition fee a year' }).click();
-    await p.waitForTimeout(150);
-    await p.keyboard.press('Escape');
-    await p.waitForTimeout(200);
-    ok((await p.locator('#gfee-fee').count()) === 0, 'Escape cancels the edit');
-    await p.waitForTimeout(100);
-    ok(await p.getByRole('button', { name: 'Edit the tuition fee a year' }).evaluate((el) => el === document.activeElement), 'focus back on the pencil');
+    // Jovial, 18 Dec (Q12): Contract details is one frame with one Edit
+    const cpan = p.locator('[data-keytab="contract"]');
+    await cpan.locator('.cfr__head button').click(); await p.waitForTimeout(300);
+    ok(await p.locator('#cfr-fee').isVisible() && await p.locator('#cfr-d0').isVisible(), 'Edit opens every Contract details field at once');
+    await p.locator('#cfr-d0').fill('2027-03-15');
+    await p.locator('#cfr-fee').fill('abc');
+    await cpan.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(200);
+    ok(/Enter the tuition fee/.test(await cpan.innerText()), 'fee: a number is required');
+    await p.locator('#cfr-fee').fill('32500');
+    await p.locator('#cfr-schol').fill('0');
+    await cpan.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(400);
+    const cdet = (await cpan.innerText()).replace(/\s+/g, ' ');
+    ok(cdet.includes('AUD 32,500') && /15 Mar 2027/.test(cdet) && (await p.locator('#cfr-fee').count()) === 0, 'fee and census date saved, back to the rows: ' + cdet.slice(0, 200));
 
     // the status, changed by hand
     await p.locator('.gstat__change').click();

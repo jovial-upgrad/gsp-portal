@@ -19,7 +19,7 @@ import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
 import { BandsEditor, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
 import { BandBonusEditor, CondEditor, ExtrasEditor, RateRowsEditor, RuleCard, RuleList, newRowId, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad, type CondOpts } from './editors';
-import { catalogue, commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
+import { commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
   CHARGE_UNITS,
   FEE_BASES,
@@ -398,16 +398,16 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const baseLevels = (v.payLevels ?? levels).filter((l) => !otherLevels.includes(l));
   const kindOf = (l: Level) => kinds[l] ?? (v.fixed[l] != null ? 'amt' : 'pct');
   const priced = levels.filter((l) => (kindOf(l) === 'amt' ? v.fixed[l] : v.rates[l]) != null);
-  // Jovial, 15 Dec (engineering walkthrough): no blank rates for the levels the university's courses are at
-  const taught = v.uni ? levels.filter((l) => catalogue().some((c) => c.uni === v.uni && c.level === l)) : [];
+  // Jovial, 18 Dec (Q9): every program level needs a rate, even one the university has no course at today
+  const taught = v.uni ? commLevels() : [];
 
   const err = {
     uni: !v.uni ? 'Choose the university.' : null,
     cur: v.uni && !fxCodes.includes(cur) ? `${cur} has no rate in Admin › Currency Exchange. Add it there first, or choose another currency.` : null,
     basis: !v.feeBasis ? 'Choose Gross or Net tuition.' : null,
     // Jovial, 15 Dec (engineering walkthrough): every program level has a rate or an amount, more than 0
-    // (for the levels the university teaches; to confirm with Jovial whether levels it doesn't teach need one too)
-    rates: taught.length && taught.some((l) => !priced.includes(l)) ? `Enter a rate or an amount, more than 0, for every program level the university teaches (${taught.filter((l) => !priced.includes(l)).join(', ')}).` : !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
+    // (Jovial, 18 Dec: every level Admin has switched on, taught or not)
+    rates: taught.length && taught.some((l) => !priced.includes(l)) ? `Enter a rate or an amount, more than 0, for every program level (${taught.filter((l) => !priced.includes(l)).join(', ')}).` : !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
     // Jovial, 14 Dec: a rate by year needs year 1 (the level's rate) and every later year it lists
     years: Object.entries(v.yearRates ?? {}).some(([l, ys]) => ys?.length && v.rates[l as Level] == null) ? 'Enter year 1’s rate for a level paid by year.' : Object.values(v.yearRates ?? {}).some((ys) => ys?.some((y) => !(y >= 0 && y <= 100))) ? 'Enter each year’s rate, from 0 to 100.' : null,
     cap: v.cap != null && !(v.cap > 0) ? 'An amount more than 0, or empty for no cap.' : null,
@@ -629,7 +629,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
               })}
             </div>
           ) : (
-            <p className="ced__empty">Choose the university to see the program levels it teaches.</p>
+            <p className="ced__empty">Choose the university to see the program levels.</p>
           )}
           <Row>
             <Field id="cut-cap" label={`Cap per student${cur ? ` (${cur})` : ''}`} optional error={show('cap')} hint="The most GSP earns per student over the whole course: course commission and Tier bonus, every year. Additional commission isn’t capped.">

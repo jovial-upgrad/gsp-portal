@@ -152,7 +152,7 @@ const openApp = async (p, nav, id) => {
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).first().click(); await wait(500);
     const t = over + (await main());
     ok(!/bank/i.test(t), 'RP Admin › Earnings: no bank details');
-    ok(t.includes('Estimate, can change until GSP is paid'), 'Earnings: amounts that can change are labelled as estimates (D21)');
+    ok(t.includes('Expected, can change until GSP is paid'), 'Earnings: amounts that can change are labelled as estimates (D21)');
     const whats = await p.locator('main table tbody tr td:nth-child(4)').allInnerTexts();
     ok(whats.length > 0 && whats.every((w) => !/%|GSP’s/.test(w)), 'Earnings: no rate or GSP amount in what each line is for');
     ok((await p.locator('main details.chow').count()) === 0 && !t.includes('How it’s worked out'), 'Earnings: no How it’s worked out (GSP’s working)');

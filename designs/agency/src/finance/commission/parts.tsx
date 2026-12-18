@@ -33,8 +33,8 @@ export const shortWords = (t: Pick<Tx, 'shortPaid' | 'currency'>) =>
 export const reducedWords = (t: Pick<Tx, 'reduced'>, rpView = false) =>
   !t.reduced ? '' : rpView ? `Reduced to ${pct(t.reduced.pct)}: the university paid less than GSP invoiced` : `Reduced to ${pct(t.reduced.pct)} because the university paid ${money(t.reduced.paid, t.reduced.currency)} of ${money(t.reduced.invoiced, t.reduced.currency)}`;
 
-/** A line's status; `rpView`: as the RP reads it (R112: Estimate before its invoice is asked for, then To invoice). */
-export const StatusPill = ({ s, rpView }: { s: TxStatus; rpView?: boolean }) => <Pill tone={rpView && rpLabel(s) === 'Estimate' ? 'grey' : STATUS_TONE[s]}>{rpView ? rpLabel(s) : s}</Pill>;
+/** A line's status; `rpView`: as the RP reads it (Jovial, 18 Dec: Expected before its invoice is asked for, then Invoice requested). */
+export const StatusPill = ({ s, rpView }: { s: TxStatus; rpView?: boolean }) => <Pill tone={rpView && rpLabel(s) === 'Expected' ? 'grey' : STATUS_TONE[s]}>{rpView ? rpLabel(s) : s}</Pill>;
 
 /** A file and its Preview, as the Commission tabs and Setup show an agreement, a notice or a contract. */
 export function DocLine({ file, label }: { file: FileRef | null; label: string }) {
@@ -245,7 +245,7 @@ export function HowWorked({ steps, id }: { steps?: Step[]; id: string }) {
 }
 /** A line the RP sees can still change until GSP is paid for it (D21). */
 export const isEstimate = (t: Tx) => t.side === 'rp' && (RP_ESTIMATE as readonly string[]).includes(t.status) && t.status !== READY_RP;
-export const ESTIMATE = 'Estimate, can change until GSP is paid';
+export const ESTIMATE = 'Expected, can change until GSP is paid';
 
 /**
  * QA r3b (N1): when the RP's money moves, as the RP reads it, from the line's real status: one story for the student's

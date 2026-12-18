@@ -874,7 +874,6 @@ function KeyDetailsCard({ t, a, en, res }: { t: Tx; a?: Application; en?: Enrolm
           <Row k="Course start">{f.start ? dayText(f.start) : 'Not entered'}</Row>
           {f.census?.length ? <Row k="Census dates">{f.census.map(dayText).join(', ')}</Row> : null}
           {f.studentType && <Row k="Student type">{f.studentType}</Row>}
-          {f.campus && <Row k="Campus">{f.campus}</Row>}
         </dl>
       ) : (
         <p className="clr-lead cmuted">No key details entered on the application yet.</p>
@@ -933,7 +932,7 @@ function AppTab({ t, a, en, res, openApp, students, setApps, who, say }: { t: Tx
           {c && <Row k="Program level">{c.level}</Row>}
           {c && <Row k="Study area">{c.area || none}</Row>}
           {c && <Row k="Study mode">{c.mode || none}</Row>}
-          {c && <Row k="Campus">{a?.fees?.campus || c.campus.name}</Row>}
+          {/* Jovial, 18 Dec: no campus; How it was worked out names it when a campus rule applied */}
         </dl>
       </Card>
       {a && setApps ? (

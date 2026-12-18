@@ -41,8 +41,9 @@ await p.setInputFiles('#gstat-letter', { name: 'coe.pdf', mimeType: 'application
 t = await dlgText(); ok((await open()) && /Add the tuition fee, scholarship and course start date in Key details › Contract details first/.test(t), 'Confirmation letter: with the letter, still waits for the fees in Key details (commission is forecast from here)');
 await p.locator('.gstat-fees').click(); await wait(600);
 ok(!(await open()), 'Confirmation letter: Go to the fees in Key details closes the dialog');
-const fee = async (id, v) => { await p.locator(`#gfee-row-${id} button`).first().click(); await p.waitForSelector(`#gfee-${id}`); await p.locator(`#gfee-${id}`).fill(v); await p.locator(`#gfee-row-${id} button[type=submit]`).click(); await wait(400); };
-await fee('fee', '17500'); await fee('schol', '0'); await fee('start', '2027-01-25');
+// Jovial, 18 Dec (Q12): Contract details is one frame: Edit (the fee link may have opened it), fill, Save
+const cpan = p.locator('[data-keytab="contract"]'); if (!(await p.locator('#cfr-fee').count())) await cpan.locator('.cfr__head button').click(); await p.waitForSelector('#cfr-fee');
+await p.locator('#cfr-fee').fill('17500'); await p.locator('#cfr-schol').fill('0'); await p.locator('#cfr-start').fill('2027-01-25'); await cpan.getByRole('button', { name: 'Save' }).click(); await wait(500);
 await pick('Confirmation letter', 'Confirmation letter received');
 await p.setInputFiles('#gstat-letter', { name: 'coe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change(); ok(!(await open()), 'Confirmation letter: moves once the fees are in' + ((await open()) ? ' (still asks: ' + (await dlgText()).slice(0, 300) + ')' : ''));
 // 3 Visa decision pending (2 Dec: Visa lodgement pending is dropped; who lodges, and the lodgement proof, come in here)

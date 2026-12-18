@@ -203,6 +203,11 @@ export const keepMonth = (d: string, n: number) => {
   t.setUTCDate(Math.min(day, last));
   return t.toISOString().slice(0, 10);
 };
+/**
+ * Months from study period 1 to period `k` (1 on) when the university pays `per` times a year. Jovial, 18 Dec (Q10): a
+ * semester is 6 months (was 5, the sandbox's), a trimester 4, a term 3.
+ */
+export const periodMonths = (per: number, k: number) => (k - 1) * Math.round(12 / Math.max(1, per));
 export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Settings, 'fallbackWeeks'>) {
   const f = e.fees!;
   const start = f.start;
@@ -232,17 +237,13 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
     if (trig.field === 'confirmed' && k > 1 && !f.confirmed?.[k - 1]) return { date: periodStart, estimated: false, why: `enrolment confirmed for study period ${k}: there's no confirmation of its own, so its start, ${dayText(periodStart)}` };
     const held = f[trig.field]?.[k - 1];
     if (held) return { date: held, estimated: false, why: `the ${dateName} on the application, ${dayText(held)}` };
-    // a later period with no census date of its own: study period 1's census date moved on by the months between them,
-    // kept in the month (31 Mar + 5 months is 31 Aug, + 8 is 30 Nov: the sandbox's IP15), estimated
+    // a later period with no date of its own: study period 1's census date (or, Jovial 18 Dec (Q2), its fees paid date)
+    // moved on by the months between them as the university pays (periodMonths), kept in the month, estimated
     const first = f[trig.field]?.[0];
-    if (trig.field === 'census' && k > 1 && first && stepMonths) {
-      // each period's place in its year: semesters 0 and 5 months in, trimesters 0, 4, 8, terms 0, 3, 6, 9 (the sandbox's)
-      const per = Math.round(12 / stepMonths);
-      const OFF: Record<number, number[]> = { 1: [0], 2: [0, 5], 3: [0, 4, 8], 4: [0, 3, 6, 9] };
-      const y = Math.ceil(k / per), p = ((k - 1) % per) + 1;
-      const months = 12 * (y - 1) + (OFF[per]?.[p - 1] ?? (p - 1) * stepMonths);
+    if ((trig.field === 'census' || trig.field === 'paid') && k > 1 && first && stepMonths) {
+      const months = periodMonths(Math.round(12 / stepMonths), k);
       const d = keepMonth(first, months);
-      return { date: d, estimated: true, why: `no census date for study period ${k} on the application: study period 1’s ${dayText(first)} + ${months} months = ${dayText(d)} (estimated)` };
+      return { date: d, estimated: true, why: `no ${dateName} for study period ${k} on the application: study period 1’s ${dayText(first)} + ${months} months = ${dayText(d)} (estimated)` };
     }
     if (trig.field === 'census') return { date: plusDays(periodStart, 7 * fb), estimated: true, why: `no census date on the application: the period’s start ${dayText(periodStart)} + ${fb} weeks = ${dayText(plusDays(periodStart, 7 * fb))} (estimated)` };
     return { date: '', estimated: false, why: `waiting for the ${dateName} for study period ${k}` };

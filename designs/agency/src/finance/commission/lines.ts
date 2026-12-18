@@ -4,7 +4,7 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { GROUPS, HELD, LINE_TABS, QUICK, SIDES, TO_RECOVER, UNI_STATUSES, groupOf, money, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
+import { GROUPS, HELD, LINE_TABS, PAY_UNITS, QUICK, SIDES, TO_RECOVER, UNI_STATUSES, groupOf, money, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
@@ -51,11 +51,11 @@ export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [],
 const EXTRA_TYPES: readonly string[] = ['Promotion', 'Additional commission', 'Bonus'];
 export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'> & { side?: Tx['side'] }): string =>
   t.reverses || t.onCreditNote ? 'Credit note' : t.side === 'uni' && EXTRA_TYPES.includes(t.type) ? 'Extra commission' : t.type;
-/** QA r3b (N3): the study period a line is for, as "Year 1, S2" (the year of the course, the period in that year). */
-// Jovial, 17 Dec: the period's letter from how the university pays: S for a semester, T for a trimester, Term for a term
-const termLetter = (u?: string) => (u === 'Trimester' ? 'T' : u === 'Term' ? 'Term ' : 'S');
+/** QA r3b (N3): the study period a line is for, as "Year 1, Sem 2" (the year of the course, the period in that year). */
+// Jovial, 18 Dec: the period's word from how the university pays (PAY_UNITS): Sem, Tri or Term; a semester when unknown
+const termLetter = (u?: string) => `${(PAY_UNITS.find((p) => p.label === u) ?? PAY_UNITS[1]).short} `;
 export const periodOf = (t: Pick<Tx, 'period' | 'year' | 'term' | 'payUnit'>): string => (t.period == null ? '' : t.year && t.payUnit === 'Year' ? `Year ${t.year}` : t.year && t.term ? `Year ${t.year}, ${termLetter(t.payUnit)}${t.term}` : `Study period ${t.period}`);
-/** "Course commission · Year 1, S2". */
+/** "Course commission · Year 1, Sem 2". */
 export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'period' | 'year' | 'term'> & { side?: Tx['side'] }) => [typeOf(t), periodOf(t)].filter(Boolean).join(' · ');
 /**
  * QA r3b (N4): a line's quick filter. A held line sits where its invoice does: Invoiced once it's on one (or, for an

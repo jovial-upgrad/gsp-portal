@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FeeRows, KeyEditRow } from '../../finance/commission/AppFees';
+import { FeesFrame, KeyEditRow } from '../../finance/commission/AppFees';
 import { intakeCensus, intakeStartDate } from '../../finance/commission/store';
 import { dayText } from '../../finance/commission/model';
 import { money } from '../../data/courses';
@@ -126,9 +126,10 @@ export function gspKeyPanels({
     ),
     contract: contract === 'N' ? undefined : (
       <>
-        {/* the fee and dates commission is worked out from, filled in by Admissions (9 Nov) */}
-        <FeeRows a={a} me={me} currency={c.currency} update={update} log={log} say={say} />
-        {baseCommission && <KeyRow k="Base commission" v={<span className="num">{baseCommission}</span>} />}
+        {/* the fee and dates commission is worked out from, filled in by Admissions (9 Nov); Jovial, 18 Dec (Q12): one Edit for the frame */}
+        <FeesFrame bare title="Contract details" a={a} me={me} currency={c.currency} update={update} log={log} say={say}>
+          {baseCommission && <div className="clr-row"><dt>Base commission</dt><dd className="num">{baseCommission}</dd></div>}
+        </FeesFrame>
       </>
     ),
   };
