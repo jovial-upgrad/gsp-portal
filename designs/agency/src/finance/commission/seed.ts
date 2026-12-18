@@ -52,7 +52,8 @@ export const sampleSettings = (): Settings => ({
   notPayableReasons: ['University: student did not pay', 'University: not commissionable', 'Duplicate line', 'Other'],
   // Lav, 18 Nov: why an RP's invoice goes back; R158: GST on a GST-registered Australian RP's invoice
   sendBackReasons: ['Student details', 'Bank details', 'ABN', 'Letterhead', 'Other'],
-  rpGst: { Australia: 10 },
+  // Jovial, 18 Dec (Suman): RPs don't add GST to their invoices; the setting stays, empty
+  rpGst: {},
   invPrefix: 'INV-',
   cnPrefix: 'CN-',
   billPrefix: 'BIL-',
@@ -365,6 +366,24 @@ const seededNotices = (): Notice[] => [
     created: by(LAV, '2026-11-30'),
     updated: by(LAV, '2026-11-30'),
   },
+  // Jovial, 18 Dec: GSP's real notices, set up as worked examples (their own documents' terms). Applications created
+  // from today, so they don't change the seeded students' lines; Not issued: RP Ops picks the RPs (or a sales region: Vietnam, Nepal, Australia Onshore) to try one.
+  ...realNotices(),
+];
+const real = (id: string, name: string, doc: string, starts: string, ends: string, x: Partial<Notice>): Notice => ({ id, name, doc: file(doc, 180), starts, ends, dests: [], unis: [], levels: [], benefit: 'Share', amount: null, share: null, bands: [], retro: false, rps: [], removed: [], created: by(LAV, '2026-12-18'), updated: by(LAV, '2026-12-18'), ...x, regions: [], issued: null });
+const realNotices = (): Notice[] => [
+  // UK Incentive Scheme (addendum): students starting 1 Apr 2026 – 31 Mar 2027 at UK universities; 1–10 at 80%, 11+ at 85%, not retrospective, not counted toward the agreement's tier
+  real('nt-real-uk-scheme', 'UK Incentive Scheme 2026–27', 'Addendum-UK-Incentive-Scheme.pdf', '2026-12-18', '2027-03-31', { dests: ['UK'], benefit: 'Tiered share', bands: [{ from: 1, to: 10, pct: 80 }, { from: 11, to: null, pct: 85 }], countsToTier: false, cond: { from: '2026-04-01', to: '2027-03-31' } }),
+  // Vietnam commission notice: students living in Vietnam, starting 1 Apr 2026 – 31 Mar 2027; 1–4 at 75%, 5+ at 80%, retrospective
+  real('nt-real-vietnam', 'Vietnam Commission Incentive 2026–27', 'Vietnam-Commission-Incentive-Notice.pdf', '2026-12-18', '2027-03-31', { regions: ['Vietnam'], benefit: 'Tiered share', bands: [{ from: 1, to: 4, pct: 75 }, { from: 5, to: null, pct: 80 }], retro: true, countsToTier: false, cond: { countries: ['Vietnam'], from: '2026-04-01', to: '2027-03-31' } }),
+  // Vietnam bonus: lodged 15 Dec 2026 – 31 Mar 2027, starting in 2027, courses of 12 months or more, no school, English or
+  // certificate/diploma; AUD 300 in Australia or New Zealand, AUD 200 elsewhere; one bonus per student, on top
+  real('nt-real-vietnam-bonus', 'Vietnam Bonus 2027', 'Bonus-Notice-Vietnam.pdf', '2026-12-18', '2027-03-31', { regions: ['Vietnam'], benefit: 'Bonus per enrolment', amount: 200, currency: 'AUD', amountByDest: [{ dest: 'Australia', amount: 300 }, { dest: 'New Zealand', amount: 300 }], cond: { countries: ['Vietnam'], from: '2027-01-01', to: '2027-12-31', minMonths: 12, levels: ['Foundation', 'Undergraduate', 'Postgraduate', 'Doctorate'] } }),
+  // Nepal → UK: Nepali nationals, starting 1 Jan – 31 Mar 2027; % of first-year tuition by university, Law at a lower %
+  // (the notice's six universities aren't in the sample catalogue: three sample UK universities stand in for them)
+  real('nt-real-nepal-uk', 'Nepal to UK 2027 (sample universities)', 'Nepal-Commission-Incentive-Notice.pdf', '2026-12-18', '2027-03-31', { regions: ['Nepal'], dests: ['UK'], unis: ['coventry', 'greenwich', 'ulster'], benefit: '% of tuition', tuitionPct: null, tuitionByUni: [{ uni: 'coventry', pct: 20 }, { uni: 'greenwich', pct: 23 }, { uni: 'ulster', pct: 15 }], tuitionByArea: [{ uni: 'coventry', area: 'Law, Public Policy & Security', pct: 15 }], cond: { regions: ['Nepal'], from: '2027-01-01', to: '2027-03-31' } }),
+  // Onshore progression: onshore Progression students at Australian universities, starting 9 Jun 2026 – 31 Mar 2027; 1–4 at 75%, 5–9 at 80%, 10+ at 85%
+  real('nt-real-onshore', 'Onshore Progression Incentive 2026–27', 'Onshore-Commission-Incentive-Notice.pdf', '2026-12-18', '2027-03-31', { regions: ['Australia Onshore'], dests: ['Australia'], benefit: 'Tiered share', bands: [{ from: 1, to: 4, pct: 75 }, { from: 5, to: 9, pct: 80 }, { from: 10, to: null, pct: 85 }], countsToTier: false, cond: { studentTypes: ['Progression'], onshore: true, from: '2026-06-09', to: '2027-03-31' } }),
 ];
 export const sampleNotices = (): Notice[] => seededNotices().map((n) => ({ ...n, issued: 'issued' in n ? n.issued : { by: GARIMA, at: n.created.at } }));
 

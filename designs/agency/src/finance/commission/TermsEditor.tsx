@@ -602,7 +602,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
                             <span className="ced__yin">
                               <UnitInput id={`cut-year-${i}-${j + 2}`} label={`${l}, year ${j + 2}`} unit="pct" cur={cur} value={Number.isNaN(y) ? null : y} invalid={!!show('years')} onUnit={() => undefined} onValue={(x) => setYears(l, ys.map((z, m) => (m === j ? x ?? NaN : z)))} fixedUnit />
                               <button type="button" className="icon-btn" aria-label={`Remove ${l} year ${j + 2}`} onClick={() => setYears(l, ys.length > 1 ? ys.filter((_, m) => m !== j) : null)}>
-                                <Icon name="x" size={16} />
+                                <Icon name="close" size={16} />
                               </button>
                             </span>
                           </div>
@@ -689,7 +689,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
 
         {/* Jovial, 16 Dec: one section for promotions, additional commission and bonus schemes, added any number of times; never shared with RPs */}
         <ESection id="extra" title="Extra commission" optional filled={extras.length > 0} error={bad('extras')} addLabel="Add extra commission" info={sec('extra')} lead="Anything the university pays GSP beyond the base commission: a promotion, an additional commission, a bonus. GSP’s alone: never shared with RPs, and never capped.">
-          {!v.bands.length && extras.some((x) => x.forWhom !== 'Every student') && <Counting idp="cut-bc" v={v} set={tier} lead="Extra commission counted by numbers of students counts this way unless it says otherwise." />}
+          {/* Jovial, 18 Dec: no "Students are counted per" here: each milestone or tier extra asks its own Counted per */}
           <ExtrasEditor
             id="cut-extra"
             items={extras}

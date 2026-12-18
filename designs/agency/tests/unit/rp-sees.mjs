@@ -33,7 +33,9 @@ try {
   // Jovial, 17 Dec (V17): a recovery is shown from the day it's made, so it isn't one of the lines held back before a request
   ok('seeded: a recovery To recover is shown to the RP (V17)', res.txs.filter((t) => t.side === 'rp' && t.type === 'Recovery').every((t) => t.rpSees === true));
   const early = res.txs.filter((t) => t.side === 'rp' && t.type !== 'Recovery' && t.rpSees && !t.requested && !['Invoice requested', 'Sent back', 'Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered'].includes(t.status));
-  ok('seeded: what an RP sees before it’s asked for is year-1 course commission only', early.length > 0 && early.every((t) => t.type === 'Course commission' && (t.year ?? 1) <= 1), early.filter((t) => t.type !== 'Course commission' || (t.year ?? 1) > 1).map((t) => `${t.id} ${t.type} y${t.year}`).slice(0, 5).join(', '));
+  // Jovial, 18 Dec: a % of tuition notice replaces the agreement, so its line (tp:) shows in year 1 as the commission does
+  const tp = (t) => (t.key ?? '').split('|')[2]?.startsWith('tp:');
+  ok('seeded: what an RP sees before it’s asked for is year-1 course commission only (or a % of tuition notice in its place)', early.length > 0 && early.every((t) => (t.type === 'Course commission' || tp(t)) && (t.year ?? 1) <= 1), early.filter((t) => (t.type !== 'Course commission' && !tp(t)) || (t.year ?? 1) > 1).map((t) => `${t.id} ${t.type} y${t.year}`).slice(0, 5).join(', '));
 } finally { await vite.close(); }
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exitCode = 1;

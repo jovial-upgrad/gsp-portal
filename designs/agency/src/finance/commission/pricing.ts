@@ -85,8 +85,10 @@ export function periodCovers(spec: string | undefined, k: number) {
   return Number(s) === k;
 }
 /** The student a rule is tested against. */
-export type Who = { level: Level; course: string; campus?: string; nationality?: string; /** Where the student lives now. */ country?: string; start: string; /** The course's study mode (Jovial with Suman, 15 Dec); Pathway is a study mode. */ mode?: string };
+export type Who = { level: Level; course: string; campus?: string; nationality?: string; /** Where the student lives now. */ country?: string; start: string; /** The course's study mode (Jovial with Suman, 15 Dec); Pathway is a study mode. */ mode?: string; /** Jovial, 18 Dec: the course's study area, the application's student type, the course's months and the destination country (onshore). */ area?: string; studentType?: string; months?: number; dest?: string };
 /** A course's type from its level (Jovial, 2 Dec, A12): Settings' pathway levels are pathways, the rest direct entry. */
+/** A destination's country name, as the student's country is written (UK is the United Kingdom). */
+const DEST_COUNTRY: Record<string, string> = { UK: 'United Kingdom', USA: 'United States' };
 /** Why a condition doesn't cover the student (empty: it does). Matched on the intake start, not the enrolment or census date. */
 export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionGroups'>): string[] {
   if (!c) return [];
@@ -105,6 +107,11 @@ export function condTest(c: Cond | undefined, w: Who, S: Pick<Settings, 'regionG
   if (c.courseTypes?.length && !c.courseTypes.includes(typeOf)) why.push(`${c.courseTypes.join(', ').toLowerCase()} courses only; this is ${typeOf.toLowerCase()}`);
   if (c.campuses?.length && !c.campuses.some((x) => lc(x) === lc(w.campus))) why.push(`campuses ${c.campuses.join(', ')} only; this is ${w.campus || 'not given'}`);
   if (c.modes?.length && !c.modes.includes(w.mode ?? '')) why.push(`${c.modes.join(', ').toLowerCase()} courses only; this is ${(w.mode || 'not given').toLowerCase()}`);
+  // Jovial, 18 Dec: study area, student type, onshore and course length
+  if (c.areas?.length && !c.areas.some((x) => lc(x) === lc(w.area))) why.push(`study areas ${c.areas.join(', ')} only; this is ${w.area || 'not given'}`);
+  if (c.studentTypes?.length && !c.studentTypes.some((x) => lc(x) === lc(w.studentType))) why.push(`${c.studentTypes.join(', ').toLowerCase()} students only; this student is ${w.studentType ? w.studentType.toLowerCase() : 'not given a type'}`);
+  if (c.onshore && (!w.country || !w.dest || lc(w.country) !== lc(DEST_COUNTRY[w.dest] ?? w.dest))) why.push(`onshore students only; this student lives in ${w.country || 'an unknown country'} and studies in ${w.dest || 'an unknown country'}`);
+  if (c.minMonths && !((w.months ?? 0) >= c.minMonths)) why.push(`courses of ${c.minMonths} months or longer only; this one is ${w.months ?? 'of unknown length'}${w.months != null ? ' months' : ''}`);
   return why;
 }
 
@@ -139,8 +146,12 @@ function rowTest(x: Row, w: Who, k: number, S: Pick<Settings, 'regionGroups'>) {
   if (x.intakes?.length && !x.intakes.includes(w.start.slice(0, 7))) why.push(`intakes ${x.intakes.map(monthName).join(', ')}; this is ${monthName(w.start.slice(0, 7))}`);
   if (x.modes?.length && !x.modes.includes(w.mode ?? '')) why.push(`${x.modes.join(', ').toLowerCase()} courses; this is ${(w.mode || 'not given').toLowerCase()}`);
   if (x.period && !periodCovers(x.period, k)) why.push(`study period ${x.period}, this is period ${k}`);
+  // Jovial, 18 Dec: an exception's added conditions
+  if (x.cond) why.push(...condTest(x.cond, w, S));
   return why;
 }
+/** How many conditions an exception adds (each makes it more specific). */
+const condCount = (c?: Cond) => Object.values(c ?? {}).filter((v) => (Array.isArray(v) ? v.length : v != null && v !== false && v !== '')).length;
 /** The rate for a study period: the most specific matching row (the rates by level are the fallback); equal rows: the highest rate wins (Jovial, 17 Nov). */
 export function pickRate(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>, w: Who, k: number, S: Pick<Settings, 'regionGroups'>) {
   const ok: Row[] = [], no: { x: Row; why: string[] }[] = [];
@@ -149,7 +160,7 @@ export function pickRate(t: Pick<TermsBody, 'rates' | 'fixed' | 'rateRows'>, w: 
     if (why.length) no.push({ x, why });
     else ok.push(x);
   });
-  const weight = (x: Row) => rowKeys(x).length + (x.src === 'row' ? 0.5 : 0);
+  const weight = (x: Row) => rowKeys(x).length + condCount(x.cond) + (x.src === 'row' ? 0.5 : 0);
   ok.sort((p, q) => weight(q) - weight(p) || (q.pct ?? q.amt ?? 0) - (p.pct ?? p.amt ?? 0) || p.idx - q.idx);
   const best = ok[0] ?? null;
   const tie = !!(best && ok[1] && best.src === 'row' && ok[1].src === 'row' && rowKeys(ok[1]).length === rowKeys(best).length);

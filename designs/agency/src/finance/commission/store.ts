@@ -136,7 +136,7 @@ const course = (id: string): CtxCourse | undefined => {
   if (world) return world.courses.get(id);
   const c = courses.get(id);
   // no fee: commission is worked out from the student's own fee on the application (9 Nov)
-  return c && { id: c.id, name: c.name, level: c.level, months: c.months, currency: c.currency, uni: c.uni.id, mode: c.mode };
+  return c && { id: c.id, name: c.name, level: c.level, months: c.months, currency: c.currency, uni: c.uni.id, mode: c.mode, area: c.area };
 };
 /** Master partners (Jovial, 2 Dec): RP Ops' records, as the engine reads them. */
 let mps: { id: string; name: string; code: string; status: string }[] | null = null;
@@ -192,10 +192,10 @@ export const intakeCensus = (courseId: string, intake: string) => {
  * courses while one is open.
  */
 /** The courses a condition can name, with the months of the year each takes students in (Jovial, 2 Dec: intakes from the data). */
-export const catalogue = (): { name: string; level: string; uni: string; campus: string; months: number[] }[] =>
+export const catalogue = (): { name: string; level: string; uni: string; campus: string; months: number[]; area?: string }[] =>
   world
     ? [...world.courses.values()].filter((c): c is CtxCourse => !!c).map((c) => ({ name: c.name, level: c.level, uni: c.uni, campus: '', months: [] }))
-    : COURSES.map((c) => ({ name: c.name, level: c.level, uni: c.uni.id, campus: c.campus.name, months: c.intakes.map((i) => new Date(`1 ${i.month}`).getMonth() + 1).filter((m) => m > 0) }));
+    : COURSES.map((c) => ({ name: c.name, level: c.level, uni: c.uni.id, campus: c.campus.name, area: c.area, months: c.intakes.map((i) => new Date(`1 ${i.month}`).getMonth() + 1).filter((m) => m > 0) }));
 /**
  * The program levels commission can be priced at (Jovial, 14 Dec): Admin › Program levels, the ones switched on, in
  * Admin's order. Read when a page draws, so a level Admin adds or switches off shows at once.
