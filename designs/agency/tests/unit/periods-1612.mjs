@@ -22,7 +22,7 @@ ok(r.periods[1].fee === 12000, `year 2's entered fee overrides the pro-rating: 1
 r = P.periodsOf(T({ payUnit: 'Semester' }), e({}), 15, S);
 ok(r.periods.length === 3 && r.periods[2].fee === 7500, `15 months by semester: 3, the last half of 15,000 (${r.periods.length}, ${r.periods[2]?.fee})`);
 r = P.periodsOf(T({}), e({ end: '2029-01-31' }), 24, S);
-ok(r.periods.length === 3, `Course ends after 3 years overrides a 24-month course: 3 periods (${r.periods.length})`);
+ok(r.periods.length === 2, `Jovial, 18 Dec: no Course ends: a 24-month course stays 2 periods, a saved end ignored (${r.periods.length})`);
 ok(E.uniStatus({ trigger: '2026-03-31', estimated: true }, { paid: false, invoiced: false, hold: false, today: '2026-05-01' }) === 'Expected', 'an estimated date keeps the line Expected');
 ok(E.uniStatus({ trigger: '2026-03-31', estimated: false }, { paid: false, invoiced: false, hold: false, today: '2026-05-01' }) === 'Ready to invoice', 'a real date past makes it Ready to invoice');
 // Jovial, 16 Dec: some levels paid differently

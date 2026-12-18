@@ -32,14 +32,14 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
 {
   const T = { payUnit: 'Year', charge: { unit: 'Whole course', n: null }, trigger: 'Census date', triggerWeeks: null, feeBasis: 'Tuition before scholarship' };
   const e = { app: 'x', student: 's', rp: 'r', course: 'c', intake: '', enrolled: '2026-07-01', fees: { tuition: 36480, scholarship: 0, start: '2026-07-01', end: '2028-12-31', census: ['2026-08-14'], confirmed: [], paid: [] } };
-  const r = P.periodsOf(T, e, 36, { fallbackWeeks: 4 });
-  ok(r.periods.length === 3, `1 Jul 2026 to 31 Dec 2028: 3 yearly periods (${r.periods.length})`);
+  // Jovial, 18 Dec: no Course ends: a 30-month course pro-rates its last year
+  const r = P.periodsOf(T, e, 30, { fallbackWeeks: 4 });
+  ok(r.periods.length === 3, `a 30-month course: 3 yearly periods (${r.periods.length})`);
   ok(r.periods[2]?.fee === 18240, `year 3 is 6 of 12 whole months: 36,480 × 6/12 = 18,240 (was 18,141.94) (${r.periods[2]?.fee})`);
   ok(/whole months/.test(r.periods[2]?.feeWhy ?? '') && !/days/.test(r.periods[2]?.feeWhy ?? ''), 'the working says whole months, not days', r.periods[2]?.feeWhy);
   ok(P.wholeMonths('2026-07-01', '2026-12-31') === 6 && P.wholeMonths('2026-07-01', '2026-12-10') === 5 && P.wholeMonths('2026-07-01', '2026-12-20') === 6, 'whole months: to the nearest month');
-  const tx = run(({ terms, enr }) => { const T2 = terms('rmit'); T2.payUnit = 'Year'; T2.charge = { unit: 'Whole course', n: null }; enr('GSP-23666').fees.end = '2028-12-31'; });
-  const y3 = tx.filter((t) => t.app === 'GSP-23666' && t.side === 'uni' && t.type === 'Course commission' && t.year === 3)[0];
-  ok(y3?.amount === 1824, `GSP-23666 year 3 (course ends 31 Dec 2028): AUD 1,824 (was 1,814.19) (${y3?.amount})`);
+  // Jovial, 18 Dec: an end saved on the application is ignored (no Course ends)
+  ok(P.periodsOf(T, e, 36, { fallbackWeeks: 4 }).periods[2]?.fee === 36480, 'a saved Course ends date is ignored: the course’s 36 months')
 }
 
 /* 2. a tier sets year 1's rate only, for every level (GSP-23305 is postgraduate at Coventry, no rate by year) */
