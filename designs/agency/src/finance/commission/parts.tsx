@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
-import { recoveryLeft } from './lines';
+import { recoveryLeft, typeOf } from './lines';
 import { Icon } from '../../components/Icon';
 import { PreviewSheet } from '../../components/DocView';
 import { Sheet } from '../../components/Sheet';
@@ -339,7 +339,7 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, pai
             <tr key={t.id} className={recordClass(t.status) || undefined}>
               <td className="ctab__id cstack__half">
                 <span className="num iw-strong">{t.id}</span>
-                <span className="iw-sub">{t.type}</span>
+                <span className="iw-sub">{typeOf(t)}</span>
               </td>
               {app && (
                 <td className="cstack__half ctab__app">

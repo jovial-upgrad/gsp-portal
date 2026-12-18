@@ -70,6 +70,15 @@ try {
   for (const t of uniLines(capped, busiest).filter((t) => ['Course commission', 'Tier bonus'].includes(t.type) && !t.frozen && t.status !== 'Paid' && !t.invoice)) perApp.set(t.app, (perApp.get(t.app) ?? 0) + t.amount);
   ok('A5: no student’s course commission and Tier bonus, all years, is over the cap', perApp.size > 0 && [...perApp.values()].every((x) => x <= 100.01), [...perApp.entries()].slice(0, 3).join(' '));
   ok('A5: the trace says the cap covers the whole course', capped.txs.some((t) => (t.trace ?? []).some((s) => /cap/i.test(s.h) && /course/i.test(s.t))));
+  // Jovial, 18 Dec: the cap fills the lines in order; once used up the rest are 0 and stay
+  {
+    const byApp = new Map();
+    for (const t of uniLines(capped, busiest).filter((t) => t.type === 'Course commission' && !t.frozen && !t.invoice && t.period != null)) byApp.set(t.app, [...(byApp.get(t.app) ?? []), t]);
+    const multi = [...byApp.values()].find((ls) => ls.length > 1 && ls.some((t) => t.amount === 0));
+    ok('18 Dec: a capped student keeps its later lines at 0 (cap reached)', !!multi && multi.some((t) => /cap reached/.test(t.what)));
+    const sorted = multi ? [...multi].sort((a, b) => (a.trigger ?? '').localeCompare(b.trigger ?? '')) : [];
+    ok('18 Dec: the cap fills the earliest line first', sorted.length > 1 && sorted[0].amount > 0 && sorted[sorted.length - 1].amount === 0);
+  }
   const addlBefore = uniLines(res, busiest).filter((t) => t.type === 'Additional commission').reduce((a, t) => a + t.amount, 0);
   const addlAfter = uniLines(capped, busiest).filter((t) => t.type === 'Additional commission').reduce((a, t) => a + t.amount, 0);
   ok('A5: additional commission isn’t capped', Math.abs(addlBefore - addlAfter) < 0.01);

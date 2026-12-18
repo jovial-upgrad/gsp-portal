@@ -942,3 +942,5 @@
 /* Jovial, 18 Dec: Settings › Credits a year, one box per destination */
 .ccredits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8) var(--sp-12); }
 @media (max-width: 640px) { .ccredits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Jovial, 18 Dec: Contract details once year 1 is invoiced */
+.cfee-lock { margin: 0 0 var(--sp-8); font-size: var(--t-caption); }

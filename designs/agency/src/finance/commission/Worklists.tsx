@@ -1,3 +1,4 @@
+import { typeOf } from './lines';
 /**
  * Finance's worklists (Jovial with the commissions team, 2 Dec): what used to be Commission lines' To do tab, now worked
  * from a task in My work. Each list is read from the lines as the engine works them out, can be narrowed to the task's
@@ -281,7 +282,7 @@ export function LineList({ txs, empty = 'No lines.' }: { txs: Tx[]; empty?: stri
         <li key={t.id} className="wpl__row">
           <span className="wpl__main">
             <span className="iw-strong">
-              <LineIdLink id={t.id} /> · {t.type}
+              <LineIdLink id={t.id} /> · {typeOf(t)}
             </span>
             <span className="iw-sub">
               {t.side === 'uni' ? t.uniName : t.rpName} · {t.student} · {t.app}

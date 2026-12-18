@@ -1149,7 +1149,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                       </td>
                       <td className="clines-app__what">
                         <button type="button" className="btn btn--link iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>{t.id}</button>
-                        <span className="iw-sub clines-app__type">{t.type}</span>
+                        <span className="iw-sub clines-app__type">{typeOf(t)}</span>
                         <span className="iw-sub">{t.what}</span>
                       </td>
                       <td className="num iw-nowrap">
