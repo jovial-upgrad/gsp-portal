@@ -217,7 +217,8 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
   const warn: string[] = [];
   let stepMonths = 0;
   // a leave of absence on Key details (rule 3.11): no period runs inside it; the periods from it on move by its length
-  const lv = f.leave?.from && f.leave?.to && f.leave.to > f.leave.from ? f.leave : null;
+  // Jovial, 18 Dec: no leave of absence (a leave saved before is ignored)
+  const lv = null as { from: string; to: string } | null;
   const leaveMonths = lv ? Math.max(1, Math.ceil(monthsBetween(lv.from, lv.to))) : 0;
   const afterLeave = (d: string) => !!lv && d >= lv.from;
   /** A study period's trigger date: the date the application holds, else the fallback (estimated). */
@@ -252,7 +253,8 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
     stepMonths = 12 / per;
     // Jovial, 16 Dec: the periods run from the course start to Course ends (the CoE's end date) when it's entered, else
     // for the course's own length; a last period the course ends inside is pro-rated by the months it covers
-    const len = f.end && start && f.end > start ? wholeMonths(start, f.end) : months;
+    // Jovial, 18 Dec: no Course ends: the course's own length (an end saved before is ignored)
+    const len = months;
     const total = Math.max(1, Math.ceil((len / 12) * per - 1e-9));
     for (let k = 1; k <= total; k++) {
       const y = Math.ceil(k / per), p = ((k - 1) % per) + 1;

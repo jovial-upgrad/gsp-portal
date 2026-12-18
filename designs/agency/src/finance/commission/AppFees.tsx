@@ -144,11 +144,8 @@ export function FeeRows({ a, me, currency, update, log, say }: { a: Application;
           }} />
         ))}
       {isAU && st.settings.studentTypes.length > 0 && <FeeRow id="stype" k="Student type" kind="select" options={st.settings.studentTypes} value={f.studentType ?? null} onSave={(v) => set({ studentType: v as string }, `Set the student type to ${v}`)} />}
-      <FeeRow id="leave-from" k="Leave of absence from" kind="date" value={f.leave?.from || null} onSave={(v) => set({ leave: { from: v as string, to: f.leave?.to ?? '' } }, `Set a leave of absence from ${dayText(v as string)}`)} />
-      {f.leave?.from && <FeeRow id="leave-to" k="Leave of absence to" kind="date" value={f.leave?.to || null} onSave={(v) => set({ leave: { from: f.leave!.from, to: v as string } }, `Set the leave of absence to end ${dayText(v as string)}`)} />}
+      {/* Jovial, 18 Dec: no Course ends and no leave of absence: the study periods run for the course's own length */}
       <FeeRow id="start" k="Course starts" kind="date" value={f.start || null} onSave={(v) => set({ start: v as string }, `Set the course start date to ${dayText(v as string)}`)} />
-      {/* Jovial, 16 Dec: the course's end as on the CoE; the study periods run to it (part-time, credit transfer, extensions) */}
-      <FeeRow id="end" k="Course ends" kind="date" hint="As on the student’s CoE. The study periods run to it; empty: the course’s own length." value={f.end || null} onSave={(v) => set({ end: (v as string) || undefined }, v ? `Set the course end date to ${dayText(v as string)}` : 'Cleared the course end date')} />
       {periods > (trig.field === 'confirmed' ? 1 : 0) && (
         <PeriodDates
           label={trig.date}
