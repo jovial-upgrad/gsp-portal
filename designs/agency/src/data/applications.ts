@@ -414,6 +414,8 @@ export type Msg = {
   text: string;
   /** University emails are placed in the chat by the email engine. */
   via?: 'email';
+  /** Q-C10 (Jovial, 21 Dec): the Master Partner whose user wrote it, for an RP's message written by its Master Partner on its behalf. */
+  mp?: string;
   /** Files attached to the message. */
   files?: string[];
   /** A document request from GSP: the need it created, and the document's name (for the card once it's answered). */
@@ -759,6 +761,16 @@ export function gspUnread(a: Pick<Application, 'chat' | 'gspSeen'>): number {
   const lastGsp = a.chat.reduce((m, x) => (x.from === 'gsp' ? Math.max(m, x.at) : m), 0);
   const since = Math.max(lastGsp, a.gspSeen ?? 0);
   return a.chat.filter((x) => x.from === 'you' && x.at > since).length;
+}
+
+/**
+ * New chat messages for the agency (Q-C6, Jovial 21 Dec): GSP's messages after the agency's last message, worked out from
+ * the chat itself, as GSP's are (`gspUnread`). The sample applications start with this count; after that, GSP's new
+ * messages add to it and opening the chat clears it.
+ */
+export function rpUnread(a: Pick<Application, 'chat'>): number {
+  const lastRp = a.chat.reduce((m, x) => (x.from === 'you' ? Math.max(m, x.at) : m), 0);
+  return a.chat.filter((x) => x.from === 'gsp' && x.at > lastRp).length;
 }
 
 /** The sentence the student's record uses for an application. */
@@ -1115,7 +1127,7 @@ export function sampleApplications(): Application[] {
   const now = Date.now();
   const ago = (d: number, h = 0) => now - d * DAY - h * HOUR;
   const offerAt = ago(1, 3);
-  return [
+  const list: Application[] = [
     {
       id: 'GSP-24102',
       studentId: 'S-24811',
@@ -1167,8 +1179,8 @@ export function sampleApplications(): Application[] {
         m('m1', ago(15), 'gsp', 'Meera Pillai', 'Submitted to Deakin today. Their reference is DKN-2611407. Offers for this course usually take about 6 days.'),
         m('m2', offerAt, 'gsp', 'Meera Pillai', 'Good news: Deakin has made Priya a conditional offer. The letter is attached.', { files: ['Deakin_conditional_offer_Priya_Raman.pdf'] }),
         m('m3', offerAt + 60_000, 'gsp', 'Meera Pillai', 'The offer has 3 conditions. Answer them in the form by the date and send it; I’ll pass them to Deakin.', { request: 'conds', requestName: 'Offer conditions' }),
+        m('m4', ago(0, 0.3), 'you', 'Karthik Nair', 'Thanks Meera, Priya will answer the conditions today.'),
       ],
-      unread: 2,
     },
     {
       id: 'GSP-24097',
@@ -1237,7 +1249,6 @@ export function sampleApplications(): Application[] {
         m('m1', ago(0, 0.3), 'gsp', 'Meera Pillai', 'Before I submit to Flinders, could you upload a short gap explanation from Sneha? Everything else looks good.', { request: 'req-gap', requestName: 'Gap explanation document' }),
         m('m2', ago(0, 0.25), 'gsp', 'Meera Pillai', '', { request: 'req-consent', requestName: 'Consent form' }),
       ],
-      unread: 2,
     },
     {
       id: 'GSP-24061',
@@ -1264,7 +1275,6 @@ export function sampleApplications(): Application[] {
         { at: ago(1, 5), who: 'gsp', text: 'Sent back the undergraduate transcript: pages 3 and 4 missing', by: 'Meera Pillai' },
       ],
       chat: [m('m1', ago(1, 5), 'gsp', 'Meera Pillai', 'The transcript only has pages 1 and 2. Could you upload all four pages in one file? Everything else is fine.', { request: 'edu-ug', requestName: 'Undergraduate transcript and degree certificate' })],
-      unread: 1,
     },
     {
       id: 'GSP-24063',
@@ -1370,7 +1380,6 @@ export function sampleApplications(): Application[] {
       chat: [m('m1', ago(2, 6), 'gsp', 'Meera Pillai', 'Fatima’s CoE is here (in Documents). She can lodge the visa now; lodging in the next 2 weeks keeps her well ahead of February. I can lodge it with you if you’d like.', { files: ['CoE_Fatima_Sheikh.pdf'] }),
         m('m2', ago(2, 5), 'gsp', 'Meera Pillai', '', { request: 'visa', requestName: 'Visa lodgement proof' }),
       ],
-      unread: 1,
     },
     {
       id: 'GSP-23655',
@@ -1461,6 +1470,8 @@ export function sampleApplications(): Application[] {
       chat: [],
     },
   ];
+  // Q-C6 (21 Dec): the agency's unread count is worked out from each chat, never written in
+  return list.map((a) => ({ ...a, unread: rpUnread(a) }));
 }
 
 /** The next application ID. */

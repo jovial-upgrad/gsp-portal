@@ -7,6 +7,7 @@ import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
 import { courseOf, gspContact, type Application, type Msg, type Need } from '../../data/applications';
 import { DocButtons } from '../../components/DocView';
+import { withN3 } from '../../data/systemEmails';
 import { Thinking } from './parts';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -34,6 +35,8 @@ export function Assist({
   a,
   s,
   me,
+  writer,
+  agency,
   update,
   onNeedFile,
   onForm,
@@ -43,6 +46,10 @@ export function Assist({
   a: Application;
   s: Student;
   me: string;
+  /** Q-C10 (21 Dec): a Master Partner's user writing on its RP's behalf. */
+  writer?: { name: string; mp: string };
+  /** The agency the portal is for: N3's line in Logs names it (an application GSP holds for a partner names its `rp`). */
+  agency?: string;
   update: (fn: (a: Application) => Application) => void;
   /** A file for a document GSP asked for, uploaded from its request card. */
   onNeedFile: (n: Need, file: string) => void;
@@ -56,43 +63,28 @@ export function Assist({
   const c = courseOf(a);
   const g = gspContact(c.uni.country);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
   const list = useRef<HTMLOListElement>(null);
-  const timers = useRef<number[]>([]);
   const chat = a.chat.filter((m) => m.from !== 'ai');
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
-  }, [chat.length, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chat.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const push = (m: Omit<Msg, 'id' | 'at'>) => {
-    const now = Date.now();
-    update((x) => ({ ...x, chat: [...x.chat, { ...m, id: `m${now}${Math.round(Math.random() * 1000)}`, at: now }] }));
-  };
 
-  /** The message goes to GSP; in the prototype, the contact says they're on it. */
+
+  /** The message goes to GSP (Q-C7, 21 Dec: nothing in the chat answers on its own; the GSP contact replies when they do). */
   const send = (q: string) => {
     const v = q.trim();
-    if (!v || busy) return;
-    const first = !chat.some((m) => m.from === 'gsp' && m.at > Date.now() - 60 * 60_000);
-    push({ from: 'you', name: me, text: v });
-    setText('');
-    setBusy(true);
-    timers.current.push(
-      window.setTimeout(
-        () => {
-          push({
-            from: 'gsp',
-            name: g.name,
-            text: first ? `Hi ${me.split(' ')[0]}, ${g.first} here. I’ll look into it and reply here by ${time(Date.now() + 2 * 3_600_000)}.` : 'Thanks, noted. I’ll come back to you here.',
-          });
-          setBusy(false);
-          say(`${g.name} replied.`);
-        },
-        reduce ? 300 : 2200,
-      ),
+    if (!v) return;
+    const now = Date.now();
+    // N3 (Q-C9): the message emails the application's officer, at most once an hour, as Admin sets it
+    update((x) =>
+      withN3({ ...x, chat: [...x.chat, { id: `m${now}${Math.round(Math.random() * 1000)}`, at: now, from: 'you', name: writer?.name ?? me, text: v, ...(writer ? { mp: writer.mp } : {}) }] }, { agency: x.rp ?? agency ?? me, student: `${s.first} ${s.last}`, at: now }),
     );
+    setText('');
+    say('Sent to GSP.');
   };
+  /** Who wrote an agency message, as the agency's side sees it: "You", or a Master Partner's user by name and Master Partner (Q-C10). */
+  const agencyWho = (m: Msg) => (!m.mp ? 'You' : writer && m.mp === writer.mp && m.name === writer.name ? 'You' : `${m.name} · ${m.mp}`);
 
   return (
     <section className="card achat" aria-labelledby="achat-title">
@@ -131,7 +123,7 @@ export function Assist({
               )}
               <div className="msg__body">
                 <p className="msg__who">
-                  {m.from === 'you' ? 'You' : m.name}
+                  {m.from === 'you' ? agencyWho(m) : m.name}
                   {m.from === 'gsp' && <span className="msg__role"> · GSP</span>}
                   {m.via === 'email' && <span className="msg__role"> · by email, placed here automatically</span>}
                   <span className="msg__time"> · {when(m.at)}</span>
@@ -151,25 +143,6 @@ export function Assist({
             </motion.li>
           ))}
         </AnimatePresence>
-        {busy && (
-          <li className="msg msg--gsp msg--typing">
-            <span className="msg__av" aria-hidden="true">
-              {initials(g.name)}
-            </span>
-            <div className="msg__body">
-              <div className="msg__bubble">
-                <span className="msg__typing" role="status">
-                  <span className="msg__dots" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                  {g.first} is typing…
-                </span>
-              </div>
-            </div>
-          </li>
-        )}
       </ol>
 
       {closed ? <div className="achat__closed">{closed}</div> : (
@@ -196,7 +169,7 @@ export function Assist({
             }
           }}
         />
-        <Button type="submit" disabled={!text.trim() || busy} aria-label="Send" iconLeft={<Icon name="arrowRight" size={18} />}>
+        <Button type="submit" disabled={!text.trim()} aria-label="Send" iconLeft={<Icon name="arrowRight" size={18} />}>
           Send
         </Button>
       </form>

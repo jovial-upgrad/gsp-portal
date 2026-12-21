@@ -1,4 +1,4 @@
-import { STATUS, courseOf, type AppFile, type Application, type EndKind, type StatusKey } from './applications';
+import { STATUS, courseOf, isOpen, ownerOf, type AppFile, type Application, type EndKind, type StatusKey } from './applications';
 import { partnerStudent, sampleStudents, type Student } from './students';
 import { sampleApplications } from './applications';
 import { sampleEnrolments } from '../finance/commission/seed';
@@ -46,6 +46,8 @@ type Extra = {
   end?: { kind: EndKind; reason: string };
   /** Where the student lives, when the record has it: [state, city] (4 Dec, R462). */
   home?: [string, string];
+  /** Its chat so far: a message from the partner's side, hours after its status began (`mp`: written by the partner's Master Partner on its behalf). */
+  chat?: { by: string; mp?: string; text: string; hours: number }[];
 };
 
 /** The applications in flight or ended, by partner: one at each place, from submitted to visa granted, and one that didn't go ahead. */
@@ -61,7 +63,9 @@ const EXTRA: Extra[] = [
   { id: 'GSP-24015', rp: 'Saigon Bridge Education', student: ['S-25113', 'Do Minh', 'Khoa', 'C8841866'], nationality: 'Vietnam', course: 'rmit-1', intake: 'Feb 2027', made: '2026-07-21', since: '2026-11-24', status: 'startdate', uniRef: 'RMT-2659013' },
   { id: 'GSP-23995', rp: 'Saigon Bridge Education', student: ['S-25114', 'Bui Thu', 'Trang', 'C8842019'], nationality: 'Vietnam', course: 'feduni-1', intake: 'Feb 2027', made: '2026-07-02', since: '2026-11-05', status: 'closed', uniRef: 'FED-30612470', end: { kind: 'Visa refused', reason: 'Financial capacity' } },
   // Himalayan Study Centre, Pokhara
-  { id: 'GSP-24068', rp: 'Himalayan Study Centre', student: ['S-25121', 'Bikash', 'Thapa', 'PA0917732'], nationality: 'Nepal', course: 'flinders-1', intake: 'Feb 2027', made: '2026-11-26', since: '2026-11-27', status: 'checking' },
+  { id: 'GSP-24068', rp: 'Himalayan Study Centre', student: ['S-25121', 'Bikash', 'Thapa', 'PA0917732'], nationality: 'Nepal', course: 'flinders-1', intake: 'Feb 2027', made: '2026-11-26', since: '2026-11-27', status: 'checking',
+    // Q-C10 (21 Dec): Himalaya Partner Network's user writes for its RP
+    chat: [{ by: 'Ramesh KC', mp: 'Himalaya Partner Network', text: 'Bikash’s passport scan was re-done this week. Could you check the documents before the Flinders round closes?', hours: 6 }] },
   { id: 'GSP-24034', rp: 'Himalayan Study Centre', student: ['S-25122', 'Pratima', 'Rai', 'PA0918045'], nationality: 'Nepal', course: 'cqu-1', intake: 'Feb 2027', made: '2026-08-18', since: '2026-11-19', status: 'acceptrec', uniRef: 'CQU-12110457' },
   { id: 'GSP-24018', rp: 'Himalayan Study Centre', student: ['S-25123', 'Suman', 'Karki', 'PA0918311'], nationality: 'Nepal', course: 'deakin-4', intake: 'Feb 2027', made: '2026-07-27', since: '2026-11-26', status: 'startdate', uniRef: 'DKN-2615529' },
   { id: 'GSP-23990', rp: 'Himalayan Study Centre', student: ['S-25124', 'Anisha', 'Magar', 'PA0918602'], nationality: 'Nepal', course: 'uow-2', intake: 'Feb 2027', made: '2026-08-05', since: '2026-10-30', status: 'closed', uniRef: 'UOW-5539114', end: { kind: 'Student withdrawn', reason: 'Financial reasons' } },
@@ -153,14 +157,39 @@ export function partnerApplications(): Application[] {
         ...(x.uniRef ? [{ at: made + 3 * DAY, who: 'gsp' as const, text: `Submitted to ${uni}. Reference ${x.uniRef}`, by: 'Meera Pillai' }] : []),
         { at: since, who: 'gsp' as const, text: x.end ? `Closed, ${x.end.kind.toLowerCase()}: ${x.end.reason}` : STATUS[x.status].text, by: 'Meera Pillai' },
       ],
-      chat: [],
+      chat: (x.chat ?? []).map((m, i) => ({ id: `m${i + 1}`, at: since + m.hours * 3_600_000, from: 'you' as const, name: m.by, text: m.text, ...(m.mp ? { mp: m.mp } : {}) })),
     };
   });
   return [...fromEnrolments, ...extra];
 }
 
+/**
+ * Q-C6 (Jovial, 21 Dec): the partners write to GSP too, so GSP's lists start with some new messages. One in four of
+ * the other partners' open applications that are with GSP (picked by application number, so nothing else in the
+ * sample data moves) has a question from the partner's person who started it, a few hours after its status began.
+ * GSP's dot and its bell are worked out from these chats like any other.
+ */
+const PARTNER_ASKS = [
+  (first: string, uni: string) => `Any news from ${uni} on ${first}’s application?`,
+  (first: string) => `${first} has asked when to expect the next step. Is there anything you need from us?`,
+  (first: string, uni: string) => `Could you check whether ${uni} has everything for ${first}?`,
+];
+export function withPartnerQuestions(apps: Application[], now = Date.now()): Application[] {
+  return apps.map((a) => {
+    const n = Number(a.id.replace(/\D/g, ''));
+    if (!a.rp || n % 4 !== 0 || !isOpen(a) || ownerOf(a) !== 'gsp' || a.chat.some((m) => m.from === 'you')) return a;
+    const by = a.history.find((e) => e.who === 'you')?.by ?? contactOf(a.rp)?.name;
+    if (!by) return a;
+    const at = Math.min(a.since + ((n % 9) + 2) * 3_600_000, now - 600_000);
+    if (at <= a.since) return a;
+    const first = a.history.find((e) => e.who === 'you' && /^Application started for /.test(e.text))?.text.replace(/^Application started for /, '').split(' ')[0] ?? 'the student';
+    const text = PARTNER_ASKS[n % PARTNER_ASKS.length](first, courseOf(a).uni.name);
+    return { ...a, chat: [...a.chat, { id: `m-ask-${a.id}`, at, from: 'you' as const, name: by, text }] };
+  });
+}
+
 /** What GSP's roles start with: the sample agency's applications and students, and the other partners'. */
-export const gspApplications = () => [...sampleApplications(), ...partnerApplications(), ...bulkApplications()];
+export const gspApplications = () => [...sampleApplications(), ...withPartnerQuestions([...partnerApplications(), ...bulkApplications()])];
 /**
  * 4 Dec (Jovial: "still 19"): a review state's records (one agency's, as the agency portal's states give them) laid over
  * every agency's, so a GSP role in a review state still sees the whole portal (R430), with that state's changes on top.

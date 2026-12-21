@@ -280,6 +280,8 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
         setStudents={setStudents}
         team={scope.rps.flatMap((r) => r.team)}
         me={`${user.name} (${mp.name})`}
+        writer={{ name: user.name, mp: mp.name }}
+        agency={mp.name}
         start={jump?.section === 'applications' && jump.app ? { key: jump.key, ...jump.app } : undefined}
         navKey={navKey}
         scrollTop={scrollTop}

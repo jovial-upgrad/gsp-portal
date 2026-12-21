@@ -504,6 +504,7 @@ export function Portal({
         setStudents={setStudents}
         team={team}
         me={acc.name}
+        agency={acc.agency}
         start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
         navKey={navKey}
         scrollTop={scrollTop}

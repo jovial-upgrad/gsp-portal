@@ -57,11 +57,20 @@ export function useInbox(o: {
   const [readIds, setReadIds] = useState<string[]>([]);
   const [live, setLive] = useState<Note[]>([]);
   const [toast, setToast] = useState<ToastMsg | null>(null);
+  const aboutOf = (a: Application) => {
+    const s = o.students.find((x) => x.id === a.studentId);
+    return { student: s ? fullName(s) : 'A student', uni: courseOf(a)?.uni.name ?? 'the university', agency: a.rp ?? o.agency };
+  };
+  // Q-C8 (21 Dec): the starting notifications are worked out from the records, never written in
   const sample = useMemo(
-    () => notesFor(o.role, { access: o.access, agency: o.agency, apps: o.apps.map((a) => a.id), students: o.students.map((s) => s.id), sentBack: o.sentBack }),
+    () => notesFor(o.role, { access: o.access, agency: o.agency, apps: o.apps, about: aboutOf, sentBack: o.sentBack }),
     [o.access, o.agency, o.apps.length, o.students.length, o.sentBack?.text, o.sentBack?.at], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const notes = useMemo(() => [...live, ...(o.extra ?? []), ...sample], [live, sample, o.extra]);
+  // a live change and the record it came from make the same notification: one
+  const notes = useMemo(() => {
+    const seen = new Set<string>();
+    return [...live, ...(o.extra ?? []), ...sample].filter((n) => !seen.has(n.id) && !!seen.add(n.id));
+  }, [live, sample, o.extra]);
   const notices = useMemo(() => noticesFor(o.role, o.anns.list, o.anns.names, o.country), [o.anns, o.role, o.country]);
 
   const open = (n: Note) => {
