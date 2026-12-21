@@ -214,8 +214,7 @@ function VerifyCard({ join, onDocs, reduce }: { join: SignupState; onDocs: () =>
           View documents
         </Button>
         <p className="vcard__note">
-          We’ll email {f.email}
-           when it’s done.
+          We’ll email {f.email} when it’s done.
         </p>
       </div>
     </motion.section>

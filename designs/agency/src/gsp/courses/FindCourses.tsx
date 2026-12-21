@@ -177,7 +177,7 @@ export function FindCourses({
         )}
         {/* the five things the brief needs before results mean anything, as one slim bar */}
         <fieldset className={`fseg ${ready && !editNeed ? 'is-folded' : ''}`}>
-          <legend className="vh">Who the course is for (the first five are needed; the intake is optional)</legend>
+          <legend className="vh">Who the course is for (destination, level and area are needed; the rest are optional)</legend>
           <Segment id="fc-dest" label="Destination" value={s.need.dest} options={[...DESTINATIONS]} onChange={(v) => setNeed('dest', v)} error={tried && !s.need.dest} />
           <Segment
             id="fc-country"
