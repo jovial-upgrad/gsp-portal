@@ -23,7 +23,7 @@ const typeCode = async (p, code) => {
     return { p, ctx };
   };
 
-  for (const [role, label, email, first] of [['rp-admin', 'RP Admin', 'nesil@upgard.com', 'Nesil'], ['institution-partner', 'GSP · Institution', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-admin', 'GSP · Admin', 'ishaan.verma@gsp.upgrad.com', 'Ishaan'], ['rp-ops', 'GSP · RP Ops', 'rohan.desai@gsp.upgrad.com', 'Rohan'], ['gsp-finance', 'GSP · Finance', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-view', 'GSP · View Only', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-globalops', 'GSP · Global Ops', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-recruitment', 'GSP · Recruitment', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-instops', 'GSP · Institution Ops', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-team', 'GSP · Admissions', 'nesil@upgard.com', 'Nesil']]) {
+  for (const [role, label, email, first] of [['rp-admin', 'RP Admin', 'nesil@upgard.com', 'Nesil'], ['institution-partner', 'GSP · Institution', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-team', 'GSP · Admissions (21 Dec: on the GSP sign-in)', 'freddy.forrest@gsp.upgrad.com', 'Freddy'], ['gsp-admin', 'GSP · Admin', 'ishaan.verma@gsp.upgrad.com', 'Ishaan'], ['rp-ops', 'GSP · RP Ops', 'rohan.desai@gsp.upgrad.com', 'Rohan'], ['gsp-finance', 'GSP · Finance', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-view', 'GSP · View Only', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-globalops', 'GSP · Global Ops', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-recruitment', 'GSP · Recruitment', 'raj.shamani@gsp.upgrad.com', 'Raj'], ['gsp-instops', 'GSP · Institution Ops', 'raj.shamani@gsp.upgrad.com', 'Raj']]) {
     const { p, ctx } = await open(role, 'signin');
     const main = () => p.locator('.auth-form, .welcome').first().innerText();
     ok(`${label}: an email and Send code; no password, no Forgot password`, (await p.locator('#si-id').count()) === 1 && (await p.locator('input[type=password]').count()) === 0 && !/password\?|Forgot|Set up your password/i.test(await main()) && (await p.getByRole('button', { name: 'Send code' }).count()) === 1);
@@ -75,7 +75,7 @@ const typeCode = async (p, code) => {
     ok('Become a partner: Business name, Country, Mobile number, Email', ['Business name', 'Country', 'Mobile number', 'Email'].every((w) => t.includes(w)));
     ok('…no names and no password', (await p.locator('#su-first, #su-last, input[type=password]').count()) === 0 && !/password/i.test(t));
     ok('…the flag and dial code beside the number', (await p.locator('.field:has(#su-phone) .phone__btn').innerText()).includes('+91'));
-    ok('…the email keeps Demo 1’s help text (R311)', t.includes('This email gets admin rights and will see commissions.'));
+    ok('…no help text under the email (Jovial, 21 Dec)', !t.includes('This email gets admin rights and will see commissions.'));
     await p.getByRole('button', { name: 'Continue' }).click(); await wait(400);
     ok('…Continue with nothing filled asks for the business name first', (await p.evaluate(() => document.activeElement?.id)) === 'su-biz');
     await p.fill('#su-biz', 'Lotus Study Abroad'); await p.fill('#su-phone', '98450 22222'); await p.fill('#su-email', 'ananya@horizonoverseas.in'); await p.locator('#su-email').blur(); await wait(300);
@@ -85,6 +85,22 @@ const typeCode = async (p, code) => {
     await ctx.close();
   }
 
+  /* ---------- Jovial, 21 Dec: the right code, but no way in ---------- */
+  for (const [role, email, says] of [['gsp-team', 'rohit.bansal@gsp.upgrad.com', 'Your access has been turned off.'], ['rp-admin', 'kunal@horizonoverseas.in', 'You no longer have access to']]) {
+    const { p, ctx } = await open(role, 'signin');
+    await p.fill('#si-id', email);
+    await p.getByRole('button', { name: 'Send code' }).click(); await p.waitForSelector('.code-mark', { timeout: 15000 }).catch(() => {}); await wait(600);
+    await typeCode(p, '000000'); await wait(1200);
+    const t = await p.locator('.auth-form').first().innerText();
+    ok(`${role}: ${says} (not signed in)`, t.includes(says) && (await p.locator('.shell__side').count()) === 0, t.slice(0, 200));
+    await ctx.close();
+  }
+  {
+    const { p, ctx } = await open('gsp-team', 'signin');
+    const t = await p.locator('.auth-form').first().innerText();
+    ok('GSP · Admissions: the GSP sign-in (GSP email, with your GSP email, no sign-up)', t.includes('GSP email') && t.includes('Sign in to upGrad GSP with your GSP email.') && !t.includes('Become a GSP partner'), t.slice(0, 200));
+    await ctx.close();
+  }
   ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(`${pass} passed, ${fails.length} failed`);

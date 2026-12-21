@@ -4,6 +4,7 @@ import { EmailCodeSignIn } from '../../components/EmailCodeSignIn';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { accountFor, type Account, type AuthState } from './model';
+import { signInRefusal } from '../../data/signinChecks';
 import './signin.css';
 
 type Set = (fn: (a: AuthState) => AuthState) => void;
@@ -52,6 +53,7 @@ export function SignInPanel({
       start={a.start}
       notice={a.notice}
       lookup={accountFor}
+      refuse={signInRefusal}
       firstOf={(acc) => acc.first}
       welcome="Opening your partner portal…"
       remember={a.remember}

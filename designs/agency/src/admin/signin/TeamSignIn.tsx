@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { EmailCodeSignIn } from '../../components/EmailCodeSignIn';
 import { AuthScene, settle, useScene } from './AuthScene';
 import { TEAM_AUTH_PRESETS, memberFor, type Member } from './model';
+import { signInRefusal } from '../../data/signinChecks';
 import { signInAs } from '../user';
 import '../../screens/signin/signin.css';
 import '../../institution/institution.css';
@@ -28,13 +29,14 @@ export function TeamSignIn({ preset, notice, onSignedIn }: { preset: string | nu
   return (
     <AuthScene sceneKey="team" hero={<TeamHero />} heroKey="team">
       <EmailCodeSignIn
-        lead="Sign in to upGrad GSP."
+        lead="Sign in to upGrad GSP with your GSP email."
         label="GSP email"
         placeholder="name@gsp.upgrad.com"
         initialEmail={p && p.email ? p.email : remembered()}
         start={p?.start}
         notice={p ? null : notice}
         lookup={memberFor}
+        refuse={signInRefusal}
         firstOf={(m) => m.first}
         welcome={`Opening ${team} portal…`}
         remember={remember}

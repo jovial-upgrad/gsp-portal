@@ -24,7 +24,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
 
   /* ---------- Become a partner: the email's help text, one account per email, the phone's flag ---------- */
   { const { p, ctx } = await open('signup');
-    ok('sign-up: the email says it gets admin rights and sees commissions', (await p.locator('#su-email-hint, .field:has(#su-email) .field__msg').first().innerText()).includes('This email gets admin rights and will see commissions.'));
+    // Jovial, 21 Dec: the hint under the sign-up email is gone (as Nesil’s)
     ok('phone: the dial code shows its country’s flag (India)', (await p.locator('.phone__flag').first().innerText()).trim() === '🇮🇳');
     await p.click('#su-phone .. >> .phone__btn').catch(async () => { await p.locator('.phone__btn').first().click(); }); await wait(p, 300);
     const opts = await p.locator('[role=option]').allInnerTexts();

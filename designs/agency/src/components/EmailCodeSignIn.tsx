@@ -52,6 +52,7 @@ export function EmailCodeSignIn<A>({
   start = 'email',
   label = 'Email',
   placeholder = 'you@youragency.com',
+  refuse,
 }: {
   lead: string;
   /** The account for an email (or the part before its @), if there is one. */
@@ -72,6 +73,8 @@ export function EmailCodeSignIn<A>({
   /** GSP's own people: "GSP email", name@gsp.upgrad.com. */
   label?: string;
   placeholder?: string;
+  /** Jovial, 21 Dec: after the right code, why this email can't come in (removed from the team, access turned off). */
+  refuse?: (email: string) => { title: string; text: string } | null;
 }) {
   const reduce = useReducedMotion();
   const [step, setStep] = useState<'email' | 'code' | 'done'>(start === 'email' ? 'email' : 'code');
@@ -84,6 +87,7 @@ export function EmailCodeSignIn<A>({
   const [tries, setTries] = useState(start === 'paused' ? MAX_TRIES : 0);
   const [pausedUntil, setPausedUntil] = useState(() => (start === 'paused' ? Date.now() + PAUSE_MINUTES * 60_000 : 0));
   const [who, setWho] = useState<A | null>(null);
+  const [refused, setRefused] = useState<{ title: string; text: string } | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -117,6 +121,13 @@ export function EmailCodeSignIn<A>({
     timer.current = window.setTimeout(() => {
       setBusy(false);
       const acc = lookup(email);
+      // the right code, but the person may not come in any more: say why, and don't count a try
+      const no = c === TEST_CODE ? refuse?.(email) ?? null : null;
+      if (no) {
+        setRefused(no);
+        setCode('');
+        return;
+      }
       if (acc && c === TEST_CODE) {
         setWho(acc);
         setStep('done');
@@ -209,7 +220,15 @@ export function EmailCodeSignIn<A>({
           <p className="auth-form__lead">
             If <strong>{maskEmail(email)}</strong> has an account, we’ve sent it a 6-digit code. Enter it to sign in.
           </p>
-          {pauseLeft > 0 ? (
+          {refused ? (
+            <div className="banner banner--bad" role="alert">
+              <Icon name="lock" size={18} />
+              <div className="banner__body">
+                <p className="banner__title">{refused.title}</p>
+                <p>{refused.text}</p>
+              </div>
+            </div>
+          ) : pauseLeft > 0 ? (
             <div className="banner banner--bad" role="alert">
               <Icon name="lock" size={18} />
               <div className="banner__body">
@@ -266,7 +285,7 @@ export function EmailCodeSignIn<A>({
               <button
                 type="button"
                 className="btn btn--link"
-                disabled={pauseLeft > 0}
+                disabled={pauseLeft > 0 || !!refused}
                 onClick={() => {
                   setCode('');
                   setCodeError(null);
@@ -286,6 +305,7 @@ export function EmailCodeSignIn<A>({
               onClick={() => {
                 setStep('email');
                 setTried(false);
+                setRefused(null);
               }}
             >
               Change email
