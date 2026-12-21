@@ -92,6 +92,7 @@ try {
     ok('10 Dec: no Not enrolled after: an old estimate is not made Not payable', linesOf(r, x.id).length > 0 && linesOf(r, x.id).every((t) => t.status !== 'Not payable'), linesOf(r, x.id).map((t) => `${t.status} ${t.nopayWhy ?? ''}`).join(' | '));
   }
   {
+    const L = await vite.ssrLoadModule('/src/finance/commission/lines.ts');
     // Jovial, 21 Dec (R746): To review takes Ready to invoice (and Ready to request) lines only; no Expected window
     ok('21 Dec: To review takes Ready to invoice (and Ready to request) lines', L.reviewable({ side: 'uni', status: 'Ready to invoice' }) && L.reviewable({ side: 'rp', status: 'Ready to request' }));
     ok('21 Dec: …and no Expected lines, however soon they are due', !L.reviewable({ side: 'uni', status: 'Expected', due: '2026-11-01' }) && !L.reviewable({ side: 'uni', status: 'Invoiced' }));
