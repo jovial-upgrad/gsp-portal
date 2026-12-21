@@ -13,7 +13,9 @@ import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
 import { bandStanding, compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
-import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, useComm } from './store';
+import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, triggerBlock, useComm } from './store';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { useCanEdit } from '../../proto/commAccess';
 import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, shareText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type GroupTerms, type Notice } from './model';
 import { changesText, groupTermsOf, groupWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
@@ -429,7 +431,37 @@ function Exceptions({ lines }: { lines: AppLines }) {
  * An application's Commission tab (Jovial, 9 Nov): the money on one application, as two commission items, University →
  * GSP and GSP → RP, each with its transactions. GSP's roles see both; the RP (`rpOnly`) sees only GSP → RP.
  */
-export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Application; s: Student; rpOnly?: boolean; apps?: Application[]; students?: Student[] }) {
+/**
+ * Jovial with engineering, 21 Dec (R840, R841): commission lines are made once, by Finance. When the application reaches
+ * Confirmation letter received (Settings' forecast status), Finance enters Contract details and triggers the lines here:
+ * once per application, asked to confirm and logged. After that Contract details are read-only and the application moving
+ * on or back never makes or re-prices its lines; a withdrawal or close still makes them Not payable.
+ */
+function TriggerLines({ a, update, me }: { a: Application; update?: (fn: (x: Application) => Application) => void; me: string }) {
+  const can = useCanEdit('contract');
+  const viewOnly = useViewOnly();
+  const [ask, setAsk] = useState(false);
+  if (a.linesBy || !update || !can || viewOnly) return null;
+  const why = triggerBlock(a);
+  const go = () => {
+    setAsk(false);
+    const at = Date.now();
+    update((x) => (x.linesBy ? x : { ...x, linesBy: { by: me, at }, history: [...x.history, { at, who: 'gsp', text: 'Triggered the commission lines', by: me }] }));
+  };
+  return (
+    <div className="apc-trigger">
+      <p className="apc__lead">{why || `Contract details are in. Triggering makes this application’s commission lines once; after that Contract details are read-only.`}</p>
+      <Button variant="primary" size="sm" disabled={!!why} onClick={() => setAsk(true)}>
+        Trigger commission lines
+      </Button>
+      <ConfirmDialog open={ask} title="Trigger commission lines?" confirm="Trigger lines" onConfirm={go} onCancel={() => setAsk(false)}>
+        <p>The lines are made once, from the Contract details as they are now. After this, Contract details are read-only for everyone and the application’s status no longer changes its lines.</p>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+export function AppCommissionTab({ a, s, rpOnly, apps, students, update, me = FIN_USER.name }: { a: Application; s: Student; rpOnly?: boolean; apps?: Application[]; students?: Student[]; update?: (fn: (x: Application) => Application) => void; me?: string }) {
   const st = useComm();
   // with each line's ID and, once acted on, as it was kept (the portal keeps them in the store). Jovial, 13 Nov: tiers
   // count every enrolment in the portal, as Commission lines does, so a band reads the same everywhere
@@ -451,13 +483,15 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students }: { a: Applicat
         <h2 className="apc__h" id="capp-none">
           No commission yet
         </h2>
-        <p className="apc__lead">Commission is worked out from {forecastName()}, once the tuition fee is in, as an estimate until {fullName(s)} enrols.</p>
+        <p className="apc__lead">{a.linesBy ? `Commission lines were triggered, but none apply to ${fullName(s)}’s course yet.` : `Finance triggers the commission lines from ${forecastName()}, with the Contract details.`}</p>
         <EarlyEstimate a={a} rpOnly={rpOnly} />
+        {!rpOnly && <TriggerLines a={a} update={update} me={me} />}
         {/* Jovial, 15 Dec 10:12: no Add lines or Student withdrew on the application (Commission lines has them) */}
       </section>
     );
   return (
     <div className="capp apc-wrap">
+      {!rpOnly && !a.linesBy && <TriggerLines a={a} update={update} me={me} />}
       {!rpOnly && <Exceptions lines={lines} />}
       <CommissionSummary uni={lines.uniItem} rp={rpOnly ? ownLines(lines.rpItem, lines.rp) : lines.rpItem} rpOnly={rpOnly} />
       <AppTerms lines={lines} rpOnly={rpOnly} />
@@ -523,7 +557,7 @@ function EarlyEstimate({ a, rpOnly }: { a: Application; rpOnly?: boolean }) {
   const rows: [string, React.ReactNode][] = [];
   if (gsp) rows.push([`What GSP expects from ${c.uni.name}`, `≈ ${money(gsp.amount, gsp.currency)} on the first-year fee`]);
   if (mine) rows.push([rpOnly ? 'What you can expect' : `What ${rp!.name} can expect`, `≈ ${money(mine.amount, mine.currency)}`]);
-  rows.push(['Worked out from', `${c.uni.name}’s terms in force today; firm once ${forecastName()} is reached and the fee is entered`]);
+  rows.push(['Worked out from', `${c.uni.name}’s terms in force today; firm once Finance triggers the commission lines from ${forecastName()}`]);
   return <Facts items={rows} />;
 }
 

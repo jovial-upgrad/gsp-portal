@@ -8,7 +8,7 @@ import { dormantSince } from '../../data/rpStanding';
  */
 import { peopleOf, recruitmentQueueOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from './config';
 import { DAY_HOURS, REGIONAL, REGION_ADMISSIONS, sampleCalendars, sampleRules, spanHours, type Calendar, type RecordType, type TaskRule } from './work';
-import { STATUS, courseOf, deferBlock, intakeStart, isOpen, sampleApplications, statusText, type Application } from '../../data/applications';
+import { STATUS, STATUS_ORDER, courseOf, deferBlock, intakeStart, isOpen, movesOf, sampleApplications, statusText, type Application, type StatusKey } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
 import { gspStudents } from '../../data/partnerApps';
 import { intakeState } from '../../data/courses';
@@ -363,6 +363,20 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
           const uni = courseOf(a).uni.name;
           return { key: a.id, since: a.since, region: 'Global', ref: a.id, about: uni, vars: { student: student(a), app: a.id, university: uni }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } };
         });
+    case 'T114': {
+      // Jovial with engineering, 21 Dec (R841): an application at or past the status Settings makes lines from (Confirmation
+      // letter received), open, whose lines Finance hasn't triggered: one task each, from the day it got there. It closes
+      // once Finance triggers the lines (or the application closes)
+      const from = rec.comm.settings.forecastFrom as StatusKey;
+      const i = STATUS_ORDER.indexOf(from);
+      return rec.apps
+        .filter((a) => !a.linesBy && a.status !== 'closed' && STATUS_ORDER.indexOf(a.status) >= i)
+        .map((a) => {
+          const uni = courseOf(a).uni.name;
+          const got = movesOf(a).find((m) => STATUS_ORDER.indexOf(m.s) >= i)?.at ?? a.since;
+          return { key: a.id, since: Math.max(got, liveOf(rec)), region: 'Global', ref: a.id, about: uni, vars: { student: student(a), app: a.id, university: uni }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } };
+        });
+    }
     case 'T104': {
       // 2 Dec: a university's message in an application's chat that names any of the rule's words (from when commissions went
       // live). QA round 3 (S8): written in the chat, not an email placed there (emails make no tasks)

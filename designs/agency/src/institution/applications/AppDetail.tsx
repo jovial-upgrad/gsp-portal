@@ -595,7 +595,7 @@ export function AppDetail({
             {shown === 'commission' && (
               <ViewOnlyProvider on={commissionView}>
                 {/* 9 Nov (Jovial): two commission items, University → GSP and GSP → RP, worked out from the records */}
-                <AppCommissionTab a={a} s={s} apps={allApps} students={allStudents} />
+                <AppCommissionTab a={a} s={s} apps={allApps} students={allStudents} update={update} me={gsp.name} />
               </ViewOnlyProvider>
             )}
             {shown === 'chat' && <ViewOnlyProvider on={viewOnly && !chatEdit}><Chat a={a} s={s} agency={agency} update={update} onShare={(f) => addFile(f, 'chat')} ask={ask} say={say} closed={a.deferredTo ? <DeferredFoot a={a} onOpenApp={onOpenApp} /> : undefined} /></ViewOnlyProvider>}

@@ -84,3 +84,7 @@
   .apc-terms__grid { grid-template-columns: minmax(0, 1fr); }
   .rpc-notices__row { flex-wrap: wrap; }
 }
+
+/* 21 Dec (R840): Finance's Trigger commission lines, on an application's Commission tab */
+.apc-trigger { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); justify-content: space-between; }
+.capp > .apc-trigger { padding: var(--sp-16) var(--sp-20); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }

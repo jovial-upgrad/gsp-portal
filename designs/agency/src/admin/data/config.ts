@@ -229,8 +229,10 @@ const P: [string, string][] = [
   ['Commission terms', 'N N N N N N V M M N N N N N'],
   // Jovial, 17 Dec (R625): an RP record's Commission tab (its agreement, own share, notices): RP Ops (BAP) looks at it
   ['RP commission records', 'N N V N N N N M M N N N N N'],
-  // 17 Nov (Jovial, the Finance demo): an application's commission Key details; Finance edits them after Student enrolled
-  ['Commission Key details', 'E E N N N N N E M V N N N N'],
+  // 17 Nov (Jovial, the Finance demo): an application's commission Key details; Finance edits them after Student enrolled.
+  // 21 Dec (Jovial with engineering, R841): Contract details are Finance's, entered when Finance triggers the commission
+  // lines; Admissions only reads them
+  ['Commission Key details', 'V V N N N N N E M V N N N N'],
   ['Commission lines', 'N N N N N N N M M VX V N N V'],
   ['Invoices and receipts', 'N N N N N N V M M V N N N N'],
   ['Payout runs and statements', 'N N N N N N V M M V V N N V'],
