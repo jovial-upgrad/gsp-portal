@@ -19,7 +19,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { FrameRowsCtx, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { payRecoveries, setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
-import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
+import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, typeOptions, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -845,7 +845,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                     <Filter id="clines-region" label="Sales regions" all="All regions" value={v.regions} options={regions} onChange={(regions) => set({ regions })} />
                     {/* Jovial, 18 Dec: no BDM or promotion filter on the university and IP lines */}
                     {side !== 'uni' && bdmOptions.length > 0 && <Filter id="clines-bdm" label="BDMs" all="All BDMs" value={v.bdms ?? []} options={bdmOptions} onChange={(x) => set({ bdms: x })} search />}
-                    <Filter id="clines-type" label="Types" all="All types" value={v.types} options={TX_TYPES} onChange={(types) => set({ types })} />
+                    <Filter id="clines-type" label="Types" all="All types" value={v.types} options={typeOptions(side)} onChange={(types) => set({ types })} />
                     {side !== 'uni' && promoOptions(res.txs, side).length > 0 && <Filter id="clines-promo" label="Promotions" all="All promotions" value={v.promos ?? []} options={promoOptions(res.txs, side)} onChange={(x) => set({ promos: x })} search />}
                     {side === 'rp' && mpOptions(res.txs).length > 0 && <Filter id="clines-mp" label="Master partners" all="All master partners" value={v.mps ?? []} options={mpOptions(res.txs)} labels={rpName} onChange={(x) => set({ mps: x })} search />}
                     <div className="ifilter ifilter--one">

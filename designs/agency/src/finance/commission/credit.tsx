@@ -15,7 +15,7 @@ import type { Result, Tx } from './engine';
 import { creditFollows } from './engine';
 import { addLines, changeAmounts, commState, recordClawback, studentWithdrew } from './store';
 import type { Enrolment } from './model';
-import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
+import { ACTION_FROM, MINUS_TYPES, addableOf, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
@@ -884,9 +884,10 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
             </Field>
             <Field id={`cadd-type-${i}`} label="Type" required>
               <SelectInput id={`cadd-type-${i}`} value={r.type} onChange={(e) => set(i, { type: e.target.value as Draft['type'] })}>
-                {ADDABLE_TYPES.map((k) => (
+                {/* Jovial, 21 Dec: the side's line types (from data), each posted as its engine kind */}
+                {addableOf(r.side).map(([k, label]) => (
                   <option key={k} value={k}>
-                    {k}
+                    {label}
                   </option>
                 ))}
               </SelectInput>

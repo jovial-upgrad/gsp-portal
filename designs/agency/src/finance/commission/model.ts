@@ -694,6 +694,30 @@ export const ADDABLE_TYPES = TX_TYPES.filter((t) => t !== 'Credit note' && t !==
 /** Suman, 18 Nov: types that are always a minus amount. */
 export const MINUS_TYPES: readonly string[] = ['Clawback', 'Recovery', 'Credit note'];
 export type TxType = (typeof TX_TYPES)[number];
+/**
+ * Jovial, 21 Dec (engineering walkthrough): the line types, one name everywhere (table, record, filter, CSV). University
+ * side exactly these four; GSP → RP two. The engine's own kinds map onto them (LINE_TYPE_OF); a difference line (a
+ * credit note, adjustment, clawback or recovery) keeps its own name.
+ */
+export const LINE_TYPES: Record<Side, readonly string[]> = { uni: ['Course commission', 'Volume tier', 'Extra commission', 'IP commission'], rp: ['Course commission', 'Notice'] };
+export const DIFF_TYPES: readonly TxType[] = ['Adjustment', 'Clawback', 'Recovery', 'Credit note'];
+/** The engine's kind → the line type shown, per side. On the RP side a notice line is Notice, except a notice paying a % of tuition (Course commission, by its slot). */
+export const LINE_TYPE_OF: Record<Side, Partial<Record<TxType, string>>> = {
+  uni: { 'Course commission': 'Course commission', 'Tier bonus': 'Volume tier', 'Tier top-up': 'Volume tier', 'IP commission': 'IP commission', Promotion: 'Extra commission', 'Additional commission': 'Extra commission', Bonus: 'Extra commission' },
+  rp: { 'Course commission': 'Course commission', 'Tier top-up': 'Course commission', 'Tier bonus': 'Course commission', 'IP commission': 'Course commission', Promotion: 'Notice', 'Additional commission': 'Notice', Bonus: 'Notice' },
+};
+/** RP-side slots of a notice paying a % of the tuition fee: Course commission, not Notice (Jovial, 21 Dec). */
+export const TUITION_NOTICE_SLOTS: readonly string[] = ['tp:', 'mptp:'];
+/** What Add line posts each line type as (the engine's kind), per side. */
+export const ADD_KIND_OF: Record<Side, Record<string, TxType>> = {
+  uni: { 'Course commission': 'Course commission', 'Volume tier': 'Tier bonus', 'Extra commission': 'Additional commission', 'IP commission': 'IP commission' },
+  rp: { 'Course commission': 'Course commission', Notice: 'Bonus' },
+};
+/** What Add line offers for a side: its line types, then the differences that can be added by hand ([kind, label]). */
+export const addableOf = (side: Side | ''): [TxType, string][] => {
+  const k: Side = side || 'uni';
+  return [...LINE_TYPES[k].map((ty) => [ADD_KIND_OF[k][ty], ty] as [TxType, string]), ...(ADDABLE_TYPES as readonly TxType[]).filter((x) => DIFF_TYPES.includes(x)).map((x) => [x, x] as [TxType, string])];
+};
 
 /** Jovial, 8 Dec (Q31): no Part paid (a payment for less goes through Paid less) and no Credited (a line credited in full
  *  is settled by its credit note: Paid, R491). */
