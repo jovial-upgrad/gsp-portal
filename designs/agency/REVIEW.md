@@ -978,3 +978,53 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [x] **Team under Profile** (was Users in the menu): no branches, no counsellors. (14 Dec 2026, branch mp-portal, R558)
 - [ ] In the prototype the RP portal is Horizon Overseas, which isn't under a Master Partner, so "the RP sees what the MP added" shows through GSP's roles when connected, not in an RP login.
 - [ ] Summary sent to Nesil (14 Dec) to build in her prototype.
+
+# Commissions walkthrough with engineering, 21 Dec 2026
+
+Jovial with Prince Patel and Abhay Baghel (engineering), one application end to end (Coventry, Horizon Overseas under South Asia Study Alliance). Open items below; the ones marked **Question** wait on Jovial.
+
+## Application page (commission) (21 Dec)
+
+- [ ] **Decision: lines are made once, by Finance.** Admissions moves an application to Confirmation letter received with the confirmation letter uploaded (mandatory); Admissions doesn't enter contract details (no fee gate for Admissions). That creates a task in Finance's queue: enter Contract details and **Trigger commission lines**. Trigger works once per application, for Finance only. After it, Contract details are read-only for everyone; the application moving back or forward never recreates or re-prices its lines.
+- [ ] **Question:** does this replace the forecast lines at Confirmation letter received and the all-lines-at-Student-enrolled rule, and the Enrolment confirmation pending fee gate (R138)?
+- [ ] Skipping straight to Confirmation letter received misses the university reference: ask for it (pop-up) when a status is reached by skipping the one that collects it.
+- [ ] **Phase 2: milestone gates.** Some statuses can't be skipped the first time (for example Submitted to University, to capture the reference); after the application has passed one once, it moves freely both ways. Built so a rule list can be added later.
+
+## Commission lines (21 Dec)
+
+- [ ] **Editing a line's amount asks why** (mandatory reason in a confirmation); Logs keep "Amount changed from X to Y: {reason}". Nothing else on a line is editable except through its actions.
+- [ ] **Credit note and Record clawback become one action:** Credit note with a type: More, Less, Less (clawback). Only a clawback makes recovery lines for the RP and the MP (their share of it); a plain Less or More doesn't touch RP or MP lines.
+- [ ] **Question:** Student withdrew: the meeting said lines not yet paid become Not payable at once (invoiced too), paid ones stay, and an RP line whose university line is Not payable becomes Not payable. Today's answer (R756) keeps invoiced lines and sends Finance a task. Which?
+- [ ] **Line types.** University side: Course commission, Volume tier, Extra commission, IP commission. RP side: Course commission and one more for notices. **Question:** is the RP's second type called "Notice" or "Bonus" (one name everywhere)?
+- [ ] **Mark verified is a real check:** a line can't be marked paid (or invoiced?) until verified; logged. **Question:** which actions need it?
+- [ ] **Invoice number editable after Raise invoice** (the field only; the status never goes back from Invoiced; corrections go through credit notes).
+- [ ] **Due date per line:** Raise invoice defaults its days from the university's terms, editable; Overdue reads the line's own due date, not the terms (no job re-reading terms).
+- [ ] **Statuses: which move by date, rule or hand**, written in the PRD with each status's colour and one example line per status in the prototype. Expected → Ready to invoice (date), → Invoiced (Raise invoice), → Overdue (date), Held (rules), → Paid (Mark paid), → Not payable (Mark not payable or withdrawal). Nothing moves back from Invoiced.
+- [ ] A paid university line's AUD (from Xero) never changes its RP or MP lines.
+- [ ] Add line stays a page action for GSP-side lines only: it makes no RP or MP line.
+
+## RP side of commission (21 Dec)
+
+- [ ] **One commission lines table for Finance and the RP**, with the RP's actions (Upload invoice) in it; the RP's student cards go.
+- [ ] **RP status names, more professional:** Invoice requested reads as asking the RP to raise its invoice; Sent back reads as re-raise / re-upload. **Question:** exact words.
+- [ ] **No RP invoice number** in Upload invoice. Each RP and MP line carries its university line's invoice number with its own prefix (for Xero); internal, not shown to the RP.
+- [ ] **RP invoice gets its own tab** on the line record, with the history of earlier uploads (sent back ones) so Finance and the RP can see what was sent before.
+- [ ] **Approve asks for the payment due date:** approval date + the agreement's pay-within days, editable; Overdue to pay reads that line date.
+- [ ] **Mark paid (RP): payment reference is mandatory.**
+
+## Finance › Setup (21 Dec)
+
+- [ ] Add agreement shows "Version 1" at the top (Edit makes the next version from its date).
+- [ ] University terms: every program level must have a rate (no blanks), so a new course always has a fallback.
+- [ ] University terms show the parent IP's agreement to **preview and download** (no Choose file, no link away). Empty state: the IP has no agreement yet (terms can be set before the IP is live).
+- [ ] Currencies come from data (the universities' currencies), the university's own picked by default and changeable.
+
+## Commission overview (21 Dec)
+
+- [ ] **Skip the Commission overview page for now; its numbers move to Dashboards.** Engineering builds four commission pages: Setup, Commission lines, the Master Partner's and the RP's.
+
+## For Jovial (21 Dec)
+
+- [ ] Each of the ~15 commission tasks: daily or hourly check, or event-driven; send Prince.
+- [ ] Invitation email template.
+- [ ] Commission lifecycle and statuses PRD (every status, trigger, manual or system) to Prince and Abhay.
