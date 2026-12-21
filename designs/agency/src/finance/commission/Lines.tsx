@@ -1200,7 +1200,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         focus={recordAt}
         rpInvoice={{
           preview: (i) => (asPage ? null : (setReturnTo(openTx), setOpenTx(null)), setPreview({ name: `${rpName(i.rp)}: invoice`, file: i.file.name })),
-          accept: (i) => (acceptRpInvoice(i.id, who.name), say(`${i.file.name} approved: its ${i.txs.length === 1 ? 'line is' : `${i.txs.length} lines are`} Approved, to pay. ${rpName(i.rp)} is told.`)),
+          accept: (i, due) => (acceptRpInvoice(i.id, who.name, due), say(`${i.file.name} approved: its ${i.txs.length === 1 ? 'line is' : `${i.txs.length} lines are`} Approved, to pay${due ? ` by ${dayText(due)}` : ''}. ${rpName(i.rp)} is told.`)),
           sendBack: (i) => setBack(i.id),
         }} onPeekApp={onlyApp ? undefined : setPeekApp} />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}
@@ -1386,13 +1386,15 @@ function PaidSheet({ draft, onClose, onDone }: { draft: PayDraft | null; onClose
     // Jovial, 17 Dec: recoveries that cover the whole payment leave 0 to pay: the lines are Paid, the recoveries set off
     amount: from && !paidAmountOk(amount, sums[from] ?? 0) ? 'Enter the amount paid.' : null,
     rate: from && cur !== from && !(rate !== null && rate > 0) ? 'Enter the rate.' : null,
+    // Jovial, 21 Dec (engineering walkthrough, R824): the payment reference is mandatory
+    ref: !ref.trim() ? 'Enter the payment reference.' : null,
   };
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean) || !txs) return;
     const paid = from && cur && amount != null ? { currency: cur, amount, ...(cur !== from && rate ? { rate } : {}) } : undefined;
     // Jovial, 8 Dec: one pop-up at a time: no second window to confirm
-    onDone(date, paid, ref.trim() || undefined, Object.fromEntries(off));
+    onDone(date, paid, ref.trim(), Object.fromEntries(off));
   };
   const codes = [...new Set([from, ...fx.map((r) => r.code)].filter(Boolean))];
   return (
@@ -1433,8 +1435,8 @@ function PaidSheet({ draft, onClose, onDone }: { draft: PayDraft | null; onClose
           <DateInput id="cpaid-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
         </Field>
         {/* 9 Dec (audit): the bank's reference, so the RP can match the payment */}
-        <Field id="cpaid-ref" label="Payment reference" hint="The bank's reference. The RP sees it on these lines.">
-          <TextInput id="cpaid-ref" value={ref} onChange={(e) => setRef(e.target.value)} />
+        <Field id="cpaid-ref" label="Payment reference" required error={tried ? err.ref : null} hint="The bank's reference. The RP sees it on these lines.">
+          <TextInput id="cpaid-ref" value={ref} invalid={tried && !!err.ref} onChange={(e) => setRef(e.target.value)} />
         </Field>
         {from && (
           <>

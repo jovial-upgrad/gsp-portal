@@ -20,7 +20,9 @@ import { useLinkedMails } from '../../mailbox/LinkedMail';
 import { STATUS, courseOf, statusText, type Application } from '../../data/applications';
 import { FeesFrame } from './AppFees';
 import type { Student } from '../../data/students';
-import { agreementOn, mpTermsOn, noticeStatus, startOf, type Result, type Tx } from './engine';
+import { addDays, agreementOn, mpTermsOn, noticeStatus, rpPayWithin, startOf, type Result, type Tx } from './engine';
+import { DateInput } from '../../components/DateInput';
+import { Field } from '../../components/forms';
 import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
@@ -39,6 +41,8 @@ const TABS = [
   // Jovial, 18 Dec: Overview is the line (with Who pays whom and How it was worked out); Application holds the student,
   // the application and its commission details; no separate Line or How it was worked out tabs
   { key: 'overview', label: 'Overview' },
+  // Jovial, 21 Dec (engineering walkthrough, R821): an RP or MP line's invoice has a tab of its own, with what came before
+  { key: 'rpinv', label: 'RP invoice' },
   { key: 'docs', label: 'Documents' },
   { key: 'terms', label: 'Terms' },
   { key: 'app', label: 'Application' },
@@ -109,7 +113,7 @@ export function LineRecord({
   /** The picked action's form, drawn inside the record (Jovial, 8 Dec: no second window). */
   pane?: ReactNode;
   /** The RP's invoice for this line: look at it, accept it or send it back, here (Suman, 8 Dec). */
-  rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void };
+  rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice, due?: string) => void; sendBack: (i: RpInvoice) => void };
   /** Open on a part of the line ('invoice': the RP's invoice). */
   focus?: '' | 'invoice';
   /** Key details are open to edit in the pane (Jovial, 10 Dec), so the read-only card isn't shown too. */
@@ -134,8 +138,8 @@ export function LineRecord({
     if (asPage && id) window.scrollTo?.({ top: 0 });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (focus === 'invoice') setTab('overview');
-  }, [focus]);
+    if (focus === 'invoice') setTab(t?.side === 'rp' ? 'rpinv' : 'overview');
+  }, [focus, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mails = useLinkedMails(t?.app ?? '');
   // Jovial, 17 Dec: the prototype's Stage + Status (beside Role) puts this line at any stage and status, by its records
   useLineStage(t, res, apps, students, who?.name ?? '', say, onStageLine ?? onOpenLine);
@@ -177,7 +181,10 @@ export function LineRecord({
       say?.(`${t.app} marked verified: all ${appLines.length} of its lines.`);
     }
   };
-  const counts: Partial<Record<TabKey, number>> = { docs: docs.length, log: logs.length };
+  const rpInvs = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)) : [];
+  const counts: Partial<Record<TabKey, number>> = { docs: docs.length, log: logs.length, rpinv: rpInvs.length };
+  // the RP invoice tab is for RP and MP lines only
+  const tabs = TABS.filter((x) => x.key !== 'rpinv' || t.side === 'rp');
   const editItem = [...(top?.(t) ?? []), ...main(t), ...more(t)].find((x) => x.id === 'edit');
   // UI review, 8 Dec (C9): one primary button per state, wherever it sits: Raise invoice (or Request invoice) when the
   // line is ready for it, Mark paid once it's invoiced (or approved); an RP invoice in review is approved in its own row
@@ -203,12 +210,13 @@ export function LineRecord({
     <>
       <Hero t={t} />
       <div className={asPage ? 'clr-tabs' : 'lw-tabs clr-tabs'}>
-        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={TABS.map((x) => ({ key: x.key, label: x.label, n: counts[x.key] || undefined }))} />
+        <RecordTabs id={`lw-${t.id}`} label={`${t.id}: sections`} tab={tab} setTab={setTab} tabs={tabs.map((x) => ({ key: x.key, label: x.label, n: counts[x.key] || undefined }))} />
       </div>
       <div className="lw-panel clr-panelwrap" role="tabpanel" id={`lw-${t.id}-panel`} aria-labelledby={`lw-${t.id}-${tab}`} tabIndex={0}>
         {tab === 'overview' && (
           <OverviewTab t={t} s={s} res={res} apps={apps} pane={pane} onEdit={looking ? undefined : editItem?.onPick} rpInvoice={rpInvoice} focus={focus} who={who} onOpenLine={onOpenLine} />
         )}
+        {tab === 'rpinv' && t.side === 'rp' && <RpInvoiceTab t={t} s={s} invs={rpInvs} rpInvoice={rpInvoice} />}
         {tab === 'docs' && <DocsTab t={t} a={a} docs={docs} students={students} />}
         {tab === 'terms' && (
           <div className="lw-terms">
@@ -380,7 +388,7 @@ function Hero({ t }: { t: Tx }) {
  * status and why) with one Edit that turns the frame into the line's form, then its invoice and payments, linked
  * lines, and How it was worked out at the end.
  */
-function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: CommState; res: Result; apps: Application[]; pane?: ReactNode; onEdit?: () => void; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
+function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: CommState; res: Result; apps: Application[]; pane?: ReactNode; onEdit?: () => void; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice, due?: string) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const txDate = txDateOf(t, s);
   const invDate = invoiceDateOf(t, s);
@@ -513,14 +521,124 @@ function Flow({ t, res, onOpenLine }: { t: Tx; res: Result; onOpenLine?: (id: st
   );
 }
 
-function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
-  const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
-  const [approving, setApproving] = useState(false);
+/**
+ * Jovial, 21 Dec (engineering walkthrough, R821, R823): the RP invoice tab. The invoice the RP sent for this line now,
+ * with Approve (which asks for the payment due date: approval date + Pay within, editable) and Send back; then every
+ * earlier upload, newest first, with why it went back and when, so what was sent before stays in view.
+ */
+function RpInvoiceTab({ t, s, invs, rpInvoice }: { t: Tx; s: CommState; invs: RpInvoice[]; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice, due?: string) => void; sendBack: (i: RpInvoice) => void } }) {
   const looking = useViewOnly();
-  useEffect(() => setApproving(false), [t.id]);
+  const [approving, setApproving] = useState(false);
+  const [due, setDue] = useState('');
+  const [tried, setTried] = useState(false);
+  const days = rpPayWithin(s, t);
   useEffect(() => {
-    if (focus === 'invoice') document.getElementById(`lw-rpinv-${t.id}`)?.scrollIntoView({ block: 'center' });
-  }, [focus, t.id]);
+    setApproving(false);
+    setTried(false);
+  }, [t.id]);
+  const sorted = [...invs].sort((a, b) => b.at - a.at);
+  const now = sorted[0];
+  const earlier = sorted.slice(1);
+  const start = () => {
+    setDue(addDays(todayIso(), days));
+    setTried(false);
+    setApproving(true);
+  };
+  const dueErr = !due ? 'Choose the payment due date.' : due < todayIso() ? 'It can’t be before today.' : null;
+  const confirm = () => {
+    setTried(true);
+    if (dueErr || !now || !rpInvoice) return;
+    setApproving(false);
+    rpInvoice.accept(now, due);
+  };
+  const sent = (i: RpInvoice) => `Sent ${at(i.at)} by ${i.by}`;
+  return (
+    <>
+      <Card title="RP invoice">
+        <dl className="clr-rows">
+          {t.requested && <Row k="Requested">{dayText(t.requested)}</Row>}
+          {!now && <Row k="Invoice">{t.requested ? 'Not sent yet' : 'Not requested yet'}</Row>}
+          {now && (
+            <div className="clr-row lw-rpinv" id={`lw-rpinv-${t.id}`}>
+              <dt>Invoice</dt>
+              <dd>
+                <span className="lw-rpinv__name">
+                  <span className="iw-strong">{now.file.name}</span>
+                  <span className="lw-quiet"> · {now.state} · {sent(now)}</span>
+                </span>
+                {now.state === 'Approved' && now.decided && <span className="lw-quiet">{`Approved ${at(now.decided.at)} by ${now.decided.by}${now.due ? `, to pay by ${dayText(now.due)}` : ''}`}</span>}
+                {now.state === 'Sent back' && now.decided && <span className="lw-quiet">{`Sent back ${at(now.decided.at)} by ${now.decided.by}: ${now.reason ?? ''}`}</span>}
+                {rpInvoice && approving && now.state === 'To check' && (
+                  <span className="lw-rpinv__confirm" role="group" aria-label="Approve the RP’s invoice?">
+                    <span>{`Approve ${now.file.name}? Its ${now.txs.length === 1 ? 'line becomes' : `${now.txs.length} lines become`} Approved, to pay by the date below, and the RP is told.`}</span>
+                    <Field id={`lw-rpdue-${t.id}`} label="Payment due date" required error={tried ? dueErr : null} hint={`Today plus the agreement’s ${days} days to pay.`}>
+                      <DateInput id={`lw-rpdue-${t.id}`} value={due} invalid={tried && !!dueErr} onChange={({ target: { value } }) => setDue(value)} />
+                    </Field>
+                    <span className="lw-rpinv__acts">
+                      <Button size="sm" variant="secondary" onClick={() => setApproving(false)}>
+                        Cancel
+                      </Button>
+                      <Button size="sm" onClick={confirm}>
+                        Confirm approve
+                      </Button>
+                    </span>
+                  </span>
+                )}
+                {rpInvoice && (
+                  <span className="lw-rpinv__acts">
+                    {now.state === 'To check' && !approving && !looking && (
+                      <>
+                        <Button size="sm" onClick={start}>
+                          Approve
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => rpInvoice.sendBack(now)}>
+                          Send back
+                        </Button>
+                      </>
+                    )}
+                    <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(now)}>
+                      Preview
+                    </Button>
+                  </span>
+                )}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </Card>
+      <Card title="Earlier uploads">
+        {earlier.length ? (
+          <dl className="clr-rows lw-rpinv-hist">
+            {earlier.map((i) => (
+              <div key={i.id} className="clr-row lw-rpinv">
+                <dt>{at(i.at)}</dt>
+                <dd>
+                  <span className="lw-rpinv__name">
+                    <span className="iw-strong">{i.file.name}</span>
+                    <span className="lw-quiet"> · {i.state} · {sent(i)}</span>
+                  </span>
+                  {i.decided && <span className="lw-quiet">{`${i.state} ${at(i.decided.at)} by ${i.decided.by}${i.reason ? `: ${i.reason}` : ''}`}</span>}
+                  {rpInvoice && (
+                    <span className="lw-rpinv__acts">
+                      <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(i)}>
+                        Preview
+                      </Button>
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="cmuted">None: this is the only invoice sent for this line.</p>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function LineTab({ t, s, res, who, onOpenLine }: { t: Tx; s: CommState; res: Result; rpInvoice?: { preview: (i: RpInvoice) => void; accept: (i: RpInvoice, due?: string) => void; sendBack: (i: RpInvoice) => void }; focus?: string; who?: { name: string }; onOpenLine?: (id: string) => void }) {
+  const rpInv = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)).slice(-1)[0] : undefined;
   const inv = t.invoice ? s.invoices.find((i) => i.number === t.invoice) : undefined;
   const matched = t.matches ? res.byId.get(t.matches) : undefined;
   const follows = res.txs.filter((x) => x.matches === t.id);
@@ -541,49 +659,8 @@ function LineTab({ t, s, res, rpInvoice, focus, who, onOpenLine }: { t: Tx; s: C
           {t.refunded && <Row k="Refunded">{dayText(t.refunded.date)}{t.refunded.ref ? ` · Ref ${t.refunded.ref}` : ''}, {t.refunded.by}</Row>}
           {t.bill && <Row k="Bill"><span className="clr-id">{t.bill}</span></Row>}
           {t.requested && <Row k="RP invoice requested">{dayText(t.requested)}</Row>}
-          {rpInv && (
-            <div className="clr-row lw-rpinv" id={`lw-rpinv-${t.id}`}>
-              <dt>RP’s invoice</dt>
-              <dd>
-                <span className="lw-rpinv__name">
-                  <span className="iw-strong">{rpInv.file.name}</span>
-                  <span className="lw-quiet"> · {rpInv.state} · sent {dayText(new Date(rpInv.at).toISOString().slice(0, 10))}</span>
-                </span>
-                {/* Jovial, 8 Dec: Approve asks first, here in the record (no second window) */}
-                {rpInvoice && approving && rpInv.state === 'To check' && (
-                  <span className="lw-rpinv__confirm" role="group" aria-label="Approve the RP’s invoice?">
-                    <span>{`Approve ${rpInv.file.name}? Its ${rpInv.txs.length === 1 ? 'line becomes' : `${rpInv.txs.length} lines become`} Approved, to pay, and the RP is told.`}</span>
-                    <span className="lw-rpinv__acts">
-                      <Button size="sm" variant="secondary" onClick={() => setApproving(false)}>
-                        Cancel
-                      </Button>
-                      <Button size="sm" onClick={() => (setApproving(false), rpInvoice.accept(rpInv))}>
-                        Confirm approve
-                      </Button>
-                    </span>
-                  </span>
-                )}
-                {rpInvoice && (
-                  <span className="lw-rpinv__acts">
-                    {/* Jovial, 10 Dec: Approve first, so it never sits alone on a row */}
-                    {rpInv.state === 'To check' && !approving && !looking && (
-                      <>
-                        <Button size="sm" onClick={() => setApproving(true)}>
-                          Approve
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => rpInvoice.sendBack(rpInv)}>
-                          Send back
-                        </Button>
-                      </>
-                    )}
-                    <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(rpInv)}>
-                      Preview
-                    </Button>
-                  </span>
-                )}
-              </dd>
-            </div>
-          )}
+          {/* Jovial, 21 Dec (R821): the RP's invoice and its actions live in the RP invoice tab; here, where it stands */}
+          {rpInv && <Row k="RP’s invoice">{rpInv.file.name}<span className="lw-quiet"> · {rpInv.state} · sent {at(rpInv.at)}{rpInv.due ? ` · to pay by ${dayText(rpInv.due)}` : ''}</span></Row>}
           {!!t.received && <Row k="Received so far">{t.gst && t.receivedGross ? <>{money(t.receivedGross, t.currency)}<span className="lw-quiet"> including GST · {money(t.received, t.currency)} before GST</span></> : money(t.received, t.currency)}</Row>}
           {t.side === 'uni' && !!t.invoice && t.owedGross != null && groupOf(t.side, t.status) === 'progress' && <Row k="Still owed">{money(t.owedGross, t.currency)}{t.gst ? <span className="lw-quiet"> including GST</span> : null}</Row>}
           {!!t.writtenOff && <Row k="Written off">{money(t.writtenOff, t.currency)}</Row>}

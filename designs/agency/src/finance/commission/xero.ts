@@ -191,7 +191,7 @@ export function xeroRows(res: Result, s: CommState, apps: Application[], student
       const c = common(t, day);
       const rec = s.records.find((r) => r.rp === t.rp);
       const minus = t.amount < 0;
-      const bill = t.bill ?? `${S.billPrefix ?? ''}${t.id}`;
+      const bill = t.bill ?? `${(t.mp ? S.mpBillPrefix : S.billPrefix) ?? ''}${t.id}`;
       rows.push({
         key: t.id,
         tx: t,
