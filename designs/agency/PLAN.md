@@ -428,3 +428,7 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 
 - ~~**Paid RP lines in the seeded commission records**~~ Done 7 Dec (R496, brought forward with Suman's RP view): Horizon Overseas and Saigon Bridge have GSP → RP lines paid this year, so Finance › IP and RP analysis shows RP COS.
 - **Raise a request** (Jovial, 4 Dec 15:44, R427): agreed in principle, parked until after UAT. A **Raise a request** button on RP, Master Partner, institution partner, university and application records; a small pop-up to pick the request type (the types for that kind of record, from Admin › Task Rules › Requests people can raise, grouped by the queue they go to), a note and an optional file; the request becomes a task in that queue with its SLA; a line in the record's Logs; the person who raised it is notified when it's done.
+
+### Phase 2
+
+- **Same passport at two agencies** (Jovial, 21 Dec, R740): when two students with the same passport number are at different agencies, a task goes to the **Global Admissions** queue (a global queue) to settle whose student it is. Until then nothing is flagged: the RP is never told and nothing blocks starting an application. The rule, its task and its SLA come from Admin › Task Rules when it's built.

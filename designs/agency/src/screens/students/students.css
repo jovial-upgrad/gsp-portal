@@ -321,7 +321,6 @@
 .ssheet { display: grid; gap: var(--sp-24); }
 .ssheet__src { font-weight: var(--fw-book); color: var(--text-3); font-size: var(--t-label); }
 .ssheet__acts { display: grid; grid-template-columns: 1fr 1.4fr; gap: var(--sp-8); }
-.sflag { display: grid; gap: var(--sp-8); justify-items: start; padding: var(--sp-12) var(--sp-14, 14px); border-radius: var(--r-sm); background: var(--gsp-bg); font-size: var(--t-label); line-height: var(--lh-label); color: var(--text); }
 
 .sready { display: grid; gap: var(--sp-14, 14px); padding: var(--sp-16); border: 1px solid var(--line); border-radius: var(--r-sm); }
 .sready__head { display: flex; align-items: center; gap: var(--sp-14, 14px); }
@@ -442,4 +441,10 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
   .stab.stab--mp tr { grid-template-areas: 'who apps' 'rp branch' 'contact contact' 'profile counsellor'; }
   .stab td.srow__rp { grid-area: rp; padding-left: 48px !important; }
   .stab td.srow__branch { grid-area: branch; text-align: right; color: var(--text-3); }
+}
+
+/* Jovial, 21 Dec: GSP's list has the student's Recruitment partner after the student */
+.stab.stab--gsp { grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto; }
+@container app (max-width: 760px) {
+  .stab.stab--gsp tr { grid-template-areas: 'who apps' 'rp rp' 'contact contact' 'profile counsellor'; }
 }

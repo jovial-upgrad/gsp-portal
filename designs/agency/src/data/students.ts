@@ -283,8 +283,6 @@ export type Student = {
   added: number;
   addedBy: string;
   apps: StudentApp[];
-  /** The passport is on a student at another agency: GSP asks the student which agency they want. */
-  consentCheck?: boolean;
   /** Courses shortlisted for the student in Find courses, by id. */
   shortlist?: string[];
 };
@@ -380,9 +378,6 @@ export function readiness(s: Student) {
 }
 
 /* ---------- reading documents (OCR in the real product; sample values here) ---------- */
-
-/** Passports already on students at other agencies (sample). */
-export const OTHER_AGENCY_PASSPORTS = ['N4417720', 'P7712045'];
 
 /** What the passport page reads as. A file named after a person uses that name. */
 export function readPassport(fileName: string) {
@@ -484,7 +479,7 @@ const doc = (name: string, file: string, status: DocStatus = 'verified'): Doc =>
  */
 export const partnerStudent = (
   me: string,
-  p: { id: string; first: string; last: string; nationality: string; dial: string; email: string; phone: string; passport: string; rp: string; added: number; state?: string; city?: string },
+  p: { id: string; first: string; last: string; nationality: string; dial: string; email: string; phone: string; passport: string; rp: string; added: number; state?: string; city?: string; counsellor?: string; addedBy?: string },
 ): Student => ({
   ...blank(me),
   ...p,
@@ -494,14 +489,15 @@ export const partnerStudent = (
   country: p.nationality,
   eduCountry: p.nationality,
   highest: 'ug' as const,
-  counsellor: '',
+  // Jovial, 21 Dec: the person who added the student is their counsellor (the RP's own, from its record)
+  counsellor: p.counsellor ?? '',
   docs: { passport: doc('Passport', `${p.first.toLowerCase()}_${p.last.toLowerCase().replace(/\s+/g, '_')}_passport.pdf`) },
 });
 
 /** A Bengaluru agency's students: one just added (profile incomplete, no applications yet), four with complete profiles and applications, and three enrolled (9 Nov). */
 export function sampleStudents(me: string): Student[] {
   const now = Date.now();
-  return [
+  const list: Student[] = [
     {
       ...blank(me),
       id: 'S-24818',
@@ -675,6 +671,9 @@ export function sampleStudents(me: string): Student[] {
       docs: { passport: doc('Passport', `${first.toLowerCase()}_passport.pdf`) },
     })),
   ];
+  // Jovial, 21 Dec: the counsellor is whoever added the student, so each was added by their counsellor
+  const team = teamFor(me);
+  return list.map((s) => ({ ...s, addedBy: team.find((m) => m.id === s.counsellor)?.name ?? s.addedBy }));
 }
 
 /**

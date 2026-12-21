@@ -18,7 +18,7 @@ export const ROLES: { key: Role; label: string; note: string; org: 'gsp' | 'part
   // 6 Nov (Nesil): a copy of RP Admin as it stood before the access sheets, kept for reference; engineering builds from RP Admin
   { key: 'rp-admin-backup', label: 'RP Admin (Backup - not for Engineering)', note: 'A copy of RP Admin as it stood on 6 Nov, kept for reference. Engineering builds from RP Admin.', org: 'partner' },
   // 6 Nov (access sheet): the agency's own people, on RP Admin's portal without commission
-  { key: 'rp-branch', label: 'RP Branch Manager', note: 'An agency branch’s manager: that branch’s students and applications; no commission.', org: 'partner' },
+  { key: 'rp-branch', label: 'RP Branch Admin', note: 'An agency branch’s manager: that branch’s students and applications; no commission.', org: 'partner' },
   { key: 'rp-counsellor', label: 'RP Counsellor', note: 'An agency counsellor: their own students and applications; no commission.', org: 'partner' },
   { key: 'gsp-team', label: 'GSP · Admissions', note: 'GSP’s admissions team: GSP’s side of every application.', org: 'gsp' },
   { key: 'institution-partner', label: 'GSP · Institution', note: 'GSP’s Institution Team: universities, courses and partners.', org: 'gsp' },

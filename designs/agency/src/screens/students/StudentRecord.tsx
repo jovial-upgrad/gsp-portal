@@ -336,7 +336,7 @@ export function StudentRecord({
                 icon: 'checkCircle',
                 tone: 'ok',
                 title: `${fullName(s)} added`,
-                text: s.consentCheck ? `This passport is also on another agency’s student, so GSP is asking ${s.first} which agency they want. Meanwhile, complete the profile.` : 'Complete the student’s profile.',
+                text: 'Complete the student’s profile.',
               }
             : null
         }
@@ -393,15 +393,6 @@ export function StudentRecord({
         </div>
       </header>
 
-      {s.consentCheck && (
-        <div className="sflag" role="note">
-          <span className="who who--gsp">With GSP</span>
-          <p>
-            <strong>Checking with {s.first}.</strong> This passport is also on a student at another agency, so GSP has asked {s.first} which agency they want to apply with. Applications can
-            start once they reply, usually within 2 days.
-          </p>
-        </div>
-      )}
 
       <div className="rbody">
         <nav className="rnav" aria-label="Profile sections">

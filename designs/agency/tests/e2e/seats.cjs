@@ -1,4 +1,4 @@
-// RP Branch Manager and RP Counsellor (Nesil, 6 Nov, from the access sheet): RP Admin's portal for one branch or one
+// RP Branch Admin and RP Counsellor (Nesil, 6 Nov, from the access sheet): RP Admin's portal for one branch or one
 // counsellor; Find courses (no commission), Students and Applications (Chat, Documents) to use; everything else -.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
@@ -9,7 +9,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
 (async () => {
   const b = await chromium.launch();
   // 12 Nov: the enrolled sample students (commissions) joined, so the Mumbai branch (Divya Shetty's) has 7, Karthik 7
-  for (const [role, who, title, n, counsellors] of [['rp-branch', 'Meghna Rao', 'Branch Manager', 7, ['Divya Shetty']], ['rp-counsellor', 'Karthik Nair', 'Counsellor', 7, ['Karthik Nair']]]) {
+  for (const [role, who, title, n, counsellors] of [['rp-branch', 'Meghna Rao', 'Branch Admin', 7, ['Divya Shetty']], ['rp-counsellor', 'Karthik Nair', 'Counsellor', 7, ['Karthik Nair']]]) {
     const R = (m) => `${title}: ${m}`;
     const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
     await ctx.addInitScript((r) => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', r); localStorage.setItem('gsp-theme', 'light'); localStorage.setItem('gsp-proto-link', JSON.stringify({ mode: 'off', app: '' })); sessionStorage.setItem('init', '1'); } } catch {} }, role);

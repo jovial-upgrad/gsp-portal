@@ -8,7 +8,7 @@ import { countryByName } from '../../../data/partners';
 import { CITIES, fullName, type Student } from '../../../data/students';
 import { fillFromPassport, savePassport } from './read';
 import { expiryNote, parseDate, yearsSince } from '../../../data/dates';
-import { atOtherAgency, isEmail, passportOk, sameStudent } from '../form';
+import { isEmail, passportOk, sameStudent } from '../form';
 import { ReadBox, ReadNote, readMs } from '../ReadBox';
 import { Choice, Sel, Txt, type Update } from './fields';
 /** 9 Dec (audit): the profile keeps DD/MM/YYYY; the field shows "2 Nov 2001" through the shared date field. */
@@ -85,12 +85,6 @@ export function Personal({ s, list, update }: { s: Student; list: Student[]; upd
               onChange={(v) => set({ passport: v.toUpperCase() })}
               error={!passportOk(s.passport) ? 'A passport number is 6 to 9 letters and digits.' : dup.byPassport ? `This passport number is already on ${fullName(dup.byPassport)}.` : null}
             />
-            {atOtherAgency(s.passport) && !s.consentCheck && (
-              <p className="anote">
-                <Icon name="info" size={16} />
-                <span>This passport is on a student at another agency. GSP will ask the student which agency they want to apply with.</span>
-              </p>
-            )}
           </div>
           <Txt
             id="rp-dob"

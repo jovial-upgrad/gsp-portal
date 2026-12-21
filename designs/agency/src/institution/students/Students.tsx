@@ -4,8 +4,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { SelectInput } from '../../components/forms';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { CounsellorPicker } from '../../components/CounsellorPicker';
+import { counsellorNameOf, rpOf, rpsIn } from './rpTeams';
 import { MoreMenu } from '../../components/MoreMenu';
 import { fullName, readiness, type Member, type Student } from '../../data/students';
 import { AddStudentSheet } from './AddStudentSheet';
@@ -71,7 +70,8 @@ export function Students({
   const reduce = useReducedMotion();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<Status>('');
-  const [who, setWho] = useState('');
+  // Jovial, 21 Dec: GSP filters by recruitment partner, not counsellor
+  const [rpF, setRpF] = useState('');
   const [apps, setApps] = useState<Apps>('');
   const [sort, setSort] = useState<Sort>('recent');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -85,8 +85,6 @@ export function Students({
   const setAdd = (v: { key: number; seed?: AddState } | null) => setAddState((p) => (v ? { ...v, open: true } : { ...p, open: false }));
   const [added, setAdded] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
-  // a new counsellor waits for a yes: it changes who can see the student
-  const [move, setMove] = useState<{ s: Student; to: string } | null>(null);
 
   // a review state starts the page over: with the add form open, or without
   useEffect(() => {
@@ -107,10 +105,7 @@ export function Students({
 
   const say = (m: string) => setMsg(m);
   const open = list.find((s) => s.id === openId) ?? null;
-  const memberName = (id: string) => team.find((m) => m.id === id)?.name ?? '';
   const ready = useMemo(() => new Map(list.map((s) => [s.id, readiness(s)])), [list]);
-  // how many students each counsellor has, shown when picking a new one
-  const load = useMemo(() => list.reduce<Record<string, number>>((m, s) => ({ ...m, [s.counsellor]: (m[s.counsellor] ?? 0) + 1 }), {}), [list]);
   const counts = { '': list.length, inc: list.filter((s) => !ready.get(s.id)!.complete).length, com: list.filter((s) => ready.get(s.id)!.complete).length };
 
   const ql = q.trim().toLowerCase().replace(/\s+/g, '');
@@ -119,7 +114,7 @@ export function Students({
       const r = ready.get(s.id)!;
       if (status === 'inc' && r.complete) return false;
       if (status === 'com' && !r.complete) return false;
-      if (who && s.counsellor !== who) return false;
+      if (rpF && rpOf(s) !== rpF) return false;
       if (apps === 'none' && s.apps.length) return false;
       if (apps === 'some' && !s.apps.length) return false;
       if (apps === 'you' && !s.apps.some((a) => a.owner === 'you')) return false;
@@ -128,23 +123,16 @@ export function Students({
     })
     .sort((a, b) => (sort === 'name' ? fullName(a).localeCompare(fullName(b)) : sort === 'ready' ? ready.get(a.id)!.pct - ready.get(b.id)!.pct : b.added - a.added));
   // 4 Nov (Nesil): 20 a page, as every table in this role
-  const pg = usePaged(rows, [ql, who, apps, status, sort]);
+  const pg = usePaged(rows, [ql, rpF, apps, status, sort]);
   // the Incomplete and Complete tabs are views, not filters: "Clear filters" leaves them as they are
-  const filtered = !!(ql || who || apps);
+  const filtered = !!(ql || rpF || apps);
   const narrowed = filtered || !!status;
   const clear = () => {
     setQ('');
-    setWho('');
+    setRpF('');
     setApps('');
   };
 
-  const requestAssign = (s: Student, id: string) => {
-    if (id !== s.counsellor) setMove({ s, to: id });
-  };
-  const assign = (s: Student, id: string) => {
-    set((l) => l.map((x) => (x.id === s.id ? { ...x, counsellor: id } : x)));
-    say(`${fullName(s)} is now with ${memberName(id)}${id === 'me' ? ' (you)' : ''}. ${id === 'me' ? '' : 'They’ve been told.'}`.trim());
-  };
   const openStudent = (id: string, t: RecordTab = 'personal') => {
     setOpenId(id);
     setTab(t);
@@ -163,10 +151,10 @@ export function Students({
     say(`${fullName(s)} added. Complete the profile next.`);
   };
   const exportCsv = () => {
-    const head = ['Student ID', 'Name', 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Profile', 'Applications'];
+    const head = ['Student ID', 'Name', 'Recruitment partner', 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Profile', 'Applications'];
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const lines = rows.map((s) =>
-      [s.id, fullName(s), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), ready.get(s.id)!.complete ? 'Complete' : `${ready.get(s.id)!.toAdd} to add`, s.apps.length].map(cell).join(','),
+      [s.id, fullName(s), rpOf(s), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), counsellorNameOf(s), ready.get(s.id)!.complete ? 'Complete' : `${ready.get(s.id)!.toAdd} to add`, s.apps.length].map(cell).join(','),
     );
     try {
       const url = URL.createObjectURL(new Blob([[head.map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' }));
@@ -199,7 +187,6 @@ export function Students({
             scrollTop();
           }}
           onFindCourses={onFindCourses}
-          onCounsellor={requestAssign}
           onOpenApp={onOpenApp}
           onNewApp={startApp}
           say={say}
@@ -282,15 +269,12 @@ export function Students({
                 <span className="vh">Search students</span>
                 <input id="st-q" type="search" placeholder="Name, email, phone or passport" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
-              <SelectInput id="st-who" aria-label="Counsellor" value={who} placeholder="All counsellors" allowEmpty onChange={(e) => setWho(e.target.value)}>
-                <option value="me">My students</option>
-                {team
-                  .filter((m) => m.id !== 'me')
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
+              <SelectInput id="st-rp" aria-label="Recruitment partner" value={rpF} placeholder="All recruitment partners" allowEmpty onChange={(e) => setRpF(e.target.value)}>
+                {rpsIn(list).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
               </SelectInput>
               <SelectInput id="st-apps" aria-label="Applications" value={apps} placeholder="Any applications" allowEmpty onChange={(e) => setApps(e.target.value as Apps)}>
                 <option value="you">Has a pending application</option>
@@ -343,10 +327,11 @@ export function Students({
             <div className="stab-wrap">
             {/* a grid under the table roles: each column is as wide as its content and the space left over
                 is shared equally between columns, so the gaps match */}
-            <table className="stab" role="table" aria-label="Students">
+            <table className="stab stab--gsp" role="table" aria-label="Students">
               <thead role="rowgroup">
                 <tr role="row">
                   <th role="columnheader" scope="col">Student</th>
+                  <th role="columnheader" scope="col">Recruitment partner</th>
                   <th role="columnheader" scope="col">Contact</th>
                   <th role="columnheader" scope="col">Counsellor</th>
                   <th role="columnheader" scope="col">Profile</th>
@@ -377,6 +362,9 @@ export function Students({
                         </span>
                         </div>
                       </td>
+                      <td role="cell" className="srow__rp" data-label="Recruitment partner">
+                        {rpOf(s)}
+                      </td>
                       <td role="cell" className="srow__contact" data-label="Contact">
                         <span className="srow__line">
                           <span className="srow__val" title={s.email}>
@@ -398,7 +386,7 @@ export function Students({
                         </span>
                       </td>
                       <td role="cell" className="srow__counsellor" data-label="Counsellor">
-                        <CounsellorPicker id={`st-c-${s.id}`} value={s.counsellor} team={team} counts={load} label={`Change counsellor for ${fullName(s)}`} onPick={(id) => requestAssign(s, id)} />
+                        {counsellorNameOf(s) || <span className="muted">—</span>}
                       </td>
                       <td role="cell" className="srow__profile" data-label="Profile">
                         <span className="sprof" title={r.complete ? 'Complete' : `To add: ${r.sections.flatMap((x) => x.missing).join(', ')}`}>
@@ -477,57 +465,7 @@ export function Students({
           }}
         />
       )}
-      <MoveDialog
-        move={move}
-        team={team}
-        onCancel={() => setMove(null)}
-        onConfirm={() => {
-          if (move) assign(move.s, move.to);
-          setMove(null);
-        }}
-      />
     </div>
   );
 }
 
-/** Changing the counsellor changes who sees the student, so it says what will happen and asks first. */
-function MoveDialog({ move, team, onCancel, onConfirm }: { move: { s: Student; to: string } | null; team: Member[]; onCancel: () => void; onConfirm: () => void }) {
-  // keeps the words while the dialog fades out
-  const last = useRef(move);
-  if (move) last.current = move;
-  const s = last.current?.s;
-  const from = team.find((m) => m.id === s?.counsellor);
-  const to = team.find((m) => m.id === last.current?.to);
-  const first = (m?: Member) => (m?.id === 'me' ? 'you' : m?.name.split(' ')[0] ?? '');
-  const toMe = to?.id === 'me';
-  const n = s?.apps.length ?? 0;
-  // the counsellors this changes for are told; the admin making the change isn't
-  const told = [from, to].filter((m): m is Member => !!m && m.id !== 'me').map((m) => m.name.split(' ')[0]);
-  return (
-    <ConfirmDialog
-      open={!!move}
-      title={s && to ? (toMe ? `Look after ${fullName(s)} yourself?` : `Move ${fullName(s)} to ${to.name}?`) : ''}
-      confirm={toMe ? `Move to me` : `Move to ${first(to)}`}
-      cancel={from?.id === 'me' ? 'Keep with me' : `Keep with ${first(from)}`}
-      onCancel={onCancel}
-      onConfirm={onConfirm}
-    >
-      {s && to && (
-        <>
-          <p>
-            {toMe ? 'You’ll' : <strong>{to.name}</strong>}
-            {toMe ? '' : ' will'} see {s.first}’s profile{n ? ` and ${n === 1 ? 'application' : `${n} applications`}` : ''}, and get {s.first}’s updates.
-          </p>
-          {from && from.id !== 'me' ? (
-            <p>
-              <strong>{from.name}</strong> won’t see {s.first} any more.
-            </p>
-          ) : (
-            <p>As the admin, you’ll still see every student.</p>
-          )}
-          {told.length > 0 && <p>We’ll let {told.join(' and ')} know.</p>}
-        </>
-      )}
-    </ConfirmDialog>
-  );
-}
