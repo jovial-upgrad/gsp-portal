@@ -686,9 +686,9 @@ function FilterPanel({
       )}
       <div className="fpanel__checks">
         {/* 3 Dec (from Nesil's 20 Nov): the course tags the results carry, from Admin's Course tags; a course shows when it has every one ticked */}
-        {tagsFor(s).map(({ tag, n }, i) => (
+        {tagsFor(s).map(({ tag }, i) => (
           <Checkbox key={tag} id={id(`tag${i}`)} checked={(f.tags ?? []).includes(tag)} onChange={(v) => setFilter('tags', v ? [...(f.tags ?? []), tag] : (f.tags ?? []).filter((x) => x !== tag))}>
-            {tag} <span className="num fpanel__n">({n})</span>
+            {tag}
           </Checkbox>
         ))}
         <Checkbox id={id('short')} checked={f.shortlisted} onChange={(v) => setFilter('shortlisted', v)}>
