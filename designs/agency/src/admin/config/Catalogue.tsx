@@ -7,8 +7,7 @@ import { Field, TextInput } from '../../components/forms';
 import { NoMatch, PageHead } from '../../institution/records/parts';
 import type { ProgramLevel, StudyArea, Tag } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
-import { History, Pager, Panel, usePaged } from './parts';
-import { MoreMenu } from '../../components/MoreMenu';
+import { History, LinkActs, Pager, Panel, usePaged } from './parts';
 
 /** In use or Deactivated, as a pill. */
 const Status = ({ on }: { on: boolean }) => <span className={`cfg__state ${on ? 'is-on' : ''}`}>{on ? 'In use' : 'Deactivated'}</span>;
@@ -150,10 +149,7 @@ export function CourseTags({ cfg, change, say, courses }: ConfigProps) {
                     <td>
                       <Status on={t.on} />
                     </td>
-                    <td className="cfg__acts">
-                    {/* UI review S4/X9 (8 Dec): the row's actions in the three-dots menu, as in every admin table */}
-                    <MoreMenu id={`tag-${t.name}`} label={`More for ${t.name}`} items={[{ id: 'rename', label: 'Rename', icon: 'edit', onPick: () => setRenaming(t) }, { id: 'state', label: t.on ? 'Deactivate' : 'Reactivate', icon: t.on ? 'close' : 'refresh', danger: t.on, onPick: () => setAsking(t) }]} />
-                  </td>
+                    <LinkActs name={t.name} items={[{ id: 'rename', label: 'Rename', onPick: () => setRenaming(t) }, { id: 'state', label: t.on ? 'Deactivate' : 'Reactivate', danger: t.on, onPick: () => setAsking(t) }]} />
                   </tr>
                 ))}
               </tbody>
@@ -268,10 +264,7 @@ export function ProgramLevels({ cfg, change, say, courses }: ConfigProps) {
                   <td>
                     <Status on={l.on} />
                   </td>
-                  <td className="cfg__acts">
-                    {/* UI review S4/X9 (8 Dec): the row's actions in the three-dots menu, as in every admin table */}
-                    <MoreMenu id={`lvl-${l.name}`} label={`More for ${l.name}`} items={[{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setEditing({ kind: 'level', name: l.name }) }, { id: 'state', label: l.on ? 'Deactivate' : 'Reactivate', icon: l.on ? 'close' : 'refresh', danger: l.on, onPick: () => setAsking({ kind: 'level', name: l.name, on: l.on }) }]} />
-                  </td>
+                  <LinkActs name={l.name} items={[{ id: 'edit', label: 'Edit', onPick: () => setEditing({ kind: 'level', name: l.name }) }, { id: 'state', label: l.on ? 'Deactivate' : 'Reactivate', danger: l.on, onPick: () => setAsking({ kind: 'level', name: l.name, on: l.on }) }]} />
                 </tr>
               ))}
             </tbody>
@@ -308,10 +301,7 @@ export function ProgramLevels({ cfg, change, say, courses }: ConfigProps) {
                   <td>
                     <Status on={a.on} />
                   </td>
-                  <td className="cfg__acts">
-                    {/* UI review S4/X9 (8 Dec): the row's actions in the three-dots menu, as in every admin table */}
-                    <MoreMenu id={`area-${a.name}`} label={`More for ${a.name}`} items={[{ id: 'edit', label: 'Edit', icon: 'edit', onPick: () => setEditing({ kind: 'area', name: a.name }) }, { id: 'state', label: a.on ? 'Deactivate' : 'Reactivate', icon: a.on ? 'close' : 'refresh', danger: a.on, onPick: () => setAsking({ kind: 'area', name: a.name, on: a.on }) }]} />
-                  </td>
+                  <LinkActs name={a.name} items={[{ id: 'edit', label: 'Edit', onPick: () => setEditing({ kind: 'area', name: a.name }) }, { id: 'state', label: a.on ? 'Deactivate' : 'Reactivate', danger: a.on, onPick: () => setAsking({ kind: 'area', name: a.name, on: a.on }) }]} />
                 </tr>
               ))}
             </tbody>

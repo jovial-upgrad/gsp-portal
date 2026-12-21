@@ -28,10 +28,10 @@ try {
   ok('IDs unique, after the hand-written ones', new Set(apps.map((a) => a.id)).size === apps.length && apps.every((a) => +a.id.slice(4) > 25000));
 
   // partners: from Admin's regions and queues
-  const work = seedRps.partnerRegions(regions);
+  const work = seedRps.partnerRegions(regions, queues);
   ok('every partner sits in one of Admin’s regions, in one of its countries', rps.every((r) => work.some((g) => g.name === r.region && g.countries.includes(r.country))));
   ok('…its region is the one RP Ops and Finance read for its country', rps.every((r) => ops.regionOf(r.country) === r.region), rps.filter((r) => ops.regionOf(r.country) !== r.region).map((r) => `${r.name}:${r.region}/${ops.regionOf(r.country)}`).join());
-  ok('…its BDM is in its region’s Recruitment queue', rps.every((r) => { const g = work.find((x) => x.name === r.region); const q = queues.find((x) => x.id === g.recruitment); return cfg.peopleOf(q, queues).map(nameOf).includes(r.bdm); }));
+  ok('…its BDM is in its region’s Recruitment queue', rps.every((r) => { const g = work.find((x) => x.name === r.region); const q = cfg.recruitmentQueueOf(g.name, queues); return cfg.peopleOf(q, queues).map(nameOf).includes(r.bdm); }));
   ok('…its Admissions contact leads its region’s Admissions queue', rps.every((r) => { const g = work.find((x) => x.name === r.region); return nameOf(queues.find((x) => x.id === g.queue).lead) === r.admissions; }));
   ok('partners spread over several regions', new Set(rps.map((r) => r.region)).size >= 5);
   ok('a dormant partner sent nothing in the last six months', rps.filter((r) => r.status === 'Dormant').every((r) => apps.filter((a) => a.rp === r.name).every((a) => a.deferredFrom || Date.now() - a.created > 180 * 86_400_000)));

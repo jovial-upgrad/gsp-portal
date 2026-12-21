@@ -30,7 +30,7 @@ const plusMonths = (iso: string, m: number) => {
 
 /**
  * The application BDM (R152; Ali's rule, 18 Nov): the one kept on the application (set when it's made, or changed by
- * Admissions); else, for an onshore student (routed to the Australia onshore sales region), that region's BDM; else
+ * Admissions); else, for an onshore student (routed to the Australia sales region), that region's BDM; else
  * the BDM of the RP branch the application comes from (the counsellor's branch on the RP record; the head office's is
  * the RP's BDM).
  */

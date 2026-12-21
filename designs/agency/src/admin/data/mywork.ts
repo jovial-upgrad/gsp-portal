@@ -6,7 +6,7 @@ import { dormantSince } from '../../data/rpStanding';
  * lands in the queue the rule names, goes to whoever the rule's sharing picks, and is timed on the record's working
  * calendar. Times are working hours.
  */
-import { peopleOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from './config';
+import { peopleOf, recruitmentQueueOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from './config';
 import { DAY_HOURS, REGIONAL, REGION_ADMISSIONS, sampleCalendars, sampleRules, spanHours, type Calendar, type RecordType, type TaskRule } from './work';
 import { STATUS, courseOf, deferBlock, intakeStart, isOpen, sampleApplications, statusText, type Application } from '../../data/applications';
 import { fullName, sampleStudents, type Student } from '../../data/students';
@@ -448,9 +448,9 @@ export const fillTask = (task: string, vars: Record<string, string>) => task.rep
 export function queueFor(to: string, region: string, queues: Queue[], regions: Region[]): Queue | undefined {
   const reg = REGIONAL[to];
   if (!reg) return queues.find((q) => q.id === to);
-  // the region names its queue for each (17 Nov: Recruitment too); a region with none set uses the fallback queue
+  // the region names its Admissions queue; its Recruitment queue is the one set to that region (21 Dec); else the fallback
   const r = regions.find((x) => x.name === region);
-  const routed = queues.find((q) => q.id === (to.endsWith('Admissions') ? r?.queue : r?.recruitment));
+  const routed = to.endsWith('Admissions') ? queues.find((q) => q.id === r?.queue) : recruitmentQueueOf(region, queues);
   return routed ?? queues.find((q) => q.name === reg.fallback);
 }
 

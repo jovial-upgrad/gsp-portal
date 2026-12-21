@@ -879,6 +879,17 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 
 Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial reviewed engineering's build of the RP side, IP onboarding, universities, courses, course search and starting an application. Built locally (authentication blocks deploying); email integration merging 11 Dec evening; **UAT targeted for 15 Dec**. Deepesh: "good progress, it is shaping up well"; settle the product thinking on who owns which data, and be open to changes once business teams use it.
 
+## GSP · Admin (21 Dec, Jovial's PRD / prototype / Nesil comparison)
+
+- [x] Users: GSP roles only in the role filter and field; the email on its own line. (21 Dec 2026, branch admin-1221, R703)
+- [x] Sales Regions: "Australia"; no Recruitment queue. (21 Dec 2026, branch admin-1221, R704, R705)
+- [x] Permission Roles opens on RP Admin. (21 Dec 2026, branch admin-1221, R706)
+- [ ] Permission Roles' model (ours, Nesil's, the PRD's): review once every module is built (Jovial, 21 Dec).
+- [x] Course Tags, Program Levels, Grade Conversion: row actions as words, as Nesil's. (21 Dec 2026, branch admin-1221, R709)
+- [x] Document Configuration and Closing Reasons as Nesil's. (21 Dec 2026, branch admin-1221, R710, R711)
+- [x] Logs: Every CSV export; platform role names. (21 Dec 2026, branch admin-1221, R712)
+- [ ] For Nesil: Users, Not invited / Invitation sent, GSP roles only; Australia; no Recruitment queue; Working Days and our queue list; Task Rules' More menu and no Frequency; BDM Assignment's dormant months; Certificate / Diploma as one level.
+
 ## Everywhere (Demo 2)
 
 - [ ] **Data sits with the team that changes it, not with the record it belongs to.** Day-to-day levers (search priority, priority countries, campaigns/notices, opening and closing intakes, short-term blocks) belong to a central business / marketing operations (P&L) team; the IP team brings universities, courses and contracts and keeps territory rules, and sees the levers read-only. To confirm with Nipun, Ali and Matt (data ownership table, 11 Dec).

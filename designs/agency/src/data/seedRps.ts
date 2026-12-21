@@ -6,7 +6,7 @@
  *
  * The names, cities and contact people below are sample record content (as the hand-written partners' are).
  */
-import { peopleOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from '../admin/data/config';
+import { peopleOf, recruitmentQueueOf, sampleQueues, sampleRegions, sampleUsers, type Queue, type Region, type User } from '../admin/data/config';
 import { countryByName, FOUND_US } from './partners';
 import type { RecruitmentPartner, RpDoc, RpStatus } from '../institution/data/records';
 
@@ -67,7 +67,7 @@ const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** Admin's regions that have countries (where partners can be), in Admin's order. */
-export const partnerRegions = (regions: Region[]) => regions.filter((r) => r.countries.length && r.recruitment && r.queue);
+export const partnerRegions = (regions: Region[], queues: Queue[]) => regions.filter((r) => r.countries.length && recruitmentQueueOf(r.name, queues) && r.queue);
 
 /** A seeded partner: the record, and where it sits (its sales region, state). */
 /** `quietFrom`: a seeded fact, the day the agency stopped sending applications (the dormant rule reads its applications, not this). */
@@ -85,7 +85,7 @@ export function bulkRps(): BulkRp[] {
   const pick = <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)];
   const users: User[] = sampleUsers();
   const queues: Queue[] = sampleQueues(users);
-  const regions = partnerRegions(sampleRegions(queues));
+  const regions = partnerRegions(sampleRegions(queues), queues);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? '';
   const weights = regions.map((_, i) => 1 / (i + 1));
   const total = weights.reduce((a, b) => a + b, 0);
@@ -96,7 +96,7 @@ export function bulkRps(): BulkRp[] {
   const out: BulkRp[] = [];
   const today = Date.now();
   regions.forEach((reg, ri) => {
-    const rec = queues.find((q) => q.id === reg.recruitment);
+    const rec = recruitmentQueueOf(reg.name, queues);
     const adm = queues.find((q) => q.id === reg.queue);
     const bdms = rec ? peopleOf(rec, queues).map(nameOf).filter(Boolean) : [];
     for (let k = 0; k < counts[ri]; k++) {

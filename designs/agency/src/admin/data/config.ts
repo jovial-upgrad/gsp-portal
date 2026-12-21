@@ -22,7 +22,7 @@ export type LogEntry = { id: string; at: number; who: string; email?: string; ar
    contact and admission queues, all needed; 4 Nov: one admission queue) ---------- */
 /** A sales region: its countries, contacts, and the queues its work goes to: `queue` for Admissions, `recruitment` for
  *  RP tasks such as T37 (Jovial, 17 Nov: on the region, like the Admissions queue, not found by the queue's name). */
-export type Region = { name: string; contact: string; countries: string[]; bdm: string; queue: string; recruitment: string };
+export type Region = { name: string; contact: string; countries: string[]; bdm: string; queue: string };
 /** The regions GSP keeps itself: they can't be edited or deleted here. */
 export const FIXED_REGIONS = ['Rest of world', 'Direct', 'Global'];
 /** Countries that make up a region, where it isn't the country itself (PM: salesRegionOf). */
@@ -38,12 +38,12 @@ export const REGION_COUNTRIES: Record<string, string[]> = {
 const CONTACT: Record<string, string> = {
   India: 'Ramish', Nepal: 'Supriya', 'Sri Lanka': 'Subbhodya', Bangladesh: 'Kamrun', Pakistan: 'Kamrun', Africa: 'Kamrun',
   'Latin America and Europe': 'Valentina', Vietnam: 'Truc', 'Indonesia, Malaysia and Thailand': 'Truc', 'Myanmar and Bhutan': 'Truc', Philippines: 'Truc',
-  'Australia Onshore': 'Jo', China: 'Jo',
+  'Australia': 'Jo', China: 'Jo',
 };
 /** Each region's countries, as the country list names them. */
 const COUNTRIES_OF: Record<string, string[]> = {
-  // Jovial, 18 Nov: the onshore region is Australia Onshore; its country is Australia
-  'Australia Onshore': ['Australia'],
+  // Jovial, 21 Dec: the onshore sales region is called Australia (was Australia Onshore, 18 Nov); its country is Australia
+  'Australia': ['Australia'],
   'Indonesia, Malaysia and Thailand': ['Indonesia', 'Malaysia', 'Thailand'],
   'Myanmar and Bhutan': ['Myanmar', 'Bhutan'],
   Africa: REGIONS_OF.Africa,
@@ -57,15 +57,20 @@ export const sampleRegions = (queues: Queue[]): Region[] =>
     bdm: REGION_BDM[name] ?? '',
     // a region without its own Admissions queue sends its applications to Global Admissions
     queue: FIXED_REGIONS.includes(name) ? '' : ((queues.find((q) => q.name === `${name} Admissions`) ?? queues.find((q) => q.name === 'Global Admissions'))?.id ?? ''),
-    // 17 Nov (Jovial): and its Recruitment queue; a region without its own uses Rest of world Recruitment
-    recruitment: ['Direct', 'Global'].includes(name) ? '' : ((queues.find((q) => q.name === `${name} Recruitment`) ?? queues.find((q) => q.name === 'Rest of world Recruitment'))?.id ?? ''),
   }));
+/** A region's Recruitment queue (Jovial, 21 Dec: no longer picked on Sales Regions): the top-level Recruitment queue whose
+ *  sales region it is (Work › Queues), else Rest of world Recruitment; Direct and Global have none. */
+export const recruitmentQueueOf = (region: string, queues: Queue[]): Queue | undefined =>
+  ['Direct', 'Global'].includes(region)
+    ? undefined
+    : (queues.find((q) => q.type === 'Recruitment' && !q.parent && q.region === region) ?? queues.find((q) => q.name === 'Rest of world Recruitment'));
 /** The regions a queue or a routing can point to (not Global, which only GSP people cover). */
 export const workRegions = (rs: Region[]) => rs.filter((r) => r.name !== 'Global' && r.name !== 'Direct');
 
 /* ---------- GSP users and their roles (Nesil, 30 Oct: Create roles; people from the PM's samples) ---------- */
-/** The roles a user can have (Nesil, 6 Nov): every role built in the prototype, but RP Admin's backup copy. */
-export const GSP_ROLES: string[] = PROTO_ROLES.filter((r) => r.key !== 'rp-admin-backup').map((r) => r.label);
+/** The roles a GSP user can have (Jovial, 21 Dec): GSP's own roles only. RP and Master Partner users are their partner's
+ *  team (RP Admin adds them), never Admin's Users. */
+export const GSP_ROLES: string[] = PROTO_ROLES.filter((r) => r.org === 'gsp').map((r) => r.label);
 export type GspRole = string;
 /** The roles the samples were written with (Nesil's first eight, 30 Oct), and the prototype role each is now. */
 const WAS: Record<string, string> = { Admin: 'GSP · Admin', Admission: 'GSP · Admissions', 'Admission Ops': 'GSP · Admissions', Recruitment: 'GSP · Recruitment', 'Recruitment Ops': 'GSP · RP Ops', Institution: 'GSP · Institution', 'Institution Ops': 'GSP · Institution Ops', Finance: 'GSP · Finance' };
@@ -106,7 +111,7 @@ export const sampleUsers = (): User[] => [
   u('Valentina', 'Admission', 'Admissions Officer', 'Latin America and Europe', '+44', '7700 900 412'),
   u('Truc', 'Admission', 'Admissions Officer', 'Vietnam', '+84', '90 812 3341'),
   u('Thi Tuyet Hoa Nguyen', 'Admission', 'Admissions Officer', 'Vietnam', '+84', '90 812 7710', 'Invitation sent'),
-  u('Jo', 'Admission', 'Admissions Officer', 'Australia Onshore', '+61', '412 300 118'),
+  u('Jo', 'Admission', 'Admissions Officer', 'Australia', '+61', '412 300 118'),
   u('Meera Pillai', 'Admission Ops', 'Admission Ops Lead', 'Global', '+91', '98450 30021'),
   u('Freddy Forrest', 'Admission', 'Admissions Officer', 'India', '+91', '98450 11930'),
   ...team('Admission Ops', 'Global Ops', 'Global', '+91', ['Karan Malhotra']),
@@ -129,7 +134,7 @@ export const sampleUsers = (): User[] => [
   u('Camilo', 'Recruitment', 'BDM', 'Latin America and Europe', '+44', '7700 900 177'),
   u('Kanchani', 'Recruitment', 'BDM', 'Sri Lanka', '+94', '77 410 9921', 'Not invited'),
   u('Anil Shrestha', 'Recruitment', 'BDM', 'Nepal', '+977', '980 114 2271'),
-  u('Judy', 'Recruitment', 'BDM', 'Australia Onshore', '+61', '412 300 771'),
+  u('Judy', 'Recruitment', 'BDM', 'Australia', '+61', '412 300 771'),
   u('Leena Thomas', 'Recruitment Ops', 'Partner Verification Lead', 'Global', '+91', '98450 66120'),
   u('Lalaine Dizon', 'Institution', 'Relationship Manager', 'Global', '+63', '917 300 4410'),
   u('Namita Nath', 'Institution', 'Relationship Manager', 'Global', '+91', '98110 55093'),
@@ -147,8 +152,8 @@ export const sampleUsers = (): User[] => [
   ...team('Admission', 'Admissions Officer', 'Vietnam', '+84', ['Le Minh Ngoc Nguyen', 'Nhung Thi Tuyet Dinh', 'Chi Dao', 'Hieu Ngan Do', 'Ngoc Mai']),
   ...team('Admission', 'Admissions Lead', 'Pakistan', '+92', ['Sabrina Hyder']),
   ...team('Admission', 'Admissions Officer', 'Pakistan', '+92', ['Dur E Kashaf Awan']),
-  ...team('Admission', 'Admissions Lead', 'Australia Onshore', '+61', ['Caixia Qiu']),
-  ...team('Admission', 'Admissions Officer', 'Australia Onshore', '+61', ['Afroza Khatun Moni', 'Meenu Mishra Dubey', 'Meetu Malhotra', 'Jihan Khansa Pradila']),
+  ...team('Admission', 'Admissions Lead', 'Australia', '+61', ['Caixia Qiu']),
+  ...team('Admission', 'Admissions Officer', 'Australia', '+61', ['Afroza Khatun Moni', 'Meenu Mishra Dubey', 'Meetu Malhotra', 'Jihan Khansa Pradila']),
   ...team('Admission', 'Admissions Lead', 'Philippines', '+63', ['Kimberly Olaes']),
   ...team('Admission', 'Admissions Officer', 'Philippines', '+63', ['Leigh Penullar', 'Lyka Gutierrez', 'Ryn Enor']),
   ...team('Recruitment', 'BDM', 'Latin America and Europe', '+44', ['Maria Boscan']),
@@ -282,7 +287,7 @@ const ADMISSIONS: Record<string, [string, string[]]> = {
   Pakistan: ['Sabrina Hyder', ['Dur E Kashaf Awan']],
   'Indonesia, Malaysia and Thailand': ['Truc', []],
   'Myanmar and Bhutan': ['Truc', []],
-  'Australia Onshore': ['Caixia Qiu', ['Jo', 'Afroza Khatun Moni', 'Meenu Mishra Dubey', 'Meetu Malhotra', 'Jihan Khansa Pradila']],
+  'Australia': ['Caixia Qiu', ['Jo', 'Afroza Khatun Moni', 'Meenu Mishra Dubey', 'Meetu Malhotra', 'Jihan Khansa Pradila']],
   Philippines: ['Kimberly Olaes', ['Leigh Penullar', 'Lyka Gutierrez', 'Ryn Enor']],
   Africa: ['Kamrun', []],
   'Latin America and Europe': ['Valentina', []],
@@ -298,7 +303,7 @@ const RECRUITMENT: Record<string, [string, string[]]> = {
   Pakistan: ['Ali Butt', []],
   'Indonesia, Malaysia and Thailand': ['Tina', []],
   'Myanmar and Bhutan': ['Tina', []],
-  'Australia Onshore': ['Judy', []],
+  'Australia': ['Judy', []],
   Philippines: ['Arielle', []],
   Africa: ['Faisal', []],
   'Latin America and Europe': ['Camilo', ['Maria Boscan']],
@@ -534,13 +539,13 @@ export const sampleRules = (): RouteRule[] => [
   { id: 'direct', title: 'Direct application', when: 'The application has no RP (the student applied to GSP directly).', region: 'Direct', bdm: 'Direct region default BDM', on: true },
   { id: 'list', title: 'RP is on a regional list', when: 'The RP is on one of the regional RP lists. Every application from that RP goes to the list’s region, onshore included. Nationality is not used.', region: 'The list’s region', bdm: 'The RP’s BDM', on: true },
   { id: 'keep', title: 'Onshore, RP has no Australian branch', when: 'Onshore application, the RP’s sales region is Vietnam or Latin America and Europe, and the RP has no branch in Australia.', region: 'The RP’s own region', bdm: 'The RP’s BDM', on: true },
-  { id: 'onshore', title: 'Onshore application', when: 'The student’s current country is Australia and the destination is Australia.', region: 'Australia Onshore', bdm: 'Judy (region default)', on: true },
+  { id: 'onshore', title: 'Onshore application', when: 'The student’s current country is Australia and the destination is Australia.', region: 'Australia', bdm: 'Judy (region default)', on: true },
   { id: 'nat', title: 'Student’s nationality', when: 'The student’s nationality is mapped to a region (Sales Regions › Nationality Map).', region: 'The nationality’s region', bdm: 'That region’s default BDM', on: true },
   { id: 'fb', title: 'Fallback', when: 'Nothing above matched, for example a nationality that is not in the map.', region: 'Direct', bdm: 'That region’s default BDM', on: true },
 ];
 export const REGION_BDM: Record<string, string> = {
   India: 'Nadia', Bangladesh: 'Sania', Nepal: 'Anil Shrestha', 'Sri Lanka': 'Kanchani', Vietnam: 'Tina', Pakistan: 'Ali', 'Indonesia, Malaysia and Thailand': 'Rifaldo',
-  'Myanmar and Bhutan': 'Nilar', 'Australia Onshore': 'Judy', Philippines: 'Arielle', Africa: 'Faisal', 'Latin America and Europe': 'Camilo', China: 'Judy',
+  'Myanmar and Bhutan': 'Nilar', 'Australia': 'Judy', Philippines: 'Arielle', Africa: 'Faisal', 'Latin America and Europe': 'Camilo', China: 'Judy',
 };
 /** The PM's sample RPs, for the regional lists and the test. */
 export type RoutingRp = { name: string; region: string; auBranch: boolean; bdm: string };
@@ -564,7 +569,7 @@ export const DESTINATIONS = ['Australia', 'United Kingdom', 'Canada', 'United St
 /** Runs the rules from the top: the first that matches sets the region and BDM (PM: routing with its trace). */
 /** The onshore route (Application routing's Onshore rule): a student living in Australia applying to Australia goes
  *  to the Australia (onshore) sales region, and counts for that region's BDM (Ali, 18 Nov). */
-export const ONSHORE = { now: 'Australia', dest: 'Australia', region: 'Australia Onshore' } as const;
+export const ONSHORE = { now: 'Australia', dest: 'Australia', region: 'Australia' } as const;
 export const isOnshore = (now: string, dest: string) => now === ONSHORE.now && dest === ONSHORE.dest;
 export const onshoreBdm = () => REGION_BDM[ONSHORE.region] ?? '';
 export function route(rules: RouteRule[], lists: Record<string, string[]>, a: { rp: string; nationality: string; now: string; dest: string }, nationalities: Record<string, string>) {
@@ -685,19 +690,20 @@ const at = (daysAgo: number, h: number, m: number) => {
   x.setHours(h, m, 0, 0);
   return x.getTime();
 };
+// 21 Dec (Jovial): the people who downloaded carry the platform's role names (Logs' Role filter lists them)
 const JOVIAL = { who: 'Jovial Lejo', email: 'jovial.lejo@gsp.upgrad.com', role: labelOf('gsp-admin'), region: 'Global' };
-const MEGHA = { who: 'Megha Malhotra', email: 'megha.malhotra@gsp.upgrad.com', role: 'Admissions Head', region: 'India' };
-const RAMISH = { who: 'Ramish', email: 'ramish@gsp.upgrad.com', role: 'Admissions', region: 'India' };
-const KAMRUN = { who: 'Kamrun', email: 'kamrun@gsp.upgrad.com', role: 'Admissions', region: 'Bangladesh' };
-const TRUC = { who: 'Truc', email: 'truc@gsp.upgrad.com', role: 'Admissions', region: 'Vietnam' };
-const ANANYA = { who: 'Ananya Rao', email: 'ananya@horizonoverseas.in', role: 'RP Admin', region: 'India' };
-const LAN = { who: 'Lan Nguyen', email: 'lan@saigonbridge.vn', role: 'RP Admin', region: 'Vietnam' };
-const LAV = { who: 'Lav Likhi', email: 'lav.likhi@gsp.upgrad.com', role: 'Commissions & Finance', region: 'Global' };
-const LALAINE = { who: 'Lalaine Dizon', email: 'lalaine.dizon@gsp.upgrad.com', role: 'IP team', region: 'Global' };
-const RIYA = { who: 'Riya Sen', email: 'riya.sen@gsp.upgrad.com', role: 'Data team', region: 'Global' };
-const SAURABH = { who: 'Saurabh', email: 'saurabh@gsp.upgrad.com', role: 'Recruitment Head', region: 'India' };
-const TINA = { who: 'Tina', email: 'tina@gsp.upgrad.com', role: 'Recruitment (BDM)', region: 'Vietnam' };
-const LEENA = { who: 'Leena Thomas', email: 'leena.thomas@gsp.upgrad.com', role: 'BAP', region: 'Global' };
+const MEGHA = { who: 'Megha Malhotra', email: 'megha.malhotra@gsp.upgrad.com', role: labelOf('gsp-team'), region: 'India' };
+const RAMISH = { who: 'Ramish', email: 'ramish@gsp.upgrad.com', role: labelOf('gsp-team'), region: 'India' };
+const KAMRUN = { who: 'Kamrun', email: 'kamrun@gsp.upgrad.com', role: labelOf('gsp-team'), region: 'Bangladesh' };
+const TRUC = { who: 'Truc', email: 'truc@gsp.upgrad.com', role: labelOf('gsp-team'), region: 'Vietnam' };
+const ANANYA = { who: 'Ananya Rao', email: 'ananya@horizonoverseas.in', role: labelOf('rp-admin'), region: 'India' };
+const LAN = { who: 'Lan Nguyen', email: 'lan@saigonbridge.vn', role: labelOf('rp-admin'), region: 'Vietnam' };
+const LAV = { who: 'Lav Likhi', email: 'lav.likhi@gsp.upgrad.com', role: labelOf('gsp-finance'), region: 'Global' };
+const LALAINE = { who: 'Lalaine Dizon', email: 'lalaine.dizon@gsp.upgrad.com', role: labelOf('institution-partner'), region: 'Global' };
+const RIYA = { who: 'Riya Sen', email: 'riya.sen@gsp.upgrad.com', role: labelOf('gsp-instops'), region: 'Global' };
+const SAURABH = { who: 'Saurabh', email: 'saurabh@gsp.upgrad.com', role: labelOf('gsp-recruitment'), region: 'India' };
+const TINA = { who: 'Tina', email: 'tina@gsp.upgrad.com', role: labelOf('gsp-recruitment'), region: 'Vietnam' };
+const LEENA = { who: 'Leena Thomas', email: 'leena.thomas@gsp.upgrad.com', role: labelOf('rp-ops'), region: 'Global' };
 const dl = (id: string, t: number, p: typeof JOVIAL, area: string, text: string, records: number, format: string, filters: string): LogEntry => ({ id, at: t, ...p, area, text, kind: 'download', records, format, filters });
 export const sampleLog = (): LogEntry[] => [
   { id: 'l1', at: Date.now() - 3 * 3_600_000, ...JOVIAL, area: 'BDM assignment', text: 'Edited India · Kerala → Nadia', kind: 'change' },
@@ -707,20 +713,20 @@ export const sampleLog = (): LogEntry[] => [
   dl('l5', at(1, 12, 41), MEGHA, 'Applications', 'Applications list', 312, 'CSV', 'India · With university'),
   dl('l6', at(1, 11, 2), ANANYA, 'Course search', 'Course shortlist', 8, 'CSV', '8 courses · 6 fields'),
   dl('l7', at(1, 9, 48), TINA, 'Recruitment partners', 'Recruitment partners', 37, 'CSV', 'Vietnam'),
-  dl('l8', at(2, 18, 20), LAV, 'Commissions', 'Confirmed commissions', 1204, 'XLSX', 'Oct 2026'),
+  dl('l8', at(2, 18, 20), LAV, 'Commissions', 'Confirmed commissions', 1204, 'CSV', 'Oct 2026'),
   { id: 'l9', at: at(2, 15, 5), ...JOVIAL, area: 'Application routing', text: 'Moved “Onshore, RP has no Australian branch” above “Onshore application”', kind: 'change' },
-  dl('l10', at(2, 10, 15), LALAINE, 'Universities', 'Universities', 86, 'CSV', 'Australia Onshore'),
+  dl('l10', at(2, 10, 15), LALAINE, 'Universities', 'Universities', 86, 'CSV', 'Australia'),
   dl('l11', at(2, 9, 2), KAMRUN, 'Applications', 'Applications list', 58, 'CSV', 'Bangladesh · Offer'),
   dl('l12', at(3, 17, 22), RIYA, 'Courses', 'Courses', 2410, 'CSV', 'Live courses'),
   { id: 'l13', at: at(3, 16, 40), ...JOVIAL, area: 'Permission roles', text: 'Recruitment Head: RP branches and team → View and Edit', kind: 'change' },
-  dl('l14', at(3, 11, 18), LAN, 'Course search', 'Course comparison', 4, 'PDF', '4 courses'),
+  dl('l14', at(3, 11, 18), LAN, 'Course search', 'Course comparison', 4, 'CSV', '4 courses'),
   dl('l15', at(4, 15, 51), LEENA, 'Recruitment partners', 'Partners to verify', 19, 'CSV', 'Documents to check'),
-  dl('l16', at(4, 12, 7), LAV, 'Commissions', 'Payout statement', 342, 'XLSX', 'Sep 2026'),
+  dl('l16', at(4, 12, 7), LAV, 'Commissions', 'Payout statement', 342, 'CSV', 'Sep 2026'),
   dl('l17', at(5, 14, 33), ANANYA, 'Students', 'Students list', 64, 'CSV', 'Horizon Overseas'),
   dl('l18', at(5, 10, 40), MEGHA, 'Students', 'Students list', 590, 'CSV', 'India'),
   dl('l19', at(6, 16, 12), RIYA, 'Universities', 'Universities', 312, 'CSV', 'All countries'),
   dl('l20', at(6, 11, 25), TRUC, 'Applications', 'Applications list', 77, 'CSV', 'Vietnam · Visa'),
-  dl('l21', at(7, 17, 3), SAURABH, 'Applications', 'Applications list', 940, 'XLSX', 'India · This intake'),
+  dl('l21', at(7, 17, 3), SAURABH, 'Applications', 'Applications list', 940, 'CSV', 'India · This intake'),
   dl('l22', at(8, 9, 55), LALAINE, 'Courses', 'Courses', 1180, 'CSV', 'UK'),
   dl('l23', at(9, 13, 16), KAMRUN, 'Students', 'Students list', 210, 'CSV', 'Bangladesh'),
   { id: 'l24', at: at(10, 12, 0), ...JOVIAL, area: 'Sales regions', text: 'Edited Vietnam: BDM contact Tina', kind: 'change' },

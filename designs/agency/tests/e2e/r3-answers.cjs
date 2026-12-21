@@ -97,7 +97,7 @@ const ok = (c, m, x = '') => { c ? pass++ : fail++; console.log((c ? 'PASS ' : '
     const { p, ctx, errs, nav } = await open('gsp-admin', 1440);
     const go = async (g, item) => { await p.locator('.pnav__group', { hasText: g }).click(); await wait(300); await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + item + '\\s*$') }).first().click(); await wait(800); };
     await go('Application Configuration', 'Document Configuration');
-    await p.getByRole('button', { name: 'Edit', exact: true }).first().click(); await wait(300);
+    await p.getByRole('button', { name: 'Edit Request Categories' }).click(); await wait(300);
     await p.locator('#rc-new').fill('Proof of address'); await p.getByRole('button', { name: 'Add Category' }).click(); await wait(200);
     await p.getByRole('button', { name: 'Save Changes' }).first().click(); await wait(600);
     await go('User Modules', 'Applications');

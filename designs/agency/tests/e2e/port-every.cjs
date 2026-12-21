@@ -78,7 +78,8 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     const { p, ctx } = await open('gsp-admin');
     await p.locator('.pnav__group', { hasText: 'Application Configuration' }).click(); await wait(p, 300);
     await p.locator('.pfly__item', { hasText: /^\s*Document Configuration\s*$/ }).first().click(); await wait(p, 800);
-    await p.getByRole('button', { name: 'Edit', exact: true }).first().click(); await wait(p, 300);
+    // 21 Dec (Jovial, as Nesil's): Add Rule and each row's pencil, with no page-level Edit
+    ok('Document Configuration: no page-level Edit', !(await p.locator('header.ihead').getByRole('button', { name: 'Edit', exact: true }).count()));
     await p.getByRole('button', { name: 'Add Rule' }).first().click(); await wait(p, 500);
     await p.fill('#ar-doc', 'Medical certificate');
     await p.setInputFiles('[data-testid=ar-template-input]', { name: 'Medical_form.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 x') }); await wait(p, 300);
@@ -89,14 +90,13 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     await p.keyboard.press('Escape'); await wait(p, 1500);
     ok('…closing it brings Add Document Rule back, as it was', (await visibleSheets(p)) === 1 && (await p.inputValue('#ar-doc')) === 'Medical certificate');
     await p.getByRole('dialog').last().getByRole('button', { name: 'Add Rule' }).click(); await wait(p, 400);
-    // a template on an existing rule, in its own pop-up
-    const row = p.locator('main tr', { hasText: 'SOP' }).first();
-    await row.getByRole('button', { name: /Upload the template for Statement of purpose/ }).click(); await wait(p, 400);
-    await p.setInputFiles('[data-testid=dt-template-input]', { name: 'SOP_guide.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }); await wait(p, 200);
-    await p.getByRole('dialog').last().getByRole('button', { name: 'Done' }).click(); await wait(p, 300);
-    await p.getByRole('button', { name: 'Save Changes' }).first().click(); await wait(p, 700);
+    // a template on an existing rule: its pencil opens the rule's pop-up
+    await p.getByRole('button', { name: /^Edit Statement of purpose/ }).click(); await wait(p, 500);
+    await p.setInputFiles('[data-testid=ar-template-input]', { name: 'SOP_guide.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }); await wait(p, 200);
+    ok('a row’s pop-up has Status and Delete Rule', (await p.locator('#ar-on').count()) === 1 && (await p.getByRole('dialog').last().getByRole('button', { name: 'Delete Rule' }).count()) === 1);
+    await p.getByRole('dialog').last().getByRole('button', { name: 'Save Changes' }).click(); await wait(p, 700);
     const t = await p.locator('main').innerText();
-    ok('Document Configuration: a Template column; SOP’s template saved; Consent form’s seeded; others blank (UI review S9)', t.includes('Template') && t.includes('SOP_guide.docx') && t.includes('Consent_form_template.pdf') && !t.includes('Not available') && t.includes('Medical_form.pdf'));
+    ok('Document Configuration: a Template column; SOP’s template saved; Consent form’s seeded; others Not available (Nesil, 21 Dec)', t.includes('Template') && t.includes('SOP_guide.docx') && t.includes('Consent_form_template.pdf') && t.includes('Not available') && t.includes('Medical_form.pdf'));
     ok('…with Preview and Download in the row', (await p.locator('main tr', { hasText: 'Consent form' }).locator('.dview__btn').count()) >= 2);
     await ctx.close();
   }
