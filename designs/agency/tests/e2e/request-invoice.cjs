@@ -18,8 +18,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     return { ctx, p, errs, nav };
   };
   for (const width of [1440, 390]) {
-    const { ctx, p, errs, nav } = await open('gsp-finance', width);
-    await nav(width < 700 ? 'Lines' : 'Commission lines');
+    let { ctx, p, errs, nav } = await open('gsp-finance', width);
+    // the current menu: Commissions › Commission lines (a phone opens the menu first)
+    await p.evaluate(() => { const g = [...document.querySelectorAll('.pnav__group')].find((e) => e.textContent.trim() === 'Commissions'); g && g.click(); }); await wait(300);
+    await p.evaluate(() => { const i = [...document.querySelectorAll('.pfly__item')].find((e) => e.textContent.trim() === 'Commission lines'); i && i.click(); }); await wait(800);
     await p.waitForSelector('main .clines__switch', { timeout: 60000 }).catch(() => {});
     const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.replace(/\s*\d+\s*$/, '').trim());
     // Jovial, 8 Dec: no All lines / Tiers to unlock tabs (Tiers to unlock is phase 2): the lines show at once
@@ -41,13 +43,17 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${width}px: nothing off the page`);
     // the RP's side: what it sees
     // the address may be an open line's link (#line/…), which opens Finance's Commission lines: go home as the RP
-    await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.goto(URL + '#home'); await p.reload(); await p.waitForSelector('button.pnav__item, .shell__side nav button', { timeout: 120000, state: 'attached' }); await wait(1500);
+    // a fresh window in the same browser (the commission records are shared), switched to RP Admin
+    { const q = await ctx.newPage(); q.on('pageerror', (e) => errs.push(e.message)); await p.close(); p = q; }
+    await p.goto(URL + '#home'); await wait(1500);
+    for (let i = 0; i < 4 && !(await p.evaluate(() => document.body.innerText.includes('RP Admin'))); i++) { await p.evaluate(() => localStorage.setItem('gsp-proto-role', 'rp-admin')); await p.reload(); await wait(1500); } await p.waitForSelector('button.pnav__item, .shell__side nav button', { timeout: 120000, state: 'attached' }); await wait(1500);
     // 3 Dec: the RP's page is Commission (the menu's, not another button with that word)
-    await p.evaluate(() => { const x = [...document.querySelectorAll('.shell__side nav button, button.pnav__item')].find((e) => e.textContent.trim() === 'Commission'); x && x.click(); }); await wait(900);
+    for (let i = 0; i < 5 && !(await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).count()); i++) { await p.evaluate(() => { const x = [...document.querySelectorAll('.shell__side nav button, button.pnav__item')].find((e) => e.textContent.trim() === 'Commission'); x && x.click(); }); await wait(900); }
     await p.waitForSelector('main [role=tab]:not(.akeys__tabs *)', { timeout: 60000 }).catch(() => {});
     await p.locator('main [role=tab]:not(.akeys__tabs *)', { hasText: /^Commission lines/ }).first().click(); await wait(400);
     const st = await p.locator('main tbody').innerText();
-    ok(!/Ready to request|Invoice requested|Waiting for university|\bExpected\b/.test(st), `${width}px: the RP never reads Finance's statuses`);
+    // the RP reads its own words (rpLabel): never Finance's Ready to request or Waiting for university
+    ok(!/Ready to request|Waiting for university/.test(st), `${width}px: the RP never reads Finance's statuses`);
     ok(/Expected|Invoice requested|Paid/.test(st), `${width}px: the RP reads Expected, Invoice requested or later (18 Dec)`);
     ok(errs.length === 0, `${width}px: no page errors ${errs.slice(0, 2).join(' | ')}`);
     await ctx.close();

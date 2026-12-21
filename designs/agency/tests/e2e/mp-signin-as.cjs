@@ -19,7 +19,8 @@ const APP = 'GSP-23944';
   const panel = async () => { await p.locator('.proto__rolebtn').filter({ hasText: /Role/ }).first().click(); await wait(300); };
   const role = async (name) => { await panel(); await p.locator('.proto__role', { hasText: name }).first().click(); await wait(2000); };
   const signInAs = async (name) => { await panel(); const sel = p.locator('.proto__roles select[aria-labelledby=proto-mp]'); const v = await sel.locator('option', { hasText: name }).getAttribute('value'); await sel.selectOption(v); await wait(1200); if (await p.locator('.proto__roles').count()) await p.locator('.proto__rolebtn').filter({ hasText: /Role/ }).first().click(); await wait(300); };
-  const commission = async () => { await p.locator('.shell__side nav button', { hasText: /^Commission$/ }).first().click(); await wait(1500); };
+  // Jovial, 21 Dec (R820): the lines are on the Commission lines tab (Finance's table)
+  const commission = async () => { await p.locator('.shell__side nav button', { hasText: /^Commission$/ }).first().click(); await wait(1500); await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click().catch(() => {}); await wait(500); };
 
   // the picker: the Master Partners with a user, Himalaya by default
   ok(/Hello, Ramesh/.test(await p.locator('main').innerText()), 'Master Partner signs in as Himalaya Partner Network by default');
@@ -73,16 +74,18 @@ const APP = 'GSP-23944';
   await role('Master Partner');
   await p.evaluate(() => { location.hash = '#home'; }); await wait(800);
   await commission();
-  ok(/Hello|Commission/.test(await p.locator('main').innerText()) && (await p.getByRole('button', { name: 'Upload invoice' }).count()) === 1, 'South Asia: Upload invoice');
-  await p.getByRole('button', { name: 'Upload invoice' }).click(); await wait(500);
+  // R820: the line GSP asked for is ticked in the table, then Upload invoice on the ticked bar
+  await p.evaluate((id) => document.getElementById(`cearn-t-${id}`)?.click(), ids[0]); await wait(300);
+  ok(/Hello|Commission/.test(await p.locator('main').innerText()) && (await p.locator('main .cln-bulk').getByRole('button', { name: 'Upload invoice' }).count()) === 1, 'South Asia: Upload invoice');
+  await p.locator('main .cln-bulk').getByRole('button', { name: 'Upload invoice' }).click(); await wait(500);
   const sheet = p.locator('.sheet').last();
   ok(new RegExp(ids[0]).test(await sheet.innerText()), `the upload lists ${ids[0]}`);
   await sheet.locator('input[type=file]').setInputFiles({ name: 'SASA-invoice-001.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
-  await p.fill('#cup-no', 'SASA-001');
+  ok(!(await p.locator('#cup-no').count()), 'R821: no invoice number to type');
   const box = sheet.locator(`#cup-${ids[0]}`);
   if (!(await box.isChecked().catch(() => false))) await sheet.locator(`label[for="cup-${ids[0]}"]`).first().click().catch(() => box.check({ force: true }));
   await sheet.getByRole('button', { name: 'Send to GSP' }).click(); await wait(800);
-  ok(/Invoice SASA-invoice-001\.pdf sent to GSP/.test(await p.locator('body').innerText()), 'South Asia sends its invoice to GSP');
+  ok(/Invoice sent to GSP for 1 line/.test(await p.locator('body').innerText()), 'South Asia sends its invoice to GSP');
 
   // Himalaya's portal doesn't have South Asia's lines; RP Admin (Horizon) is unaffected
   await signInAs('Himalaya Partner Network');

@@ -19,7 +19,7 @@ import type { Student } from '../../data/students';
 import type { LinesStart } from './Overview';
 import { FrameRowsCtx, InvoiceSheet, StatusPill, numOf, numText, reducedWords, shortWords } from './parts';
 import { payRecoveries, setOff, sumBy, termsAt, totalsText, type Result, type Tx } from './engine';
-import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, kindOf, periodOf, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
+import { blankView, recoveryLeft, gstOf, workingOf, filterLines, otherOf, studentRp, isSettled, reviewable, reviewText, typeOf, mpOptions, owedGross, owedNet, promoOptions, totalOf, txDateOf, viewText, monthOpen, type LineView, paidAmountOk } from './lines';
 import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
@@ -33,6 +33,7 @@ import { XeroExportSheet } from './XeroExport';
 import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix, invLead } from './credit';
 import { LineRecord, audSource } from './LineRecord';
 import { SendBack } from './Worklists';
+import { LinesTable } from './LinesTable';
 import '../../institution/work/work.css';
 import './lines-n.css';
 
@@ -543,7 +544,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       t.override && !t.shortPaid && t.override.via !== 'Change amount' && t.override.via !== 'Credit note' ? (t.override.via ? `${t.override.via} by ${t.override.by}` : `Overridden by ${t.override.by}${t.override.reason ? `: ${t.override.reason}` : ""}`) : '',
     ].filter((x): x is string => !!x);
   // Jovial, 17 Dec (U23): notes read as sentences, one full stop each (a note that ends in one doesn't get a second)
-  const sentences = (xs: string[]) => xs.map((x) => x.replace(/[.\s]+$/, '')).join('. ') + (xs.length ? '.' : '');
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
@@ -977,140 +977,63 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         {shown.length && !onlyApp ? (
           // QA round 3 (S2): the table fits 1440 with Status in view; 15 Dec: Nesil's columns, our Invoice after
           // University and course
-          <div className="stab-wrap">
-            <table className={`itab cln-tab cln-tab--${side}`}>
-              <colgroup>
-                <col className="cln-c-tick" />
-                <col className="cln-c-line" />
-                <col className="cln-c-stu" />
-                <col className="cln-c-who" />
-                <col className="cln-c-inv" />
-                <col className="cln-c-amt" />
-                <col className="cln-c-due" />
-                <col className="cln-c-st" />
-                <col className="cln-c-act" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col" className="cln-tick">
-                    {!viewOnly && (
-                    <Checkbox id="clines-all" checked={pg.rows.some(canTick) && pg.rows.filter(canTick).every((t) => ticked.includes(t.id))} onChange={(on) => setTicked(on ? [...new Set([...ticked, ...pg.rows.filter(canTick).map((t) => t.id)])] : ticked.filter((x) => !pg.rows.some((t) => t.id === x)))}>
-                      <span className="vh">Tick every line on this page</span>
-                    </Checkbox>
-                    )}
-                  </th>
-                  <th scope="col">Line</th>
-                  <th scope="col">Student</th>
-                  <th scope="col">{side === 'uni' ? 'University and course' : 'RP and course'}</th>
-                  <th scope="col">{side === 'uni' ? 'Invoice' : 'RP invoice'}</th>
-                  {/* UI review, 8 Dec (C6): one Amount column; the total with GST under it where there is GST */}
-                  <th scope="col">Amount</th>
-                  {/* Suman, 8 Dec: the transaction date in the list; UI review, 8 Dec (C1): under the due date */}
-                  <th scope="col">Due and dated</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">
-                    <span className="vh">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pg.rows.map((t) => {
-                  const canOpen = !!onOpenApp && apps.some((a) => a.id === t.app);
-                  const txDate = txDateOf(t, s);
-                  const notes = statusNotes(t);
-                  const sent = side === 'uni' && t.invoice ? s.invoices.find((i) => i.number === t.invoice)?.sent : undefined;
-                  const kind = typeOf(t);
-                  const late = LATE.includes(t.status);
-                  const inv = side === 'uni' ? t.invoice : t.bill;
-                  return (
-                    <tr key={t.id} className={[ticked.includes(t.id) ? 'is-ticked' : '', recordClass(t.status)].filter(Boolean).join(' ')}>
-                      <td className="cln-tick">
-                        {canTick(t) && (
-                          <Checkbox id={`clines-t-${t.id}`} checked={ticked.includes(t.id)} onChange={(on) => setTicked((x) => (on ? [...x, t.id] : x.filter((y) => y !== t.id)))}>
-                            <span className="vh">Tick {t.id}</span>
-                          </Checkbox>
-                        )}
-                      </td>
-                      <td className="td-line">
-                        <button type="button" className="cln-id iw-strong num" aria-label={`Open ${t.id}`} onClick={() => setOpenTx(t.id)}>
-                          {t.id}
-                        </button>
-                        {/* QA r3b (N3): the line's type, then its study period ("Year 1, S2"), the promotion's pill under them */}
-                        <span className="cln-sub clines__kind" title={`${kindOf(t)}: ${t.what}`}>
-                          {kind === TX_TYPES[0] ? kind : <span className="cln-tag">{kind}</span>}
-                          {periodOf(t) && <span className="clines__period"> · {periodOf(t)}</span>}
-                        </span>
-                        {verifiedApps.has(t.app) && (
-                          <span className="cln-ver">
-                            <Icon name="checkCircle" size={14} />
-                            {REVIEW_STATES[1]}
-                          </span>
-                        )}
-                        {t.promo && (
-                          <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
-                            {t.promo}
-                          </span>
-                        )}
-                      </td>
-                      <td className="td-stu">
-                        <span className="cln-strong" title={t.student}>{t.student}</span>
-                        {/* Q16 (Jovial, 8 Dec): the application ID on its own line, never cut */}
-                        {t.app ? (
-                          <button type="button" className="cln-app cln-link num" onClick={() => (canOpen ? onOpenApp!(t.app) : setPeekApp(t.app))}>
-                            {t.app}
-                          </button>
-                        ) : null}
-                      </td>
-                      <td className="td-uni">
-                        <span className="cln-strong">{side === 'uni' ? t.uniName : t.rpName}</span>
-                        {(() => {
-                          const sub = t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : side === 'rp' ? `${t.uniName}${t.course ? ` · ${t.course}` : ''}` : t.course || '—';
-                          return <span className="cln-sub cln-clamp" title={sub}>{sub}</span>;
-                        })()}
-                      </td>
-                      <td className="td-inv" data-k={side === 'uni' ? 'Invoice' : 'RP invoice'}>
-                        {inv ? <span className="cln-inv num">{inv}</span> : <span className="cl-muted">Not invoiced</span>}
-                        {sent && <span className="cln-sub">Sent to {sent.to}</span>}
-                      </td>
-                      <td className="td-amt">
-                        <span className="num cln-money">{money(t.amount, t.currency)}</span>
-                        {recoveryLeft(t) && <span className="cln-sub num">{recoveryLeft(t)}</span>}
-                        {!!t.gst && <span className="cln-sub num" title={`GST ${money(t.gst, t.currency)}`}>incl. GST {money(roundMoney(t.amount + t.gst, t.currency), t.currency)}</span>}
-                      </td>
-                      <td className="td-due" data-k="Due">
-                        {isCreditLine(t) ? (
-                          <span className="cl-muted cln-date">—</span>
-                        ) : side === 'uni' && !t.invoice ? (
-                          <span className="cl-muted cln-date" title="Due once it’s invoiced">Not set yet</span>
-                        ) : t.due ? (
-                          <span className={`num cln-date ${late ? 'cln-late' : ''}`}>{dayText(t.due)}</span>
-                        ) : (
-                          <span className="cl-muted cln-date">Not set yet</span>
-                        )}
-                        {/* Jovial, 17 Dec (U41): the line's date (its Invoice on date), estimated where it is */}
-                        <span className="cln-sub cln-date">{txDate ? `Dated ${dayText(txDate)}${t.estimated && !t.txDateSet ? ' (estimated)' : ''}` : 'Not dated yet'}</span>
-                        {side === 'uni' && !t.invoice && t.claimEnds && <span className="cln-sub">Invoice by {dayText(t.claimEnds)}</span>}
-                      </td>
-                      <td className="clines__st td-st">
-                        {/* UI review, 8 Dec (C5): what's behind the status in a tip on an (i), never a cut sentence */}
-                        <span className="cln-st">
-                          <StatusPill s={t.status} />
-                          {notes.length > 0 && (
-                            <span className="cln-info clines__why" tabIndex={0} role="note" aria-label={sentences(notes)} data-tip={notes.join('\n')}>
-                              <Icon name="info" size={16} />
-                            </span>
-                          )}
-                        </span>
-                      </td>
-                      <td className="cln-acts">
-                        <MoreMenu id={`clines-m-${t.id}`} label={`More for ${t.id}`} items={dotsOf(t)} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <LinesTable
+            side={side}
+            rows={pg.rows}
+            idPrefix="clines"
+            tick={viewOnly ? undefined : { can: canTick, ticked, set: setTicked }}
+            onOpenLine={setOpenTx}
+            onOpenApp={(t) => (!!onOpenApp && apps.some((a) => a.id === t.app) ? onOpenApp(t.app) : setPeekApp(t.app))}
+            whoHead={side === 'uni' ? 'University and course' : 'RP and course'}
+            invHead={side === 'uni' ? 'Invoice' : 'RP invoice'}
+            who={(t) => ({ main: side === 'uni' ? t.uniName : t.rpName, sub: t.mp ? `Master partner, via ${t.viaRpName ?? ''}` : side === 'rp' ? `${t.uniName}${t.course ? ` · ${t.course}` : ''}` : t.course || '—' })}
+            inv={(t) => {
+              const inv = side === 'uni' ? t.invoice : t.bill;
+              const sent = side === 'uni' && t.invoice ? s.invoices.find((i) => i.number === t.invoice)?.sent : undefined;
+              return (
+                <>
+                  {inv ? <span className="cln-inv num">{inv}</span> : <span className="cl-muted">Not invoiced</span>}
+                  {sent && <span className="cln-sub">Sent to {sent.to}</span>}
+                </>
+              );
+            }}
+            due={(t) => {
+              const txDate = txDateOf(t, s);
+              return (
+                <>
+                  {isCreditLine(t) ? (
+                    <span className="cl-muted cln-date">—</span>
+                  ) : side === 'uni' && !t.invoice ? (
+                    <span className="cl-muted cln-date" title="Due once it’s invoiced">Not set yet</span>
+                  ) : t.due ? (
+                    <span className={`num cln-date ${LATE.includes(t.status) ? 'cln-late' : ''}`}>{dayText(t.due)}</span>
+                  ) : (
+                    <span className="cl-muted cln-date">Not set yet</span>
+                  )}
+                  {/* Jovial, 17 Dec (U41): the line's date (its Invoice on date), estimated where it is */}
+                  <span className="cln-sub cln-date">{txDate ? `Dated ${dayText(txDate)}${t.estimated && !t.txDateSet ? ' (estimated)' : ''}` : 'Not dated yet'}</span>
+                  {side === 'uni' && !t.invoice && t.claimEnds && <span className="cln-sub">Invoice by {dayText(t.claimEnds)}</span>}
+                </>
+              );
+            }}
+            lineExtra={(t) => (
+              <>
+                {verifiedApps.has(t.app) && (
+                  <span className="cln-ver">
+                    <Icon name="checkCircle" size={14} />
+                    {REVIEW_STATES[1]}
+                  </span>
+                )}
+                {t.promo && (
+                  <span className="dpill dpill--uni clines__promo" title={`Worked out on ${t.promo}`}>
+                    {t.promo}
+                  </span>
+                )}
+              </>
+            )}
+            notes={statusNotes}
+            menu={dotsOf}
+          />
         ) : shown.length ? (
           // Jovial, 8 Dec: an application's lines, one short row each: the working, terms and calculation ID are in the
           // line's record (Working tab); GST shows under the amount, only where there is some
