@@ -6,7 +6,7 @@ let pass = 0;
 const fails = [];
 const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), console.log('FAIL ', m)));
 // a control that changes something; looking, searching, filtering, opening, previewing and downloading are fine
-const EDIT = /^(Add|Edit|Save|Delete|Remove|New announcement|New mail|Import|Upload|Update QS|Assign(\s|$)|Reassign|Mark as completed|Mark as unread|Publish|Go live|Pause|Resume|Withdraw|Reply|Forward|Archive|Connect inboxes|Change|Start application|Send|Reject|Accept|Request|Link$|Hide|Show again|Make (in)?active)/i;
+const EDIT = /^(Add|Edit|Save|Delete|Remove|New announcement|New mail|Import|Upload|Update QS|Assign(\s|$)|Reassign|Mark as completed|Mark as unread|Publish|Go live|Pause|Resume|Withdraw|Reply|Forward|Archive|Connect inboxes|Change|Start application|Send|Reject|Accept|Request|Link$|Hide|Unpublish|Show again|Publish again|Make (in)?active)/i;
 (async () => {
   const b = await chromium.launch();
   const open = async (role) => {
@@ -21,7 +21,7 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New announcement|New mail|Import|Upl
   };
   const editsShown = async (p) => {
     const labels = await p.locator('main button:visible:not(.mbx__folder):not([role=tab]), main label.btn:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ')));
-    return labels.filter((l) => /^(Add|Edit|Save|Delete|Remove|New announcement|New mail|Import|Upload|Update QS|Assign(\s|$)|Reassign|Mark as completed|Mark as unread|Publish|Go live|Pause|Resume|Withdraw|Reply|Forward|Archive|Connect inboxes|Change|Start application|Send|Reject|Accept|Request|Link$|Hide|Show again|Make (in)?active)/i.test(l));
+    return labels.filter((l) => /^(Add|Edit|Save|Delete|Remove|New announcement|New mail|Import|Upload|Update QS|Assign(\s|$)|Reassign|Mark as completed|Mark as unread|Publish|Go live|Pause|Resume|Withdraw|Reply|Forward|Archive|Connect inboxes|Change|Start application|Send|Reject|Accept|Request|Link$|Hide|Unpublish|Show again|Publish again|Make (in)?active)/i.test(l));
   };
   const nav = (p, label) => p.locator('.shell__side nav button', { hasText: new RegExp(`^${label}$`) }).first();
 

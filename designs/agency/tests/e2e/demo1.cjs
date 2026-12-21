@@ -51,12 +51,12 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
 
   /* ---------- RP side: a rejected document, its own upload, the history, one notification ---------- */
   { const { p, ctx } = await open('portal-sent-back');
-    ok('Home: the next step names the document to upload', /Next: upload a new PAN card/.test(await p.locator('.nstep').innerText()), await p.locator('.nstep').innerText());
+    ok('Home: no “Your next step” card (Jovial, 21 Dec); the sent-back card names the document', (await p.locator('.nstep').count()) === 0 && /PAN card/.test(await p.locator('.vcard--back').innerText()));
     await p.locator('button[aria-label^="Notifications"]:visible').first().click(); await wait(p, 500);
     const titles = await p.locator('.inote__title').allInnerTexts();
     ok('one notification for the send-back', titles.filter((t) => /rejected/i.test(t)).length === 1 && titles.some((t) => t.includes('GSP rejected 1 document')), titles.join(' | '));
     await p.keyboard.press('Escape'); await wait(p, 300);
-    await p.locator('.nstep').getByRole('button', { name: /Go to your documents/ }).click(); await wait(p, 800);
+    await p.locator('nav button, nav a', { hasText: /^\s*Profile\s*$/ }).first().click(); await wait(p, 900); await p.getByRole('tab', { name: /^Documents/ }).first().click(); await wait(p, 800);
     const card = p.locator('.sdoc.is-rejected').first();
     ok('Profile › Documents: the rejected one reads “Re-upload requested”, next to its name', (await card.locator('.sdoc__name').innerText()).includes('Re-upload requested'));
     ok('…with GSP’s reason', (await card.innerText()).includes('Why it was rejected'));

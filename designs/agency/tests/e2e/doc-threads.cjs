@@ -41,7 +41,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
     ok('…edit and delete on each row', (await p.locator('.recdocs tbody tr').first().getByRole('button', { name: /^(Edit |Delete)/ }).count()) >= 1);
     // Jovial, 16 Dec: no "Old platform" tag
     ok('…no Old platform tag', (await p.locator('.recdocs__mig').count()) === 0 && !/Old platform|\bMigrated\b/.test(await p.locator('.recdocs').innerText()));
-    const by = await p.locator('.recdocs tbody tr').first().locator('td[data-label="Added By"]').innerText();
+    const by = await p.locator('.recdocs tbody tr').first().locator('td[data-label="Added by"]').innerText();
     ok('…Added By names a person', /^[A-Z][a-z]+ [A-Z][a-z]+/.test(by.trim()), by);
     await nav(p, 'Universities'); await openRow(p, 'Flinders University');
     await tab(p, 'Documents').click(); await wait(p, 600);
@@ -50,7 +50,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
 
   /* ---------- the RP sees what it submitted until its agreement is signed ---------- */
   { const { p, ctx } = await open('rp-admin', 'portal-sent-back');
-    await p.locator('.nstep').getByRole('button', { name: /Go to your documents/ }).click(); await wait(p, 800);
+    await p.locator('nav button, nav a', { hasText: /^\s*Profile\s*$/ }).first().click(); await wait(p, 900); await p.getByRole('tab', { name: /^Documents/ }).first().click(); await wait(p, 800);
     const card = p.locator('.sdoc.is-rejected').first();
     ok('RP › Documents: the rejected file opens, beside its reason', (await card.getByRole('button', { name: /Open rejected file/ }).count()) === 1 && (await card.innerText()).includes('Why it was rejected'));
     await card.locator('input[type=file]').setInputFiles({ name: 'PAN-card-new.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 x') }); await wait(p, 1800);

@@ -22,7 +22,7 @@ const wait = (p, ms = 600) => p.waitForTimeout(ms);
     const sheet = (p) => p.locator('.sheet').last();
     { const { p, ctx } = await open('signup'); await p.locator('#su-email').scrollIntoViewIfNeeded(); await shot(p, '01-signup'); await ctx.close(); }
     { const { p, ctx } = await open('portal-sent-back-2'); await shot(p, '02-rp-home');
-      await p.locator('.nstep').getByRole('button', { name: /Go to your documents/ }).click(); await wait(p, 900);
+      await p.locator('nav button, nav a', { hasText: /^\s*Profile\s*$/ }).first().click(); await wait(p, 900); await p.getByRole('tab', { name: /^Documents/ }).first().click(); await wait(p, 800);
       await p.locator('.sdoc.is-rejected input[type=file]').first().setInputFiles({ name: 'Registration-new.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 x') }); await wait(p, 1800);
       await p.locator('.sdoc').getByRole('button', { name: /History/ }).first().click().catch(() => {}); await wait(p, 300);
       await shot(p, '03-rp-profile-docs', true);

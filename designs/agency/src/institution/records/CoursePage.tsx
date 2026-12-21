@@ -33,7 +33,7 @@ const COUNTRY_LIST = [...TOP_MARKETS, ...COUNTRIES.map((c) => c.name).filter((n)
 
 /**
  * A course's page (29 Oct, 6th round), as the PM prototype's course record: its status and what moves it (Publish or
- * Delete a draft, Hide or Show), then five tabs to fill in and save: Basics, Intakes, Fees, Academic and English.
+ * Delete a draft, Unpublish or Publish again; Jovial 21 Dec, the status's own words, as Nesil's), then five tabs to fill in and save: Basics, Intakes, Fees, Academic and English.
  * No other fields, no preview, no log, nothing filled in for the team. 29 Oct (7th round): Basics has the university;
  * no post-study work tick; the tables' dropdowns have the portal's own arrow; each tab and the status say who last
  * changed them, and when. 3 Nov: Basics shows what's saved, read-only (with its CRICOS code, last checked and
@@ -72,14 +72,14 @@ export function CoursePage({ c, tab: start, backLabel, onBack, set, say, db, ope
       </>
     ) : c.status === 'Unpublished' ? (
       <EditOnly>
-        <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Live' }), `${c.name} is back in Course search.`, 'status', 'Shown again: Hidden → Live')}>
-          Show again
+        <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Live' }), `${c.name} is back in Course search.`, 'status', 'Published again: Unpublished → Live')}>
+          Publish again
         </Button>
       </EditOnly>
     ) : (
       <EditOnly>
-        <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Unpublished' }), `${c.name} is hidden from Course search.`, 'status', 'Hidden: Live → Hidden')}>
-          Hide
+        <Button size="sm" variant="secondary" onClick={() => save((x) => ({ ...x, status: 'Unpublished' }), `${c.name} is out of Course search.`, 'status', 'Unpublished: Live → Unpublished')}>
+          Unpublish
         </Button>
       </EditOnly>
     );

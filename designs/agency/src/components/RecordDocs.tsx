@@ -19,7 +19,7 @@ const OK_FILE = (f: File) => /\.(pdf|docx?|jpe?g|png)$/i.test(f.name);
 
 /**
  * A record's Documents tab (Jovial, 3 Dec): one table of the record's documents (File Name, Category, Sub Category
- * when the list has them, Added By, Added On), newest first, filtered by category, 20 a page. Each file opens in the
+ * when the list has them, Added by, Added on), newest first, filtered by category, 20 a page. Each file opens in the
  * shared preview (zoom, rotate, Download) and downloads from its row; where the role may change them (`canEdit`, and
  * never in a view-only page), Upload, Replace and Delete (asked first). The categories come from `cats`
  * (src/data/recordDocs.ts); what changes goes back through `onAdd`, `onReplace`, `onMove` and `onDelete`, which log it.
@@ -104,11 +104,11 @@ export function RecordDocs({
             <thead>
               <tr>
                 {owners && <th scope="col">Belongs to</th>}
-                <th scope="col">File Name</th>
+                <th scope="col">File name</th>
                 <th scope="col">Category</th>
-                {subs && <th scope="col">Sub Category</th>}
-                <th scope="col">Added By</th>
-                <th scope="col">Added On</th>
+                {subs && <th scope="col">Sub-category</th>}
+                <th scope="col">Added by</th>
+                <th scope="col">Added on</th>
                 <th scope="col">
                   <span className="vh">Actions</span>
                 </th>
@@ -130,10 +130,10 @@ export function RecordDocs({
                     <span className="irow__sub num">{fmtSize(d.file.size)}</span>
                   </td>
                   <td className="recdocs__nw" data-label="Category">{d.category}</td>
-                  {subs && <td data-label="Sub Category">{d.sub ?? <span className="muted" aria-label="None" />}</td>}
-                  <td className="recdocs__nw" data-label="Added By">{d.by}</td>
+                  {subs && <td data-label="Sub-category">{d.sub ?? <span className="muted" aria-label="None" />}</td>}
+                  <td className="recdocs__nw" data-label="Added by">{d.by}</td>
                   {/* Jovial, 16 Dec: no "Old platform" tag; Added By names who added it */}
-                  <td className="num recdocs__on" data-label="Added On">{dateText(d.at)}</td>
+                  <td className="num recdocs__on" data-label="Added on">{dateText(d.at)}</td>
                   <td className="recdocs__actcell">
                     <span className="irowacts recdocs__acts">
                       <button type="button" className="icon-btn" aria-label={`Preview ${d.file.name}`} title="Preview" onClick={() => setPop({ kind: 'preview', d })}>
@@ -263,7 +263,7 @@ function UploadSheet({ open, cats, id, onClose, onSave }: { open: boolean; cats:
           </SelectInput>
         </Field>
         {subs.length > 0 && (
-          <Field id={`${id}-sub`} label="Sub Category" required error={show('sub')}>
+          <Field id={`${id}-sub`} label="Sub-category" required error={show('sub')}>
             <SelectInput id={`${id}-sub`} value={sub} placeholder="Select a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
               {subs.map((x) => (
                 <option key={x} value={x}>
@@ -341,7 +341,7 @@ function DetailsSheet({ open, d, cats, id, onClose, onSave }: { open: boolean; d
           </SelectInput>
         </Field>
         {subs.length > 0 && (
-          <Field id={`${id}-ed-sub`} label="Sub Category" required error={show('sub')}>
+          <Field id={`${id}-ed-sub`} label="Sub-category" required error={show('sub')}>
             <SelectInput id={`${id}-ed-sub`} value={sub} placeholder="Select a sub-category" invalid={!!show('sub')} onChange={(e) => setSub(e.target.value)}>
               {subs.map((x) => (
                 <option key={x} value={x}>
