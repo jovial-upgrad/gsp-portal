@@ -44,17 +44,17 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   await (await p.fill('#fc-q', 'mba uk'), await p.press('#fc-q', 'Enter')); await wait(1200);
   ok((await p.locator('main').getByRole('button', { name: /^Apply/ }).count()) > 0, 'Find courses: E (Apply)');
   ok(!(await text()).includes('Base commission'), 'Find courses › Commissions: not shown');
-  // Students E (list, record, documents)
+  // Students V (Jovial, 21 Dec, R742: only GSP · Admissions changes students)
   await nav('Students').click(); await wait(700);
-  ok(await has(/^Add student$/), 'Students list: E');
+  ok(!(await has(/^Add student$/)) && /View only/.test(await text()), 'Students list: V');
   await p.locator('main tr.srow').first().locator('td').first().click(); await wait(800);
-  ok(await has(/^(Edit|Save)/), 'Student record: E');
+  ok(!(await has(/^(Edit|Save)/)), 'Student record: V');
   // Jovial, 18 Nov: no Upload a document on the student's Documents (they come from Personal details and applications);
   // a student's documents can be replaced, so open one with documents
   await nav('Students').click(); await wait(700);
   await p.locator('main tr.srow', { hasText: 'Priya Raman' }).first().locator('td').first().click(); await wait(800);
   await tab('Documents').click(); await wait(400);
-  ok(await has(/^Replace$/), 'Student documents: E (Replace)');
+  ok(!(await has(/^Replace$/)), 'Student documents: V (no Replace)');
   // Applications E (list, record, chat, mail, documents, submission), commission -
   await nav('Applications').click(); await wait(700);
   ok(await has(/^Add application$/), 'Applications list: E');
