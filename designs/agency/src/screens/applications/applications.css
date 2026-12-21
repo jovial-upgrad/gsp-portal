@@ -1090,7 +1090,7 @@ button.nachip:hover { border-color: var(--line-strong); }
 .akeys__tabs { display: flex; width: 100%; min-width: 0; padding: 3px; }
 /* Jovial, 4 Dec (broken in a narrow card): equal tabs that share the row, a label wrapping to two lines when the card is
    narrow, never running into the next tab or past the card */
-.akeys__tabs .sseg__btn { flex: 1 1 0; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: nowrap; text-align: center; }
+.akeys__tabs .sseg__btn { flex: 1 1 0; min-width: 0; min-height: 32px; height: auto; padding: var(--sp-4) var(--sp-6); font-size: var(--t-caption); line-height: var(--lh-caption); white-space: normal; text-align: center; }
 /* a person's name and its pencil stay on one line where they fit */
 .akeys__panel dd > span:has(> .icon-btn) { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: var(--sp-4); }
 /* UI review A6 (8 Dec): the card grows with the page; no inner scroll cutting rows at its foot */
