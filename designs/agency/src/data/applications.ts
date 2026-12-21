@@ -522,8 +522,14 @@ export type Application = {
   status: StatusKey;
   /** GSP · Finance's commission record (6 Nov); until it's saved, it's worked out from the course and the status. */
   commission?: AppCommission;
-  /** The fee and dates commission is worked out from, filled in by Admissions (9 Nov). */
+  /** The fee and dates commission is worked out from: Finance's Contract details (21 Dec; were Admissions', 9 Nov). */
   fees?: AppFees;
+  /**
+   * Jovial with engineering, 21 Dec (R840): Finance triggered this application's commission lines, once, with who and
+   * when. Until then it has no lines; from then its Contract details are read-only and its lines never re-price from
+   * the application (only Finance's edits on the lines change them).
+   */
+  linesBy?: { by: string; at: number };
   created: number;
   /** When the current status started. */
   since: number;

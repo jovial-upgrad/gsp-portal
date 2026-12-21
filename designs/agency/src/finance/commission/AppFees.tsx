@@ -4,7 +4,7 @@ import { DateInput } from '../../components/DateInput';
  * the student's tuition fee and scholarship a year, the day the course starts, and a date per study period the
  * university pays on, for the trigger its terms use (Census date, Enrolment confirmed on, Fees paid on). The
  * application's Admissions officer fills them in; nothing is assumed, and the application can't be Student enrolled
- * until the ones commission needs are in (`enrolBlock`). Each change is logged on the application.
+ * until Finance triggers the commission lines (R840, 21 Dec; read-only after that). Each change is logged on the application.
  *
  * Jovial, 10 Nov (the sandbox's inputs): what some universities pay on, shown only when the terms need it: the campus,
  * later years' fees, units (name, fee, census) for a per-unit payer, fee payments for an each-payment payer, credit
@@ -24,13 +24,13 @@ const EditOnly = ({ children }: { children: ReactNode }) => (useCanEdit('contrac
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { money } from '../../data/courses';
-import { STATUS, STATUS_ORDER, blankFees, courseOf, type AppFees, type Application, type StatusKey } from '../../data/applications';
-import { compute, feesMissing, settleAll } from './engine';
+import { STATUS_ORDER, blankFees, courseOf, type AppFees, type Application, type StatusKey } from '../../data/applications';
+import { compute, settleAll } from './engine';
 import { PAY_UNITS, TRIGGERS, dayText, type FeeGateField } from './model';
 import { Field, SelectInput } from '../../components/forms';
 import { MoneyInput } from '../../components/MoneyInput';
 import { keepMonth, periodMonths, plusDays } from './pricing';
-import { commState, ctxOf, earningPeriods, enrolmentsOf, intakeCensus, pastAcceptance, termsForCourse, useComm } from './store';
+import { commState, ctxOf, earningPeriods, enrolmentsOf, intakeCensus, termsForCourse, useComm } from './store';
 
 /** Finance, 1 Dec: the fee details Settings' gate asks for that aren't in yet (per unit and per payment: no tuition a year). */
 export function gateMissing(a: Pick<Application, 'courseId' | 'fees'>): string[] {
@@ -41,39 +41,6 @@ export function gateMissing(a: Pick<Application, 'courseId' | 'fees'>): string[]
 }
 /** Whether a status is at or past Settings' fee gate (the first status past the visa stage). */
 export const pastFeeGate = (status: string) => status !== 'closed' && STATUS_ORDER.indexOf(status as StatusKey) >= STATUS_ORDER.indexOf(commState().settings.feeGateFrom as StatusKey);
-const listText = (miss: string[]) => (miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`);
-
-/** Why the application can't be Student enrolled yet (empty: it can). */
-export function enrolBlock(a: Pick<Application, 'courseId' | 'fees'>): string {
-  const { terms } = termsForCourse(a.courseId);
-  const miss = [...feesMissing({ fees: a.fees }, terms, { country: courseOf(a)?.uni.country, studentTypes: commState().settings.studentTypes, typeCountries: commState().settings.studentTypeCountries })];
-  if (!miss.length) return '';
-  const list = miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`;
-  return `Add the ${list} in Key details › Contract details first: commission is worked out from them.`;
-}
-
-/**
- * D27 (Jovial, 10 Nov): moving an application back from Student enrolled is blocked once any of its commission lines is
- * kept (invoiced, requested or paid); before that its lines simply stop (the enrolment is undone).
- */
-export function leaveBlock(a: Pick<Application, 'id' | 'status'> & Partial<Pick<Application, 'courseId' | 'fees'>>, to: string): string {
-  // Finance, 1 Dec: past the visa stage (Settings), Admissions must have entered the fees
-  if (to && a.courseId && to in STATUS && !pastFeeGate(a.status) && pastFeeGate(to)) {
-    const miss = gateMissing({ courseId: a.courseId, fees: a.fees ?? blankFees() });
-    if (miss.length) return `Add the ${listText(miss)} in Key details › Contract details first: past the visa stage, Finance checks commission from them.`;
-  }
-  // 17 Nov (Jovial): from Confirmation letter received (Settings), commission is forecast, so the fee, the scholarship and
-  // the course start are needed before the move; the rest (census dates, units, student type) by Student enrolled
-  if (to && to !== 'enrolled' && a.courseId && !pastAcceptance(a.status) && pastAcceptance(to)) {
-    const { terms } = termsForCourse(a.courseId);
-    const early = ['tuition fee', 'scholarship', 'course start date'];
-    const miss = feesMissing({ fees: a.fees }, terms).filter((m) => early.includes(m));
-    if (miss.length) return `Add the ${miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`} in Key details › Contract details first: commission is forecast from this status.`;
-  }
-  if (a.status !== 'enrolled' || to === 'enrolled' || !to) return '';
-  const kept = Object.values(commState().frozen).filter((f) => f.app === a.id);
-  return kept.length ? `${kept.length} commission ${kept.length === 1 ? 'line is' : 'lines are'} already invoiced or paid, so the application stays at Student Enrolled. Ask Finance to adjust the lines instead.` : '';
-}
 
 type Kind = 'money' | 'date' | 'text' | 'number' | 'lines' | 'select';
 /** The study period dates the university's trigger needs, as Key details shows them. */
@@ -101,8 +68,10 @@ function useFeeModel({ a, me, update, log, say }: FeeProps) {
     return compute(settleAll(st, ctxOf(), extra), ctxOf(), extra).txs.filter((x) => x.app === a.id && x.side === 'uni' && x.type === 'Course commission' && (x.year ?? 1) <= 1 && !!x.invoice);
   }, [st, a]);
   const keptPeriods = new Set(kept.map((x) => (x.period ?? 1) - 1));
-  const locked = kept.length > 0;
-  const lockNote = 'Year 1 is invoiced: Finance corrects the lines by hand or with a credit note.';
+  // Jovial with engineering, 21 Dec (R841): once Finance triggered the commission lines, Contract details are read-only
+  // for everyone; a line is corrected on the line itself
+  const locked = kept.length > 0 || !!a.linesBy;
+  const lockNote = a.linesBy ? `Commission lines were triggered on ${dayText(new Date(a.linesBy.at).toISOString().slice(0, 10))} by ${a.linesBy.by}: Contract details are read-only. Finance corrects a line on the line itself.` : 'Year 1 is invoiced: Finance corrects the lines by hand or with a credit note.';
   const set = (p: Partial<AppFees>, line: string) => {
     update((x) => ({ ...x, fees: { ...(x.fees ?? blankFees()), ...p } }));
     log(line);
