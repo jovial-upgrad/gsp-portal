@@ -10,7 +10,7 @@ import type { Student } from '../../data/students';
 import { Setup } from './Setup';
 import { type SignupForm, type SignupState } from '../signup/model';
 import { inSentence, returnedDocs, stillToReplace } from '../signup/docs';
-import { agreementOf, expectedBy, nextStep, phaseOf, sentDocs, whenLabel, type Access, type Section } from './model';
+import { agreementOf, expectedBy, phaseOf, sentDocs, whenLabel, type Access, type Section } from './model';
 import { rpDocLabel } from '../../data/rpDocs';
 import { Track, type StepState } from './Track';
 import { AgreementCard, DoneStrip, dayText } from './Agreement';
@@ -71,8 +71,6 @@ export function Home({
   const phase = phaseOf(join);
   const agreement = agreementOf(join);
   const signing = !!join && access === 'all' && agreement !== 'accepted';
-  // Demo 1: Home says clearly what the RP must do next (or that GSP has it), from where its registration is
-  const step = nextStep(join);
   // 9 Dec (audit): a suspended agency doesn't see "Every page is open now"
   const paused = usePaused();
 
@@ -91,23 +89,7 @@ export function Home({
 
       <div className="home__grid">
         <div className="home__main">
-          {/* 9 Dec (audit): while registering, the stepper and the sidebar card say the next step; no third card */}
-          {step && !setup && (
-            <motion.section className={`card nstep nstep--${step.who}`} aria-labelledby="nstep-title" {...rise(reduce, 1)}>
-              <span className={`who who--${step.who}`}>{step.who === 'you' ? 'Your next step' : 'With GSP'}</span>
-              <div className="nstep__t">
-                <h2 id="nstep-title" className="nstep__title">
-                  {step.title}
-                </h2>
-                <p className="nstep__text">{step.text}</p>
-              </div>
-              {step.action === 'docs' && (
-                <Button size="sm" onClick={onProfileDocs} iconRight={<Icon name="arrowRight" size={16} />}>
-                  Go to your documents
-                </Button>
-              )}
-            </motion.section>
-          )}
+          {/* Jovial, 21 Dec: no "Your next step" card; each state's own card says what to do (as Nesil's) */}
           {setup ? (
             <Setup key={startKey} join={setup} set={set!} scrollTop={scrollTop} />
           ) : verifying ? (

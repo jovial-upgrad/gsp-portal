@@ -184,9 +184,9 @@ export function RecruitmentPartners({
                   <th scope="col">
                     Recruitment partner
                   </th>
-                  <th scope="col">
-                    Sales region and BDM
-                  </th>
+                  {/* Jovial, 21 Dec: Sales region and BDM in their own columns, as Nesil's and the PRD */}
+                  <th scope="col">Sales region</th>
+                  <th scope="col">BDM</th>
                   <th scope="col">
                     Since
                   </th>
@@ -207,10 +207,8 @@ export function RecruitmentPartners({
                       </span>
                       {likelyDuplicates(r, rps).length > 0 && <span className="orp-dup">Possible duplicate</span>}
                     </td>
-                    <td>
-                      {regionOf(r.country)}
-                      <span className="irow__sub">{r.recruitment}</span>
-                    </td>
+                    <td>{regionOf(r.country)}</td>
+                    <td>{r.recruitment}</td>
                     <td className="num ops-nowrap">{dateText(r.since)}</td>
                     <td>
                       <RpPill s={r.status} />

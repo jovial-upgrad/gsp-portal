@@ -1,5 +1,5 @@
 // A record's Documents tab (Jovial, 3 Dec): universities (seven categories), recruitment partners and Master Partners
-// (the old platform's Category / Sub Category scheme, migrated documents plus those RP Ops files since). Upload (the
+// (the old platform's Category / Sub-category scheme, migrated documents plus those RP Ops files since). Upload (the
 // sub-category follows the category and is required where it applies), preview, download, replace, delete (asked
 // first), filter by category, 20 a page, newest first, logged by kind (never the file). Who changes them: GSP ·
 // Institution and Institution Ops for universities, RP Ops for partners; every other role looks; never in the RP's or
@@ -57,7 +57,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('…Onboarding keeps the onboarding documents and the RP agreement, untouched', (await p.locator('#orp-docs').count()) === 1 && (await p.locator('#orp-agr').count()) === 1 && (await p.locator('.recdocs').count()) === 0);
     ok('…each uploaded document has its history clock', (await p.locator('#orp-docs .ops-hist-btn').count()) === (await p.locator('#orp-docs .ops-doc').count()) - (await p.locator('#orp-docs .ops-doc', { hasText: 'Not uploaded yet' }).count()), String(await p.locator('#orp-docs .ops-hist-btn').count()));
     await p.locator('#orp-docs-others').click(); await wait(p, 500);
-    ok('Documents: File Name, Category, Sub Category, Added By, Added On', (await heads(p)).join('|') === 'File Name|Category|Sub Category|Added By|Added On', (await heads(p)).join('|'));
+    ok('Documents: File Name, Category, Sub-category, Added By, Added On', (await heads(p)).join('|') === 'File name|Category|Sub-category|Added by|Added on', (await heads(p)).join('|'));
     ok('…the line under the title says what it holds', (await p.locator('.irsec:has(#orp-files) .irsec__note').innerText()).includes('from the old platform'));
     const all = await p.locator('main').innerText();
     // Jovial, 16 Dec: no “Old platform” tag
@@ -80,7 +80,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     await sheet(p).getByRole('button', { name: 'Upload' }).click(); await wait(p, 300);
     let st = await sheet(p).innerText();
     ok('upload: the file and the category are required', st.includes('Choose the file.') && st.includes('Select the category.'));
-    ok('…no Sub Category until a category is picked', (await p.locator('#orp-files-sub').count()) === 0);
+    ok('…no Sub-category until a category is picked', (await p.locator('#orp-files-sub').count()) === 0);
     await p.setInputFiles('#orp-files-file', PDF('HOR-authorised-partner-certificate-2027.pdf')); await wait(p, 200);
     await p.selectOption('#orp-files-category', 'Agreement'); await wait(p, 300);
     const subs = await p.$$eval('#orp-files-sub option', (o) => o.map((x) => x.textContent).filter(Boolean));
@@ -120,7 +120,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     ok('a partner new to the platform: No documents yet, Upload offered', (await p.locator('main').innerText()).includes('No documents yet.') && (await p.getByRole('button', { name: 'Upload a document' }).count()) === 1);
     // Master Partner
     await nav(p, 'Master Partners'); await openRow(p, 'Himalaya Partner Network'); await tab(p, 'Documents').click(); await wait(p, 500);
-    ok('Master Partner › Documents: the same columns, Upload', (await heads(p)).join('|') === 'File Name|Category|Sub Category|Added By|Added On' && (await p.getByRole('button', { name: 'Upload a document' }).count()) === 1);
+    ok('Master Partner › Documents: the same columns, Upload', (await heads(p)).join('|') === 'File name|Category|Sub-category|Added by|Added on' && (await p.getByRole('button', { name: 'Upload a document' }).count()) === 1);
     ok('…its documents filed (a migrated passport, the agreement RP Ops uploaded)', (await p.locator('.recdocs').innerText()).includes('Executed Agreement') && (await p.locator('.recdocs__mig').count()) === 0);
     await rows(p).first().getByRole('button', { name: /^Delete/ }).click(); await p.locator('.confirm').getByRole('button', { name: 'Delete' }).click(); await wait(p, 500);
     ok('…a delete is logged by kind', (await logs(p)).includes('Agreement: Executed Agreement deleted'));
@@ -147,7 +147,7 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     // Threads (R345) sits between them
     ok(`${role}: University › Documents, then Threads, before Logs`, t.indexOf('Documents') === t.indexOf('Logs') - 2 && t.indexOf('Threads') === t.indexOf('Logs') - 1, t.join('|'));
     await tab(p, 'Documents').click(); await wait(p, 500);
-    ok(`${role}: File Name, Category, Added By, Added On (no Sub Category)`, (await heads(p)).join('|') === 'File Name|Category|Added By|Added On', (await heads(p)).join('|'));
+    ok(`${role}: File Name, Category, Added By, Added On (no Sub-category)`, (await heads(p)).join('|') === 'File name|Category|Added by|Added on', (await heads(p)).join('|'));
     ok(`${role}: the IP’s contract isn’t mirrored here`, !(await p.locator('main').innerText()).includes('Flinders_GSP_agreement_2025.pdf'));
     if (role === 'institution-partner') await shot(p, 'uni-documents-1440');
     await p.getByRole('button', { name: 'Upload a document' }).click(); await wait(p, 500);
@@ -214,12 +214,12 @@ const PDF = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(
     const txt = await p.locator('body').innerText();
     for (const t of ['Documents', 'Business details']) { await p.getByRole('tab', { name: new RegExp(`^${t}`) }).first().click().catch(() => {}); await wait(p, 300); }
     const all = txt + (await p.locator('body').innerText());
-    ok('RP Admin: no migrated or RP Ops-filed documents anywhere', !/Old platform|_director_passport_|AAERI_membership|Sub Category/.test(all));
+    ok('RP Admin: no migrated or RP Ops-filed documents anywhere', !/Old platform|_director_passport_|AAERI_membership|Sub-category/.test(all));
     await ctx.close(); }
   { const { p, ctx } = await open('master-partner');
     const seen = [];
     for (const n of ['Home', 'Recruitment partners', 'Profile']) { await nav(p, n).catch(() => {}); seen.push(await p.locator('body').innerText()); }
-    ok('Master Partner portal: none of its record’s documents', !/HPN-director-passport|HPN-business-registration|Sub Category|Old platform/.test(seen.join('\n')));
+    ok('Master Partner portal: none of its record’s documents', !/HPN-director-passport|HPN-business-registration|Sub-category|Old platform/.test(seen.join('\n')));
     await ctx.close(); }
 
   ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));

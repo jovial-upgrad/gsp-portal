@@ -561,6 +561,7 @@ All of these live in `src/components/` unless a path is given. CSS class prefixe
 - **Icon-only button (`.icon-btn`):** 32 × 32, pill, `--text-3`.
   - Hover: `--surface-2` background with `--text`.
   - It has a **44 px tap target** (`::after inset -6px`) and needs an `aria-label`.
+- **Table headers are in sentence case** (21 Dec: the Documents table's File name, Added by, Added on), like every other label.
 - **Row actions in tables:** link buttons (Edit, Reassign, Assign). Admin's simple lists (Course Tags, Program Levels and Study Areas, Grade Conversion; 21 Dec, as Nesil's) end each row with its actions as words in the last cell (`LinkActs` in `admin/config/parts.tsx`, `.cfg__linkacts` / `.cfg__linkbtn`): Rename or Edit, then Deactivate in `--bad` (Reactivate in link blue); each button's accessible name adds the row (“Rename Major city”). Tables with more than two actions keep the ⋯ menu.
   - "Mark as completed" is a link button in **`--ok` green**.
   - When there are two actions, they stack on two lines, aligned right.
