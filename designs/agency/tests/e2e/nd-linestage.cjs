@@ -47,10 +47,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(/Waiting for university/.test(await statusNow()), 'RP line waits while GSP\'s is invoiced');
   await btn().click(); await p.waitForSelector('.proto__stages'); await wait(300);
   const rpOpts = (await p.locator('.proto__stages .proto__role').allInnerTexts()).map((x) => x.trim());
-  ok(['Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'Paid', 'To recover', 'Recovered', 'Not payable'].every((x) => rpOpts.includes(x)), `RP statuses (${rpOpts.join(', ')})`);
+  ok(['Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Re-upload invoice', 'Paid', 'To recover', 'Recovered', 'Not payable'].every((x) => rpOpts.includes(x)), `RP statuses (${rpOpts.join(', ')})`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/rp-popup.png` });
   await btn().click(); await wait(200);
-  for (const st of ['Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'Paid']) {
+  for (const st of ['Invoice in review', 'Re-upload invoice', 'Approved', 'Overdue to pay', 'Paid']) {
     await pick(st);
     ok(new RegExp(st).test(await statusNow()), `RP line → ${st}`);
   }

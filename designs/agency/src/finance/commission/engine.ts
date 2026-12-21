@@ -2113,9 +2113,9 @@ export function rpStatus(o: { uni?: TxStatus; paid: boolean; hold: boolean; invo
   // GSP's own promise (D24): an approved line past Pay within is overdue to pay
   if (o.invoice === 'Approved') return o.due && o.today && o.today > o.due ? 'Overdue to pay' : 'Approved';
   if (o.invoice === 'To check') return 'Invoice in review';
-  if (o.sentBack) return 'Sent back';
+  if (o.sentBack) return 'Re-upload invoice';
   // Jovial, 13 Nov (R112): GSP has its money; Finance asks for the RP's invoice, and only then can the RP send it
-  return o.requested ? 'Invoice requested' : 'Ready to request';
+  return o.requested ? 'Invoice pending' : 'Ready to request';
 }
 
 /**
@@ -2129,7 +2129,7 @@ export function rpStatus(o: { uni?: TxStatus; paid: boolean; hold: boolean; invo
  * so that alone doesn't take it off the list.
  */
 export function rpToSend<T extends Pick<Tx, 'status' | 'type' | 'requested' | 'rpInvoice'>>(mine: T[]): T[] {
-  return mine.filter((t) => ((TO_INVOICE as readonly string[]).includes(t.status) || t.type === 'Recovery') && t.status !== RECOVERED && !!t.requested && (!t.rpInvoice || t.status === 'Sent back'));
+  return mine.filter((t) => ((TO_INVOICE as readonly string[]).includes(t.status) || t.type === 'Recovery') && t.status !== RECOVERED && !!t.requested && (!t.rpInvoice || t.status === 'Re-upload invoice'));
 }
 
 export function setOff(lines: Pick<Tx, 'amount' | 'currency' | 'type'>[], recs: Pick<Tx, 'id' | 'amount' | 'currency' | 'recovered' | 'trigger'>[]): Map<string, number> {
@@ -2220,7 +2220,7 @@ export function rpSees(v: RpView, t: Pick<Tx, 'type' | 'adjusts' | 'period' | 'y
   return (t.year ?? 1) <= 1;
 }
 /** The RP's statuses that mean its invoice was asked for (a line can't reach them otherwise). */
-const AFTER_ASK = ['Invoice requested', 'Sent back', 'Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered'] as const;
+const AFTER_ASK = ['Invoice pending', 'Re-upload invoice', 'Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered'] as const;
 /** The kinds of line an RP is shown (its view's kinds): what it can be asked to invoice. */
 export function rpKindShown(v: RpView, t: Pick<Tx, 'type' | 'adjusts'>, all: Pick<Tx, 'id' | 'type' | 'adjusts'>[]): boolean {
   let base: TxType = t.type;

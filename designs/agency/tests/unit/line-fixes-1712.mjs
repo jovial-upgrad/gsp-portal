@@ -38,7 +38,7 @@ const byId = (r, id) => r.res.byId.get(id);
   ok(!M.handStatuses('uni').includes('Held') && !M.handStatuses('rp').includes('On hold'), 'U22 Held and On hold are never set by hand');
   const month = ch('uni', 'Invoiced', true);
   ok(!['Held', 'Paid', 'Not payable', 'Invoiced'].some((x) => month.includes(x)) && month.includes('Expected') && month.includes('Ready to invoice'), 'U22 invoiced this month: no Held, Paid or Not payable (their own actions)', month);
-  const rpMonth = ch('rp', 'Invoice requested', true);
+  const rpMonth = ch('rp', 'Invoice pending', true);
   ok(!['On hold', 'Paid', 'Not payable', 'To recover', 'Recovered'].some((x) => rpMonth.includes(x)), 'U22 an RP line in place: no On hold, Paid, Not payable or recovery statuses', rpMonth);
   ok(store.setLineStatus('T00492054', 'Held', 'Ready to invoice', 'test', 'Test') === false && store.setLineStatus('T00492050', 'On hold', 'Waiting for university', 'test', 'Test') === false, 'U22 the store refuses a hand-set Held or On hold');
 }

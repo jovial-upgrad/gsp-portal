@@ -66,7 +66,7 @@ try {
   {
     const rpl = r0.txs.filter((t) => t.side === 'rp');
     // Jovial, 17 Dec (V17): recoveries are shown from the day they're made (journey 9.2), so they aren't counted here
-    const notAsked = rpl.filter((t) => t.type !== 'Recovery' && !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Sent back'].includes(t.status));
+    const notAsked = rpl.filter((t) => t.type !== 'Recovery' && !t.requested && !['Invoice in review', 'Approved', 'Overdue to pay', 'Paid', 'Recovered', 'Re-upload invoice'].includes(t.status));
     const shownEarly = notAsked.filter((t) => t.rpSees);
     // Jovial, 18 Dec: a % of tuition notice's line (tp:) replaces the agreement's, so it shows in year 1 as the commission does
     const tpLine = (t) => (t.key ?? '').split('|')[2]?.startsWith('tp:');
@@ -75,14 +75,14 @@ try {
     ok('R112 before a request: both of year 1’s study periods can show', shownEarly.some((t) => (t.period ?? 1) > 1) || !rpl.some((t) => (t.year ?? 1) === 1 && (t.period ?? 1) > 1));
     ok('R112 a bonus or a later year not asked for is hidden', notAsked.filter((t) => (t.type === 'Bonus' && !tpLine(t)) || (t.year ?? 1) > 1).every((t) => t.rpSees === false));
     ok('R112 Ready to request is hidden from the RP but its first year’s estimates', notAsked.filter((t) => t.status === 'Ready to request').every((t) => !t.rpSees || (t.type === 'Course commission' && (t.year ?? 1) === 1)));
-    ok('Jovial, 18 Dec (Q3): the RP reads Expected and Ready to request as Expected, Invoice requested as Invoice requested', model.rpLabel('Expected') === 'Expected' && model.rpLabel('Ready to request') === 'Expected' && model.rpLabel('Invoice requested') === 'Invoice requested' && model.rpLabel('Paid') === 'Paid');
+    ok('Jovial, 18 Dec (Q3): the RP reads Expected and Ready to request as Expected, Invoice requested as Invoice requested', model.rpLabel('Expected') === 'Expected' && model.rpLabel('Ready to request') === 'Expected' && model.rpLabel('Invoice pending') === 'Invoice pending' && model.rpLabel('Paid') === 'Paid');
     ok('R112 nothing asks for an invoice by itself', !s0.requests.some((r) => r.by === 'System'));
     // Finance asks: the line becomes Invoice requested and the RP sees it
     const ready = rpl.find((t) => t.status === 'Ready to request' && t.rpKind !== false && (t.type !== 'Course commission' || (t.period ?? 1) > 1));
     if (ready) {
       const sq = { ...s0, requests: [...s0.requests, { id: 'rq-v', rp: ready.rp, txs: [ready.id], date: TODAY, by: 'Fin', at: 4 }] };
       const rq = run(sq).byId.get(ready.id);
-      ok('R112 once asked for: Invoice requested, and the RP sees it', rq.status === 'Invoice requested' && rq.rpSees === true, `${rq.status} ${rq.rpSees}`);
+      ok('R112 once asked for: Invoice requested, and the RP sees it', rq.status === 'Invoice pending' && rq.rpSees === true, `${rq.status} ${rq.rpSees}`);
     }
     const rec = s0.records.find((r) => rpl.some((t) => t.rp === r.rp && t.type === 'Course commission'));
     const sv = { ...s0, records: s0.records.map((r) => (r === rec ? { ...r, view: { kinds: ['Additional commission'], periods: 'First study period only' } } : r)) };
@@ -128,14 +128,14 @@ try {
 
   // R105: claim windows. Lines stay as they are; Finance sees the ones past their window, still unclaimed
   {
-    const ready = r0.txs.filter((t) => t.side === 'rp' && ['Ready to request', 'Invoice requested'].includes(t.status));
+    const ready = r0.txs.filter((t) => t.side === 'rp' && ['Ready to request', 'Invoice pending'].includes(t.status));
     ok('R105 a fresh RP line inside 12 months isn’t flagged', ready.every((t) => !t.claimLapsed), ready.filter((t) => t.claimLapsed).map((t) => t.id).join(' '));
     // Jovial, 17 Dec: only a line not requested yet has a claim window; a requested one stays payable
     ok('R105 its claim window ends 12 months after its study period ends', ready.length > 0 && ready.every((t) => (t.status === 'Ready to request' && !t.requested ? !!t.claimEnds : !t.claimEnds)));
     const s1m = { ...s0, settings: { ...s0.settings, rpClaimMonths: 1 } };
     const r1m = run(s1m);
     const lapsedRp = r1m.txs.filter((t) => t.side === 'rp' && t.claimLapsed);
-    ok('R105 with a 1-month window, older unclaimed RP lines are flagged', lapsedRp.length > 0 && lapsedRp.every((t) => ['Ready to request', 'Invoice requested', 'Sent back'].includes(r0.byId.get(t.id)?.status)));
+    ok('R105 with a 1-month window, older unclaimed RP lines are flagged', lapsedRp.length > 0 && lapsedRp.every((t) => ['Ready to request', 'Invoice pending', 'Re-upload invoice'].includes(r0.byId.get(t.id)?.status)));
     // Jovial, 14 Dec: a lapsed line is Not payable ("Claim window ended") until Finance reopens it; its amount stays
     ok('R105 a lapsed line is Not payable, claim window ended, its amount kept', lapsedRp.every((t) => t.status === 'Not payable' && t.nopayWhy?.startsWith('Claim window ended') && r0.byId.get(t.id)?.amount === t.amount), lapsedRp.map((t) => `${t.id} ${t.status}`).slice(0, 3).join('; '));
     const back = { ...s1m, claimReopened: [{ tx: lapsedRp[0].id, by: 'Tester', at: 1 }] };
@@ -223,7 +223,7 @@ try {
   ok('10 Dec: no reminder days in the settings, none for the RP’s invoice (R280)', !('rpInvoice' in s0.settings.reminders) && !s0.settings.reminders.uniPayment.length && !s0.settings.reminders.rpPayment.length);
   const s4 = { ...s3, rpInvoices: [...s3.rpInvoices, { id: 'ri-t', rp: rp1.rp, file: { name: 'inv.pdf', size: 1 }, txs: [rp1.id], by: 'RP', at: 5, state: 'Sent back', reason: 'The amount doesn’t match.', decided: { by: 'Fin', at: 6 } }] };
   const r4 = run(s4);
-  ok('Q50 a sent-back line is Sent back', r4.byId.get(rp1.id).status === 'Sent back');
+  ok('Q50 a sent-back line is Sent back', r4.byId.get(rp1.id).status === 'Re-upload invoice');
   {
     // D15: the terms preview counts the portal's own enrolments too, as the lines do (Meghna Iyer, GSP-23664, Federation)
     const fed = s0.terms.find((t) => t.uni === 'feduni');

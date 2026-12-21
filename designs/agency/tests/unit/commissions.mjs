@@ -40,7 +40,7 @@ try {
   ok('a matching university line is on the same application', wrongApp.length === 0, wrongApp.map((t) => t.id).join());
 
   // an RP line isn't Ready to invoice (or later) before GSP has its university line's money (Paid, or Part paid: Q44)
-  const LATER = ['Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Sent back', 'Paid'];
+  const LATER = ['Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Re-upload invoice', 'Paid'];
   const firstUni = (t) => res.byApp.get(t.app).uniItem.txs.find((x) => x.type === 'Course commission') ?? res.byApp.get(t.app).uniItem.txs[0];
   const early = rp.filter((t) => LATER.includes(t.status) && !['Paid', 'Part paid'].includes(t.matches ? res.byId.get(t.matches).status : firstUni(t)?.status));
   ok('no RP line is Ready to invoice before its university line is paid', early.length === 0, early.map((t) => `${t.id} ${t.status}`).join());
@@ -290,7 +290,7 @@ try {
     const v = { kinds: [...model.RP_VIEW_KINDS], periods: 'First year' };
     const line = (year, period) => ({ type: 'Course commission', period, year, status: 'Expected' });
     ok('RP view First year: both of year 1’s semesters show as estimates', engine.rpSees(v, line(1, 1), []) && engine.rpSees(v, line(1, 2), []));
-    ok('RP view First year: year 2 only once its invoice is asked for', !engine.rpSees(v, line(2, 3), []) && engine.rpSees(v, { ...line(2, 3), status: 'Invoice requested' }, []));
+    ok('RP view First year: year 2 only once its invoice is asked for', !engine.rpSees(v, line(2, 3), []) && engine.rpSees(v, { ...line(2, 3), status: 'Invoice pending' }, []));
     ok('RP view First year is the default', state.settings.rpView.periods === 'First year');
   }
   {

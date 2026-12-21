@@ -31,7 +31,7 @@ const TABS: { key: Tab; label: string }[] = [
 type GroupBy = 'uni' | 'level';
 
 /** RP lines GSP owes now: the university has paid, the RP's invoice is on its way or in. */
-const OWED = new Set(['Ready to request', 'Invoice requested', 'Invoice in review', 'Sent back', 'Approved']);
+const OWED = new Set(['Ready to request', 'Invoice pending', 'Invoice in review', 'Re-upload invoice', 'Approved']);
 
 
 const aud = (n: number) => `AUD ${fmt(Math.round(n))}`;

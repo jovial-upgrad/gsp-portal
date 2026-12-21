@@ -24,11 +24,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await A.getByRole('button', { name: 'Request invoice' }).click(); await wait(300);
   await A.evaluate(() => { const x = [...document.querySelectorAll('[role=alertdialog] button')].find((e) => e.textContent.trim() === 'Request invoice'); x && x.click(); }); await wait(600);
   await A.fill('#clines-q', id); await wait(400);
-  ok((await A.locator('main tbody tr').first().innerText()).includes('Invoice requested'), `window A: ${id} is Invoice requested`);
+  ok((await A.locator('main tbody tr').first().innerText()).includes('Invoice pending'), `window A: ${id} is Invoice requested`);
   await wait(1500);
   await B.fill('#clines-q', id); await wait(600);
   const bRow = await B.locator('main tbody tr').first().innerText().catch(() => '');
-  ok(bRow.includes(id) && bRow.includes('Invoice requested'), `window B shows the same line ${id} as Invoice requested`);
+  ok(bRow.includes(id) && bRow.includes('Invoice pending'), `window B shows the same line ${id} as Invoice requested`);
   console.log(`${pass} passed, ${fail} failed`);
   await b.close();
   process.exit(fail ? 1 : 0);

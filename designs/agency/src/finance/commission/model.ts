@@ -705,7 +705,7 @@ export const UNI_STATUSES = ['Expected', 'Ready to invoice', 'Invoiced', 'Overdu
  * (R112, 13 Nov: Finance asked; the RP sees it as To invoice), Invoice in review (the RP's invoice is with Finance), Approved, Paid; and
  * On hold, Sent back, Not payable. To recover and Recovered: a university's clawback the RP's share of which is set against its next payment (R106).
  */
-export const RP_STATUSES = ['Expected', 'Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'] as const;
+export const RP_STATUSES = ['Expected', 'Waiting for university', 'Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Re-upload invoice', 'To recover', 'Paid', 'Recovered', 'Not payable'] as const;
 export type UniStatus = (typeof UNI_STATUSES)[number];
 export type RpStatus = (typeof RP_STATUSES)[number];
 export type TxStatus = UniStatus | RpStatus;
@@ -717,7 +717,7 @@ export const STATUSES_OF: Record<Side, readonly TxStatus[]> = { uni: UNI_STATUSE
  */
 export const RECORD_STATUSES: Record<Side, readonly TxStatus[]> = {
   uni: ['Invoiced', 'Overdue', 'Owed to the university', 'Paid', 'Not payable'],
-  rp: ['Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'],
+  rp: ['Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'Re-upload invoice', 'To recover', 'Paid', 'Recovered', 'Not payable'],
 };
 /** Jovial, 17 Dec (U22, rules 10.3 and 17): Held and On hold come only from the rules (missing terms or key details, a
  *  suspended RP): never set by hand. Paid and Not payable have their own actions (Mark paid, Mark not payable, Credit
@@ -738,7 +738,7 @@ export function statusChoices(side: Side, now: TxStatus, inPlace: boolean): TxSt
 /** The status groups (the Commission lines page's tabs, but Not counted, which shows under All). */
 export const GROUPS = [
   { key: 'estimate', label: 'Not yet ready', uni: ['Expected'], rp: ['Expected'], tab: true },
-  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Owed to the university'], rp: ['Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover'], tab: true },
+  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Owed to the university'], rp: ['Waiting for university', 'Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Re-upload invoice', 'To recover'], tab: true },
   { key: 'paid', label: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'], tab: true },
   { key: 'none', label: 'Not counted', uni: ['Not payable'], rp: ['Not payable'], tab: false },
 ] as const satisfies readonly { key: string; label: string; uni: readonly UniStatus[]; rp: readonly RpStatus[]; tab: boolean }[];
@@ -754,7 +754,7 @@ export const QUICK = [
   // asked for) it's Invoiced (lines.ts, quickOfTx)
   { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected', 'Held'], rp: ['Expected', 'Waiting for university', 'On hold'] },
   { key: 'ready', label: 'Ready to invoice', rpLabel: 'Ready to request', uni: ['Ready to invoice'], rp: ['Ready to request'] },
-  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'To recover'] },
+  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue'], rp: ['Invoice pending', 'Invoice in review', 'Re-upload invoice', 'Approved', 'Overdue to pay', 'To recover'] },
   { key: 'paid', label: 'Paid', rpLabel: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'] },
 ] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
 export type QuickKey = (typeof QUICK)[number]['key'];
@@ -773,7 +773,7 @@ export const STATUS_PATH: { [S in Side]: { stop: TxStatus; also: readonly TxStat
   rp: [
     { stop: 'Expected', also: ['Waiting for university', 'On hold'] },
     { stop: 'Ready to request', also: [] },
-    { stop: 'Invoice requested', also: ['Invoice in review', 'Sent back'] },
+    { stop: 'Invoice pending', also: ['Invoice in review', 'Re-upload invoice'] },
     { stop: 'Approved', also: ['Overdue to pay', 'To recover'] },
     { stop: 'Paid', also: ['Recovered'] },
   ],
@@ -795,7 +795,7 @@ export const ACTION_FROM = {
 /** University lines to chase (17 Nov: Finance's IP queue): past due. */
 export const CHASE: readonly UniStatus[] = ['Overdue'];
 /** The RP's lines it can invoice (Earnings' Invoices to send: those GSP has asked for). */
-export const TO_INVOICE: readonly RpStatus[] = ['Invoice requested', 'Sent back'];
+export const TO_INVOICE: readonly RpStatus[] = ['Invoice pending', 'Re-upload invoice'];
 /** GSP's line is due but the university hasn't paid it: the RP waits (Q50). */
 export const WAITING_UNI: RpStatus = 'Waiting for university';
 /** The RP's invoice is with Finance. */
@@ -804,7 +804,7 @@ export const IN_REVIEW: RpStatus = 'Invoice in review';
 export const TO_RECOVER: RpStatus = 'To recover';
 export const RECOVERED: RpStatus = 'Recovered';
 /** An RP invoice GSP sent back, and a line GSP is late paying (15 Dec: named here so pages don't spell statuses). */
-export const SENT_BACK: RpStatus = 'Sent back';
+export const SENT_BACK: RpStatus = 'Re-upload invoice';
 export const LATE: readonly TxStatus[] = ['Overdue', 'Overdue to pay'];
 /** Suman, 18 Nov: lines kept only as a record: Not payable (struck through in red). */
 export const NOT_PAYABLE: TxStatus = 'Not payable';
@@ -831,14 +831,14 @@ export const SETTLED: readonly TxStatus[] = ['Paid', 'Recovered', 'Not payable']
 /** R112: Finance asks for the RP's invoice on these, with Request invoice. */
 export const READY_RP: RpStatus = 'Ready to request';
 /** R112: Finance has asked for the RP's invoice; the RP hasn't sent it yet. */
-export const ASKED_RP: RpStatus = 'Invoice requested';
+export const ASKED_RP: RpStatus = 'Invoice pending';
 /**
  * The status as the RP reads it on Earnings (R112): a line it's shown before its invoice is asked for is its first
  * payment, an Estimate; once asked for, it's To invoice. Every other status reads the same.
  */
 // Jovial, 3 Dec ("estimate is good"): a line GSP has been paid for but hasn't asked the RP to invoice yet stays an
 // Estimate (R214's "To invoice soon" reverted); its note says the amount stands (parts.tsx, TxTable)
-// Jovial, 18 Dec (Q3): the RP reads Expected until its invoice is asked for, then Invoice requested (GSP's own word)
+// Jovial, 18 Dec (Q3): the RP reads Expected until its invoice is asked for, then Invoice pending (GSP's own word; 21 Dec: was Invoice requested)
 export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Expected' : s);
 /** Held lines: In progress, but not ready (Earnings leaves them out of Ready to invoice). */
 export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
@@ -853,12 +853,12 @@ export const STATUS_TONE: Record<TxStatus, 'ok' | 'gsp' | 'you' | 'bad' | 'uni' 
   Expected: 'grey',
   'Ready to invoice': 'you',
   'Ready to request': 'you',
-  'Invoice requested': 'uni',
+  'Invoice pending': 'uni',
   Invoiced: 'gsp',
   Overdue: 'bad',
   Held: 'bad',
   'On hold': 'bad',
-  'Sent back': 'bad',
+  'Re-upload invoice': 'bad',
   Paid: 'ok',
   'Not payable': 'bad',
   'Waiting for university': 'uni',

@@ -43,7 +43,7 @@ try {
 
   // R496: the RP Admin's own agency has a line at every stage it can see
   const home = rpLines.filter((t) => t.rp === rps.HOME_RP_ID);
-  for (const st of ['Expected', 'Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Paid']) ok(`${rps.HOME_RP} has a line ${st}`, home.some((t) => t.status === st));
+  for (const st of ['Expected', 'Waiting for university', 'Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Paid']) ok(`${rps.HOME_RP} has a line ${st}`, home.some((t) => t.status === st));
   const yearAgo = '2025-12-07';
   const paidThisYear = rpLines.filter((t) => t.status === 'Paid' && t.due >= yearAgo);
   ok('GSP → RP lines are paid in the last 12 months (RP COS on Finance › analysis)', new Set(paidThisYear.map((t) => t.rp)).size >= 2, paidThisYear.map((t) => t.rpName).join(', '));

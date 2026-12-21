@@ -297,7 +297,7 @@ export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, 
       return { main: '—', card: 'not payable' };
     case ASKED_RP:
       return { main: 'Send your invoice', sub: t.requested ? `GSP asked on ${dayText(t.requested)}` : undefined, card: 'send your invoice now' };
-    case 'Sent back':
+    case 'Re-upload invoice':
       return { main: 'Send your invoice again', sub: 'GSP sent the last one back', card: 'send your invoice again' };
     case IN_REVIEW:
       return { main: 'GSP is checking your invoice', card: 'GSP is checking your invoice' };

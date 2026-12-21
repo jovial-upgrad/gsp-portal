@@ -238,7 +238,7 @@ try {
     }
     // S19: Change status never sets a status a record has to stand behind
     const st = run().res.txs.find((x) => x.side === 'uni' && x.status === 'Ready to invoice' && !x.invoice);
-    ok('S19 Change status offers no Invoiced, Overdue or Paid', !M.handStatuses('uni').some((x) => ['Invoiced', 'Overdue', 'Paid', 'Part paid', 'Credited'].includes(x)) && !M.handStatuses('rp').some((x) => ['Paid', 'Approved', 'Invoice requested'].includes(x)), M.handStatuses('uni').join());
+    ok('S19 Change status offers no Invoiced, Overdue or Paid', !M.handStatuses('uni').some((x) => ['Invoiced', 'Overdue', 'Paid', 'Part paid', 'Credited'].includes(x)) && !M.handStatuses('rp').some((x) => ['Paid', 'Approved', 'Invoice pending'].includes(x)), M.handStatuses('uni').join());
     if (st) {
       ok('S19 setting Paid by hand is refused', store.setLineStatus(st.id, 'Paid', st.status, 'Test', 'Tester') === false && run().res.byId.get(st.id)?.status !== 'Paid');
     }

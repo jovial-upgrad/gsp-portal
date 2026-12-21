@@ -166,7 +166,7 @@ export function planMove(start: CommState, t: Tx, it: StageItem, res: Result, ru
   if (st === 'Not payable') return { s: notPayable(s, t, w), show: t.id };
   if (['Expected', 'Waiting for university', 'Ready to request'].includes(st)) return { s, show: t.id };
   s = request(s, t, w);
-  if (st === 'Invoice requested') return { s, show: t.id };
+  if (st === 'Invoice pending') return { s, show: t.id };
   if (st === 'Invoice in review') return { s: rpInvoice(s, t, w, 'To check'), show: t.id };
   if (st === SENT_BACK) return { s: rpInvoice(s, t, w, 'Sent back'), show: t.id };
   if (st === 'Overdue to pay') {

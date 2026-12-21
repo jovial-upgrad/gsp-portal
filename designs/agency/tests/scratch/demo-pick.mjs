@@ -17,7 +17,7 @@ const by = (f) => res.txs.filter(f);
 const show = (t) => `${t.id} ${t.side} ${t.type} ${t.status} ${t.currency} ${t.amount} app=${t.app} ${t.student} | ${t.uniName} | rp=${t.rpName ?? ''} inv=${t.invoice ?? ''}`;
 const cnt = {}; res.txs.forEach((t) => { const k = t.side + ':' + t.status; cnt[k] = (cnt[k] ?? 0) + 1; }); console.log(cnt);
 for (const st of ['Ready to invoice', 'Invoiced', 'Overdue', 'Paid']) console.log(st, '\n ', by((t) => t.side === 'uni' && t.status === st && t.type === 'Course commission').slice(0, 3).map(show).join('\n  '));
-for (const st of ['Ready to request', 'Invoice in review', 'Approved', 'Invoice requested', 'Paid', 'To recover']) console.log('RP', st, '\n ', by((t) => t.side === 'rp' && t.status === st).slice(0, 3).map(show).join('\n  '));
+for (const st of ['Ready to request', 'Invoice in review', 'Approved', 'Invoice pending', 'Paid', 'To recover']) console.log('RP', st, '\n ', by((t) => t.side === 'rp' && t.status === st).slice(0, 3).map(show).join('\n  '));
 console.log('apps at acceptrec+:', apps.filter((a) => ['acceptrec'].includes(a.status)).map((a) => `${a.id} ${a.rp} fees=${a.fees?.tuition ?? '-'} ${a.intake}`).slice(0, 6).join(' | '));
 console.log('forecast apps:', [...new Set(by((t) => t.forecast).map((t) => `${t.app} ${t.student} ${t.uniName} rp=${t.rpName}`))].slice(0, 5).join(' | '));
 console.log('exceptions:', (res.exceptions ?? []).slice(0, 6).map((e) => `${e.type} ${e.app}`).join(' | '));

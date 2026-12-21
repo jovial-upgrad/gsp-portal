@@ -411,7 +411,7 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
                     </div>
                   </div>
                   <p className="ern-chart__key">
-                    <span className="ern-chart__sw ern-chart__sw--paid" aria-hidden="true" /> Paid <span className="ern-chart__sw ern-chart__sw--inv" aria-hidden="true" /> Invoice requested <span className="ern-chart__sw ern-chart__sw--exp" aria-hidden="true" /> Expected
+                    <span className="ern-chart__sw ern-chart__sw--paid" aria-hidden="true" /> Paid <span className="ern-chart__sw ern-chart__sw--inv" aria-hidden="true" /> Invoice pending <span className="ern-chart__sw ern-chart__sw--exp" aria-hidden="true" /> Expected
                     <span className="ern-chart__top num"> · in {cur}{most ? '' : ', nothing in these months'}</span>
                   </p>
                 </>

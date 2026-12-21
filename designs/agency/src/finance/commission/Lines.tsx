@@ -1678,7 +1678,7 @@ function AudSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => void; o
   );
 }
 
-/** Send back an RP's invoice, with why (free text, required): its lines show Sent back and the RP is told (N19). */
+/** Send back an RP's invoice, with why (free text, required): its lines show Re-upload invoice and the RP is told (N19). */
 /** A line's history: who did what to it, when. */
 function HistorySheet({ t, onClose }: { t: Tx | null; onClose: () => void }) {
   const s = useComm();
