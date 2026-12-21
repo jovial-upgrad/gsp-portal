@@ -26,8 +26,8 @@ import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
-import { enterAudFromXero, setLineStatus, recordClawback, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
-import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
+import { enterAudFromXero, setLineStatus, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
+import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, VERIFY_FIRST, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { XeroExportSheet } from './XeroExport';
 import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix, invLead } from './credit';
@@ -84,7 +84,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [addSide, setAddSide] = useState<'uni' | 'rp' | undefined>(undefined);
   // Jovial, 18 Dec (Q6): Add line on the list picks the application from those the engine has commission for
   const addPick = useMemo(() => [...res0.byApp.values()].map((v) => ({ id: v.app, label: `${v.app} · ${v.student} · ${v.uniName}`, currency: v.summary.currency })), [res0]);
-  const [clawing, setClawing] = useState<Tx | null>(null);
   // 17 Nov (after the Finance demo): Student withdrew
   const [leaving, setLeaving] = useState<string | null>(null);
   const [bulkOut, setBulkOut] = useState(false);
@@ -99,7 +98,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [editRow, setEditRow] = useState(false);
   const [addTo, setAddTo] = useState<string | null>(null);
   const [raising, setRaising] = useState<{ title: string; sub: string; note?: ReactNode; totalOf: (off: string[]) => { text: string; below: string | null }; credits: { id: string; text: string }[]; sentTo: string; days: number; go: (xero: string, date: string, days: number, off: string[]) => void } | null>(null);
-  const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
+  const takenNos = [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? '']), ...(s.clawbacks ?? []).map((c) => c.cn ?? '')].filter(Boolean);
   const [history, setHistory] = useState<Tx | null>(null);
   // Finance, 1 Dec: every transaction opens as a record
   // Suman, 2 Dec: every line has its own link (#line/<ID>): the window opens from the address, and opening a line shows it there
@@ -209,10 +208,14 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Jovial, 13 Nov: a credit (a negative line) is never invoiced on its own: it goes on GSP's next invoice to that
   // university as a minus line, so an invoice needs at least one line that isn't a credit
   // E33 (Jovial, 2 Dec): an invoice can be raised before a line's earned date too, an estimate included
-  const raise = all(RAISE_FROM) && sel.every((t) => t.side === 'uni' && !t.invoice) && onePayer() && sel.some((t) => t.amount > 0);
+  // Jovial, 21 Dec (engineering walkthrough): Mark verified is a real check: no Raise invoice or Mark paid until the
+  // line's application is verified (logged when it is)
+  const unverified = sel.filter((t) => !verifiedApps.has(t.app));
+  const checked = unverified.length === 0;
+  const raise = checked && all(RAISE_FROM) && sel.every((t) => t.side === 'uni' && !t.invoice) && onePayer() && sel.some((t) => t.amount > 0);
   const creditsOf = (uni: string, cur = sel[0]?.currency) => res.txs.filter((t) => t.side === 'uni' && payerOf(t.uni) === payerOf(uni) && t.currency === cur && t.status === READY_UNI && t.amount < 0);
-  const record = all(ACTION_FROM.record) && onePayer();
-  const pay = all(ACTION_FROM.pay) && onlyOne('rp');
+  const record = checked && all(ACTION_FROM.record) && onePayer();
+  const pay = checked && all(ACTION_FROM.pay) && onlyOne('rp');
   // R112: lines of a kind the RP isn't shown ("What the RP sees") can't be asked for
   const hiddenSel = sel.filter((t) => t.side === 'rp' && t.rpKind === false);
   // Jovial, 17 Dec: one RP invoice request is for one RP in one currency, as Raise invoice is for one IP in one currency
@@ -452,9 +455,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             ? () => (setOverMonth(''), setOver(t))
             : null;
     const rpInv = rpInvoiceOf(t)[0];
+    // Jovial, 21 Dec: Raise invoice and Mark paid wait for Mark verified (shown, with why)
+    const first: Partial<MenuItem> = verifiedApps.has(t.app) ? {} : { disabled: true, note: VERIFY_FIRST };
     const invoice: MenuItem | null = uni
       ? !t.invoice && t.amount > 0 && !t.adjusts && (RAISE_FROM as readonly string[]).includes(t.status)
-        ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice early' : 'Raise invoice', ...(beforeEarned(t) ? { note: 'Before its earned date' } : {}), icon: 'send', onPick: apart(() => doRaise([t])) }
+        ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice early' : 'Raise invoice', ...(beforeEarned(t) ? { note: 'Before its earned date' } : {}), icon: 'send', onPick: apart(() => doRaise([t])), ...first }
         : t.invoice
           ? { id: 'view-inv', label: isCreditLine(t) ? 'View credit note' : 'View invoice', icon: 'eye', onPick: apart(() => viewInvoice(t.invoice!)) }
           : null
@@ -465,10 +470,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           : null;
     const paid: MenuItem | null = uni
       ? !isCreditLine(t) && ((ACTION_FROM.record as readonly string[]).includes(t.status) || canPayEarly(t))
-        ? { id: 'pay1', label: canPayEarly(t) ? 'Mark paid early' : 'Mark paid', ...(canPayEarly(t) ? { note: 'Its invoice is raised first' } : {}), icon: 'check', onPick: go(() => setMarking([t])) }
+        ? { id: 'pay1', label: canPayEarly(t) ? 'Mark paid early' : 'Mark paid', ...(canPayEarly(t) ? { note: 'Its invoice is raised first' } : {}), icon: 'check', onPick: go(() => setMarking([t])), ...first }
         : null
       : (ACTION_FROM.pay as readonly string[]).includes(t.status)
-        ? { id: 'pay1', label: 'Mark paid', icon: 'check', onPick: go(() => startPay([t])) }
+        ? { id: 'pay1', label: 'Mark paid', icon: 'check', onPick: go(() => startPay([t])), ...first }
         : null;
     // Jovial, 10 Dec: one Edit for the line and its Key details: the record opens with Key details to edit above the
     // line's own form (or Key details alone when the line itself can't be changed)
@@ -498,7 +503,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       ...(t.side === 'rp' && (res0.byApp.get(t.app)?.rpUsed?.covering?.length ?? 0) > 0 ? [{ id: 'notices', label: 'Choose notices…', icon: 'edit' as const, onPick: go(() => setPicking(t)) }] : []),
       // Jovial, 18 Dec: no Follows university line (the RP line always follows its university line)
       // a kept line outside its month: its due date and hold (Edit goes to the same window)
-      ...(uni && t.type !== 'Clawback' && groupOf(t.side, t.status) === 'paid' ? [{ id: 'clawback', label: 'Record clawback', icon: 'minus' as const, onPick: go(() => setClawing(t)) }] : []),
+      // Jovial, 21 Dec: no Record clawback: it's a credit note's type, Less (clawback)
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
       ...(uni && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: go(() => setLeaving(t.app)) }] : []),
       // Jovial, 14 Dec: an RP line Not payable because its claim window ended can be reopened
@@ -547,7 +552,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
-  const anySheet = !!(inv || noPay || raising || creditNote || marking || refunding || picking || keysOf || addTo || leaving || versioning || correcting || clawing || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
+  const anySheet = !!(inv || noPay || raising || creditNote || marking || refunding || picking || keysOf || addTo || leaving || versioning || correcting || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
   useEffect(() => {
     if (!anySheet && inPane) setInPane(false);
   }, [anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -575,7 +580,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setOpenTx(null);
     setRecordAt('');
     if (!inPane) return;
-    [setNoPay, setCreditNote, setMarking, setRefunding, setPicking, setKeysOf, setLeaving, setVersioning, setCorrecting, setClawing, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
+    [setNoPay, setCreditNote, setMarking, setRefunding, setPicking, setKeysOf, setLeaving, setVersioning, setCorrecting, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
     setInPane(false);
   };
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
@@ -682,17 +687,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       />
       {versioning && <VersionSheet t={versioning} ask={ask} by={who.name} onClose={() => setVersioning(null)} onDone={(m) => (setVersioning(null), say(m))} />}
       <CorrectSheet t={correcting} ask={ask} onClose={() => setCorrecting(null)} onDone={(amount, why) => { const t = correcting!; correctLine(t.id, amount, why, money(t.amount, t.currency), who.name); setCorrecting(null); say(`${t.id} corrected to ${money(amount, t.currency)}.`); }} />
-      <ClawbackSheet
-        t={clawing}
-        already={(s.clawbacks ?? []).filter((c) => c.tx === clawing?.id).reduce((n, c) => n + c.amount, 0)}
-        ask={ask}
-        onClose={() => setClawing(null)}
-        onDone={(amount, reason, date) => {
-          recordClawback(clawing!.id, amount, clawing!.currency, reason, date, who.name);
-          say(`Clawback of ${money(amount, clawing!.currency)} recorded on ${clawing!.id}. The RP’s share is set against its next payment.`);
-          setClawing(null);
-        }}
-      />
       <PaidSheet
         draft={paidOut}
         onClose={() => setPaidOut(null)}
@@ -965,6 +959,11 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                     Mark paid
                   </Button>
                 </>
+              )}
+              {!checked && (
+                <span className="cln-bulk__why" role="note">
+                  {VERIFY_FIRST}: {unverified.length === 1 ? unverified[0].app : `${new Set(unverified.map((t) => t.app)).size} applications`}
+                </span>
               )}
               <button type="button" className="cln-linkbtn" onClick={() => setTicked([])}>
                 Clear
@@ -1288,47 +1287,6 @@ function CorrectSheet({ t, onClose, onDone, ask, mode = 'hand' }: { t: Tx | null
         </Field>
         <Field id="ccor-why" label={inv ? 'Why it changes' : 'What was wrong'} required error={tried ? err.why : null} className="iform__wide">
           <TextInput id="ccor-why" value={why} invalid={tried && !!err.why} onChange={(e) => setWhy(e.target.value)} />
-        </Field>
-      </div>
-    </Sheet>
-  );
-}
-
-/** Record clawback (R106): how much the university took back on the line, why, and when. */
-function ClawbackSheet({ t, already, onClose, onDone, ask }: { t: Tx | null; already: number; onClose: () => void; onDone: (amount: number, reason: string, date: string) => void; ask: AskFn }) {
-  const [amount, setAmount] = useState<number | null>(null);
-  const [reason, setReason] = useState('');
-  const [date, setDate] = useState('');
-  const [tried, setTried] = useState(false);
-  useEffect(() => {
-    setAmount(null);
-    setReason('');
-    setDate(todayIso());
-    setTried(false);
-  }, [t]);
-  if (!t) return null;
-  const most = roundMoney((t.received ?? t.amount) - already, t.currency);
-  const err = {
-    amount: amount === null || !(amount > 0) ? 'Enter the amount taken back.' : amount > most + 0.005 ? `At most ${money(most, t.currency)}, what’s left of what was paid.` : null,
-    reason: !reason.trim() ? 'Say why, as the university does.' : null,
-    date: !date ? 'Choose the date.' : date > todayIso() ? 'It can’t be in the future.' : null,
-  };
-  const go = () => {
-    setTried(true);
-    if (Object.values(err).some(Boolean)) return;
-    ask(`Record a clawback of ${money(amount!, t.currency)} on ${t.id}?`, 'Record clawback', <p>{t.uniName} took it back. The RP’s share of it is set against its next payment from GSP, and the RP is told.</p>, () => onDone(amount!, reason.trim(), date));
-  };
-  return (
-    <Sheet open onClose={onClose} center className="iform" title={`Record clawback on ${t.id}`} sub={`${t.uniName} · ${t.student} · paid ${money(t.received ?? t.amount, t.currency)}`} footer={<Foot onClose={onClose} label="Record clawback" onGo={go} />}>
-      <div className="iform__grid">
-        <Field id="ccb-amount" label={`Amount taken back (${t.currency})`} required error={tried ? err.amount : null}>
-          <TextInput id="ccb-amount" inputMode="decimal" value={amount ?? ''} invalid={tried && !!err.amount} onChange={(e) => setAmount(e.target.value.trim() === '' ? null : Number(e.target.value.replace(/,/g, '')))} />
-        </Field>
-        <Field id="ccb-date" label="Date" required error={tried ? err.date : null}>
-          <DateInput id="ccb-date" value={date} invalid={tried && !!err.date} onChange={({ target: { value: v } }) => setDate(v)} />
-        </Field>
-        <Field id="ccb-why" label="Why" required error={tried ? err.reason : null} className="iform__wide" hint="Shown to the RP with its recovery.">
-          <TextInput id="ccb-why" value={reason} placeholder="Like: the student withdrew in the first semester" invalid={tried && !!err.reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>
     </Sheet>

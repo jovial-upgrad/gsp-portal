@@ -782,6 +782,8 @@ export const STATUS_PATH: { [S in Side]: { stop: TxStatus; also: readonly TxStat
 export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string }[] = [...QUICK.map((g) => ({ key: g.key, label: g.label, rpLabel: g.rpLabel })), { key: 'all', label: 'All', rpLabel: 'All' }];
 /** Whether Finance has verified an application's lines (the Review filter on Commission lines, 2 Dec). */
 export const REVIEW_STATES = ['To review', 'Verified'] as const;
+/** Jovial, 21 Dec (engineering walkthrough): why Raise invoice and Mark paid wait (either side). */
+export const VERIFY_FIRST = 'Mark verified first';
 /** QA round 3 (S3): the Review filter's choice that leaves it off. */
 export const REVIEW_ALL = 'Review: all';
 
@@ -909,7 +911,7 @@ export type XeroExport = { id: string; month: string; sales: string[]; bills: st
  * A university takes back commission it paid GSP on a line (the commissions team, 11 Nov, R106): GSP recovers the
  * RP's share of it (what was shared with the RP), set against the RP's next payments. No time limit.
  */
-export type Clawback = { id: string; tx: string; amount: number; reason: string; date: string; by: string; at: number };
+export type Clawback = { id: string; tx: string; amount: number; reason: string; date: string; by: string; at: number; /** Jovial, 21 Dec: raised as a credit note, Less (clawback): its number. */ cn?: string };
 /**
  * A credit note (Jovial, 17 Nov, after the Finance demo): GSP reverses invoiced lines in full, never editing the invoice
  * (the month is closed in Xero). Numbered CN-{invoice}. Each credited line's place is taken by a new line: at the

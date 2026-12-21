@@ -8,6 +8,7 @@
 .clr-head__kicker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); margin: 0; font-size: var(--t-label); color: var(--text-3); }
 .clr-head__title { margin: 0; }
 .clr-head__sub { margin: 0; font-size: var(--t-body); color: var(--text-2); }
+.clr-head__hint { margin: 4px 0 0; font-size: var(--t-caption); color: var(--text-2); }
 .clr-head__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-8); margin-left: auto; }
 .clr-verified { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); font-weight: var(--fw-medium); }
 .clr-review { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--neutral-bg); color: var(--neutral); font-size: var(--t-caption); }

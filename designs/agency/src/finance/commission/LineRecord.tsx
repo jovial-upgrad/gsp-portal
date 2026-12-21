@@ -31,7 +31,7 @@ import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, OWED_UNI, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -248,6 +248,11 @@ export function LineRecord({
             {kicker}
             <h1 className="page__title clr-head__title">{kindOf(t)}</h1>
             <p className="clr-head__sub">{route}</p>
+            {!pane && buttons.some((x) => x.disabled && x.note === VERIFY_FIRST) && (
+              <p className="clr-head__hint" role="note">
+                {VERIFY_FIRST}: {t.app} isn’t verified, so its lines can’t be invoiced or marked paid yet.
+              </p>
+            )}
           </div>
           {!pane && (
             <div className="clr-head__acts lw-top" role="group" aria-label={`${t.id}: actions`}>
@@ -257,7 +262,7 @@ export function LineRecord({
                 </Button>
               )}
               {buttons.map((x) => (
-                <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} title={x.note}>
+                <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} title={x.note} disabled={x.disabled}>
                   {x.label}
                 </Button>
               ))}
@@ -285,7 +290,7 @@ export function LineRecord({
             </Button>
           )}
           {(top?.(t) ?? []).map((x) => (
-            <Button key={x.id} size="sm" variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick}>
+            <Button key={x.id} size="sm" variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick} disabled={x.disabled}>
               {x.label}
             </Button>
           ))}
@@ -308,7 +313,7 @@ export function LineRecord({
           <div className="lw-foot__acts">
             {more(t).filter((x) => x.id !== 'edit').length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t).filter((x) => x.id !== 'edit')} />}
             {main(t).filter((x) => x.id !== 'edit').map((x) => (
-              <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
+              <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} disabled={x.disabled}>
                 {x.label}
               </Button>
             ))}

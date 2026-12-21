@@ -708,8 +708,8 @@ export function recordExport(month: string, sales: string[], bills: string[], by
   setComm((s) => withLog({ ...s, exports: [...(s.exports ?? []), { id: id('xe'), month, sales, bills, by, at: Date.now() }] }, lineLog(by, `${by} exported ${month} for Xero: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} ${bills.length === 1 ? 'bill line' : 'bill lines'}`, [...sales, ...bills].filter((x) => !x.startsWith('wo:')))));
 }
 /** A university's clawback on a line it paid (R106): the RP's share becomes a recovery line, set against its next payment. */
-export function recordClawback(tx: string, amount: number, cur: string, reason: string, date: string, by: string) {
-  setComm((s) => withLog({ ...s, clawbacks: [...(s.clawbacks ?? []), { id: id('cb'), tx, amount, reason, date, by, at: Date.now() }] }, lineLog(by, `${by} recorded a clawback of ${money(amount, cur)} on ${tx}: ${reason}`, [tx])));
+export function recordClawback(tx: string, amount: number, cur: string, reason: string, date: string, by: string, cn?: string) {
+  setComm((s) => withLog({ ...s, clawbacks: [...(s.clawbacks ?? []), { id: id('cb'), tx, amount, reason, date, by, at: Date.now(), ...(cn ? { cn } : {}) }] }, lineLog(by, cn ? `${by} raised credit note ${cn}, Less (clawback), of ${money(amount, cur)} on ${tx}: ${reason}` : `${by} recorded a clawback of ${money(amount, cur)} on ${tx}: ${reason}`, [tx])));
 }
 /**
  * Credit and re-invoice (Jovial, 17 Nov, after the Finance demo): one credit note per original invoice, CN-{invoice},

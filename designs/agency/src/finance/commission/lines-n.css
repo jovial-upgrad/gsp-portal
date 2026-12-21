@@ -49,6 +49,7 @@
 /* the ticked-lines bar */
 .cln-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); margin: 0; padding: var(--sp-12) var(--sp-20); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--primary-soft); }
 .cln-bulk__n { font-size: var(--t-body); font-weight: var(--fw-medium); color: var(--text); }
+.cln-bulk__why { font-size: var(--t-caption); color: var(--text-2); }
 .cln-bulk__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin-left: auto; }
 .cln-bulk__acts .cln-linkbtn { margin-left: var(--sp-8); }
 .cln-bulk__hint { flex-basis: 100%; font-size: var(--t-caption); color: var(--text-2); }

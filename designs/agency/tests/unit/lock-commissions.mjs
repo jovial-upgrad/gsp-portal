@@ -35,7 +35,7 @@ try {
   // Q50: only the agreed RP statuses
   const rpStatuses = new Set(r0.txs.filter((t) => t.side === 'rp').map((t) => t.status));
   ok('Q50 RP lines use only the agreed statuses', [...rpStatuses].every((x) => model.RP_STATUSES.includes(x)), [...rpStatuses].join());
-  ok('Q50 the agreed list (with D24’s Overdue to pay, R106’s To recover and Recovered, R112’s Ready to request and Invoice requested)', model.RP_STATUSES.join() === 'Expected,Waiting for university,Ready to request,Invoice requested,Invoice in review,Approved,Overdue to pay,On hold,Sent back,To recover,Paid,Recovered,Not payable');
+  ok('Q50 the agreed list (with D24’s Overdue to pay, R106’s To recover and Recovered, R112’s Ready to request and Invoice requested)', model.RP_STATUSES.join() === 'Expected,Waiting for university,Ready to request,Invoice pending,Invoice in review,Approved,Overdue to pay,On hold,Re-upload invoice,To recover,Paid,Recovered,Not payable');
   const waitingOk = r0.txs.filter((t) => t.side === 'rp' && t.status === 'Waiting for university').every((t) => {
     const u = r0.byId.get(t.matches) ?? r0.byApp.get(t.app).uniItem.txs[0];
     return u && !['Expected', 'Paid', 'Part paid'].includes(u.status);

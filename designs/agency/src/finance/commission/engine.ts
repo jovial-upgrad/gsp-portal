@@ -1937,6 +1937,10 @@ const paidOf = (state: CommState, t: Pick<Tx, 'id' | 'side'>) => (t.side === 'un
  * difference go on an RP line of its own. Jovial, 17 Dec (3): a More credit note is always a line of its own. Returns the university line to work the RP's line from, or null to skip it.
  */
 function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: CommState): Tx | null {
+  // Jovial, 21 Dec (engineering walkthrough): a plain credit note (More or Less) is between GSP and the university only:
+  // RP and MP lines don't follow it. Only Less (clawback), a clawback record, makes their recovery lines.
+  const plainCn = (x: Tx) => !!x.onCreditNote || !!x.cnMore;
+  if (plainCn(t0)) return null;
   const keptRp = (u: Tx) => {
     const id = state.ids[lineKey(app, 'rp', `${prefix}${u.key.slice(`${app}|uni|`.length)}`)];
     return !!id && !!state.frozen[id];
@@ -1954,14 +1958,14 @@ function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: Com
   // Jovial, 17 Dec: a kept RP line still follows the differences raised before it was kept (its kept amount has them);
   // those raised after it are lines of their own
   // Jovial, 17 Dec (3): a More credit note's plus line is never folded in (it's a line of its own, see above)
-  const all = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited && !x.cnMore);
+  const all = uniTxs.filter((x) => x.adjusts === t0.id && !x.credited && !plainCn(x));
   const adds = keptRp(t0) ? all.filter((x) => foldedIn(x, t0, app, prefix, state)) : all;
   const add = adds.reduce((n, x) => n + x.amount, 0);
   // credited down to nothing: the RP line keeps its amount and is Not payable with the university line
   // Jovial, 17 Dec (B21): a line paid in full and then credited more or less stays paid in full (not paid short).
   // Paid in full is what the university owed on it: the line less its credit notes (a More note is its own receivable)
   const got = t0.received ?? 0;
-  const owedOn = t0.amount + all.filter((x) => x.amount < 0).reduce((n, x) => n + x.amount, 0);
+  const owedOn = t0.amount + uniTxs.filter((x) => x.adjusts === t0.id && !x.credited && !x.cnMore && x.amount < 0).reduce((n, x) => n + x.amount, 0);
   const full = got > 0 && (got >= t0.amount - 0.005 || got >= owedOn - 0.005);
   const amount = add && t0.amount + add > 0.005 ? t0.amount + add : t0.amount;
   return amount === t0.amount && !full ? t0 : { ...t0, amount, ...(full ? { received: amount } : {}) };
