@@ -582,7 +582,7 @@ export function AppDetail({
             {tab === 'submission' && <SubmissionTab a={a} desk={desk} onRef={setRef} say={say} />}
             {tab === 'commission' && withComm && (
               <ViewOnlyProvider on={!commEdit}>
-                <AppCommissionTab a={a} s={s} />
+                <AppCommissionTab a={a} s={s} update={update} me={gsp.name} />
               </ViewOnlyProvider>
             )}
             {tab === 'activity' && <Activity a={a} agency={agency} />}

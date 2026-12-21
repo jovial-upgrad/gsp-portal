@@ -15,6 +15,7 @@ import { COURSES, blockReason, daysTo, earnOf, earnText, intakeState, money, pri
 import { eduDocKey, fullName, pctOf, type DocStatus, type Level as EduLevel, type Owner, type Student, type StudentApp } from './students';
 import { shortDate } from './dates';
 import { STAGES } from './stages';
+import { SEED_TRIGGER_BY, sampleSettings } from '../finance/commission/seed';
 import { currentDocRules, docRuleApplies, docTemplateFor, whenText } from '../admin/data/config';
 
 export const DAY = 86_400_000;
@@ -522,8 +523,14 @@ export type Application = {
   status: StatusKey;
   /** GSP · Finance's commission record (6 Nov); until it's saved, it's worked out from the course and the status. */
   commission?: AppCommission;
-  /** The fee and dates commission is worked out from, filled in by Admissions (9 Nov). */
+  /** The fee and dates commission is worked out from: Finance's Contract details (21 Dec; were Admissions', 9 Nov). */
   fees?: AppFees;
+  /**
+   * Jovial with engineering, 21 Dec (R840): Finance triggered this application's commission lines, once, with who and
+   * when. Until then it has no lines; from then its Contract details are read-only and its lines never re-price from
+   * the application (only Finance's edits on the lines change them).
+   */
+  linesBy?: { by: string; at: number };
   created: number;
   /** When the current status started. */
   since: number;
@@ -1503,7 +1510,25 @@ export function sampleApplications(): Application[] {
     },
   ];
   // Q-C6 (21 Dec): the agency's unread count is worked out from each chat, never written in
-  return list.map((a) => ({ ...a, unread: rpUnread(a) }));
+  return seedTriggered(list.map((a) => ({ ...a, unread: rpUnread(a) })));
+}
+
+/**
+ * Jovial with engineering, 21 Dec (R840): commission lines are made once, by Finance. The seeded applications that
+ * had lines under the old rule (past the status Settings forecasts from with the tuition fee in, or Student enrolled,
+ * or closed after it) count as triggered on the day they reached their status, so their lines and IDs stay as they
+ * were. Those exactly at that status stay untriggered: Finance's task and the Trigger button show on them.
+ */
+export function seedTriggered(apps: Application[]): Application[] {
+  const from = sampleSettings().forecastFrom as StatusKey;
+  const i = STATUS_ORDER.indexOf(from);
+  return apps.map((a) => {
+    if (a.linesBy) return a;
+    const fee = a.fees?.tuition != null;
+    const past = a.status !== 'closed' && STATUS_ORDER.indexOf(a.status) > i && fee;
+    const ended = a.status === 'closed' && (a.end?.stage ?? 0) >= STATUS[from].stage && fee;
+    return a.status === 'enrolled' || past || ended ? { ...a, linesBy: { by: SEED_TRIGGER_BY, at: a.since } } : a;
+  });
 }
 
 /** The next application ID. */

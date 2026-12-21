@@ -1,6 +1,6 @@
 import { STATUS, courseOf, isOpen, ownerOf, type AppFile, type Application, type EndKind, type StatusKey } from './applications';
 import { partnerStudent, sampleStudents, type Student } from './students';
-import { sampleApplications } from './applications';
+import { sampleApplications, seedTriggered } from './applications';
 import { sampleEnrolments } from '../finance/commission/seed';
 import { sampleRps } from '../institution/data/records';
 import { bulkApplications, bulkStudents } from './seedBulk';
@@ -189,7 +189,7 @@ export function withPartnerQuestions(apps: Application[], now = Date.now()): App
 }
 
 /** What GSP's roles start with: the sample agency's applications and students, and the other partners'. */
-export const gspApplications = () => [...sampleApplications(), ...withPartnerQuestions([...partnerApplications(), ...bulkApplications()])];
+export const gspApplications = () => [...sampleApplications(), ...seedTriggered(withPartnerQuestions([...partnerApplications(), ...bulkApplications()]))];
 /**
  * 4 Dec (Jovial: "still 19"): a review state's records (one agency's, as the agency portal's states give them) laid over
  * every agency's, so a GSP role in a review state still sees the whole portal (R430), with that state's changes on top.

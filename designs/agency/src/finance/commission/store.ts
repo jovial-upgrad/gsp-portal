@@ -19,7 +19,7 @@ import { sampleUsers } from '../../admin/data/config';
 import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
-import { addDays as addDaysIso, compute, nextInvoiceNumber, periodCount, settleAll, termsAt, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
+import { addDays as addDaysIso, compute, feesMissing, nextInvoiceNumber, periodCount, settleAll, termsAt, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
 import { COMM_RULES, RECORD_STATUSES, RULE_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
@@ -288,7 +288,6 @@ const endedApp = (a: Application) => a.status === 'closed' || (a.status as strin
 export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enrolment[] {
   // a scenario's world has only its own enrolments
   if (world) return [];
-  const from = STATUS[state.settings.forecastFrom as StatusKey]?.stage ?? 0;
   const handApps = new Set((state.manual ?? []).map((m) => m.app));
   const keptApps = new Set(Object.values(state.frozen).map((f) => f.app));
   const studentOf = (id: string) => students.find((x) => x.id === id);
@@ -299,19 +298,25 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
   const out: Enrolment[] = [];
   for (const a of apps) {
     const ended = endedApp(a);
-    // 17 Nov (after the Finance demo): lines from Confirmation letter received (Settings), as a forecast, until Student enrolled.
-    // Jovial, 2 Dec (E28): an application that ended after that keeps them, Not payable.
-    const reached = a.status === 'enrolled' || (pastAcceptance(a.status) && a.fees?.tuition != null) || (ended && (a.end?.stage ?? 0) >= from && a.fees?.tuition != null);
+    // Jovial with engineering, 21 Dec (R840): an application has commission lines only once Finance triggered them
+    // (Trigger commission lines, once, after Confirmation letter received). No forecast at Confirmation letter
+    // received and no lines made at Student enrolled any more: its stage moving on, or back, changes nothing.
+    const reached = !!a.linesBy;
     const hand = handApps.has(a.id);
     const s = studentOf(a.studentId);
     // E27: only the student's primary application earns; another one keeps only what was already acted on
     const primary = primaryOf(apps, a.studentId, s?.primaryApp) === a.id;
-    const only = !reached ? (hand ? `Not at ${forecastName()} yet: only the lines added by hand count.` : null) : !primary ? 'Not the student’s primary application: no lines are worked out for it; lines already acted on stay.' : undefined;
-    // nothing to show: not at the forecast yet, or a secondary application nobody acted on
+    const only = !reached ? (hand ? 'Commission lines not triggered yet: only the lines added by hand count.' : null) : !primary ? 'Not the student’s primary application: no lines are worked out for it; lines already acted on stay.' : undefined;
+    // nothing to show: not triggered yet, or a secondary application nobody acted on
     if (only === null || (only && !hand && !keptApps.has(a.id))) continue;
     const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
-    const enrolledOnce = a.status === 'enrolled' || (ended && (a.end?.stage ?? 0) >= STATUS.enrolled.stage);
-    const e: Enrolment = { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: s?.nationality, country: s?.country, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: new Date(a.since).toISOString().slice(0, 10), created: new Date(a.created).toISOString().slice(0, 10), uniRef: a.uniRef, ...(enrolledOnce ? { fees: a.fees } : estimateOf(a)) };
+    // the day Finance triggered the lines: what notices and tiers count from (it never moves with the application)
+    const on = new Date(a.linesBy?.at ?? a.since).toISOString().slice(0, 10);
+    // the Contract details Finance entered when it triggered (read-only after); a seeded application missing one still
+    // shows what it assumes
+    // the Contract details as Finance entered them, once complete (every field the terms need); else an estimate from the fee
+    const complete = !!a.fees && a.fees.tuition != null && !contractMissing(a).length;
+    const e: Enrolment = { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: s?.nationality, country: s?.country, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: on, created: new Date(a.created).toISOString().slice(0, 10), uniRef: a.uniRef, ...(complete ? { fees: a.fees } : estimateOf(a)) };
     if (only) e.only = only;
     if (ended && a.end) {
       const day = new Date(a.end.at).toISOString().slice(0, 10);
@@ -321,14 +326,34 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
     // Jovial, 10 Dec: no "Not enrolled after": an estimate stops when Admissions closes or defers the application, or Finance marks its lines Not payable
     const rec = recs.get(a.id);
     if (rec) {
-      const feesSame = JSON.stringify(a.fees ?? null) === JSON.stringify(rec.fees ?? null);
       const late = ended && !rec.withdrawn ? { withdrawn: e.withdrawn, ended: e.ended } : {};
-      out.push({ ...rec, ...(feesSame ? {} : { fees: a.fees }), ...late, ...(only ? { only } : {}) });
+      out.push({ ...rec, ...late, ...(only ? { only } : {}) });
       continue;
     }
     out.push(e);
   }
   return out;
+}
+
+/**
+ * Jovial with engineering, 21 Dec (R840, R841): Finance triggers an application's commission lines, once. What's missing
+ * from its Contract details first (empty: it can), and the trigger itself, recorded on the application by the caller.
+ */
+export function triggerBlock(a: Pick<Application, 'courseId' | 'fees' | 'linesBy' | 'status'>): string {
+  if (a.linesBy) return 'Its commission lines were triggered already: they’re made once.';
+  if (!pastTriggerFrom(a.status)) return `Commission lines are triggered from ${forecastName()}.`;
+  const miss = contractMissing(a);
+  if (!miss.length) return '';
+  return `Add the ${miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`} in Contract details first.`;
+}
+/** At or after the status Finance's trigger opens at (Settings: Confirmation letter received), and not closed. */
+export const pastTriggerFrom = (status: string) => pastAcceptance(status);
+/** What Contract details still needs before the lines can be triggered: the university's terms decide (census dates, units, student type…). */
+export function contractMissing(a: Pick<Application, 'courseId' | 'fees'>): string[] {
+  const { terms } = termsForCourse(a.courseId);
+  const course = ctxOf().course(a.courseId);
+  const country = ctxOf().unis.find((u) => u.id === course?.uni)?.country;
+  return feesMissing({ fees: a.fees }, terms, { country, studentTypes: state.settings.studentTypes, typeCountries: state.settings.studentTypeCountries });
 }
 
 /** Every commission item and transaction, worked out from the store and the portal's applications. */

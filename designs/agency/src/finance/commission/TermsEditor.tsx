@@ -6,7 +6,6 @@
  */
 import { useDirty } from '../../components/useDirty';
 import { useEffect, useMemo, useState } from 'react';
-import { Button } from '../../components/Button';
 import { DateInput } from '../../components/DateInput';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput, TextInput } from '../../components/forms';
@@ -17,7 +16,7 @@ import { CURRENCY } from '../../data/courses';
 import { sampleFx } from '../../admin/data/config';
 import { DATED, PERPETUAL, agreementOf, agreementState, dateText, samplePartners, todayIso, type PartnerDoc } from '../../institution/data/records';
 import { PreviewSheet, downloadDoc } from '../../components/DocView';
-import { BandsEditor, UnitInput, bandsError, numOf, numText, useCommNav } from './parts';
+import { BandsEditor, UnitInput, bandsError, numOf, numText } from './parts';
 import { BandBonusEditor, CondEditor, ExtrasEditor, RateRowsEditor, RuleCard, RuleList, newRowId, bandBonusBad, cleanCond, condOpts, extraBad, rateRowBad, type CondOpts } from './editors';
 import { commLevels, ctxUnis, ipName, levelsOf, newGroupId, saveGroup, saveTerms, termsEffect, uniName, useComm } from './store';
 import {
@@ -213,10 +212,13 @@ function TierRules({ idp, v, set, o }: { idp: string; v: Pick<TermsBody, 'counte
  * The agreement's dates, read-only (Suman, 7 Dec): from the institution partner's New agreement and Renewal documents,
  * the same dates the engine holds enrolments against. Changed only on the partner's Documents.
  */
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 function AgreementDates({ ip }: { ip?: string }) {
   const p = ip ? samplePartners().find((x) => x.id === ip) : undefined;
   const a = p ? agreementOf(p) : null;
-  if (!p || !a) return <p className="ced__docs">No agreement dates on file yet: the partner’s Documents have no New agreement or Renewal with dates.</p>;
+  // 21 Dec (R845): no agreement yet is said once, under the contract (AgreementDocs)
+  if (!p || !a) return null;
   const dated = p.docs.filter((d) => DATED.includes(d.type) && d.start);
   const first = dated.map((d) => d.start).sort()[0];
   const renewed = dated.filter((d) => d.type === 'Renewal').map((d) => d.start).sort().slice(-1)[0];
@@ -248,7 +250,8 @@ function AgreementDocs({ ip, uni }: { ip?: string; uni: string }) {
   const p = ip ? samplePartners().find((x) => x.id === ip) : undefined;
   if (!p) return null;
   const list = p.docs.filter((d) => DATED.includes(d.type)).sort((a, b) => (b.start || b.added).localeCompare(a.start || a.added) || b.added.localeCompare(a.added));
-  if (!list.length) return null;
+  // 21 Dec (R845): terms can be set before the IP is live, with no agreement on file yet
+  if (!list.length) return <p className="ced__docs ced__agrnone">{p.name} has no agreement yet.</p>;
   const ref = (d: PartnerDoc) => ({ name: `${uni}: ${d.type}`, file: d.file });
   return (
     <div className="ced__agrdocs">
@@ -284,7 +287,6 @@ function AgreementDocs({ ip, uni }: { ip?: string; uni: string }) {
 }
 
 function ContractNote({ ip, uni }: { ip?: string; uni: string }) {
-  const nav = useCommNav();
   return (
     <div className="ced__doc">
       <span className="ced__docic" aria-hidden="true">
@@ -295,14 +297,7 @@ function ContractNote({ ip, uni }: { ip?: string; uni: string }) {
         <p className="ced__docs">{ip ? `Kept with ${ipName(ip)}, in its Documents, with each version’s dates.` : 'Kept with the university’s institution partner, in its Documents.'}</p>
         <AgreementDates ip={ip} />
       </div>
-      {/* Jovial, 16 Dec (item 25): no Preview contract here; every agreement and renewal is listed below */}
-      <span className="ced__docacts">
-        {ip && nav?.ip && (
-          <Button variant="secondary" size="sm" iconRight={<Icon name="arrowRight" size={16} />} onClick={() => nav.ip!(ip)}>
-            Open Documents
-          </Button>
-        )}
-      </span>
+      {/* Jovial with engineering, 21 Dec (R845): the IP's agreement to preview and download here; no link away */}
       <AgreementDocs ip={ip} uni={uni} />
     </div>
   );
@@ -386,7 +381,10 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
   const cur = v.currency || home;
   // Jovial, 15 Dec 13:08: every line must have an AUD rate, so terms pay only in a currency Admin › Currency Exchange has
   const fxCodes = ['AUD', ...(sampleFx()[0]?.rows ?? []).map((r) => r.code)];
-  const codes = [...new Set([...(home && fxCodes.includes(home) ? [home] : []), ...fxCodes, ...(v.currency ? [v.currency] : [])])];
+  // Jovial with engineering, 21 Dec (R846): the currencies are the universities' own (from their countries), the
+  // university's first and picked by default; one with no rate in Admin › Currency Exchange is still refused on save
+  const uniCodes = [...new Set(all.map((x) => CURRENCY[x.country as keyof typeof CURRENCY]).filter(Boolean))].sort();
+  const codes = [...new Set([...(home ? [home] : []), ...uniCodes, ...(v.currency ? [v.currency] : [])])];
   const drafted = (Object.keys({ ...v.rates, ...v.fixed }) as Level[]).filter((l) => v.rates[l] !== undefined || v.fixed[l] !== undefined);
   // Jovial, 14 Dec: every program level Admin has on (not only the university's courses' levels), and any already priced
   const levels = v.uni ? [...new Set([...levelsOf(v.uni), ...drafted])] : [];
@@ -407,7 +405,7 @@ export function TermsForm({ open, uni: editUni, preset, seed, me, extra, onClose
     basis: !v.feeBasis ? 'Choose Gross or Net tuition.' : null,
     // Jovial, 15 Dec (engineering walkthrough): every program level has a rate or an amount, more than 0
     // (Jovial, 18 Dec: every level Admin has switched on, taught or not)
-    rates: taught.length && taught.some((l) => !priced.includes(l)) ? `Enter a rate or an amount, more than 0, for every program level (${taught.filter((l) => !priced.includes(l)).join(', ')}).` : !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
+    rates: taught.length && taught.some((l) => !priced.includes(l)) ? `Every program level needs a rate or an amount, more than 0: enter one for ${andList(taught.filter((l) => !priced.includes(l)))}.` : !priced.length && !v.rateRows.length ? 'Enter a rate or an amount for at least one level.' : levels.some((l) => v.rates[l] != null && !(v.rates[l]! > 0 && v.rates[l]! <= 100)) ? 'Rates are numbers from 0 to 100.' : levels.some((l) => v.fixed[l] != null && !(v.fixed[l]! > 0)) ? 'Amounts are more than 0.' : null,
     // Jovial, 14 Dec: a rate by year needs year 1 (the level's rate) and every later year it lists
     years: Object.entries(v.yearRates ?? {}).some(([l, ys]) => ys?.length && v.rates[l as Level] == null) ? 'Enter year 1’s rate for a level paid by year.' : Object.values(v.yearRates ?? {}).some((ys) => ys?.some((y) => !(y >= 0 && y <= 100))) ? 'Enter each year’s rate, from 0 to 100.' : null,
     cap: v.cap != null && !(v.cap > 0) ? 'An amount more than 0, or empty for no cap.' : null,

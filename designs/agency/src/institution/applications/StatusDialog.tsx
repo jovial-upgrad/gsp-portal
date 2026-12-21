@@ -1,5 +1,4 @@
 import { shortDate } from '../../data/dates';
-import { enrolBlock, leaveBlock } from '../../finance/commission/AppFees';
 import { useEffect, useState, type DragEvent } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
@@ -10,7 +9,7 @@ import { OTHER_REASON } from '../../admin/data/config';
 import { useCfg } from '../../admin/data/cfg';
 import { SelectMenu, type MenuOption } from '../../components/SelectMenu';
 import { useShows } from '../../proto/viewOnly';
-import { keyTabLabel, CLOSE_AT, DEFER_KIND, END_HINT, STAGES, STATUS, STATUS_NEEDS, courseOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
+import { CLOSE_AT, DEFER_KIND, END_HINT, STAGES, STATUS, STATUS_NEEDS, courseOf, letterFor, letterOnFile, stageOf, statusText, statusesAt, type Application, type EndKind, type StatusKey } from '../../data/applications';
 import './applications.css';
 
 /**
@@ -48,7 +47,7 @@ const sizeText = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB`
  * letter and at Visa everywhere, and the confirmation letter is just "Confirmation letter": the destination's own
  * name for it (the CAS, the CoE…) is the hint under its upload. Withdrawn carries its line from END_HINT.
  */
-export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, deferBlocked, onAskIntake }: { /** Jovial, 17 Dec: Deferred with no later intake asks the Institution team for one (a task, T109), in the body under the status. */ onAskIntake?: () => void; open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
+export function StatusDialog({ open, a, onCancel, onConfirm, onDefer, deferBlocked, onAskIntake }: { /** Jovial, 17 Dec: Deferred with no later intake asks the Institution team for one (a task, T109), in the body under the status. */ onAskIntake?: () => void; open: boolean; a: Application; onCancel: () => void; onConfirm: (to: StatusPick) => void; /** Q10 (Jovial, 2 Dec): Deferred opens Defer, which picks the new intake and starts its copy. */ onDefer?: () => void; /** Jovial, 3 Dec: why Deferred can't be picked yet (no later intake). */ deferBlocked?: string | null; /** Finance, 1 Dec: open Key details' fees when they're what's missing. */ onFees?: () => void }) {
   const c = courseOf(a);
   const [stage, setStage] = useState<number>(stageOf(a));
   const [k, setK] = useState<string>(a.status);
@@ -96,15 +95,20 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const deferPicked = k.startsWith('end:') && k.split(':')[2] === DEFER_KIND && !!onDefer;
   const deferStuck = deferPicked && !!deferBlocked;
   const picked = k && !k.startsWith('end:') && k in STATUS ? (k as StatusKey) : undefined;
-  const need = picked ? STATUS_NEEDS[picked] : undefined;
+  // Jovial with engineering, 21 Dec (R842): a status that skips past the one that collects the university reference
+  // (e.g. straight to Confirmation letter received) asks for it here, when the application has none yet
+  const refAt = (Object.keys(STATUS_NEEDS) as StatusKey[]).find((x) => STATUS_NEEDS[x]?.reference);
+  const skipsRef = !!picked && !!refAt && !a.uniRef && !a.noRef && STATUS[picked].stage > STATUS[refAt].stage && stageOf(a) <= STATUS[refAt].stage && a.status !== refAt;
+  const need = picked ? (skipsRef ? { ...STATUS_NEEDS[picked], reference: true } : STATUS_NEEDS[picked]) : undefined;
   // the lodger just picked here counts (Visa decision pending asks who lodges, then the proof when it's GSP)
   const letter = picked ? letterFor(picked, a, visaBy || undefined) : undefined;
   // a copy already in Documents (from GSP or the university) counts, so it isn't asked for again
   const onFile = letter ? letterOnFile(a, letter.name) : undefined;
   const mustUpload = !!letter && !onFile;
   const okStatus = !!k && k !== a.status;
-  // Student enrolled needs the fee and dates commission is worked out from (9 Nov)
-  const enrolErr = picked === 'enrolled' && okStatus ? enrolBlock(a) : okStatus ? leaveBlock(a, k) : '';
+  // Jovial with engineering, 21 Dec (R840): no fee gate for Admissions. Contract details are Finance's, entered when
+  // Finance triggers the commission lines (a task at Confirmation letter received), and no status waits on them
+  const enrolErr = '';
   const clean = ref.trim().toUpperCase();
   const refErr = need?.reference && !noRef ? (!clean ? 'Add the university reference ID, or tick No reference ID.' : !REF.test(clean) ? 'Use 3 to 30 letters, numbers or dashes, as the university wrote it.' : '') : '';
   const fileErr = mustUpload && !file ? bad || `Upload the ${letter!.name.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}.` : bad;
@@ -186,11 +190,6 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
               }}
             />
           </Field>
-          {enrolErr && onFees && /Key details/.test(enrolErr) && (
-            <button type="button" className="btn btn--link gstat-fees" onClick={onFees}>
-              Go to {keyTabLabel('contract')} in Key details
-            </button>
-          )}
 
           {/* Jovial, 17 Dec: Deferred with no later intake: why, and the ask to the Institution team (T109), under the status */}
           {deferStuck && (

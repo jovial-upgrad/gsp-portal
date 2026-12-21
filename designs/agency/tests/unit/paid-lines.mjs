@@ -188,12 +188,15 @@ try {
     const noFee = { app: 'GSP-88001', student: 'No fee', rp: 'rp-delhi', course: 'coventry-1', intake: 'Sep 2026', enrolled: '2026-09-30' };
     const r2 = run(engine.settleAll({ ...s, enrolments: [...s.enrolments, noFee] }, ctx, baseExtra));
     const al = r2.byApp.get('GSP-88001');
-    ok('G5: no fee on the application: no lines, and a note saying what Admissions needs to add', al.uniItem.txs.length === 0 && /Waiting for Admissions/.test(al.uniItem.note ?? ''), al.uniItem.note);
-    ok('G5: Student enrolled is blocked until the fee and dates are in', /tuition fee/.test(fees.enrolBlock({ courseId: 'coventry-1' })) && fees.enrolBlock({ courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) }) === '');
-    const scholarshipZero = fees.enrolBlock({ courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) });
-    ok('G5: a scholarship of 0 counts as filled in', scholarshipZero === '');
-    ok('18 Dec: the material fee is no longer asked for', !/material fee/.test(fees.enrolBlock({ courseId: 'coventry-1', fees: { ...fee(19500, 0, '2026-09-21', ['2026-10-16']), material: null } })));
-    ok('1 Dec: past the visa stage needs the fees (leaveBlock)', /tuition fee and scholarship/.test(fees.leaveBlock({ id: 'x', status: 'startdate', courseId: 'coventry-1', fees: { tuition: null, scholarship: null, start: '', census: [], confirmed: [], paid: [] } }, 'enrolconf')) && fees.leaveBlock({ id: 'x', status: 'startdate', courseId: 'coventry-1', fees: fee(19500, 0, '2026-09-21', ['2026-10-16']) }, 'enrolconf') === '');
+    ok('G5: no fee on the application: no lines, and a note saying what Finance needs to add', al.uniItem.txs.length === 0 && /Waiting for Finance/.test(al.uniItem.note ?? ''), al.uniItem.note);
+    // Jovial with engineering, 21 Dec (R840): no fee gate on a status; Finance's Trigger commission lines waits on Contract details
+    const at = (status, f) => ({ courseId: 'coventry-1', status, fees: f });
+    ok('21 Dec: Trigger commission lines waits for the tuition fee in Contract details', /tuition fee/.test(store.triggerBlock(at('acceptrec', undefined))) && store.triggerBlock(at('acceptrec', fee(19500, 0, '2026-09-21', ['2026-10-16']))) === '');
+    ok('21 Dec: a scholarship of 0 counts as filled in', store.triggerBlock(at('acceptrec', fee(19500, 0, '2026-09-21', ['2026-10-16']))) === '');
+    ok('21 Dec: the material fee is not asked for', !/material fee/.test(store.triggerBlock(at('acceptrec', { ...fee(19500, 0, '2026-09-21', ['2026-10-16']), material: null }))));
+    ok('21 Dec: not before Confirmation letter received', /triggered from/.test(store.triggerBlock(at('lodged', fee(19500, 0, '2026-09-21', ['2026-10-16'])))));
+    ok('21 Dec: once only', /made once/.test(store.triggerBlock({ ...at('acceptrec', fee(19500, 0, '2026-09-21', ['2026-10-16'])), linesBy: { by: 'x', at: 1 } })));
+    ok('21 Dec: the fee gate and its status blocks are gone', !('enrolBlock' in fees) && !('leaveBlock' in fees));
   }
 
   /* ---------- G25: no share of a university's bonus to GSP ---------- */

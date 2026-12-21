@@ -153,6 +153,15 @@ export function panelFor(t: IwTask, c: PanelCtx): TaskPanel | null {
       open: { label: 'Open the application’s commission', go: () => c.openApp(app, 'commission') },
     };
   }
+  if (t.rule === 'T114') {
+    // 21 Dec (R841): Finance enters Contract details and triggers the application's lines on its Commission tab
+    const app = appId(t.id.slice(t.rule.length + 1));
+    if (!app) return null;
+    return {
+      body: sec('Trigger commission lines', 'Enter the Contract details from the confirmation letter, then trigger the lines on the application’s Commission tab. They are made once; after that Contract details are read-only.', null),
+      open: { label: 'Open the application’s commission', go: () => c.openApp(app, 'commission') },
+    };
+  }
   if (t.rule === 'T104') {
     const rest = t.id.slice(t.rule.length + 1);
     const app = appId(rest);

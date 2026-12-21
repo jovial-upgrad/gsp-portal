@@ -16,6 +16,8 @@ const by = (who: string, iso: string): Stamp => ({ by: who, at: at(iso) });
 const file = (name: string, kb: number): FileRef => ({ name, size: kb * 1024 });
 const LAV = 'Lav Likhi';
 const RHYTHM = 'Rhythm Jain';
+/** Who triggered the seeded applications' commission lines (R840): Finance's Commissions Executive. */
+export const SEED_TRIGGER_BY = RHYTHM;
 const JOANA = 'Joana Cabrera';
 
 export const sampleSettings = (): Settings => ({
