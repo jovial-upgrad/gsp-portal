@@ -22,12 +22,12 @@ const dlgText = async () => (await p.locator('.gstat').first().innerText()).repl
 const change = async () => { await p.locator('.gstat button', { hasText: /^Change status$/ }).click(); await wait(500); await p.waitForFunction(() => { const g = document.querySelector('.gstat'); return !g || !g.checkVisibility(); }, null, { timeout: 8000 }).catch(() => {}); };
 const open = async () => (await p.locator('.gstat').count()) && (await p.locator('.gstat').first().isVisible());
 // 1 Submitted to university, at its entry status With the university
-await pick('Submitted to university', 'With the university');
+await pick('Submitted to University', 'Additional documents sent to university');
 let t = await dlgText(); ok(/University reference ID/.test(t) && /No reference ID/.test(t), 'Submitted: asks reference or No reference ID');
 await p.locator('#gstat-ref').fill(''); await change(); ok(await open(), 'Submitted: blocked without a reference');
 await p.locator('#gstat-ref').fill('NU-2611407'); await change(); ok(!(await open()), 'Submitted: moves once the reference is in');
 // 2 Conditional offer
-await pick('Offer received', 'Conditional offer');
+await pick('Offer Received', 'Conditional offer');
 t = await dlgText(); ok(/Conditional offer letter/.test(t), 'CoL: asks for the letter');
 if (/already in Documents/.test(t)) { await change(); ok(!(await open()), 'CoL: letter already in Documents, so it moves'); }
 else { await change(); ok(await open(), 'CoL: blocked without the letter'); await p.setInputFiles('#gstat-letter', { name: 'col.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change(); ok(!(await open()), 'CoL: moves once uploaded'); }
@@ -35,7 +35,7 @@ else { await change(); ok(await open(), 'CoL: blocked without the letter'); awai
 await pick('Deposit', 'Unconditional offer'); t = await dlgText(); ok(/Unconditional offer letter/.test(t), 'UoL: asks for the letter'); await change(); ok(await open(), 'UoL: blocked without the letter');
 await p.setInputFiles('#gstat-letter', { name: 'uol.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change(); ok(!(await open()), 'UoL: moves once uploaded');
 // Confirmation letter (2 Dec: was the acceptance letter); 3 Dec: one name everywhere, the destination's own is the hint
-await pick('Confirmation letter', 'Confirmation letter received'); t = await dlgText(); ok(/Confirmation letter/.test(t) && !/Confirmation letter \(/.test(t) && /In the UK this is the Confirmation of Acceptance for Studies \(CAS\)/.test(t), 'Confirmation letter: asks for the Confirmation letter, the CAS only as the hint under it'); await change(); ok(await open(), 'Confirmation letter: blocked without it');
+await pick('Confirmation Letter', /^\s*Confirmation letter received/); t = await dlgText(); ok(/Confirmation letter/.test(t) && !/Confirmation letter \(/.test(t) && /In the UK this is the Confirmation of Acceptance for Studies \(CAS\)/.test(t), 'Confirmation letter: asks for the Confirmation letter, the CAS only as the hint under it'); await change(); ok(await open(), 'Confirmation letter: blocked without it');
 await p.setInputFiles('#gstat-letter', { name: 'coe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change();
 // 17 Nov (after the Finance demo): commission is forecast from Confirmation letter received, so Key details' fees come first
 t = await dlgText(); ok((await open()) && /Add the tuition fee, scholarship and course start date in Key details › Contract details first/.test(t), 'Confirmation letter: with the letter, still waits for the fees in Key details (commission is forecast from here)');
@@ -44,7 +44,7 @@ ok(!(await open()), 'Confirmation letter: Go to the fees in Key details closes t
 // Jovial, 18 Dec (Q12): Contract details is one frame: Edit (the fee link may have opened it), fill, Save
 const cpan = p.locator('[data-keytab="contract"]'); if (!(await p.locator('#cfr-fee').count())) await cpan.locator('.cfr__head button').click(); await p.waitForSelector('#cfr-fee');
 await p.locator('#cfr-fee').fill('17500'); await p.locator('#cfr-schol').fill('0'); await p.locator('#cfr-start').fill('2027-01-25'); await cpan.getByRole('button', { name: 'Save' }).click(); await wait(500);
-await pick('Confirmation letter', 'Confirmation letter received');
+await pick('Confirmation Letter', /^\s*Confirmation letter received/);
 await p.setInputFiles('#gstat-letter', { name: 'coe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }); await change(); ok(!(await open()), 'Confirmation letter: moves once the fees are in' + ((await open()) ? ' (still asks: ' + (await dlgText()).slice(0, 300) + ')' : ''));
 // 3 Visa decision pending (2 Dec: Visa lodgement pending is dropped; who lodges, and the lodgement proof, come in here)
 await pick('Visa', 'Visa decision pending');
