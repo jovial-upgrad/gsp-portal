@@ -149,7 +149,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   const n = edit ? nv.number(from) : 1;
   // Jovial, 16 Dec: the form opens on the latest version's terms (or the one being restored), and says which
   const shownV = edit ? (seed ? vs[seed.n - 1] : vs[vs.length - 1]) : undefined;
-  const shownTag = shownV ? `Version ${shownV.n}` : edit ? undefined : 'Version 1';
+  const shownTag = shownV ? `Version ${shownV.n}` : undefined;
   const dirty = useDirty(open, { v, from });
   const save = () => {
     setTried(true);

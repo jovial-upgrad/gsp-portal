@@ -944,7 +944,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     const vNow = earlierT ? vs.find((v) => v.until === earlierT.until) : vs[vs.length - 1];
     const version = T && tr && vNow ? `${versionLabel(vNow, vs.length)}${pick ? `, chosen by ${pick.by} (${pick.reason})` : ''}` : undefined;
     if (!T) uniNote = `No commission terms for ${u.name} yet.`;
-    else if (p.missing.length) uniNote = `Waiting for Admissions to add the ${p.missing.join(', ')} on the application.`;
+    else if (p.missing.length) uniNote = `Waiting for Finance to add the ${p.missing.join(', ')} in Contract details.`;
     if (T && !p.missing.length) {
       const f = e.fees!;
       const net = (gross: number) => (T.feeBasis === 'Tuition before scholarship' ? gross : gross - netOff(f));

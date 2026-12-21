@@ -387,6 +387,10 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 - **Decision (Jovial, 8 Dec): Dormant is automatic**: agreement signed and no application in the months GSP · Admin sets (6 by default); back to active with its next application; its BDM gets a task to call it (T108).
 - **Decision (Jovial, 8 Dec): Reject is final**: allowed while onboarding is open (Not activated, Verifying, Documents sent back); a new sign-up is needed to try again.
 
+### Commission lines are made once, by Finance (21 Dec; R840–R842)
+
+- **Decision (Jovial with Prince and Abhay, 21 Dec; Jovial 21:04 "replace all 3"):** no commission lines exist until Finance triggers them on the application's Commission tab, once, after entering Contract details (Finance's task T114 from Confirmation letter received). This replaces the forecast lines at Confirmation letter received, the lines made at Student enrolled and the Admissions fee gate (R138). After the trigger Contract details are read-only and status changes never remake or re-price the lines; a withdrawal or close still makes them Not payable.
+
 ### Still open
 
 - Tier thresholds (item 4 below).

@@ -44,7 +44,8 @@ try {
     return own;
   };
   const apps1 = [...apps0];
-  const est = (a, fees) => ({ ...a, status: 'acceptrec', fees: { tuition: 20000, ...(fees ?? {}) } });
+  // 21 Dec (R840): lines exist once Finance triggers them
+  const est = (a, fees) => ({ ...a, status: 'acceptrec', fees: { tuition: 20000, ...(fees ?? {}) }, linesBy: { by: 'Test', at: Date.parse('2026-11-01') } });
 
   /* ---------- E27: only the student's primary application earns ---------- */
   {
@@ -63,7 +64,7 @@ try {
     const { res } = run();
     const kept = res.txs.find((t) => t.side === 'uni' && t.frozen && t.invoice && !t.adjusts && apps0.some((a) => a.id === t.app));
     const x = apps0.find((a) => a.id === kept.app);
-    const y = { ...x, id: 'A-T-NEWPRIMARY', status: 'acceptrec', created: x.created - 1000, fees: { tuition: 20000 } };
+    const y = { ...x, id: 'A-T-NEWPRIMARY', status: 'acceptrec', created: x.created - 1000, fees: { tuition: 20000 }, linesBy: { by: 'Test', at: Date.parse('2026-11-01') } };
     const r = run(apps1.concat(y)).res;
     const still = linesOf(r, x.id, 'uni');
     ok('E27 an invoiced line stays on an application that stops being primary', still.some((t) => t.id === kept.id && t.amount === kept.amount && t.status === kept.status), `${still.map((t) => `${t.id} ${t.status}`)}`);

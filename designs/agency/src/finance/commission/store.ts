@@ -314,7 +314,8 @@ export function enrolmentsOf(apps: Application[], students: StudentLite[]): Enro
     const on = new Date(a.linesBy?.at ?? a.since).toISOString().slice(0, 10);
     // the Contract details Finance entered when it triggered (read-only after); a seeded application missing one still
     // shows what it assumes
-    const complete = !!a.fees && a.fees.tuition != null && a.fees.scholarship != null && !!a.fees.start;
+    // the Contract details as Finance entered them, once complete (every field the terms need); else an estimate from the fee
+    const complete = !!a.fees && a.fees.tuition != null && !contractMissing(a).length;
     const e: Enrolment = { app: a.id, student: s ? fullName(s as Student) : a.studentId, nationality: s?.nationality, country: s?.country, rp: rp?.id ?? '', course: a.courseId, intake: a.intake, enrolled: on, created: new Date(a.created).toISOString().slice(0, 10), uniRef: a.uniRef, ...(complete ? { fees: a.fees } : estimateOf(a)) };
     if (only) e.only = only;
     if (ended && a.end) {

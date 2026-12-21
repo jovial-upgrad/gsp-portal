@@ -985,9 +985,9 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 
 ## Application page (commission) (21 Dec)
 
-- [ ] **Decision: lines are made once, by Finance.** Admissions moves an application to Confirmation letter received with the confirmation letter uploaded (mandatory); Admissions doesn't enter contract details (no fee gate for Admissions). That creates a task in Finance's queue: enter Contract details and **Trigger commission lines**. Trigger works once per application, for Finance only. After it, Contract details are read-only for everyone; the application moving back or forward never recreates or re-prices its lines.
-- [ ] **Question:** does this replace the forecast lines at Confirmation letter received and the all-lines-at-Student-enrolled rule, and the Enrolment confirmation pending fee gate (R138)?
-- [ ] Skipping straight to Confirmation letter received misses the university reference: ask for it (pop-up) when a status is reached by skipping the one that collects it.
+- [x] **Decision: lines are made once, by Finance.** Admissions moves an application to Confirmation letter received with the confirmation letter uploaded (mandatory); Admissions doesn't enter contract details (no fee gate for Admissions). That creates a task in Finance's queue: enter Contract details and **Trigger commission lines**. Trigger works once per application, for Finance only. After it, Contract details are read-only for everyone; the application moving back or forward never recreates or re-prices its lines. Built: Trigger commission lines on the Commission tab, Finance task T114, Contract details View for Admissions; R840, R841 (21 Dec, 3957d76, 0ba8b03, branch trigger-1221).
+- [x] **Question:** does this replace the forecast lines at Confirmation letter received and the all-lines-at-Student-enrolled rule, and the Enrolment confirmation pending fee gate (R138)? Jovial, 21:04: replace all 3 (21 Dec, 3957d76).
+- [x] Skipping straight to Confirmation letter received misses the university reference: ask for it (pop-up) when a status is reached by skipping the one that collects it. R842 (21 Dec, 3957d76).
 - [ ] **Phase 2: milestone gates.** Some statuses can't be skipped the first time (for example Submitted to University, to capture the reference); after the application has passed one once, it moves freely both ways. Built so a rule list can be added later.
 
 ## Commission lines (21 Dec)
@@ -1014,10 +1014,10 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 
 ## Finance › Setup (21 Dec)
 
-- [ ] Add agreement shows "Version 1" at the top (Edit makes the next version from its date).
-- [ ] University terms: every program level must have a rate (no blanks), so a new course always has a fallback.
-- [ ] University terms show the parent IP's agreement to **preview and download** (no Choose file, no link away). Empty state: the IP has no agreement yet (terms can be set before the IP is live).
-- [ ] Currencies come from data (the universities' currencies), the university's own picked by default and changeable.
+- [x] Add agreement shows "Version 1" at the top (Edit makes the next version from its date). R843 (21 Dec, e33c4b0).
+- [x] University terms: every program level must have a rate (no blanks), so a new course always has a fallback. The error names the levels; R844 (21 Dec, e33c4b0).
+- [x] University terms show the parent IP's agreement to **preview and download** (no Choose file, no link away). Empty state: the IP has no agreement yet (terms can be set before the IP is live). R845 (21 Dec, e33c4b0).
+- [x] Currencies come from data (the universities' currencies), the university's own picked by default and changeable. R846 (21 Dec, e33c4b0).
 
 ## Commission overview (21 Dec)
 

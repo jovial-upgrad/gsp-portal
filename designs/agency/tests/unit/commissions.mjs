@@ -268,7 +268,10 @@ try {
     const S0 = await vite.ssrLoadModule('/src/data/students.ts');
     const apps0 = A0.sampleApplications();
     const t0 = apps0.find((a) => a.courseId === 'deakin-5' && A0.STATUS_ORDER.indexOf(a.status) < A0.STATUS_ORDER.indexOf('acceptrec') && a.status !== 'closed') ?? apps0.find((a) => A0.STATUS_ORDER.indexOf(a.status) < A0.STATUS_ORDER.indexOf('acceptrec') && a.status !== 'closed');
-    const mod0 = apps0.map((a) => (a.id === t0.id ? { ...a, status: 'acceptrec', fees: { tuition: 20000 } } : a));
+    const mod0 = apps0.map((a) => (a.id === t0.id ? { ...a, status: 'acceptrec', fees: { tuition: 20000 }, linesBy: { by: 'Test', at: Date.now() } } : a));
+    // 21 Dec (R840): no lines until Finance triggers them
+    const unt = store.enrolmentsOf(apps0.map((a) => (a.id === t0.id ? { ...a, status: 'acceptrec', fees: { tuition: 20000 } } : a)), S0.sampleStudents(''));
+    ok('21 Dec: at Confirmation letter received, no lines until Finance triggers them', !unt.some((e) => e.app === t0.id));
     const ex0 = store.enrolmentsOf(mod0, S0.sampleStudents(''));
     const r0 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex0), store.ctxOf(TODAY), ex0);
     const uni0 = r0.txs.filter((x) => x.app === t0.id && x.side === 'uni');
@@ -307,7 +310,7 @@ try {
     ok('defer: the copy starts at Submitted to university for the new intake, linked back, documents kept, old dates gone', copy.status === A1.DEFER_RESTART && copy.intake === later[0].month && copy.deferredFrom === src.id && copy.files.length === src.files.length && copy.fees?.start === '' && !copy.offer && !copy.uniRef);
     const apps2 = [copy, ...apps1.map((a) => (a.id === old.id ? old : a))];
     // the copy reaches Confirmation letter received again later; until then it makes no estimate, like any application
-    const apps3 = apps2.map((a) => (a.id === copy.id ? { ...a, status: 'acceptrec' } : a));
+    const apps3 = apps2.map((a) => (a.id === copy.id ? { ...a, status: 'acceptrec', linesBy: { by: 'Test', at: Date.now() } } : a));
     const ex3 = store.enrolmentsOf(apps3, S1.sampleStudents(''));
     const r3 = engine.compute(engine.settleAll(state, store.ctxOf(TODAY), ex3), store.ctxOf(TODAY), ex3);
     const oldLines = r3.txs.filter((x) => x.app === old.id && x.forecast && x.status !== 'Not payable');

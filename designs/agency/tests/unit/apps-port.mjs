@@ -33,8 +33,9 @@ try {
   // Jovial, 18 Dec (Q12): one frame with one Edit (FeesFrame), the base commission inside it
   ok('Contract details holds the commission frame (FeesFrame) and the base commission', /contract:[^\n]*\(\s*<>[\s\S]*<FeesFrame[\s\S]*Base commission/.test(panels));
   const fees = src('finance/commission/AppFees.tsx');
-  ok('the fee gate’s messages point to Contract details', (fees.match(/in Key details › Contract details first/g) ?? []).length === 3 && !/in Key details first/.test(fees));
-  ok('the fee gate’s link opens the Contract details tab', /goToFeeRow\(setKeysTab\)/.test(src('gsp/applications/AppDetail.tsx')) && /goToFeeRow\(setKeysTab\)/.test(src('institution/applications/AppDetail.tsx')) && /keyTabLabel\('contract'\)/.test(src('institution/applications/StatusDialog.tsx')));
+  // Jovial with engineering, 21 Dec (R840): no fee gate on Change status; Finance's trigger asks for Contract details
+  ok('21 Dec: Change status has no fee gate', !/enrolBlock|leaveBlock/.test(src('institution/applications/StatusDialog.tsx')) && !/enrolBlock|leaveBlock/.test(fees));
+  ok('21 Dec: Trigger commission lines points to Contract details', /in Contract details first/.test(src('finance/commission/store.ts')) && /Trigger commission lines/.test(src('finance/commission/tabs.tsx')));
 
   // the chat dot for GSP: worked out from the chat
   const m = (from, at) => ({ id: `${from}${at}`, at, from, name: '', text: '' });
