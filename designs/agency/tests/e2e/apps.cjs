@@ -122,7 +122,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.click('#atab-activity'); await p.waitForTimeout(400);
   ok('activity: the conditions answered and sent', (await txt('.aact')).includes('Answered the offer conditions and sent them to GSP'));
   await p.click('#atab-chat'); await p.waitForTimeout(1800);
-  ok('chat: the form card says it’s answered; Meera says she has them', (await txt('.areq--form.is-done .areq__why')).startsWith('Answered and sent to GSP') && (await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)).includes('got the offer conditions'));
+  ok('chat: the form card says it’s answered (no made-up GSP reply, R727)', (await txt('.areq--form.is-done .areq__why')).startsWith('Answered and sent to GSP') && !(await p.$$eval('.msg--gsp', (e) => e.map((x) => x.textContent).join(' '))).includes('got the offer conditions'));
   await p.click('#atab-activity'); await p.waitForTimeout(400);
   ok('Key details stay beside every tab', (await p.$('.abody__side .cdl')) !== null);
 
