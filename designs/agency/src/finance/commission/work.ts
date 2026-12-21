@@ -18,12 +18,12 @@ export type CommRuleKey = keyof typeof COMM_RULES;
 export const commRuleOf = (code: string) => (Object.keys(COMM_RULES) as CommRuleKey[]).find((k) => COMM_RULES[k] === code);
 
 /** 1 Dec: the line statuses each rule's task opens Commission lines on (none: To do's worklists, for exceptions and RP invoices to check). */
-export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER], rpfix: null, window: null, lapsed: null, primary: null };
+export const TASK_STATUSES: Record<CommRuleKey, readonly string[] | null> = { raise: ACTION_FROM.raise, chase: CHASE, fix: null, request: ACTION_FROM.request, check: null, pay: ACTION_FROM.pay, recover: [TO_RECOVER], rpfix: null, window: null, lapsed: null, primary: null, withdrew: null };
 /**
  * Jovial with the commissions team, 2 Dec: the rules whose task is worked in My work itself (its panel lists what to do,
  * with the actions), rather than by opening Commission lines filtered.
  */
-export const IN_PANEL: readonly CommRuleKey[] = ['fix', 'check', 'recover', 'rpfix', 'window', 'lapsed', 'primary'];
+export const IN_PANEL: readonly CommRuleKey[] = ['fix', 'check', 'recover', 'rpfix', 'window', 'lapsed', 'primary', 'withdrew'];
 /** The setup problems T88 makes a task of, by university ('No terms' is T81; 'RP terms not in force' is T103). */
 export const UNI_SETUP = EXCEPTIONS.filter((x) => x.fix !== 'rps' && x.type !== 'No terms').map((x) => x.type);
 
@@ -143,6 +143,14 @@ export function commHits(code: string, comm: CommState, apps: Application[], stu
       const by = new Map<string, Tx[]>();
       uni.filter((t) => notPrimary.has(t.app) && !!t.invoice && (ACTION_FROM.record as readonly string[]).includes(t.status) && !t.credited && !t.adjusts).forEach((t) => by.set(t.app, [...(by.get(t.app) ?? []), t]));
       return [...by.entries()].map(([app, xs]): CommHit => ({ key: `${k}-${app}`, since: at(earliest(xs.map((t) => t.trigger))), ref: app, about: xs[0].uniName, keep: `ip:${ipOfUni(xs[0].uni)}`, vars: { app, student: xs[0].student, university: xs[0].uniName, lines: lines(xs.length) }, txs: xs.map((t) => t.id) }));
+    }
+    case 'withdrew': {
+      // Jovial, 21 Dec (R756, replaces R644): a student withdrew before an invoiced line's date and nothing credited it:
+      // Finance reviews the lines and raises a credit note by hand if the university won't pay. One task per application;
+      // it ends when each line is credited, paid or marked Not payable.
+      const by = new Map<string, Tx[]>();
+      uni.filter((t) => !!t.withdrewWhy).forEach((t) => by.set(t.app, [...(by.get(t.app) ?? []), t]));
+      return [...by.entries()].map(([app, xs]): CommHit => ({ key: `${k}-${app}`, since: at((comm.withdrawals ?? []).find((w) => w.app === app)?.date ?? earliest(xs.map((t) => t.trigger))), ref: app, about: xs[0].uniName, keep: `ip:${ipOfUni(xs[0].uni)}`, vars: { app, student: xs[0].student, university: xs[0].uniName, lines: lines(xs.length) }, txs: xs.map((t) => t.id) }));
     }
     case 'recover':
       return byRp(rp.filter((t) => t.status === TO_RECOVER).map((t) => ({ rp: t.rp, rpName: t.rpName, date: t.trigger, id: t.id })), k);

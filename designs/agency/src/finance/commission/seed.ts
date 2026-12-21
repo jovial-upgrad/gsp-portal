@@ -93,14 +93,14 @@ export const sampleSettings = (): Settings => ({
 
 /* ---------- agreements ---------- */
 
-const terms = (t: Partial<AgreementTerms>): AgreementTerms => ({ shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, details: '', doc: null, ...t });
+const terms = (t: Partial<AgreementTerms>): AgreementTerms => ({ shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, doc: null, ...t });
 const band = (from: number, to: number | null, pct: number): Band => ({ from, to, pct });
 export const sampleAgreements = (): Agreement[] => [
   {
     id: 'ag-std-2024',
     name: 'Standard agreement 2024',
     status: 'Active',
-    ...terms({ share: 70, details: 'Commission is paid on the first year of study only. GSP may recover commission a university claws back.', doc: file('GSP-Partner-Agreement-v2-Aug-2024.pdf', 943) }),
+    ...terms({ share: 70, doc: file('GSP-Partner-Agreement-v2-Aug-2024.pdf', 943) }),
     created: by(LAV, '2024-07-15'),
     updated: by(LAV, '2024-07-15'),
     earlier: [],
@@ -109,17 +109,17 @@ export const sampleAgreements = (): Agreement[] => [
     id: 'ag-std-2026',
     name: 'Standard agreement 2026',
     status: 'Active',
-    ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year. Reaching a higher band raises every earlier enrolment that year.', doc: file('GSP-Standard-Agreement-2026-v2-Jun-2026.pdf', 1025) }),
+    ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, doc: file('GSP-Standard-Agreement-2026-v2-Jun-2026.pdf', 1025) }),
     created: by(LAV, '2026-06-02'),
     updated: by(RHYTHM, '2026-06-20'),
     // edited on 20 Jun: the top band was 82% before
-    earlier: [{ ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, details: 'Bands count the RP’s enrolments in GSP’s financial year.', doc: file('GSP-Standard-Agreement-2026-v1-Jun-2026.pdf', 1002) }), until: '2026-06-20' }],
+    earlier: [{ ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 82)], retro: true, doc: file('GSP-Standard-Agreement-2026-v1-Jun-2026.pdf', 1002) }), until: '2026-06-20' }],
   },
   {
     id: 'ag-vietnam',
     name: 'Vietnam partner agreement',
     status: 'Active',
-    ...terms({ share: 75, payDays: 21, details: 'Pays within 21 days.', doc: file('GSP-Vietnam-Partner-Agreement-2025.pdf', 870) }),
+    ...terms({ share: 75, payDays: 21, doc: file('GSP-Vietnam-Partner-Agreement-2025.pdf', 870) }),
     created: by(LAV, '2024-12-10'),
     updated: by(LAV, '2024-12-10'),
     earlier: [],
@@ -129,7 +129,7 @@ export const sampleAgreements = (): Agreement[] => [
     name: 'Pilot agreement 2023',
     // Jovial, 16 Dec: retired (agreements can be retired again); its RPs moved to Standard agreement 2026
     status: 'Retired',
-    ...terms({ share: 65, payDays: 45, details: 'The first partners’ agreement.' }),
+    ...terms({ share: 65, payDays: 45 }),
     created: by(LAV, '2023-03-01'),
     updated: by(LAV, '2025-06-30'),
     earlier: [],

@@ -12,10 +12,10 @@ import { CURRENCY } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
-import { compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
+import { bandStanding, compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, useComm } from './store';
-import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, shareText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type Notice } from './model';
-import { changesText, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
+import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, shareText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type GroupTerms, type Notice } from './model';
+import { changesText, groupTermsOf, groupWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming } from './words';
 import { UpcomingNote } from './Versions';
 import { mpVersions } from './MpTerms';
 import { agreementOn } from './engine';
@@ -97,6 +97,8 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
   const agV = versionNow(agVs, today) ?? agVs[0];
   const A = agV?.body;
   const agUp = versionsUpcoming(agVs, today).filter((x) => x !== agV);
+  // R753 (Q-REC11): where the RP stands in its agreement's bands today
+  const stand = rec ? bandStanding(s, ctxOf(), rp.id) : null;
   // QA r3b (N8): the engine's own rule (status, listed or in a sales region, region groups included)
   const ctxRp = ctxRps().find((r) => r.id === rp.id);
   const notices = ctxRp ? s.notices.filter((n) => noticeHasRp(n, ctxRp, s.settings.regionGroups)) : [];
@@ -145,15 +147,17 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
           items={[
             ['Agreement', ag.name],
             ['From', <span key="f" className="num">{onSince ? dayText(onSince) : '—'}{nextMove && <UpcomingNote v={{ n: 0, from: nextMove.from }} text={`Moves to ${s.agreements.find((a) => a.id === nextMove.agreement)?.name ?? 'another agreement'}`} />}</span>],
-            ...(agVs.length > 1 && agV ? ([['Version', <span key="v">{`Version ${agV.n} of ${agVs.length}${agV.from ? `, active since ${dayText(agV.from)}` : ''}`}{agUp.map((x) => <UpcomingNote key={x.n} v={x} detail={x.body.shareType === 'Flat' ? `${pct(x.body.share ?? 0)} flat` : bandsText(x.body.bands)} />)}</span>]] as [string, React.ReactNode][]) : []),
-            ['Share of GSP’s commission', A.shareType === 'Flat' ? shareText(A) : <span key="s">{shareText(A)}<span className="rpc-sub num">{A.bands.map((b) => bandsText([b])).join(' · ')}</span></span>],
+            ['Share of GSP’s commission', A.shareType === 'Flat' ? shareText(A) : <span key="s">{shareText(A)}<span className="rpc-sub num">{A.bands.map((b) => bandsText([b])).join(' · ')}</span>{agUp.map((x) => <UpcomingNote key={x.n} v={x} detail={x.body.shareType === 'Flat' ? `${pct(x.body.share ?? 0)} flat` : bandsText(x.body.bands)} />)}</span>],
+            // R753 (Q-REC11): the band the RP is in now, from its enrolments this window (a tiered agreement)
+            ...(stand && A.shareType !== 'Flat' ? ([['Band now', <span key="b" className="num">{`${pct(stand.share)}, ${stand.count} ${stand.count === 1 ? "enrolment" : "enrolments"} in ${stand.window}`}</span>]] as [string, React.ReactNode][]) : []),
             ...(rec.ownFlat != null ? ([['Own terms', `${pct(rec.ownFlat)} flat, in place of the agreement’s share`, 'wide']] as [string, string, 'wide'][]) : []),
             ['Counted per', A.shareType === 'Flat' ? 'Not tiered' : A.countedPer],
             ['Retrospective', A.retro ? (A.retroTop ? 'Yes, once the top band is reached' : 'Yes') : 'No'],
             ['Pay within', `${A.payDays} days of GSP receiving the approved invoice`],
             ['The RP can claim for', `${s.settings.rpClaimMonths} months after the study period ends (Settings)`],
-            ['Registered for tax', rec.abn ? `Yes: GST on GSP’s filled-in invoice, ABN ${rec.abn}` : 'No'],
-            ['Details', A.details || 'None', 'wide'],
+            ['Registered for tax', rec.abn ? `Yes: GST on GSP’s filled-in invoice` : 'No'],
+            // R753 (Q-REC11): the ABN, when it's registered
+            ...(rec.abn ? ([['ABN', <span key="abn" className="num">{rec.abn}</span>]] as [string, React.ReactNode][]) : []),
             ['Document', fileText(A.doc ?? ag.doc), 'wide'],
           ]}
         />
@@ -196,6 +200,59 @@ export function termsFacts(t: CommState['terms'][number], cur: string): ([string
   return termsWords(t, cur)
     .filter(([k]) => k !== 'Currency')
     .map(([k, x]) => (WIDE.has(k) ? [k, x.includes('\n') ? <span key={k} className="cpre">{x}</span> : x, 'wide'] : [k, x]));
+}
+
+/**
+ * An institution partner's Commission tab (Jovial, 21 Dec, R754, Q-REC15): its IP terms from Finance › Setup › Institution
+ * partners (the version in force today), read only, with Edit in Setup; then its universities and whether each has
+ * University terms. No rate, bonus or invoicing card on the record: the terms live in Setup.
+ */
+export function IpCommissionTab({ ip }: { ip: { id: string; name: string } }) {
+  const s = useComm();
+  const today = todayIso();
+  const g = s.groups.find((x) => x.ip === ip.id);
+  const unis = ctxUnis().filter((u) => u.ip === ip.id);
+  const vs = g ? versionsOf<GroupTerms>(groupTermsOf(g), g.earlier) : [];
+  const cv = versionNow(vs, today) ?? vs[0];
+  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
+  const home = ctxUnis().find((u) => u.id === (cv?.body.members[0] ?? unis[0]?.id))?.country;
+  const cur = home ? CURRENCY[home] : '';
+  return (
+    <>
+      {g && cv ? (
+        <Section title="IP terms" id="cip-terms" note={`Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${g.updated.by} on ${dayText(new Date(g.updated.at).toISOString())}.`} action={<SetupButton tab="groups" open={g.id} />}>
+          <Facts items={[...groupWords(cv.body, cur, uniName).map(([k, v]) => [k, v] as [string, React.ReactNode]), ...(up.length ? ([['Changes', <span key="u">{up.map((x) => <UpcomingNote key={x.n} v={x} />)}</span>]] as [string, React.ReactNode][]) : [])]} />
+        </Section>
+      ) : (
+        <Section title="IP terms" id="cip-none">
+          <p className="iempty">No IP terms yet. Finance sets them in Commission Setup › Institution partners.</p>
+        </Section>
+      )}
+      <Section title="Universities" id="cip-unis" note={`${unis.length} ${unis.length === 1 ? 'university' : 'universities'} through ${ip.name}. Each has its own University terms in Setup.`}>
+        {unis.length ? (
+          <ul className="rpc-notices">
+            {unis.map((u) => {
+              const t = s.terms.find((x) => x.uni === u.id);
+              return (
+                <li key={u.id}>
+                  <div className="rpc-notices__row">
+                    <span className="rpc-notices__t">
+                      <span className="rpc-notices__name">
+                        {u.name} <Pill tone={t ? 'ok' : 'grey'}>{t ? 'Terms entered' : 'No terms yet'}</Pill>
+                      </span>
+                      <span className="rpc-notices__sub">{u.country}{g && !(cv?.body.members ?? []).includes(u.id) ? ' · doesn’t count toward the IP tier' : ''}</span>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="rpc-none">No universities linked to {ip.name} yet.</p>
+        )}
+      </Section>
+    </>
+  );
 }
 
 /**

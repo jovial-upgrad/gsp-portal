@@ -1,5 +1,5 @@
 // Jovial, 17 Dec: the test plan's still-failing line cases (rerun): U22 Change status limits (rules 10.3, 17), U23 an
-// agreement that ends later says "ends", U29 a withdrawal credits each invoiced later line on Finance's credit note number,
+// agreement that ends later says "ends", U29 a withdrawal (R756: credits nothing; T113 to review the invoiced lines),
 // U41 a line's one date is its Invoice on date (rule 3.2), B11 N18 carries the payment reference, B15 a recovery partly
 // set off shows what's left, B25/C60 no hand-set hold in the seed (GSP-23490's line is the master partner's).
 //   cd designs/agency && node tests/unit/line-fixes-1712.mjs
@@ -61,8 +61,8 @@ const byId = (r, id) => r.res.byId.get(id);
   ok(/agreement ends 18 Apr 2026/.test(t2?.heldWhy ?? '') && !/ended/.test(t2?.heldWhy ?? ''), 'U23 an end still to come: “ends”', t2?.heldWhy);
 }
 
-/* U29 (Jovial, 17 Dec, keeps 15 Dec Q49/Q50): Student withdrew credits each invoiced later line in full on Finance's own
-   credit note number; lines not invoiced are Not payable; the RP's lines follow by the credit note rules */
+/* U29, R756 (Jovial, 21 Dec, replaces R644): Student withdrew credits nothing; an invoiced later line stays Invoiced and
+   T113 asks Finance to review it; lines not invoiced are Not payable */
 {
   store.resetComm();
   const now = () => E.compute(E.settleAll(store.commState(), ctx, extra), ctx, extra);
@@ -72,24 +72,19 @@ const byId = (r, id) => r.res.byId.get(id);
   store.raiseInvoice(u.uni, ['T00492055'], 'Test', 'INV-9020');
   r = now();
   ok(['Invoiced', 'Overdue'].includes(r.byId.get('T00492055').status) && r.byId.get('T00492055').invoice === 'INV-9020', 'U29 T00492055 is invoiced on INV-9020', r.byId.get('T00492055').status);
-  // the number is checked as Credit note checks it: not empty, not already used, not typed twice
-  const taken = credit.takenNumbers();
-  ok(credit.cnNumberErr('', taken) === 'Enter the credit note’s number.', 'U29 an empty credit note number is refused');
-  ok(credit.cnNumberErr('INV-9020', taken) === 'That number is already used.', 'U29 a number already used is refused');
-  ok(credit.cnNumberErr('CN-W1', taken, ['CN-W1']) === 'That number is already used.' && credit.cnNumberErr('CN-W1', taken) === null, 'U29 the same number twice in one form is refused; a new one is fine');
-  const made = store.studentWithdrew('GSP-23510', '2026-12-01', 'The university said so', 'Test', [{ tx: 'T00492055', invoice: 'INV-9020', uni: u.uni, number: 'CN-W1' }], undefined, extra);
+  // Jovial, 21 Dec (R756, replaces R644): a withdrawal credits nothing; the invoiced line stays Invoiced for Finance's T113 review
+  store.studentWithdrew('GSP-23510', '2026-12-01', 'The university said so', 'Test');
   r = now();
-  ok(made.join() === 'CN-W1', 'U29 the credit note takes Finance’s number', made);
   const inv = r.byId.get('T00492055');
-  const cn = r.txs.find((x) => x.adjusts === 'T00492055' && x.invoice === 'CN-W1');
-  ok(!!cn && Math.abs(cn.amount + u.amount) < 0.01, 'U29 T00492055 is credited in full on CN-W1', cn && [cn.amount, u.amount]);
-  ok(inv.status === 'Paid' && inv.creditSettled && !inv.withdrewWhy, 'U29 the credited line is settled by its credit note (nothing left to credit by hand)', [inv.status, inv.withdrewWhy]);
+  ok(!r.txs.some((x) => x.adjusts === 'T00492055' && x.type === 'Credit note'), 'R756 no credit note is raised on the invoiced line');
+  ok(['Invoiced', 'Overdue'].includes(inv.status) && /stays invoiced/.test(inv.withdrewWhy ?? ''), 'R756 the invoiced line stays invoiced, saying why', [inv.status, inv.withdrewWhy]);
+  const W = await vite.ssrLoadModule('/src/finance/commission/work.ts');
+  const hits = W.commHits('T113', store.commState(), appsMod.sampleApplications(), studentsMod.sampleStudents(''));
+  ok(hits.some((h) => h.ref === 'GSP-23510' && (h.txs ?? []).includes('T00492055')), 'R756 T113 makes a task for Finance to review the invoiced line', hits.map((h) => h.ref));
   ok((store.commState().withdrawals ?? []).some((w) => w.app === 'GSP-23510' && w.date === '2026-12-01'), 'U29 the withdrawal is recorded');
   ok(r.byId.get('T00492056')?.status === 'Not payable', 'U29 the later line not invoiced is Not payable', r.byId.get('T00492056')?.status);
-  ok(rp0.length > 0 && rp0.every((x) => r.byId.get(x.id)?.status === 'Not payable'), 'U29 the RP’s unpaid matching lines (not kept) are Not payable', rp0.map((x) => [x.id, r.byId.get(x.id)?.status]));
-  ok(!r.txs.some((x) => x.side === 'rp' && x.app === 'GSP-23510' && x.type === 'Recovery'), 'U29 nothing kept on the RP side, so no Recovery');
   ok(r.byId.get('T00492054')?.status === 'Ready to invoice' && !r.byId.get('T00492054')?.withdrewWhy, 'U29 a line dated before the withdrawal is untouched');
-  ok(store.commState().logs.some((l) => /withdrew on 2026-12-01/.test(l.text)) && store.commState().logs.some((l) => /CN-W1/.test(l.text)), 'U29 the withdrawal and the credit note are logged');
+  ok(store.commState().logs.some((l) => /withdrew on 2026-12-01/.test(l.text)), 'U29 the withdrawal is logged');
   store.resetComm();
 }
 /* U29: a withdrawal left with an invoiced line not credited (no credit note number given) keeps it Invoiced with Credit note */
@@ -99,7 +94,7 @@ const byId = (r, id) => r.res.byId.get(id);
     st.withdrawals = [...(st.withdrawals ?? []), { id: 'wd-t', app: 'GSP-23510', date: '2026-12-01', reason: 'The university said so', by: 'Test', at: Date.parse('2026-12-11') }];
   });
   const inv = byId(r, 'T00492055');
-  ok(inv && ['Invoiced', 'Overdue'].includes(inv.status) && /not credited yet/.test(inv.withdrewWhy ?? '') && credit.canCreditNote([inv], (u) => u, r.res), 'U29 left uncredited: stays Invoiced, says so, Credit note offered', inv && [inv.status, inv.withdrewWhy]);
+  ok(inv && ['Invoiced', 'Overdue'].includes(inv.status) && /stays invoiced/.test(inv.withdrewWhy ?? '') && credit.canCreditNote([inv], (u) => u, r.res), 'U29 left uncredited: stays Invoiced, says so, Credit note offered', inv && [inv.status, inv.withdrewWhy]);
   ok(byId(r, 'T00492051')?.status === 'Not payable', 'U29 …and the RP’s matching line is Not payable', byId(r, 'T00492051')?.status);
 }
 

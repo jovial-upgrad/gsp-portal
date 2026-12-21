@@ -13,7 +13,7 @@ import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
 import { UpcomingNote, VersionsSheet } from './Versions';
 import { RpListSheet, type RpListRow } from './RpListSheet';
-import { agreementWords, chargeText, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
+import { agreementWords, chargeText, groupTermsOf, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
 import { AgreementShare, MpTermsForm, MpTermsTab, ShareSteps, mpsWithoutTerms, type MpForm } from './MpTerms';
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
@@ -1223,4 +1223,3 @@ const agTermsOf = (a: { id: string; name: string; status: unknown; created: unkn
   const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
   return body;
 };
-const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, tierCond: g.tierCond, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });

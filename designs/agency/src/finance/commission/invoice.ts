@@ -39,7 +39,7 @@ export function uniInvoice(state: CommState, inv: { number: string; date: string
     from: state.settings.gsp,
     to: { name: uni.name, lines: [uni.country] },
     // William (Finance), 7 Dec: each line's own transaction date (the day it's earned) on the invoice
-    columns: ['Transaction ID', 'Transaction date', 'GSP ID', 'Student', 'Course', 'Intake', 'What it’s for', 'Amount'],
+    columns: ['Transaction ID', 'Line date', 'GSP ID', 'Student', 'Course', 'Intake', 'What it’s for', 'Amount'],
     rows: txs.map((t) => [t.id, t.trigger ? dayText(t.trigger) : '—', t.app, t.student, t.course, t.intake, t.what, money(t.amount, t.currency)]),
     totals: Object.entries(sums).flatMap(([c, n]) => {
       // C6: GST on GSP's invoices to universities where Settings has a rate (Australia 10%); worked out per line by the engine

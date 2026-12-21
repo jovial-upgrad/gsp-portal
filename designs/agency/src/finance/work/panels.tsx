@@ -50,6 +50,7 @@ const LEAD: Partial<Record<CommRuleKey, string>> = {
   request: 'GSP has been paid for these. Ask the RP for its invoice.',
   pay: 'The RP’s invoice is approved. Pay it, then mark the lines paid.',
   window: 'Not invoiced yet, and their invoice window closes soon. Once it closes, the university can refuse them.',
+  withdrew: 'The student withdrew before these lines’ dates, after they were invoiced. Nothing was credited automatically: check with the university, then raise a credit note on each line it won’t pay (open the line, then Credit note), or record the payment if it pays.',
   lapsed: 'Past the university’s invoice window and never invoiced: the university can refuse them. Adjust them in Xero, then mark each Not payable (open a line, then Mark not payable). If the university still takes the invoice, raise it instead.',
 };
 

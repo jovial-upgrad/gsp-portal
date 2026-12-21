@@ -112,7 +112,7 @@ const options = (list: readonly string[]) =>
 /* ---------- Agreement ---------- */
 
 type AgDraft = AgreementTerms & { id: string; name: string };
-const blankAg = (): AgDraft => ({ id: '', name: '', shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, details: '', doc: null });
+const blankAg = (): AgDraft => ({ id: '', name: '', shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, doc: null });
 
 /** Add and Edit Agreement (the PRD's form): name and its document (required, 13 Nov), share or bands, how they're counted, what's passed on, pay within. */
 export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersions }: { open: boolean; edit: Agreement | null; /** An earlier version's terms, to restore as a new version (2 Dec). */ seed?: { body: AgreementTerms; n: number }; me: string; onClose: () => void; onSaved: (name: string) => void; onVersions?: () => void }) {

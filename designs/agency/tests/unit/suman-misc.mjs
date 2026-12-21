@@ -34,8 +34,8 @@ try {
   ok('no days in Settings: no reminders', !engine.commNotes(off, res, (x) => x, TODAY).some((n) => n.code === 'N29'));
   const t = res.txs.find((x) => x.side === 'uni' && x.trigger);
   const doc = inv.uniInvoice(s, { number: 'INV-1', date: TODAY, uni: t.uni }, [t], { name: t.uniName, country: 'Australia' });
-  const col = doc.columns.indexOf('Transaction date');
-  ok('the invoice has a Transaction date column', col === 1);
+  const col = doc.columns.indexOf('Line date');
+  ok('the invoice has a Line date column (R759)', col === 1);
   ok('it is the line’s own date', doc.rows[0][col] && doc.rows[0][col] !== '—', doc.rows[0][col]);
 } finally {
   await vite.close();

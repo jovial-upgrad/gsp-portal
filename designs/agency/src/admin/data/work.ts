@@ -258,5 +258,7 @@ export const sampleRules = (): TaskRule[] => [
   // Jovial, 15 Dec 13:44: a student's primary application changed; the old one still has invoiced lines to credit by hand
   // Jovial, 15 Dec: renumbered from T107, which the post-deposit interview already has
   r('T111', 'Commission', 'Institution partner', 'Primary application changed', 'The student’s primary application changed and the old one still has invoiced lines', 'Credit {student}’s invoiced lines on {app} ({lines}): no longer the primary application', 'q-comm-ip', d(3), 'pool', 'The lines are credited (Credit note) or marked Not payable'),
+  // Jovial, 21 Dec (R756, replaces R644): a withdrawal credits nothing; Finance reviews the invoiced lines after it
+  r('T113', 'Commission', 'Institution partner', 'Student withdrew after invoicing', 'A student withdrew before the date of a line already invoiced, and the line isn’t credited', 'Review {student}’s invoiced lines on {app} ({lines}): the student withdrew', 'q-comm-ip', d(3), 'pool', 'Each line is credited (Credit note), paid or marked Not payable'),
   r('T98', 'Commission', 'Notice', 'Notice with no RPs', 'A notice is saved with no RPs, Master Partners or regions to get it yet (and hasn’t ended); picking them issues it (R423)', 'Select the RPs for the notice {notice}', 'q-rp-ops', d(2), 'fewest', 'RPs are picked (it’s issued), or it ends'),
 ];

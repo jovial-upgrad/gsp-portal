@@ -23,7 +23,8 @@ import { useComm } from '../../finance/commission/store';
 import { mpTermsOn } from '../../finance/commission/engine';
 import { mpVersions } from '../../finance/commission/MpTerms';
 import { versionNow } from '../../finance/commission/words';
-import { MP_MODELS } from '../../finance/commission/model';
+import { MP_MODELS, MP_MODEL_LABEL } from '../../finance/commission/model';
+import { SetupButton } from '../../finance/commission/parts';
 import { Confirm } from './Confirm';
 import { MpCommEmail, mpCommKey, mpCommSeed } from './MpCommEmail';
 import { useCommEmail } from '../../data/rpCommEmail';
@@ -531,11 +532,11 @@ function MpPage({
         )}
 
         {tab === 'commission' && !noCommission && (
-            <Section title="Commission terms" id="omp-terms">
+            <Section title="Commission terms" id="omp-terms" note={terms ? `Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${terms.rec.updated.by} on ${dateText(new Date(terms.rec.updated.at).toISOString().slice(0, 10))}.` : undefined} action={terms ? <SetupButton tab="mps" open={m.id} /> : undefined}>
               {/* Jovial, 2 Dec: one source, Finance's Setup › Master partner terms; read only here */}
               <Facts
                 items={[
-                  ['How GSP pays it', terms ? terms.T.model : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
+                  ['How GSP pays it', terms ? MP_MODEL_LABEL[terms.T.model] : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
                   ...(terms
                     ? ([
                         ['Share of what GSP earns', <span key="s" className="num">{terms.T.share}%{terms.T.model === MP_MODELS[1] && terms.T.fromRp ? ' (taken from the RP’s share)' : ''}</span>],

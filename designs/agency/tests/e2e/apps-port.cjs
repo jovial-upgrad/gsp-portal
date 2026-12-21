@@ -100,7 +100,7 @@ const keyVal = async (p, k) => (await p.locator('.akeys__panel:not([hidden]) dt'
       const { ctx, p, errs } = await open(b, 'gsp-finance', width);
       await nav(p, 'Applications');
       await p.locator('main tbody tr').first().click(); await wait(1500);
-      ok((await tabs(p)).includes('Contract'), `${W} GSP · Finance: Contract details shows`);
+      ok((await tabs(p)).includes('Contract details'), `${W} GSP · Finance: Contract details shows`);
       ok(errs.length === 0, `${W} GSP · Finance: no page errors ${errs.join(' | ')}`);
       await ctx.close();
     }

@@ -443,6 +443,7 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
       sidebar={sidebar}
       footer={<AccountMenu name={user.name} org={org} email={user.email} onSignOut={onSignOut} />}
       tools={<ThemeToggle />}
+      corner={<InboxButtons glass notes={mpNotes} anns={[]} read={readNotes} setRead={setReadNotes} onOpen={(t) => 'page' in t && t.page === 'earnings' && go('earnings')} onCourses={() => go('courses')} />}
       topEnd={
         <div className="topend">
           <InboxButtons notes={mpNotes} anns={[]} read={readNotes} setRead={setReadNotes} onOpen={(t) => 'page' in t && t.page === 'earnings' && go('earnings')} onCourses={() => go('courses')} />

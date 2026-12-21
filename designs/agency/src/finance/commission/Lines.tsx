@@ -294,7 +294,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       col('gst', 'GST', 'Money', (t) => gstOf(t)),
       col('total', 'Total incl. GST', 'Money', (t) => totalOf(t)),
       col('aud', 'AUD', 'Money', (t) => t.aud?.aud),
-      col('txdate', 'Transaction date', 'Dates and documents', (t) => txDateOf(t, s)),
+      col('txdate', 'Line date', 'Dates and documents', (t) => txDateOf(t, s)),
       col('due', 'Due', 'Dates and documents', (t) => t.due),
       col('invoice', 'Invoice', 'Dates and documents', (t) => t.invoice),
       col('bill', 'Bill', 'Dates and documents', (t) => t.bill),
