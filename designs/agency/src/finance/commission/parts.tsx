@@ -15,7 +15,7 @@ import './commission.css';
 
 /**
  * Where Commissions goes from a Commission tab (Jovial, 9 Nov): its role's portal gives this, so only Commissions (GSP ·
- * Finance) sees "Edit in Setup" and "Add RP record"; every other role reads the tabs without them.
+ * Finance) sees "Edit in Setup"; every other role reads the tabs without them.
  */
 export type CommNav = { setup: (tab: SetupTab, open?: string) => void; rp?: (id: string) => void; app?: (id: string) => void; /** An institution partner's Documents (2 Dec, A1: the contract lives there). */ ip?: (id: string) => void };
 export type SetupTab = 'rps' | 'agreements' | 'notices' | 'terms' | 'groups' | 'mps' | 'settings';
@@ -312,9 +312,10 @@ export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, 
     case READY_RP:
       return { main: 'Soon', sub: 'GSP asks you to invoice it next', card: 'GSP asks you to invoice it soon' };
     default:
-      if (!t.due) return { main: 'Date to come', card: 'date to come' };
-      if (t.due >= today) return { main: `About ${was}`, card: `about ${was}` };
-      return { main: `When ${t.uniName} pays GSP`, sub: `Was expected about ${was}`, card: `once ${t.uniName} pays GSP` };
+      // Jovial, 21 Dec (R758, Q-TXN12): no estimated date: the university line's due date, else Not set yet; it's paid once the university pays GSP
+      if (!t.due) return { main: 'Not set yet', sub: `Once ${t.uniName} pays GSP`, card: `once ${t.uniName} pays GSP` };
+      if (t.due >= today) return { main: was, sub: `Due from ${t.uniName}; paid once it pays GSP`, card: `once ${t.uniName} pays GSP` };
+      return { main: `Once ${t.uniName} pays GSP`, sub: `Was due from ${t.uniName} ${was}`, card: `once ${t.uniName} pays GSP` };
   }
 }
 /** The Due cell on the RP's own lines (N1): what happens next, never a past date to wait for. */

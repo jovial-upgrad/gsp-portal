@@ -86,8 +86,8 @@ const TABS = ['Overview', 'Documents', 'Terms', 'Application', 'Log'];
       // QA r3b (S3): and not settled: no Paid, Credited or Not payable line, and the filter says what it means
       const toSt = await p.locator('main tbody .clines__st .dpill').allInnerTexts();
       ok(toSt.length > 0 && !toSt.some((x) => /^(Paid|Credited|Not payable)$/.test(x.trim())) && toN < allN, `S3: To review leaves out settled lines (${toN} of ${allN}: ${[...new Set(toSt)].join(', ')})`);
-      // Jovial, 3 Dec: To review is Ready to invoice lines, plus Expected lines due within Commission settings' 30 days
-      ok(/To review: Ready to invoice lines, plus Expected lines due within 30 days \(Commission settings\)/.test(await p.locator('#clines-review-hint').innerText().catch(() => '')), '3 Dec: the filter’s hint says what To review means, with the days from Commission settings');
+      // Jovial, 21 Dec (R746): To review is Ready to invoice lines; no Expected window
+      ok(/To review: Ready to invoice lines, past the visa stage/.test(await p.locator('#clines-review-hint').innerText().catch(() => '')), '21 Dec: the filter’s hint says To review is Ready to invoice lines, with no days window');
       ok(toSt.every((x) => /^(Ready to invoice|Expected)$/.test(x.trim())), `3 Dec: To review holds only Ready to invoice and Expected lines (${[...new Set(toSt)].join(', ')})`);
       await pickReview('Verified');
       const ids = await p.locator('main tbody tr td .cln-id').allInnerTexts().catch(() => []);

@@ -747,9 +747,10 @@ export const rankLabel = (r: Rank) => RANKS[r].label;
 export type KeyTab = 'course' | 'more' | 'contract';
 /** `tab`: the one-word name on Key details' tab row (UI review A6, 8 Dec); `label` stays the name in sentences and links. */
 export const KEY_TABS: { key: KeyTab; label: string; tab: string; gsp?: boolean }[] = [
-  { key: 'course', label: 'Course details', tab: 'Course' },
-  { key: 'more', label: 'Additional details', tab: 'Additional' },
-  { key: 'contract', label: 'Contract details', tab: 'Contract', gsp: true },
+  // Jovial, 21 Dec (R755, R360): the tabs read the full labels
+  { key: 'course', label: 'Course details', tab: 'Course details' },
+  { key: 'more', label: 'Additional details', tab: 'Additional details' },
+  { key: 'contract', label: 'Contract details', tab: 'Contract details', gsp: true },
 ];
 export const keyTabLabel = (k: KeyTab) => KEY_TABS.find((t) => t.key === k)!.label;
 

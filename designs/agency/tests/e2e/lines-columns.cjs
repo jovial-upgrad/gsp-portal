@@ -1,4 +1,4 @@
-// Finance, 1 Dec: Commission lines shows Course, Transaction date, GST (AUD) and Calculation ID; lines worked out on a
+// Finance, 1 Dec: Commission lines shows Course, Line date, GST (AUD) and Calculation ID; lines worked out on a
 // promotion are tagged and can be filtered; Export CSV downloads the table's columns; nothing wider than the page.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -64,7 +64,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       // Jovial with Suman, 8 Dec: Export CSV picks its columns, every one ticked at first
       await p.locator('#clines-export').click().then(() => p.getByRole('menuitem', { name: 'Export CSV' }).click()); await wait(500);
       const sheet = p.getByRole('dialog');
-      const want = ['Line ID', 'Type', 'What it’s for', 'Application', 'Student', 'RP', 'Master partner', 'University', 'Course', 'Destination', 'Sales region', 'BDM', 'Intake', 'Currency', 'Course fee', 'Amount', 'GST', 'Total incl. GST', 'AUD', 'Transaction date', 'Due', 'Invoice', 'Bill', 'Status', 'Application stage', 'Application status', 'Enrolment status', 'Terms applied', 'Calculation ID'];
+      const want = ['Line ID', 'Type', 'What it’s for', 'Application', 'Student', 'RP', 'Master partner', 'University', 'Course', 'Destination', 'Sales region', 'BDM', 'Intake', 'Currency', 'Course fee', 'Amount', 'GST', 'Total incl. GST', 'AUD', 'Line date', 'Due', 'Invoice', 'Bill', 'Status', 'Application stage', 'Application status', 'Enrolment status', 'Terms applied', 'Calculation ID'];
       const sheetText = await sheet.innerText();
       ok(want.every((w) => sheetText.includes(w)), `the picker lists every field${want.filter((w) => !sheetText.includes(w)).length ? ` (missing ${want.filter((w) => !sheetText.includes(w)).join(', ')})` : ''}`);
       let [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), sheet.getByRole('button', { name: 'Download CSV' }).click()]);
@@ -85,7 +85,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       ok(await p.locator('.cln-filters #clines-other').count() === 1, 'RP (the other side) is a main filter on the Universities view');
       if (dl) {
         const head = fs.readFileSync(await dl.path(), 'utf8').split('\n')[0];
-        ok(['Calculation ID', 'Promotion', 'Course', 'Transaction date', 'GST', 'Total incl. GST'].every((c) => head.includes(c)), 'the CSV has the table’s columns: ' + head.slice(0, 160));
+        ok(['Calculation ID', 'Promotion', 'Course', 'Line date', 'GST', 'Total incl. GST'].every((c) => head.includes(c)), 'the CSV has the table’s columns: ' + head.slice(0, 160));
       }
     }
     if (width === 1440) {

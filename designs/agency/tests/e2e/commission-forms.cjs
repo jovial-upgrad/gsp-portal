@@ -7,7 +7,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const FORMS = [
-  ['RP records', 'Add RP record', []],
+  // R747 (21 Dec): no Add RP record
   ['Agreements', 'Add agreement', ['The agreement', 'The RP’s share', 'Payment']],
   ['Notices', 'Add Notice', ['The notice', 'Who gets it', 'Which enrolments count', 'What the RP gets']],
   // 2 Dec (A11): optional sections fold until used (15 Dec: Nesil's layout, no section map)

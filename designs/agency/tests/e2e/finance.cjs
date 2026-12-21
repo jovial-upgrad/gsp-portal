@@ -79,8 +79,8 @@ const EDIT = /^(Add|Edit|Save|Delete|Remove|New (mail|application|announcement|M
   }
   // round 3 (README › Commission tabs): the RP's Commission tab reads its record; Finance changes it in Setup
   await tab('Commission').click(); await wait(400);
-  const setupBtn = p.locator('main [role=tabpanel]').getByRole('button', { name: /^(Edit in Setup|Add RP record)$/ }).first();
-  ok((await setupBtn.count()) === 1, 'Recruitment partner › Commission: Edit in Setup (or Add RP record)');
+  const setupBtn = p.locator('main [role=tabpanel]').getByRole('button', { name: /^Edit in Setup$/ }).first();
+  ok((await setupBtn.count()) === 1, 'Recruitment partner › Commission: Edit in Setup');
   await setupBtn.click(); await p.waitForSelector('[role=dialog]', { timeout: 30000 }).catch(() => {}); await wait(600);
   ok((await p.locator('.shell__side nav button[aria-current=page]').innerText()).trim() === 'Setup' && (await p.locator('[role=dialog]').count()) === 1, 'Recruitment partner › Commission: opens Setup with the RP’s record form');
   await p.keyboard.press('Escape'); await wait(400);

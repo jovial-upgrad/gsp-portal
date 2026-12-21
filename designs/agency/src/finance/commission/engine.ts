@@ -1269,10 +1269,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (e.assumed?.length) t.trace = [...(t.trace ?? []), step('Estimate', `The student isn’t enrolled yet. Assumed until Admissions fills it in: ${e.assumed.join(', ')}.`)];
       }
       if (t.type === 'Clawback') t.status = 'Paid';
-      // Jovial, 17 Dec (U29): withdrew before an invoiced line's date, and the line isn't credited (Student withdrew credits
-      // it, so only a line left over): it stays Invoiced, with Credit note to raise
+      // Jovial, 21 Dec (R756, replaces R644): withdrew before an invoiced line's date: nothing credits it automatically; it
+      // stays Invoiced, and Finance's T113 task asks to review it and raise a credit note by hand
       if (e.withdrawn && t.invoice && !isHand(t) && !t.credited && !t.adjusts && !t.reverses && t.amount > 0 && (!t.trigger || e.withdrawn < t.trigger) && groupOf0('uni', t.status) === 'progress')
-        t.withdrewWhy = `Student withdrew ${dayText(e.withdrawn)}, before ${t.trigger ? `its date (${dayText(t.trigger)})` : 'its date'}: invoiced on ${t.invoice} and not credited yet: raise its credit note with Credit note`;
+        t.withdrewWhy = `Student withdrew ${dayText(e.withdrawn)}, before ${t.trigger ? `its date (${dayText(t.trigger)})` : 'its date'}: invoiced on ${t.invoice}, so it stays invoiced: review it with the university and raise a credit note if it won’t pay (task T113)`;
       if (t.status === 'Not payable' && e.withdrawn)
         t.nopayWhy = e.ended && e.estimate ? e.ended : e.ended ? `${e.ended}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}` : `Student withdrew ${dayText(e.withdrawn)}, before ${t.period ? `study period ${t.period}’s ` : 'its '}${(T?.trigger ?? 'trigger date').toLowerCase()}${t.trigger ? ` (${dayText(t.trigger)})` : ''}${(() => {
           const f = (state.withdrawals ?? []).find((w) => w.app === e.app)?.file;
@@ -2086,7 +2086,7 @@ export function settleAll(state: CommState, ctx: Ctx, extra: Enrolment[] = []): 
 /** A University → GSP line's status, from what's happened to it and today. A line with no trigger date yet is Expected. */
 export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom' | 'estimated'>, o: { withdrawn?: string; paid: boolean; part?: boolean; invoiced: boolean; hold: boolean; today: string }): UniStatus {
   if (o.paid) return 'Paid';
-  // Jovial, 17 Dec (U29, rule 16): an invoiced line isn't made Not payable: Student withdrew credits it on a credit note
+  // Jovial, 21 Dec (R756): an invoiced line isn't made Not payable: Finance reviews it (T113) and credits it by hand
   if (o.withdrawn && !o.invoiced && (!t.trigger || o.withdrawn < t.trigger)) return 'Not payable';
   if (o.hold) return 'Held';
   // Jovial, 8 Dec (Q31): no Part paid: a line paid in part stays Invoiced (or Overdue) for what's still owed, until it's

@@ -24,7 +24,7 @@ const init = (role) => (r) => { try { if (!sessionStorage.getItem('init')) { loc
 
     const tabs = (await p.locator('main [role=tab]:not(.akeys__tabs *)').allInnerTexts()).map((x) => x.trim().split('\n')[0].replace(/\s*\d+$/, ''));
     ok(tabs.join('|') === 'RP records|Agreements|Notices|Master partners|University terms|Institution partners|Settings', `${width}px: Nesil's tab order (${tabs.join(', ')})`);
-    ok((await head()) === 'Add RP record', `${width}px: RP records: Add RP record in the page head`);
+    ok((await head()) === '', `${width}px: RP records: no Add RP record in the page head (R747)`);
     const heads = (await p.locator('main thead th').allInnerTexts()).map((x) => x.trim());
     ok(heads.includes('Active') && !heads.includes('In force') && !heads.includes('From') && !heads.includes('To'), `${width}px: RP records: Active in place of From and To`);
     // Jovial, 16 Dec: no actions column (no Edit or Open RP)

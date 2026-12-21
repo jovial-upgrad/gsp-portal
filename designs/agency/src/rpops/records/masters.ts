@@ -48,6 +48,8 @@ export type MasterPartner = {
   docs: MpDoc[];
   /** Who can sign in to its portal (Jovial, 2 Dec). */
   users: MpUser[];
+  /** Jovial, 21 Dec (R750): where its commission emails go; none given: its first user's email. Changes live in data/rpCommEmail.ts. */
+  commEmail?: string;
   created: Stamp;
   last: Stamp;
   /** Every change after it was added, newest last. */

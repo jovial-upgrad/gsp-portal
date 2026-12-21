@@ -73,8 +73,6 @@ export type Settings = {
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
-  /** Jovial, 3 Dec: Commission lines' To review takes Ready to invoice lines, plus Expected lines due within these days. */
-  reviewDueDays?: number;
   /**
    * Finance, 1 Dec: the gate on Admissions' fee details. From this status on (the first past the visa stage), the
    * application can't move until these Key details are in (0 counts: entered as none).
@@ -201,7 +199,7 @@ export type AgreementTerms = {
    */
   bonuses: AgreementBonus[];
   payDays: number;
-  details: string;
+  /** Jovial, 13 Nov (R752, 21 Dec): no free-text details: the document says the rest. */
   doc: FileRef | null;
 };
 /** When an agreement's bonus is paid: on every enrolment, or on the enrolment that reaches a number in the agreement's counting window. */
@@ -457,7 +455,7 @@ export type BonusScheme = { id: string; name: string; per: BonusPer; kind: AddlK
 export type Trigger = (typeof TRIGGERS)[number]['label'];
 export const TRIGGER_LABELS = TRIGGERS.map((t) => t.label) as Trigger[];
 /** The work rules commission tasks come from (Admin › Work rules). */
-export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105', lapsed: 'T106', primary: 'T111' } as const;
+export const COMM_RULES = { raise: 'T86', chase: 'T87', fix: 'T88', request: 'T89', check: 'T90', pay: 'T91', recover: 'T92', rpfix: 'T103', window: 'T105', lapsed: 'T106', primary: 'T111', withdrew: 'T113' } as const;
 /** When GSP can invoice a study period (Jovial, 2 Dec, A7): the date it counts from, plus Invoice on's weeks. */
 /** Jovial, 15 Dec: a student's country, by nationality or where they live now. */
 export const COUNTRY_BY = ['Nationality', 'Current country'] as const;
@@ -761,6 +759,25 @@ export const QUICK = [
 ] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
 export type QuickKey = (typeof QUICK)[number]['key'];
 export const quickOf = (side: Side, s: TxStatus): QuickKey | undefined => QUICK.find((g) => (g[side] as readonly string[]).includes(s))?.key;
+/**
+ * Jovial, 21 Dec (R757, Nesil's): a line record's path, in status words. Each stop is a status; the statuses that sit at
+ * a stop on the way (held, overdue, sent back…) show there in its place.
+ */
+export const STATUS_PATH: { [S in Side]: { stop: TxStatus; also: readonly TxStatus[] }[] } = {
+  uni: [
+    { stop: 'Expected', also: ['Held'] },
+    { stop: 'Ready to invoice', also: [] },
+    { stop: 'Invoiced', also: ['Overdue'] },
+    { stop: 'Paid', also: [] },
+  ],
+  rp: [
+    { stop: 'Expected', also: ['Waiting for university', 'On hold'] },
+    { stop: 'Ready to request', also: [] },
+    { stop: 'Invoice requested', also: ['Invoice in review', 'Sent back'] },
+    { stop: 'Approved', also: ['Overdue to pay', 'To recover'] },
+    { stop: 'Paid', also: ['Recovered'] },
+  ],
+};
 /** The Commission lines page's status tabs: the quick filters, then All. */
 export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string }[] = [...QUICK.map((g) => ({ key: g.key, label: g.label, rpLabel: g.rpLabel })), { key: 'all', label: 'All', rpLabel: 'All' }];
 /** Whether Finance has verified an application's lines (the Review filter on Commission lines, 2 Dec). */

@@ -13,7 +13,7 @@ import { DocLine, LogsFold, type SetupTab } from './parts';
 import { AgreementForm, GroupForm, NoticeForm, RecordForm, RpPicker, SettingsForm, TermsForm } from './forms';
 import { UpcomingNote, VersionsSheet } from './Versions';
 import { RpListSheet, type RpListRow } from './RpListSheet';
-import { agreementWords, chargeText, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
+import { agreementWords, chargeText, groupTermsOf, groupWords, mpWords, termsVersions, termsWords, versionNow, versionsOf, versionsUpcoming, type Version } from './words';
 import { AgreementShare, MpTermsForm, MpTermsTab, ShareSteps, mpsWithoutTerms, type MpForm } from './MpTerms';
 import { rpCanUse } from './store';
 import { tabInHash, useTabLink } from '../../proto/pageLink';
@@ -22,6 +22,7 @@ import { ctxMps, ctxOf, mpName, rpsOfMp, setAgreementStatus } from './store';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
+import { xeroSettings } from './xero';
 import { ErrorText } from '../../institution/records/parts';
 import { addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
 import { benefitLabel, AGREEMENT_STATUSES, COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
@@ -159,7 +160,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
     if (!o) return;
     const isNew = o.startsWith('new:');
     const id = o.replace(/^new:/, '');
-    if (start.tab === 'rps') setRecForm(isNew ? { rp: null, preset: id } : { rp: id });
+    if (start.tab === 'rps' && !isNew) setRecForm({ rp: id });
     if (start.tab === 'terms') setTmForm(isNew ? { uni: null, preset: id } : { uni: id });
     if (start.tab === 'mps') setMpForm({ mp: id });
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,7 +178,9 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, mps: (s.mpTerms ?? []).length, settings: undefined };
   // UI review, 8 Dec (C17) → Nesil, 15 Dec: the tab's main button in the page head, changing with the tab
   const add: Record<SetupTab, [string, () => void, IconName] | null> = {
-    rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
+    // Jovial, 21 Dec (R747): no Add RP record; a record is made when RP Ops accepts a signed agreement (R597). Edit in
+    // Setup still opens an RP's record (its tax registration)
+    rps: null,
     agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
     notices: noticeRpsOnly ? null : ['Add notice', () => setNtForm({ id: null }), 'plus'],
     terms: ['Add university terms', () => setTmForm({ uni: null }), 'plus'],
@@ -196,7 +199,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
       })
       .filter((x) => x.rp);
   }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Jovial, 16 Dec: no "accepted an agreement and no record yet" note (and its list); Add RP record still offers those RPs
+  // Jovial, 16 Dec: no "accepted an agreement and no record yet" note (and its list); records come only from an accepted agreement (R747)
   const regions = [...new Set(rpRows.map((x) => x.rp.region).filter(Boolean) as string[])].sort();
   const onRetired = rpRows.filter((x) => x.ag?.status === 'Retired');
   const recShown = rpRows.filter((x) => has(q, x.rp.name, x.rp.code) && (!region || x.rp.region === region) && (!agFilter || x.r.agreement === agFilter) && (!retiredOnly || x.ag?.status === 'Retired'));
@@ -802,6 +805,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
 
   /* ---------- Settings: Nesil's cards ---------- */
   const S = s.settings;
+  const XS = xeroSettings(s);
   const stTab = (
     <div className="cset-settings">
       {(
@@ -822,6 +826,14 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
             ['Credits a year', Object.entries(S.creditsPerYear ?? {}).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || 'None'],
             ['GST on RP invoices', Object.entries(S.rpGst ?? {}).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
             ['Invoice, credit note and bill number prefixes', `${S.invPrefix || 'None'} · ${S.cnPrefix || 'None'} · ${S.billPrefix || 'None'}`],
+          ]],
+          // Jovial, 21 Dec (Setup Q10a, R749): the Xero account rules live here, read from Settings' Xero data
+          ['doc', 'Xero', [
+            ['Account rules', <ul className="cset-scard__list">{XS.accountRules.map((r, i) => <li key={i}>{`${r.side === 'uni' ? 'University lines' : 'RP lines'}${r.types.length ? `, ${r.types.join(', ')}` : ''}${r.earlier ? ', enrolled in an earlier financial year' : ''}: ${r.account}`}</li>)}</ul>],
+            ['Won’t be collected', XS.badDebtAccount],
+            ['Tax types', `Universities: ${XS.tax.income} (GST), ${XS.tax.freeIncome} (no GST) · RPs: ${XS.tax.expense} (ABN), ${XS.tax.freeExpense} (no ABN)`],
+            ['Tracking categories', `${XS.tracking.join(', ')} (${XS.onshore.join(' or ')})`],
+            ['Bank accounts', XS.banks.map((b) => `${b.name} (${b.code}, ${b.currency})`).join(', ') || 'None'],
           ]],
         ] as [IconName, string, [string, ReactNode][]][]
       ).map(([icon, title, rows]) => (
@@ -1211,4 +1223,3 @@ const agTermsOf = (a: { id: string; name: string; status: unknown; created: unkn
   const { id: _i, name: _n, status: _s, created: _c, updated: _u, earlier: _e, ...body } = a;
   return body;
 };
-const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, tierCond: g.tierCond, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });

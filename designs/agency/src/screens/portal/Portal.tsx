@@ -463,7 +463,7 @@ export function Portal({
       <LaterSection section="home" />
     ) : section === 'earnings' ? (
       // 9 Nov (Jovial, the PRD's Commissions tab): RP Admin's Earnings
-      <Earnings agency={acc.agency} me={acc.name} apps={apps} students={students} />
+      <Earnings agency={acc.agency} me={acc.name} apps={apps} students={students} openApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} />
     ) : section === 'profile' ? (
       <ProfileSection
         acc={acc}

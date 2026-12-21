@@ -3,7 +3,7 @@ import { sampleThreads } from '../../data/threads';
 import { useMemo, useState } from 'react';
 import { RecordDocs } from '../../components/RecordDocs';
 import { DOCS_NOTE, PARTNER_DOC_CATEGORIES, docPlace, movedDoc, newRecordDoc, recordDocLogLine, recordDocMoveLine } from '../../data/recordDocs';
-import { EditOnly, useHides, useShows } from '../../proto/viewOnly';
+import { EditOnly, useHides, useShows, useViewOnly } from '../../proto/viewOnly';
 import { useCanSee } from '../../proto/commAccess';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
@@ -23,8 +23,11 @@ import { useComm } from '../../finance/commission/store';
 import { mpTermsOn } from '../../finance/commission/engine';
 import { mpVersions } from '../../finance/commission/MpTerms';
 import { versionNow } from '../../finance/commission/words';
-import { MP_MODELS } from '../../finance/commission/model';
+import { MP_MODELS, MP_MODEL_LABEL } from '../../finance/commission/model';
+import { SetupButton } from '../../finance/commission/parts';
 import { Confirm } from './Confirm';
+import { MpCommEmail, mpCommKey, mpCommSeed } from './MpCommEmail';
+import { useCommEmail } from '../../data/rpCommEmail';
 import { Pick } from './Pick';
 import { Places } from './Places';
 import { Foot, OpsHead, useOpsRecord, type OpsFocus, type OpsTarget } from './parts';
@@ -257,7 +260,11 @@ function MpPage({
       return { ...fn(x), last: { by: me, at }, log: [...x.log, line] };
     });
   // newest first; changes in the same minute keep their order (the later one on top)
-  const lines = [...m.log].reverse().sort((a, b) => b.at.localeCompare(a.at));
+  // Jovial, 21 Dec (R750): its Commissions email's changes join the Logs
+  const [, commLines] = useCommEmail(mpCommKey(m.id), mpCommSeed(m));
+  // edits like the record's details (Edit is EditOnly): not in a view-only role
+  const canEditCommEmail = !useViewOnly();
+  const lines = [...m.log, ...commLines.map((l) => ({ id: `mpce-${l.at}`, at: new Date(l.at).toISOString().slice(0, 16), by: l.by, part: 'details', what: l.what }))].reverse().sort((a, b) => b.at.localeCompare(a.at));
   const none = <span className="muted">—</span>;
   // 23 Nov (Nesil; Jovial, 3 Dec, R345): Threads, a tab before Logs that pops out beside the record
   const th = useRecordThreads<Tab>({
@@ -339,6 +346,8 @@ function MpPage({
                     </span>,
                   ],
                   ['Contact phone', <span key="p" className="num">{m.contact.phone}</span>],
+                  // Jovial, 21 Dec (R750): where its commission emails go
+                  ['Commissions email', <MpCommEmail key="ce" m={m} by={me} canEdit={canEditCommEmail} idp="omp-comm" />],
                   ['BDM', m.recruitment],
                   ['Sales region', list(regionsOf(m))],
                 ]}
@@ -523,11 +532,11 @@ function MpPage({
         )}
 
         {tab === 'commission' && !noCommission && (
-            <Section title="Commission terms" id="omp-terms">
+            <Section title="Commission terms" id="omp-terms" note={terms ? `Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${terms.rec.updated.by} on ${dateText(new Date(terms.rec.updated.at).toISOString().slice(0, 10))}.` : undefined} action={terms ? <SetupButton tab="mps" open={m.id} /> : undefined}>
               {/* Jovial, 2 Dec: one source, Finance's Setup › Master partner terms; read only here */}
               <Facts
                 items={[
-                  ['How GSP pays it', terms ? terms.T.model : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
+                  ['How GSP pays it', terms ? MP_MODEL_LABEL[terms.T.model] : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
                   ...(terms
                     ? ([
                         ['Share of what GSP earns', <span key="s" className="num">{terms.T.share}%{terms.T.model === MP_MODELS[1] && terms.T.fromRp ? ' (taken from the RP’s share)' : ''}</span>],

@@ -63,46 +63,31 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   if (await p.locator('.confirm').count()) { await p.locator('.confirm button').last().click(); await wait(800); }
   ok(/Invoiced/.test(await p.locator('.clr-hero').innerText()), 'U29 T00492055 is invoiced');
   await p.locator('.clr-back').click(); await wait(800);
-  // U29, the upload (two applications with invoiced lines): each line's number is asked in the review step, checked the same way
+  // R756 (Jovial, 21 Dec, replaces R644): the upload and Student withdrew credit nothing: invoiced lines stay invoiced, for T113
   await p.waitForSelector('main .cln-tab', { timeout: 120000 }); await wait(800);
   await p.locator('#clines-stage-invoiced').click(); await wait(600);
   const apps2 = [...new Set((await p.locator('main .cln-tab tbody').innerText()).match(/GSP-\d{3,}/g) || [])].filter((x) => x !== 'GSP-23510').slice(0, 2);
   await p.getByRole('button', { name: 'Upload withdrawals' }).click(); await wait(600);
   const dlg = () => p.locator('[role=dialog]').last();
   await p.setInputFiles('#cbw-file', { name: 'w.csv', mimeType: 'text/csv', buffer: Buffer.from(`GSP application ID,Withdrew on,Reason\n${apps2.map((a) => `${a},2020-01-01,Left before census`).join('\n')}\n`) }); await wait(600);
-  await dlg().getByRole('button', { name: 'Review' }).click(); await wait(500);
-  const fields = await p.locator('input[id^="cbw-cn-"]').evaluateAll((els) => els.map((e) => e.id));
-  const rec = () => dlg().getByRole('button', { name: /^Record 2 withdrawals/ }).click();
-  ok(fields.length > 1 && /Enter each credit note’s number/.test(await dlg().innerText()) && (await p.inputValue(`#${fields[0]}`)) === '', `upload: the review step asks ${fields.length} credit note numbers (${apps2.join(', ')}), not filled in`);
-  await rec(); await wait(400);
-  ok(/Enter the credit note’s number/.test(await dlg().innerText()) && !(await p.locator('.confirm').count()), 'upload: an empty number is refused');
-  await p.fill(`#${fields[0]}`, 'W30-1'); await p.fill(`#${fields[1]}`, 'W30-1'); await rec(); await wait(400);
-  ok(/That number is already used/.test(await dlg().innerText()) && !(await p.locator('.confirm').count()), 'upload: the same number twice is refused');
-  for (let i = 0; i < fields.length; i++) await p.fill(`#${fields[i]}`, `W30-${i + 1}`);
-  await rec(); await wait(500);
-  ok(/credited in full \(CN-W30-1 on T\d+/.test((await p.locator('.confirm').innerText()).replace(/\s+/g, ' ')), 'upload: the confirmation names each credit note');
+  ok(await p.locator('input[id^="cbw-cn-"]').count() === 0 && !(await dlg().getByRole('button', { name: 'Review' }).count()), 'R756 upload: no credit note numbers asked');
+  await dlg().getByRole('button', { name: /^Record 2 withdrawals/ }).click(); await wait(500);
+  ok(/stay invoiced: you get a task to review/.test((await p.locator('.confirm').innerText()).replace(/\s+/g, ' ')), 'R756 upload: the confirmation says the invoiced lines stay, with a task');
   await p.locator('.confirm').getByRole('button', { name: 'Record withdrawals' }).click(); await wait(1200);
-  ok(/credit notes? CN-W30-1/.test(await p.locator('body').innerText()), 'upload: the credit notes are raised');
 
   await goLine('T00492055');
   await p.locator('.lw').getByRole('button', { name: /^More$/ }).click(); await wait(400);
   await p.getByRole('menuitem', { name: 'Student withdrew' }).click(); await wait(800);
   await p.fill('#cwd-date', '2026-12-01'); await p.fill('#cwd-why', 'The university says the student left'); await wait(300);
   const wd = p.locator('.cwd').first();
-  ok(await p.locator('input[id^="cwd-cn-"]').count() === 1 && (await p.inputValue('#cwd-cn-T00492055')) === '', 'U29 one credit note number asked, for T00492055, not filled in');
-  await wd.getByRole('button', { name: 'Record withdrawal' }).click(); await wait(400);
-  ok(/Enter the credit note’s number/.test(await wd.innerText()) && !(await p.locator('.confirm').count()), 'U29 an empty number is refused');
-  await p.fill('#cwd-cn-T00492055', 'W30-1'); await wd.getByRole('button', { name: 'Record withdrawal' }).click(); await wait(400);
-  ok(/That number is already used/.test(await wd.innerText()) && !(await p.locator('.confirm').count()), 'U29 a number already used is refused');
-  await p.fill('#cwd-cn-T00492055', 'W29'); await wd.getByRole('button', { name: 'Record withdrawal' }).click(); await wait(500);
+  ok(await p.locator('input[id^="cwd-cn-"]').count() === 0, 'R756 Student withdrew asks no credit note number');
+  await wd.getByRole('button', { name: 'Record withdrawal' }).click(); await wait(500);
   const ask = (await p.locator('.confirm').innerText()).replace(/\s+/g, ' ');
-  ok(/credited in full \(CN-W29 on T00492055\)/.test(ask), `U29 the confirmation names the credit note (${ask.slice(0, 160)})`);
+  ok(/stays invoiced \(T00492055\): you get a task to review it/.test(ask), `R756 the confirmation says it stays invoiced (${ask.slice(0, 160)})`);
   await p.locator('.confirm').getByRole('button', { name: 'Record withdrawal' }).click(); await wait(1000);
   await goLine('T00492055');
   const cr = (await p.locator('.lw').innerText()).replace(/\s+/g, ' ');
-  ok(/\bPaid\b/.test(await p.locator('.clr-hero').innerText()) && /Settled by credit note CN-W29/.test(cr) && !/not credited yet/.test(cr), 'U29 T00492055 is settled by CN-W29 (credited in full)');
-  await goLine('T00492051');
-  ok(/Not payable/.test(await p.locator('.clr-hero').innerText()), 'U29 the RP’s matching line T00492051 is Not payable');
+  ok(/Invoiced|Overdue/.test(await p.locator('.clr-hero').innerText()) && /stays invoiced/.test(cr), 'R756 T00492055 stays invoiced, saying why');
   await goLine('T00492056');
   ok(/Not payable/.test(await p.locator('.clr-hero').innerText()), 'U29 the later line not invoiced, T00492056, is Not payable');
 

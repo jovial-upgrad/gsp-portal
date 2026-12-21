@@ -16,8 +16,15 @@ import { RecordTabs, Toast } from '../../institution/records/parts';
 import { dateTimeText, nowIso, rpStatusLabel } from '../../institution/data/records';
 import { dateText } from '../../institution/data/records';
 import { Facts, Pill, Section as Block, type Tone } from '../../institution/records/parts';
-import { useComm, useMpAs } from '../../finance/commission/store';
-import { MpEarningTiles, MpEarnings } from '../../finance/commission/MpEarnings';
+import { ctxUnis, mpName, useComm, useLines, useMpAs } from '../../finance/commission/store';
+import { commNotes } from '../../finance/commission/engine';
+import { systemEmail } from '../../data/systemEmails';
+import { InboxButtons } from '../../screens/portal/Inbox';
+import type { Note } from '../../data/inbox';
+import { mpCommEmail } from '../../rpops/records/MpCommEmail';
+import { MpEarningTiles } from '../../finance/commission/MpEarnings';
+import { Earnings } from '../../finance/commission/Earnings';
+import { MpCommEmail } from '../../rpops/records/MpCommEmail';
 type MpTileKey = Parameters<Parameters<typeof MpEarningTiles>[0]['onPick']>[0];
 import { HIDE, NAV, TABS, type NavItem, type ProfileTab, type Section } from './model';
 import { Students } from '../../screens/students/Students';
@@ -115,6 +122,17 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
   useLinkedData(apps, setApps, students, setStudents, undefined, { app: (a) => appInScope(scope, a), student: (s) => studentInScope(scope, s) });
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));
+  // Jovial, 21 Dec (R750): the Master Partner hears of its own commission lines as an RP does (N16, N18, N19, N20, N26,
+  // N27, from the records): in its bell, and by email to its Commissions email while Admin has that email on
+  const commLines = useLines(apps, students);
+  const [readNotes, setReadNotes] = useState<string[]>([]);
+  const mpNotes = useMemo<Note[]>(() => {
+    const m = me0()?.mp;
+    if (!m) return [];
+    return commNotes(comm, commLines, mpName, undefined, ctxUnis())
+      .filter((n) => n.to === 'rp' && n.rp === m.id)
+      .map((n) => ({ id: n.id, kind: 'system', title: n.title, text: systemEmail(`${n.code}-MP`)?.on ? `${n.text} Emailed to ${mpCommEmail(m)}.` : n.text, at: n.at, read: n.at < Date.now() - 2 * 86_400_000, to: { page: 'earnings' } }));
+  }, [comm, commLines, mps]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me) return <p className="ipage">No Master Partner has a user yet: the GSP team adds one on the Master Partner’s Users tab.</p>;
   const { mp, user } = me;
   const mine = rps.filter((r) => r.mp === mp.id);
@@ -304,7 +322,8 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
       />
     ) : section === 'earnings' ? (
       <div className="ipage">
-        <MpEarnings key={earnStart?.key ?? 0} mp={mp.id} me={user.name} apps={apps} students={students} start={earnStart?.tile ?? ''} />
+        {/* R751 (Q-RPMP1): the RP's Commission page, read for the Master Partner (Nesil's three tabs); Home keeps the tiles */}
+        <Earnings key={earnStart?.key ?? 0} mp={mp.id} agency={mp.name} me={user.name} apps={apps} students={students} openApp={(id) => jumpTo({ section: 'applications', app: { open: id } })} start={earnStart ? (earnStart.tile === 'send' ? { tab: 'send' } : { tab: 'lines', group: earnStart.tile }) : undefined} />
       </div>
     ) : (
       <div className="ipage">
@@ -338,6 +357,8 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
               ['State or province', mp.states.join(', ') || '—'],
               ['City', mp.cities.join(', ') || '—'],
               ['Contact', `${mp.contact.name} · ${mp.contact.email}`],
+              // Jovial, 21 Dec (R750): where its commission emails go; its users change it
+              ['Commissions email', <MpCommEmail key="ce" m={mp} by={user.name} canEdit idp="mp-prof-comm" />],
               ['BDM', mp.recruitment],
               ['Sales region', regionsOf(mp).join(', ')],
             ]}
@@ -422,8 +443,10 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
       sidebar={sidebar}
       footer={<AccountMenu name={user.name} org={org} email={user.email} onSignOut={onSignOut} />}
       tools={<ThemeToggle />}
+      corner={<InboxButtons glass notes={mpNotes} anns={[]} read={readNotes} setRead={setReadNotes} onOpen={(t) => 'page' in t && t.page === 'earnings' && go('earnings')} onCourses={() => go('courses')} />}
       topEnd={
         <div className="topend">
+          <InboxButtons notes={mpNotes} anns={[]} read={readNotes} setRead={setReadNotes} onOpen={(t) => 'page' in t && t.page === 'earnings' && go('earnings')} onCourses={() => go('courses')} />
           <ThemeToggle />
           <button type="button" className={`topend__me ${section === 'profile' ? 'is-active' : ''}`} aria-label={`Account: ${user.name}, ${org}`} aria-current={section === 'profile' ? 'page' : undefined} onClick={() => go('profile')}>
             {initials}

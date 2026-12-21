@@ -49,10 +49,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(/^Commission$/.test((await p.locator('main h1').first().innerText()).trim()) && !/Earnings/.test(acct), `${width}px 3 Dec: the page is Commission, and nothing reads Earnings`);
     const all = await p.locator('main table tbody tr').allInnerTexts();
     const today = new Date(new Date().toDateString()).getTime();
-    const past = all.filter((r) => { const m = r.match(/About (\d{1,2} \w{3} \d{4})/); return m && new Date(m[1]).getTime() < today; });
-    ok(!past.length, `${width}px S15: no "About" date in the past (${past.length})`);
-    const waiting = all.filter((r) => /When .+ pays GSP/.test(r));
-    ok(waiting.every((r) => /Was expected about/.test(r)), `${width}px S15: an estimate past its date says it waits for the university to pay GSP (${waiting.length})`);
+    // Jovial, 21 Dec (R758): no estimated date on an RP line: no "About …" anywhere
+    ok(!all.some((r) => /\bAbout \d/.test(r)), `${width}px R758: no "About" date on an RP line`);
+    const waiting = all.filter((r) => /Was due from /.test(r));
+    ok(waiting.every((r) => !/About/.test(r)), `${width}px R758: a line past the university's due date says it's paid once the university pays GSP (${waiting.length})`);
     const est = all.filter((r) => /\tExpected\b/.test(r));
     ok(est.every((r) => /Expected, can change until GSP is paid/.test(r) !== /this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is: it can change, or (GSP paid) it stands (${est.length})`);
     // QA r3b (N1): one story from each line's status. A line whose amount stands isn't an Estimate; a line to invoice
@@ -63,7 +63,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(toInv.length > 0 && toInv.every((r) => /Send your invoice/.test(r) && !/pays GSP/.test(r)), `${width}px N1: a line to invoice says Send your invoice (${toInv.length})`);
     const monthIx = (m) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m.slice(0, 3));
     const dayOf = (t) => { const m = t.match(/(\d{1,2}) (\w{3,4}) (\d{4})/); return m ? new Date(Number(m[3]), monthIx(m[2]), Number(m[1])).getTime() : null; };
-    const pastPlain = all.filter((r) => !/\bPaid\b/.test(r)).filter((r) => { const when = r.split('\t').find((c) => /\d{4}/.test(c) && /About|By |\d{1,2} \w{3} \d{4}/.test(c) && !/Was |asked on/.test(c)); const d = when && dayOf(when); return d && d < today; });
+    const pastPlain = all.filter((r) => !/\bPaid\b/.test(r)).filter((r) => { const when = r.split('\t').find((c) => /\d{4}/.test(c) && /About|By |\d{1,2} \w{3} \d{4}/.test(c) && !/Was |asked on/.test(c) && !/Due from/.test(c)); const d = when && dayOf(when); return d && d < today; });
     ok(!pastPlain.length, `${width}px N1: no unpaid line shows a past date as when it’s due (${pastPlain.slice(0, 2).join(' | ')})`);
     const cardTexts = await p.locator('.ern-card').allInnerTexts();
     const ids = Object.fromEntries(all.map((r) => [r.split(/\s/)[0], r]));

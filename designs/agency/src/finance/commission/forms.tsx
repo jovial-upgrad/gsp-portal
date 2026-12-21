@@ -112,7 +112,7 @@ const options = (list: readonly string[]) =>
 /* ---------- Agreement ---------- */
 
 type AgDraft = AgreementTerms & { id: string; name: string };
-const blankAg = (): AgDraft => ({ id: '', name: '', shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, details: '', doc: null });
+const blankAg = (): AgDraft => ({ id: '', name: '', shareType: 'Flat', share: null, bands: [], countedPer: 'Financial year', retro: false, addl: null, bonuses: [], payDays: 30, doc: null });
 
 /** Add and Edit Agreement (the PRD's form): name and its document (required, 13 Nov), share or bands, how they're counted, what's passed on, pay within. */
 export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersions }: { open: boolean; edit: Agreement | null; /** An earlier version's terms, to restore as a new version (2 Dec). */ seed?: { body: AgreementTerms; n: number }; me: string; onClose: () => void; onSaved: (name: string) => void; onVersions?: () => void }) {
@@ -308,7 +308,7 @@ export function RecordForm({ open, rp: editRp, preset, me, onClose, onSaved, onA
   };
   return (
     <>
-      <FormSheet open={open} title={was ? `${name}’s record` : 'Add RP record'} sub="The agreement an RP is on, from when to when." onClose={onClose} onSave={save} saveLabel={was ? 'Save' : 'Add record'} dirty={dirty}>
+      <FormSheet open={open} title={was ? `${name}’s record` : 'RP record'} sub="The agreement an RP is on, from when to when." onClose={onClose} onSave={save} saveLabel={was ? 'Save' : 'Add record'} dirty={dirty}>
         <div className="iform__grid">
           {was ? (
             <div className="iform__wide nwho">
@@ -431,34 +431,18 @@ export function RpViewForm({ open, rp, me, onClose, onSaved }: { open: boolean; 
   );
 }
 
-/* ---------- RP IDs: picked, or pasted ---------- */
+/* ---------- RPs: picked (Jovial, 21 Dec, R748: no pasted IDs anywhere) ---------- */
 
-/** RPs with a commission record, picked by name or RP ID, or pasted as IDs (one a line, or comma separated). */
-export function RpPicker({ id, value, onChange, regions, paste: canPaste = true, empty = 'No RPs yet' }: { id: string; value: string[]; onChange: (ids: string[]) => void; /** Only RPs in these sales regions (Jovial, 15 Dec: RP Ops filters by region). */ regions?: string[]; /** Jovial, 16 Dec: the paste-IDs box (off in the notice form, as in Nesil's). */ paste?: boolean; empty?: string }) {
+/** RPs with a commission record, picked by name or RP ID. */
+export function RpPicker({ id, value, onChange, regions, empty = 'No RPs yet' }: { id: string; value: string[]; onChange: (ids: string[]) => void; /** Only RPs in these sales regions (Jovial, 15 Dec: RP Ops filters by region). */ regions?: string[]; empty?: string }) {
   const s = useComm();
   // QA r3b (N8): RPs with a commission record whose status can earn
   const pool = ctxRps().filter((r) => s.records.some((x) => x.rp === r.id) && rpCanUse(r.id) && (!regions?.length || regions.includes(r.region)));
   const label = (r: { name: string; code: string }) => `${r.name} (${r.code})`;
   const all = ctxRps();
-  const [paste, setPaste] = useState('');
-  const [missing, setMissing] = useState<string[]>([]);
-  const add = () => {
-    const codes = paste.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
-    const found = codes.map((c) => pool.find((r) => r.code.toLowerCase() === c.toLowerCase())).filter((r): r is (typeof pool)[number] => !!r);
-    setMissing(codes.filter((c) => !pool.some((r) => r.code.toLowerCase() === c.toLowerCase())));
-    onChange([...new Set([...value, ...found.map((r) => r.id)])]);
-    setPaste('');
-  };
   return (
     <div className="cform__list">
       <MultiPick id={id} label="RPs" value={value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))} options={[...new Set([...pool.map(label), ...value.map((v) => label(all.find((r) => r.id === v) ?? { name: v, code: '' }))])]} onChange={(l) => onChange(l.map((x) => all.find((r) => label(r) === x)?.id ?? x))} empty={empty} search selectAll />
-      {canPaste && <div className="cform__row" style={{ gridTemplateColumns: '1fr auto' }}>
-        <TextInput id={`${id}-paste`} aria-label="Paste RP IDs" placeholder="Or paste RP IDs, like AG-1003, AG-1007" value={paste} onChange={(e) => setPaste(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
-        <Button variant="secondary" size="sm" onClick={add} disabled={!paste.trim()}>
-          Add
-        </Button>
-      </div>}
-      {canPaste && missing.length > 0 && <ErrorText id={`${id}-missing`}>Not found: {missing.join(', ')}</ErrorText>}
     </div>
   );
 }
@@ -626,7 +610,7 @@ export function NoticeForm({ open, edit, me, onClose, onSaved }: { open: boolean
       </Field>
       {/* Jovial, 16 Dec: no "RPs with a commission record" text */}
       <Field id="cnt-rps" label="RPs" className="iform__wide">
-        <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} paste={false} empty="None" />
+        <RpPicker id="cnt-rps" value={v.rps} onChange={(rps) => set({ rps })} empty="None" />
       </Field>
       <p className={`iform__wide nreach ${show('who') ? 'is-bad' : ''}`} role="status">
         {show('who') ?? (

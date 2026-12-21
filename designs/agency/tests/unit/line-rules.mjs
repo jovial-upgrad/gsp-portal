@@ -92,12 +92,11 @@ try {
     ok('10 Dec: no Not enrolled after: an old estimate is not made Not payable', linesOf(r, x.id).length > 0 && linesOf(r, x.id).every((t) => t.status !== 'Not payable'), linesOf(r, x.id).map((t) => `${t.status} ${t.nopayWhy ?? ''}`).join(' | '));
   }
   {
-    // Jovial, 3 Dec: To review takes Ready to invoice lines, plus Expected lines due within Settings' days
     const L = await vite.ssrLoadModule('/src/finance/commission/lines.ts');
-    const today = '2026-12-03';
-    ok('3 Dec: To review takes Ready to invoice (and Ready to request) lines', L.reviewable({ side: 'uni', status: 'Ready to invoice', due: '2027-06-01' }, today, 30) && L.reviewable({ side: 'rp', status: 'Ready to request', due: '' }, today, 30));
-    ok('3 Dec: …and Expected lines due within the days (late ones too), not later ones', L.reviewable({ side: 'uni', status: 'Expected', due: '2027-01-02' }, today, 30) && L.reviewable({ side: 'uni', status: 'Expected', due: '2026-11-01' }, today, 30) && !L.reviewable({ side: 'uni', status: 'Expected', due: '2027-01-03' }, today, 30) && !L.reviewable({ side: 'uni', status: 'Invoiced', due: '2026-12-10' }, today, 30));
-    ok('3 Dec: the days come from Commission settings (seeded 30)', store.commState().settings.reviewDueDays === 30 && L.reviewText('uni', 30) === 'Ready to invoice lines, plus Expected lines due within 30 days');
+    // Jovial, 21 Dec (R746): To review takes Ready to invoice (and Ready to request) lines only; no Expected window
+    ok('21 Dec: To review takes Ready to invoice (and Ready to request) lines', L.reviewable({ side: 'uni', status: 'Ready to invoice' }) && L.reviewable({ side: 'rp', status: 'Ready to request' }));
+    ok('21 Dec: …and no Expected lines, however soon they are due', !L.reviewable({ side: 'uni', status: 'Expected', due: '2026-11-01' }) && !L.reviewable({ side: 'uni', status: 'Invoiced' }));
+    ok('21 Dec: no "due within" setting, and the words say Ready to invoice lines', !('reviewDueDays' in store.commState().settings) && L.reviewText('uni') === 'Ready to invoice lines');
   }
 
   /* ---------- E29: the dates follow the course start ---------- */

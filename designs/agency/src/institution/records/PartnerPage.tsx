@@ -19,6 +19,7 @@ import { useContacts } from './Contacts';
 import { AgreementPill, PartnerPill, UniPill, statusGroup } from './pills';
 import type { PageProps } from '../portal/model';
 import { AppCounts } from '../../components/AppCounts';
+import { IpCommissionTab } from '../../finance/commission/tabs';
 import { courseOf } from '../../data/applications';
 
 // 3 Dec (from Nesil's 23 Nov): a Logs tab, last; Threads (port-every) goes before it
@@ -265,26 +266,8 @@ export function PartnerPage({ p, tab: start, backLabel, onBack, db, set, open, s
 
         {tab === 'documents' && <Documents p={p} me={me} upd={(fn, what) => updPart('documents', fn, what)} say={say} />}
 
-        {tab === 'commission' && !noCommission && (
-          <Section
-            title="Commission"
-            id="ip-commission"
-            action={p.commission ? <span className={`dpill ${p.commission.state === 'Active' ? 'dpill--verified' : 'dpill--checking'}`}>{p.commission.state}</span> : undefined}
-          >
-            {p.commission ? (
-              <Facts
-                items={[
-                  ['Rate', `${p.commission.rate}% of first-year tuition, net of scholarship`],
-                  ['Bonus', p.commission.bonus],
-                  ['Invoicing', p.commission.invoicing],
-                  ['Universities covered', unis.length ? unis.map((u) => u.name).join(', ') : null],
-                ]}
-              />
-            ) : (
-              <p className="iempty">No commission yet. Commissions and Finance set it up from the signed agreement.</p>
-            )}
-          </Section>
-        )}
+        {/* Jovial, 21 Dec (R754, Q-REC15): the IP's terms from Finance › Setup › Institution partners, read only; no rate, bonus or invoicing card */}
+        {tab === 'commission' && !noCommission && <IpCommissionTab ip={{ id: p.id, name: p.name }} />}
 
         {tab === 'contacts' && <Contacts p={p} upd={(fn) => updPart('contacts', fn, 'Changed the contacts')} say={say} />}
         {th.inTab}

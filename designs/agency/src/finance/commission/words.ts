@@ -47,6 +47,9 @@ export function termsWords(t: TermsBody, cur: string): Words {
 }
 
 /** An institution partner's terms, in words. */
+/** An IP's terms as they version (the fields a version keeps). */
+export const groupTermsOf = (g: GroupTerms): GroupTerms => ({ members: g.members, bands: g.bands, countedPer: g.countedPer, yearStart: g.yearStart, tierRetro: g.tierRetro, tierPerCountry: g.tierPerCountry, tierCountryBy: g.tierCountryBy, tierLevels: g.tierLevels, tierCond: g.tierCond, bandBonuses: g.bandBonuses, bonus: g.bonus, notes: g.notes });
+
 export function groupWords(g: GroupTerms, cur: string, uniName: (id: string) => string): Words {
   return [
     ['Universities that count', g.members.map(uniName).join(', ')],
@@ -63,7 +66,6 @@ export function agreementWords(a: AgreementTerms): Words {
     ['The RP’s share', shareText(a)],
     ...(a.shareType === 'Flat' ? [] : ([['Bands counted per', a.countedPer], ['Retrospective', a.retro ? (a.retroTop ? 'Yes, at the top band' : 'Yes') : 'No']] as Words)),
     ['Pay within', `${a.payDays} days`],
-    ['Details', a.details || 'None'],
   ];
 }
 

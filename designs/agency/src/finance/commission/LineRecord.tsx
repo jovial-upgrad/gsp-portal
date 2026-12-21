@@ -28,10 +28,10 @@ import { FrameRowsCtx, StatusPill, reducedWords, shortWords } from './parts';
 import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
-import { kindOf, periodOf, quickOfTx, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
+import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, OWED_UNI, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, QUICK, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -323,8 +323,10 @@ export function LineRecord({
 
 /** Nesil's two top cards: the Amount (with GST, total and status) and Where it is (the line's path, our stages). */
 function Hero({ t }: { t: Tx }) {
-  const steps = QUICK.map((q) => (t.side === 'uni' ? q.label : q.rpLabel));
-  const here = QUICK.findIndex((q) => q.key === quickOfTx(t));
+  // R757 (21 Dec): the path in status words (Nesil's), from the side's statuses
+  const path = STATUS_PATH[t.side];
+  const steps = path.map((x) => x.stop as string);
+  const here = path.findIndex((x) => x.stop === t.status || x.also.includes(t.status));
   const off = here < 0;
   const note = off ? t.nopayWhy ?? t.statusWhy ?? (t.credited ? `Reversed by credit note ${t.credited ?? ''}`.trim() : `${t.status}: it counts toward nothing.`) : t.nopayWhy ?? t.heldWhy ?? t.withdrewWhy ?? t.refundWhy ?? '';
   return (
@@ -837,7 +839,6 @@ function RpTab({ t, s, res }: { t: Tx; s: CommState; res: Result }) {
               {rec?.annuityPct != null && <Row k="After year 1">{pct(rec.annuityPct)}</Row>}
               <Row k="Pays within">{A.payDays} days</Row>
               {used?.agreementFrom && <Row k="On this agreement since">{dayText(used.agreementFrom)}</Row>}
-              {A.details && <Row k="Details">{A.details}</Row>}
             </dl>
           </>
         ) : (

@@ -28,6 +28,16 @@ export const sampleSystemEmails = (): SystemEmail[] => [
     on: true,
     everyHours: 1,
   },
+  // Jovial, 21 Dec (R750): a Master Partner hears of its own commission lines as an RP does, by bell and by email to its
+  // Commissions email (an RP's go to its RP Admin and its Commissions email, R577)
+  ...([
+    ['N16', 'Invoice requested', 'GSP asks the Master Partner to invoice its lines (the university paid GSP)'],
+    ['N18', 'Paid', 'Finance marks the Master Partner’s lines paid'],
+    ['N19', 'Invoice sent back', 'Finance sends back the Master Partner’s invoice, with the reason'],
+    ['N20', 'Invoice approved', 'Finance approves the Master Partner’s invoice'],
+    ['N26', 'Commission to recover', 'A university takes back commission on one of its RPs’ students, set against its next payment'],
+    ['N27', 'Debit note', 'GSP sends a debit note for a recovery with nothing to set it against'],
+  ] as const).map(([code, name, when]): SystemEmail => ({ code: `${code}-MP`, name: `${name} (Master Partner)`, to: 'The Master Partner’s Commissions email', when, on: true, everyHours: 0 })),
 ];
 
 let source: () => SystemEmail[] = sampleSystemEmails;
