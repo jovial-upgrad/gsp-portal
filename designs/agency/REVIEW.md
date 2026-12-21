@@ -1005,12 +1005,12 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 
 ## RP side of commission (21 Dec)
 
-- [ ] **One commission lines table for Finance and the RP**, with the RP's actions (Upload invoice) in it; the RP's student cards go.
+- [x] **One commission lines table for Finance and the RP**, with the RP's actions (Upload invoice) in it; the RP's student cards go. (21 Dec 2026, 6b7c3d6, R820: Invoices to send folded into Commission lines)
 - [ ] **RP status names, more professional:** Invoice requested reads as asking the RP to raise its invoice; Sent back reads as re-raise / re-upload. **Question:** exact words.
-- [ ] **No RP invoice number** in Upload invoice. Each RP and MP line carries its university line's invoice number with its own prefix (for Xero); internal, not shown to the RP.
-- [ ] **RP invoice gets its own tab** on the line record, with the history of earlier uploads (sent back ones) so Finance and the RP can see what was sent before.
-- [ ] **Approve asks for the payment due date:** approval date + the agreement's pay-within days, editable; Overdue to pay reads that line date.
-- [ ] **Mark paid (RP): payment reference is mandatory.**
+- [x] **No RP invoice number** in Upload invoice. Each RP and MP line carries its university line's invoice number with its own prefix (for Xero); internal, not shown to the RP. (21 Dec 2026, d21b65d and 6b7c3d6, R821, R822: MP prefix MBL- in Settings)
+- [x] **RP invoice gets its own tab** on the line record, with the history of earlier uploads (sent back ones) so Finance and the RP can see what was sent before. (21 Dec 2026, d21b65d and 6b7c3d6, R821: the RP sees its sent-back uploads in Upload invoice)
+- [x] **Approve asks for the payment due date:** approval date + the agreement's pay-within days, editable; Overdue to pay reads that line date. (21 Dec 2026, d21b65d, R823)
+- [x] **Mark paid (RP): payment reference is mandatory.** (21 Dec 2026, d21b65d, R824)
 
 ## Finance › Setup (21 Dec)
 
