@@ -1,6 +1,6 @@
 /** The Add a student form: the basics, what's checked, duplicates, and how a new student is made. */
 import { countryByName } from '../../data/partners';
-import { OTHER_AGENCY_PASSPORTS, emptyEdu, type Gender, type Level, type Student } from '../../data/students';
+import { emptyEdu, type Gender, type Level, type Student } from '../../data/students';
 
 export type AddForm = {
   first: string;
@@ -67,7 +67,6 @@ export function sameStudent(f: Pick<AddForm, 'email' | 'passport'>, list: Studen
   const byPassport = pp ? others.find((s) => norm(s.passport) === pp) : undefined;
   return { byEmail, byPassport };
 }
-export const atOtherAgency = (passport: string) => !!passport && OTHER_AGENCY_PASSPORTS.includes(norm(passport));
 export const passportOk = (v: string) => !v.trim() || /^[A-Z0-9]{6,9}$/i.test(norm(v));
 
 export const FIELD_ORDER = ['first', 'last', 'nationality', 'country', 'passport', 'email', 'phone', 'highest'] as const;
@@ -136,6 +135,5 @@ export function makeStudent(a: AddState, me: string): Student {
     added: Date.now(),
     addedBy: me,
     apps: [],
-    consentCheck: atOtherAgency(f.passport) || undefined,
   };
 }

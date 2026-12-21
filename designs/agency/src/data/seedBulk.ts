@@ -179,6 +179,9 @@ function build(): Made {
         phone: `9${String(8000 + (n % 1900)).padStart(4, '0')} ${String(10000 + ((n * 37) % 89999)).slice(0, 5)}`,
         passport: `P${String(n * 7).padStart(7, '0')}`,
         rp: rp.name,
+        // Jovial, 21 Dec: added by the partner's RP Admin, who is their counsellor (`{rp id}-m0` on its team)
+        counsellor: `${rp.id}-m0`,
+        addedBy: rp.contact.name,
         added: created0 - 3 * DAY,
         // 4 Dec (R462): a seeded student lives where their partner sits (so a university's city blocks apply to them)
         state: rp.state,
@@ -269,7 +272,7 @@ function deferSome(apps: Application[], r: () => number, today: number, reasons:
 
 const once = () => (base ??= build());
 /** The seeded partners' students (for whoever is signed in: `me` is the student record's owner, as the others'). */
-export const bulkStudents = (me: string): Student[] => once().students.map((s) => ({ ...structuredClone(s), addedBy: me }));
+export const bulkStudents = (me: string): Student[] => once().students.map((s) => ({ ...structuredClone(s), addedBy: s.addedBy || me }));
 /** The seeded partners' applications. */
 export const bulkApplications = (): Application[] => once().apps.map((a) => structuredClone(a));
 /** Admin's regions partners sit in (re-exported for tests). */

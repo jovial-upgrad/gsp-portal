@@ -7,7 +7,7 @@ import { Lines } from '../../finance/commission/Lines';
 import { CommLanding } from '../../finance/commission/Landing';
 import { Setup } from '../../finance/commission/Setup';
 import { useComm, useLines, whoIs } from '../../finance/commission/store';
-import { AccessProvider } from '../../proto/viewOnly';
+import { AccessProvider, ViewOnlyNote, ViewOnlyProvider } from '../../proto/viewOnly';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { TabMore } from '../../shell/TabMore';
 import { AppShell } from '../../shell/AppShell';
@@ -373,6 +373,9 @@ export function Portal({
     ) : section === 'profile' ? (
       <AccountPage name={GSP_USER.name} org={org} email={GSP_USER.email} onSignOut={onSignOut} team={org} />
     ) : section === 'students' ? (
+      // Jovial, 21 Dec: only GSP · Admissions changes students; GSP · Admin looks
+      <ViewOnlyProvider on>
+      <ViewOnlyNote page>View only: GSP · Admissions adds and edits students.</ViewOnlyNote>
       <Students
         list={studentsView}
         set={setStudents}
@@ -391,6 +394,7 @@ export function Portal({
         appList={apps}
         onCreateApp={(a) => setApps((l) => [a, ...l])}
       />
+      </ViewOnlyProvider>
     ) : section === 'applications' ? (
       <MailboxContext.Provider value={mailbox}>
         <Applications

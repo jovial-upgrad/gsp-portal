@@ -23,6 +23,14 @@ const f = (name: string, file: string, from: AppFile['from'], when: number): App
 const DIAL: Record<string, string> = { India: '+91', Vietnam: '+84', Nepal: '+977' };
 const contactOf = (rp: string) => sampleRps().find((r) => r.name === rp)?.contact;
 const rpOfId = (id: string) => sampleRps().find((r) => r.id === id)?.name ?? id;
+/**
+ * Jovial, 21 Dec: whoever added a student is their counsellor. A partner's seeded students were added by its RP Admin
+ * (the first person on its team, `{rp id}-m0`, as RP Ops' records number them).
+ */
+const addedByAdmin = (rpName: string) => {
+  const r = sampleRps().find((x) => x.name === rpName);
+  return r ? { counsellor: `${r.id}-m0`, addedBy: r.contact.name } : {};
+};
 
 type Extra = {
   id: string;
@@ -75,12 +83,12 @@ export function partnerStudents(me: string): Student[] {
     .map((e) => {
       const [first, last] = split(e.student);
       const n = Number(e.app.replace(/\D/g, ''));
-      return partnerStudent(me, { id: enrolStudentId(e.app), first, last, nationality: e.nationality ?? 'India', dial: DIAL[e.nationality ?? 'India'] ?? '+91', email: emailOf(first, last, n), phone: phoneOf(n), passport: `P${String(n * 7).padStart(7, '0')}`, rp: rpOfId(e.rp), added: at(e.created ?? e.enrolled) - 200 * DAY });
+      return partnerStudent(me, { id: enrolStudentId(e.app), first, last, nationality: e.nationality ?? 'India', dial: DIAL[e.nationality ?? 'India'] ?? '+91', email: emailOf(first, last, n), phone: phoneOf(n), passport: `P${String(n * 7).padStart(7, '0')}`, rp: rpOfId(e.rp), ...addedByAdmin(rpOfId(e.rp)), added: at(e.created ?? e.enrolled) - 200 * DAY });
     });
   const extra = EXTRA.map((x) => {
     const [id, first, last, passport] = x.student;
     const n = Number(x.id.replace(/\D/g, ''));
-    return partnerStudent(me, { id, first, last, nationality: x.nationality, dial: DIAL[x.nationality] ?? '+91', email: emailOf(first, last, n), phone: phoneOf(n), passport, rp: x.rp, added: at(x.made) - 3 * DAY, ...(x.home ? { state: x.home[0], city: x.home[1] } : {}) });
+    return partnerStudent(me, { id, first, last, nationality: x.nationality, dial: DIAL[x.nationality] ?? '+91', email: emailOf(first, last, n), phone: phoneOf(n), passport, rp: x.rp, ...addedByAdmin(x.rp), added: at(x.made) - 3 * DAY, ...(x.home ? { state: x.home[0], city: x.home[1] } : {}) });
   });
   return [...fromEnrolments, ...extra];
 }

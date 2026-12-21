@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
-import { CounsellorPicker } from '../../components/CounsellorPicker';
+import { counsellorNameOf, rpOf } from '../../institution/students/rpTeams';
 import { Toast } from '../../components/Toast';
 import { MoreMenu } from '../../components/MoreMenu';
 import { LEVELS, LEVEL_NAME, TESTS, TEST_ORDER, eduDocKey, eduDocName, fullName, levelsFor, readiness, type Member, type Student } from '../../data/students';
@@ -110,14 +110,12 @@ export function StudentRecord({
   s,
   list,
   update,
-  team,
   tab,
   setTab,
   fresh,
   onDismissFresh,
   onBack,
   onFindCourses,
-  onCounsellor,
   onOpenApp,
   onNewApp,
   say,
@@ -133,7 +131,8 @@ export function StudentRecord({
   onDismissFresh: () => void;
   onBack: () => void;
   onFindCourses: (s: Student) => void;
-  onCounsellor: (s: Student, id: string) => void;
+  /** No longer used on GSP's side: the counsellor is the RP's to change (Jovial, 21 Dec). */
+  onCounsellor?: (s: Student, id: string) => void;
   /** Opens one of the student's applications, or starts a new one for them (for a shortlisted course, with it). */
   onOpenApp?: (id: string) => void;
   onNewApp?: (s: Student, courseId?: string) => void;
@@ -315,7 +314,7 @@ export function StudentRecord({
                 icon: 'checkCircle',
                 tone: 'ok',
                 title: `${fullName(s)} added`,
-                text: s.consentCheck ? `This passport is also on another agency’s student, so GSP is asking ${s.first} which agency they want. Meanwhile, complete the profile.` : 'Complete the student’s profile.',
+                text: 'Complete the student’s profile.',
               }
             : null
         }
@@ -342,7 +341,12 @@ export function StudentRecord({
           )}
           <span className="rhead__line rhead__c">
             <span className="rhead__k">Counsellor</span>
-            <CounsellorPicker id="rh-counsellor" value={s.counsellor} team={team} label={`Change counsellor for ${fullName(s)}`} onPick={(id) => onCounsellor(s, id)} />
+            {/* Jovial, 21 Dec: GSP sees the counsellor, from the RP's team; the RP changes it */}
+            <span className="rhead__v">{counsellorNameOf(s) || '—'}</span>
+          </span>
+          <span className="rhead__line rhead__c">
+            <span className="rhead__k">Recruitment partner</span>
+            <span className="rhead__v">{rpOf(s)}</span>
           </span>
         </p>
         <div className="rhead__acts">
@@ -372,15 +376,6 @@ export function StudentRecord({
         </div>
       </header>
 
-      {s.consentCheck && (
-        <div className="sflag" role="note">
-          <span className="who who--gsp">With GSP</span>
-          <p>
-            <strong>Checking with {s.first}.</strong> This passport is also on a student at another agency, so GSP has asked {s.first} which agency they want to apply with. Applications can
-            start once they reply, usually within 2 days.
-          </p>
-        </div>
-      )}
 
       <div className="rbody">
         <nav className="rnav" aria-label="Profile sections">

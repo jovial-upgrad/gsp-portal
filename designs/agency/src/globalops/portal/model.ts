@@ -33,7 +33,8 @@ export const NAV: NavItem[] = [
 export const TABS: Section[] = ['home', 'inbox', 'work', 'applications'];
 
 /** The pages to look at; the rest can be used (with what's hidden or view only below). */
-export const VIEW: Section[] = ['rps', 'mps', 'ips', 'catalogue'];
+/** Jovial, 21 Dec: Students too, as only GSP · Admissions changes students. */
+export const VIEW: Section[] = ['students', 'rps', 'mps', 'ips', 'catalogue'];
 
 /** What Global Ops leaves out of the pages it shares, and what it adds (src/proto/viewOnly.tsx). */
 export const HIDE: Feature[] = [

@@ -531,11 +531,11 @@ The agency is "You" in the tags (product rule: plain words, no internal labels);
 
 **Not yet:** the student's own view, bulk actions (assign, chase), Commission, and the GSP side that creates document requests.
 
-## Design decisions: GSP Branch Manager and GSP Counsellor
+## Design decisions: GSP Branch Admin and GSP Counsellor
 
-- **Two new roles** (Nesil, 6 Nov, from the access sheet; asked: they're the agency's own people, so they copy **RP Admin's portal**, not GSP · Institution's): **GSP Branch Manager**, signed in as **Meghna Rao**, Branch Admin of the Mumbai branch, and **GSP Counsellor**, signed in as **Karthik Nair** (head office).
+- **Two new roles** (Nesil, 6 Nov, from the access sheet; asked: they're the agency's own people, so they copy **RP Admin's portal**, not GSP · Institution's): **GSP Branch Admin**, signed in as **Meghna Rao**, Branch Admin of the Mumbai branch, and **GSP Counsellor**, signed in as **Karthik Nair** (head office).
 - **E:** Find courses (**no commission**), Students (list, record, documents), Applications (list, record, Chat, Documents). **–:** My work, Mail, an application's Mail, Submission and commission, Commission, every GSP page. The agency's **Profile** leaves the menu; the initials open the person's own account.
-- **Whose:** the Branch Manager sees the students whose counsellor works in the Mumbai branch (Divya Shetty's three), with their applications; the Counsellor sees only their own (one). A student they add stays in their list.
+- **Whose:** the Branch Admin sees the students whose counsellor works in the Mumbai branch (Divya Shetty's three), with their applications; the Counsellor sees only their own (one). A student they add stays in their list.
 
 ## Design decisions: RP Admin's access and its backup
 

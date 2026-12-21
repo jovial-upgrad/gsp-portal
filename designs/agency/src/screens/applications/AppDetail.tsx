@@ -115,7 +115,7 @@ export function AppDetail({
   /** Opens another application: the other end of a deferral (Q10, 2 Dec). */
   onOpenApp?: (id: string) => void;
 }) {
-  // 6 Nov (access sheet): RP Branch Manager and RP Counsellor see no commission
+  // 6 Nov (access sheet): RP Branch Admin and RP Counsellor see no commission
   const noBaseCommission = useHides('app.base-commission');
   const reduce = useReducedMotion();
   const c = courseOf(a);

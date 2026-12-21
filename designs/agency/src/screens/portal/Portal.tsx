@@ -40,7 +40,7 @@ import { AccessProvider, type Feature } from '../../proto/viewOnly';
 import { AccountPage } from '../../institution/records/Account';
 
 /**
- * A seat in the agency (Nesil, 6 Nov, from the access sheet): RP Branch Manager (the students and applications of
+ * A seat in the agency (Nesil, 6 Nov, from the access sheet): RP Branch Admin (the students and applications of
  * one branch) or RP Counsellor (their own). RP Admin's portal without Earnings, the agency's Profile or commission;
  * Find courses, Students and Applications (Chat and Documents) to use.
  */
@@ -118,7 +118,7 @@ export function Portal({
   seat,
 }: {
   acc: Account;
-  /** RP Branch Manager or RP Counsellor (6 Nov): one branch's, or one counsellor's, students and applications. */
+  /** RP Branch Admin or RP Counsellor (6 Nov): one branch's, or one counsellor's, students and applications. */
   seat?: Seat;
   /** The registration this partner came from; none for a partner who signed in to an established account. */
   join: SignupState | null;
@@ -481,6 +481,7 @@ export function Portal({
         set={setStudents}
         team={team}
         me={acc.name}
+        ownOnly={seat?.kind === 'counsellor'}
         nationality={join?.form.country || 'India'}
         start={begin?.section === 'students' ? { key: begin.key, add: begin.add, open: begin.open, tab: begin.tab } : undefined}
         navKey={navKey}

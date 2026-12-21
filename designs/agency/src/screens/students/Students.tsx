@@ -49,6 +49,7 @@ export function Students({
   onNewApp,
   appList,
   onCreateApp,
+  ownOnly,
 }: {
   list: Student[];
   set: (fn: (l: Student[]) => Student[]) => void;
@@ -67,6 +68,8 @@ export function Students({
   /** The agency's applications: starting one from a profile opens Add an application there, on the profile. */
   appList?: Application[];
   onCreateApp?: (a: Application) => void;
+  /** Signed in as a Counsellor: the list holds only their own students. */
+  ownOnly?: boolean;
 }) {
   const reduce = useReducedMotion();
   const [q, setQ] = useState('');
@@ -168,10 +171,10 @@ export function Students({
     say(`${fullName(s)} added. Complete the profile next.`);
   };
   const exportCsv = () => {
-    const head = ['Student ID', 'Name', 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Profile', 'Applications'];
+    const head = ['Student ID', 'Name', ...(scope ? ['Recruitment partner', 'Branch'] : []), 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Profile', 'Applications'];
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const lines = rows.map((s) =>
-      [s.id, fullName(s), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), ready.get(s.id)!.complete ? 'Complete' : `${ready.get(s.id)!.toAdd} to add`, s.apps.length].map(cell).join(','),
+      [s.id, fullName(s), ...(scope ? [rpOfRec(s), branchNameOf(scope, s)] : []), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), ready.get(s.id)!.complete ? 'Complete' : `${ready.get(s.id)!.toAdd} to add`, s.apps.length].map(cell).join(','),
     );
     try {
       const url = URL.createObjectURL(new Blob([[head.map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' }));
@@ -214,7 +217,7 @@ export function Students({
       <header className="stu__head">
         <div className="stu__titles">
           <h1 className="page__title">Students</h1>
-          <p className="stu__lead">Add a student once and reuse their details and documents on every application.</p>
+          <p className="stu__lead">{scope ? `Your RPs’ students, from the day each RP was linked to ${scope.org}. Add a student for one of your RPs.` : 'Add a student once and reuse their details and documents on every application.'}</p>
         </div>
         {list.length > 0 && (
           <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setAdd({ key: Date.now() })}>
@@ -284,7 +287,7 @@ export function Students({
                 <input id="st-q" type="search" placeholder="Name, email, phone or passport" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
               {scope && (
-                <SelectInput id="st-rp" aria-label="Recruitment partner" value={rpPick} placeholder="All RPs" allowEmpty onChange={(e) => setRpPick(e.target.value)}>
+                <SelectInput id="st-rp" aria-label="Recruitment partner" value={rpPick} placeholder="All RPs" allowEmpty onChange={(e) => (setRpPick(e.target.value), setWho(''))}>
                   {scope.rps.map((r) => (
                     <option key={r.name} value={r.name}>
                       {r.name}
@@ -292,9 +295,11 @@ export function Students({
                   ))}
                 </SelectInput>
               )}
-              {!scope && <SelectInput id="st-who" aria-label="Counsellor" value={who} placeholder="All counsellors" allowEmpty onChange={(e) => setWho(e.target.value)}>
-                <option value="me">My students</option>
-                {team
+              {/* Jovial, 21 Dec: a Counsellor sees only their own students, so no Counsellor filter; a Master Partner picks from
+                  its RPs' teams (the picked RP's, else every linked RP's), as Nesil's */}
+              {!ownOnly && <SelectInput id="st-who" aria-label="Counsellor" value={who} placeholder="All counsellors" allowEmpty onChange={(e) => setWho(e.target.value)}>
+                {!scope && <option value="me">My students</option>}
+                {(scope ? scope.rps.filter((r) => !rpPick || r.name === rpPick).flatMap((r) => r.team) : team)
                   .filter((m) => m.id !== 'me')
                   .map((m) => (
                     <option key={m.id} value={m.id}>

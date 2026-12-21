@@ -3,13 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
 import { Checkbox, Field, Form, SelectInput, TextInput, describedBy } from '../../components/forms';
 import { CountryCombobox } from '../../components/CountryCombobox';
 import { PhoneInput } from '../../components/PhoneInput';
 import { countryByName } from '../../data/partners';
 import { HIGHEST_PROGRAM, eduOfProgram, highestName, fullName, readPassport, type Member, type Student } from '../../data/students';
-import { FIELD_ORDER, atOtherAgency, isDirty, makeStudent, newAdd, sameStudent, validate, type AddForm, type AddState, type FieldKey } from './form';
+import { FIELD_ORDER, isDirty, makeStudent, newAdd, sameStudent, validate, type AddForm, type AddState, type FieldKey } from './form';
 import { ReadBox, readMs } from './ReadBox';
 import { addedLabel } from './parts';
 import { AddDocs, fileError, type BulkFile, type Failed } from './AddDocs';
@@ -71,7 +70,6 @@ export function AddStudentSheet({
   const showScope = (k: keyof typeof scopeErr) => (a.submitted ? scopeErr[k] : null);
   const errors = useMemo(() => validate(f, list), [f, list]);
   const dup = sameStudent(f, list);
-  const other = atOtherAgency(f.passport) && !dup.byPassport;
 
   const show = (k: FieldKey) => (a.submitted || a.touched[k] ? errors[k] ?? null : null);
   const touch = (k: FieldKey) => setA((p) => ({ ...p, touched: { ...p.touched, [k]: true } }));
@@ -299,7 +297,7 @@ export function AddStudentSheet({
             />
           </Field>
           <div>
-            <Field id="as-passport" label="Passport number" error={show('passport')} hint={autoHint('passport') ?? 'Optional now, needed to apply. It lets GSP spot a student another agency already added.'}>
+            <Field id="as-passport" label="Passport number" error={show('passport')} hint={autoHint('passport') ?? 'Optional now, needed to apply.'}>
               <TextInput
                 id="as-passport"
                 autoComplete="off"
@@ -313,12 +311,6 @@ export function AddStudentSheet({
             </Field>
             <AnimatePresence initial={false}>
               {dup.byPassport && <Dupe key="dp" s={dup.byPassport} team={team} onOpen={onOpenStudent} fade={fade} pick={forApplication} />}
-              {other && (
-                <motion.p key="other" className="anote" {...fade}>
-                  <Icon name="info" size={16} />
-                  <span>This passport is on a student at another agency. You can still add them: GSP will ask the student which agency they want to apply with.</span>
-                </motion.p>
-              )}
             </AnimatePresence>
           </div>
           <div>
