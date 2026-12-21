@@ -25,7 +25,7 @@ import { Applications, type AppsStart } from '../../screens/applications/Applica
 import { FindCourses } from '../../screens/courses/FindCourses';
 import { newSearch, type CourseSearch } from '../../screens/courses/search';
 import { fullName, type Member, type Student } from '../../data/students';
-import type { Application } from '../../data/applications';
+import { studentApps, type Application } from '../../data/applications';
 import type { RecordTab } from '../../screens/students/StudentRecord';
 import { gspApplications, gspStudents } from '../../data/partnerApps';
 import { useLinkedData } from '../../proto/link';
@@ -110,7 +110,8 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
   };
   const myApps = apps.filter((a) => appInScope(scope, a));
   // a student added before the link is in scope once an application of theirs is (so the application has its student)
-  const myStudents = students.filter((s) => studentInScope(scope, s) || myApps.some((a) => a.studentId === s.id));
+  // Jovial, 21 Dec: each student's applications, from the applications (as in the RP portal), so the counts are right
+  const myStudents = students.filter((s) => studentInScope(scope, s) || myApps.some((a) => a.studentId === s.id)).map((s) => ({ ...s, apps: studentApps(myApps, s.id) }));
   useLinkedData(apps, setApps, students, setStudents, undefined, { app: (a) => appInScope(scope, a), student: (s) => studentInScope(scope, s) });
   // S23 (QA, 2 Dec): the address follows the page, so links and the back button work
   usePageLink(section, PAGES, (p) => go(p as Section));

@@ -49,3 +49,9 @@ export const counsellorsOf = (sc: PartnerScope, rp: string, branch: string) => {
   const head = r.branches[0]?.id;
   return r.team.filter((m) => (m.branch ?? head) === branch);
 };
+/** Jovial, 21 Dec: the branch a student is with, by name (none: the RP's first branch, its head office). */
+export const branchNameOf = (sc: PartnerScope, s: Pick<Student, 'rp' | 'branch'> | undefined) => {
+  if (!s) return '';
+  const r = sc.rps.find((x) => x.name === rpOfRec(s));
+  return (r?.branches.find((b) => b.id === s.branch) ?? r?.branches[0])?.name ?? '';
+};

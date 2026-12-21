@@ -1,4 +1,4 @@
-import { rpOfRec, usePartnerScope } from '../../masterpartner/scope';
+import { branchNameOf, rpOfRec, usePartnerScope } from '../../masterpartner/scope';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -353,10 +353,13 @@ export function Students({
             <div className="stab-wrap">
             {/* a grid under the table roles: each column is as wide as its content and the space left over
                 is shared equally between columns, so the gaps match */}
-            <table className="stab" role="table" aria-label="Students">
+            <table className={`stab${scope ? ' stab--mp' : ''}`} role="table" aria-label="Students">
               <thead role="rowgroup">
                 <tr role="row">
                   <th role="columnheader" scope="col">Student</th>
+                  {/* Jovial, 21 Dec: a Master Partner sees whose each student is, in columns */}
+                  {scope && <th role="columnheader" scope="col">Recruitment partner</th>}
+                  {scope && <th role="columnheader" scope="col">Branch</th>}
                   <th role="columnheader" scope="col">Contact</th>
                   <th role="columnheader" scope="col">Counsellor</th>
                   <th role="columnheader" scope="col">Profile</th>
@@ -383,10 +386,12 @@ export function Students({
                           <button type="button" className="srow__open" onClick={(e) => (e.stopPropagation(), openStudent(s.id))}>
                             {fullName(s)}
                           </button>
-                          <span className="srow__sub">{scope ? `${rpOfRec(s)} · ` : ''}{[s.state, s.country].filter(Boolean).join(', ')}</span>
+                          <span className="srow__sub">{[s.state, s.country].filter(Boolean).join(', ')}</span>
                         </span>
                         </div>
                       </td>
+                      {scope && <td role="cell" className="srow__rp" data-label="Recruitment partner">{rpOfRec(s)}</td>}
+                      {scope && <td role="cell" className="srow__branch" data-label="Branch">{branchNameOf(scope, s)}</td>}
                       <td role="cell" className="srow__contact" data-label="Contact">
                         <span className="srow__line">
                           <span className="srow__val" title={s.email}>

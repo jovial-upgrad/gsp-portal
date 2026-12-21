@@ -22,6 +22,10 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const rows = await p.locator('tbody tr').count();
   ok(rows === 5, `students: the linked RP's from the link date, and any with an application since (${rows})`);
   ok(/Himalayan Study Centre/.test(await p.locator('tbody').innerText()), 'students: whose each is');
+  { const th = await p.locator('thead th').allInnerTexts(); const c = await p.locator('tbody tr').first().locator('td.srow__branch').innerText();
+    await shot('mp-students');
+    { const n = await p.locator('tbody td.srow__apps .sapps-n').allInnerTexts(); ok(n.some((x) => parseInt(x, 10) > 0), `students: application counts come from the applications (${n.map((x) => parseInt(x, 10)).join(',')})`); }
+    ok(th[1] === 'Recruitment partner' && th[2] === 'Branch' && c.trim().length > 0, `students: Recruitment partner and Branch columns (Jovial, 21 Dec) ${th.join('|')} / ${c}`); }
   ok(await p.locator('#st-rp').count() === 1, 'students: an RP filter');
   await p.getByRole('button', { name: /^Add a student|^Add student/ }).first().click(); await wait(700);
   ok(await p.locator('#as-mprp').isVisible() && await p.locator('#as-mpbranch').isVisible() && await p.locator('#as-mpcounsellor').isVisible(), 'add a student: RP, branch, counsellor');
@@ -34,6 +38,9 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await menu('Applications');
   const arows = await p.locator('tbody tr.arow').count();
   ok(arows === 5, `applications: the linked RP's from the link date (${arows})`);
+  { const th = await p.locator('thead th').allInnerTexts(); const v = await p.locator('tbody tr.arow').first().locator('td.arow__rp').isVisible();
+    ok(th[2] === 'Recruitment partner' && th[3] === 'Branch' && v, `applications: Recruitment partner and Branch columns (Jovial, 21 Dec) ${th.join('|')}`); }
+  await shot('mp-apps');
   await p.locator('tbody tr').first().click(); await wait(1200);
   const tabs = await p.locator('[role=tab]').allInnerTexts();
   ok(!tabs.some((t) => /Commission/.test(t)), `application: no Commission tab (${tabs.join(', ')})`);

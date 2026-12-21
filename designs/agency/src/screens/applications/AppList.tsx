@@ -1,4 +1,4 @@
-import { rpOfRec, usePartnerScope } from '../../masterpartner/scope';
+import { branchNameOf, rpOfRec, usePartnerScope } from '../../masterpartner/scope';
 import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
@@ -327,10 +327,11 @@ export function AppList({
           </div>
         ) : (
           <div className="stab-wrap">
-            <table className="atab atab--chat atab--rp" role="table" aria-label="Applications">
+            <table className={`atab atab--chat atab--rp${scope ? ' atab--mp' : ''}`} role="table" aria-label="Applications">
               <thead role="rowgroup">
                 <tr role="row">
-                  {['Application', 'Student', 'Course', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Status'].map((h) => (
+                  {/* Jovial, 21 Dec: a Master Partner sees whose each application is, in columns */}
+                  {['Application', 'Student', ...(scope ? ['Recruitment partner', 'Branch'] : []), 'Course', 'Intake', 'Destination', 'Counsellor', 'Stage', 'Status'].map((h) => (
                     <th key={h} role="columnheader" scope="col">
                       {h}
                     </th>
@@ -361,7 +362,7 @@ export function AppList({
                           {a.id}
                         </button>
                         <span className="arow__sub">
-                          {`Started ${shortDate(new Date(a.created))}${scope && rpOfApp(a) ? ` · ${rpOfApp(a)}` : ''}`}
+                          {`Started ${shortDate(new Date(a.created))}`}
                         </span>
                       </td>
                       <td role="cell" className="arow__stu">
@@ -373,6 +374,8 @@ export function AppList({
                         {/* Jovial, 9 Dec: on narrower screens the counsellor folds under the student */}
                         <span className="arow__fold arow__fold--who">{who ? (who.id === 'me' ? `${who.name.split(' ')[0]} (you)` : who.name) : '—'}</span>
                       </td>
+                      {scope && <td role="cell" className="arow__rp">{rpOfApp(a)}</td>}
+                      {scope && <td role="cell" className="arow__branch">{branchNameOf(scope, s)}</td>}
                       <td role="cell" className="arow__course">
                         <span className="arow__cname" title={c.name}>
                           {c.name}

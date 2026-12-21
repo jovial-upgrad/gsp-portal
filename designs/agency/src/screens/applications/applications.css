@@ -1177,3 +1177,25 @@ a.arow__open { text-decoration: none; }
 .reopen__lead { margin: 0; font-size: var(--fs-14, 14px); color: var(--ink-2, inherit); }
 .reopen__acts { display: flex; gap: var(--sp-8); justify-content: flex-end; }
 .aneed--calm { flex-wrap: wrap; }
+
+/* Jovial, 21 Dec: a Master Partner's list has two more columns after the student, its Recruitment partner and Branch;
+   the counsellor and destination fold as on the RP's list, two places further along. */
+.arow__rp,
+.arow__branch { color: var(--text); }
+@container app (min-width: 761px) {
+  .shell--lined table.is-lined.atab--rp.atab--mp { grid-template-columns: 136px 150px 150px 130px minmax(170px, 1.5fr) 100px 124px 130px 164px minmax(180px, 1fr) 60px; }
+}
+@container app (min-width: 761px) and (max-width: 1599px) {
+  /* the counsellor folds under the student and the destination under the intake */
+  .shell--lined table.is-lined.atab--rp.atab--mp { grid-template-columns: 134px 132px 146px 120px minmax(150px, 1.5fr) 100px 150px minmax(160px, 1fr) 56px; }
+  .shell--lined table.is-lined.atab--rp.atab--mp th:nth-child(5), .shell--lined table.is-lined.atab--rp.atab--mp td:nth-child(5),
+  .shell--lined table.is-lined.atab--rp.atab--mp th:nth-child(6), .shell--lined table.is-lined.atab--rp.atab--mp td:nth-child(6) { display: block; }
+  .shell--lined table.is-lined.atab--rp.atab--mp th:nth-child(7), .shell--lined table.is-lined.atab--rp.atab--mp td:nth-child(7),
+  .shell--lined table.is-lined.atab--rp.atab--mp th:nth-child(8), .shell--lined table.is-lined.atab--rp.atab--mp td:nth-child(8) { display: none; }
+  .atab--mp .arow__fold--dest { display: flex; gap: 6px; margin-top: var(--sp-4); font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); white-space: nowrap; }
+}
+@container app (max-width: 760px) {
+  .atab.atab--mp tr { grid-template-areas: 'stu id' 'rp branch' 'course course' 'status status' 'stage chat'; }
+  .atab td.arow__rp { grid-area: rp; }
+  .atab td.arow__branch { grid-area: branch; justify-self: end; color: var(--text-3); }
+}
