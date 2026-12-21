@@ -24,6 +24,7 @@ import { COMM_RULES, RECORD_STATUSES, RULE_STATUSES, TX_TYPES, benefitText, dayT
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
+import { linkedEntry, shareLinked, subscribeLink } from '../../proto/link';
 import { landed, planMove, stagesOf } from './stage';
 
 /* ---------- the store ---------- */
@@ -40,7 +41,31 @@ export function setComm(fn: (s: CommState) => CommState) {
   if (next === state) return;
   state = next;
   subs.forEach((f) => f());
+  shareSoon();
 }
+/**
+ * Jovial, 21 Dec: Finance requested an RP's invoice in one window and the RP Admin's window (another tab, or Side by
+ * side) didn't change: each window kept its own commission records and gave new lines their own IDs. Connected
+ * windows now share the commission records like the applications (proto/link): the latest change wins, so both see
+ * the same lines, with the same IDs and statuses. Not while a scenario (a world of its own) is open.
+ */
+let shareTimer: ReturnType<typeof setTimeout> | null = null;
+let applied: unknown = null;
+function shareSoon() {
+  if (typeof window === 'undefined' || world || shareTimer) return;
+  shareTimer = setTimeout(() => {
+    shareTimer = null;
+    if (!world && state !== applied) shareLinked('comm', state);
+  }, 250);
+}
+if (typeof window !== 'undefined')
+  subscribeLink(() => {
+    const it = linkedEntry('comm');
+    if (!it || world || it.v === state || it.v === applied) return;
+    applied = it.v;
+    state = it.v as CommState;
+    subs.forEach((f) => f());
+  });
 /** Back to the seeded records (the Prototype panel's reset, and tests). */
 export const resetComm = () => setComm(() => sampleComm());
 export const useComm = () => useSyncExternalStore(subscribe, commState, commState);

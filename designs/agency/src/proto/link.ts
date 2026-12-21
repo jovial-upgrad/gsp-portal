@@ -145,6 +145,26 @@ const snapshotOf = (apps: Application[], students: Student[]) => {
   return m;
 };
 
+/**
+ * Jovial, 21 Dec: other shared records (the commission store) travel the same way as the applications: one item, the
+ * latest change wins, so Finance's actions in one window or pane show in the RP's in another, with the same line IDs.
+ */
+export function shareLinked(key: string, v: unknown) {
+  if (link.mode === 'off') return;
+  const at = Date.now();
+  localAt[key] = at;
+  const it: Item = { key, v, at };
+  entries = { ...entries, [key]: it };
+  notify();
+  try {
+    send({ kind: 'gsp-link', from: ME, type: 'data', items: [it] });
+  } catch {
+    /* a record that can't be sent stays here */
+  }
+}
+/** The shared item for a key, if another window (or this one) shared it. */
+export const linkedEntry = (key: string): Item | undefined => (link.mode === 'off' ? undefined : entries[key]);
+
 export const useLink = () => useSyncExternalStore(subscribeLink, getLink, getLink).link;
 
 /**
