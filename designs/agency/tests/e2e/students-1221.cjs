@@ -87,7 +87,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   {
     const { p, ctx } = await open('rp-branch');
     const html = await p.content();
-    ok(!/Branch Manager/.test(html) && /Branch Manager/.test(html), 'the branch seat reads Branch Manager');
+    ok(/Branch Manager/.test(html) && !/Branch Admin/.test(html), 'the branch seat reads Branch Manager (R790)');
     await ctx.close();
   }
 

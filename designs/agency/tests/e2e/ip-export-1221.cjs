@@ -1,0 +1,35 @@
+// Institution partners › Export as CSV (R791, Jovial 21 Dec): the list's own columns, a toast, and a line in Admin › Logs.
+const { chromium } = require('playwright');
+const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0;
+const fails = [];
+const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), console.log('FAIL ', m)));
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('init')) { localStorage.setItem('gsp-proto-role', 'gsp-admin'); localStorage.setItem('gsp-theme', 'light'); sessionStorage.setItem('init', '1'); } } catch {} });
+  const p = await ctx.newPage(); p.setDefaultTimeout(60000);
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(URL + '#home'); await p.waitForSelector('.shell__side nav button'); await wait(1500);
+  const go = async (g, item) => { await p.locator('.pnav__group', { hasText: g }).click(); await wait(300); await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + item + '\\s*$') }).first().click(); await wait(1200); };
+  await go('Partners', 'Institution Partners');
+  const heads = (await p.locator('main table thead th').allInnerTexts()).map((x) => x.trim());
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export as CSV' }).click()]);
+  const csv = require('fs').readFileSync(await dl.path(), 'utf8');
+  const first = csv.split(/\r?\n/)[0].split(',').map((x) => x.replace(/^"|"$/g, ''));
+  ok(dl.suggestedFilename() === 'institution-partners.csv', 'file is institution-partners.csv');
+  ok(JSON.stringify(first) === JSON.stringify(heads), `CSV columns are the list's columns: ${first.join(' | ')}`);
+  ok(!first.includes('Country'), 'no Country column');
+  const rows = csv.trim().split(/\r?\n/).length - 1;
+  ok(await p.getByText(new RegExp(`^${rows} institution partners? exported\\.$`)).first().isVisible().catch(() => false), `toast: ${rows} institution partners exported.`);
+  await wait(4000);
+  await go('Other Configurations', 'Logs');
+  const t = await p.locator('main').innerText();
+  ok(/institution-partners\.csv/.test(t) && /Institution partners/.test(t), "Admin › Logs lists the export");
+  ok(errs.length === 0, 'no errors ' + errs.join('; '));
+  await b.close();
+  console.log(`${pass} passed, ${fails.length} failed`);
+  process.exit(fails.length ? 1 : 0);
+})();
