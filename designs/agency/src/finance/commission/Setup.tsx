@@ -22,6 +22,7 @@ import { ctxMps, ctxOf, mpName, rpsOfMp, setAgreementStatus } from './store';
 import { SALES_REGIONS } from '../../institution/data/announcements';
 import { MultiPick } from '../../components/MultiPick';
 import { rpsBlockedByMp } from './mp';
+import { xeroSettings } from './xero';
 import { ErrorText } from '../../institution/records/parts';
 import { addNoticeMps, addNoticeRps, removeNoticeMp, ctxRps, ctxUnis, deleteGroup, endNotice, enrolmentsOf, ipName, removeNoticeRp, rpName, uniName, useComm } from './store';
 import { benefitLabel, AGREEMENT_STATUSES, COMM_LEVELS, countedText, invoiceOnText, NOTICE_STATUSES, bandsText, bonusText, byYear, countsToTier, dayText, money, pct, ratesText, shareText, tuitionText, type AgreementTerms, type Band, type GroupTerms, type MpTermsBody, type Notice, type TermsBody } from './model';
@@ -804,6 +805,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
 
   /* ---------- Settings: Nesil's cards ---------- */
   const S = s.settings;
+  const XS = xeroSettings(s);
   const stTab = (
     <div className="cset-settings">
       {(
@@ -824,6 +826,14 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
             ['Credits a year', Object.entries(S.creditsPerYear ?? {}).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || 'None'],
             ['GST on RP invoices', Object.entries(S.rpGst ?? {}).map(([k, n]) => `${k} ${pct(n ?? 0)}`).join(', ') || 'None'],
             ['Invoice, credit note and bill number prefixes', `${S.invPrefix || 'None'} · ${S.cnPrefix || 'None'} · ${S.billPrefix || 'None'}`],
+          ]],
+          // Jovial, 21 Dec (Setup Q10a, R749): the Xero account rules live here, read from Settings' Xero data
+          ['doc', 'Xero', [
+            ['Account rules', <ul className="cset-scard__list">{XS.accountRules.map((r, i) => <li key={i}>{`${r.side === 'uni' ? 'University lines' : 'RP lines'}${r.types.length ? `, ${r.types.join(', ')}` : ''}${r.earlier ? ', enrolled in an earlier financial year' : ''}: ${r.account}`}</li>)}</ul>],
+            ['Won’t be collected', XS.badDebtAccount],
+            ['Tax types', `Universities: ${XS.tax.income} (GST), ${XS.tax.freeIncome} (no GST) · RPs: ${XS.tax.expense} (ABN), ${XS.tax.freeExpense} (no ABN)`],
+            ['Tracking categories', `${XS.tracking.join(', ')} (${XS.onshore.join(' or ')})`],
+            ['Bank accounts', XS.banks.map((b) => `${b.name} (${b.code}, ${b.currency})`).join(', ') || 'None'],
           ]],
         ] as [IconName, string, [string, ReactNode][]][]
       ).map(([icon, title, rows]) => (

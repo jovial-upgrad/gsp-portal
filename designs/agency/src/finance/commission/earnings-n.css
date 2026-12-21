@@ -203,3 +203,8 @@
 }
 .ern, .ern-panel { grid-template-columns: minmax(0, 1fr); }
 .ern-panel > * { min-width: 0; }
+/* R751: a Master Partner's page: its RPs under its terms, the RP on each student card, and five filters */
+.ern-h3 { margin: var(--sp-16) 0 var(--sp-8); font-size: var(--t-label); font-weight: 600; color: var(--text-2); }
+.ern-card__rp { color: var(--text-2); }
+.ern-filters--5 { grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .ern-filters--5 { grid-template-columns: minmax(0, 1fr); } }

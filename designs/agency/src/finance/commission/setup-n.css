@@ -79,6 +79,7 @@
 .cset-scard__dl { display: grid; margin: 0; }
 .cset-scard__dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-12); padding: var(--sp-10) 0; border-top: 1px solid var(--line); font-size: var(--t-label); }
 .cset-scard__dl dt { color: var(--text-3); }
+.cset-scard__list { margin: 0; padding-left: var(--sp-16); display: grid; gap: var(--sp-4); }
 .cset-scard__dl dd { margin: 0; color: var(--text); overflow-wrap: break-word; }
 @media (max-width: 900px) { .cset-settings { grid-template-columns: minmax(0, 1fr); } }
 

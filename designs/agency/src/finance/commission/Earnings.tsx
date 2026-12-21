@@ -13,7 +13,10 @@ import { HOME_RP } from '../../gsp/rps';
 import { ESTIMATE, FilePick, InvoiceSheet, StatusPill, isEstimate, reducedWords, rpWhen, useCommNav } from './parts';
 import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStanding, type Tx } from './engine';
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
-import { ctxOf, ctxRps, enrolmentsOf, mpName, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
+import { ctxOf, ctxRps, enrolmentsOf, mpName, rpsOfMp, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
+import { mpTermsOn } from './engine';
+import { MP_MODEL_LABEL } from './model';
+import { sampleMps } from '../../rpops/records/masters';
 import { paidThroughMp } from './mp';
 import { benefitText, GROUPS, RECOVERED, RP_INVOICE_STATES, SENT_BACK, IN_REVIEW, READY_RP, TO_INVOICE, dayText, groupOf, money, pct, recordClass, rpLabel, type FileRef, type RpInvoice } from './model';
 import '../../institution/work/work.css';
@@ -32,23 +35,33 @@ import './earnings-n.css';
  * - **Invoices to send** (the lines GSP asked for, with recoveries set against them, R106) and **Commission lines**
  *   with filters. No payment details: GSP and the RP exchange them by email (Q45).
  */
-export function Earnings({ agency, me, apps, students }: { agency: string; me: string; apps: Application[]; students: Student[] }) {
+export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAppProp, start }: { agency: string; me: string; apps: Application[]; students: Student[]; /** Jovial, 21 Dec (R751): a Master Partner's own Commission page, the same page as the RP's (Nesil's). */ mp?: string; /** Opens an application in the portal the page is in (Open application on a student card). */ openApp?: (id: string) => void; /** Where to open (Home's tiles): a tab and a status group. */ start?: { tab?: 'overview' | 'send' | 'lines'; group?: string } }) {
   const s = useComm();
   const res = useLines(apps, students);
   const as = useEarnAs();
-  const rp = (as && ctxRps().find((r) => r.id === as)) || ctxRps().find((r) => r.name === agency) || ctxRps().find((r) => r.name === HOME_RP) || ctxRps()[0];
+  const rp0 = (as && ctxRps().find((r) => r.id === as)) || ctxRps().find((r) => r.name === agency) || ctxRps().find((r) => r.name === HOME_RP) || ctxRps()[0];
+  // R751: a Master Partner reads the page as the party GSP pays: its name, code and place from its record
+  const mpRec = mpId ? sampleMps().find((m) => m.id === mpId) : undefined;
+  const rp: typeof rp0 = mpId ? ({ ...rp0, id: mpId, name: mpName(mpId), code: mpRec?.code ?? '', country: mpRec?.countries[0] ?? '', state: mpRec?.states[0] ?? '', city: mpRec?.cities[0] ?? '', region: '' } as typeof rp0) : rp0;
+  const mpOn = mpId ? mpTermsOn(s, { mp: mpId }, todayIso()) : undefined;
+  const myRps = mpId ? rpsOfMp(mpId) : [];
   // S15: the page names the agency as it's signed in (Jovial, 3 Dec: the test account is the prototype's own RP, so one
   // name everywhere); Finance previewing another RP's Earnings sees that RP's name
-  const rpShown = as ? rp.name : agency || rp.name;
-  const viaMp = paidThroughMp(s, ctxOf(), rp.id);
-  const mine = useMemo(() => res.txs.filter((t) => t.side === 'rp' && t.rp === rp.id && t.rpSees !== false).sort((a, b) => b.due.localeCompare(a.due)), [res, rp.id]);
+  const rpShown = mpId ? rp.name : as ? rp.name : agency || rp.name;
+  const viaMp = mpId ? null : paidThroughMp(s, ctxOf(), rp.id);
+  // R751 (Q-RPMP2): a Master Partner's lines are the ones GSP pays it (t.mp): on "Only MP" terms its RPs' commission, on
+  // "Both MP & RP" its own lines at its %
+  const mine = useMemo(() => res.txs.filter((t) => t.side === 'rp' && (mpId ? t.mp === mpId : t.rp === rp.id) && t.rpSees !== false).sort((a, b) => b.due.localeCompare(a.due)), [res, rp.id, mpId]);
+
   const [upload, setUpload] = useState(false);
   const [doc, setDoc] = useState<InvoiceDoc | null>(null);
   const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
   const [scale, setScale] = useState<'month' | 'quarter'>('month');
   const [focusApp, setFocusApp] = useState('');
   const [fUni, setFUni] = useState('');
-  const [fGroup, setFGroup] = useState('');
+  const [fGroup, setFGroup] = useState(start?.group ?? '');
+  // R751: a Master Partner filters by its RPs
+  const [fRp, setFRp] = useState('');
   const [q, setQ] = useState('');
   const say = (text: string) => setMsg({ text, key: Date.now() });
   const today = todayIso();
@@ -65,12 +78,14 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const [stmtOpen, setStmtOpen] = useState(false);
   const [viewing, setViewing] = useState<{ number: string; file: string } | null>(null);
   const nav = useCommNav();
+  // Q-RPMP4 (21 Dec): Open application on a student card, in Finance's view (its nav) or the portal the page is in
+  const openApp = nav?.app ?? openAppProp;
   const statement = (m: string) => {
     if (!m) return;
     const rows = mine.filter((t) => when(t)?.startsWith(m));
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const head = ['Transaction ID', 'Application', 'Student', 'University', 'Course', 'What it is', 'Amount', 'Currency', 'Status', 'Paid or due on', 'Payment reference'];
-    const body = rows.map((t) => [t.id, t.app, t.student, t.uniName, t.course, t.type, t.amount, t.currency, rpLabel(t.status), dayText(when(t)), paidRef.get(t.id) ?? ''].map(cell).join(','));
+    const head = ['Transaction ID', 'Application', 'Student', ...(mpId ? ['RP'] : []), 'University', 'Course', 'What it is', 'Amount', 'Currency', 'Status', 'Paid or due on', 'Payment reference'];
+    const body = rows.map((t) => [t.id, t.app, t.student, ...(mpId ? [t.viaRpName ?? ''] : []), t.uniName, t.course, t.type, t.amount, t.currency, rpLabel(t.status), dayText(when(t)), paidRef.get(t.id) ?? ''].map(cell).join(','));
     const csv = '\ufeff' + [head.map(cell).join(','), ...body].join('\r\n');
     const name = `${rpShown} commission statement ${m}.csv`;
     try {
@@ -100,12 +115,12 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   const myNotes = (s.debitNotes ?? []).filter((d) => d.rp === rp.id);
   const sentBack = s.rpInvoices.filter((i) => i.rp === rp.id && i.state === RP_INVOICE_STATES[2] && i.txs.some((t) => toSend.some((x) => x.id === t)));
   // Jovial, 12 Nov: three tabs; it opens on Invoices to send when GSP has asked for an invoice
-  const [tab, setTab] = useState<'overview' | 'send' | 'lines'>(() => (toSend.length ? 'send' : 'overview'));
+  const [tab, setTab] = useState<'overview' | 'send' | 'lines'>(() => start?.tab ?? (toSend.length ? 'send' : 'overview'));
   // Q43: where the RP stands in its agreement's bands (a flat share has none)
-  const stand = useMemo(() => bandStanding(s, ctxOf(), rp.id, enrolmentsOf(apps, students)), [s, rp.id, apps, students]);
+  const stand = useMemo(() => (mpId ? null : bandStanding(s, ctxOf(), rp.id, enrolmentsOf(apps, students))), [s, rp.id, apps, students, mpId]);
 
   // its terms: the agreement now and before (moves), and the issued notices it's on that haven't ended
-  const rec = s.records.find((x) => x.rp === rp.id);
+  const rec = mpId ? undefined : s.records.find((x) => x.rp === rp.id);
   const view = rec?.view ?? s.settings.rpView;
   // R514 (Jovial, 8 Dec): before GSP asks for an invoice, the first year's course commission only
   const earlyText =
@@ -115,7 +130,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
         ? 'Until GSP asks you to invoice a line, you see your first study period’s course commission as an estimate. Later lines, bonuses and other lines show when GSP asks you to invoice them.'
         : 'You see a line once GSP asks you to invoice it.';
   const agName = (id: string) => s.agreements.find((a) => a.id === id)?.name ?? id;
-  const myNotices = s.notices.filter((n) => n.issued && n.ends >= today && (n.rps.includes(rp.id) || ((n.regions ?? []).some((g) => g === rp.region || (s.settings.regionGroups[g] ?? []).includes(rp.country)))));
+  const myNotices = s.notices.filter((n) => n.issued && n.ends >= today && (mpId ? (n.mps ?? []).includes(mpId) : n.rps.includes(rp.id) || (n.regions ?? []).some((g) => g === rp.region || (s.settings.regionGroups[g] ?? []).includes(rp.country))));
   /* quarters: GSP's financial year (Settings), three months each */
   const qStart = (d: string) => {
     const m = Number(d.slice(5, 7));
@@ -197,7 +212,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
         // QA r3b (N1): what's next is what the RP has to do first (an invoice GSP asked for), then the soonest line
         const open = txs.filter((t) => !isPaid(t));
         const next = open.filter((t) => (TO_INVOICE as readonly string[]).includes(t.status)).sort((a, b) => a.due.localeCompare(b.due))[0] ?? open.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due))[0] ?? open[0];
-        return { app, student: txs[0].student, uni: txs[0].uniName, course: txs[0].course, n: txs.length, paid: paid.length, total: sumBy(txs), got: sumBy(paid), next };
+        return { app, student: txs[0].student, rp: txs[0].viaRpName ?? '', uni: txs[0].uniName, course: txs[0].course, n: txs.length, paid: paid.length, total: sumBy(txs), got: sumBy(paid), next };
       })
       .sort((a, b) => (a.next?.due ?? '9999').localeCompare(b.next?.due ?? '9999'));
   }, [live]);
@@ -205,13 +220,14 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
   /* the lines, filtered */
   const unis = [...new Set(mine.map((t) => t.uniName))].sort();
   const groups = GROUPS.filter((g) => g.tab);
-  const shown = mine.filter((t) => (!focusApp || t.app === focusApp) && (!fUni || t.uniName === fUni) && (!fGroup || groupOf('rp', t.status) === fGroup) && (!q.trim() || [t.student, t.app, t.id].some((x) => x.toLowerCase().includes(q.trim().toLowerCase()))));
+  const rpNames = [...new Set(mine.map((t) => t.viaRpName ?? '').filter(Boolean))].sort();
+  const shown = mine.filter((t) => (!focusApp || t.app === focusApp) && (!fUni || t.uniName === fUni) && (!fRp || t.viaRpName === fRp) && (!fGroup || groupOf('rp', t.status) === fGroup) && (!q.trim() || [t.student, t.app, t.id].some((x) => x.toLowerCase().includes(q.trim().toLowerCase()))));
   const focus = cards.find((c) => c.app === focusApp);
 
   return (
     <div className="ipage cearn ern">
       {/* Nesil's layout (15 Dec): the page head carries Statement; three tabs under it */}
-      <PageHead title="Commission" lead={`The commission ${rpShown} earns on each enrolled student, and when GSP pays it. In each university’s currency.`}>
+      <PageHead title="Commission" lead={mpId ? `The commission ${rpShown} earns on its RPs’ enrolled students, by RP and student, and when GSP pays it. In each university’s currency.` : `The commission ${rpShown} earns on each enrolled student, and when GSP pays it. In each university’s currency.`}>
         <Button variant="secondary" id="ern-stmt" iconLeft={<Icon name="download" size={18} />} disabled={!months.length} onClick={() => setStmtOpen(true)}>
           Statement
         </Button>
@@ -253,6 +269,62 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
             </div>
 
             {stand && <Unlock st={stand} />}
+
+            {/* R751 (Q-RPMP1): a Master Partner's terms, from Finance › Setup › Master partners, and its RPs */}
+            {mpId && (
+              <section className="card irsec" aria-labelledby="cearn-mpterms">
+                <div className="irsec__head">
+                  <div className="irsec__t">
+                    <h2 className="irsec__title" id="cearn-mpterms">
+                      Your terms
+                    </h2>
+                    <p className="irsec__note">Each student is paid on the terms in force when they start.</p>
+                  </div>
+                </div>
+                <ul className="ern-terms">
+                  {mpOn ? (
+                    <li>
+                      <span className="ern-strong">{MP_MODEL_LABEL[mpOn.T.model]}</span>
+                      <span className="ern-terms__v">
+                        {pct(mpOn.T.share)} of GSP’s commission{mpOn.T.model === 'MP on top' ? ', on top of what each RP gets' : ', for every RP linked to you'} · from {dayText(mpOn.rec.from)} · GSP pays within {mpOn.T.payDays} days of your invoice
+                      </span>
+                    </li>
+                  ) : (
+                    <li>
+                      <span className="ern-terms__v">GSP hasn’t set your terms yet.</span>
+                    </li>
+                  )}
+                  {myNotices.map((n) => (
+                    <li key={n.id}>
+                      <span className="ern-strong">Notice: {n.name}</span>
+                      <span className="ern-terms__v">
+                        Applications created {dayText(n.starts)} to {dayText(n.ends)}
+                      </span>
+                      <details className="ern-gives">
+                        <summary>What it gives you</summary>
+                        <p>{benefitText(n, uniName)}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+                <h3 className="ern-h3">Your RPs</h3>
+                {myRps.length ? (
+                  <ul className="ern-terms" aria-label="Your RPs">
+                    {myRps.map((r) => (
+                      <li key={r.id}>
+                        <span className="ern-strong">{r.name}</span>
+                        <span className="ern-terms__v num">
+                          {r.code}
+                          {(r as { mpSince?: string }).mpSince ? ` · linked ${dayText((r as { mpSince?: string }).mpSince!)}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="iempty">No RPs are linked to you yet.</p>
+                )}
+              </section>
+            )}
 
             {rec && (
               <section className="card irsec" aria-labelledby="cearn-terms">
@@ -487,7 +559,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                   <h2 className="irsec__title" id="cearn-apps">
                     Your students
                   </h2>
-                  <p className="irsec__note">Each enrolled student, with what’s paid and what’s next. See its lines{nav?.app ? ', or open the application' : ''}.</p>
+                  <p className="irsec__note">Each enrolled student, with what’s paid and what’s next. See its lines{openApp ? ', or open the application' : ''}.</p>
                 </div>
               </div>
               {cards.length ? (
@@ -498,6 +570,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                         <span className="ern-strong">{c.student}</span>
                         <span className="ern-sub num">{c.app}</span>
                       </span>
+                      {mpId && c.rp && <span className="ern-sub ern-card__rp">{c.rp}</span>}
                       <span className="ern-sub">
                         {c.uni} · {c.course}
                       </span>
@@ -508,8 +581,8 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                       {/* UI review, 8 Dec (E5): amber only for what the RP has to do, and it says so in words */}
                       <span className={`ern-sub num${c.next && (TO_INVOICE as readonly string[]).includes(c.next.status) ? ' ern-todo' : ''}`}>{c.next ? `${(TO_INVOICE as readonly string[]).includes(c.next.status) ? 'Your action' : 'Next'}: ${money(c.next.amount, c.next.currency)}, ${rpWhen(c.next).card}` : 'All paid'}</span>
                       <span className="ern-card__acts">
-                        {nav?.app && (
-                          <button type="button" className="btn btn--link" onClick={() => nav.app!(c.app)}>
+                        {openApp && (
+                          <button type="button" className="btn btn--link" onClick={() => openApp(c.app)}>
                             Open application
                           </button>
                         )}
@@ -535,7 +608,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                 {/* S15: what the RP is shown before GSP asks for an invoice (its view, set by Finance), said on the page */}
                 <p className="ern-lead cearn__view">{earlyText}</p>
                 {mine.length > 0 && (
-                  <div className="ern-filters ern-filters--4">
+                  <div className={`ern-filters ern-filters--${mpId ? 5 : 4}`}>
                     <TextInput id="cearn-q" aria-label="Search by student, application or transaction ID" placeholder="Student, application or transaction ID" value={q} onChange={(e) => setQ(e.target.value)} />
                     <SelectInput id="cearn-app" aria-label="Student" placeholder="Every student" allowEmpty value={focusApp} onChange={(e) => setFocusApp(e.target.value)}>
                       {[...cards].sort((a, b) => a.student.localeCompare(b.student)).map((c) => (
@@ -544,6 +617,15 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                         </option>
                       ))}
                     </SelectInput>
+                    {mpId && (
+                      <SelectInput id="cearn-rp" aria-label="RP" placeholder="Every RP" allowEmpty value={fRp} onChange={(e) => setFRp(e.target.value)}>
+                        {rpNames.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </SelectInput>
+                    )}
                     <SelectInput id="cearn-uni" aria-label="University" placeholder="Every university" allowEmpty value={fUni} onChange={(e) => setFUni(e.target.value)}>
                       {unis.map((u) => (
                         <option key={u} value={u}>
@@ -562,7 +644,7 @@ export function Earnings({ agency, me, apps, students }: { agency: string; me: s
                 )}
               </div>
               {shown.length ? (
-                <RpLines txs={shown} paidOn={paidOn} paidRef={paidRef} invoices={s.rpInvoices.filter((i) => i.rp === rp.id)} note={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} onPreview={setViewing} openApp={nav?.app} />
+                <RpLines txs={shown} paidOn={paidOn} paidRef={paidRef} invoices={s.rpInvoices.filter((i) => i.rp === rp.id)} note={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} onPreview={setViewing} openApp={openApp} />
               ) : (
                 <p className="ern-none">{mine.length ? 'No lines match. Clear the search or a filter.' : 'Lines show once one of your students enrols.'}</p>
               )}
