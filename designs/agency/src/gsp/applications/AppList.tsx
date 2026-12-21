@@ -391,7 +391,7 @@ export function AppList({
                     </th>
                   ))}
                   <th role="columnheader" scope="col">
-                    <span className="vh">New chat messages</span>
+                    <span className="vh">New messages</span>
                   </th>
                 </tr>
               </thead>

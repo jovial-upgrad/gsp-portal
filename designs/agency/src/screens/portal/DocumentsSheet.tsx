@@ -15,7 +15,7 @@ type SetState = (fn: (s: SignupState) => SignupState) => void;
 const noop: SetState = () => undefined;
 export const extOf = (name: string) => (name.split('.').pop() ?? '').toUpperCase();
 
-/** Each document's state in words (Demo 1: Under review, Verified, Rejected, from src/data/rpDocs.ts), in the colour of who has it. */
+/** Each document's state in words (Demo 1: Pending review, Verified, Rejected, from src/data/rpDocs.ts), in the colour of who has it. */
 export function Status({ slot, optional }: { slot: DocSlot; optional?: boolean }) {
   const st = fromSlot(slot.status);
   if (!st || st === 'missing') return <span className="pill pill--neutral">{optional ? 'Not sent' : rpDocLabel('missing')}</span>;

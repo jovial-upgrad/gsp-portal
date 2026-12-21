@@ -767,7 +767,7 @@ type DocRow = { key: string; name: string; state: DocState; note: string; file?:
 const DOC_TABS: [DocTab, string][] = [
   ['all', 'All'],
   ['pending', 'Pending'],
-  ['review', 'Under review'],
+  ['review', 'Pending review'],
   ['approved', 'Verified'],
   ['conditions', 'Conditions'],
 ];
@@ -775,7 +775,7 @@ const inTab = (t: DocTab, st: DocState) => t === 'all' || (t === 'pending' ? st 
 const DOC_PILL: Record<DocState, [string, string]> = {
   pending: ['Pending', 'dpill--missing'],
   rejected: ['Rejected', 'dpill--bad'],
-  review: ['Under review', 'dpill--checking'],
+  review: ['Pending review', 'dpill--checking'],
   approved: ['Verified', 'dpill--verified'],
 };
 const fromStatus = (st?: AppFile['status']): DocState => (st === 'verified' ? 'approved' : 'review');

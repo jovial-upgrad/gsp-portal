@@ -53,6 +53,7 @@ import { TAGS } from '../../institution/data/catalogue';
 import { REJECT_REASONS } from '../../institution/applications/review';
 import { GSP_USER } from '../user';
 import { setCourseTagSource } from '../../data/courseTags';
+import { setProgramLevelSource } from '../../data/programLevels';
 import { setDormantMonthsSource } from '../../data/rpStanding';
 import { sampleDashAccess, type DashAccess } from '../../insights/access';
 
@@ -161,5 +162,7 @@ const subscribe = (f: () => void) => {
 setDormantMonthsSource(() => cfg?.rpDormantMonths);
 // Course search reads Admin's Course tags in use through data/courseTags.ts
 setCourseTagSource(() => cfgState().tags.filter((t) => t.on).map((t) => t.name));
+// Add an application's Program Level reads Admin's program levels in use through data/programLevels.ts (21 Dec)
+setProgramLevelSource(() => cfgState().levels.filter((l) => l.on).map((l) => l.name));
 /** The configuration, for any role's page: it redraws when Admin saves a change. */
 export const useCfg = (): [Cfg, (fn: (c: Cfg) => Cfg) => void] => [useSyncExternalStore(subscribe, cfgState, cfgState), setCfg];

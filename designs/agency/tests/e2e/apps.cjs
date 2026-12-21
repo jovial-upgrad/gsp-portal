@@ -29,7 +29,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   // the list (review, 27 Oct): no GSP Assist brief; tiles without subtexts; primary filters
   await p.goto(URL + '#applications'); await p.waitForSelector('.atab'); await p.waitForTimeout(300);
   ok('no GSP Assist brief on the list', !(await p.$('.abrief')) && !(await p.$('.abcard')));
-  ok('8 columns in order', (await p.$$eval('.atab thead th', (e) => e.map((x) => x.textContent))).join('|') === 'Application|Student|Course|Intake|Destination|Counsellor|Stage|Status|New chat messages'); // 3 Dec: the chat-dot column
+  ok('8 columns in order', (await p.$$eval('.atab thead th', (e) => e.map((x) => x.textContent))).join('|') === 'Application|Student|Course|Intake|Destination|Counsellor|Stage|Status|New messages'); // 3 Dec: the chat-dot column
   // 12 Nov: ten enrolled sample applications joined (commissions), so 19
   ok('19 applications, the 3 pending on you first (9 Dec: whose move follows the status owner)', (await ids()).length === 19 && (await p.$$eval('.arow', (e) => e.slice(0, 3).every((r) => r.classList.contains('arow--you')))));
   ok('tiles: 19 all, 4 pending on you, 3 with GSP, 2 with universities (28 Oct: awaiting the confirmation letter is GSP’s; an enrolled one awaiting enrolment proof too)', (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join() === '19,3,4,2' && !(await p.$('.atile__sub')), (await p.$$eval('.atile__n', (e) => e.map((x) => x.textContent))).join());
@@ -82,7 +82,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('chat: a liquid-glass frame round a solid panel', (await p.$eval('.achat', (e) => getComputedStyle(e).paddingTop)) === '6px' && /blur/.test(await p.$eval('.achat', (e) => getComputedStyle(e).backdropFilter)) && (await p.$eval('.achat', (e) => getComputedStyle(e, '::after').backgroundImage)).includes('linear-gradient'));
   ok('chat: a very light tint, people on white', (await p.$eval('.achat', (e) => getComputedStyle(e, '::before').backgroundColor)) === 'rgb(247, 248, 252)' && (await p.$eval('.msg--gsp .msg__bubble', (e) => getComputedStyle(e).backgroundColor)) === 'rgb(255, 255, 255)');
   ok('chat: a plain card, no aurora, no glass bubbles', (await p.$eval('.achat', (e) => getComputedStyle(e, '::before').backgroundImage)) === 'none' && !/blur/.test(await p.$eval('.msg__bubble', (e) => getComputedStyle(e).backdropFilter)));
-  ok('chat (28 Oct, 3rd round): GSP Assist heads it as in GSP Team; no Assist messages, no attach button, the box says “Ask GSP…”', (await txt('.achat__head .alabel')).toLowerCase().includes('gsp assist') && !(await p.$('.msg--ai')) && !(await p.$('#achat-file')) && (await p.getAttribute('#achat-input', 'placeholder')) === 'Ask GSP…' && (await txt('.achat__head h2')) === 'Chat about Priya’s application');
+  ok('chat (21 Dec, R543): “Chat with GSP” heads it; no Assist messages, no attach button, the box says “Ask GSP…”', (await txt('.achat__head .achat__k')) === 'Chat with GSP' && !(await p.$('.msg--ai')) && !(await p.$('#achat-file')) && (await p.getAttribute('#achat-input', 'placeholder')) === 'Ask GSP…' && (await txt('.achat__head h2')) === 'Chat about Priya’s application');
   ok('chat: GSP’s message carries the offer letter', (await txt('.msg--gsp .msg__file')).includes('Deakin_conditional_offer_Priya_Raman.pdf'));
   ok('chat: no Talk to Meera button', !(await p.$('.achat__head button')));
   ok('chat: the conditions come as GSP’s form, to open', (await txt('.areq--form .areq__title')) === 'Offer conditions' && (await txt('.areq--form .areq__why')).startsWith('3 conditions to answer.') && (await p.$('.areq--form button:has-text("Open the form")')) !== null);
@@ -98,7 +98,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('sent: the status stays for GSP to move; with GSP now (28 Oct, only Application initiated to Quality check moves on its own)', (await txt('.ahead__st')) === 'Conditional offer received – conditions pending' && (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')) && !(await p.$('.cform')));
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   await p.waitForFunction(() => [...document.querySelectorAll('.adtab')].map((x) => x.textContent.replace(/\s+/g, '')).join('|') === 'All5|Pending0|Inreview0|Verified4|Conditions1', null, { timeout: 15000 }).catch(() => {});
-  ok('Documents (28 Oct): tabs All, Pending, In review, Verified, Conditions, with counts', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|') === 'All5|Pending0|Inreview0|Verified4|Conditions1', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|'));
+  ok('Documents (21 Dec): tabs All, Pending, Pending review, Verified, Conditions, with counts', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|') === 'All5|Pending0|Pendingreview0|Verified4|Conditions1', (await p.$$eval('.adtab', (e) => e.map((x) => x.textContent.replace(/\s+/g, '')))).join('|'));
   // 18 Nov (Jovial): what an application asks for comes from Admin › Application configuration's document rules at New
   ok('…what it asked for when it was added (the document rules, read for Priya), with where each is', (await p.$$eval('.adocs__list:not(:last-of-type) .adoc, .adocs__body > .adocs__list:first-of-type .adoc', (e) => [...new Set(e)].map((x) => x.querySelector('.adoc__name').textContent + ':' + x.querySelector('.dpill').textContent))).join('|') === 'Passport:Verified|10th marksheet:Verified|12th marksheet:Verified|UG marksheet:Verified' && (await txt('.adoc:has-text("12th") .adoc__file')).includes('from Priya’s profile'), JSON.stringify(await p.$$eval('.adocs__list:not(:last-of-type) .adoc, .adocs__body > .adocs__list:first-of-type .adoc', (e) => [...new Set(e)].map((x) => x.querySelector('.adoc__name').textContent + ':' + x.querySelector('.dpill').textContent))) + ' ' + await txt('.adoc:has-text("12th") .adoc__file'));
   ok('…then what GSP added: the offer letter', (await txt('.adocs__k')) === 'From GSP' && (await txt('.adoc:has-text("Conditional offer letter") .dpill')) === 'By GSP');
@@ -110,7 +110,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   ok('Download saves it', !!dl && dl.suggestedFilename() === 'priya_passport.pdf', dl ? dl.suggestedFilename() : 'no download');
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await p.click('#adtab-conditions'); await p.waitForTimeout(300);
-  ok('Conditions (28 Oct, 3rd round): GSP Team’s card, as answered, sent to GSP', (await txt('.condcard .condcard__title')) === 'Offer conditions' && (await txt('.condcard .dpill')) === 'Sent to GSP' && (await txt('.condcard')).includes('Will Priya accept'));
+  ok('Conditions (28 Oct, 3rd round; 14 Dec pill): GSP Team’s card, as answered, Submitted', (await txt('.condcard .condcard__title')) === 'Offer conditions' && (await txt('.condcard .dpill')) === 'Submitted' && (await txt('.condcard')).includes('Will Priya accept'));
   await p.click('.condcard'); await p.waitForTimeout(400);
   ok('…the card opens the answers', (await txt('.conddlg')).includes('industry projects') && (await txt('.conddlg')).includes('never been refused'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
@@ -134,11 +134,9 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
 
   // chat (28 Oct): the agency and its GSP contact; nothing answers on its own
   await p.fill('#achat-input', 'Where is it now?'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
-  ok('sent: “Meera is typing…”, no Thinking', (await txt('.msg--typing .msg__typing')) === 'Meera is typing…' && !(await p.$('.athink')) && (await p.$$eval('.msg--you', (e) => e[e.length - 1].textContent)).includes('Where is it now?'));
-  await answered();
-  ok('…and Meera replies, in the chat', /I’ll look into it and reply here by|Thanks, noted/.test(await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)) && !(await p.$('.msg--ai')));
-  await p.fill('#achat-input', 'Thanks'); await p.keyboard.press('Enter'); await answered();
-  ok('…a second message: noted', (await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)).includes('Thanks, noted'));
+  ok('sent: the message shows, no Thinking, no Assist message', !(await p.$('.athink')) && (await p.$$eval('.msg--you', (e) => e[e.length - 1].textContent)).includes('Where is it now?') && !(await p.$('.msg--ai')));
+  await p.fill('#achat-input', 'Thanks'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  ok('…a second message shows too', (await p.$$eval('.msg--you', (e) => e[e.length - 1].textContent)).includes('Thanks'));
 
   // a document request from GSP: in the chat, in Documents, as Pending on you
   await go('application-request');
@@ -151,10 +149,9 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   await p.waitForSelector('.areq.is-done', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
   // 3 Dec (R346, Nesil's 23 Nov example): the Consent form request, with its rule's template, is still to do
   ok('uploaded from the chat: sent to GSP; the Consent form still asked (R346); whose move stays With GSP', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'GSP' && (await txt('.aneed__text')) === 'Consent form');
-  await p.waitForTimeout(1800);
-  ok('…and Meera says so', (await p.$$eval('.msg--gsp', (e) => e[e.length - 1].textContent)).includes('got the gap explanation'));
+  await p.waitForTimeout(400);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
-  ok('…it shows in Documents, in review', (await txt('.adoc:has-text("Gap explanation")')).includes('uploaded for GSP’s request') && (await txt('.adoc:has-text("Gap explanation") .dpill')) === 'In review' && (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === 'Consent form');
+  ok('…it shows in Documents, pending review', (await txt('.adoc:has-text("Gap explanation")')).includes('uploaded for GSP’s request') && (await txt('.adoc:has-text("Gap explanation") .dpill')) === 'Pending review' && (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === 'Consent form');
   ok('…the Consent form shows its template (R346)', (await txt('.adocs__todo .nrow__tpl')).includes('Consent_form_template.pdf'));
   await p.setInputFiles('#need-req-consent', file('sneha_consent_signed.pdf')); await p.waitForTimeout(2200);
   ok('…the Consent form, filled in and uploaded: sent to GSP, tagged GSP', (await txt('.ahead__status .who')) === 'GSP' && !(await p.$('.aneed')) && !(await p.$('.adocs__todo')));

@@ -4,7 +4,7 @@
  * RP Ops' record (and every GSP role that opens it), GSP · Institution's view of the partner and the Master Partner
  * portal. Each side keeps its own keys (the RP's slot statuses, GSP's `RpDoc` states); both map onto these.
  *
- * - **Under review** (was "Verifying", "To verify", "With BAP"): with GSP. Shown next to the document's name.
+ * - **Pending review** (was "Under review", "Verifying", "To verify", "With BAP"): with GSP. Shown next to the document's name.
  * - **Verified**: GSP checked it. GSP can still send it back until the partner agreement is signed (undo verify).
  * - **Rejected** (was "Not verified", "Sent back"): GSP sent it back with what's wrong; the RP uploads a new one.
  * - **Missing**: nothing uploaded yet.

@@ -38,10 +38,10 @@ const tabs = async (p) => (await p.locator('.akeys__tabs [role=tab]').allInnerTe
     if (!(await rows.count())) { ok(true, `${role}: no applications list rows (skipped)`); await ctx.close(); continue; }
     if (role === 'gsp-finance') {
       // Finance doesn't see the application chat, so its list has no chat dot
-      ok((await p.locator('main thead th', { hasText: 'New chat messages' }).count()) === 0 && !(await p.locator('main tbody .achatdot').count()), `${role}: no chat, so no chat dot`);
+      ok((await p.locator('main thead th', { hasText: 'New messages' }).count()) === 0 && !(await p.locator('main tbody .achatdot').count()), `${role}: no chat, so no chat dot`);
       await ctx.close(); continue;
     }
-    ok((await p.locator('main thead th', { hasText: 'New chat messages' }).count()) === 1, `${role}: the list has the chat column`);
+    ok((await p.locator('main thead th', { hasText: 'New messages' }).count()) === 1, `${role}: the list has the chat column`);
     const dots = await p.locator('main tbody .achatdot').count();
     ok(dots >= 1, `${role}: rows with the RP's new messages have the chat dot (${dots})`);
     const row = p.locator('main tbody tr', { has: p.locator('.achatdot') }).first();

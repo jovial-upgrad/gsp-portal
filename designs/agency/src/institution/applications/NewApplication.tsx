@@ -5,7 +5,8 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Field, SelectInput } from '../../components/forms';
 import { catalogue } from '../courses/search';
-import { AREAS, COURSES, DESTINATIONS, FLAG, LEVELS, UNIVERSITIES, feeNote, firstYearOf, pricedFor, daysSince, daysTo, intakeState, money, type Course } from '../../data/courses';
+import { AREAS, COURSES, DESTINATIONS, FLAG, UNIVERSITIES, feeNote, firstYearOf, pricedFor, daysSince, daysTo, intakeState, money, type Course } from '../../data/courses';
+import { programLevelList } from '../../data/programLevels';
 import { shortDate } from '../../data/dates';
 import { LEVEL_NAME, eduDocName, fullName, type Member, type Student } from '../../data/students';
 import {
@@ -429,7 +430,7 @@ export function NewApplication({
                     </Field>
                     <Field id="na-level" label="Program Level">
                       <SelectInput id="na-level" value={level} placeholder="Any level" allowEmpty onChange={(e) => setLevel(e.target.value)}>
-                        {LEVELS.map((l) => (
+                        {programLevelList().map((l) => (
                           <option key={l} value={l}>
                             {l}
                           </option>
