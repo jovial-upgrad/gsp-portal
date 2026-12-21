@@ -159,7 +159,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
     if (!o) return;
     const isNew = o.startsWith('new:');
     const id = o.replace(/^new:/, '');
-    if (start.tab === 'rps') setRecForm(isNew ? { rp: null, preset: id } : { rp: id });
+    if (start.tab === 'rps' && !isNew) setRecForm({ rp: id });
     if (start.tab === 'terms') setTmForm(isNew ? { uni: null, preset: id } : { uni: id });
     if (start.tab === 'mps') setMpForm({ mp: id });
   }, [start?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,7 +177,9 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
   const counts: Record<SetupTab, number | undefined> = { rps: s.records.length, agreements: s.agreements.length, notices: s.notices.length, terms: s.terms.length, groups: s.groups.length, mps: (s.mpTerms ?? []).length, settings: undefined };
   // UI review, 8 Dec (C17) → Nesil, 15 Dec: the tab's main button in the page head, changing with the tab
   const add: Record<SetupTab, [string, () => void, IconName] | null> = {
-    rps: ['Add RP record', () => setRecForm({ rp: null }), 'plus'],
+    // Jovial, 21 Dec (R747): no Add RP record; a record is made when RP Ops accepts a signed agreement (R597). Edit in
+    // Setup still opens an RP's record (its tax registration)
+    rps: null,
     agreements: ['Add agreement', () => setAgForm({ id: null }), 'plus'],
     notices: noticeRpsOnly ? null : ['Add notice', () => setNtForm({ id: null }), 'plus'],
     terms: ['Add university terms', () => setTmForm({ uni: null }), 'plus'],
@@ -196,7 +198,7 @@ export function Setup({ me, say, start, openRp, apps, students, only, page, noti
       })
       .filter((x) => x.rp);
   }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Jovial, 16 Dec: no "accepted an agreement and no record yet" note (and its list); Add RP record still offers those RPs
+  // Jovial, 16 Dec: no "accepted an agreement and no record yet" note (and its list); records come only from an accepted agreement (R747)
   const regions = [...new Set(rpRows.map((x) => x.rp.region).filter(Boolean) as string[])].sort();
   const onRetired = rpRows.filter((x) => x.ag?.status === 'Retired');
   const recShown = rpRows.filter((x) => has(q, x.rp.name, x.rp.code) && (!region || x.rp.region === region) && (!agFilter || x.r.agreement === agFilter) && (!retiredOnly || x.ag?.status === 'Retired'));

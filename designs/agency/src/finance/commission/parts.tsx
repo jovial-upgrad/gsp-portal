@@ -15,7 +15,7 @@ import './commission.css';
 
 /**
  * Where Commissions goes from a Commission tab (Jovial, 9 Nov): its role's portal gives this, so only Commissions (GSP ·
- * Finance) sees "Edit in Setup" and "Add RP record"; every other role reads the tabs without them.
+ * Finance) sees "Edit in Setup"; every other role reads the tabs without them.
  */
 export type CommNav = { setup: (tab: SetupTab, open?: string) => void; rp?: (id: string) => void; app?: (id: string) => void; /** An institution partner's Documents (2 Dec, A1: the contract lives there). */ ip?: (id: string) => void };
 export type SetupTab = 'rps' | 'agreements' | 'notices' | 'terms' | 'groups' | 'mps' | 'settings';

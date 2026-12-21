@@ -164,11 +164,10 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // QA round 3 (S3): To review is an application past the visa stage (Settings' fee gate) not verified yet; a line
   // entered as a commission record only is enrolled, so it's reviewable
   const appStatus = useMemo(() => new Map(apps.map((a) => [a.id, a.status])), [apps]);
-  // QA r3b (S3): a line still To review is also not settled. Jovial, 3 Dec: and it's Ready to invoice, or Expected and
-  // due within Settings' days (reviewDueDays), so the list is what Finance should check now
-  const reviewDays = s.settings.reviewDueDays ?? 30;
+  // QA r3b (S3): a line still To review is also not settled. Jovial, 21 Dec: and it's Ready to invoice (or Ready to
+  // request), so the list is what Finance should check now (no Expected window, R746)
   const today = todayIso();
-  const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t, today, reviewDays) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
+  const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
   const txs = useMemo(() => (only ? res.txs.filter((t) => only.ids.has(t.id)) : res.txs), [res, only]);
   const shown = useMemo(() => filterLines(txs, v, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni), [txs, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabCount = (k: LineView['tab']) => filterLines(txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni).length;
@@ -929,7 +928,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           {/* QA r3b (S3): what To review means, said where it's picked; Jovial, 3 Dec: from Commission settings */}
           {!onlyApp && v.review?.[0] === REVIEW_STATES[0] && (
             <p className="stools__hint" id="clines-review-hint">
-              To review: {reviewText(side, reviewDays)} (Commission settings), past the visa stage, whose application Finance hasn’t verified yet.
+              To review: {reviewText(side)}, past the visa stage, whose application Finance hasn’t verified yet.
             </p>
           )}
         </div>

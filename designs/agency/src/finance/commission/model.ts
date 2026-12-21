@@ -73,8 +73,6 @@ export type Settings = {
   studentTypeCountries: string[];
   /** The application status from which commission is forecast and the fee, scholarship and course start are required (17 Nov). */
   forecastFrom: string;
-  /** Jovial, 3 Dec: Commission lines' To review takes Ready to invoice lines, plus Expected lines due within these days. */
-  reviewDueDays?: number;
   /**
    * Finance, 1 Dec: the gate on Admissions' fee details. From this status on (the first past the visa stage), the
    * application can't move until these Key details are in (0 counts: entered as none).

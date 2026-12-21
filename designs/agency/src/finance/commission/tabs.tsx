@@ -124,8 +124,9 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
     return mpOn?.T.model === 'All through the MP' ? (
       mpSec
     ) : (
-      <Section title="Commission" id="crp-none" action={<SetupButton tab="rps" open={`new:${rp.id}`}>Add RP record</SetupButton>}>
-        <p className="rpc-none">No commission record yet. Commissions adds {rp.name}’s record in Setup, with the agreement it was issued.</p>
+      <Section title="Commission" id="crp-none">
+        {/* Jovial, 21 Dec (R747): no Add RP record; the record is made when RP Ops accepts the RP's signed agreement (R597) */}
+        <p className="rpc-none">No commission record yet. It’s made when {rp.name}’s signed agreement is accepted.</p>
       </Section>
     );
   // Jovial, 16 Dec: Nesil's layout: the agreement first, then one Notices list (each with its dates, where it applies,

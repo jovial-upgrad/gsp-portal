@@ -42,8 +42,6 @@ export const sampleSettings = (): Settings => ({
   studentTypes: ['New', 'Progression', 'Transfer'],
   studentTypeCountries: ['Australia'],
   forecastFrom: 'acceptrec',
-  // Jovial, 3 Dec: To review is Ready to invoice lines, plus Expected lines due within these days
-  reviewDueDays: 30,
   // Finance, 1 Dec: past the visa stage, Admissions must have entered the fees
   feeGateFrom: 'enrolconf',
   // Jovial, 2 Dec: pathway courses are these levels; the invoice window is flagged 30 days before it closes
