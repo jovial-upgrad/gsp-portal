@@ -317,7 +317,7 @@ export function SendBack({ open, file, onClose, onSend }: { open: boolean; file:
       center
       className="iform"
       title={`Send back ${file}`}
-      sub="Its lines show Sent back, and the RP is shown your note."
+      sub="Its lines show Re-upload invoice, and the RP is shown your note."
       footer={
         <div className="asf">
           <div className="asf__acts">

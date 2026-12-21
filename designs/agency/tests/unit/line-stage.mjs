@@ -47,7 +47,7 @@ try {
       }
     }
   }
-  const must = ['uni:Invoiced', 'uni:Overdue', 'uni:Held', 'uni:Paid', 'uni:Not payable', 'uni:Paid · Credit note', 'uni:Paid · Clawback', 'rp:Waiting for university', 'rp:Ready to request', 'rp:Invoice requested', 'rp:Invoice in review', 'rp:Approved', 'rp:Overdue to pay', 'rp:On hold', 'rp:Sent back', 'rp:Paid', 'rp:To recover', 'rp:Recovered', 'rp:Not payable', 'rp-mp:Paid', 'rp-mp:Approved'];
+  const must = ['uni:Invoiced', 'uni:Overdue', 'uni:Held', 'uni:Paid', 'uni:Not payable', 'uni:Paid · Credit note', 'uni:Paid · Clawback', 'rp:Waiting for university', 'rp:Ready to request', 'rp:Invoice pending', 'rp:Invoice in review', 'rp:Approved', 'rp:Overdue to pay', 'rp:On hold', 'rp:Re-upload invoice', 'rp:Paid', 'rp:To recover', 'rp:Recovered', 'rp:Not payable', 'rp-mp:Paid', 'rp-mp:Approved'];
   must.forEach((k) => ok(`reached ${k}`, reached[k]?.every((x) => x), JSON.stringify(reached[k])));
   // Jovial, 17 Dec: a credit note's minus line on a line paid in full: Owed to the university, and Paid once refunded
   {

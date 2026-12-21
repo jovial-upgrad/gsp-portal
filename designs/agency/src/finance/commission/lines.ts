@@ -4,7 +4,7 @@
  * Due between and the search).
  */
 import type { Tx } from './engine';
-import { GROUPS, HELD, LINE_TABS, PAY_UNITS, QUICK, SIDES, TO_RECOVER, groupOf, money, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
+import { DIFF_TYPES, GROUPS, HELD, LINE_TABS, LINE_TYPES, LINE_TYPE_OF, PAY_UNITS, QUICK, SIDES, TO_RECOVER, TUITION_NOTICE_SLOTS, groupOf, money, quickOf, roundMoney, type CommState, type QuickKey, type Side } from './model';
 
 export type LineView = {
   side: Side;
@@ -48,9 +48,17 @@ export const blankView = (side: Side): LineView => ({ side, tab: 'all', who: [],
  * a credit note, or one reversing a line, is a Credit note, whatever the engine posted it as.
  */
 // Jovial, 18 Dec: promotions, additional commission and bonus schemes are one thing now, Extra commission (GSP's alone)
-const EXTRA_TYPES: readonly string[] = ['Promotion', 'Additional commission', 'Bonus'];
-export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'> & { side?: Tx['side'] }): string =>
-  t.reverses || t.onCreditNote ? 'Credit note' : t.side === 'uni' && EXTRA_TYPES.includes(t.type) ? 'Extra commission' : t.type;
+// Jovial, 21 Dec (engineering walkthrough): the line types from data (LINE_TYPE_OF): university Course commission,
+// Volume tier, Extra commission, IP commission; RP Course commission and Notice
+export const typeOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote'> & { side?: Tx['side']; key?: string }): string => {
+  if (t.reverses || t.onCreditNote) return 'Credit note';
+  if (!t.side) return t.type;
+  const slot = t.key ? t.key.split('|').slice(2).join('|') : '';
+  if (t.side === 'rp' && TUITION_NOTICE_SLOTS.some((p) => slot.startsWith(p))) return LINE_TYPES.rp[0];
+  return LINE_TYPE_OF[t.side][t.type] ?? t.type;
+};
+/** The Type filter's options for a side: its line types, then the difference lines. */
+export const typeOptions = (side: Side): string[] => [...LINE_TYPES[side], ...DIFF_TYPES];
 /** QA r3b (N3): the study period a line is for, as "Year 1, Sem 2" (the year of the course, the period in that year). */
 // Jovial, 18 Dec: the period's word from how the university pays (PAY_UNITS): Sem, Tri or Term; a semester when unknown
 const termLetter = (u?: string) => `${(PAY_UNITS.find((p) => p.label === u) ?? PAY_UNITS[1]).short} `;

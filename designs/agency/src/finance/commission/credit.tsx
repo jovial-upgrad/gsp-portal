@@ -13,9 +13,9 @@ import { FeeRows } from './AppFees';
 import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
 import { creditFollows } from './engine';
-import { addLines, changeAmounts, commState, studentWithdrew } from './store';
+import { addLines, changeAmounts, commState, recordClawback, studentWithdrew } from './store';
 import type { Enrolment } from './model';
-import { ACTION_FROM, ADDABLE_TYPES, MINUS_TYPES, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
+import { ACTION_FROM, MINUS_TYPES, addableOf, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
@@ -26,7 +26,7 @@ export const canCredit = (sel: Tx[], payerOf: (uni: string) => string = (u) => u
 /** A line's kept Adjustments on invoices: the credit note reverses them with it. */
 
 /** Every invoice and credit note number in use (the same list Commission lines passes as `taken`). */
-export const takenNumbers = (s = commState()) => [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? ''])].filter(Boolean);
+export const takenNumbers = (s = commState()) => [...s.invoices.map((i) => i.number), ...(s.credits ?? []).flatMap((c) => [c.number, c.reissue ?? '']), ...(s.clawbacks ?? []).map((c) => c.cn ?? '')].filter(Boolean);
 /**
  * A credit note number Finance types (R491; Jovial, 15 Dec: also for a withdrawal's credit notes): not empty and not
  * already used. `others`: the numbers typed beside it in the same form, which can't repeat either.
@@ -242,7 +242,9 @@ export const canCreditNote = (sel: Tx[], payerOf: (uni: string) => string = (u) 
 export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = [] }: { txs: Tx[] | null; res: Result; by: string; taken: string[]; onClose: () => void; onDone: (msg: string) => void; extra?: Enrolment[] }) {
   // Jovial, 17 Dec: Nesil's credit note: a Less / More switch, the amount to credit (empty), the next number filled in,
   // an optional why, and the RP's line that follows. Only the difference is posted (our model: an Adjustment line).
-  const [way, setWay] = useState<'less' | 'more'>('less');
+  // Jovial, 21 Dec (engineering walkthrough): one action with three types, Record clawback folded in. More and Less are
+  // between GSP and the university only; Less (clawback), on a paid line, also recovers the RP's and MP's share.
+  const [way, setWay] = useState<'less' | 'more' | 'claw'>('less');
   const [amt, setAmt] = useState<Record<string, number | null>>({});
   const [no, setNo] = useState('');
   const [why, setWhy] = useState('');
@@ -253,33 +255,42 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
     setWay('less');
     setAmt(Object.fromEntries((txs ?? []).map((t) => [t.id, null])));
     // the next number of Finance's own sequence, free to change
-    setNo(nextNumber(prefix, commState().invoices.filter((i) => i.credit || i.creditMore).length, taken));
+    setNo(nextNumber(prefix, commState().invoices.filter((i) => i.credit || i.creditMore).length + (commState().clawbacks ?? []).filter((c) => c.cn).length, taken));
     setWhy('');
     setTried(false);
   }, [txs]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!txs) return null;
   const cur = txs[0].currency;
   const one = txs.length === 1;
-  const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || !(amt[t.id]! > 0) ? 'Enter the amount to credit, as a number.' : way === 'less' && amt[t.id]! > nowOf(t) + 0.005 ? `No more than the line’s ${money(nowOf(t), t.currency)}.` : null);
+  // a clawback takes back at most what was paid on the line, less what was already taken back
+  const clawMost = (t: Tx) => roundMoney((t.received ?? t.amount) - (commState().clawbacks ?? []).filter((c) => c.tx === t.id).reduce((n, c) => n + c.amount, 0), t.currency);
+  const lineErr = (t: Tx) => (amt[t.id] == null || Number.isNaN(amt[t.id]!) || !(amt[t.id]! > 0) ? 'Enter the amount to credit, as a number.' : way === 'claw' && amt[t.id]! > clawMost(t) + 0.005 ? `At most ${money(clawMost(t), t.currency)}, what’s left of what was paid.` : way === 'less' && amt[t.id]! > nowOf(t) + 0.005 ? `No more than the line’s ${money(nowOf(t), t.currency)}.` : null);
   const full = no.trim() ? withPrefix(no, prefix) : '';
   const noErr = cnNumberErr(full, taken);
   const bad = txs.some(lineErr) || !!noErr;
   const sum = roundMoney(txs.reduce((n, t) => n + (amt[t.id] ?? 0), 0), cur);
-  const sign = way === 'less' ? -1 : 1;
+  const sign = way === 'more' ? 1 : -1;
   const newOf = (t: Tx) => roundMoney(nowOf(t) + sign * (amt[t.id] ?? 0), t.currency);
-  // the RP's (and its MP's) lines that follow: kept ones get the difference as their own line (a Recovery when less)
+  // a clawback is on a line the university paid
+  const canClaw = txs.every((t) => groupOf(t.side, t.status) === 'paid');
+  // the RP's (and its MP's) lines that follow, a clawback only: each gets a Recovery of its share
   // Jovial, 17 Dec (demo): worked out as the engine posts it (the payee's share, not its line over the first amount)
-  const follows = txs.flatMap((t) => creditFollows(res, t, sign * (amt[t.id] ?? 0)));
+  const follows = way === 'claw' ? txs.flatMap((t) => creditFollows(res, t, -(amt[t.id] ?? 0))) : [];
   const go = () => {
     setTried(true);
     if (bad) {
       requestAnimationFrame(() => (document.querySelector('.ccn2 [aria-invalid="true"]') as HTMLElement | null)?.focus());
       return;
     }
-    const out = changeAmounts(txs.map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, amount: newOf(t) })), why.trim(), by, way === 'more' ? full : undefined, extra, 'Credit note', way === 'less' ? full : undefined);
     const who = one ? txs[0].id : `${txs.length} lines`;
     const rps = [...new Set(follows.map((x) => x.r.rpName))];
-    onDone(`Credit note ${(way === 'less' ? out.credits.join(', ') : out.invoice) || full} raised: ${way} ${money(sum, cur)} on ${who}.${rps.length ? ` ${rps.join(' and ')}’s ${rps.length === 1 ? 'line follows' : 'lines follow'}.` : ''}`);
+    if (way === 'claw') {
+      txs.forEach((t) => recordClawback(t.id, amt[t.id] ?? 0, t.currency, why.trim() || 'Clawback', todayIso(), by, full));
+      onDone(`Credit note ${full} raised: less (clawback) ${money(sum, cur)} on ${who}.${rps.length ? ` ${rps.join(' and ')}’s share is recovered.` : ''}`);
+      return;
+    }
+    const out = changeAmounts(txs.map((t) => ({ tx: t.id, invoice: t.invoice!, uni: t.uni, amount: newOf(t) })), why.trim(), by, way === 'more' ? full : undefined, extra, 'Credit note', way === 'less' ? full : undefined);
+    onDone(`Credit note ${(way === 'less' ? out.credits.join(', ') : out.invoice) || full} raised: ${way} ${money(sum, cur)} on ${who}. RP and MP lines don’t change.`);
   };
   return (
     <Sheet
@@ -308,11 +319,12 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
       <div className="iform__grid">
         <div className="iform__wide">
           <Seg
-            label="Less or more"
+            label="Type"
             id="ccn2-way"
             opts={[
               ['less', 'Less: GSP gives money back'],
               ['more', 'More: the university owes more'],
+              ...(canClaw ? [['claw', 'Less (clawback): the university took it back'] as ['claw', string]] : []),
             ]}
             value={way}
             onChange={setWay}
@@ -329,11 +341,17 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
         <Field id="ccn2-why" label="Why" optional className="iform__wide">
           <TextInput id="ccn2-why" value={why} placeholder="Like: the university applied a late scholarship" onChange={(e) => setWhy(e.target.value)} />
         </Field>
+        {way !== 'claw' && (
+          <p className="clr-follow iform__wide">
+            <Icon name="partner" size={16} />
+            <span>RP and MP lines don’t change: only a clawback recovers their share.</span>
+          </p>
+        )}
         {follows.map(({ r, n, kept }) => (
           <p key={r.id} className="clr-follow iform__wide">
             <Icon name="partner" size={16} />
             <span>
-              {r.rpName}’s line follows: <span className="num">{money(n, r.currency)}</span>, {kept ? (n < 0 ? 'to recover' : 'its own line, ready to request once the university pays it') : n < 0 ? 'taken off its line' : 'added to its line'}.
+              {r.rpName}’s share is recovered: <span className="num">{money(n, r.currency)}</span>{kept ? ', a Recovery line' : ''}.
             </span>
           </p>
         ))}
@@ -622,6 +640,52 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
 }
 
 /**
+ * Jovial, 21 Dec (engineering walkthrough): Edit invoice number, after Raise invoice. The number only: the lines stay
+ * Invoiced. Corrections to amounts go through credit notes.
+ */
+export function InvoiceNoSheet({ number, taken, onClose, onSave }: { number: string | null; taken: string[]; onClose: () => void; onSave: (to: string) => void }) {
+  const [n, setN] = useState('');
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setN(number ?? '');
+    setTried(false);
+  }, [number]);
+  if (!number) return null;
+  const to = n.trim();
+  const err = !to ? 'Enter the invoice number.' : to === number ? 'It’s already this number.' : taken.includes(to) ? 'That number is already used.' : null;
+  const save = () => {
+    setTried(true);
+    if (!err) onSave(to);
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      center
+      className="iform"
+      title={`Edit invoice number ${number}`}
+      sub="The number only: its lines stay Invoiced. Logged on each line."
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={save}>Save</Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="iform__grid">
+        <Field id="cinv-no" label="Invoice number" required error={tried ? err : null} className="iform__wide">
+          <TextInput id="cinv-no" value={n} invalid={tried && !!err} onChange={(e) => setN(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
  * Raise invoice as Nesil has it (Jovial, 17 Dec): a summary (invoice total, credits on it, sent to, reminders), then
  * the invoice date and how many days it's due in (the university's Pay within by default; the due date shown under).
  * Ours keeps Finance's invoice number (it goes to Xero) and the note when a line is before its earned date.
@@ -809,8 +873,9 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
         {rows.map((r, i) => (
           <div key={i} className="iform__wide cadd__row">
             <Field id={`cadd-side-${i}`} label="Side" required>
-              <SelectInput id={`cadd-side-${i}`} value={r.side} placeholder="Choose the side" invalid={tried && !r.side} onChange={(e) => set(i, { side: e.target.value as Draft['side'] })}>
-                {SIDE_KEYS.map((k) => (
+              {/* Jovial, 21 Dec: Add line on Commission lines makes GSP-side lines only (no RP or MP line) */}
+              <SelectInput id={`cadd-side-${i}`} value={r.side} placeholder="Choose the side" disabled={!!side} invalid={tried && !r.side} onChange={(e) => set(i, { side: e.target.value as Draft['side'] })}>
+                {(side ? [side] : SIDE_KEYS).map((k) => (
                   <option key={k} value={k}>
                     {SIDES[k]}
                   </option>
@@ -819,9 +884,10 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
             </Field>
             <Field id={`cadd-type-${i}`} label="Type" required>
               <SelectInput id={`cadd-type-${i}`} value={r.type} onChange={(e) => set(i, { type: e.target.value as Draft['type'] })}>
-                {ADDABLE_TYPES.map((k) => (
+                {/* Jovial, 21 Dec: the side's line types (from data), each posted as its engine kind */}
+                {addableOf(r.side).map(([k, label]) => (
                   <option key={k} value={k}>
-                    {k}
+                    {label}
                   </option>
                 ))}
               </SelectInput>

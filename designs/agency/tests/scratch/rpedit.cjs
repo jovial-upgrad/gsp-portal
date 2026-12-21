@@ -8,7 +8,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.goto(URL + '#home'); await wait(1500);
   await p.locator('.shell__side nav button', { hasText: /^Commission lines$/ }).first().click(); await wait(1200);
   await p.locator('.clines__switch').first().getByRole('button', { name: /RPs/ }).click(); await wait(800);
-  for (const st of ['Expected', 'Invoice requested']) {
+  for (const st of ['Expected', 'Invoice pending']) {
     const r = p.locator('main tbody tr').filter({ has: p.locator('.dpill', { hasText: new RegExp(`^${st}$`) }) }).first();
     const id = (await r.locator('td').nth(1).locator('.iw-strong').innerText()).trim();
     await r.locator('button[aria-label^="More for"]').click(); await wait(300);

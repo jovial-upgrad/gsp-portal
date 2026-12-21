@@ -25,13 +25,13 @@ import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
 import { FrameRowsCtx, StatusPill, reducedWords, shortWords } from './parts';
-import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
+import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, OWED_UNI, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -248,6 +248,11 @@ export function LineRecord({
             {kicker}
             <h1 className="page__title clr-head__title">{kindOf(t)}</h1>
             <p className="clr-head__sub">{route}</p>
+            {!pane && buttons.some((x) => x.disabled && x.note === VERIFY_FIRST) && (
+              <p className="clr-head__hint" role="note">
+                {VERIFY_FIRST}: {t.app} isn’t verified, so its lines can’t be invoiced or marked paid yet.
+              </p>
+            )}
           </div>
           {!pane && (
             <div className="clr-head__acts lw-top" role="group" aria-label={`${t.id}: actions`}>
@@ -257,7 +262,7 @@ export function LineRecord({
                 </Button>
               )}
               {buttons.map((x) => (
-                <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} title={x.note}>
+                <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} title={x.note} disabled={x.disabled}>
                   {x.label}
                 </Button>
               ))}
@@ -285,7 +290,7 @@ export function LineRecord({
             </Button>
           )}
           {(top?.(t) ?? []).map((x) => (
-            <Button key={x.id} size="sm" variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick}>
+            <Button key={x.id} size="sm" variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={16} /> : undefined} onClick={x.onPick} disabled={x.disabled}>
               {x.label}
             </Button>
           ))}
@@ -308,7 +313,7 @@ export function LineRecord({
           <div className="lw-foot__acts">
             {more(t).filter((x) => x.id !== 'edit').length > 0 && <MoreMenu id={`crec-m-${t.id}`} label={`More actions for ${t.id}`} text="More" size="md" items={more(t).filter((x) => x.id !== 'edit')} />}
             {main(t).filter((x) => x.id !== 'edit').map((x) => (
-              <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick}>
+              <Button key={x.id} variant={x.id === primary ? 'primary' : 'secondary'} iconLeft={x.icon ? <Icon name={x.icon} size={18} /> : undefined} onClick={x.onPick} disabled={x.disabled}>
                 {x.label}
               </Button>
             ))}
@@ -1039,46 +1044,14 @@ function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; titl
 /** Where a line's AUD comes from, in words. */
 export const audSource = (t: Pick<Tx, 'aud' | 'currency'>) =>
   !t.aud ? '' : t.aud.src === 'Entered' ? `entered by ${t.aud.by}` : t.currency === 'AUD' ? 'no conversion' : `at ${t.aud.rate} AUD per ${t.currency}${t.aud.on ? `, ${dayText(t.aud.on)}` : ''}` /* Jovial, 15 Dec 11:02: no weeks any more; 18 Dec: no words on where the rate comes from */;
-function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
-  const [edit, setEdit] = useState(false);
-  const [v, setV] = useState('');
-  const [err, setErr] = useState('');
-  useEffect(() => (setEdit(false), setV(''), setErr('')), [t.id]);
-  const save = () => {
-    const n = Number(v.replace(/,/g, ''));
-    if (!v.trim() || Number.isNaN(n)) return setErr('Enter the AUD amount.');
-    enterAudFromXero(t.id, n, who.name, t.audXero?.aud);
-    setEdit(false);
-  };
+// Jovial, 21 Dec (engineering walkthrough): the AUD from Xero is entered at Mark paid, and locked once paid: shown here
+function AudRow({ t }: { t: Tx; who: { name: string } }) {
   return (
     <div className="clr-row lw-aud">
-      <dt>
-        <label htmlFor={`lw-aud-${t.id}`}>AUD</label>
-      </dt>
+      <dt>AUD</dt>
       <dd>
-        {edit ? (
-          <span className="lw-aud__edit">
-            <input id={`lw-aud-${t.id}`} className="control" inputMode="decimal" value={v} aria-invalid={!!err} aria-describedby={err ? `lw-aud-e-${t.id}` : undefined} onChange={(e) => (setV(e.target.value), setErr(''))} onKeyDown={(e) => e.key === 'Enter' && save()} autoFocus />
-            <Button size="sm" variant="secondary" onClick={() => setEdit(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" onClick={save}>
-              Save
-            </Button>
-            {err && (
-              <span className="cerr" id={`lw-aud-e-${t.id}`} role="alert">
-                {err}
-              </span>
-            )}
-          </span>
-        ) : (
-          <>
-            {t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="lw-quiet">{` · ${audSource(t)}`}</span></> : <span className="lw-quiet">No AUD rate for {t.currency} in Admin › Currency exchange</span>}{' '}
-            <button type="button" className="btn btn--link" onClick={() => (setV(t.aud ? String(t.aud.aud) : ''), setEdit(true))}>
-              {t.aud ? 'Change' : 'Enter'}
-            </button>
-          </>
-        )}
+        {t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="lw-quiet">{` · ${audSource(t)}`}</span></> : <span className="lw-quiet">No AUD rate for {t.currency} in Admin › Currency exchange</span>}
+        {t.side === 'uni' && groupOf(t.side, t.status) !== 'paid' && <span className="lw-quiet">{' · '}Xero’s AUD is entered at Mark paid</span>}
       </dd>
     </div>
   );

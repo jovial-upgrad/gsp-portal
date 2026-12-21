@@ -82,7 +82,7 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
   const rp = E.compute(st, ctx, extra).txs.filter((t) => t.app === 'GSP-23305' && t.side === 'rp');
   const t15 = rp.find((t) => t.id === 'T00492015'), t19 = rp.find((t) => t.id === 'T00492019');
   ok(t15?.status === 'Paid' && t15.amount === 918.75, `T00492015 stays Paid at GBP 918.75 (${t15?.status} ${t15?.amount})`);
-  ok(t19?.status === 'Invoice requested' && t19.amount === 918.75, `T00492019 stays Invoice requested at GBP 918.75 (${t19?.status} ${t19?.amount})`);
+  ok(t19?.status === 'Invoice pending' && t19.amount === 918.75, `T00492019 stays Invoice requested at GBP 918.75 (${t19?.status} ${t19?.amount})`);
   ok(!rp.some((t) => t.type === 'Adjustment' && ['T00492015', 'T00492019'].includes(t.adjusts)), 'no Adjustment takes the kept lines back', rp.filter((t) => t.type === 'Adjustment').map((t) => t.what).join(' | '));
   // Jovial, 17 Dec: the notice pays only the difference for the kept line's study period: 1,750 − 918.75
   const tp = rp.find((t) => t.type === 'Bonus' && t.notice === 'nt-uk-tuition-2027');
@@ -144,7 +144,7 @@ const stepOf = (t, h) => t?.trace?.find((s) => s.h === h)?.t ?? '';
 {
   const tx = run(({ st }) => { st.settings.rpClaimMonths = 1; st.agreements.forEach((a) => { a.claimMonths = null; (a.earlier ?? []).forEach((x) => (x.claimMonths = null)); }); });
   const t19 = tx.find((t) => t.id === 'T00492019'), t32 = tx.find((t) => t.id === 'T00492032');
-  ok(t19?.status === 'Invoice requested', `T00492019, requested before the window ended, stays Invoice requested (${t19?.status} ${t19?.nopayWhy ?? ''})`);
+  ok(t19?.status === 'Invoice pending', `T00492019, requested before the window ended, stays Invoice requested (${t19?.status} ${t19?.nopayWhy ?? ''})`);
   ok(t32?.status === 'Not payable' && /not claimed/.test(t32.nopayWhy ?? ''), `T00492032, never requested, is Not payable (${t32?.status})`);
 }
 

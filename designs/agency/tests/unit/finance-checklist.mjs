@@ -227,7 +227,7 @@ try {
     const mine2 = ready.filter((t) => t.rp === rp).map((t) => t.id);
     store.requestInvoice(rp, mine2, 'Test');
     r = run(store.commState());
-    ok('CM-102', `Request invoice: ${mine2.length} lines Invoice requested`, mine2.length > 0 && mine2.every((id) => r.byId.get(id).status === 'Invoice requested'));
+    ok('CM-102', `Request invoice: ${mine2.length} lines Invoice requested`, mine2.length > 0 && mine2.every((id) => r.byId.get(id).status === 'Invoice pending'));
     const file = { name: 'inv.pdf', kb: 10 };
     store.uploadRpInvoice(rp, file, mine2, 'RP');
     r = run(store.commState());
@@ -235,7 +235,7 @@ try {
     let inv = store.commState().rpInvoices.slice(-1)[0];
     store.sendBackRpInvoice(inv.id, 'ABN', 'Test');
     r = run(store.commState());
-    ok('CM-106, CM-107', 'Send back with ABN: Sent back', mine2.every((id) => r.byId.get(id).status === 'Sent back'));
+    ok('CM-106, CM-107', 'Send back with ABN: Sent back', mine2.every((id) => r.byId.get(id).status === 'Re-upload invoice'));
     store.uploadRpInvoice(rp, file, mine2, 'RP');
     inv = store.commState().rpInvoices.slice(-1)[0];
     store.acceptRpInvoice(inv.id, 'Test');

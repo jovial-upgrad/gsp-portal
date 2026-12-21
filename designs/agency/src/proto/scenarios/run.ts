@@ -184,7 +184,7 @@ function view(res, state) {
   const T = (uni) => state.terms.find((t) => t.uni === uni);
   const ip = res.txs.filter((t) => t.side === 'uni').map((t) => ({ app: t.app, l: { key: sandboxKey(t, T(t.uni), 'uni'), ent: t.amount, fullEnt: t.amount, amt: t.amount, gst: t.gst ?? 0, date: t.trigger, type: TYPE[t.type], st: [t.status] }, t }));
   // the RP has earned a line once GSP has its money for it (Q50); before that it's 0 earned
-  const EARNED = ['Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'Paid'];
+  const EARNED = ['Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'Re-upload invoice', 'Paid'];
   const rp = res.txs.filter((t) => t.side === 'rp').map((t) => {
     const earned = EARNED.includes(t.status) ? t.amount : 0;
     return { app: t.app, key: sandboxKey(t, T(t.uni), 'rp'), ent: t.amount, fullEnt: t.amount, earned, due: t.status === 'Paid' ? 0 : earned, st: [t.status], t };

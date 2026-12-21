@@ -19,7 +19,7 @@ import { sampleUsers } from '../../admin/data/config';
 import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
-import { compute, nextInvoiceNumber, periodCount, settleAll, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
+import { addDays as addDaysIso, compute, nextInvoiceNumber, periodCount, settleAll, termsAt, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
 import { COMM_RULES, RECORD_STATUSES, RULE_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
@@ -618,8 +618,34 @@ const lineLog = (by: string, text: string, txs: string[], more: Partial<Log> = {
 export function raiseInvoice(uni: string, txs: string[], by: string, xero?: string, date?: string, dueDays?: number) {
   const day = date || todayIso();
   const number = xero?.trim() || nextInvoiceNumber(state, uni, day);
-  setComm((s) => withLog({ ...s, invoices: [...s.invoices, { number, uni, date: day, txs, by, at: Date.now(), ...(dueDays ? { dueDays } : {}) }] }, lineLog(by, `${by} raised invoice ${number}`, txs, { uni })));
+  // Jovial, 21 Dec (engineering walkthrough): each line keeps its own due date from Raise invoice (the days default
+  // from the university's terms that day, editable); Overdue reads it, never the terms again
+  const tr = state.terms.find((x) => x.uni === uni);
+  const days = dueDays ?? (tr ? termsAt<{ payDays: number }>(tr as never, day).payDays ?? 0 : 0);
+  const due = addDaysIso(day, days);
+  setComm((s) => withLog({ ...s, invoices: [...s.invoices, { number, uni, date: day, txs, by, at: Date.now(), dueDays: days, due }] }, lineLog(by, `${by} raised invoice ${number}, due ${dayText(due)}`, txs, { uni })));
   return number;
+}
+/**
+ * Jovial, 21 Dec (engineering walkthrough): the invoice number stays editable after Raise invoice: the number only, on
+ * the invoice and everything that names it; its lines stay Invoiced (nothing moves back). Logged on its lines.
+ */
+export function renumberInvoice(from: string, to: string, by: string) {
+  setComm((s) => {
+    const inv = s.invoices.find((i) => i.number === from);
+    if (!inv || !to || from === to) return s;
+    const re = (n?: string) => (n === from ? to : n);
+    return withLog(
+      {
+        ...s,
+        invoices: s.invoices.map((i) => (i.number === from ? { ...i, number: to } : i)),
+        ...(s.followUps ? { followUps: s.followUps.map((f) => ({ ...f, invoice: re(f.invoice)! })) } : {}),
+        ...(s.credits ? { credits: s.credits.map((c) => ({ ...c, invoice: re(c.invoice)!, ...(c.reissue ? { reissue: re(c.reissue) } : {}) })) } : {}),
+        ...(s.shorts ? { shorts: s.shorts.map((x) => ({ ...x, invoice: re(x.invoice)!, ...(x.reissue ? { reissue: re(x.reissue) } : {}) })) } : {}),
+      },
+      lineLog(by, `Invoice number changed from ${from} to ${to}`, inv.txs, { uni: inv.uni }),
+    );
+  });
 }
 /** The university's finance contact, from its institution partner's contacts (Finance and invoices). */
 export const uniFinanceContact = (uni: string) => {
@@ -708,8 +734,8 @@ export function recordExport(month: string, sales: string[], bills: string[], by
   setComm((s) => withLog({ ...s, exports: [...(s.exports ?? []), { id: id('xe'), month, sales, bills, by, at: Date.now() }] }, lineLog(by, `${by} exported ${month} for Xero: ${sales.length} sales ${sales.length === 1 ? 'line' : 'lines'} and ${bills.length} ${bills.length === 1 ? 'bill line' : 'bill lines'}`, [...sales, ...bills].filter((x) => !x.startsWith('wo:')))));
 }
 /** A university's clawback on a line it paid (R106): the RP's share becomes a recovery line, set against its next payment. */
-export function recordClawback(tx: string, amount: number, cur: string, reason: string, date: string, by: string) {
-  setComm((s) => withLog({ ...s, clawbacks: [...(s.clawbacks ?? []), { id: id('cb'), tx, amount, reason, date, by, at: Date.now() }] }, lineLog(by, `${by} recorded a clawback of ${money(amount, cur)} on ${tx}: ${reason}`, [tx])));
+export function recordClawback(tx: string, amount: number, cur: string, reason: string, date: string, by: string, cn?: string) {
+  setComm((s) => withLog({ ...s, clawbacks: [...(s.clawbacks ?? []), { id: id('cb'), tx, amount, reason, date, by, at: Date.now(), ...(cn ? { cn } : {}) }] }, lineLog(by, cn ? `${by} raised credit note ${cn}, Less (clawback), of ${money(amount, cur)} on ${tx}: ${reason}` : `${by} recorded a clawback of ${money(amount, cur)} on ${tx}: ${reason}`, [tx])));
 }
 /**
  * Credit and re-invoice (Jovial, 17 Nov, after the Finance demo): one credit note per original invoice, CN-{invoice},
@@ -833,7 +859,7 @@ export function correctLine(tx: string, amount: number, reason: string, old: str
         frozen: fr ? { ...s.frozen, [tx]: { ...fr, amount, base: amount } } : s.frozen,
         overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Corrected: ${reason}`, by, at, via: 'Correct amount' as const }],
       },
-      lineLog(by, `${by} corrected ${tx}, entered by hand: ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
+      lineLog(by, `Amount changed from ${old} to ${money(amount, fr?.currency ?? '')}: ${reason} (${by} corrected ${tx}, entered by hand)`, [tx]),
     );
   });
 }
@@ -851,7 +877,7 @@ export function editInvoicedLine(tx: string, amount: number, reason: string, old
         frozen: fr ? { ...s.frozen, [tx]: { ...fr, amount, base: amount } } : s.frozen,
         overrides: [...s.overrides, { id: id('ov'), tx, amount, due: null, hold: false, reason: `Edited before export: ${reason}`, by, at, via: 'Edit amount' as const }],
       },
-      lineLog(by, `${by} edited ${tx} in place (not exported to Xero yet): ${old} → ${money(amount, fr?.currency ?? '')}. ${reason}`, [tx]),
+      lineLog(by, `Amount changed from ${old} to ${money(amount, fr?.currency ?? '')}: ${reason} (${by} edited ${tx} in place, not exported to Xero yet)`, [tx]),
     );
   });
 }
@@ -874,8 +900,9 @@ export function setLineStatus(tx: string, status: TxStatus, was: string, reason:
   });
   return true;
 }
-export function overrideLine(tx: string, o: { amount: number | null; due: string | null; hold: boolean; reason: string; gst?: number | null; txDate?: string | null; fee?: number | null; month?: string; status?: TxStatus | null }, old: string, now: string, by: string) {
-  setComm((s) => withLog({ ...s, overrides: [...s.overrides, { id: id('ov'), tx, ...o, by, at: Date.now() }] }, lineLog(by, `${by} overrode ${tx}: ${old} → ${now}. ${o.reason}`, [tx])));
+export function overrideLine(tx: string, o: { amount: number | null; due: string | null; hold: boolean; reason: string; gst?: number | null; txDate?: string | null; fee?: number | null; month?: string; status?: TxStatus | null }, old: string, now: string, by: string, /** Jovial, 21 Dec: the amount it had and has, as text, when the amount changes */ amounts?: [string, string]) {
+  // Jovial, 21 Dec (engineering walkthrough): an amount change reads "Amount changed from X to Y: {reason}"
+  setComm((s) => withLog({ ...s, overrides: [...s.overrides, { id: id('ov'), tx, ...o, by, at: Date.now() }] }, lineLog(by, o.amount != null && amounts ? `Amount changed from ${amounts[0]} to ${amounts[1]}: ${o.reason} (${by} edited ${tx}: ${old} → ${now})` : `${by} overrode ${tx}: ${old} → ${now}. ${o.reason}`, [tx])));
 }
 /**
  * 17 Nov (Jovial, the Finance demo): Finance marks a line Not payable by hand, with a reason from Settings (or its own

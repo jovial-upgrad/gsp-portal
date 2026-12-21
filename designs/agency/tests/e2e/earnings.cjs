@@ -59,7 +59,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     // says so; a past date never reads as one to wait for
     const stands = all.filter((r) => /this amount stands/.test(r));
     ok(stands.length > 0 && stands.every((r) => /\bExpected\b/.test(r) && !/To invoice soon/.test(r)), `${width}px Jovial 3 Dec: a line GSP has been paid for stays Expected (18 Dec: was Estimate), its amount stands (${stands.length})`);
-    const toInv = all.filter((r) => /\bInvoice requested\b/.test(r));
+    const toInv = all.filter((r) => /\bInvoice pending\b/.test(r));
     ok(toInv.length > 0 && toInv.every((r) => /Send your invoice/.test(r) && !/pays GSP/.test(r)), `${width}px N1: a line to invoice says Send your invoice (${toInv.length})`);
     const monthIx = (m) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m.slice(0, 3));
     const dayOf = (t) => { const m = t.match(/(\d{1,2}) (\w{3,4}) (\d{4})/); return m ? new Date(Number(m[3]), monthIx(m[2]), Number(m[1])).getTime() : null; };
@@ -67,7 +67,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     ok(!pastPlain.length, `${width}px N1: no unpaid line shows a past date as when it’s due (${pastPlain.slice(0, 2).join(' | ')})`);
     const cardTexts = await p.locator('.ern-card').allInnerTexts();
     const ids = Object.fromEntries(all.map((r) => [r.split(/\s/)[0], r]));
-    const lyingCards = cardTexts.filter((c) => /pays GSP/.test(c) && all.some((r) => r.includes(c.split('\n')[0]) && /\bInvoice requested\b/.test(r)) && !/send your invoice/.test(c));
+    const lyingCards = cardTexts.filter((c) => /pays GSP/.test(c) && all.some((r) => r.includes(c.split('\n')[0]) && /\bInvoice pending\b/.test(r)) && !/send your invoice/.test(c));
     ok(!lyingCards.length && cardTexts.some((c) => /send your invoice now/.test(c)), `${width}px N1: a student with a line to invoice is told to send the invoice, not to wait for the university (${lyingCards.length})`);
     ok(!cardTexts.some((c) => /— of/.test(c)), `${width}px P3: a student with nothing paid yet says so, not "— of"`);
     ok(!(await p.locator('main').innerText()).includes('Horizon-Overseas'), `${width}px N1: no file named after another agency`);

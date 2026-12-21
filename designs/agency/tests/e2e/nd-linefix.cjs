@@ -57,7 +57,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
 
   // U29: GSP-23510's T00492055 invoiced early on INV-9020, then the student withdrew before its date
   await openLine('T00492055');
-  await p.locator('.lw').getByRole('button', { name: 'Raise invoice early' }).click(); await wait(800);
+  // Jovial, 21 Dec (R802): Raise invoice waits for Mark verified
+  const raiseBtn = p.locator('.lw').getByRole('button', { name: 'Raise invoice early' });
+  ok(await raiseBtn.isDisabled(), 'R802 Raise invoice is disabled until the application is verified');
+  await p.locator('.lw').getByRole('button', { name: 'Mark verified' }).first().click(); await wait(800);
+  await raiseBtn.click(); await wait(800);
   await p.fill('#cxero-no', '9020');
   await p.locator('[role=dialog]').last().getByRole('button', { name: /^Raise invoice/ }).last().click(); await wait(800);
   if (await p.locator('.confirm').count()) { await p.locator('.confirm button').last().click(); await wait(800); }

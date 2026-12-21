@@ -694,6 +694,30 @@ export const ADDABLE_TYPES = TX_TYPES.filter((t) => t !== 'Credit note' && t !==
 /** Suman, 18 Nov: types that are always a minus amount. */
 export const MINUS_TYPES: readonly string[] = ['Clawback', 'Recovery', 'Credit note'];
 export type TxType = (typeof TX_TYPES)[number];
+/**
+ * Jovial, 21 Dec (engineering walkthrough): the line types, one name everywhere (table, record, filter, CSV). University
+ * side exactly these four; GSP → RP two. The engine's own kinds map onto them (LINE_TYPE_OF); a difference line (a
+ * credit note, adjustment, clawback or recovery) keeps its own name.
+ */
+export const LINE_TYPES: Record<Side, readonly string[]> = { uni: ['Course commission', 'Volume tier', 'Extra commission', 'IP commission'], rp: ['Course commission', 'Notice'] };
+export const DIFF_TYPES: readonly TxType[] = ['Adjustment', 'Clawback', 'Recovery', 'Credit note'];
+/** The engine's kind → the line type shown, per side. On the RP side a notice line is Notice, except a notice paying a % of tuition (Course commission, by its slot). */
+export const LINE_TYPE_OF: Record<Side, Partial<Record<TxType, string>>> = {
+  uni: { 'Course commission': 'Course commission', 'Tier bonus': 'Volume tier', 'Tier top-up': 'Volume tier', 'IP commission': 'IP commission', Promotion: 'Extra commission', 'Additional commission': 'Extra commission', Bonus: 'Extra commission' },
+  rp: { 'Course commission': 'Course commission', 'Tier top-up': 'Course commission', 'Tier bonus': 'Course commission', 'IP commission': 'Course commission', Promotion: 'Notice', 'Additional commission': 'Notice', Bonus: 'Notice' },
+};
+/** RP-side slots of a notice paying a % of the tuition fee: Course commission, not Notice (Jovial, 21 Dec). */
+export const TUITION_NOTICE_SLOTS: readonly string[] = ['tp:', 'mptp:'];
+/** What Add line posts each line type as (the engine's kind), per side. */
+export const ADD_KIND_OF: Record<Side, Record<string, TxType>> = {
+  uni: { 'Course commission': 'Course commission', 'Volume tier': 'Tier bonus', 'Extra commission': 'Additional commission', 'IP commission': 'IP commission' },
+  rp: { 'Course commission': 'Course commission', Notice: 'Bonus' },
+};
+/** What Add line offers for a side: its line types, then the differences that can be added by hand ([kind, label]). */
+export const addableOf = (side: Side | ''): [TxType, string][] => {
+  const k: Side = side || 'uni';
+  return [...LINE_TYPES[k].map((ty) => [ADD_KIND_OF[k][ty], ty] as [TxType, string]), ...(ADDABLE_TYPES as readonly TxType[]).filter((x) => DIFF_TYPES.includes(x)).map((x) => [x, x] as [TxType, string])];
+};
 
 /** Jovial, 8 Dec (Q31): no Part paid (a payment for less goes through Paid less) and no Credited (a line credited in full
  *  is settled by its credit note: Paid, R491). */
@@ -705,7 +729,7 @@ export const UNI_STATUSES = ['Expected', 'Ready to invoice', 'Invoiced', 'Overdu
  * (R112, 13 Nov: Finance asked; the RP sees it as To invoice), Invoice in review (the RP's invoice is with Finance), Approved, Paid; and
  * On hold, Sent back, Not payable. To recover and Recovered: a university's clawback the RP's share of which is set against its next payment (R106).
  */
-export const RP_STATUSES = ['Expected', 'Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'] as const;
+export const RP_STATUSES = ['Expected', 'Waiting for university', 'Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Re-upload invoice', 'To recover', 'Paid', 'Recovered', 'Not payable'] as const;
 export type UniStatus = (typeof UNI_STATUSES)[number];
 export type RpStatus = (typeof RP_STATUSES)[number];
 export type TxStatus = UniStatus | RpStatus;
@@ -717,7 +741,7 @@ export const STATUSES_OF: Record<Side, readonly TxStatus[]> = { uni: UNI_STATUSE
  */
 export const RECORD_STATUSES: Record<Side, readonly TxStatus[]> = {
   uni: ['Invoiced', 'Overdue', 'Owed to the university', 'Paid', 'Not payable'],
-  rp: ['Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'Sent back', 'To recover', 'Paid', 'Recovered', 'Not payable'],
+  rp: ['Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'Re-upload invoice', 'To recover', 'Paid', 'Recovered', 'Not payable'],
 };
 /** Jovial, 17 Dec (U22, rules 10.3 and 17): Held and On hold come only from the rules (missing terms or key details, a
  *  suspended RP): never set by hand. Paid and Not payable have their own actions (Mark paid, Mark not payable, Credit
@@ -738,7 +762,7 @@ export function statusChoices(side: Side, now: TxStatus, inPlace: boolean): TxSt
 /** The status groups (the Commission lines page's tabs, but Not counted, which shows under All). */
 export const GROUPS = [
   { key: 'estimate', label: 'Not yet ready', uni: ['Expected'], rp: ['Expected'], tab: true },
-  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Owed to the university'], rp: ['Waiting for university', 'Ready to request', 'Invoice requested', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Sent back', 'To recover'], tab: true },
+  { key: 'progress', label: 'In progress', uni: ['Ready to invoice', 'Invoiced', 'Overdue', 'Held', 'Owed to the university'], rp: ['Waiting for university', 'Ready to request', 'Invoice pending', 'Invoice in review', 'Approved', 'Overdue to pay', 'On hold', 'Re-upload invoice', 'To recover'], tab: true },
   { key: 'paid', label: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'], tab: true },
   { key: 'none', label: 'Not counted', uni: ['Not payable'], rp: ['Not payable'], tab: false },
 ] as const satisfies readonly { key: string; label: string; uni: readonly UniStatus[]; rp: readonly RpStatus[]; tab: boolean }[];
@@ -754,7 +778,7 @@ export const QUICK = [
   // asked for) it's Invoiced (lines.ts, quickOfTx)
   { key: 'estimate', label: 'Not ready yet', rpLabel: 'Not ready yet', uni: ['Expected', 'Held'], rp: ['Expected', 'Waiting for university', 'On hold'] },
   { key: 'ready', label: 'Ready to invoice', rpLabel: 'Ready to request', uni: ['Ready to invoice'], rp: ['Ready to request'] },
-  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue'], rp: ['Invoice requested', 'Invoice in review', 'Sent back', 'Approved', 'Overdue to pay', 'To recover'] },
+  { key: 'invoiced', label: 'Invoiced', rpLabel: 'Invoiced', uni: ['Invoiced', 'Overdue'], rp: ['Invoice pending', 'Invoice in review', 'Re-upload invoice', 'Approved', 'Overdue to pay', 'To recover'] },
   { key: 'paid', label: 'Paid', rpLabel: 'Paid', uni: ['Paid'], rp: ['Paid', 'Recovered'] },
 ] as const satisfies readonly { key: string; label: string; rpLabel: string; uni: readonly UniStatus[]; rp: readonly RpStatus[] }[];
 export type QuickKey = (typeof QUICK)[number]['key'];
@@ -773,7 +797,7 @@ export const STATUS_PATH: { [S in Side]: { stop: TxStatus; also: readonly TxStat
   rp: [
     { stop: 'Expected', also: ['Waiting for university', 'On hold'] },
     { stop: 'Ready to request', also: [] },
-    { stop: 'Invoice requested', also: ['Invoice in review', 'Sent back'] },
+    { stop: 'Invoice pending', also: ['Invoice in review', 'Re-upload invoice'] },
     { stop: 'Approved', also: ['Overdue to pay', 'To recover'] },
     { stop: 'Paid', also: ['Recovered'] },
   ],
@@ -782,6 +806,8 @@ export const STATUS_PATH: { [S in Side]: { stop: TxStatus; also: readonly TxStat
 export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string }[] = [...QUICK.map((g) => ({ key: g.key, label: g.label, rpLabel: g.rpLabel })), { key: 'all', label: 'All', rpLabel: 'All' }];
 /** Whether Finance has verified an application's lines (the Review filter on Commission lines, 2 Dec). */
 export const REVIEW_STATES = ['To review', 'Verified'] as const;
+/** Jovial, 21 Dec (engineering walkthrough): why Raise invoice and Mark paid wait (either side). */
+export const VERIFY_FIRST = 'Mark verified first';
 /** QA round 3 (S3): the Review filter's choice that leaves it off. */
 export const REVIEW_ALL = 'Review: all';
 
@@ -795,7 +821,7 @@ export const ACTION_FROM = {
 /** University lines to chase (17 Nov: Finance's IP queue): past due. */
 export const CHASE: readonly UniStatus[] = ['Overdue'];
 /** The RP's lines it can invoice (Earnings' Invoices to send: those GSP has asked for). */
-export const TO_INVOICE: readonly RpStatus[] = ['Invoice requested', 'Sent back'];
+export const TO_INVOICE: readonly RpStatus[] = ['Invoice pending', 'Re-upload invoice'];
 /** GSP's line is due but the university hasn't paid it: the RP waits (Q50). */
 export const WAITING_UNI: RpStatus = 'Waiting for university';
 /** The RP's invoice is with Finance. */
@@ -804,7 +830,7 @@ export const IN_REVIEW: RpStatus = 'Invoice in review';
 export const TO_RECOVER: RpStatus = 'To recover';
 export const RECOVERED: RpStatus = 'Recovered';
 /** An RP invoice GSP sent back, and a line GSP is late paying (15 Dec: named here so pages don't spell statuses). */
-export const SENT_BACK: RpStatus = 'Sent back';
+export const SENT_BACK: RpStatus = 'Re-upload invoice';
 export const LATE: readonly TxStatus[] = ['Overdue', 'Overdue to pay'];
 /** Suman, 18 Nov: lines kept only as a record: Not payable (struck through in red). */
 export const NOT_PAYABLE: TxStatus = 'Not payable';
@@ -831,14 +857,14 @@ export const SETTLED: readonly TxStatus[] = ['Paid', 'Recovered', 'Not payable']
 /** R112: Finance asks for the RP's invoice on these, with Request invoice. */
 export const READY_RP: RpStatus = 'Ready to request';
 /** R112: Finance has asked for the RP's invoice; the RP hasn't sent it yet. */
-export const ASKED_RP: RpStatus = 'Invoice requested';
+export const ASKED_RP: RpStatus = 'Invoice pending';
 /**
  * The status as the RP reads it on Earnings (R112): a line it's shown before its invoice is asked for is its first
  * payment, an Estimate; once asked for, it's To invoice. Every other status reads the same.
  */
 // Jovial, 3 Dec ("estimate is good"): a line GSP has been paid for but hasn't asked the RP to invoice yet stays an
 // Estimate (R214's "To invoice soon" reverted); its note says the amount stands (parts.tsx, TxTable)
-// Jovial, 18 Dec (Q3): the RP reads Expected until its invoice is asked for, then Invoice requested (GSP's own word)
+// Jovial, 18 Dec (Q3): the RP reads Expected until its invoice is asked for, then Invoice pending (GSP's own word; 21 Dec: was Invoice requested)
 export const rpLabel = (s: TxStatus): string => ((RP_ESTIMATE as readonly string[]).includes(s) ? 'Expected' : s);
 /** Held lines: In progress, but not ready (Earnings leaves them out of Ready to invoice). */
 export const HELD: readonly TxStatus[] = ['Held', 'On hold'];
@@ -853,12 +879,12 @@ export const STATUS_TONE: Record<TxStatus, 'ok' | 'gsp' | 'you' | 'bad' | 'uni' 
   Expected: 'grey',
   'Ready to invoice': 'you',
   'Ready to request': 'you',
-  'Invoice requested': 'uni',
+  'Invoice pending': 'uni',
   Invoiced: 'gsp',
   Overdue: 'bad',
   Held: 'bad',
   'On hold': 'bad',
-  'Sent back': 'bad',
+  'Re-upload invoice': 'bad',
   Paid: 'ok',
   'Not payable': 'bad',
   'Waiting for university': 'uni',
@@ -889,7 +915,7 @@ export type Exc = { app: string; type: ExceptionType; text: string; hold: boolea
 /* ---------- what people do (records the statuses are worked out from) ---------- */
 
 /** GSP's invoice to a university, raised on Commission lines. */
-export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** Jovial, 17 Dec: Due in (days) as raised; else the university's Pay within. */ dueDays?: number; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; /** Jovial, 17 Dec: a More credit note (the university owes more): paid like an invoice; its RP and MP shares are Ready to request at once. */ creditMore?: boolean; sent?: { from: string; to: string; by: string; at: number } };
+export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** Jovial, 17 Dec: Due in (days) as raised; else the university's Pay within. */ dueDays?: number; /** Jovial, 21 Dec: its lines' own due date, set at Raise invoice (Overdue reads it). */ due?: string; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; /** Jovial, 17 Dec: a More credit note (the university owes more): paid like an invoice; its RP and MP shares are Ready to request at once. */ creditMore?: boolean; sent?: { from: string; to: string; by: string; at: number } };
 /**
  * A payment received from a university (Jovial, 10 Nov, Q44): what came in for each line it covers (`paid`), and for a
  * line paid short, why (`short`, one of Settings' part-payment reasons). A line is Paid once what came in for it,
@@ -909,7 +935,7 @@ export type XeroExport = { id: string; month: string; sales: string[]; bills: st
  * A university takes back commission it paid GSP on a line (the commissions team, 11 Nov, R106): GSP recovers the
  * RP's share of it (what was shared with the RP), set against the RP's next payments. No time limit.
  */
-export type Clawback = { id: string; tx: string; amount: number; reason: string; date: string; by: string; at: number };
+export type Clawback = { id: string; tx: string; amount: number; reason: string; date: string; by: string; at: number; /** Jovial, 21 Dec: raised as a credit note, Less (clawback): its number. */ cn?: string };
 /**
  * A credit note (Jovial, 17 Nov, after the Finance demo): GSP reverses invoiced lines in full, never editing the invoice
  * (the month is closed in Xero). Numbered CN-{invoice}. Each credited line's place is taken by a new line: at the
