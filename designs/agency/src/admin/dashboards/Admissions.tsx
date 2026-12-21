@@ -538,16 +538,18 @@ function PreSubmission({ all, open }: { all: DashApp[]; open: (t: string, r: Das
   );
 }
 
+/** A step's name in Time between steps: the stage for the start, Submitted and the offer; the status otherwise (from the journey). */
+const gapName = (i: number) => (i === 0 || i === 3 || i === 4 ? STEPS[i].stage : STEPS[i].status);
 /** Each step a time is measured between: from the journey's step `from` to its step `to`. */
 const GAPS: { from: number; to: number; label: string }[] = [
-  { from: 0, to: 3, label: 'Application initiated → Submitted to university' },
-  { from: 3, to: 4, label: 'Submitted to university → Offer received' },
-  { from: 4, to: 5, label: 'Offer received → Unconditional offer letter received' },
-  { from: 5, to: 7, label: 'Unconditional offer letter received → Tuition or deposit paid' },
-  { from: 7, to: 8, label: 'Tuition or deposit paid → Confirmation letter received' },
-  { from: 8, to: 9, label: 'Confirmation letter received → Visa decision pending' },
-  { from: 9, to: 10, label: 'Visa decision pending → Student enrolled' },
-];
+  [0, 3],
+  [3, 4],
+  [4, 5],
+  [5, 7],
+  [7, 8],
+  [8, 9],
+  [9, 10],
+].map(([from, to]) => ({ from, to, label: `${gapName(from)} → ${gapName(to)}` }));
 const median = (l: number[]) => {
   if (!l.length) return 0;
   const s = [...l].sort((a, b) => a - b);
@@ -604,7 +606,7 @@ function PostSubmission({ all, sample, open }: { all: DashApp[]; sample: DashApp
         open={open}
         items={[
           { k: 'submitted', label: 'Submitted to university', rows: submitted, line: <><span className="num">{fmt(stillLive.length)}</span> still live</>, art: 'send', hue: 'blue' },
-          { k: 'awaiting', label: 'Awaiting offer', rows: awaiting, line: 'With the university, no offer yet', art: 'hourglass', hue: 'violet' },
+          { k: 'awaiting', label: 'Awaiting offer', rows: awaiting, line: `${STAGE_ROWS[2]}, no offer yet`, art: 'hourglass', hue: 'violet' },
           { k: 'awaiting5', label: `Awaiting offer ${IDLE}+ days`, rows: awaiting5, line: 'Since submitted to the university', art: 'clock', hue: 'orange' },
           { k: 'median', label: 'Submitted → offer, median', rows: toOffer.rows, still: true, art: 'span', hue: 'mint', n: <>{fmt(toOffer.med)} <span className="unit">days</span></>, line: <>90th percentile <span className="num">{fmt(toOffer.p90)}</span> days · <span className="num">{fmt(toOffer.rows.length)}</span> offers</> },
         ]}
@@ -1031,7 +1033,7 @@ function DepositToVisa({ all, asOf, open, onApp }: { all: DashApp[]; asOf: strin
     ]);
   const chaseCsv = () =>
     downloadCsv('visa-chasing-list.csv', [
-      ['Application', 'Student', 'University', 'Destination', 'Application BDM', 'RP', 'RP counsellor', 'Stage', 'Status', 'Tuition or deposit paid', 'Days since deposit'],
+      ['Application', 'Student', 'University', 'Destination', 'Application BDM', 'RP', 'RP counsellor', 'Stage', 'Status', STEPS[7].status, 'Days since deposit'],
       ...chase.map((a) => [a.id, a.student, a.university, a.destination, a.bdm, a.rp, a.counsellor, a.stage, statusOf(a), a.deposited ?? '', since(a)]),
     ]);
   const cards: { k: string; label: string; rows: DashApp[]; line: string }[] = [

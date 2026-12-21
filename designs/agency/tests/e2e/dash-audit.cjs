@@ -49,12 +49,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(/Status changed/.test(await p.locator('.ins-filters__dates').innerText()), 'the range is named for what it counts by');
   await adv(p); await p.fill('#df-from', '2026-10-01'); await p.fill('#df-to', '2026-10-31'); await wait(1200);
   const appsR = await stat(p, 'Applications');
-  const offR = await stat(p, 'Offer received');
+  const offR = await stat(p, 'Offer Received');
   await adv(p); await p.selectOption('#df-countby', 'created'); await wait(600);
   ok((await p.inputValue('#df-from')) === '', 'changing Count by clears the range');
   await adv(p); await p.fill('#df-from', '2026-10-01'); await p.fill('#df-to', '2026-10-31'); await wait(1200);
   const appsC = await stat(p, 'Applications');
-  const offC = await stat(p, 'Offer received');
+  const offC = await stat(p, 'Offer Received');
   ok(appsR === appsC && appsC > 0, `received in October is the same either way (${appsR} = ${appsC})`);
   ok(offR !== offC, `offers: made in October (${offR}) differ from offers on applications received in October (${offC})`);
   t = await main(p);

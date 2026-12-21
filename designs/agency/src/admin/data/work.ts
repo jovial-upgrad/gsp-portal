@@ -246,7 +246,7 @@ export const sampleRules = (): TaskRule[] => [
   // Jovial, 2 Dec: an RP's own share plus its master partner's % (on top) is over 100% of what GSP earns
   // Jovial, 15 Dec 10:47: no T101: an RP's share plus its MP's % over 100% raises no task (no cap, as on notices)
   // Jovial with the commissions team, 2 Dec: My work holds all of Finance's commission work, in queues, unassigned
-  r('T102', 'Commission', 'Application', 'Check lines', 'An application becomes Student enrolled', 'Check all lines created for {student} ({app})', 'q-comm-ip', d(2), 'pool', 'Done: the person marks all lines checked'),
+  r('T102', 'Commission', 'Application', 'Check lines', 'An application becomes Student Enrolled', 'Check all lines created for {student} ({app})', 'q-comm-ip', d(2), 'pool', 'Done: the person marks all lines checked'),
   r('T103', 'Commission', 'RP', 'RP terms to fix', 'An RP’s lines are held because its commission terms aren’t in force for the intake', 'Fix {RP}’s commission record: {problem} ({lines})', 'q-comm-rp', d(2), 'pool', 'The RP’s terms cover the intake'),
   // Jovial, 3 Dec ("mentions should just be a notification perhaps"): off (T27 is on since 9 Dec). A university's chat
   // message about commission notifies Commissions: IP lines instead (Finance › Setup › Settings › chat words, N28)

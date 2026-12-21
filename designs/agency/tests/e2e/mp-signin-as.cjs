@@ -41,19 +41,19 @@ const APP = 'GSP-23944';
   const up = (n) => p.setInputFiles('#gstat-letter', { name: n, mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
   const prim = p.getByRole('button', { name: /Mark as Primary/i });
   if (await prim.count()) { await prim.first().click(); await wait(600); await p.locator('[role=dialog],[role=alertdialog]').filter({ hasText: 'primary application?' }).getByRole('button', { name: /^Mark as Primary$/ }).last().click(); await wait(800); }
-  await pick('Submitted to university', 'With the university'); await p.locator('#gstat-ref').fill('NU-2611407'); await change();
-  await pick('Offer received', 'Conditional offer'); if (await p.locator('#gstat-letter').count()) await up('col.pdf'); await change();
+  await pick('Submitted to University', 'Additional documents sent to university'); await p.locator('#gstat-ref').fill('NU-2611407'); await change();
+  await pick('Offer Received', 'Conditional offer'); if (await p.locator('#gstat-letter').count()) await up('col.pdf'); await change();
   await pick('Deposit', 'Unconditional offer'); await up('uol.pdf'); await change();
-  await pick('Confirmation letter', 'Confirmation letter received'); await up('cas.pdf'); await change();
+  await pick('Confirmation Letter', /^\s*Confirmation letter received/); await up('cas.pdf'); await change();
   if (await p.locator('.gstat-fees').count()) {
     await p.locator('.gstat-fees').click(); await wait(600);
     // Jovial, 18 Dec (Q12): Contract details is one frame: Edit (the fee link may have opened it), fill, Save
     const cpan = p.locator('[data-keytab="contract"]'); if (!(await p.locator('#cfr-fee').count())) await cpan.locator('.cfr__head button').click(); await p.waitForSelector('#cfr-fee');
     await p.locator('#cfr-fee').fill('17500'); await p.locator('#cfr-schol').fill('0'); await p.locator('#cfr-start').fill('2027-01-25'); await cpan.getByRole('button', { name: 'Save' }).click(); await wait(500);
-    await pick('Confirmation letter', 'Confirmation letter received'); await up('cas.pdf'); await change();
+    await pick('Confirmation Letter', /^\s*Confirmation letter received/); await up('cas.pdf'); await change();
   }
   await pick('Enrolment', 'Student enrolled'); if (await p.locator('#gstat-letter').count()) await up('enr.pdf'); await change();
-  ok(/Status: Student enrolled/.test((await p.locator('main').innerText()).replace(/\s+/g, ' ')), `${APP} at Student enrolled`);
+  ok(/Status: Student Enrolled/.test((await p.locator('main').innerText()).replace(/\s+/g, ' ')), `${APP} at Student enrolled`);
 
   // South Asia's portal: its MP lines for GSP-23944
   await role('Master Partner');

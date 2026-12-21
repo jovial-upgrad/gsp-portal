@@ -17,8 +17,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const before = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
   await stage.click(); await wait(300);
   const opts = (await p.locator('.imp__opt').allInnerTexts()).map((x) => x.trim()).filter((x) => !/^All /.test(x));
-  ok(opts[0] === 'Application initiated', `stages in the journey's order (${opts.slice(0, 3).join(', ')})`);
-  await p.locator('.imp__opt', { hasText: /^\s*Offer received\s*$/ }).first().click(); await wait(400); await p.keyboard.press('Escape'); await wait(500);
+  ok(opts[0] === 'New App Initiated', `stages in the journey's order (${opts.slice(0, 3).join(', ')})`);
+  await p.locator('.imp__opt', { hasText: /^\s*Offer Received\s*$/ }).first().click(); await wait(400); await p.keyboard.press('Escape'); await wait(500);
   const after = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
   ok(after !== before, 'picking a stage changes the counts');
   await status.click(); await wait(300);

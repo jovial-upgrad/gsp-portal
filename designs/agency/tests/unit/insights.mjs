@@ -90,7 +90,7 @@ try {
   ok('the Interview tracker counts two tracks, pre- and post-deposit', s.interviewStatus.map((t) => t.key).join() === 'pre,post');
   for (const t of s.interviewStatus) {
     const failed = d.apps.filter((a) => a.moves.some((m2) => m2.s === t.fail));
-    ok(`${t.label}: a fail closes the application the way its status says`, failed.every((a) => a.end && a.end.kind === appsMod.STATUS[t.fail].closes && a.moves.at(-1).s === 'closed'));
+    ok(`${t.label}: a fail closes the application the way its status says, else a way its stage allows (the sheet, 21 Dec)`, failed.every((a) => a.end && (appsMod.STATUS[t.fail].closes ? a.end.kind === appsMod.STATUS[t.fail].closes : appsMod.CLOSE_AT[appsMod.STATUS[t.fail].stage].includes(a.end.kind)) && a.moves.at(-1).s === 'closed'));
   }
   ok('no application is on a status dropped on 2 Dec', d.apps.every((a) => a.moves.every((m2) => m2.s in appsMod.STATUS)));
   const cfgMod = await vite.ssrLoadModule('/src/admin/data/config.ts');

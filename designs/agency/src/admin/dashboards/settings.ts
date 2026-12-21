@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { TODAY } from './data';
+import { STATUS } from '../../data/applications';
 
 export type DashSettings = {
   idleDays: number;
@@ -51,7 +52,7 @@ export const DEFAULTS: DashSettings = {
   incentiveCurrency: 'AUD',
   incentivePer: 100,
   // Jovial, 15 Dec: an admission is a student enrolled (the page and the setting agree)
-  admissionMeans: 'Student enrolled',
+  admissionMeans: STATUS.enrolled.text,
   registeredStatuses: ['Verified', 'Active'],
   forecastMonths: 3,
   financeWindow: 12,

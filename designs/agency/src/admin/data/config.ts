@@ -408,17 +408,19 @@ export const REGION_ROWS = ['Latin America and Europe', 'Africa'];
  * words), and whether it counts as a rejection (the Rejections report). Admin › Application configuration › Closing reasons.
  */
 export type CloseReasons = { kind: EndKind; rejection: boolean; reasons: string[] };
-// 2 Dec (GLOBAL stage names, Ali): Declined replaces Not eligible (requirements not met, a pre-deposit interview failed);
-// Withdrawn is GSP or the university withdrawing it (the intake is over, the university is unavailable)
+// Jovial, 21 Dec: the ways of closing as the Stage - Status sheet's final tab: Not Eligible (Quality Check), University
+// Withdrawn and Refund (Confirmation Letter), Not enrolled (Enrolment). Agent change stays a reason (Suman, 8 Dec; R511):
+// under Student withdrawn, offered at every stage, and University Withdrawn; Admissions then make a new application for the new RP.
 export const sampleCloseReasons = (): CloseReasons[] => [
-  { kind: 'Declined', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Age or gap in studies', 'Financial requirements not met', 'Pre-deposit interview failed'] },
-  // Suman, 8 Dec: Agent change closes the application at any stage; Admissions then make a new one for the new RP
-  { kind: 'Withdrawn', rejection: false, reasons: ['Intake is over', 'University unavailable', 'Agent change'] },
+  { kind: 'Not Eligible', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Age or gap in studies', 'Financial requirements not met'] },
   { kind: 'University rejected', rejection: true, reasons: ['Academic requirements not met', 'English requirement not met', 'Course full', 'Gap in studies', 'Previous visa refusal'] },
-  { kind: 'Refused after assessment', rejection: true, reasons: ['Genuine student concerns', 'Post-deposit interview failed'] },
+  { kind: 'Offer declined', rejection: false, reasons: ['Chose another offer', 'Scholarship too low', 'Fees too high', 'Pre deposit interview failed'] },
+  { kind: 'Refused after assessment', rejection: true, reasons: ['Genuine student concerns', 'Post Deposit interview failed'] },
   { kind: 'Rejected by university', rejection: true, reasons: ['Genuine student concerns', 'Financial capacity not shown', 'Interview not passed'] },
-  { kind: 'Offer declined', rejection: false, reasons: ['Chose another offer', 'Scholarship too low', 'Fees too high'] },
+  { kind: 'University Withdrawn', rejection: false, reasons: ['Intake is over', 'University unavailable', 'Agent change'] },
+  { kind: 'Refund', rejection: false, reasons: ['Visa refused after paying', 'Student changed plans', 'Agent change'] },
   { kind: 'Visa refused', rejection: false, reasons: ['Genuine student', 'Financial capacity', 'Ties to home country', 'Document authenticity'] },
+  { kind: 'Not enrolled', rejection: false, reasons: ['Did not arrive', 'University terminated the enrolment', 'Leave of absence'] },
   { kind: 'Student withdrawn', rejection: false, reasons: ['Chose another university', 'Personal reasons', 'Financial reasons', 'No response from student', 'Agent change'] },
   { kind: 'Deferred', rejection: false, reasons: ['Next intake', 'Visa timing'] },
 ];
@@ -616,18 +618,18 @@ const PG_UP = ['Postgraduate', 'Doctorate'];
 /** Jovial, 18 Nov: Application configuration starts with these nine; they decide what a new application asks for. */
 // UI review S9 (8 Dec): full names, the abbreviation in brackets
 export const sampleDocRules = (): DocRule[] => [
-  dr('Passport', 'Application initiated', {}, 'Mandatory', 'RP'),
-  dr('Class 10 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
-  dr('Class 12 marksheet', 'Application initiated', {}, 'Mandatory', 'RP'),
-  dr('Undergraduate degree and transcripts', 'Application initiated', { levels: PG_UP }, 'Mandatory', 'RP'),
-  dr('Postgraduate degree and transcripts', 'Application initiated', { levels: ['Doctorate'] }, 'Mandatory', 'RP'),
-  dr('Statement of purpose (SOP)', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
-  dr('Letters of recommendation (LORs)', 'Application initiated', { uni: ['UK'] }, 'Mandatory', 'RP'),
-  dr('IP transfer proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
-  dr('RPL proof', 'Application initiated', { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
+  dr('Passport', JOURNEY_STAGES[0], {}, 'Mandatory', 'RP'),
+  dr('Class 10 marksheet', JOURNEY_STAGES[0], {}, 'Mandatory', 'RP'),
+  dr('Class 12 marksheet', JOURNEY_STAGES[0], {}, 'Mandatory', 'RP'),
+  dr('Undergraduate degree and transcripts', JOURNEY_STAGES[0], { levels: PG_UP }, 'Mandatory', 'RP'),
+  dr('Postgraduate degree and transcripts', JOURNEY_STAGES[0], { levels: ['Doctorate'] }, 'Mandatory', 'RP'),
+  dr('Statement of purpose (SOP)', JOURNEY_STAGES[0], { uni: ['UK'] }, 'Mandatory', 'RP'),
+  dr('Letters of recommendation (LORs)', JOURNEY_STAGES[0], { uni: ['UK'] }, 'Mandatory', 'RP'),
+  dr('IP transfer proof', JOURNEY_STAGES[0], { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
+  dr('RPL proof', JOURNEY_STAGES[0], { uni: ['Australia'], now: ['Australia'] }, 'Optional', 'RP'),
   // 3 Dec (Jovial, R346, after Nesil's 23 Nov): a document GSP asks for when the university needs it, with the form to fill in.
   // Not at Application initiated, so a new application doesn't ask for it; GSP requests it from the chat.
-  dr('Consent form', 'Submitted to university', { uni: ['Australia'], template: 'Consent_form_template.pdf' }, 'Optional', 'RP'),
+  dr('Consent form', JOURNEY_STAGES[2], { uni: ['Australia'], template: 'Consent_form_template.pdf' }, 'Optional', 'RP'),
 ];
 /**
  * The template a request for a document carries (R346): the switched-on document rule for that document, if it has one.
@@ -707,7 +709,7 @@ const LEENA = { who: 'Leena Thomas', email: 'leena.thomas@gsp.upgrad.com', role:
 const dl = (id: string, t: number, p: typeof JOVIAL, area: string, text: string, records: number, format: string, filters: string): LogEntry => ({ id, at: t, ...p, area, text, kind: 'download', records, format, filters });
 export const sampleLog = (): LogEntry[] => [
   { id: 'l1', at: Date.now() - 3 * 3_600_000, ...JOVIAL, area: 'BDM assignment', text: 'Edited India · Kerala → Nadia', kind: 'change' },
-  dl('l2', at(0, 10, 12), RAMISH, 'Applications', 'Applications list', 46, 'CSV', 'India · Ready to submit'),
+  dl('l2', at(0, 10, 12), RAMISH, 'Applications', 'Applications list', 46, 'CSV', 'India · Ready to Submit'),
   dl('l3', at(0, 9, 30), TRUC, 'Students', 'Students list', 128, 'CSV', 'Vietnam · Added this month'),
   dl('l4', at(1, 16, 5), SAURABH, 'Recruitment partners', 'Recruitment partners', 214, 'CSV', 'India · Active'),
   dl('l5', at(1, 12, 41), MEGHA, 'Applications', 'Applications list', 312, 'CSV', 'India · With university'),
