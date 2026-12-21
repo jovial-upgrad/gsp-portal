@@ -45,7 +45,8 @@ import type { Section } from './screens/portal/model';
 import { AuthScene } from './shell/AuthScene';
 import { ProtoPanel, type Device } from './proto/ProtoPanel';
 import { ScenarioBar } from './proto/scenarios/Scenario';
-import { roleOf, type Role } from './proto/roles';
+import { roleLabel, roleOf, type Role } from './proto/roles';
+import { gspMemberLookup } from './data/signinChecks';
 import { RoleProvider } from './proto/commAccess';
 import { setLink, useLink } from './proto/link';
 import { SideBySide } from './proto/SideBySide';
@@ -251,7 +252,8 @@ export default function App() {
   const isPublic = route === 'auth' || route === 'signup';
   const RolePortal = role === 'gsp-team' ? GspPortal : role === 'institution-partner' ? InstitutionPortal : role === 'gsp-view' ? ViewOnlyPortal : role === 'gsp-finance' ? FinancePortal : role === 'master-partner' ? MasterPartnerPortal : role === 'gsp-globalops' ? GlobalOpsPortal : role === 'gsp-recruitment' ? RecruitmentPortal : role === 'gsp-instops' ? InstOpsPortal : role === 'gsp-admin' ? AdminPortal : role === 'rp-ops' ? RpOpsPortal : role === 'rp-branch' ? BranchPortal : role === 'rp-counsellor' ? CounsellorPortal : Portal;
   // the Institution Team and GSP Admin sign in with a GSP email, each in its own scene
-  const team = role === 'institution-partner' || role === 'gsp-admin' || role === 'rp-ops' || role === 'gsp-view' || role === 'gsp-finance' || role === 'gsp-globalops' || role === 'gsp-recruitment' || role === 'gsp-instops';
+  // Jovial, 21 Dec: GSP · Admissions signs in on the GSP sign-in page too, like every GSP role
+  const team = role === 'gsp-team' || role === 'institution-partner' || role === 'gsp-admin' || role === 'rp-ops' || role === 'gsp-view' || role === 'gsp-finance' || role === 'gsp-globalops' || role === 'gsp-recruitment' || role === 'gsp-instops';
   const TeamGate = role === 'gsp-admin' ? AdminSignIn : role === 'rp-ops' ? RpOpsSignIn : TeamSignIn;
   const teamPresets = role === 'gsp-admin' ? ADMIN_AUTH_PRESETS : role === 'rp-ops' ? RPOPS_AUTH_PRESETS : TEAM_AUTH_PRESETS;
   // switching role shows that role's portal: the same state if one is open, otherwise its Home, signed in
@@ -270,7 +272,7 @@ export default function App() {
         exit={{ opacity: 0 }}
         transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
       >
-        {isPublic && team && (role === 'gsp-view' || role === 'gsp-finance' || role === 'gsp-globalops' || role === 'gsp-recruitment' || role === 'gsp-instops' ? <TeamSignIn key={`team-${role}-${token}`} preset={token} notice={auth.notice} brand={role === 'gsp-view' ? ['GSP', 'View Only'] : role === 'gsp-finance' ? ['GSP', 'Finance'] : role === 'gsp-recruitment' ? ['GSP', 'Recruitment'] : role === 'gsp-instops' ? ['GSP', 'Institution Ops'] : ['GSP', 'Global Ops']} onSignedIn={() => go('home', 'home')} /> : <TeamGate key={`team-${role}-${token}`} preset={token} notice={auth.notice} onSignedIn={() => go('home', 'home')} />)}
+        {isPublic && team && (role === 'gsp-team' ? <TeamSignIn key={`team-${role}-${token}`} preset={token} notice={auth.notice} brand={roleLabel(role).split(' · ') as [string, string]} lookup={gspMemberLookup(roleLabel(role))} onSignedIn={() => go('home', 'home')} /> : role === 'gsp-view' || role === 'gsp-finance' || role === 'gsp-globalops' || role === 'gsp-recruitment' || role === 'gsp-instops' ? <TeamSignIn key={`team-${role}-${token}`} preset={token} notice={auth.notice} brand={role === 'gsp-view' ? ['GSP', 'View Only'] : role === 'gsp-finance' ? ['GSP', 'Finance'] : role === 'gsp-recruitment' ? ['GSP', 'Recruitment'] : role === 'gsp-instops' ? ['GSP', 'Institution Ops'] : ['GSP', 'Global Ops']} onSignedIn={() => go('home', 'home')} /> : <TeamGate key={`team-${role}-${token}`} preset={token} notice={auth.notice} onSignedIn={() => go('home', 'home')} />)}
         {isPublic && !team && (
           <AuthScene
             sceneKey={route}
@@ -282,8 +284,6 @@ export default function App() {
               <SignInPanel
                 a={auth}
                 set={setAuthFree}
-                // 4 Nov: every role but RP Admin says "Sign in to upGrad GSP"; GSP Team shares RP Admin's sign-in
-                lead={role === 'gsp-team' ? 'Sign in to upGrad GSP.' : undefined}
                 onJoin={() => {
                   setSignup(toRegister);
                   go('signup', 'signup');

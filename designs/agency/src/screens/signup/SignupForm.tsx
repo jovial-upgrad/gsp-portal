@@ -100,8 +100,8 @@ export function SignupForm({ s, set, onSubmit, onSignIn }: Props) {
           />
         </Field>
         <div className="ev">
-          {/* Demo 1 (R311): who this email is */}
-          <Field id="su-email" required label="Email" hint="This email gets admin rights and will see commissions." error={show('email')}>
+          {/* Jovial, 21 Dec: no hint under the email (as Nesil's; replaces Demo 1's R311 line) */}
+          <Field id="su-email" required label="Email" error={show('email')}>
             <TextInput
               id="su-email"
               type="email"
@@ -110,7 +110,7 @@ export function SignupForm({ s, set, onSubmit, onSignIn }: Props) {
               placeholder="you@youragency.com"
               value={f.email}
               invalid={!!show('email')}
-              aria-describedby={describedBy('su-email', show('email'), true)}
+              aria-describedby={describedBy('su-email', show('email'))}
               onChange={(e) => up({ email: e.target.value })}
               onBlur={() => f.email && touch('email')}
             />

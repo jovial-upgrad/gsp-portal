@@ -247,7 +247,7 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   { const { p, ctx } = await open('signin');
     const t = await p.locator('body').innerText();
     // 4 Nov (Nesil): every GSP role's sign-in says "Sign in to upGrad GSP."; the brand says RP Ops; a GSP email
-    ok('sign-in: RP Ops, “Sign in to upGrad GSP.”, a GSP email', t.includes('RP Ops') && t.includes('Sign in to upGrad GSP.') && t.includes('GSP email'));
+    ok('sign-in: RP Ops, “Sign in to upGrad GSP.”, a GSP email', t.includes('RP Ops') && t.includes('Sign in to upGrad GSP with your GSP email.') && t.includes('GSP email'));
     await p.fill('input[type=email], #ts-id, input[autocomplete=username]', 'rohan.desai@gsp.upgrad.com').catch(() => {});
     await ctx.close(); }
 

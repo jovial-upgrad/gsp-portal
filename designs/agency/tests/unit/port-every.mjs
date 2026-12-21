@@ -28,7 +28,7 @@ try {
   ok('R341: no password in the form', !('pw' in s0.form) && !('pw2' in s0.form));
   const taken = Su.validateRegister({ ...s0, form: { ...s0.form, biz: 'X', phone: '98450 12345', email: 'ananya@horizonoverseas.in' } });
   ok('R341 keeps R313: an email that is already a user’s is refused', /already has a GSP account/.test(taken.email ?? ''));
-  ok('R341 keeps R311: the email’s help text', src('src/screens/signup/SignupForm.tsx').includes('This email gets admin rights and will see commissions.'));
+  ok('Jovial, 21 Dec: no help text under the sign-up email (as Nesil’s; replaces R311)', !src('src/screens/signup/SignupForm.tsx').includes('This email gets admin rights and will see commissions.'));
 
   // R345: Threads
   const kinds = ['rp', 'mp', 'ip', 'uni', 'course'];

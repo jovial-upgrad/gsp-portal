@@ -829,6 +829,14 @@ Jovial chose (3 Dec) what to take from Nesil's branch (`claude/sweet-allen-1fds3
 - [x] **Sign in with the email and a code, no passwords, in every role** (Nesil's, final). Forgotten password and first-time set-up are gone; the Prototype panel's Sign in states are Sign in, Code sent and Sign-in paused in every role. (3 Dec 2026, branch port-every, R340)
 - [x] **Become a partner: Business name, Country, Mobile number (flag and dial code), Email**, with Demo 1's help text and one email per account. (3 Dec 2026, branch port-every, R341)
 
+## Sign in, Become a partner (21 Dec, Jovial's PRD / prototype / Nesil comparison)
+
+- [x] **No hint under Email** on Become a GSP partner, as Nesil's; the commission statements tick box stays. (21 Dec 2026, branch signin-1221, R698)
+- [x] **GSP sign-in lead** "Sign in to upGrad GSP with your GSP email." on every GSP role; **GSP · Admissions** signs in on the GSP sign-in page. (21 Dec 2026, branch signin-1221, R699, R700)
+- [x] **After the right code:** a removed RP team member and a deactivated GSP user see why and aren't signed in. (21 Dec 2026, branch signin-1221, R701)
+- [ ] Open question: a **rejected agency** signs in to Home only (8 Dec decision); the 21 Dec review proposed refusing sign-in instead. Kept as 8 Dec until Jovial decides.
+- [ ] For Nesil: the **flag beside the dial code** on the mobile number (his final design has the dial code only).
+
 ## RP Ops (3 Dec)
 
 - [x] Documents: **Verify asks first**; the agreement's **Accept asks first**. (3 Dec 2026, branch port-every, R344)

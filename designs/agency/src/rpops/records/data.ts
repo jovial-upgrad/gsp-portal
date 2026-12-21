@@ -80,6 +80,8 @@ export type OpsRp = Omit<RecruitmentPartner, 'docs'> & {
   agreements: OpsAgreement[];
   branches: Branch[];
   team: OpsMember[];
+  /** Jovial, 21 Dec: people removed from its team, who can no longer sign in ("You no longer have access to …"). */
+  former?: (OpsMember & { removedAt: number; by: string })[];
   /** The Master Partner it's linked to (at most one), and since when: applications created after the link pay it. */
   mp?: string;
   mpSince?: string;
@@ -176,7 +178,9 @@ export function sampleOps(): OpsRp[] {
         invited: invited || undefined,
       })),
     ];
-    return { ...r, docs, recruitment: r.bdm, agreements, branches, team, files: sampleRpRecordDocs(r), log: [], ...more };
+    // a few partners removed someone from their team (sample records)
+    const former = (FORMER[r.id] ?? []).map(([name, role], i) => ({ id: `${r.id}-x${i + 1}`, name, email: `${name.split(' ')[0].toLowerCase()}@${domain}`, dial, phone: '', role, removedAt: Date.now() - 9 * 86_400_000, by: r.contact.name }));
+    return { ...r, docs, recruitment: r.bdm, agreements, branches, team, former, files: sampleRpRecordDocs(r), log: [], ...more };
   });
 }
 
@@ -191,6 +195,9 @@ const HISTORY: Record<string, Record<string, (by: string, at: number) => DocVers
     ],
   },
 };
+
+/** People a few sample partners removed from their team (Jovial, 21 Dec): name and the role they had. */
+const FORMER: Record<string, [string, TeamRole][]> = { 'rp-horizon': [['Kunal Joshi', 'Counsellor']] };
 
 /** More branches for a few sample partners (the head office comes first). */
 const BRANCHES: Record<string, Omit<Branch, 'id' | 'contact'>[]> = {
