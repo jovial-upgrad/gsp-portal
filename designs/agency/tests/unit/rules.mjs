@@ -122,15 +122,17 @@ try {
   const noQ = cfg.regions.filter((r) => r.countries.length && !r.queue);
   ok('every sales region with countries has an Admissions queue', noQ.length === 0, noQ.map((r) => r.name).join());
 
-  // 17 Nov (Jovial): each sales region names its Recruitment queue too; RP tasks (T37) follow it, not the queue's name
-  const noR = cfg.regions.filter((r) => r.countries.length && !r.recruitment);
+  // 21 Dec (Jovial): Sales Regions no longer pick a Recruitment queue; RP tasks (T37) go to the Recruitment queue set to the region (Work › Queues)
+  const recOf = (r) => config.recruitmentQueueOf(r.name, cfg.queues);
+  const noR = cfg.regions.filter((r) => r.countries.length && !recOf(r));
   ok('every sales region with countries has a Recruitment queue', noR.length === 0, noR.map((r) => r.name).join());
-  const viet = cfg.regions.find((r) => r.name === 'Vietnam');
-  const renamed = cfg.queues.map((q) => (q.id === viet.recruitment ? { ...q, name: 'Vietnam BD team' } : q));
-  ok('a renamed Recruitment queue still gets its region’s RP tasks', mw.queueFor('region:Recruitment', 'Vietnam', renamed, cfg.regions)?.id === viet.recruitment);
-  const other = cfg.queues.find((q) => q.name === 'India Recruitment').id;
-  ok('RP tasks go to the queue the region names', mw.queueFor('region:Recruitment', 'Vietnam', cfg.queues, cfg.regions.map((r) => (r.name === 'Vietnam' ? { ...r, recruitment: other } : r)))?.id === other);
-  ok('a region with no Recruitment queue set uses Rest of world Recruitment', mw.queueFor('region:Recruitment', 'Vietnam', cfg.queues, cfg.regions.map((r) => (r.name === 'Vietnam' ? { ...r, recruitment: '' } : r)))?.name === 'Rest of world Recruitment');
+  const viet = recOf(cfg.regions.find((r) => r.name === 'Vietnam'));
+  ok('Vietnam’s RP tasks go to its own Recruitment queue', viet?.region === 'Vietnam' && viet.type === 'Recruitment', viet?.name);
+  const renamed = cfg.queues.map((q) => (q.id === viet.id ? { ...q, name: 'Vietnam BD team' } : q));
+  ok('a renamed Recruitment queue still gets its region’s RP tasks', mw.queueFor('region:Recruitment', 'Vietnam', renamed, cfg.regions)?.id === viet.id);
+  const moved = cfg.queues.map((q) => (q.id === viet.id ? { ...q, region: 'Global' } : q));
+  ok('a region with no Recruitment queue set to it uses Rest of world Recruitment', mw.queueFor('region:Recruitment', 'Vietnam', moved, cfg.regions)?.name === 'Rest of world Recruitment');
+  ok('Sales regions keep no recruitment queue of their own', cfg.regions.every((r) => !('recruitment' in r)));
 
   // 18 Nov (Jovial): India's regional queues sit under India Recruitment; its leader's queue holds their people
   const indiaRec = cfg.queues.find((q) => q.id === 'q-rec-india');

@@ -379,7 +379,7 @@ const seededNotices = (): Notice[] => [
     updated: by(LAV, '2026-11-30'),
   },
   // Jovial, 18 Dec: GSP's real notices, set up as worked examples (their own documents' terms). Applications created
-  // from today, so they don't change the seeded students' lines; Not issued: RP Ops picks the RPs (or a sales region: Vietnam, Nepal, Australia Onshore) to try one.
+  // from today, so they don't change the seeded students' lines; Not issued: RP Ops picks the RPs (or a sales region: Vietnam, Nepal, Australia) to try one.
   ...realNotices(),
 ];
 const real = (id: string, name: string, doc: string, starts: string, ends: string, x: Partial<Notice>): Notice => ({ id, name, doc: file(doc, 180), starts, ends, dests: [], unis: [], levels: [], benefit: 'Share', amount: null, share: null, bands: [], retro: false, rps: [], removed: [], created: by(LAV, '2026-12-18'), updated: by(LAV, '2026-12-18'), ...x, regions: [], issued: null });
@@ -397,7 +397,7 @@ const realNotices = (): Notice[] => [
   // (the notice's six universities aren't in the sample catalogue: three sample UK universities stand in for them)
   real('nt-real-nepal-uk', 'Nepal to UK 2027 (sample universities)', 'Nepal-Commission-Incentive-Notice.pdf', '2026-12-18', '2027-03-31', { regions: ['Nepal'], dests: ['UK'], unis: ['coventry', 'greenwich', 'ulster'], benefit: '% of tuition', tuitionPct: null, tuitionByUni: [{ uni: 'coventry', pct: 20 }, { uni: 'greenwich', pct: 23 }, { uni: 'ulster', pct: 15 }], tuitionByArea: [{ uni: 'coventry', area: 'Law, Public Policy & Security', pct: 15 }], cond: { regions: ['Nepal'], from: '2027-01-01', to: '2027-03-31' } }),
   // Onshore progression: onshore Progression students at Australian universities, starting 9 Jun 2026 – 31 Mar 2027; 1–4 at 75%, 5–9 at 80%, 10+ at 85%
-  real('nt-real-onshore', 'Onshore Progression Incentive 2026–27', 'Onshore-Commission-Incentive-Notice.pdf', '2026-12-18', '2027-03-31', { regions: ['Australia Onshore'], dests: ['Australia'], benefit: 'Tiered share', bands: [{ from: 1, to: 4, pct: 75 }, { from: 5, to: 9, pct: 80 }, { from: 10, to: null, pct: 85 }], countsToTier: false, cond: { studentTypes: ['Progression'], onshore: true, from: '2026-06-09', to: '2027-03-31' } }),
+  real('nt-real-onshore', 'Onshore Progression Incentive 2026–27', 'Onshore-Commission-Incentive-Notice.pdf', '2026-12-18', '2027-03-31', { regions: ['Australia'], dests: ['Australia'], benefit: 'Tiered share', bands: [{ from: 1, to: 4, pct: 75 }, { from: 5, to: 9, pct: 80 }, { from: 10, to: null, pct: 85 }], countsToTier: false, cond: { studentTypes: ['Progression'], onshore: true, from: '2026-06-09', to: '2027-03-31' } }),
 ];
 export const sampleNotices = (): Notice[] => seededNotices().map((n) => ({ ...n, issued: 'issued' in n ? n.issued : { by: GARIMA, at: n.created.at } }));
 

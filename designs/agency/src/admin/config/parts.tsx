@@ -138,7 +138,8 @@ export function Pager<T>({ pg, what }: { pg: Paged<T>; what: string }) {
  * Edit, then Save (Nesil, 3 Nov): a page reads as it is until Edit; then Cancel puts it back and Save keeps the
  * changes, once there are some.
  */
-export function EditActions({ editing, dirty, onEdit, onCancel, onSave, disabled }: { editing: boolean; dirty: boolean; onEdit: () => void; onCancel: () => void; onSave: () => void; disabled?: boolean }) {
+/** `what` (21 Dec): the card the Edit belongs to, when a page has several (Edit Send-back Reasons), for screen readers. */
+export function EditActions({ editing, dirty, onEdit, onCancel, onSave, disabled, what }: { editing: boolean; dirty: boolean; onEdit: () => void; onCancel: () => void; onSave: () => void; disabled?: boolean; what?: string }) {
   return editing ? (
     <span className="cfg__editacts">
       <Button variant="secondary" onClick={onCancel}>
@@ -149,8 +150,23 @@ export function EditActions({ editing, dirty, onEdit, onCancel, onSave, disabled
       </Button>
     </span>
   ) : (
-    <Button variant="secondary" iconLeft={<Icon name="edit" size={16} />} disabled={disabled} onClick={onEdit}>
+    <Button variant="secondary" iconLeft={<Icon name="edit" size={16} />} disabled={disabled} onClick={onEdit} aria-label={what ? `Edit ${what}` : undefined}>
       Edit
     </Button>
+  );
+}
+
+/** A row's actions as words in the last cell (Jovial, 21 Dec: as Nesil's on Course Tags, Grade Conversion and Program
+ *  Levels), e.g. Rename · Deactivate. Each button names the row for screen readers. */
+export type LinkAct = { id: string; label: string; danger?: boolean; onPick: () => void };
+export function LinkActs({ name, items }: { name: string; items: LinkAct[] }) {
+  return (
+    <td className="cfg__linkacts">
+      {items.map((a) => (
+        <button key={a.id} type="button" className={`cfg__linkbtn ${a.danger ? 'is-danger' : ''}`} aria-label={`${a.label} ${name}`} onClick={a.onPick}>
+          {a.label}
+        </button>
+      ))}
+    </td>
   );
 }

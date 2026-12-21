@@ -7,7 +7,7 @@ import { MoreMenu } from '../../components/MoreMenu';
 import { Field, SelectInput, Switch, TextInput } from '../../components/forms';
 import { MultiPick } from '../../components/MultiPick';
 import { NoMatch, PageHead, RecordTabs, TabPanel } from '../../institution/records/parts';
-import { BACKUP_QUEUE, QUEUE_TYPES, queueTree, type Queue, type QueueType, type User } from '../data/config';
+import { BACKUP_QUEUE, recruitmentQueueOf, QUEUE_TYPES, queueTree, type Queue, type QueueType, type User } from '../data/config';
 import {
   AFTER_UNITS,
   DEFAULT_TZ,
@@ -58,7 +58,7 @@ const usersOf = (q: Queue, cfg: ConfigProps['cfg']) => {
   const rules = cfg.taskRules.filter((r) => r.to === q.id).map((r) => r.code);
   const used = (to: string) => cfg.taskRules.some((r) => r.to === to);
   const regions = cfg.regions
-    .filter((r) => (r.queue === q.id && used(REGION_ADMISSIONS)) || (r.recruitment === q.id && used(REGION_RECRUITMENT)))
+    .filter((r) => (r.queue === q.id && used(REGION_ADMISSIONS)) || (recruitmentQueueOf(r.name, cfg.queues)?.id === q.id && used(REGION_RECRUITMENT)))
     .map((r) => r.name);
   // 18 Nov: a queue with queues under it can't go until they're moved
   const kids = cfg.queues.filter((x) => x.parent === q.id).map((x) => x.name);

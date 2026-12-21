@@ -630,7 +630,7 @@
 .dax__tabs tbody tr.dax__fixed th, .dax__tabs tbody tr.dax__fixed td { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
 
 /* UI review S1 (8 Dec): a user's email on one line with a copy button */
-.cfg__mailline { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; }
+.cfg__mailline { display: flex; align-items: center; gap: 4px; max-width: 260px; }
 .cfg__mail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cfg__copy { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
 .cfg__copy:hover { background: var(--surface-2); color: var(--text); }
@@ -644,3 +644,13 @@
 /* UI review S9 (8 Dec): a document rule's conditions as chips */
 .cfg__whenchips { display: flex; flex-wrap: wrap; gap: 4px; }
 .cfg__whenchip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: var(--t-caption); }
+.cfg__cardacts { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; }
+
+/* Closing Reasons (21 Dec, as Nesil's): one table; reasons as plain tags, and fields with × and Add while editing */
+.cfg__close td:first-child { white-space: nowrap; }
+.cfg__close td:nth-child(2) { white-space: nowrap; }
+.cfg__close.is-editing td { vertical-align: top; }
+.cfg__crtags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cfg__crlist { display: grid; gap: var(--sp-8); width: 100%; max-width: 560px; }
+.cfg__crrow { display: flex; align-items: center; gap: var(--sp-8); }
+.cfg__crrow .control { flex: 1; min-width: 0; }

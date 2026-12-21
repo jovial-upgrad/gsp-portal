@@ -121,7 +121,7 @@ function build(): Made {
   const pick = <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)];
   const users = sampleUsers();
   const queues = sampleQueues(users);
-  const regions = partnerRegions(sampleRegions(queues));
+  const regions = partnerRegions(sampleRegions(queues), queues);
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? '';
   const reasons = Object.fromEntries(sampleCloseReasons().map((x) => [x.kind, x.reasons])) as Partial<Record<EndKind, string[]>>;
   const today = Date.now();

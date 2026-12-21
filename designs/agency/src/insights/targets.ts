@@ -13,7 +13,7 @@
 import { DESTINATIONS, UNIVERSITIES } from '../data/courses';
 import { CONFIRM_DOC, primaryOf } from '../data/applications';
 import type { Queue, Region, User } from '../admin/data/config';
-import { peopleOf, queueTree } from '../admin/data/config';
+import { peopleOf, queueTree, recruitmentQueueOf } from '../admin/data/config';
 import type { Reporting, RepApp } from './data';
 import { fyMonths, isLive, milestoneOf, msOf, reachedAt, uniOf, type InsightSettings } from './metrics';
 
@@ -179,7 +179,7 @@ export function namesFor(d: Reporting, company: string, ips: string[] = []): Rec
     Company: [company],
     // the people in the sales regions' Recruitment queues (and the queues under them)
     BDM: [...new Set(d.regions.flatMap((r) => {
-      const q = d.queues.find((x) => x.id === r.recruitment);
+      const q = recruitmentQueueOf(r.name, d.queues);
       return q ? peopleOf(q, d.queues).map((id) => d.users.find((u) => u.id === id)?.name ?? '') : [];
     }))].filter(Boolean),
     'Sales region': d.regions.map((r) => r.name),
@@ -470,13 +470,14 @@ export type Scope = { self: string; regions: string[]; rps: string[] };
 export function scopeOf(person: string, users: User[], queues: Queue[], regions: Region[], rps: { id: string; name: string; bdm: string }[]): Scope | null {
   const id = users.find((u) => u.name === person)?.id;
   if (!id) return null;
-  const recruitment = new Set(regions.map((r) => r.recruitment).filter(Boolean));
-  const inTree = (q: Queue) => regions.some((r) => queues.some((x) => x.id === r.recruitment && queueTree(x, queues).some((y) => y.id === q.id)));
+  const recOf = (r: Region) => recruitmentQueueOf(r.name, queues)?.id ?? '';
+  const recruitment = new Set(regions.map(recOf).filter(Boolean));
+  const inTree = (q: Queue) => regions.some((r) => queues.some((x) => x.id === recOf(r) && queueTree(x, queues).some((y) => y.id === q.id)));
   const own = queues.find((q) => (q.lead === id || q.members.includes(id)) && q.type === 'Recruitment' && inTree(q));
   if (!own) return null;
   const top = queues.find((q) => q.id === own.parent) ?? own;
   const tree = queueTree(top, queues).map((q) => q.id);
-  const mine = regions.filter((r) => recruitment.has(r.recruitment) && (tree.includes(r.recruitment) || queueTree(queues.find((q) => q.id === r.recruitment)!, queues).some((q) => q.id === top.id)));
+  const mine = regions.filter((r) => recruitment.has(recOf(r)) && (tree.includes(recOf(r)) || queueTree(queues.find((q) => q.id === recOf(r))!, queues).some((q) => q.id === top.id)));
   return { self: person, regions: mine.map((r) => r.name), rps: rps.filter((r) => r.bdm === person).map(rpLabel) };
 }
 export const inScope = (sc: Scope | null, level: TargetLevel, name: string) =>

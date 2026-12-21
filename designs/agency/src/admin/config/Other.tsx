@@ -33,8 +33,9 @@ export function Logs({ cfg, change, say, me }: ConfigProps) {
   const regionOf = (l: LogEntry) => l.region ?? userOf(l.who)?.regions.join(', ') ?? '';
   // 9 Nov (Jovial): Commission lines' CSV exports are logged here too (from the commission store)
   const comm = useComm();
-  // Jovial, 14 Dec: Logs lists exports and downloads only; a setting's changes stay on its own page's history
-  const all = [...cfg.log.filter((l) => l.kind === 'download'), ...comm.downloads.map((d): LogEntry => ({ ...d, kind: 'download' }))].sort((a, b) => b.at - a.at);
+  // Jovial, 14 Dec: Logs lists exports only; a setting's changes stay on its own page's history. 21 Dec (as Nesil's):
+  // every CSV export
+  const all = [...cfg.log.filter((l) => l.kind === 'download' && l.format === 'CSV'), ...comm.downloads.map((d): LogEntry => ({ ...d, kind: 'download' }))].sort((a, b) => b.at - a.at);
   const rows = all.filter((l) => (!source || l.area === source) && (!role || l.role === role) && (!region || regionOf(l) === region) && (!from || day(l.at) >= from) && (!to || day(l.at) <= to));
   const pg = usePaged(rows, [source, role, region, from, to]);
   const any = !!(source || role || region || from || to);
@@ -51,7 +52,7 @@ export function Logs({ cfg, change, say, me }: ConfigProps) {
   const dash = <span className="cfg__muted">—</span>;
   return (
     <>
-      <PageHead title="Logs" lead="Every download and export, by anyone, kept forever. Changes to a setting show on that setting’s page.">
+      <PageHead title="Logs" lead="Every CSV export, by anyone, kept forever. Changes to a setting show on that setting’s page.">
         <Button
           variant="secondary"
           iconLeft={<Icon name="download" size={18} />}

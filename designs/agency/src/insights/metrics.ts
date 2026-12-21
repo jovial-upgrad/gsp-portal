@@ -5,7 +5,7 @@
 import { DEFER_KIND, STAGES, STATUS, STATUS_ORDER, type EndKind, type StatusKey } from '../data/applications';
 import type { CloseReasons } from '../admin/data/config';
 import { COURSES, UNIVERSITIES } from '../data/courses';
-import { queueTree, type Queue, type Region, type User } from '../admin/data/config';
+import { queueTree, recruitmentQueueOf, type Queue, type Region, type User } from '../admin/data/config';
 import type { RepApp, Reporting } from './data';
 
 /* ---------- settings (seeded; Admin changes them) ---------- */
@@ -284,7 +284,7 @@ export const intakeText = (k: string) => new Date(`${k}-01T12:00:00`).toLocaleDa
 export function regionalManagers(queues: Queue[], users: User[], regions: Region[]) {
   const name = (id: string) => users.find((u) => u.id === id)?.name ?? '';
   // a region's recruitment queue, and (18 Nov) every top-level queue of type Recruitment
-  const recruitment = new Set([...regions.map((r) => r.recruitment).filter(Boolean), ...queues.filter((q) => q.type === 'Recruitment' && !q.parent).map((q) => q.id)]);
+  const recruitment = new Set([...regions.map((r) => recruitmentQueueOf(r.name, queues)?.id ?? '').filter(Boolean), ...queues.filter((q) => q.type === 'Recruitment' && !q.parent).map((q) => q.id)]);
   const underRecruitment = (q: Queue): boolean => {
     let p = queues.find((x) => x.id === q.parent);
     for (let i = 0; p && i < 10; i++, p = queues.find((x) => x.id === p!.parent)) if (recruitment.has(p.id)) return true;

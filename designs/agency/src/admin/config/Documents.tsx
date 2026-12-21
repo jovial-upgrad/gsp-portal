@@ -12,66 +12,45 @@ import { DOC_UNI_COUNTRIES, STAGES, publishDocRules, publishRequestDocs, whenTex
 import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, Panel, useAsk, type Ask } from './parts';
 
-type Draft = { docRules: DocRule[]; rpDocs: RpDocRule[]; reasons: string[]; categories: string[] };
-
 /**
  * Document Configuration (PM: Settings › Document rules and Agency documents). **Application documents**: one table
  * decides what an application asks for, at which stage, when, mandatory or optional, and who uploads it; nobody sets
  * documents on a course. **Recruitment partner documents**: what a partner sends to be verified, by its country.
- * 3 Nov (Nesil): **send-back reasons** too, the ones GSP picks from when it sends a document back; and the page reads
- * as it is until Edit, then Save Changes keeps everything changed. 4 Nov (Nesil): a rule applies by program level,
- * study area, university country and the student's current country, several of each; **request categories**, what
- * GSP asks a partner for; no icon before a reason; and every delete or remove is asked first.
+ * 3 Nov (Nesil): **send-back reasons** too; 4 Nov (Nesil): a rule applies by program level, study area, university
+ * country and the student's current country, several of each; **request categories**; every delete is asked first.
+ * 21 Dec (Jovial, as Nesil's): the table reads as it is, **Add Rule** above it and a pencil on each row open the rule's
+ * pop-up (Delete Rule there); a rule with no template reads "Not available"; each card below has its own Edit.
  */
 export function Documents({ cfg, change, say }: ConfigProps) {
-  const [adding, setAdding] = useState(false);
-  // R346: the rule whose template is being uploaded, replaced or deleted, in its own pop-up
-  const [tplFor, setTplFor] = useState<DocRule | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // the rule open in its pop-up: 'new' for Add Rule
+  const [open, setOpen] = useState<DocRule | 'new' | null>(null);
+  const [rpDraft, setRpDraft] = useState<RpDocRule[] | null>(null);
+  const [rsDraft, setRsDraft] = useState<string[] | null>(null);
+  const [rcDraft, setRcDraft] = useState<string[] | null>(null);
   const [ask, asking] = useAsk();
-  const saved: Draft = { docRules: cfg.docRules, rpDocs: cfg.rpDocs, reasons: cfg.reasons, categories: cfg.categories };
-  const d: Draft = draft ?? saved;
-  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
   const levels = cfg.levels.filter((l) => l.on).map((l) => l.name);
   const areas = cfg.areas.filter((a) => a.on).map((a) => a.name);
-  const set = (r: DocRule, patch: Partial<DocRule>) => setDraft((x) => ({ ...x!, docRules: x!.docRules.map((y) => (y.id === r.id ? { ...y, ...patch } : y)) }));
-  const save = () => {
-    const x = draft!;
-    const what: string[] = [];
-    x.docRules.forEach((r) => {
-      const was = cfg.docRules.find((y) => y.id === r.id);
-      if (!was) what.push(`added ${r.doc} (${r.stage}, ${whenText(r)}, ${r.setting.toLowerCase()}, uploaded by ${r.by})`);
-      else {
-        const ch = [was.stage !== r.stage && `stage → ${r.stage}`, whenText(was) !== whenText(r) && `applies when ${whenText(r)}`, was.setting !== r.setting && r.setting.toLowerCase(), was.by !== r.by && `uploaded by ${r.by}`, was.on !== r.on && (r.on ? 'switched on' : 'switched off'), (was.template ?? '') !== (r.template ?? '') && (r.template ? `template ${r.template}` : 'template deleted')].filter(Boolean);
-        if (ch.length) what.push(`${r.doc}: ${ch.join(', ')}`);
-      }
-    });
-    cfg.docRules.filter((r) => !x.docRules.some((y) => y.id === r.id)).forEach((r) => what.push(`deleted ${r.doc}`));
-    if (JSON.stringify(x.rpDocs) !== JSON.stringify(cfg.rpDocs)) what.push('recruitment partner documents changed');
-    x.reasons.filter((r) => !cfg.reasons.includes(r)).forEach((r) => what.push(`added send-back reason “${r}”`));
-    cfg.reasons.filter((r) => !x.reasons.includes(r)).forEach((r) => what.push(`removed send-back reason “${r}”`));
-    x.categories.filter((r) => !cfg.categories.includes(r)).forEach((r) => what.push(`added request category “${r}”`));
-    cfg.categories.filter((r) => !x.categories.includes(r)).forEach((r) => what.push(`removed request category “${r}”`));
-    publishDocRules(x.docRules);
-    publishRequestDocs(x.categories);
-    change('Document configuration', what.join('; '), (c) => ({ ...c, docRules: x.docRules, rpDocs: x.rpDocs, reasons: x.reasons, categories: x.categories }));
-    say('Saved. Applies to stages an open application hasn’t reached yet.');
-    setDraft(null);
+  const saveRules = (rules: DocRule[], what: string, said: string) => {
+    publishDocRules(rules);
+    change('Document configuration', what, (c) => ({ ...c, docRules: rules }));
+    say(said);
+    setOpen(null);
   };
+  const listDiff = (thing: string, was: string[], now: string[]) =>
+    [...now.filter((r) => !was.includes(r)).map((r) => `added ${thing} “${r}”`), ...was.filter((r) => !now.includes(r)).map((r) => `removed ${thing} “${r}”`)].join('; ') || `${thing}s edited`;
+  const listActs = (what: string, draft: string[] | null, saved: string[], setD: (v: string[] | null) => void, onSave: (v: string[]) => void) => (
+    <EditActions what={what} editing={!!draft} dirty={!!draft && JSON.stringify(draft) !== JSON.stringify(saved)} onEdit={() => setD(saved)} onCancel={() => setD(null)} onSave={() => (onSave(draft!), setD(null))} />
+  );
   return (
     <>
-      <PageHead title="Document Configuration" lead="Which documents an application asks for, which a partner sends, and why GSP sends one back.">
-        <EditActions editing={!!draft} dirty={dirty} onEdit={() => setDraft(saved)} onCancel={() => setDraft(null)} onSave={save} />
-      </PageHead>
+      <PageHead title="Document Configuration" lead="Which documents an application asks for, which a partner sends, and why GSP sends one back." />
       <Panel
         title="Application Documents"
         note="One table decides which documents an application asks for; nobody sets documents on a course. The RP only sees what’s needed for the current stage."
         action={
-          draft ? (
-            <Button variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setAdding(true)}>
-              Add Rule
-            </Button>
-          ) : undefined
+          <Button variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => setOpen('new')}>
+            Add Rule
+          </Button>
         }
         flush
       >
@@ -88,53 +67,22 @@ export function Documents({ cfg, change, say }: ConfigProps) {
                 {/* Nesil, 23 Nov; R346: a template the uploader fills in */}
                 <th scope="col">Template</th>
                 <th scope="col">Status</th>
-                {draft && (
-                  <th scope="col">
-                    <span className="vh">Delete</span>
-                  </th>
-                )}
+                <th scope="col">
+                  <span className="vh">Edit</span>
+                </th>
               </tr>
             </thead>
             <tbody>
-              {d.docRules.map((r, i) => (
+              {cfg.docRules.map((r, i) => (
                 <tr key={r.id} className={r.on ? '' : 'is-off'}>
                   <td className="cfg__muted num">{i + 1}</td>
                   <td className="cfg__strong">{r.doc}</td>
-                  <td>
-                    {draft ? (
-                      <SelectInput id={`dr-st-${r.id}`} aria-label={`${r.doc}: stage`} value={r.stage} onChange={(e) => set(r, { stage: e.target.value as DocRule['stage'] })}>
-                        {STAGES.map((st) => (
-                          <option key={st}>{st}</option>
-                        ))}
-                      </SelectInput>
-                    ) : (
-                      r.stage
-                    )}
+                  <td>{r.stage}</td>
+                  <td className="cfg__muted">
+                    <WhenChips text={whenText(r)} />
                   </td>
-                  <td className={draft ? 'cfg__when' : 'cfg__muted'}>
-                    {/* 9 Nov (Jovial): in edit mode, Applies when changes with the same pickers as Add Document Rule */}
-                    {draft ? <WhenPicks id={`dr-wh-${r.id}`} doc={r.doc} v={r} levels={levels} areas={areas} onChange={(p) => set(r, p)} /> : <WhenChips text={whenText(r)} />}
-                  </td>
-                  <td>
-                    {draft ? (
-                      <SelectInput id={`dr-se-${r.id}`} aria-label={`${r.doc}: setting`} value={r.setting} onChange={(e) => set(r, { setting: e.target.value as DocRule['setting'] })}>
-                        <option>Mandatory</option>
-                        <option>Optional</option>
-                      </SelectInput>
-                    ) : (
-                      r.setting
-                    )}
-                  </td>
-                  <td>
-                    {draft ? (
-                      <SelectInput id={`dr-by-${r.id}`} aria-label={`${r.doc}: uploaded by`} value={r.by} onChange={(e) => set(r, { by: e.target.value as DocRule['by'] })}>
-                        <option>RP</option>
-                        <option>GSP</option>
-                      </SelectInput>
-                    ) : (
-                      r.by
-                    )}
-                  </td>
+                  <td>{r.setting}</td>
+                  <td>{r.by}</td>
                   <td className="cfg__tplcell">
                     {r.template ? (
                       <span className="cfg__tpl">
@@ -145,43 +93,17 @@ export function Documents({ cfg, change, say }: ConfigProps) {
                         <DocButtons d={{ name: `${r.doc}: template`, file: r.template }} />
                       </span>
                     ) : (
-                      null /* UI review S9 (8 Dec): blank unless there is one */
-                    )}
-                    {draft && (
-                      <button type="button" className="btn btn--link cfg__tplbtn" onClick={() => setTplFor(r)}>
-                        {r.template ? 'Change' : 'Upload'}
-                        <span className="vh"> the template for {r.doc}</span>
-                      </button>
+                      <span className="cfg__muted">Not available</span>
                     )}
                   </td>
                   <td>
-                    {draft ? (
-                      <Switch id={`dr-on-${r.id}`} checked={r.on} onChange={(v) => set(r, { on: v })}>
-                        <span className="vh">{r.doc}</span>
-                      </Switch>
-                    ) : (
-                      <span className={`cfg__state ${r.on ? 'is-on' : ''}`}>{r.on ? 'On' : 'Off'}</span>
-                    )}
+                    <span className={`cfg__state ${r.on ? 'is-on' : ''}`}>{r.on ? 'On' : 'Off'}</span>
                   </td>
-                  {draft && (
-                    <td className="cfg__acts">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={`Delete the ${r.doc} rule`}
-                        onClick={() =>
-                          ask({
-                            title: `Delete the ${r.doc} rule?`,
-                            confirm: 'Delete Rule',
-                            body: 'Once you save, applications stop asking for it at the stages they haven’t reached.',
-                            run: () => setDraft((x) => ({ ...x!, docRules: x!.docRules.filter((y) => y.id !== r.id) })),
-                          })
-                        }
-                      >
-                        <Icon name="close" size={16} />
-                      </button>
-                    </td>
-                  )}
+                  <td className="cfg__acts">
+                    <button type="button" className="icon-btn" aria-label={`Edit ${r.doc}`} title="Edit" onClick={() => setOpen(r)}>
+                      <Icon name="edit" size={16} />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -189,16 +111,40 @@ export function Documents({ cfg, change, say }: ConfigProps) {
         </div>
       </Panel>
 
-      <RpDocs rules={d.rpDocs} editing={!!draft} ask={ask} set={(fn) => setDraft((x) => ({ ...x!, rpDocs: fn(x!.rpDocs) }))} />
+      <RpDocs
+        rules={rpDraft ?? cfg.rpDocs}
+        editing={!!rpDraft}
+        ask={ask}
+        set={(fn) => setRpDraft((x) => fn(x!))}
+        acts={
+          <EditActions
+            what="Recruitment Partner Documents"
+            editing={!!rpDraft}
+            dirty={!!rpDraft && JSON.stringify(rpDraft) !== JSON.stringify(cfg.rpDocs)}
+            onEdit={() => setRpDraft(cfg.rpDocs)}
+            onCancel={() => setRpDraft(null)}
+            onSave={() => {
+              const x = rpDraft!;
+              change('Document configuration', 'recruitment partner documents changed', (c) => ({ ...c, rpDocs: x }));
+              say('Recruitment partner documents saved.');
+              setRpDraft(null);
+            }}
+          />
+        }
+      />
 
       <TextList
         id="rs"
         title="Send-back Reasons"
         note="What GSP picks from when it sends a document back to the recruitment partner, with its own note under it."
-        items={d.reasons}
-        editing={!!draft}
+        items={rsDraft ?? cfg.reasons}
+        editing={!!rsDraft}
         ask={ask}
-        set={(fn) => setDraft((x) => ({ ...x!, reasons: fn(x!.reasons) }))}
+        set={(fn) => setRsDraft((x) => fn(x!))}
+        action={listActs('Send-back Reasons', rsDraft, cfg.reasons, setRsDraft, (v) => {
+          change('Document configuration', listDiff('send-back reason', cfg.reasons, v), (c) => ({ ...c, reasons: v }));
+          say('Send-back reasons saved.');
+        })}
         what="Reason"
         placeholder="Add a reason, like: Signature missing"
         gone="GSP can’t pick it when it sends a document back."
@@ -209,33 +155,41 @@ export function Documents({ cfg, change, say }: ConfigProps) {
         id="rc"
         title="Request Categories"
         note="What GSP picks from in an application chat’s Request document, in every GSP role, before the application’s own documents and Other."
-        items={d.categories}
-        editing={!!draft}
+        items={rcDraft ?? cfg.categories}
+        editing={!!rcDraft}
         ask={ask}
-        set={(fn) => setDraft((x) => ({ ...x!, categories: fn(x!.categories) }))}
+        set={(fn) => setRcDraft((x) => fn(x!))}
+        action={listActs('Request Categories', rcDraft, cfg.categories, setRcDraft, (v) => {
+          publishRequestDocs(v);
+          change('Document configuration', listDiff('request category', cfg.categories, v), (c) => ({ ...c, categories: v }));
+          say('Request categories saved.');
+        })}
         what="Category"
         placeholder="Add a category, like: Proof of address"
         gone="GSP can’t pick it for a request."
       />
       <History log={cfg.log} area="Document configuration" />
       {asking}
-      <AddRule
-        open={adding}
+      <RuleSheet
+        open={!!open}
+        rule={open === 'new' ? null : open}
         levels={levels}
         areas={areas}
-        onClose={() => setAdding(false)}
+        onClose={() => setOpen(null)}
         onSave={(r) => {
-          setDraft((x) => ({ ...x!, docRules: [...x!.docRules, r] }));
-          setAdding(false);
+          const was = cfg.docRules.find((y) => y.id === r.id);
+          if (!was) return saveRules([...cfg.docRules, r], `added ${r.doc} (${r.stage}, ${whenText(r)}, ${r.setting.toLowerCase()}, uploaded by ${r.by})`, `${r.doc} added.`);
+          const ch = [was.doc !== r.doc && `renamed ${r.doc}`, was.stage !== r.stage && `stage → ${r.stage}`, whenText(was) !== whenText(r) && `applies when ${whenText(r)}`, was.setting !== r.setting && r.setting.toLowerCase(), was.by !== r.by && `uploaded by ${r.by}`, was.on !== r.on && (r.on ? 'switched on' : 'switched off'), (was.template ?? '') !== (r.template ?? '') && (r.template ? `template ${r.template}` : 'template deleted')].filter(Boolean);
+          saveRules(cfg.docRules.map((y) => (y.id === r.id ? r : y)), `${was.doc}: ${ch.join(', ')}`, `${r.doc} saved. Applies to stages an open application hasn’t reached yet.`);
         }}
-      />
-      <TemplateSheet
-        rule={tplFor}
-        onClose={() => setTplFor(null)}
-        onSave={(template) => {
-          if (tplFor) set(tplFor, { template: template || undefined });
-          setTplFor(null);
-        }}
+        onDelete={(r) =>
+          ask({
+            title: `Delete the ${r.doc} rule?`,
+            confirm: 'Delete Rule',
+            body: 'Applications stop asking for it at the stages they haven’t reached.',
+            run: () => saveRules(cfg.docRules.filter((y) => y.id !== r.id), `deleted ${r.doc}`, `${r.doc} deleted.`),
+          })
+        }
       />
     </>
   );
@@ -337,7 +291,7 @@ export function TextList({
 }
 
 /** What a recruitment partner sends to be verified: every rule matching its country applies, and their documents add up. */
-function RpDocs({ rules, editing, ask, set }: { rules: RpDocRule[]; editing: boolean; ask: (a: Ask) => void; set: (fn: (l: RpDocRule[]) => RpDocRule[]) => void }) {
+function RpDocs({ rules, editing, ask, set, acts }: { rules: RpDocRule[]; editing: boolean; ask: (a: Ask) => void; set: (fn: (l: RpDocRule[]) => RpDocRule[]) => void; acts: ReactNode }) {
   const [doc, setDoc] = useState<Record<string, string>>({});
   const upd = (r: RpDocRule, patch: Partial<RpDocRule>) => set((l) => l.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));
   // the patch is worked out when the answer comes, from the rule as it is then
@@ -347,11 +301,14 @@ function RpDocs({ rules, editing, ask, set }: { rules: RpDocRule[]; editing: boo
       title="Recruitment Partner Documents"
       note="Every rule that matches the partner’s country applies, and their documents add up (each document is asked for once). All are mandatory."
       action={
-        editing ? (
-          <Button variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => set((l) => [...l, { id: `r${Date.now()}`, applies: 'Only these countries', countries: [], docs: [] }])}>
-            Add Rule
-          </Button>
-        ) : undefined
+        <div className="cfg__cardacts">
+          {editing && (
+            <Button variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => set((l) => [...l, { id: `r${Date.now()}`, applies: 'Only these countries', countries: [], docs: [] }])}>
+              Add Rule
+            </Button>
+          )}
+          {acts}
+        </div>
       }
     >
       <div className="cfg__rprules">
@@ -441,41 +398,60 @@ function RpDocs({ rules, editing, ask, set }: { rules: RpDocRule[]; editing: boo
 }
 
 /**
- * A new application document rule: the document, its stage, when it applies, mandatory or optional, and who uploads
- * it. 4 Nov (Nesil): when it applies is the **program levels**, **study areas**, **university countries** and the
- * **student's current countries**, several of each (none picked: any).
+ * An application document rule's pop-up (21 Dec, as Nesil's): Add Rule opens it empty; a row's pencil opens it to edit,
+ * with its Status and Delete Rule. The document, its stage, when it applies (4 Nov: program levels, study areas,
+ * university countries and the student's current countries, several of each; none picked: any), mandatory or optional,
+ * who uploads it, and its template (R346).
  */
-function AddRule({ open, levels, areas, onClose, onSave }: { open: boolean; levels: string[]; areas: string[]; onClose: () => void; onSave: (r: DocRule) => void }) {
-  const blank = { doc: '', stage: STAGES[0] as DocRule['stage'], levels: [] as string[], areas: [] as string[], uni: [] as string[], now: [] as string[], setting: 'Mandatory' as DocRule['setting'], by: 'RP' as DocRule['by'], template: '' };
-  const [v, setV] = useState(blank);
+function RuleSheet({ open, rule, levels, areas, onClose, onSave, onDelete }: { open: boolean; rule: DocRule | null; levels: string[]; areas: string[]; onClose: () => void; onSave: (r: DocRule) => void; onDelete: (r: DocRule) => void }) {
+  const start = () => ({
+    doc: rule?.doc ?? '',
+    stage: rule?.stage ?? (STAGES[0] as DocRule['stage']),
+    levels: rule?.levels ?? ([] as string[]),
+    areas: rule?.areas ?? ([] as string[]),
+    uni: rule?.uni ?? ([] as string[]),
+    now: rule?.now ?? ([] as string[]),
+    setting: rule?.setting ?? ('Mandatory' as DocRule['setting']),
+    by: rule?.by ?? ('RP' as DocRule['by']),
+    on: rule?.on ?? true,
+    template: rule?.template ?? '',
+  });
+  const [v, setV] = useState(start);
   const [tried, setTried] = useState(false);
   useEffect(() => {
     if (!open) return;
-    setV(blank);
+    setV(start());
     setTried(false);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, rule?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const err = !v.doc.trim() ? 'Name the document.' : null;
-  const rule: DocRule = { id: `d${Date.now()}`, ...v, doc: v.doc.trim(), on: true, template: v.template || undefined };
+  const out: DocRule = { ...(rule ?? {}), id: rule?.id ?? `d${Date.now()}`, ...v, doc: v.doc.trim(), template: v.template || undefined };
+  const changed = !rule || JSON.stringify(start()) !== JSON.stringify(v);
   return (
     <Sheet
       open={open}
       onClose={onClose}
       center
       className="iform cfg__sheet"
-      title="Add Document Rule"
+      title={rule ? `Edit ${rule.doc}` : 'Add Document Rule'}
       footer={
         <div className="asf">
+          {rule && (
+            <Button variant="link" className="idanger" onClick={() => onDelete(rule)}>
+              Delete Rule
+            </Button>
+          )}
           <div className="asf__acts">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
             <Button
+              disabled={!changed}
               onClick={() => {
                 setTried(true);
-                if (!err) onSave(rule);
+                if (!err) onSave(out);
               }}
             >
-              Add Rule
+              {rule ? 'Save Changes' : 'Add Rule'}
             </Button>
           </div>
         </div>
@@ -509,47 +485,14 @@ function AddRule({ open, levels, areas, onClose, onSave }: { open: boolean; leve
         <Field id="ar-template" label="Template" optional hint="PDF, Word or an image, for whoever uploads the document to fill in. A request for this document carries it." className="iform__wide">
           <FilePick id="ar-template" file={v.template} previewName={v.doc.trim() ? `${v.doc.trim()}: template` : 'Template'} placeholder="Upload a template" testId="ar-template-input" onChange={(template) => setV((x) => ({ ...x, template }))} />
         </Field>
-        <p className="cfg__note iform__wide">Applies when: {whenText(rule)}.</p>
-      </div>
-    </Sheet>
-  );
-}
-
-/**
- * A document rule's template (Nesil, 23 Nov; Jovial, 3 Dec, R346), in its own pop-up while the page is in Edit: upload
- * one, then preview it, replace it or delete it. Save Changes on the page keeps it; a request for the document (the
- * chat's Request document, R230) then carries it to the RP to fill in.
- */
-function TemplateSheet({ rule, onClose, onSave }: { rule: DocRule | null; onClose: () => void; onSave: (template: string) => void }) {
-  const [file, setFile] = useState('');
-  useEffect(() => {
-    if (rule) setFile(rule.template ?? '');
-  }, [rule]);
-  return (
-    <Sheet
-      open={!!rule}
-      onClose={onClose}
-      center
-      className="iform cfg__sheet"
-      title={rule ? `${rule.doc}: template` : ''}
-      sub="Whoever uploads this document downloads it, fills it in and uploads it."
-      footer={
-        <div className="asf">
-          <div className="asf__acts">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button disabled={!rule || file === (rule.template ?? '')} onClick={() => onSave(file)}>
-              Done
-            </Button>
-          </div>
-        </div>
-      }
-    >
-      <div className="iform__grid">
-        <Field id="dt-template" label="Template" optional className="iform__wide">
-          <FilePick id="dt-template" file={file} previewName={rule ? `${rule.doc}: template` : 'Template'} placeholder="Upload a template" testId="dt-template-input" onChange={setFile} />
-        </Field>
+        {rule && (
+          <Field id="ar-on" label="Status">
+            <Switch id="ar-on" checked={v.on} onChange={(on) => setV((x) => ({ ...x, on }))}>
+              {v.on ? 'On' : 'Off'}
+            </Switch>
+          </Field>
+        )}
+        <p className="cfg__note iform__wide">Applies when: {whenText(out)}.</p>
       </div>
     </Sheet>
   );

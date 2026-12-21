@@ -9,7 +9,8 @@ import { MultiPick } from '../../institution/records/MultiPick';
 import { SearchPick } from '../../institution/records/SearchPick';
 import { NoMatch, PageHead, RecordTabs, TabPanel } from '../../institution/records/parts';
 import { FIXED_REGIONS, LEVELS, OBJECTS, REGION_COUNTRIES, ROLES, workRegions, type Level, type Perms, type Queue, type QueueType, type Region, type User, LATER_OBJECTS } from '../data/config';
-import { REGIONAL, REGION_ADMISSIONS, REGION_RECRUITMENT } from '../data/work';
+import { REGIONAL, REGION_ADMISSIONS } from '../data/work';
+import { roleLabel } from '../../proto/roles';
 import { nationalityOf, type NationalityRow } from '../data/nationalities';
 import { COUNTRIES } from '../../data/partners';
 import { SelectMenu } from '../../components/SelectMenu';
@@ -69,7 +70,7 @@ export function Regions(props: ConfigProps) {
               <div className="stab-wrap">
                 <table className="itab cfg__tab cfg__tab--even">
                   <colgroup>
-                    {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
                       <col key={i} />
                     ))}
                     <col className="cfg__actcol" />
@@ -81,7 +82,6 @@ export function Regions(props: ConfigProps) {
                       <th scope="col">Admission contact</th>
                       <th scope="col">BDM contact</th>
                       <th scope="col">Admission queue</th>
-                      <th scope="col">Recruitment queue</th>
                       <th scope="col">Users</th>
                       <th scope="col">
                         <span className="vh">Actions</span>
@@ -104,7 +104,6 @@ export function Regions(props: ConfigProps) {
                           <td>{r.contact || dash}</td>
                           <td>{r.bdm || dash}</td>
                           <td>{q || dash}</td>
-                          <td>{queueName(r.recruitment) || dash}</td>
                           <td className="num">{usersIn(r.name)}</td>
                           <td className="cfg__acts">
                             {!fixed && (
@@ -138,7 +137,7 @@ export function Regions(props: ConfigProps) {
         onClose={() => setEdit(null)}
         onSave={(r) => {
           const was = edit === 'new' ? null : edit;
-          const facts = `${r.countries.length} ${r.countries.length === 1 ? 'country' : 'countries'}, Admission contact ${r.contact}, BDM contact ${r.bdm}, admission queue ${queueName(r.queue) ?? ''}, recruitment queue ${queueName(r.recruitment) ?? ''}`;
+          const facts = `${r.countries.length} ${r.countries.length === 1 ? 'country' : 'countries'}, Admission contact ${r.contact}, BDM contact ${r.bdm}, admission queue ${queueName(r.queue) ?? ''}`;
           if (!was) {
             change('Sales regions', `Added ${r.name}: ${facts}`, (c) => {
               const at = c.regions.findIndex((x) => FIXED_REGIONS.includes(x.name));
@@ -385,14 +384,14 @@ function NationalityDialog({ open, rows, regions, onClose, onSave }: { open: boo
 }
 
 /** Add or edit a sales region: its name, countries, Admission contact, BDM contact, admission queue (one, since
- *  4 Nov) and recruitment queue (17 Nov: where its RP tasks go), all needed. */
+ *  4 Nov) all needed. 21 Dec (Jovial): no recruitment queue here; RP tasks go to the
+ *  Recruitment queue set to the region in Work › Queues. */
 function RegionDialog({ open, region, regions, users, queues, onClose, onSave }: { open: boolean; region: Region | null; regions: Region[]; users: User[]; queues: Queue[]; onClose: () => void; onSave: (r: Region) => void }) {
   const [name, setName] = useState('');
   const [countries, setCountries] = useState<string[]>([]);
   const [contact, setContact] = useState('');
   const [bdm, setBdm] = useState('');
   const [queue, setQueue] = useState('');
-  const [rec, setRec] = useState('');
   const [tried, setTried] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -401,7 +400,6 @@ function RegionDialog({ open, region, regions, users, queues, onClose, onSave }:
     setContact(region?.contact ?? '');
     setBdm(region?.bdm ?? '');
     setQueue(queues.some((q) => q.id === region?.queue) ? region!.queue : '');
-    setRec(queues.some((q) => q.id === region?.recruitment) ? region!.recruitment : '');
     setTried(false);
   }, [open, region?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   const v = name.trim();
@@ -413,7 +411,6 @@ function RegionDialog({ open, region, regions, users, queues, onClose, onSave }:
   // by the queue's type (18 Nov), the region's own first
   const ofType = (t: QueueType) => queues.filter((q) => q.type === t).sort((a, b) => Number(b.region === name.trim()) - Number(a.region === name.trim()));
   const admissionQueues = ofType('Admissions');
-  const recruitmentQueues = ofType('Recruitment');
   const err = {
     name: v.length < 2 ? 'Name the region, like Middle East.' : regions.some((r) => r.name !== region?.name && r.name.toLowerCase() === v.toLowerCase()) ? 'There’s already a region with this name.' : null,
     countries: !countries.length ? 'Select its countries.' : null,
@@ -424,7 +421,7 @@ function RegionDialog({ open, region, regions, users, queues, onClose, onSave }:
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    onSave({ name: v, countries, contact, bdm, queue, recruitment: rec });
+    onSave({ name: v, countries, contact, bdm, queue });
   };
   return (
     <Sheet
@@ -475,16 +472,6 @@ function RegionDialog({ open, region, regions, users, queues, onClose, onSave }:
           <SelectInput id="rg-queue" value={queue} placeholder="None" aria-describedby="rg-queue-hint" onChange={(e) => setQueue(e.target.value)}>
             <option value="">None</option>
             {admissionQueues.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.name}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-        <Field id="rg-rec" label="Recruitment queue" hint={`Its RPs’ tasks go here, to each RP’s BDM. Optional: none sends them to ${REGIONAL[REGION_RECRUITMENT].fallback}.`}>
-          <SelectInput id="rg-rec" value={rec} placeholder="None" aria-describedby="rg-rec-hint" onChange={(e) => setRec(e.target.value)}>
-            <option value="">None</option>
-            {recruitmentQueues.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.name}
               </option>
@@ -544,7 +531,8 @@ export function Permissions(props: ConfigProps) {
 }
 
 function RolePerms({ cfg, change, say }: ConfigProps) {
-  const [role, setRole] = useState<string>(ROLES[0]);
+  // 21 Dec (Jovial, as Nesil's): opens on RP Admin, the role checked most; GSP · Admin's fixed row is still first in the list
+  const [role, setRole] = useState<string>(() => ROLES.find((r) => r === roleLabel('rp-admin')) ?? ROLES[0]);
   const [draft, setDraft] = useState<Perms | null>(null);
   const [shut, setShut] = useState<Record<string, boolean>>({});
   const fixed = role === ROLES[0];

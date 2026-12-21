@@ -256,8 +256,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // Document Configuration
   await go('Application Configuration', 'Document Configuration');
   ok((await p.locator('.cfg__docs select').count()) === 0 && (await p.locator('.cfg__reasons').first().locator('li').count()) === 5, 'read only, with five send-back reasons');
-  await p.getByRole('button', { name: 'Edit' }).click(); await wait(300);
-  ok((await p.locator('.cfg__docs select').count()) > 0, 'Edit: rules to change');
+  // 21 Dec (as Nesil's): each card has its own Edit; the rules change in their pop-up
+  ok((await p.getByRole('button', { name: /^Edit (Passport|Recruitment Partner Documents|Send-back Reasons|Request Categories)$/ }).count()) === 4, 'a pencil per rule and an Edit per card');
+  await p.getByRole('button', { name: 'Edit Send-back Reasons' }).click(); await wait(300);
   await p.locator('#rs-new').fill('Signature missing');
   await p.getByRole('button', { name: 'Add Reason' }).click(); await wait(200);
   await p.getByRole('button', { name: 'Save Changes' }).click(); await wait(300);
