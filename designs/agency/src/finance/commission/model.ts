@@ -891,7 +891,7 @@ export type Exc = { app: string; type: ExceptionType; text: string; hold: boolea
 /* ---------- what people do (records the statuses are worked out from) ---------- */
 
 /** GSP's invoice to a university, raised on Commission lines. */
-export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** Jovial, 17 Dec: Due in (days) as raised; else the university's Pay within. */ dueDays?: number; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; /** Jovial, 17 Dec: a More credit note (the university owes more): paid like an invoice; its RP and MP shares are Ready to request at once. */ creditMore?: boolean; sent?: { from: string; to: string; by: string; at: number } };
+export type UniInvoice = { number: string; uni: string; date: string; txs: string[]; by: string; at: number; /** Jovial, 17 Dec: Due in (days) as raised; else the university's Pay within. */ dueDays?: number; /** Jovial, 21 Dec: its lines' own due date, set at Raise invoice (Overdue reads it). */ due?: string; /** R202: a credit note for differences that are less (CN-{invoice}). */ credit?: boolean; /** Jovial, 17 Dec: a More credit note (the university owes more): paid like an invoice; its RP and MP shares are Ready to request at once. */ creditMore?: boolean; sent?: { from: string; to: string; by: string; at: number } };
 /**
  * A payment received from a university (Jovial, 10 Nov, Q44): what came in for each line it covers (`paid`), and for a
  * line paid short, why (`short`, one of Settings' part-payment reasons). A line is Paid once what came in for it,

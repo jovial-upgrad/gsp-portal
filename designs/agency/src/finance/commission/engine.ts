@@ -1227,7 +1227,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     uniTxs.forEach((t) => {
       const fr = state.frozen[t.id];
       const inv = invoiceOf.get(t.id) ?? reissueOf(t.key);
-      if (!fr?.final) t.due = inv ? addDays(inv.date, (inv as { dueDays?: number }).dueDays ?? payDays) : addDays(t.invoiceFrom || t.trigger, payDays);
+      if (!fr?.final) t.due = inv ? (inv as { due?: string }).due || addDays(inv.date, (inv as { dueDays?: number }).dueDays ?? payDays) : addDays(t.invoiceFrom || t.trigger, payDays);
       t.base.due = t.due;
       t.invoice = inv?.number;
       // E39 (Jovial, 2 Dec): a line on a credit note has no due date, so it's never Overdue
@@ -1941,6 +1941,8 @@ function followUni(t0: Tx, uniTxs: Tx[], app: string, prefix: string, state: Com
   // RP and MP lines don't follow it. Only Less (clawback), a clawback record, makes their recovery lines.
   const plainCn = (x: Tx) => !!x.onCreditNote || !!x.cnMore;
   if (plainCn(t0)) return null;
+  // Jovial, 21 Dec: a line added by hand (Add line) is GSP's: it makes no RP or MP line
+  if (t0.key.startsWith(`${app}|uni|man:`)) return null;
   const keptRp = (u: Tx) => {
     const id = state.ids[lineKey(app, 'rp', `${prefix}${u.key.slice(`${app}|uni|`.length)}`)];
     return !!id && !!state.frozen[id];

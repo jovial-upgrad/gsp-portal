@@ -25,7 +25,7 @@ import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
 import { FrameRowsCtx, StatusPill, reducedWords, shortWords } from './parts';
-import { ctxRps, enterAudFromXero, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
+import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
@@ -1044,46 +1044,14 @@ function Empty({ icon, title, text }: { icon: 'doc' | 'building' | 'clock'; titl
 /** Where a line's AUD comes from, in words. */
 export const audSource = (t: Pick<Tx, 'aud' | 'currency'>) =>
   !t.aud ? '' : t.aud.src === 'Entered' ? `entered by ${t.aud.by}` : t.currency === 'AUD' ? 'no conversion' : `at ${t.aud.rate} AUD per ${t.currency}${t.aud.on ? `, ${dayText(t.aud.on)}` : ''}` /* Jovial, 15 Dec 11:02: no weeks any more; 18 Dec: no words on where the rate comes from */;
-function AudRow({ t, who }: { t: Tx; who: { name: string } }) {
-  const [edit, setEdit] = useState(false);
-  const [v, setV] = useState('');
-  const [err, setErr] = useState('');
-  useEffect(() => (setEdit(false), setV(''), setErr('')), [t.id]);
-  const save = () => {
-    const n = Number(v.replace(/,/g, ''));
-    if (!v.trim() || Number.isNaN(n)) return setErr('Enter the AUD amount.');
-    enterAudFromXero(t.id, n, who.name, t.audXero?.aud);
-    setEdit(false);
-  };
+// Jovial, 21 Dec (engineering walkthrough): the AUD from Xero is entered at Mark paid, and locked once paid: shown here
+function AudRow({ t }: { t: Tx; who: { name: string } }) {
   return (
     <div className="clr-row lw-aud">
-      <dt>
-        <label htmlFor={`lw-aud-${t.id}`}>AUD</label>
-      </dt>
+      <dt>AUD</dt>
       <dd>
-        {edit ? (
-          <span className="lw-aud__edit">
-            <input id={`lw-aud-${t.id}`} className="control" inputMode="decimal" value={v} aria-invalid={!!err} aria-describedby={err ? `lw-aud-e-${t.id}` : undefined} onChange={(e) => (setV(e.target.value), setErr(''))} onKeyDown={(e) => e.key === 'Enter' && save()} autoFocus />
-            <Button size="sm" variant="secondary" onClick={() => setEdit(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" onClick={save}>
-              Save
-            </Button>
-            {err && (
-              <span className="cerr" id={`lw-aud-e-${t.id}`} role="alert">
-                {err}
-              </span>
-            )}
-          </span>
-        ) : (
-          <>
-            {t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="lw-quiet">{` · ${audSource(t)}`}</span></> : <span className="lw-quiet">No AUD rate for {t.currency} in Admin › Currency exchange</span>}{' '}
-            <button type="button" className="btn btn--link" onClick={() => (setV(t.aud ? String(t.aud.aud) : ''), setEdit(true))}>
-              {t.aud ? 'Change' : 'Enter'}
-            </button>
-          </>
-        )}
+        {t.aud ? <>{money(t.aud.aud, 'AUD')}<span className="lw-quiet">{` · ${audSource(t)}`}</span></> : <span className="lw-quiet">No AUD rate for {t.currency} in Admin › Currency exchange</span>}
+        {t.side === 'uni' && groupOf(t.side, t.status) !== 'paid' && <span className="lw-quiet">{' · '}Xero’s AUD is entered at Mark paid</span>}
       </dd>
     </div>
   );

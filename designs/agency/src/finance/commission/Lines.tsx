@@ -26,12 +26,12 @@ import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
 import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
-import { enterAudFromXero, setLineStatus, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
+import { enterAudFromXero, renumberInvoice, setLineStatus, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
 import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, VERIFY_FIRST, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, TX_TYPES, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { XeroExportSheet } from './XeroExport';
-import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix, invLead } from './credit';
-import { LineRecord, audSource } from './LineRecord';
+import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, InvoiceNoSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix, invLead } from './credit';
+import { LineRecord } from './LineRecord';
 import { SendBack } from './Worklists';
 import '../../institution/work/work.css';
 import './lines-n.css';
@@ -75,7 +75,6 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // R493 (Suman, 7 Dec): the month a kept line can still be edited in place ('' : not this month)
   const [overMonth, setOverMonth] = useState('');
   // R494 (Suman, 7 Dec): the AUD from Xero, on any line
-  const [audOf, setAudOf] = useState<Tx | null>(null);
   // Jovial, 17 Dec (R507, R536): no Part payment, Paid less (short payment) or Write off forms: old records stay readable
   const [correcting, setCorrecting] = useState<Tx | null>(null);
   const [editing, setEditing] = useState<Tx | null>(null);
@@ -132,6 +131,8 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const [marking, setMarking] = useState<Tx[] | null>(null);
   // Jovial, 17 Dec: lines Owed to the university being marked refunded
   const [refunding, setRefunding] = useState<Tx[] | null>(null);
+  // Jovial, 21 Dec: Edit invoice number (after Raise invoice)
+  const [renumbering, setRenumbering] = useState<string | null>(null);
   const [creditNote, setCreditNote] = useState<Tx[] | null>(null);
   const [picking, setPicking] = useState<Tx | null>(null);
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
@@ -504,6 +505,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       // Jovial, 18 Dec: no Follows university line (the RP line always follows its university line)
       // a kept line outside its month: its due date and hold (Edit goes to the same window)
       // Jovial, 21 Dec: no Record clawback: it's a credit note's type, Less (clawback)
+      ...(uni && t.invoice && !isCreditLine(t) && s.invoices.some((i) => i.number === t.invoice && !i.credit && !i.creditMore) ? [{ id: 'renumber', label: 'Edit invoice number', icon: 'edit' as const, onPick: go(() => setRenumbering(t.invoice!)) }] : []),
       ...(uni && versionsOf(t.uni).length > 1 ? [{ id: 'version', label: 'Use another terms version…', icon: 'refresh' as const, onPick: go(() => setVersioning(t)) }] : []),
       ...(uni && !(s.withdrawals ?? []).some((w) => w.app === t.app) ? [{ id: 'withdrew', label: 'Student withdrew', icon: 'minus' as const, onPick: go(() => setLeaving(t.app)) }] : []),
       // Jovial, 14 Dec: an RP line Not payable because its claim window ended can be reopened
@@ -552,7 +554,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   /** "1 credited", "2 not payable": what the lines that count toward nothing are (N11). */
   const statusCounts = (xs: Tx[]) => [...new Set(xs.map((t) => t.status))].map((st) => `${xs.filter((t) => t.status === st).length} ${st.toLowerCase()}`).join(', ');
   // Jovial, 8 Dec: one pop-up at a time; the record an action came from opens again when the action's window closes
-  const anySheet = !!(inv || noPay || raising || creditNote || marking || refunding || picking || keysOf || addTo || leaving || versioning || correcting || paidOut || over || audOf || back || history || statusOf || editing || preview || peekApp);
+  const anySheet = !!(inv || noPay || raising || creditNote || renumbering || marking || refunding || picking || keysOf || addTo || leaving || versioning || correcting || paidOut || over || back || history || statusOf || editing || preview || peekApp);
   useEffect(() => {
     if (!anySheet && inPane) setInPane(false);
   }, [anySheet]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -580,7 +582,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     setOpenTx(null);
     setRecordAt('');
     if (!inPane) return;
-    [setNoPay, setCreditNote, setMarking, setRefunding, setPicking, setKeysOf, setLeaving, setVersioning, setCorrecting, setPaidOut, setOver, setAudOf, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
+    [setNoPay, setCreditNote, setRenumbering, setMarking, setRefunding, setPicking, setKeysOf, setLeaving, setVersioning, setCorrecting, setPaidOut, setOver, setBack, setHistory, setStatusOf, setEditing].forEach((f) => (f as (v: null) => void)(null));
     setInPane(false);
   };
   const isCreditLine = (t: Tx) => !!t.reverses || (!!t.invoice && !!s.invoices.find((i) => i.number === t.invoice)?.credit);
@@ -590,6 +592,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
       <InvoiceSheet doc={inv} onClose={() => setInv(null)} />
       <NotPayableSheet t={noPay} reasons={s.settings.notPayableReasons ?? []} onClose={() => setNoPay(null)} onDone={(reason) => (markNotPayable([noPay!.id], reason, who.name), say(`${noPay!.id} marked not payable.`), setNoPay(null))} />
       <RaiseSheet open={!!raising} title={raising?.title ?? ''} sub={raising?.sub} note={raising?.note} totalOf={(off) => raising?.totalOf(off) ?? { text: '', below: null }} credits={raising?.credits ?? []} sentTo={raising?.sentTo ?? ''} reminders={s.settings.reminders?.uniPayment ?? []} days={raising?.days ?? 1} taken={takenNos} go={(n, d, k, off) => raising?.go(n, d, k, off)} onClose={() => setRaising(null)} />
+      <InvoiceNoSheet number={renumbering} taken={takenNos} onClose={() => setRenumbering(null)} onSave={(to) => (renumberInvoice(renumbering!, to, who.name), say(`Invoice ${renumbering} is now ${to}.`), setRenumbering(null))} />
       <CreditNoteSheet txs={creditNote} res={res} taken={takenNos} by={who.name} extra={extra} onClose={() => setCreditNote(null)} onDone={(msg) => (say(msg), setCreditNote(null), setTicked([]))} />
       <UniPaidSheet
         txs={marking}
@@ -712,18 +715,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           const rest = { ...o, ...(st ? { status: null } : {}) };
           const other = rest.amount != null || rest.due != null || rest.gst != null || rest.txDate != null || rest.fee != null || !!overMonth;
           if (st) setLineStatus(t.id, st, t.status, o.reason || 'Edited', who.name);
-          if (other) overrideLine(t.id, { ...rest, ...(overMonth ? { month: overMonth } : {}) }, was, now, who.name);
+          if (other) overrideLine(t.id, { ...rest, ...(overMonth ? { month: overMonth } : {}) }, was, now, who.name, rest.amount != null ? [money(t.amount, t.currency), money(rest.amount, t.currency)] : undefined);
           say(overMonth ? `${t.id} edited in place (this month).` : st && !other ? `${t.id}: status set to ${st}.` : `${t.id} saved.`);
           setOver(null);
-        }}
-      />
-      <AudSheet
-        t={audOf}
-        onClose={() => setAudOf(null)}
-        onSave={(aud) => {
-          enterAudFromXero(audOf!.id, aud, who.name, audOf!.audXero?.aud);
-          say(`${audOf!.id}: AUD saved, ${money(aud, 'AUD')}. It replaces the converted amount and won’t change with Admin’s rates.`);
-          setAudOf(null);
         }}
       />
       <SendBack
@@ -753,7 +747,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         </Button>
         )}
         {!viewOnly && (
-          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => (setAddSide(undefined), setAddTo(''))}>
+          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => (setAddSide('uni'), setAddTo(''))}>
             Add line
           </Button>
         )}
@@ -1483,9 +1477,17 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   const [status, setStatus] = useState('');
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
+  // Jovial, 21 Dec (engineering walkthrough): a changed amount is confirmed with a reason (mandatory), logged as
+  // "Amount changed from X to Y: {reason}"
+  const [confirming, setConfirming] = useState(false);
+  const [why, setWhy] = useState('');
+  const [whyTried, setWhyTried] = useState(false);
   const s = useComm();
   useEffect(() => {
     if (!t) return;
+    setConfirming(false);
+    setWhy('');
+    setWhyTried(false);
     setAmount(t.amount);
     setGst(t.gst ?? 0);
     setDue(t.due);
@@ -1520,16 +1522,23 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   };
   const desc = (a: number, g: number, d: string, h: boolean, td: string, f: number | null, st: string) =>
     `${money(a, t.currency)}${gstOn && g ? ` + GST ${money(g, t.currency)}` : ''}, due ${dayText(d)}${h ? ', held' : ''}${td ? `, dated ${dayText(td)}` : ''}${f != null ? `, fee ${money(f, t.currency)}` : ''}${st ? `, ${st}` : ''}`;
+  const amountChanged = !locked && amount != null && Math.abs(amount - t.amount) >= 0.005;
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
+    if (amountChanged && !confirming) {
+      setWhy(reason.trim());
+      setWhyTried(false);
+      setConfirming(true);
+      return;
+    }
     const td0 = txDateOf(t, s);
     onSave(
       {
         amount: locked || amount === t.base.amount ? null : amount,
         due: !due || due === t.base.due ? null : due,
         hold,
-        reason: reason.trim(),
+        reason: (amountChanged ? why : reason).trim(),
         gst: !gstOn || locked || gst === (t.gst ?? 0) ? null : gst,
         txDate: txDate && txDate !== td0 ? txDate : null,
         fee: fee != null && fee !== t.feeSet ? fee : null,
@@ -1587,6 +1596,33 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
         </Field>
       </div>
       {frameRows}
+      {confirming && (
+        <Sheet
+          open
+          onClose={() => setConfirming(false)}
+          center
+          className="iform"
+          title={`Change ${t.id}’s amount?`}
+          sub={`From ${money(t.amount, t.currency)} to ${money(amount ?? 0, t.currency)}. Logged with who, when and why.`}
+          footer={
+            <Foot
+              onClose={() => setConfirming(false)}
+              label="Change amount"
+              onGo={() => {
+                setWhyTried(true);
+                if (!why.trim()) return;
+                go();
+              }}
+            />
+          }
+        >
+          <div className="iform__grid">
+            <Field id="cov-why" label="Reason" required error={whyTried && !why.trim() ? 'Say why the amount changes.' : null} className="iform__wide">
+              <TextInput id="cov-why" value={why} invalid={whyTried && !why.trim()} placeholder="Like: the university paid a lower rate for this intake" onChange={(e) => setWhy(e.target.value)} />
+            </Field>
+          </div>
+        </Sheet>
+      )}
     </>
   );
   if (inline)
@@ -1612,29 +1648,6 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
   );
 }
 
-/**
- * Suman, 7 Dec (R494): the AUD amount of a line as Xero has it (Finance converts in Xero at its rate and ties out to
- * Xero at month end). Once entered it's locked: the dashboards use it and never convert the line again.
- */
-function AudSheet({ t, onClose, onSave }: { t: Tx | null; onClose: () => void; onSave: (aud: number) => void }) {
-  const [aud, setAud] = useState<number | null>(null);
-  const [tried, setTried] = useState(false);
-  useEffect(() => {
-    setAud(t?.aud?.aud ?? null);
-    setTried(false);
-  }, [t]);
-  if (!t) return null;
-  const err = aud === null || Number.isNaN(aud) ? 'Enter the AUD amount.' : null;
-  return (
-    <Sheet open onClose={onClose} center className="iform" title={`AUD amount: ${t.id}`} sub={`${SIDES[t.side]} · ${money(t.amount, t.currency)}${t.aud ? ` · now ${money(t.aud.aud, 'AUD')} (${audSource(t)})` : ''}`} footer={<Foot onClose={onClose} label="Save" onGo={() => (setTried(true), !err && onSave(aud!))} />}>
-      <div className="iform__grid">
-        <Field id="caud" label="AUD amount" required error={tried ? err : null} className="iform__wide" hint="Replaces the amount converted at Admin’s rate, for example with Xero’s figure. Dashboards use it, and Admin’s rate changes never move it. Logged.">
-          <TextInput id="caud" inputMode="decimal" value={numText(aud)} invalid={tried && !!err} onChange={(e) => setAud(numOf(e.target.value))} />
-        </Field>
-      </div>
-    </Sheet>
-  );
-}
 
 /** Send back an RP's invoice, with why (free text, required): its lines show Re-upload invoice and the RP is told (N19). */
 /** A line's history: who did what to it, when. */

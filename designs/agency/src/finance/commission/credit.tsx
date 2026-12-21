@@ -640,6 +640,52 @@ export function XeroSheet({ open, title, sub, body, taken, go, onClose }: { open
 }
 
 /**
+ * Jovial, 21 Dec (engineering walkthrough): Edit invoice number, after Raise invoice. The number only: the lines stay
+ * Invoiced. Corrections to amounts go through credit notes.
+ */
+export function InvoiceNoSheet({ number, taken, onClose, onSave }: { number: string | null; taken: string[]; onClose: () => void; onSave: (to: string) => void }) {
+  const [n, setN] = useState('');
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setN(number ?? '');
+    setTried(false);
+  }, [number]);
+  if (!number) return null;
+  const to = n.trim();
+  const err = !to ? 'Enter the invoice number.' : to === number ? 'It’s already this number.' : taken.includes(to) ? 'That number is already used.' : null;
+  const save = () => {
+    setTried(true);
+    if (!err) onSave(to);
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      center
+      className="iform"
+      title={`Edit invoice number ${number}`}
+      sub="The number only: its lines stay Invoiced. Logged on each line."
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={save}>Save</Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="iform__grid">
+        <Field id="cinv-no" label="Invoice number" required error={tried ? err : null} className="iform__wide">
+          <TextInput id="cinv-no" value={n} invalid={tried && !!err} onChange={(e) => setN(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
  * Raise invoice as Nesil has it (Jovial, 17 Dec): a summary (invoice total, credits on it, sent to, reminders), then
  * the invoice date and how many days it's due in (the university's Pay within by default; the due date shown under).
  * Ours keeps Finance's invoice number (it goes to Xero) and the note when a line is before its earned date.
@@ -827,8 +873,9 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
         {rows.map((r, i) => (
           <div key={i} className="iform__wide cadd__row">
             <Field id={`cadd-side-${i}`} label="Side" required>
-              <SelectInput id={`cadd-side-${i}`} value={r.side} placeholder="Choose the side" invalid={tried && !r.side} onChange={(e) => set(i, { side: e.target.value as Draft['side'] })}>
-                {SIDE_KEYS.map((k) => (
+              {/* Jovial, 21 Dec: Add line on Commission lines makes GSP-side lines only (no RP or MP line) */}
+              <SelectInput id={`cadd-side-${i}`} value={r.side} placeholder="Choose the side" disabled={!!side} invalid={tried && !r.side} onChange={(e) => set(i, { side: e.target.value as Draft['side'] })}>
+                {(side ? [side] : SIDE_KEYS).map((k) => (
                   <option key={k} value={k}>
                     {SIDES[k]}
                   </option>

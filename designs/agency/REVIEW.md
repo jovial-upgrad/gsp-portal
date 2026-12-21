@@ -992,16 +992,16 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 
 ## Commission lines (21 Dec)
 
-- [ ] **Editing a line's amount asks why** (mandatory reason in a confirmation); Logs keep "Amount changed from X to Y: {reason}". Nothing else on a line is editable except through its actions.
+- [x] **Editing a line's amount asks why** (mandatory reason in a confirmation); Logs keep "Amount changed from X to Y: {reason}". Nothing else on a line is editable except through its actions. (21 Dec 2026, branch lines-1221, R803)
 - [x] **Credit note and Record clawback become one action:** Credit note with a type: More, Less, Less (clawback). Only a clawback makes recovery lines for the RP and the MP (their share of it); a plain Less or More doesn't touch RP or MP lines. (21 Dec 2026, branch lines-1221, R801)
 - [ ] **Question:** Student withdrew: the meeting said lines not yet paid become Not payable at once (invoiced too), paid ones stay, and an RP line whose university line is Not payable becomes Not payable. Today's answer (R756) keeps invoiced lines and sends Finance a task. Which?
 - [ ] **Line types.** University side: Course commission, Volume tier, Extra commission, IP commission. RP side: Course commission and one more for notices. **Question:** is the RP's second type called "Notice" or "Bonus" (one name everywhere)?
 - [x] **Mark verified is a real check:** a line can't be marked paid (or invoiced?) until verified; logged. **Question:** which actions need it? Jovial, 21 Dec: both Raise invoice and Mark paid. (21 Dec 2026, branch lines-1221, R802)
-- [ ] **Invoice number editable after Raise invoice** (the field only; the status never goes back from Invoiced; corrections go through credit notes).
-- [ ] **Due date per line:** Raise invoice defaults its days from the university's terms, editable; Overdue reads the line's own due date, not the terms (no job re-reading terms).
+- [x] **Invoice number editable after Raise invoice** (the field only; the status never goes back from Invoiced; corrections go through credit notes). (21 Dec 2026, branch lines-1221, R804)
+- [x] **Due date per line:** Raise invoice defaults its days from the university's terms, editable; Overdue reads the line's own due date, not the terms (no job re-reading terms). (21 Dec 2026, branch lines-1221, R805)
 - [ ] **Statuses: which move by date, rule or hand**, written in the PRD with each status's colour and one example line per status in the prototype. Expected → Ready to invoice (date), → Invoiced (Raise invoice), → Overdue (date), Held (rules), → Paid (Mark paid), → Not payable (Mark not payable or withdrawal). Nothing moves back from Invoiced.
 - [ ] A paid university line's AUD (from Xero) never changes its RP or MP lines.
-- [ ] Add line stays a page action for GSP-side lines only: it makes no RP or MP line.
+- [x] Add line stays a page action for GSP-side lines only: it makes no RP or MP line. (21 Dec 2026, branch lines-1221, R807)
 
 ## RP side of commission (21 Dec)
 
