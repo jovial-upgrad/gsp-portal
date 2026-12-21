@@ -149,7 +149,7 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   const n = edit ? nv.number(from) : 1;
   // Jovial, 16 Dec: the form opens on the latest version's terms (or the one being restored), and says which
   const shownV = edit ? (seed ? vs[seed.n - 1] : vs[vs.length - 1]) : undefined;
-  const shownTag = shownV ? `Version ${shownV.n}` : undefined;
+  const shownTag = shownV ? `Version ${shownV.n}` : edit ? undefined : 'Version 1';
   const dirty = useDirty(open, { v, from });
   const save = () => {
     setTried(true);
@@ -184,6 +184,8 @@ export function AgreementForm({ open, edit, seed, me, onClose, onSaved, onVersio
   return (
     <>
     <FormSheet open={open} title={edit ? `Edit ${edit.name}` : 'Add agreement'} sub={seed ? `Restoring version ${seed.n}’s terms as a new version. Check them, pick the date, and save.` : edit && shownV ? `Showing ${versionLabel(shownV, vs.length).replace(/^Version/, 'version')}${versionState(shownV, todayIso()) === 'now' ? ', active today' : ''}. Your changes make a new version from the date you pick.` : 'An agreement GSP issues to RPs. Each RP record uses one.'} onClose={onClose} onSave={save} saveLabel={edit ? 'Save version' : 'Add agreement'} dirty={dirty}>
+      {/* Jovial with engineering, 21 Dec (R843): a new agreement says it's Version 1; Edit makes the next from its date */}
+      {!edit && <VersionLead n={1} since="Version 1 applies from the start. Editing it later makes version 2 from the date you pick.">{null}</VersionLead>}
       {edit && (
         <VersionLead n={n} replaces={nv.replaces(from)} since={sinceText(vs.length, lastFrom || null, nv.replaces(from), 'Intakes')} onVersions={edit.earlier.length ? onVersions : undefined}>
           <Field id="cag-from" label="Applies from" required error={show('from')} hint={nv.hint(from)}>
