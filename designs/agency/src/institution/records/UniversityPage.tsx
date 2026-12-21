@@ -295,7 +295,7 @@ export function UniversityPage(props: PageProps & { u: UniRec; tab?: string; bac
                       ) : null,
                     ],
                     ...(u.country === 'Australia' ? ([['CRICOS provider code', u.cricos || null]] as [string, string | null][]) : []),
-                    ['Year founded', u.founded ? <span key="f" className="num">{u.founded}</span> : null],
+                    ['Founded', u.founded ? <span key="f" className="num">{u.founded}</span> : null],
                     ['Search priority', <span key="sp" className="num">{u.priority}</span>],
                     ...(noQs ? [] : ([['QS world ranking', u.qs ? <span key="qs" className="num">{u.qs}</span> : 'Not ranked']] as [string, JSX.Element | string][])),
                     ['Applies through StudyLink', u.studylink ? 'Yes' : 'No'],
@@ -709,7 +709,7 @@ function UniCourses({ u, courses, onOpen, onAdd, onImport }: { u: UniRec; course
 }
 
 type Profile = Pick<UniRec, 'name' | 'utype' | 'sector' | 'country' | 'state' | 'website' | 'cricos' | 'founded' | 'priority' | 'logo' | 'mark' | 'about' | 'studylink' | 'pathway'>;
-const LABEL: Partial<Record<keyof Profile, string>> = { name: 'Name', utype: 'Type', sector: 'Public or private', country: 'Country', state: 'State', website: 'Website', cricos: 'CRICOS provider code', founded: 'Year founded', priority: 'Search priority', about: 'About', studylink: 'Applies through StudyLink', pathway: 'Pathway provider' };
+const LABEL: Partial<Record<keyof Profile, string>> = { name: 'Name', utype: 'Type', sector: 'Public or private', country: 'Country', state: 'State', website: 'Website', cricos: 'CRICOS provider code', founded: 'Founded', priority: 'Search priority', about: 'About', studylink: 'Applies through StudyLink', pathway: 'Pathway provider' };
 const shown = (v: unknown) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v === undefined || v === '' ? 'empty' : String(v));
 /** What Edit profile changed, for the Logs tab: "Search priority 5 → 8; Logo replaced; About". */
 function profileChanges(u: UniRec, f: Profile) {
@@ -837,7 +837,7 @@ function EditProfile({ u, onCancel, onSave }: { u: UniRec | null; onCancel: () =
         <Field id="iup-web" label="Website" required error={show('website')}>
           <TextInput id="iup-web" value={v.website ?? ''} invalid={!!show('website')} onChange={(e) => set({ website: e.target.value })} placeholder="Like: https://abertay.ac.uk" />
         </Field>
-        <Field id="iup-founded" label="Year founded" required error={show('founded')}>
+        <Field id="iup-founded" label="Founded" required error={show('founded')}>
           <TextInput id="iup-founded" inputMode="numeric" value={founded} invalid={!!show('founded')} onChange={(e) => setFounded(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Like: 1994" />
         </Field>
         <Field id="iup-priority" label="Search priority" required error={show('priority')}>

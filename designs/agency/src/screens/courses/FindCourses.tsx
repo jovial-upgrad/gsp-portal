@@ -685,10 +685,10 @@ function FilterPanel({
         </Field>
       )}
       <div className="fpanel__checks">
-        {/* 3 Dec (from Nesil's 20 Nov): the course tags the results carry, from Admin's Course tags; a course shows when it has every one ticked */}
-        {tagsFor(s).map(({ tag, n }, i) => (
+        {/* 3 Dec (from Nesil's 20 Nov): the course tags the results carry, from Admin's Course tags; a course shows when it has every one ticked. Jovial, 21 Dec: no counts */}
+        {tagsFor(s).map(({ tag }, i) => (
           <Checkbox key={tag} id={id(`tag${i}`)} checked={(f.tags ?? []).includes(tag)} onChange={(v) => setFilter('tags', v ? [...(f.tags ?? []), tag] : (f.tags ?? []).filter((x) => x !== tag))}>
-            {tag} <span className="num fpanel__n">({n})</span>
+            {tag}
           </Checkbox>
         ))}
         <Checkbox id={id('short')} checked={f.shortlisted} onChange={(v) => setFilter('shortlisted', v)}>
@@ -743,7 +743,7 @@ function CourseCard({
     ['Duration', duration(c.months)],
     ['QS world ranking', c.uni.qs ? `#${c.uni.qs}` : 'Not ranked'],
   ];
-  if (!s.studentView && !noCommission && earnText(c)) facts.push(['You earn', earnText(c)!, 'earn']);
+  if (!s.studentView && !noCommission && earnText(c)) facts.push(['Base commission', earnText(c)!, 'earn']);
   // 3 Dec (from Nesil's 20 Nov): the course's tags as its record keeps them, those Admin has in use, in Admin's order
   const tags = tagList().filter((t) => (c.tags ?? []).includes(t));
 

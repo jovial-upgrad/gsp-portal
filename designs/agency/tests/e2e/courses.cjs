@@ -174,11 +174,11 @@ const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').
   await p.fill('#fc-q', 'business'); await p.selectOption('#fc-dest', 'Australia'); await p.selectOption('#fc-level', 'Postgraduate'); await p.press('#fc-q', 'Enter'); await p.waitForTimeout(600);
   ok('the count says how many universities: "N courses from M universities"', /^\d+ courses? from \d+ universit(y|ies)/.test(await txt('#fc-count')), await txt('#fc-count'));
   { const labels = await p.$$eval('.ffilters .fpanel__checks label', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
-    const tagLabels = labels.filter((x) => /\(\d+\)$/.test(x) && !/^Shortlisted/.test(x));
-    ok('filters: the results’ course tags, each with its count, then Shortlisted only; no old ticks', tagLabels.length >= 2 && labels[labels.length - 1].startsWith('Shortlisted only') && !labels.some((x) => /Intake open now|Deadline within 45 days|No application fee/.test(x)), JSON.stringify(labels));
-    const first = tagLabels[0].replace(/\s*\(\d+\)$/, ''), n = +tagLabels[0].match(/\((\d+)\)$/)[1];
+    const tagLabels = labels.filter((x) => !/^Shortlisted/.test(x)); // Jovial, 21 Dec (R723): no counts
+    ok('filters: the results’ course tags, no counts, then Shortlisted only; no old ticks', tagLabels.length >= 2 && tagLabels.every((x) => !/\(\d+\)$/.test(x)) && labels[labels.length - 1].startsWith('Shortlisted only') && !labels.some((x) => /Intake open now|Deadline within 45 days|No application fee/.test(x)), JSON.stringify(labels));
+    const first = tagLabels[0], before = await count();
     await p.locator('.ffilters .fpanel__checks label', { hasText: first }).first().click(); await p.waitForTimeout(500);
-    ok(`ticking "${first}" shows its ${n} courses, each tagged, and a chip`, (await count()) === n && (await p.$$eval('.fchip', (e) => e.map((x) => x.textContent.trim()))).includes(first), `${await count()} vs ${n}`);
+    ok(`ticking "${first}" narrows the courses, each tagged, and a chip`, (await count()) < before && (await p.$$eval('.fchip', (e) => e.map((x) => x.textContent.trim()))).includes(first), `${await count()} vs ${before}`);
     const tagged = await p.$$eval('.course', (cs, t) => cs.every((c) => [...c.querySelectorAll('.course__tags .tag')].some((x) => x.textContent.trim() === t) || /\+\d/.test(c.querySelector('.tagmore__btn')?.textContent ?? '')), first);
     ok('…every card shows the tag or a +n with more', tagged);
     await p.locator('.fchip', { hasText: first }).click(); await p.waitForTimeout(400); }

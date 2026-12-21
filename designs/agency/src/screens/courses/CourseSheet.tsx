@@ -243,7 +243,7 @@ function Facts({ c, s, canApply, agency }: { c: Course; s: CourseSearch; canAppl
         </div>
         {!s.studentView && !noCommission && (
           <div className="cs-stat is-earn">
-            <dt>You earn</dt>
+            <dt>Base commission</dt>
             <dd className="cs-stat__v">
               {earnOf(c) != null ? <Money v={earnOf(c)!} cur={c.currency} approx /> : '—'}
             </dd>
