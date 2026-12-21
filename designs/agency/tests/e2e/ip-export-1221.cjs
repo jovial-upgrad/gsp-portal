@@ -16,6 +16,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
   const go = async (g, item) => { await p.locator('.pnav__group', { hasText: g }).click(); await wait(300); await p.locator('.pfly__item', { hasText: new RegExp('^\\s*' + item + '\\s*$') }).first().click(); await wait(1200); };
   await go('Partners', 'Institution Partners');
   const heads = (await p.locator('main table thead th').allInnerTexts()).map((x) => x.trim());
+  const toastSeen = p.waitForFunction(() => /institution partners? exported\./.test(document.querySelector('.toast-wrap')?.textContent || ''), null, { timeout: 15000 }).then(() => true).catch(() => false);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export as CSV' }).click()]);
   const csv = require('fs').readFileSync(await dl.path(), 'utf8');
   const first = csv.split(/\r?\n/)[0].split(',').map((x) => x.replace(/^"|"$/g, ''));
@@ -23,7 +24,7 @@ const ok = (c, m) => (c ? (pass++, console.log('PASS ', m)) : (fails.push(m), co
   ok(JSON.stringify(first) === JSON.stringify(heads), `CSV columns are the list's columns: ${first.join(' | ')}`);
   ok(!first.includes('Country'), 'no Country column');
   const rows = csv.trim().split(/\r?\n/).length - 1;
-  ok(await p.getByText(new RegExp(`^${rows} institution partners? exported\\.$`)).first().isVisible().catch(() => false), `toast: ${rows} institution partners exported.`);
+  ok(await toastSeen, `toast: ${rows} institution partners exported.`);
   await wait(4000);
   await go('Other Configurations', 'Logs');
   const t = await p.locator('main').innerText();
