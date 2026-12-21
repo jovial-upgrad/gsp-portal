@@ -127,7 +127,7 @@ export function partnerApplications(): Application[] {
         history: [
           { at: made, who: 'you', text: `Application started for ${e.student}`, by: counsellorOf(rp) },
           { at: made + 2 * DAY, who: 'gsp', text: `Submitted to ${uni}${e.uniRef ? `. Reference ${e.uniRef}` : ''}`, by: 'Meera Pillai' },
-          { at: enrolled, who: 'gsp', text: 'Student enrolled', by: 'Meera Pillai' },
+          { at: enrolled, who: 'gsp', text: STATUS.enrolled.text, by: 'Meera Pillai' },
           ...(withdrawn ? [{ at: withdrawn, who: 'gsp' as const, text: 'Closed, student withdrawn: Personal reasons', by: 'Meera Pillai' }] : []),
         ],
         chat: [],

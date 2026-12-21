@@ -7,6 +7,8 @@ import { PageHead, Pager, RecordTabs, downloadCsv, usePaged } from '../../instit
 import { CLOSED as IP_CLOSED, EXECUTED, type InstitutionPartner } from '../../institution/data/records';
 import { dashSource, type DashLine as Line, shownTabs, useOpenLines } from './source';
 import { STAGE_ROWS, type DashApp } from './data';
+import { STATUS } from '../../data/applications';
+const STATUS_TEXT = { paid: STATUS.paid.text, acceptrec: STATUS.acceptrec.text, enrolled: STATUS.enrolled.text };
 import { CountedFilters, useCounted } from './frame';
 import { LinesSheet } from './Finance';
 import { ListSheet, Seg, fmt, uniq } from './shared';
@@ -589,11 +591,11 @@ export function DashLeadership() {
     const apps = at(base, year);
     const ips = uniq(apps.map((a) => ipOf(a.university)));
     const groups: { key: string; label: string; tip: string; f: (a: DashApp) => boolean }[] = [
-      { key: 'pre', label: 'Before submission', tip: 'Application initiated or Quality check', f: (a) => !a.closed && a.step <= 2 },
-      { key: 'uni', label: 'With the university', tip: 'Submitted to university', f: (a) => !a.closed && a.step === 3 },
-      { key: 'offer', label: 'Offer', tip: 'Offer received, conditional or unconditional, or Verification', f: (a) => !a.closed && a.step >= 4 && a.step <= 6 },
-      { key: 'dep', label: 'Deposit to visa', tip: 'Tuition or deposit paid, Confirmation letter received or the Visa stage', f: (a) => !a.closed && a.step >= 7 && a.step <= 9 },
-      { key: 'en', label: 'Enrolled', tip: 'Student enrolled', f: (a) => a.step === 10 },
+      { key: 'pre', label: 'Before submission', tip: `${STAGE_ROWS[0]} or ${STAGE_ROWS[1]}`, f: (a) => !a.closed && a.step <= 2 },
+      { key: 'uni', label: 'With the university', tip: STAGE_ROWS[2], f: (a) => !a.closed && a.step === 3 },
+      { key: 'offer', label: 'Offer', tip: `${STAGE_ROWS[3]}, conditional or unconditional, or ${STAGE_ROWS[4]}`, f: (a) => !a.closed && a.step >= 4 && a.step <= 6 },
+      { key: 'dep', label: 'Deposit to visa', tip: `${STATUS_TEXT.paid}, ${STATUS_TEXT.acceptrec} or the ${STAGE_ROWS[7]} stage`, f: (a) => !a.closed && a.step >= 7 && a.step <= 9 },
+      { key: 'en', label: 'Enrolled', tip: STATUS_TEXT.enrolled, f: (a) => a.step === 10 },
       { key: 'cl', label: 'Closed', tip: 'Closed at any stage', f: (a) => !!a.closed },
     ];
     const ipRows = ips

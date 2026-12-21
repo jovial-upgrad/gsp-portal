@@ -6,49 +6,41 @@
  */
 import { todayIso } from '../../institution/data/records';
 import { dashSource, platformApps, type DashApp, type Slab } from './source';
+import { STAGES, STATUS, type StatusKey } from '../../data/applications';
 export type { DashApp } from './source';
 
 /**
  * The journey's checkpoints, in order (an application's `step`): the platform's stages and statuses. An application's
  * own stage and status are on it (`stage`, `status`); these name the checkpoints it has passed.
  */
-export const STEPS = [
-  { stage: 'Application initiated', status: 'Waiting for documents' },
-  { stage: 'Quality check', status: 'Pending verification' },
-  { stage: 'Quality check', status: 'Ready to submit' },
-  { stage: 'Submitted to university', status: 'With the university' },
-  { stage: 'Offer received', status: 'Conditional offer received – conditions pending' },
-  { stage: 'Deposit', status: 'Unconditional offer letter received' },
-  { stage: 'Confirmation letter', status: 'Tuition or deposit pending' },
-  { stage: 'Confirmation letter', status: 'Tuition or deposit paid' },
-  { stage: 'Confirmation letter', status: 'Confirmation letter received' },
-  { stage: 'Visa', status: 'Visa decision pending' },
-  { stage: 'Enrolment', status: 'Student enrolled' },
-] as const;
+const STEP_KEYS = ['docs', 'checking', 'ready', 'lodged', 'conditions', 'uol', 'deposit', 'paid', 'acceptrec', 'visasub', 'enrolled'] as const satisfies readonly StatusKey[];
+/** Jovial, 21 Dec: the names come from the journey itself (the Stage - Status sheet's final tab), never written here. */
+export const STEPS: { stage: string; status: string }[] = STEP_KEYS.map((k) => ({ stage: STAGES[STATUS[k].stage], status: STATUS[k].text }));
 /** The platform's nine stages, in order: the rows of every "by stage" card. */
-export const STAGE_ROWS = ['Application initiated', 'Quality check', 'Submitted to university', 'Offer received', 'Verification', 'Deposit', 'Confirmation letter', 'Visa', 'Enrolment'];
+export const STAGE_ROWS: string[] = [...STAGES];
 
+const stepName = (i: number) => STEPS[i].status;
 /** The milestones the cards count: an application has reached one once its step is at or past it. */
 export const MILESTONES = [
   { key: 'all', label: 'Applications', from: 0 },
-  { key: 'submitted', label: 'Submitted to university', from: 3 },
-  { key: 'offer', label: 'Offer received', from: 4 },
-  { key: 'paid', label: 'Tuition or deposit paid', from: 7 },
-  { key: 'cas', label: 'Confirmation letter received', from: 8 },
-  { key: 'enrolled', label: 'Student enrolled', from: 10 },
+  { key: 'submitted', label: STAGES[2] as string, from: 3 },
+  { key: 'offer', label: STAGES[3] as string, from: 4 },
+  { key: 'paid', label: stepName(7), from: 7 },
+  { key: 'cas', label: stepName(8), from: 8 },
+  { key: 'enrolled', label: stepName(10), from: 10 },
 ] as const;
 /** The Application Funnel's stages (3 Dec): an application has reached one once its step is at or past it; Visa
  * granted counts the granted visas. */
 export const FUNNEL: { label: string; reached: (a: DashApp) => boolean }[] = [
-  { label: 'Application initiated', reached: () => true },
-  { label: 'Submitted to university', reached: (a) => a.step >= 3 },
-  { label: 'Offer received', reached: (a) => a.step >= 4 },
-  { label: 'Unconditional offer letter received', reached: (a) => a.step >= 5 },
-  { label: 'Tuition or deposit paid', reached: (a) => a.step >= 7 },
-  { label: 'Confirmation letter received', reached: (a) => a.step >= 8 },
-  { label: 'Visa decision pending', reached: (a) => a.step >= 9 },
-  { label: 'Visa granted', reached: (a) => a.visa },
-  { label: 'Student enrolled', reached: (a) => a.step >= 10 },
+  { label: STAGES[0], reached: () => true },
+  { label: STAGES[2], reached: (a) => a.step >= 3 },
+  { label: STAGES[3], reached: (a) => a.step >= 4 },
+  { label: stepName(5), reached: (a) => a.step >= 5 },
+  { label: stepName(7), reached: (a) => a.step >= 7 },
+  { label: stepName(8), reached: (a) => a.step >= 8 },
+  { label: stepName(9), reached: (a) => a.step >= 9 },
+  { label: STATUS.startdate.text, reached: (a) => a.visa },
+  { label: stepName(10), reached: (a) => a.step >= 10 },
 ];
 export type MilestoneKey = (typeof MILESTONES)[number]['key'] | 'idle';
 

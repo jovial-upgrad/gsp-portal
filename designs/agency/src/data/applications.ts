@@ -37,12 +37,12 @@ export type StatusKey =
   // Quality check
   | 'checking'
   | 'reupload'
+  | 'appfees'
   | 'ready'
   // Submitted to university
   | 'lodged'
   | 'moreinfo'
   | 'addverify'
-  | 'addsent'
   // Offer received
   | 'conditions'
   | 'condsent'
@@ -56,11 +56,14 @@ export type StatusKey =
   | 'bgdocs'
   | 'finance'
   | 'findone'
+  | 'emgs'
   | 'gscond'
+  | 'uolver'
   | 'rever'
   // Deposit
   | 'findocs'
   | 'fincheck'
+  | 'uniassess'
   | 'postint'
   | 'postawait'
   | 'postpass'
@@ -72,17 +75,21 @@ export type StatusKey =
   | 'deposit'
   | 'paid'
   | 'waitad'
+  | 'condconf'
   | 'acceptrec'
+  | 'visadoc'
   | 'accrefund'
   | 'reacc'
   // Visa
   | 'visaappt'
   | 'visasub'
   | 'startdate'
+  | 'visanotpaid'
   | 'visarefund'
   | 'revisa'
   // Enrolment
   | 'enrolconf'
+  | 'sgnot'
   | 'enrolled'
   | 'closed';
 
@@ -107,9 +114,14 @@ export const ENROL_DOC_LONG: Record<Destination, string> = {
 export const VISA_NAME: Record<Destination, string> = { Australia: 'student visa (subclass 500)', UK: 'Student visa', USA: 'F-1 visa', Canada: 'study permit', 'New Zealand': 'student visa', Ireland: 'study visa' };
 
 /** How an application can close, by where it is. Deferred can happen at any stage once it's with the university. */
-export type EndKind = 'Student withdrawn' | 'Declined' | 'Withdrawn' | 'University rejected' | 'Offer declined' | 'Refused after assessment' | 'Rejected by university' | 'Visa refused' | 'Deferred';
+/**
+ * Jovial, 21 Dec: the ways of closing are the Stage - Status sheet's final tab's (Not Eligible replaces Declined; University
+ * Withdrawn, Refund and Not enrolled are back or new; Withdrawn is gone). Agent change stays a reason (R511) under
+ * Student withdrawn, offered at every stage, and University Withdrawn; Deferred where the sheet has it.
+ */
+export type EndKind = 'Student withdrawn' | 'Not Eligible' | 'University rejected' | 'Offer declined' | 'Refused after assessment' | 'Rejected by university' | 'University Withdrawn' | 'Refund' | 'Visa refused' | 'Not enrolled' | 'Deferred';
 /** A way of closing whose name doesn't say who closed it: the line shown under it in Change status and Admin's Closing reasons (Jovial, 3 Dec). */
-export const END_HINT: Partial<Record<EndKind, string>> = { Withdrawn: 'GSP or the university withdrew it' };
+export const END_HINT: Partial<Record<EndKind, string>> = { 'University Withdrawn': 'The university withdrew it (the intake is over, or it is unavailable)', Refund: 'The student is refunded and doesn’t go ahead' };
 
 type StatusDef = {
   stage: number;
@@ -130,6 +142,8 @@ type StatusDef = {
   checked?: AppOwner;
   /** An interview's outcome that ends the application (2 Dec): picking it closes the application this way. */
   closes?: EndKind;
+  /** Offered only for these destinations (Jovial, 21 Dec: EMGS for Malaysia, the Singapore approval). */
+  only?: string[];
 };
 
 /**
@@ -140,59 +154,70 @@ type StatusDef = {
  * letter, `uol` the unconditional offer), so older records and settings still read.
  */
 export const STATUS: Record<StatusKey, StatusDef> = {
-  // 1. Application initiated
+  // Jovial, 21 Dec: every name as the Stage - Status sheet's final tab (Application Stages (Final)), its capitals too
+  // 1. New App Initiated
   docs: { stage: 0, owner: 'you', text: 'Waiting for documents' },
-  // 2. Quality check
+  // 2. Quality Check
   checking: { stage: 1, owner: 'gsp', text: 'Pending verification', usual: 0 },
   reupload: { stage: 1, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
-  ready: { stage: 1, owner: 'gsp', text: 'Ready to submit', usual: 1 },
-  // 3. Submitted to university: the stage name says submitted, so its entry status says where it is
-  lodged: { stage: 2, owner: 'uni', text: 'With the university' },
+  appfees: { stage: 1, owner: 'you', text: 'App fees pending', usual: 3, branch: 'If the university charges an application fee', asks: true },
+  ready: { stage: 1, owner: 'gsp', text: 'Ready to Submit', usual: 1 },
+  // 3. Submitted to University: no status of its own in the sheet; an application arrives with the university, as the
+  // sheet's mapping puts a submitted one ("Application Submitted" → Additional documents sent to university)
+  lodged: { stage: 2, owner: 'uni', text: 'Additional documents sent to university' },
   moreinfo: { stage: 2, owner: 'you', text: 'Additional documents requested', branch: 'If the university asks for more', asks: true },
   addverify: { stage: 2, owner: 'gsp', text: 'Verifying additional documents', usual: 1, branch: 'After additional documents' },
-  addsent: { stage: 2, owner: 'uni', text: 'Additional documents sent to university', usual: 5, branch: 'After additional documents' },
-  // 4. Offer received, with the pre-deposit interview (some universities)
-  conditions: { stage: 3, owner: 'you', text: 'Conditional offer received – conditions pending', doc: { by: 'gsp', name: 'Conditional offer letter' }, asks: true },
-  condsent: { stage: 3, owner: 'uni', text: 'Conditions submitted to university', usual: 5 },
+  // 4. Offer Received, with the pre-deposit interview (some universities)
+  conditions: { stage: 3, owner: 'you', text: 'Conditional offer received, conditions pending', doc: { by: 'gsp', name: 'Conditional offer letter' }, asks: true },
+  condsent: { stage: 3, owner: 'uni', text: 'Conditions submitted to university (Non GS)', usual: 5 },
   reoffer: { stage: 3, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
-  preint: { stage: 3, owner: 'you', text: 'Pre-deposit interview to be done', usual: 7, branch: 'If the university interviews before the deposit' },
-  preawait: { stage: 3, owner: 'uni', text: 'Pre-deposit interview outcome awaited', usual: 5, branch: 'If the university interviews before the deposit' },
-  prepass: { stage: 3, owner: 'gsp', text: 'Pre-deposit interview passed', usual: 1, branch: 'If the university interviews before the deposit' },
-  preresit: { stage: 3, owner: 'you', text: 'Pre-deposit interview resit', usual: 7, branch: 'If the university asks for a resit' },
-  prefail: { stage: 3, owner: 'gsp', text: 'Pre-deposit interview failed', branch: 'If the student fails the interview', closes: 'Declined' },
-  // 5. Verification: GSP's finance and background check, then the Genuine Student conditions
-  bgdocs: { stage: 4, owner: 'you', text: 'Background/Financial documents upload pending', asks: true },
-  finance: { stage: 4, owner: 'gsp', text: 'Finance check in progress', usual: 2 },
-  findone: { stage: 4, owner: 'gsp', text: 'Finance and background check done', usual: 1 },
-  gscond: { stage: 4, owner: 'uni', text: 'Conditions submitted to university', usual: 5 },
+  preint: { stage: 3, owner: 'you', text: 'Pre Deposit Interview to be done', usual: 7, branch: 'If the university interviews before the deposit' },
+  preawait: { stage: 3, owner: 'uni', text: 'Pre Deposit Interview outcome awaited', usual: 5, branch: 'If the university interviews before the deposit' },
+  prepass: { stage: 3, owner: 'gsp', text: 'Pre Deposit Interview Pass', usual: 1, branch: 'If the university interviews before the deposit' },
+  preresit: { stage: 3, owner: 'you', text: 'Pre Deposit Interview Resit', usual: 7, branch: 'If the university asks for a resit' },
+  // a status in the sheet, not a way of closing: GSP then closes the application with one of the stage's ways
+  prefail: { stage: 3, owner: 'gsp', text: 'Pre Deposit Interview Fail', branch: 'If the student fails the interview' },
+  // 5. Verification: GSP's finance check, then the Genuine Student conditions
+  bgdocs: { stage: 4, owner: 'you', text: 'Financial documents upload pending', asks: true },
+  finance: { stage: 4, owner: 'gsp', text: 'Finance Check in Progress', usual: 2 },
+  findone: { stage: 4, owner: 'gsp', text: 'Finance check done', usual: 1 },
+  emgs: { stage: 4, owner: 'gsp', text: 'EMGS Paid (For Malaysia)', usual: 5, branch: 'Malaysia: the student’s EMGS fee is paid', only: ['Malaysia'] },
+  gscond: { stage: 4, owner: 'uni', text: 'Conditions submitted to university (GS)', usual: 5 },
+  uolver: { stage: 4, owner: 'gsp', text: 'Unconditional offer letter received', usual: 1, branch: 'If the university sends it after the Genuine Student check', doc: { by: 'gsp', name: 'Unconditional offer letter' } },
   rever: { stage: 4, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
   // 6. Deposit: the university's own financial check, the post-deposit interview, the unconditional offer
   findocs: { stage: 5, owner: 'you', text: 'Financial documents upload pending', asks: true },
   fincheck: { stage: 5, owner: 'gsp', text: 'Financial document check', usual: 2 },
-  postint: { stage: 5, owner: 'you', text: 'Post-deposit interview to be given', usual: 7, branch: 'If the university interviews after the deposit' },
-  postawait: { stage: 5, owner: 'uni', text: 'Post-deposit interview outcome awaited', usual: 5, branch: 'If the university interviews after the deposit' },
-  postpass: { stage: 5, owner: 'gsp', text: 'Post-deposit interview passed', usual: 1, branch: 'If the university interviews after the deposit' },
-  postresit: { stage: 5, owner: 'you', text: 'Post-deposit interview resit', usual: 7, branch: 'If the university asks for a resit' },
-  postfail: { stage: 5, owner: 'gsp', text: 'Post-deposit interview failed', branch: 'If the student fails the interview', closes: 'Refused after assessment' },
+  uniassess: { stage: 5, owner: 'uni', text: 'University assessment pending', usual: 5, branch: 'If the university assesses the student' },
+  postint: { stage: 5, owner: 'you', text: 'Post Deposit interview to be given', usual: 7, branch: 'If the university interviews after the deposit' },
+  postawait: { stage: 5, owner: 'uni', text: 'Post deposit interview outcome awaited', usual: 5, branch: 'If the university interviews after the deposit' },
+  postpass: { stage: 5, owner: 'gsp', text: 'Post Deposit Interview Pass', usual: 1, branch: 'If the university interviews after the deposit' },
+  postresit: { stage: 5, owner: 'you', text: 'Post Deposit Interview Resit', usual: 7, branch: 'If the university asks for a resit' },
+  postfail: { stage: 5, owner: 'gsp', text: 'Post Deposit Interview Fail', branch: 'If the student fails the interview', closes: 'Refused after assessment' },
   uol: { stage: 5, owner: 'gsp', text: 'Unconditional offer letter received', usual: 1, doc: { by: 'gsp', name: 'Unconditional offer letter' } },
   redep: { stage: 5, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
-  // 7. Confirmation letter: the payment, then the university's confirmation (CoE, CAS, I-20, LOA)
+  // 7. Confirmation Letter: the payment, then the university's confirmation (CoE, CAS, I-20, LOA)
   deposit: { stage: 6, owner: 'you', text: 'Tuition or deposit pending', asks: true },
-  paid: { stage: 6, owner: 'gsp', text: 'Tuition or deposit paid', usual: 1, doc: { by: 'you', name: 'Payment proof' } },
+  paid: { stage: 6, owner: 'gsp', text: 'Tuition or Deposit paid', usual: 1, doc: { by: 'you', name: 'Payment proof' } },
   waitad: { stage: 6, owner: 'gsp', text: 'Awaiting confirmation letter from university', usual: 5 },
+  condconf: { stage: 6, owner: 'gsp', text: 'Conditional confirmation letter received', usual: 5, branch: 'If the university’s confirmation letter comes with conditions' },
   acceptrec: { stage: 6, owner: 'gsp', text: 'Confirmation letter received', usual: 1, doc: { by: 'gsp', name: CONFIRM_DOC } },
+  visadoc: { stage: 6, owner: 'gsp', text: 'Visa doc under review', usual: 2, branch: 'If GSP checks the visa documents before the visa is lodged' },
   accrefund: { stage: 6, owner: 'uni', text: 'Deposit refund pending', branch: 'If the student doesn’t go ahead after paying' },
   reacc: { stage: 6, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
   // 8. Visa: lodged by the agency or by GSP, never both; the lodgement proof comes in at Visa decision pending
   // Jovial, 14 Dec (late): the student's visa appointment (biometrics or interview), booked by whoever lodges the visa
-  visaappt: { stage: 7, owner: 'you', text: 'Visa appointment booked', usual: 14, branch: 'If the visa office gives the student an appointment' },
+  visaappt: { stage: 7, owner: 'you', text: 'Visa Appointment booked', usual: 14, branch: 'If the visa office gives the student an appointment' },
   visasub: { stage: 7, owner: 'you', text: 'Visa decision pending', usual: 28, doc: { by: 'lodger', name: 'Visa lodgement proof' }, checked: 'uni' },
   startdate: { stage: 7, owner: 'gsp', text: 'Visa granted', doc: { by: 'lodger', name: 'Visa' } },
+  visanotpaid: { stage: 7, owner: 'you', text: 'Visa granted - Tuition Fees not Paid', usual: 7, branch: 'If the visa is granted before the tuition fee is paid', asks: true },
+  // the sheet's "Document refund pending" here is a typo for Deposit refund pending (Jovial, 21 Dec)
   visarefund: { stage: 7, owner: 'uni', text: 'Deposit refund pending', branch: 'If the visa is refused after the deposit' },
   revisa: { stage: 7, owner: 'you', text: 'Document re-upload pending', branch: 'If GSP rejects a document', asks: true, reupload: true },
   // 9. Enrolment
   enrolconf: { stage: 8, owner: 'gsp', text: 'Enrolment confirmation pending', usual: 7, doc: { by: 'gsp', name: 'Proof of enrolment' } },
-  enrolled: { stage: 8, owner: 'done', text: 'Student enrolled' },
+  sgnot: { stage: 8, owner: 'uni', text: 'Student not approved (Singapore)', branch: 'Singapore: the student isn’t approved to study', only: ['Singapore'] },
+  enrolled: { stage: 8, owner: 'done', text: 'Student Enrolled' },
   closed: { stage: 0, owner: 'end', text: 'Closed' },
 };
 /** The statuses in journey order (GSP's status list follows it). */
@@ -258,9 +283,14 @@ export const STATUS_MIGRATION: Record<string, StatusKey> = {
   payreview: 'paid',
   visa: 'visasub',
   reenrol: 'enrolconf',
+  // 21 Dec (the sheet's final tab): Additional documents sent to university is now Submitted to University's entry
+  addsent: 'lodged',
 };
-/** Ways of closing renamed on 2 Dec: Not eligible is Declined; University withdrawn is Withdrawn. */
-export const END_MIGRATION: Record<string, EndKind> = { 'Not eligible': 'Declined', 'University withdrawn': 'Withdrawn' };
+/**
+ * Ways of closing renamed (2 Dec, then back on 21 Dec with the sheet's final tab): Declined and Not eligible read as Not
+ * Eligible; Withdrawn and University withdrawn as University Withdrawn.
+ */
+export const END_MIGRATION: Record<string, EndKind> = { 'Not eligible': 'Not Eligible', Declined: 'Not Eligible', 'University withdrawn': 'University Withdrawn', Withdrawn: 'University Withdrawn' };
 /** A status key as the journey reads it now (unknown keys are left for the caller to reject). */
 export const migrateStatus = (k: string): StatusKey => (STATUS_MIGRATION[k] ?? k) as StatusKey;
 /** An application written against the earlier journey, read against this one: its status, how it closed and its stage. */
@@ -325,20 +355,21 @@ export const OWNER_TAG: Record<AppOwner, string> = { you: 'You', gsp: 'GSP', uni
  */
 export const CLOSE_AT: EndKind[][] = [
   ['Student withdrawn'],
-  ['Declined', 'Withdrawn', 'Student withdrawn'],
-  ['University rejected', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
-  ['Offer declined', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
-  ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
-  ['Refused after assessment', 'Rejected by university', 'Declined', 'Withdrawn', 'Student withdrawn', 'Deferred'],
-  ['Withdrawn', 'Declined', 'Student withdrawn', 'Deferred'],
+  ['Not Eligible', 'Student withdrawn'],
+  ['University rejected', 'Student withdrawn', 'Deferred'],
+  ['Offer declined', 'Student withdrawn', 'Deferred'],
+  ['Refused after assessment', 'Rejected by university', 'Student withdrawn', 'Deferred'],
+  ['Refused after assessment', 'Rejected by university', 'Student withdrawn', 'Deferred'],
+  ['Student withdrawn', 'University Withdrawn', 'Refund', 'Deferred'],
   ['Visa refused', 'Student withdrawn', 'Deferred'],
-  ['Student withdrawn', 'Deferred'],
-];
+  ['Student withdrawn', 'Not enrolled', 'Deferred'],
+]
 /**
  * The statuses GSP can pick at a stage, in journey order: the same for every destination (Jovial, 3 Dec), so Deposit
  * refund pending is offered at Confirmation letter and at Visa wherever the student studies.
  */
-export const statusesAt = (stage: number) => STATUS_ORDER.filter((k) => STATUS[k].stage === stage);
+export const statusesAt = (stage: number, destination?: string) =>
+  STATUS_ORDER.filter((k) => STATUS[k].stage === stage && (!STATUS[k].only || (!!destination && STATUS[k].only!.includes(destination))));
 /** How far through the journey a status is (its place in STATUS_ORDER); -1 for closed. */
 export const journeyAt = (k: StatusKey) => STATUS_ORDER.indexOf(k);
 /** The application is open and has reached a status (or any later one) in the journey. */
@@ -634,7 +665,7 @@ export const DEFER_KIND: EndKind = 'Deferred';
  * Where the copy starts: Submitted to university's entry status, With the university (2 Dec); the university issues
  * a new offer and confirmation letter for the new intake.
  */
-export const DEFER_RESTART: StatusKey = stageEntry(STAGES.indexOf('Submitted to university'));
+export const DEFER_RESTART: StatusKey = stageEntry(STAGES.indexOf('Submitted to University'));
 /** Submitted to the university and still open: the only applications that can be deferred. */
 export const canDefer = (a: Application) => isOpen(a) && stageOf(a) >= STATUS[DEFER_RESTART].stage;
 const monthAt = (m: string) => {
@@ -1442,7 +1473,7 @@ export function sampleApplications(): Application[] {
         history: [
           { at: t(made), who: 'you', text: `Application started for ${name}`, by: 'Karthik Nair' },
           { at: t(made) + 2 * DAY, who: 'gsp', text: `Submitted to ${uni}. Reference ${uniRef}`, by: 'Meera Pillai' },
-          { at: t(enrolled), who: 'gsp', text: 'Student enrolled', by: 'Meera Pillai' },
+          { at: t(enrolled), who: 'gsp', text: STATUS.enrolled.text, by: 'Meera Pillai' },
         ],
         // 2 Dec (seeded record): a university writing about commission in the application's chat (QA round 3, S8: in the chat, not by email)
         chat: id === 'GSP-23663' ? [m('m-u1', t('2026-11-24'), 'uni', 'University of Hertfordshire, International Partnerships', `Hello GSP team, our records show semester 2 commission for ${name} (${uniRef}) as pending your invoice. Could you check the amount against your records before you send it?`)] : [],

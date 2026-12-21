@@ -232,7 +232,7 @@ export function periodsOf(T: TermsBody, e: Enrolment, months: number, S: Pick<Se
       const wk = T.triggerWeeks ?? fb;
       return { date: plusDays(periodStart, 7 * wk), estimated: false, why: `the withdrawal deadline: the period’s start ${dayText(periodStart)} + ${wk} weeks${T.triggerWeeks == null ? ' (Settings’ default)' : ''}` };
     }
-    if (trig.field === 'confirmed' && k === 1) return { date: e.enrolled, estimated: false, why: `enrolment confirmed: the day it became Student enrolled, ${dayText(e.enrolled)}` };
+    if (trig.field === 'confirmed' && k === 1) return { date: e.enrolled, estimated: false, why: `enrolment confirmed: the day it became Student Enrolled, ${dayText(e.enrolled)}` };
     // Jovial, 18 Dec: a later study period has no confirmation of its own: its start (as Invoice on reads it)
     if (trig.field === 'confirmed' && k > 1 && !f.confirmed?.[k - 1]) return { date: periodStart, estimated: false, why: `enrolment confirmed for study period ${k}: there's no confirmation of its own, so its start, ${dayText(periodStart)}` };
     const held = f[trig.field]?.[k - 1];

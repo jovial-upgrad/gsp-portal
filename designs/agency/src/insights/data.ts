@@ -76,7 +76,7 @@ export function ruleBreaks(a: RepApp, byId: Map<string, RepApp>, reasons: Partia
     if (i && x.at < m[i - 1].at) out.push('status changes out of time order');
     const prev = i ? m[i - 1].s : undefined;
     if (prev && prev !== 'closed' && STATUS[prev].closes && x.s !== 'closed') out.push(`${prev} doesn’t close the application`);
-    if (prev === 'enrolled') out.push('a change after Student enrolled');
+    if (prev === 'enrolled') out.push('a change after Student Enrolled');
     if (prev === 'closed') out.push('a change after closing');
     if (x.s === 'closed') return;
     if (STATUS[x.s].stage < stage) out.push(`moves back from stage ${stage} to ${STATUS[x.s].stage}`);

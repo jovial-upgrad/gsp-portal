@@ -89,7 +89,7 @@ export function StatusDialog({ open, a, onCancel, onConfirm, onFees, onDefer, de
   const back = useShows('app.stage-back');
   const stages: MenuOption[] = STAGES.map((st, i) => ({ value: String(i), label: `${i + 1}. ${st}`, note: i === stageOf(a) ? 'Now' : i < stageOf(a) && !back ? 'Only Global Ops can move back' : undefined, disabled: i < stageOf(a) && !back }));
   const statuses: MenuOption[] = [
-    ...statusesAt(stage).map((x) => ({ value: x, label: STATUS[x].text, note: x === a.status ? 'Now' : STATUS[x].closes ? `Closes as ${STATUS[x].closes!.toLowerCase()}` : undefined })),
+    ...statusesAt(stage, c?.uni.country).map((x) => ({ value: x, label: STATUS[x].text, note: x === a.status ? 'Now' : STATUS[x].closes ? `Closes as ${STATUS[x].closes!.toLowerCase()}` : undefined })),
     ...CLOSE_AT[stage].map((kind) => ({ value: `end:${stage}:${kind}`, label: kind, group: 'Close the application', tone: 'end' as const, note: kind === DEFER_KIND && onDefer ? deferBlocked || 'Picks the new intake' : END_HINT[kind] })),
     // Jovial, 17 Dec: Deferred can always be picked; with no later intake the body explains it and asks the Institution team for one
   ];

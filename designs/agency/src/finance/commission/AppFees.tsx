@@ -72,7 +72,7 @@ export function leaveBlock(a: Pick<Application, 'id' | 'status'> & Partial<Pick<
   }
   if (a.status !== 'enrolled' || to === 'enrolled' || !to) return '';
   const kept = Object.values(commState().frozen).filter((f) => f.app === a.id);
-  return kept.length ? `${kept.length} commission ${kept.length === 1 ? 'line is' : 'lines are'} already invoiced or paid, so the application stays at Student enrolled. Ask Finance to adjust the lines instead.` : '';
+  return kept.length ? `${kept.length} commission ${kept.length === 1 ? 'line is' : 'lines are'} already invoiced or paid, so the application stays at Student Enrolled. Ask Finance to adjust the lines instead.` : '';
 }
 
 type Kind = 'money' | 'date' | 'text' | 'number' | 'lines' | 'select';

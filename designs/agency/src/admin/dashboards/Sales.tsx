@@ -34,11 +34,11 @@ const mostOf = (l: string[]) => by(l, (x) => x).sort((a, b) => b.rows.length - a
 
 /** The stages the Sales tracker counts, in order. */
 const STAGES: { key: string; label: string; reached: (a: DashApp) => boolean }[] = [
-  { key: 'sub', label: 'Submitted to university', reached: (a) => a.step >= 3 },
-  { key: 'off', label: 'Offer received', reached: (a) => a.step >= 4 },
-  { key: 'dep', label: 'Tuition or deposit paid', reached: (a) => a.step >= 7 },
-  { key: 'cas', label: 'Confirmation letter received', reached: (a) => a.step >= 8 },
-  { key: 'enr', label: 'Student enrolled', reached: (a) => a.step === 10 },
+  { key: 'sub', label: STAGE_ROWS[2], reached: (a) => a.step >= 3 },
+  { key: 'off', label: STAGE_ROWS[3], reached: (a) => a.step >= 4 },
+  { key: 'dep', label: STEPS[7].status, reached: (a) => a.step >= 7 },
+  { key: 'cas', label: STEPS[8].status, reached: (a) => a.step >= 8 },
+  { key: 'enr', label: STEPS[10].status, reached: (a) => a.step === 10 },
 ];
 
 function CardHead({ id, title, lead, csv, children }: { id: string; title: string; lead: string; csv?: () => void; children?: ReactNode }) {
@@ -321,10 +321,10 @@ function Potential({ rows, apps, day, open }: { rows: DashApp[]; apps: DashApp[]
   const inr = moneyIn(cur);
   /** An estimate, to the nearest thousand: ≈ INR 14,53,000. */
   const about = (n: number) => `≈ ${inr(Math.round(n / 1000) * 1000)}`;
-  const A = Math.max(0, STEPS.findIndex((x) => x.status === st.admissionMeans));
+  const A = Math.max(0, STEPS.findIndex((x) => x.status.toLowerCase() === st.admissionMeans.toLowerCase()));
   const admission = STEPS[A].status;
   // the in-hand pipeline: live applications past the deposit (or the step before an admission that comes earlier), not yet admissions
-  const DEP = STEPS.findIndex((x) => x.status === 'Tuition or deposit paid');
+  const DEP = 7; // Tuition or Deposit paid, the journey's step 7
   const pipeFrom = DEP >= 0 && DEP < A ? DEP : Math.max(0, A - 1);
   const pipeWord = `${STEPS[pipeFrom].status.toLowerCase()}, not yet ${admission.toLowerCase()}`;
   const [amount, setAmount] = useState(String(st.incentivePer));

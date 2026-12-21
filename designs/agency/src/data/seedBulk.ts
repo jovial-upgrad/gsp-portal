@@ -83,8 +83,11 @@ function journey(r: () => number, created: number, begins: number, today: number
       }
       if (outcome > 0.86) {
         if (!step(iv.fail, 1, 3)) return { moves };
-        const kind = STATUS[iv.fail].closes!;
-        const reason = why(kind).find((w) => w.toLowerCase() === STATUS[iv.fail].text.toLowerCase()) ?? why(kind)[0];
+        // the sheet's Fail is a status; a pre-deposit fail then closes the way whose reasons name the failed interview
+        const failed = (w: string) => /interview fail/i.test(w);
+        const atStage = CLOSE_AT[STATUS[iv.fail].stage].filter((k) => k !== DEFER_KIND);
+        const kind = STATUS[iv.fail].closes ?? atStage.find((k) => why(k).some(failed)) ?? atStage[0];
+        const reason = why(kind).find(failed) ?? why(kind)[0];
         moves.push({ s: 'closed', at });
         return { moves, end: { kind, at, reason } };
       }

@@ -1,0 +1,70 @@
+# The Stage - Status sheet's final tab, "Application Stages (Final)" (Jovial, 21 Dec: "the final tab in the sheet is final").
+,Stage,Status,Close
+1,New App Initiated,Waiting for documents ,Student Withdrawn
+2,Quality Check ,"Pending verification
+Document re-upload pending
+App fees pending                                        
+Ready to Submit ","Not Eligible
+Student withdrawn"
+3,Submitted to University ,"Additional documents requested
+Additional documents sent to university
+Verifying additional documents","University rejected
+Student withdrawn
+Deferred"
+4,Offer Recieved,"Conditional offer received - conditions pending
+Conditions submitted to university ( Non GS)
+Document re-upload pending
+Pre Deposit Interview to be done 
+Pre Deposit Interview outcome awaited 
+Pre Deposit Interview Pass
+Pre Deposit Interview Resit
+Pre Deposit Interview Fail","Offer declined
+Student Withdrawn
+Deferred"
+5,Verification,"Financial documents upload pending 
+Finance Check in Progress 
+Finance check done 
+EMGS Paid (For Malaysia)
+Conditions submitted to university ( GS)
+Unconditional offer letter received 
+Document re-upload pending","Refused after assessment
+Rejected by university
+Student Withdrawn
+Deferred"
+6,Deposit,"Financial documents upload pending
+Financial document check 
+University assessment pending
+Post Deposit interview to be given
+Post deposit interview outcome awaited 
+Post Deposit Interview Pass
+Post Deposit Interview Resit
+Post Deposit Interview Fail
+Unconditional offer letter received 
+Document re-upload pending","Refused after assessment
+Rejected by university
+Student Withdrawn
+Deferred"
+7,Confirmation Letter ,"Tuition or deposit pending
+Tuition or Deposit paid
+Awaiting confirmation letter from university
+Conditional confirmation letter received
+Confirmation letter received
+Visa doc under review
+Deposit refund pending
+Document re-upload pending","Student Withdrawn
+University Withdrawn
+Refund
+Deferred"
+8,Visa,"Visa Appointment booked
+Visa decision pending
+Visa granted
+Visa granted - Tuition Fees not Paid
+Document refund pending
+Document re-upload pending","Visa refused
+Student withdrawn
+Deferred"
+9,Enrolment,"Enrolment confirmation pending
+Student not approved (Singapore)
+Student Enrolled","Student withdrawn
+Not enrolled
+Deferred"
