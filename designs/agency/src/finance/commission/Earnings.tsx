@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
-import { recoveryLeft } from './lines';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Checkbox, Field, SelectInput, TextInput } from '../../components/forms';
-import { PageHead, RecordTabs, Toast } from '../../institution/records/parts';
+import { Filter, PageHead, RecordTabs, Toast, passes } from '../../institution/records/parts';
+import type { MenuItem } from '../../components/MoreMenu';
+import { LinesTable } from './LinesTable';
+import './lines-n.css';
 import { PreviewSheet } from '../../components/DocView';
 import { todayIso } from '../../institution/data/records';
 import type { Application } from '../../data/applications';
 import type { Student } from '../../data/students';
 import { HOME_RP } from '../../gsp/rps';
-import { ESTIMATE, FilePick, InvoiceSheet, StatusPill, isEstimate, reducedWords, rpWhen, useCommNav } from './parts';
+import { ESTIMATE, FilePick, InvoiceSheet, isEstimate, reducedWords, rpWhen, useCommNav } from './parts';
 import { addDays, bandStanding, rpToSend, setOff, sumBy, totalsText, type RpStanding, type Tx } from './engine';
 import { debitNote, rpInvoice, type InvoiceDoc } from './invoice';
 import { ctxOf, ctxRps, enrolmentsOf, mpName, rpsOfMp, uniName, uploadRpInvoice, useComm, useEarnAs, useLines } from './store';
@@ -18,7 +20,7 @@ import { mpTermsOn } from './engine';
 import { MP_MODEL_LABEL } from './model';
 import { sampleMps } from '../../rpops/records/masters';
 import { paidThroughMp } from './mp';
-import { benefitText, GROUPS, RECOVERED, RP_INVOICE_STATES, SENT_BACK, IN_REVIEW, READY_RP, TO_INVOICE, dayText, groupOf, money, pct, recordClass, rpLabel, type FileRef, type RpInvoice } from './model';
+import { benefitText, RECOVERED, RP_INVOICE_STATES, SENT_BACK, READY_RP, TO_INVOICE, dayText, groupOf, money, pct, rpLabel, type FileRef, type RpInvoice } from './model';
 import '../../institution/work/work.css';
 import './earnings-n.css';
 
@@ -57,12 +59,15 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
   const [doc, setDoc] = useState<InvoiceDoc | null>(null);
   const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
   const [scale, setScale] = useState<'month' | 'quarter'>('month');
-  const [focusApp, setFocusApp] = useState('');
-  const [fUni, setFUni] = useState('');
-  const [fGroup, setFGroup] = useState(start?.group ?? '');
+  // Jovial, 21 Dec (R820): Finance's filters on the RP's table: universities, statuses (the RP's words), its RPs for an MP
+  const [fUnis, setFUnis] = useState<string[]>([]);
+  const [fSts, setFSts] = useState<string[]>([]);
   // R751: a Master Partner filters by its RPs
-  const [fRp, setFRp] = useState('');
+  const [fRps, setFRps] = useState<string[]>([]);
   const [q, setQ] = useState('');
+  const [ticked, setTicked] = useState<string[]>([]);
+  /** Upload invoice: the lines it opens with ticked (the row's, or the ticked ones). */
+  const [upFor, setUpFor] = useState<string[]>([]);
   const say = (text: string) => setMsg({ text, key: Date.now() });
   const today = todayIso();
   const paidOn = new Map(s.rpPayments.flatMap((p) => p.txs.map((t) => [t, p.date] as const)));
@@ -103,19 +108,21 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
       say('Downloads aren’t allowed here. Open the portal in your browser to download.');
     }
   };
-  const reviewing = mine.filter((t) => t.status === IN_REVIEW);
-  // UI review, 8 Dec (E4): the RP ticks which lines go on one invoice (all, at first)
-  const [unticked, setUnticked] = useState<string[]>([]);
+  // Jovial, 21 Dec (R820): the lines GSP asked the RP to invoice (or sent back) are ticked in the one table; Upload invoice
+  // and Download GSP's invoice act on the ticked ones (or a row's own menu)
   const toSend = rpToSend(mine);
+  const canTick = (t: Tx) => toSend.some((x) => x.id === t.id);
+  const picked = toSend.filter((t) => ticked.includes(t.id));
   // Q123, Q124: a recovery shows at what this invoice sets off of it (the rest is carried forward)
-  const picked = toSend.filter((t) => !unticked.includes(t.id));
   const offNow = setOff(toSend, toSend.filter((t) => t.type === 'Recovery'));
   /** What a line to send comes to on this invoice: a recovery, what this invoice sets off of it. */
   const shownAmount = (t: Tx) => (t.type === 'Recovery' ? -(offNow.get(t.id) ?? 0) : t.amount);
   const myNotes = (s.debitNotes ?? []).filter((d) => d.rp === rp.id);
-  const sentBack = s.rpInvoices.filter((i) => i.rp === rp.id && i.state === RP_INVOICE_STATES[2] && i.txs.some((t) => toSend.some((x) => x.id === t)));
-  // Jovial, 12 Nov: three tabs; it opens on Invoices to send when GSP has asked for an invoice
-  const [tab, setTab] = useState<'overview' | 'send' | 'lines'>(() => start?.tab ?? (toSend.length ? 'send' : 'overview'));
+  const myInvoices = s.rpInvoices.filter((i) => i.rp === rp.id);
+  const sentBack = myInvoices.filter((i) => i.state === RP_INVOICE_STATES[2] && i.txs.some((t) => toSend.some((x) => x.id === t)));
+  // Jovial, 21 Dec (R820): two tabs, Overview and Commission lines (Invoices to send is folded into the lines); it opens
+  // on the lines when GSP has asked for an invoice. Home's "send" tile opens the lines to invoice.
+  const [tab, setTab] = useState<'overview' | 'lines'>(() => (start?.tab === 'send' ? 'lines' : start?.tab ?? (toSend.length ? 'lines' : 'overview')));
   // Q43: where the RP stands in its agreement's bands (a flat share has none)
   const stand = useMemo(() => (mpId ? null : bandStanding(s, ctxOf(), rp.id, enrolmentsOf(apps, students))), [s, rp.id, apps, students, mpId]);
 
@@ -202,27 +209,29 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
     </div>
   );
 
-  /* applications: one card each */
-  const cards = useMemo(() => {
-    const by = new Map<string, Tx[]>();
-    live.forEach((t) => by.set(t.app, [...(by.get(t.app) ?? []), t]));
-    return [...by.entries()]
-      .map(([app, txs]) => {
-        const paid = txs.filter(isPaid);
-        // QA r3b (N1): what's next is what the RP has to do first (an invoice GSP asked for), then the soonest line
-        const open = txs.filter((t) => !isPaid(t));
-        const next = open.filter((t) => (TO_INVOICE as readonly string[]).includes(t.status)).sort((a, b) => a.due.localeCompare(b.due))[0] ?? open.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due))[0] ?? open[0];
-        return { app, student: txs[0].student, rp: txs[0].viaRpName ?? '', uni: txs[0].uniName, course: txs[0].course, n: txs.length, paid: paid.length, total: sumBy(txs), got: sumBy(paid), next };
-      })
-      .sort((a, b) => (a.next?.due ?? '9999').localeCompare(b.next?.due ?? '9999'));
-  }, [live]);
-
-  /* the lines, filtered */
+  /* the lines, filtered (Finance's filters, in the RP's words) */
   const unis = [...new Set(mine.map((t) => t.uniName))].sort();
-  const groups = GROUPS.filter((g) => g.tab);
+  const stOptions = [...new Set(mine.map((t) => rpLabel(t.status)))];
   const rpNames = [...new Set(mine.map((t) => t.viaRpName ?? '').filter(Boolean))].sort();
-  const shown = mine.filter((t) => (!focusApp || t.app === focusApp) && (!fUni || t.uniName === fUni) && (!fRp || t.viaRpName === fRp) && (!fGroup || groupOf('rp', t.status) === fGroup) && (!q.trim() || [t.student, t.app, t.id].some((x) => x.toLowerCase().includes(q.trim().toLowerCase()))));
-  const focus = cards.find((c) => c.app === focusApp);
+  // Home's tiles: a status group, or the lines to invoice
+  useEffect(() => {
+    if (start?.tab === 'send') setFSts([...new Set(TO_INVOICE.map(rpLabel))]);
+    else if (start?.group) setFSts([...new Set(mine.filter((t) => groupOf('rp', t.status) === start.group).map((t) => rpLabel(t.status)))]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const needle = q.trim().toLowerCase();
+  const shown = mine.filter((t) => passes(fUnis, t.uniName) && passes(fRps, t.viaRpName ?? '') && passes(fSts, rpLabel(t.status)) && (!needle || [t.student, t.app, t.id].some((x) => x.toLowerCase().includes(needle))));
+  const filtered = !!(needle || fUnis.length || fSts.length || fRps.length);
+  const clear = () => (setQ(''), setFUnis([]), setFSts([]), setFRps([]));
+  const uploadFor = (ids: string[]) => (setUpFor(ids), setUpload(true));
+  const invOf = (t: Tx) => [...myInvoices].reverse().find((i) => i.txs.includes(t.id));
+  const rowMenu = (t: Tx): MenuItem[] => {
+    const inv = invOf(t);
+    return [
+      ...(canTick(t) ? [{ id: 'upload', label: t.status === SENT_BACK ? 'Upload invoice again' : 'Upload invoice', icon: 'upload' as const, onPick: () => uploadFor([t.id]) }, { id: 'gsp', label: 'Download GSP’s invoice', icon: 'download' as const, onPick: () => setDoc(rpInvoice(s, rp, [t], todayIso())) }] : []),
+      ...(inv ? [{ id: 'preview', label: 'Preview your invoice', icon: 'eye' as const, onPick: () => setViewing({ number: inv.file.name, file: inv.file.name }) }] : []),
+      ...(openApp ? [{ id: 'app', label: 'Open application', icon: 'external' as const, onPick: () => openApp(t.app) }] : []),
+    ];
+  };
 
   return (
     <div className="ipage cearn ern">
@@ -247,7 +256,6 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
           setTab={setTab}
           tabs={[
             { key: 'overview', label: 'Overview' },
-            { key: 'send', label: 'Invoices to send', n: toSend.length },
             { key: 'lines', label: 'Commission lines', n: mine.length },
           ]}
         />
@@ -422,104 +430,143 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
           </>
         )}
 
-        {tab === 'send' && (
-          <section className="card stable ern-send" aria-labelledby="cearn-send">
-            <div className="ern-send__head">
-              <div>
-                <h2 className="ern-h2" id="cearn-send">
-                  Invoices to send
-                </h2>
-                <p className="ern-lead">{toSend.length || reviewing.length ? 'GSP is ready to pay these. Download GSP’s filled-in invoice and upload it signed, or upload your own. One file can cover several lines.' : 'Nothing to invoice now. GSP asks once a university has paid.'}</p>
-              </div>
-              {toSend.length > 0 && (
-                <div className="ern-send__acts">
-                  <Button variant="secondary" iconLeft={<Icon name="download" size={18} />} disabled={!picked.length} onClick={() => setDoc(rpInvoice(s, rp, picked, todayIso()))}>
-                    Download GSP’s invoice
-                  </Button>
-                  <Button iconLeft={<Icon name="upload" size={18} />} disabled={!picked.length} onClick={() => setUpload(true)}>
-                    Upload invoice
-                  </Button>
-                </div>
-              )}
-            </div>
-            {sentBack.map((i) => (
-              <p key={i.id} className="iviewonly ern-back">
-                <Icon name="alert" size={16} />
-                <span>
-                  GSP sent back {i.file.name}: {i.reason}
-                </span>
+        {tab === 'lines' && (
+          <section className="card stable cln ern-lines" aria-labelledby="cearn-lines">
+            <div className="ern-lines__head">
+              <h2 className="ern-h2" id="cearn-lines">
+                Commission lines
+              </h2>
+              <p className="ern-lead">
+                {toSend.length ? `GSP asked you to invoice ${toSend.length} ${toSend.length === 1 ? 'line' : 'lines'}. Tick them, then upload your invoice or download GSP’s filled-in one; one file can cover several lines.` : 'What GSP pays you, line by line, in the university’s currency.'} {`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`}
               </p>
-            ))}
-            {toSend.length + reviewing.length > 0 && (
-              <div className="stab-wrap">
-                <table className="itab ern-tab ern-sendtab">
-                  <caption className="vh">Lines GSP asked you to invoice</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" className="ern-tick">
-                        {toSend.length > 0 && (
-                          <Checkbox id="cearn-all" checked={!unticked.length} onChange={(on) => setUnticked(on ? [] : toSend.map((t) => t.id))}>
-                            <span className="vh">Every line</span>
-                          </Checkbox>
-                        )}
-                      </th>
-                      <th scope="col">Student</th>
-                      <th scope="col">University</th>
-                      <th scope="col">Line</th>
-                      <th scope="col">Asked on</th>
-                      <th scope="col" className="ern-r">
-                        Amount
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...toSend, ...reviewing].map((t) => {
-                      const review = t.status === IN_REVIEW;
-                      const back = t.status === SENT_BACK;
-                      return (
-                        <tr key={t.id} className={review ? 'is-review' : ''}>
-                          <td className="ern-tick">
-                            {!review && (
-                              <Checkbox id={`cearn-t-${t.id}`} checked={!unticked.includes(t.id)} onChange={(on) => setUnticked((x) => (on ? x.filter((y) => y !== t.id) : [...x, t.id]))}>
-                                <span className="vh">Put {t.id} on this invoice</span>
-                              </Checkbox>
-                            )}
-                          </td>
-                          <td>
-                            <span className="ern-strong">{t.student}</span>
-                            <span className="ern-sub num">{t.app}</span>
-                          </td>
-                          <td>{t.uniName}</td>
-                          <td>
-                            <span className="ern-line">
-                              <span className="num">{t.id}</span>
-                              {(review || back) && <StatusPill s={t.status} rpView />}
-                            </span>
-                            <span className="ern-sub">
-                              {review
-                                ? 'On an invoice you sent: GSP is checking it'
-                                : back
-                                  ? 'GSP sent your invoice back: send a new one'
-                                  : t.type === 'Recovery'
-                                    ? `${t.rpWhat}${(offNow.get(t.id) ?? 0) < -t.amount - (t.recovered ?? 0) - 0.005 ? `; the rest, ${money(round2(-t.amount - (t.recovered ?? 0) - (offNow.get(t.id) ?? 0)), t.currency)}, comes off a later payment` : ''}`
-                                    : t.rpWhat}
-                            </span>
-                          </td>
-                          {/* Nesil's layout: the day GSP asked for the invoice (the line's request) */}
-                          <td className="num ern-date">{t.requested ? dayText(t.requested) : '—'}</td>
-                          <td className={`ern-r num${review ? '' : ' ern-strong'}`}>{money(shownAmount(t), t.currency)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              {/* S15: what the RP is shown before GSP asks for an invoice (its view, set by Finance), said on the page */}
+              <p className="ern-lead cearn__view">{earlyText}</p>
+              {sentBack.map((i) => (
+                <p key={i.id} className="iviewonly ern-back">
+                  <Icon name="alert" size={16} />
+                  <span>
+                    GSP sent back {i.file.name}: {i.reason}
+                  </span>
+                </p>
+              ))}
+            </div>
+            {mine.length > 0 && (
+              <div className="stools cln-tools">
+                <div className="cln-filters">
+                  <label className="ssearch cln-search">
+                    <Icon name="search" size={18} />
+                    <span className="vh">Search lines</span>
+                    <input id="cearn-q" type="search" placeholder="Student, application or transaction ID" value={q} onChange={(e) => setQ(e.target.value)} />
+                  </label>
+                  {mpId && <Filter id="cearn-rp" label="RPs" all="All RPs" value={fRps} options={rpNames} onChange={setFRps} search />}
+                  <Filter id="cearn-uni" label="Universities" all="All universities" value={fUnis} options={unis} onChange={setFUnis} search />
+                  <Filter id="cearn-status" label="Statuses" all="All statuses" value={fSts} options={stOptions} onChange={setFSts} />
+                  {filtered && (
+                    <button type="button" className="cln-linkbtn cln-clear" onClick={clear}>
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+                <p className="stools__count cln-count" id="cearn-count" role="status">
+                  <span className="cln-count__n">
+                    <span className="num">{shown.length}</span> {shown.length === 1 ? 'line' : 'lines'}
+                  </span>
+                  {shown.length > 0 && (
+                    <span className="clines__tots" aria-label={`Totals: ${totalsText(sumBy(shown.filter((t) => groupOf('rp', t.status) !== 'none')))}`}>
+                      {Object.entries(sumBy(shown.filter((t) => groupOf('rp', t.status) !== 'none')))
+                        .sort(([x], [y]) => x.localeCompare(y))
+                        .map(([c, n]) => (
+                          <span key={c} className="clines__tot cln-tot">
+                            {money(n, c)}
+                          </span>
+                        ))}
+                    </span>
+                  )}
+                </p>
               </div>
             )}
-            {toSend.length > 0 && <p className="ern-send__foot num">{picked.length ? `${picked.length} ticked · ${totalsText(sumBy(picked.map((t) => ({ amount: shownAmount(t), currency: t.currency }))))}` : 'Tick the lines your invoice covers.'}</p>}
+            {picked.length > 0 && (
+              <div className="iw-bulk cln-bulk clines__acts" role="status">
+                <span className="cln-bulk__n">
+                  <span className="num">{picked.length}</span> ticked · <span className="num">{totalsText(sumBy(picked.map((t) => ({ amount: shownAmount(t), currency: t.currency }))))}</span>
+                </span>
+                <span className="cln-bulk__acts">
+                  <Button size="sm" iconLeft={<Icon name="upload" size={16} />} onClick={() => uploadFor(picked.map((t) => t.id))}>
+                    Upload invoice
+                  </Button>
+                  <Button size="sm" variant="secondary" iconLeft={<Icon name="download" size={16} />} onClick={() => setDoc(rpInvoice(s, rp, picked, todayIso()))}>
+                    Download GSP’s invoice
+                  </Button>
+                  <button type="button" className="cln-linkbtn" onClick={() => setTicked([])}>
+                    Clear
+                  </button>
+                </span>
+              </div>
+            )}
+            {shown.length ? (
+              <LinesTable
+                side="rp"
+                rpView
+                rows={shown}
+                idPrefix="cearn"
+                caption="Your commission lines"
+                tick={{ can: canTick, ticked, set: setTicked }}
+                onOpenApp={openApp ? (t) => openApp(t.app) : undefined}
+                whoHead={mpId ? 'RP and university' : 'University and course'}
+                invHead="Your invoice"
+                who={(t) => (mpId ? { main: t.viaRpName ?? '', sub: `${t.uniName}${t.course ? ` · ${t.course}` : ''}` } : { main: t.uniName, sub: t.course || '—' })}
+                inv={(t) => {
+                  const inv = invOf(t);
+                  return inv ? (
+                    <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} className="ern-invlink" onClick={() => setViewing({ number: inv.file.name, file: inv.file.name })}>
+                      Preview<span className="vh"> {inv.file.name}</span>
+                    </Button>
+                  ) : (
+                    <span className="cl-muted">{canTick(t) ? 'To send' : '—'}</span>
+                  );
+                }}
+                due={(t) => {
+                  const paid = groupOf('rp', t.status) === 'paid';
+                  const w = rpWhen(t, paidOn.get(t.id));
+                  return paid ? (
+                    <>
+                      <span className="num cln-date">{`Paid ${w.main}`}</span>
+                      {paidRef.get(t.id) && <span className="cln-sub num">Ref {paidRef.get(t.id)}</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span className="cln-date">{w.main}</span>
+                      {w.sub && <span className="cln-sub">{w.sub}</span>}
+                    </>
+                  );
+                }}
+                amountExtra={(t) => (
+                  <>
+                    {/* Jovial, 3 Dec (decision): the RP sees an amount, never a % of the fee */}
+                    {t.fee && t.fee > 0 ? <span className="cln-sub num">On a fee of {money(t.fee, t.currency)}</span> : null}
+                    {t.type === 'Recovery' && canTick(t) && <span className="cln-sub num">{`${money(shownAmount(t), t.currency)} on this invoice`}</span>}
+                    {isEstimate(t) && <span className="cln-sub">{ESTIMATE}</span>}
+                    {/* S15: shown as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
+                    {t.status === READY_RP && <span className="cln-sub">GSP has been paid: this amount stands.</span>}
+                    {t.reduced && <span className="cln-sub">{reducedWords(t, true)}</span>}
+                    {(s.history ?? [])
+                      .filter((h) => h.tx === t.id)
+                      .map((h) => (
+                        <span key={h.at} className="cln-sub">
+                          Was {money(h.from, t.currency)} until {dayText(new Date(h.at).toISOString())}
+                        </span>
+                      ))}
+                  </>
+                )}
+                menu={rowMenu}
+              />
+            ) : (
+              <p className="ern-none">{mine.length ? 'No lines match. Clear the search or a filter.' : 'Lines show once one of your students enrols.'}</p>
+            )}
           </section>
         )}
 
-        {tab === 'send' && myNotes.length > 0 && (
+        {tab === 'lines' && myNotes.length > 0 && (
           <section className="card irsec" aria-labelledby="cearn-debit">
             <div className="irsec__head">
               <div className="irsec__t">
@@ -551,247 +598,35 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
           </section>
         )}
 
-        {tab === 'lines' && (
-          <>
-            <section className="card irsec" aria-labelledby="cearn-apps">
-              <div className="irsec__head">
-                <div className="irsec__t">
-                  <h2 className="irsec__title" id="cearn-apps">
-                    Your students
-                  </h2>
-                  <p className="irsec__note">Each enrolled student, with what’s paid and what’s next. See its lines{openApp ? ', or open the application' : ''}.</p>
-                </div>
-              </div>
-              {cards.length ? (
-                <ul className="ern-cards">
-                  {cards.map((c) => (
-                    <li key={c.app} className={`card ern-card ${focusApp === c.app ? 'is-on' : ''}`}>
-                      <span className="ern-card__top">
-                        <span className="ern-strong">{c.student}</span>
-                        <span className="ern-sub num">{c.app}</span>
-                      </span>
-                      {mpId && c.rp && <span className="ern-sub ern-card__rp">{c.rp}</span>}
-                      <span className="ern-sub">
-                        {c.uni} · {c.course}
-                      </span>
-                      <span className="ern-card__prog" aria-hidden="true">
-                        <span style={{ width: `${(c.paid / Math.max(1, c.n)) * 100}%` }} />
-                      </span>
-                      <span className="num ern-card__k">{c.paid ? `${c.paid} of ${c.n} paid · ${totalsText(c.got)} of ${totalsText(c.total)}` : `Nothing paid yet · ${totalsText(c.total)} in all`}</span>
-                      {/* UI review, 8 Dec (E5): amber only for what the RP has to do, and it says so in words */}
-                      <span className={`ern-sub num${c.next && (TO_INVOICE as readonly string[]).includes(c.next.status) ? ' ern-todo' : ''}`}>{c.next ? `${(TO_INVOICE as readonly string[]).includes(c.next.status) ? 'Your action' : 'Next'}: ${money(c.next.amount, c.next.currency)}, ${rpWhen(c.next).card}` : 'All paid'}</span>
-                      <span className="ern-card__acts">
-                        {openApp && (
-                          <button type="button" className="btn btn--link" onClick={() => openApp(c.app)}>
-                            Open application
-                          </button>
-                        )}
-                        <button type="button" className="btn btn--link" aria-pressed={focusApp === c.app} onClick={() => setFocusApp(focusApp === c.app ? '' : c.app)}>
-                          {focusApp === c.app ? 'Every student' : 'See its lines'}
-                          <span className="vh">: {c.student}</span>
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="iempty">Shows once one of your students enrols.</p>
-              )}
-            </section>
-
-            <section className="card stable ern-lines" aria-labelledby="cearn-lines">
-              <div className="ern-lines__head">
-                <h2 className="ern-h2" id="cearn-lines">
-                  Commission lines
-                </h2>
-                <p className="ern-lead">{focus ? `${focus.student}, ${focus.uni}: ${focus.paid} of ${focus.n} paid.` : 'What GSP pays you, line by line, in the university’s currency.'}</p>
-                {/* S15: what the RP is shown before GSP asks for an invoice (its view, set by Finance), said on the page */}
-                <p className="ern-lead cearn__view">{earlyText}</p>
-                {mine.length > 0 && (
-                  <div className={`ern-filters ern-filters--${mpId ? 5 : 4}`}>
-                    <TextInput id="cearn-q" aria-label="Search by student, application or transaction ID" placeholder="Student, application or transaction ID" value={q} onChange={(e) => setQ(e.target.value)} />
-                    <SelectInput id="cearn-app" aria-label="Student" placeholder="Every student" allowEmpty value={focusApp} onChange={(e) => setFocusApp(e.target.value)}>
-                      {[...cards].sort((a, b) => a.student.localeCompare(b.student)).map((c) => (
-                        <option key={c.app} value={c.app}>
-                          {c.student}
-                        </option>
-                      ))}
-                    </SelectInput>
-                    {mpId && (
-                      <SelectInput id="cearn-rp" aria-label="RP" placeholder="Every RP" allowEmpty value={fRp} onChange={(e) => setFRp(e.target.value)}>
-                        {rpNames.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </SelectInput>
-                    )}
-                    <SelectInput id="cearn-uni" aria-label="University" placeholder="Every university" allowEmpty value={fUni} onChange={(e) => setFUni(e.target.value)}>
-                      {unis.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </SelectInput>
-                    <SelectInput id="cearn-status" aria-label="Status" placeholder="Every status" allowEmpty value={fGroup} onChange={(e) => setFGroup(e.target.value)}>
-                      {groups.map((g) => (
-                        <option key={g.key} value={g.key}>
-                          {g.label}
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </div>
-                )}
-              </div>
-              {shown.length ? (
-                <RpLines txs={shown} paidOn={paidOn} paidRef={paidRef} invoices={s.rpInvoices.filter((i) => i.rp === rp.id)} note={`To question an amount, email ${s.settings.disputeEmail} with the transaction ID.`} onPreview={setViewing} openApp={openApp} />
-              ) : (
-                <p className="ern-none">{mine.length ? 'No lines match. Clear the search or a filter.' : 'Lines show once one of your students enrols.'}</p>
-              )}
-            </section>
-          </>
-        )}
       </div>
 
       <StatementSheet open={stmtOpen} onClose={() => setStmtOpen(false)} months={months} monthText={monthText} rows={(m) => mine.filter((t) => when(t)?.startsWith(m))} isPaid={isPaid} onDownload={(m) => { statement(m); setStmtOpen(false); }} />
       <UploadSheet
         open={upload}
-        lines={picked}
+        lines={toSend}
+        preTicked={upFor}
+        earlier={myInvoices.filter((i) => i.state === RP_INVOICE_STATES[2] && i.txs.some((x) => upFor.includes(x)))}
+        onPreview={(i) => setViewing({ number: i.file.name, file: i.file.name })}
         maxMb={s.settings.maxFileMb}
         onClose={() => setUpload(false)}
         defaults={(() => {
-          const d = rpInvoice(s, rp, picked, todayIso());
+          const lines = toSend.filter((t) => upFor.includes(t.id));
           const abn = s.records.find((r) => r.rp === rp.id)?.abn;
-          const sums = sumBy(picked);
+          const sums = sumBy(lines);
           const curs = Object.keys(sums);
           const gstPct = abn ? s.settings.rpGst?.[rp.country] ?? 0 : 0;
-          return { number: d.number, date: todayIso(), gst: gstPct && curs.length === 1 ? { currency: curs[0], amount: Math.round(sums[curs[0]] * gstPct) / 100 } : null };
+          return { date: todayIso(), gst: gstPct && curs.length === 1 ? { currency: curs[0], amount: Math.round(sums[curs[0]] * gstPct) / 100 } : null };
         })()}
         onSend={(file, txs, meta) => {
           uploadRpInvoice(rp.id, file, txs, me, meta);
           setUpload(false);
+          setTicked([]);
           say(`Invoice sent to GSP for ${txs.length} ${txs.length === 1 ? 'line' : 'lines'}.`);
         }}
       />
       <InvoiceSheet doc={doc} onClose={() => setDoc(null)} />
-      <PreviewSheet d={{ name: viewing ? `Invoice ${viewing.number}` : '', file: viewing?.file ?? '' }} open={!!viewing} onClose={() => setViewing(null)} />
+      <PreviewSheet d={{ name: viewing ? `Your invoice ${viewing.number}` : '', file: viewing?.file ?? '' }} open={!!viewing} onClose={() => setViewing(null)} />
       <Toast msg={msg} />
-    </div>
-  );
-}
-
-/**
- * The RP's commission lines in Nesil's table (15 Dec): student and course, what it's for, the fee it was worked out
- * on, the amount, the status (and when the money moves, rpWhen), the day GSP paid it with its reference, and the
- * invoice. Same rules as TxTable's RP view: never GSP's rate or working. On a phone, a block of labelled values.
- */
-function RpLines({ txs, paidOn, paidRef, invoices, note, onPreview, openApp }: { txs: Tx[]; paidOn: Map<string, string>; paidRef: Map<string, string>; invoices: RpInvoice[]; note: string; onPreview: (v: { number: string; file: string }) => void; openApp?: (id: string) => void }) {
-  const { history } = useComm();
-  return (
-    <div className="stab-wrap">
-      <table className="itab ern-tab cstack">
-        <caption className="vh">Your commission lines</caption>
-        <thead>
-          <tr>
-            <th scope="col">Student and course</th>
-            <th scope="col">What it’s for</th>
-            <th scope="col" className="ern-r">
-              Fee
-            </th>
-            <th scope="col" className="ern-r">
-              <span className="ern-amt-k">
-                Amount
-                <span className="ern-tip" tabIndex={0} role="note" aria-label={note}>
-                  <Icon name="info" size={14} />
-                  <span className="ern-tip__box" aria-hidden="true">
-                    {note}
-                  </span>
-                </span>
-              </span>
-            </th>
-            <th scope="col">Status</th>
-            <th scope="col">Paid</th>
-            <th scope="col">Invoice</th>
-          </tr>
-        </thead>
-        <tbody>
-          {txs.map((t) => {
-            const paid = groupOf(t.side, t.status) === 'paid' || t.status === RECOVERED;
-            const w = rpWhen(t, paidOn.get(t.id));
-            const inv = [...invoices].reverse().find((i) => i.txs.includes(t.id));
-            return (
-              <tr key={t.id} className={recordClass(t.status) || undefined}>
-                <td>
-                  <span className="ern-strong">
-                    {t.student} ·{' '}
-                    {openApp ? (
-                      <button type="button" className="cl__link num" onClick={() => openApp(t.app)}>
-                        {t.app}
-                      </button>
-                    ) : (
-                      <span className="num">{t.app}</span>
-                    )}
-                  </span>
-                  <span className="ern-sub ern-course">
-                    {t.course} · {t.uniName}
-                  </span>
-                </td>
-                <td className="ern-for" data-k="What it’s for">
-                  {t.rpWhat}
-                  {/* S15: which year of the course a study period falls in, so the RP can see its first year */}
-                  {t.period != null && <span className="ern-sub">Year {t.year ?? 1} of the course</span>}
-                  <span className="ern-sub num">{t.id}</span>
-                </td>
-                <td className="num ern-r cstack__half" data-k="Fee">
-                  {/* Jovial, 3 Dec (decision): the RP sees an amount, never a % of the fee */}
-                  {t.fee && t.fee > 0 ? money(t.fee, t.currency) : <span className="cl__muted">Fixed amount</span>}
-                </td>
-                <td className="num ern-r cstack__half" data-k="Amount">
-                  {money(t.amount, t.currency)}
-                  {recoveryLeft(t) && <span className="ern-sub num">{recoveryLeft(t)}</span>}
-                  {isEstimate(t) && <span className="ern-sub">{ESTIMATE}</span>}
-                  {/* S15: shown as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
-                  {t.status === READY_RP && <span className="ern-sub">GSP has been paid: this amount stands.</span>}
-                  {t.reduced && <span className="ern-sub">{reducedWords(t, true)}</span>}
-                  {(history ?? [])
-                    .filter((h) => h.tx === t.id)
-                    .map((h) => (
-                      <span key={h.at} className="ern-sub">
-                        Was {money(h.from, t.currency)} until {dayText(new Date(h.at).toISOString())}
-                      </span>
-                    ))}
-                </td>
-                <td className="cstack__half" data-k="Status">
-                  <StatusPill s={t.status} rpView />
-                  {!paid && w.main !== '—' && <span className="ern-sub num">{w.main}</span>}
-                  {!paid && w.sub && <span className="ern-sub num">{w.sub}</span>}
-                </td>
-                <td className="ern-date cstack__half" data-k="Paid">
-                  {paid ? (
-                    <>
-                      <span className="num">{w.main}</span>
-                      {paidRef.get(t.id) && <span className="ern-sub num">Ref {paidRef.get(t.id)}</span>}
-                    </>
-                  ) : (
-                    <span className="cl__muted">—</span>
-                  )}
-                </td>
-                <td className="ern-inv cstack__half" data-k="Invoice">
-                  {inv ? (
-                    <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} className="ern-invlink" onClick={() => onPreview({ number: inv.number ?? t.invoice ?? inv.file.name, file: inv.file.name })}>
-                      Preview<span className="vh"> {inv.number ?? inv.file.name}</span>
-                    </Button>
-                  ) : t.invoice ? (
-                    <span className="num">{t.invoice}</span>
-                  ) : (
-                    <span className="cl__muted">—</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -863,10 +698,13 @@ function StatementSheet({ open, onClose, months, monthText, rows, isPaid, onDown
   );
 }
 
-/** Upload invoice: one file (PDF, JPG or PNG), and the requested lines it covers (at least one). */
-export function UploadSheet({ open, lines, maxMb, onClose, onSend, defaults }: { open: boolean; lines: Tx[]; maxMb: number; onClose: () => void; onSend: (f: FileRef, txs: string[], meta: { number: string; date: string; gst?: number }) => void; /** 9 Dec (audit): prefilled from GSP's request; GST only for a GST-registered RP paid in one currency. */ defaults?: { number: string; date: string; gst: { currency: string; amount: number } | null } }) {
+/**
+ * Upload invoice: one file (PDF, JPG or PNG), its date, and the requested lines it covers (at least one).
+ * Jovial, 21 Dec (engineering walkthrough, R821): no invoice number: each line carries GSP's own number for Xero. An
+ * invoice GSP sent back for these lines shows above, with why, so the RP sees what it sent before.
+ */
+export function UploadSheet({ open, lines, preTicked, earlier = [], onPreview, maxMb, onClose, onSend, defaults }: { open: boolean; lines: Tx[]; /** The lines it opens with ticked (all of them when empty). */ preTicked?: string[]; /** Invoices GSP sent back for these lines. */ earlier?: RpInvoice[]; onPreview?: (i: RpInvoice) => void; maxMb: number; onClose: () => void; onSend: (f: FileRef, txs: string[], meta: { date: string; gst?: number }) => void; /** 9 Dec (audit): GST only for a GST-registered RP paid in one currency. */ defaults?: { date: string; gst: { currency: string; amount: number } | null } }) {
   const [file, setFile] = useState<FileRef | null>(null);
-  const [num, setNum] = useState('');
   const [date, setDate] = useState('');
   const [gst, setGst] = useState('');
   const [big, setBig] = useState(false);
@@ -876,13 +714,12 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend, defaults }: {
     if (!open) return;
     setFile(null);
     setBig(false);
-    setTicked(lines.map((t) => t.id));
-    setNum(defaults?.number ?? '');
+    setTicked(preTicked?.length ? lines.filter((t) => preTicked.includes(t.id)).map((t) => t.id) : lines.map((t) => t.id));
     setDate(defaults?.date ?? todayIso());
     setGst(defaults?.gst ? String(defaults.gst.amount) : '');
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const err = { file: big ? `The file is over ${maxMb} MB.` : !file ? 'Upload the invoice.' : null, lines: !ticked.length ? 'Tick the lines this invoice covers.' : null, num: !num.trim() ? 'Enter your invoice number.' : null, date: !date ? 'Choose the invoice date.' : null, gst: defaults?.gst && !(Number(gst) >= 0 && gst.trim() !== '') ? 'Enter the GST.' : null };
+  const err = { file: big ? `The file is over ${maxMb} MB.` : !file ? 'Upload the invoice.' : null, lines: !ticked.length ? 'Tick the lines this invoice covers.' : null, date: !date ? 'Choose the invoice date.' : null, gst: defaults?.gst && !(Number(gst) >= 0 && gst.trim() !== '') ? 'Enter the GST.' : null };
   return (
     <Sheet
       open={open}
@@ -900,8 +737,8 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend, defaults }: {
             <Button
               onClick={() => {
                 setTried(true);
-                if (err.file || err.lines || err.num || err.date || err.gst) return;
-                onSend(file!, ticked, { number: num.trim(), date, ...(defaults?.gst ? { gst: Number(gst) } : {}) });
+                if (err.file || err.lines || err.date || err.gst) return;
+                onSend(file!, ticked, { date, ...(defaults?.gst ? { gst: Number(gst) } : {}) });
               }}
             >
               Send to GSP
@@ -911,11 +748,32 @@ export function UploadSheet({ open, lines, maxMb, onClose, onSend, defaults }: {
       }
     >
       <div className="iform__grid">
+        {earlier.length > 0 && (
+          <div className="iform__wide cup-earlier" role="group" aria-labelledby="cup-earlier-k">
+            <span className="cup-earlier__k" id="cup-earlier-k">
+              Sent before
+            </span>
+            <ul className="cup-earlier__list">
+              {[...earlier]
+                .sort((a, b) => b.at - a.at)
+                .map((i) => (
+                  <li key={i.id}>
+                    <span>
+                      <span className="ern-strong">{i.file.name}</span>
+                      <span className="ern-sub">{`Sent ${dayText(new Date(i.at).toISOString().slice(0, 10))}${i.decided ? `, sent back ${dayText(new Date(i.decided.at).toISOString().slice(0, 10))}` : ''}${i.reason ? `: ${i.reason}` : ''}`}</span>
+                    </span>
+                    {onPreview && (
+                      <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} onClick={() => onPreview(i)}>
+                        Preview<span className="vh"> {i.file.name}</span>
+                      </Button>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
         <Field id="cup-file" label="Invoice file" required error={tried ? err.file : null} hint={`PDF, JPG or PNG, up to ${maxMb} MB.`} className="iform__wide">
           <FilePick id="cup-file" value={file} accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" maxMb={maxMb} invalid={tried && !!err.file} onTooBig={setBig} onChange={setFile} />
-        </Field>
-        <Field id="cup-no" label="Invoice number" required error={tried ? err.num : null} hint="As on your invoice. GSP’s filled-in invoice uses this one.">
-          <TextInput id="cup-no" value={num} invalid={tried && !!err.num} onChange={(e) => setNum(e.target.value)} />
         </Field>
         <Field id="cup-date" label="Invoice date" required error={tried ? err.date : null}>
           <TextInput id="cup-date" type="date" value={date} invalid={tried && !!err.date} onChange={(e) => setDate(e.target.value)} />
@@ -1015,5 +873,4 @@ function Unlock({ st }: { st: RpStanding }) {
 }
 /** An axis amount, short: 2k for 2,000. */
 const shortAmount = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const ordinalText = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;

@@ -1708,8 +1708,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (r && (!fr || fr.at >= L!.shortPaid!.at)) t.reduced = { ...r, full: r.paid > 0 ? round2((t.amount * r.invoiced) / r.paid, t.currency) : t.amount };
       }
       // the bill number: the university invoice it follows, under the bill prefix (a notice bonus has none)
-      if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S);
-      if (!fr?.final) t.due = inv?.state === 'Approved' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
+      if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S, !!t.mp);
+      // Jovial, 21 Dec (R823): an approved invoice carries the payment due date Finance confirmed on Approve
+      if (!fr?.final) t.due = inv?.state === 'Approved' && inv.due ? inv.due : inv?.state === 'Approved' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
       t.base.due = t.due;
       if (!fr) t.trigger = anchor?.trigger ?? t.trigger;
       t.invoice = inv?.file.name;
@@ -2335,10 +2336,24 @@ const addMonthsIso = (d: string, n: number) => {
 };
 const roundMoneyOf = (t: Pick<Tx, 'amount' | 'received' | 'currency'>) => round2(t.amount - (t.received ?? 0), t.currency);
 
+/**
+ * Jovial, 21 Dec (R823): the days an RP or MP line's agreement (or the MP's terms) gives GSP to pay, on its intake start,
+ * as the line's status reads them: Approve's payment due date starts from today plus these.
+ */
+export function rpPayWithin(state: CommState, t: Pick<Tx, 'app' | 'rp' | 'mp' | 'viaRp'>): number {
+  const e = state.enrolments.find((x) => x.app === t.app);
+  if (!e) return 0;
+  const day = startOf(e);
+  if (t.mp) return mpTermsOn(state, { mp: t.mp }, day)?.T.payDays ?? 0;
+  const ag = agreementOn(state, t.viaRp ?? t.rp, day);
+  return ag ? termsAt<AgreementTerms>(ag, day).payDays : 0;
+}
+
 /** Suman, 18 Nov: an RP line's bill number from the university invoice it follows: the invoice prefix swapped for the bill prefix. */
-export function billOf(invoice: string, S: Pick<CommState['settings'], 'invPrefix' | 'billPrefix'>) {
+export function billOf(invoice: string, S: Pick<CommState['settings'], 'invPrefix' | 'billPrefix' | 'mpBillPrefix'>, mp?: boolean) {
   const ip = S.invPrefix ?? '';
-  const bp = S.billPrefix ?? '';
+  // Jovial, 21 Dec (engineering walkthrough, R822): an MP's line carries the same number under the MP's own prefix
+  const bp = (mp ? S.mpBillPrefix : S.billPrefix) ?? '';
   return `${bp}${ip && invoice.startsWith(ip) ? invoice.slice(ip.length) : invoice}`;
 }
 

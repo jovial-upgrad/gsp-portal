@@ -93,6 +93,8 @@ export type Settings = {
   /** Suman, 18 Nov: the prefix of GSP's invoice numbers to universities (from Xero) and of the matching bill number on the RP's lines. */
   invPrefix?: string;
   billPrefix?: string;
+  /** Jovial, 21 Dec (engineering walkthrough, R822): the bill prefix on a master partner's lines (the RP's is billPrefix). */
+  mpBillPrefix?: string;
   /** Suman, 7 Dec (R491): the prefix of GSP's credit note numbers (CN-), a sequence of its own beside invoices'. */
   cnPrefix?: string;
   /**
@@ -964,7 +966,7 @@ export type InvoiceRequest = { id: string; rp: string; txs: string[]; date: stri
 export const RP_INVOICE_STATES = ['To check', 'Approved', 'Sent back'] as const;
 export type RpInvoiceState = (typeof RP_INVOICE_STATES)[number];
 /** The RP's invoice: one file, covering the requested lines it ticked. */
-export type RpInvoice = { id: string; rp: string; file: FileRef; txs: string[]; by: string; at: number; state: RpInvoiceState; reason?: string; decided?: Stamp; /** 9 Dec (audit): what the RP typed when uploading: its invoice number, date and GST. */ number?: string; date?: string; gst?: number };
+export type RpInvoice = { id: string; rp: string; file: FileRef; txs: string[]; by: string; at: number; state: RpInvoiceState; reason?: string; decided?: Stamp; /** 9 Dec (audit): what the RP typed when uploading: its invoice number, date and GST. */ number?: string; date?: string; gst?: number; /** Jovial, 21 Dec (R823): the payment due date Finance set on Approve (approval date + Pay within, editable). */ due?: string };
 /** GSP paid an RP for some lines. */
 /**
  * GSP's payment to an RP. `recovered` (Jovial, 13 Nov, Q123): how much of each recovery this payment set off, when it

@@ -840,10 +840,11 @@ export function requestInvoice(rp: string, txs: string[], by: string) {
 export function uploadRpInvoice(rp: string, file: FileRef, txs: string[], by: string, meta?: { number?: string; date?: string; gst?: number }) {
   setComm((s) => withLog({ ...s, rpInvoices: [...s.rpInvoices, { id: id('ri'), rp, file, txs, by, at: Date.now(), state: 'To check', ...(meta ?? {}) }] }, lineLog(by, `${by} (${rpName(rp)}) sent invoice ${meta?.number ? `${meta.number} (${file.name})` : file.name}`, txs, { rp })));
 }
-export function acceptRpInvoice(invId: string, by: string) {
+/** Jovial, 21 Dec (R823): Approve sets the payment due date (approval date + Pay within, editable), kept on the invoice's lines. */
+export function acceptRpInvoice(invId: string, by: string, due?: string) {
   setComm((s) => {
     const i = s.rpInvoices.find((x) => x.id === invId)!;
-    return withLog({ ...s, rpInvoices: s.rpInvoices.map((x) => (x.id === invId ? { ...x, state: 'Approved', decided: stamp(by) } : x)) }, lineLog(by, `${by} approved ${rpName(i.rp)}’s invoice ${i.file.name}`, i.txs, { rp: i.rp }));
+    return withLog({ ...s, rpInvoices: s.rpInvoices.map((x) => (x.id === invId ? { ...x, state: 'Approved', decided: stamp(by), ...(due ? { due } : {}) } : x)) }, lineLog(by, `${by} approved ${rpName(i.rp)}’s invoice ${i.file.name}${due ? `, to pay by ${due}` : ''}`, i.txs, { rp: i.rp }));
   });
 }
 export function sendBackRpInvoice(invId: string, reason: string, by: string) {

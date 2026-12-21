@@ -13,7 +13,9 @@ import { PreviewSheet, downloadDoc } from '../../components/DocView';
 import { useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { InvoiceSheet, StatusPill, useCommNav, type SetupTab } from './parts';
-import { addDays, sumBy, totalsText, type Result, type Tx } from './engine';
+import { addDays, rpPayWithin, sumBy, totalsText, type Result, type Tx } from './engine';
+import { DateInput } from '../../components/DateInput';
+import type { RpInvoice } from './model';
 import { debitNote, type InvoiceDoc } from './invoice';
 import { acceptRpInvoice, ctxRps, recordRepayment, rpName, sendBackRpInvoice, sendDebitNote, useComm } from './store';
 import { EXCEPTIONS, TO_RECOVER, dayText, money, roundMoney, type Exc } from './model';
@@ -97,10 +99,57 @@ export function ExceptionList({ res, only, onOpenApp, canOpenApp }: { res: Resul
 }
 
 /** The invoices RPs uploaded for the lines GSP asked for: Preview, Accept or Send back. `rp`: one RP's only. */
+/**
+ * Jovial, 21 Dec (engineering walkthrough, R823): Approve asks for the payment due date: today plus the agreement's
+ * Pay within days, editable. Its lines keep that date, and Overdue to pay reads it.
+ */
+export function ApproveRpSheet({ inv, res, onClose, onDone }: { inv: RpInvoice | null; res: Result; onClose: () => void; onDone: (i: RpInvoice, due: string) => void }) {
+  const s = useComm();
+  const first = inv ? inv.txs.map((id) => res.byId.get(id)).find((x): x is Tx => !!x) : undefined;
+  const days = first ? rpPayWithin(s, first) : 0;
+  const [due, setDue] = useState('');
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    setDue(inv ? addDays(todayIso(), days) : '');
+    setTried(false);
+  }, [inv?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const err = !due ? 'Choose the payment due date.' : due < todayIso() ? 'It can’t be before today.' : null;
+  const go = () => {
+    setTried(true);
+    if (err || !inv) return;
+    onDone(inv, due);
+  };
+  return (
+    <Sheet
+      open={!!inv}
+      onClose={onClose}
+      center
+      className="iform"
+      title="Approve invoice"
+      sub={inv ? `${rpName(inv.rp)}: ${inv.file.name}, ${inv.txs.length} ${inv.txs.length === 1 ? 'line' : 'lines'}` : undefined}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={go}>Approve</Button>
+        </>
+      }
+    >
+      <div className="iform__grid">
+        <Field id="crpa-due" label="Payment due date" required error={tried ? err : null} hint={`Today plus the agreement’s ${days} days to pay. The lines become Approved, to pay by this date, and the RP is told.`}>
+          <DateInput id="crpa-due" value={due} invalid={tried && !!err} onChange={({ target: { value } }) => setDue(value)} />
+        </Field>
+      </div>
+    </Sheet>
+  );
+}
+
 export function InvoicesToCheck({ res, rp, who, say, onOpenApp, canOpenApp }: { res: Result; rp?: string; who: Who; say: (m: string) => void; onOpenApp?: (id: string) => void; canOpenApp?: (id: string) => boolean }) {
   const s = useComm();
-  const { ask, dialog } = useAsk();
+  const { dialog } = useAsk();
   const [back, setBack] = useState<string | null>(null);
+  const [approve, setApprove] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ name: string; file: string } | null>(null);
   const toCheck = s.rpInvoices.filter((i) => i.state === 'To check' && (!rp || i.rp === rp));
   return (
@@ -139,18 +188,9 @@ export function InvoicesToCheck({ res, rp, who, say, onOpenApp, canOpenApp }: { 
                   </Button>
                   <Button
                     size="sm"
-                    onClick={() =>
-                      ask(
-                        `Accept ${rpName(i.rp)}’s invoice ${i.file.name}?`,
-                        'Accept',
-                        <p>
-                          {txs.length} {txs.length === 1 ? 'line becomes' : 'lines become'} Approved, to pay within the agreement’s days. {rpName(i.rp)} is told (N20).
-                        </p>,
-                        () => (acceptRpInvoice(i.id, who.name), say(`${i.file.name} accepted: ${txs.length} ${txs.length === 1 ? 'line' : 'lines'} Approved.`)),
-                      )
-                    }
+                    onClick={() => setApprove(i.id)}
                   >
-                    Accept
+                    Approve
                   </Button>
                 </span>
               </li>
@@ -170,6 +210,16 @@ export function InvoicesToCheck({ res, rp, who, say, onOpenApp, canOpenApp }: { 
           sendBackRpInvoice(i.id, reason, who.name);
           say(`${i.file.name} sent back to ${rpName(i.rp)}.`);
           setBack(null);
+        }}
+      />
+      <ApproveRpSheet
+        inv={s.rpInvoices.find((i) => i.id === approve) ?? null}
+        res={res}
+        onClose={() => setApprove(null)}
+        onDone={(i, due) => {
+          acceptRpInvoice(i.id, who.name, due);
+          say(`${i.file.name} approved: ${i.txs.length} ${i.txs.length === 1 ? 'line' : 'lines'} Approved, to pay by ${dayText(due)}.`);
+          setApprove(null);
         }}
       />
       {preview && <PreviewSheet d={preview} open onClose={() => setPreview(null)} />}

@@ -1,6 +1,6 @@
-// RP Admin › Commission in Nesil's layout (15 Dec): Statement in the page head (a month's CSV), Invoices to send with
-// Asked on and the "n ticked · amount" footer, her lines table (Fee, Paid, Invoice) and her student cards; the
-// master partner's page in the same frame. Desktop and phone; no page errors.
+// RP Admin › Commission in Nesil's layout (15 Dec): Statement in the page head (a month's CSV); 21 Dec (R820, R821):
+// Finance's lines table, the lines GSP asked for ticked in it with the "n ticked · amount" bar, Upload invoice with no
+// invoice number; the master partner's page in the same frame. Desktop and phone; no page errors.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,27 +21,32 @@ const open = async (b, role, width) => {
     const tab = (n) => p.locator('main [role=tab]', { hasText: new RegExp('^' + n) }).first();
     await p.locator('main .ihead #ern-stmt').waitFor({ timeout: 20000 }).catch(() => {});
     ok(await p.locator('main .ihead #ern-stmt').isVisible(), `${width}px: Statement in the page head`);
-    // Invoices to send: Asked on, and the footer counts the ticked lines and their total
-    await tab('Invoices to send').click(); await wait(400);
-    const head = await p.locator('main .ern-sendtab thead').innerText();
-    ok(/Asked on/.test(head), `${width}px: Invoices to send has Asked on`);
-    const asked = await p.locator('main .ern-sendtab tbody tr:not(.is-review) td.ern-date').allInnerTexts();
-    ok(asked.length > 0 && asked.every((x) => /\d{1,2} \w{3} \d{4}/.test(x)), `${width}px: each line to send says when GSP asked (${asked.join(', ')})`);
-    const n = asked.length;
-    let foot = await p.locator('main .ern-send__foot').innerText();
-    ok(new RegExp(`^${n} ticked · [A-Z]{3} [\\d,.]+`).test(foot), `${width}px: footer "${foot}"`);
-    await p.locator('main .ern-sendtab tbody tr:not(.is-review) .ern-tick .check__label').first().click(); await wait(200);
-    foot = await p.locator('main .ern-send__foot').innerText();
-    ok(new RegExp(`^${n - 1} ticked`).test(foot) || (n === 1 && /Tick the lines/.test(foot)), `${width}px: unticking one updates the footer (${foot})`);
-    ok(await p.getByRole('button', { name: 'Upload invoice' }).count() > 0 && await p.getByRole('button', { name: /Download GSP/ }).count() > 0, `${width}px: Download GSP’s invoice and Upload invoice kept`);
-    ok(/In review|Invoice in review/.test(await p.locator('main').innerText()), `${width}px: a line on a sent invoice shows In review`);
-    // Commission lines: her columns
+    // Jovial, 21 Dec (R820): one lines table (Finance's); the lines GSP asked for are ticked there, and the bar counts them
     await tab('Commission lines').click(); await wait(400);
+    ok(!(await p.locator('main .ern-card').count()) && !(await tab('Invoices to send').count()), `${width}px R820: no student cards, no Invoices to send tab`);
+    const boxes = p.locator('main table.cln-tab tbody .cln-tick input[type=checkbox]');
+    const n = await boxes.count();
+    ok(n > 0, `${width}px: the lines GSP asked to invoice can be ticked (${n})`);
+    await p.evaluate(() => document.getElementById('cearn-all').click()); await wait(300);
+    let bar = await p.locator('main .cln-bulk').innerText();
+    ok(new RegExp(`^${n} ticked · [A-Z]{3} [\\d,.]+`).test(bar.trim()), `${width}px: the bar "${bar.split('\n')[0]}"`);
+    ok(await p.locator('main .cln-bulk').getByRole('button', { name: 'Upload invoice' }).count() === 1 && await p.locator('main .cln-bulk').getByRole('button', { name: /Download GSP/ }).count() === 1, `${width}px: Upload invoice and Download GSP’s invoice on the ticked lines`);
+    // R821: Upload invoice asks no invoice number
+    await p.locator('main .cln-bulk').getByRole('button', { name: 'Upload invoice' }).click(); await wait(400);
+    const sh = await p.locator('.sheet').last().innerText();
+    ok(/Upload invoice/.test(sh) && !/Invoice number/.test(sh) && !(await p.locator('#cup-no').count()) && (await p.locator('#cup-lines input:checked').count()) === n, `${width}px R821: no invoice number; the ticked lines are on it`);
+    await p.keyboard.press('Escape'); await wait(300);
+    // the row's own menu has Upload invoice
+    const id = (await p.locator('main table.cln-tab tbody tr').filter({ has: p.locator('.cln-tick input') }).first().locator('.cln-id').innerText()).trim();
+    await p.locator(`#cearn-m-${id}`).click().catch(async () => { await p.locator(`[id="cearn-m-${id}"] button, button[aria-label="More for ${id}"]`).first().click(); }); await wait(300);
+    const items = (await p.getByRole('menuitem').allInnerTexts()).map((x) => x.trim());
+    ok(items.some((x) => /^Upload invoice/.test(x)), `${width}px: ${id}'s menu: ${items.join(', ')}`);
+    await p.keyboard.press('Escape'); await wait(200);
+    ok(/Invoice in review|In review/.test(await p.locator('main').innerText()), `${width}px: a line on a sent invoice shows In review`);
     if (width > 900) {
-      const cols = (await p.locator('main .ern-lines thead th').allInnerTexts()).map((x) => x.split('\n')[0].trim());
-      ok(cols.join('|') === 'Student and course|What it’s for|Fee|Amount|Status|Paid|Invoice', `${width}px: lines columns ${cols.join('|')}`);
+      const cols = (await p.locator('main .ern-lines thead th').allInnerTexts()).map((x) => x.split('\n')[0].trim()).filter((x) => x && !/^(Tick every|Actions)/.test(x));
+      ok(cols.join('|') === 'Line|Student|University and course|Your invoice|Amount|Due and dated|Status', `${width}px: lines columns ${cols.join('|')}`);
     }
-    ok((await p.locator('main .ern-card').count()) > 0, `${width}px: a card for each student`);
     // the statement: a month's CSV, from our lines
     await p.locator('#ern-stmt').click(); await wait(400);
     ok(/Commission statement/.test(await p.locator('.sheet').innerText()), `${width}px: Statement opens the month's statement`);
@@ -56,6 +61,7 @@ const open = async (b, role, width) => {
   }
   {
     const { ctx, p, errs } = await open(b, 'master-partner', 1440);
+    await p.locator('main [role=tab]', { hasText: /^Commission lines/ }).first().click().catch(() => {}); await wait(400);
     ok(/^Commission$/.test((await p.locator('main h1').first().innerText()).trim()) && (await p.locator('main .ern-lines').count()) === 1, 'MP: Commission in her frame, the lines in a card');
     ok((await p.locator('main .ern-lines tbody tr').count()) > 0 && /RP/.test(await p.locator('main .ern-lines thead').innerText()), 'MP: its lines with the RP each is for');
     ok(!errs.length, `MP: no page errors ${errs.join(' | ')}`);
