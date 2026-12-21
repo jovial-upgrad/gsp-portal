@@ -135,6 +135,7 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   // chat (28 Oct): the agency and its GSP contact; nothing answers on its own
   await p.fill('#achat-input', 'Where is it now?'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   ok('sent: the message shows, no Thinking, no Assist message', !(await p.$('.athink')) && (await p.$$eval('.msg--you', (e) => e[e.length - 1].textContent)).includes('Where is it now?') && !(await p.$('.msg--ai')));
+  await p.waitForSelector('.msg--typing', { state: 'detached', timeout: 8000 }).catch(() => {}); await p.waitForTimeout(300);
   await p.fill('#achat-input', 'Thanks'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   ok('…a second message shows too', (await p.$$eval('.msg--you', (e) => e[e.length - 1].textContent)).includes('Thanks'));
 
