@@ -27,6 +27,8 @@ export function Applications({
   scrollTop,
   onOpenStudent,
   onFindCourses,
+  writer,
+  agency,
 }: {
   apps: Application[];
   setApps: (fn: (l: Application[]) => Application[]) => void;
@@ -41,6 +43,10 @@ export function Applications({
   scrollTop: () => void;
   onOpenStudent: (id: string, tab?: RecordTab) => void;
   onFindCourses: () => void;
+  /** Q-C10 (21 Dec): a Master Partner's user writing on its RP's behalf: their own name and the Master Partner's, for the chat. */
+  writer?: { name: string; mp: string };
+  /** The agency the portal is for (its own applications carry no `rp`): N3's line in Logs names it. */
+  agency?: string;
 }) {
   const [list, setList] = useState<ListState>(NEW_LIST);
   const [openId, setOpenId] = useState<string | null>(start?.open ?? null);
@@ -79,6 +85,8 @@ export function Applications({
           s={students.find((s) => s.id === open.studentId)!}
           team={team}
           me={me}
+          writer={writer}
+          agency={agency}
           tab={tab}
           setTab={setTab}
           update={(fn) => setApps((l) => l.map((x) => (x.id === open.id ? fn(x) : x)))}

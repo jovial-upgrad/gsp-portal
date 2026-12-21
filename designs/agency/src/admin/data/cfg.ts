@@ -54,6 +54,7 @@ import { REJECT_REASONS } from '../../institution/applications/review';
 import { GSP_USER } from '../user';
 import { setCourseTagSource } from '../../data/courseTags';
 import { setDormantMonthsSource } from '../../data/rpStanding';
+import { sampleSystemEmails, setSystemEmailSource, type SystemEmail } from '../../data/systemEmails';
 import { sampleDashAccess, type DashAccess } from '../../insights/access';
 
 /** Everything GSP Admin configures, kept in one shared store; each change is logged. */
@@ -72,6 +73,8 @@ export type Cfg = {
   tasks: WorkTask[];
   waits: Wait[];
   emails: EmailGroup[];
+  /** Q-C9 (Jovial, 21 Dec): the emails the portal sends on its own (N3 first), each on or off, with its limit. */
+  systemEmails: SystemEmail[];
   bdm: BdmRow[];
   /** Weekly exchange rates, this week first. */
   fx: FxWeek[];
@@ -116,6 +119,7 @@ export const sampleCfg = (): Cfg => {
     tasks: runRules(taskRules, sampleRecords(GSP_USER), queues, regions, users, calendars),
     waits: waitsFor(),
     emails: sampleEmails(users),
+    systemEmails: sampleSystemEmails(),
     bdm: sampleBdm(),
     fx: sampleFx(),
     living: sampleLiving(),
@@ -159,6 +163,8 @@ const subscribe = (f: () => void) => {
 };
 // the dormant rule reads Admin's setting (never seeding the store from inside it: the store's own seed reads RPs)
 setDormantMonthsSource(() => cfg?.rpDormantMonths);
+// the portals read the emails GSP sends (N3) through data/systemEmails.ts (the seeded setting until Admin's store is built)
+setSystemEmailSource(() => cfg?.systemEmails ?? sampleSystemEmails());
 // Course search reads Admin's Course tags in use through data/courseTags.ts
 setCourseTagSource(() => cfgState().tags.filter((t) => t.on).map((t) => t.name));
 /** The configuration, for any role's page: it redraws when Admin saves a change. */

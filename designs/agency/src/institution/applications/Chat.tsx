@@ -208,7 +208,7 @@ export function Chat({
       <ol className="achat__list" ref={list} aria-live="polite" aria-relevant="additions">
         {msgs.length === 0 && (
           <li className="achat__empty">
-            <p>{viewOnly ? 'No messages yet.' : 'No messages yet. Write to the RP below, or use Request document or Request conditions.'}</p>
+            <p>{viewOnly ? 'No messages yet.' : 'No messages yet. Write to the RP, or request a document.'}</p>
           </li>
         )}
         <AnimatePresence initial={false}>
@@ -232,7 +232,7 @@ export function Chat({
                   <p className="msg__who">
                     {m.from === 'gsp' ? (m.name === g.name ? 'You' : m.name) : m.name}
                     {m.from === 'gsp' && m.name !== g.name && <span className="msg__role"> · GSP</span>}
-                    {m.from === 'you' && <span className="msg__role"> · RP</span>}
+                    {m.from === 'you' && <span className="msg__role">{m.mp ? ` · ${m.mp} for ${agency}` : ' · RP'}</span>}
                     {m.via === 'email' && <span className="msg__role"> · by email</span>}
                     <span className="msg__time"> · {when(m.at)}</span>
                   </p>

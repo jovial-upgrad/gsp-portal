@@ -98,6 +98,8 @@ export function AppDetail({
   onOpenStudent,
   say,
   onOpenApp,
+  writer,
+  agency,
 }: {
   a: Application;
   s: Student;
@@ -114,6 +116,10 @@ export function AppDetail({
   say: (m: string) => void;
   /** Opens another application: the other end of a deferral (Q10, 2 Dec). */
   onOpenApp?: (id: string) => void;
+  /** Q-C10 (21 Dec): a Master Partner's user writing on its RP's behalf. */
+  writer?: { name: string; mp: string };
+  /** The agency the portal is for, for N3's line in Logs. */
+  agency?: string;
 }) {
   // 6 Nov (access sheet): RP Branch Manager and RP Counsellor see no commission
   const noBaseCommission = useHides('app.base-commission');
@@ -177,13 +183,8 @@ export function AppDetail({
       files: [...x.files, { name: n.title, file, from: 'you', at: now, status: 'checking', via: 'request', req: n.id }],
       history: [...x.history, { at: now, who: 'you', text: `Uploaded the ${named(n.title)} GSP asked for`, by: me }, ...(note ? [{ at: now, who: 'ai' as const, text: `GSP Assist read it first: ${note}` }] : [])],
     }));
+    // Q-C7 (21 Dec): nothing in the chat answers on its own; GSP replies when it does
     say(`${n.title} sent to ${n.request?.by ?? 'GSP'}.`);
-    timers.current.push(
-      window.setTimeout(() => {
-        const at = Date.now();
-        update((x) => ({ ...x, chat: [...x.chat, { id: `m${at}`, at, from: 'gsp', name: n.request?.by ?? gsp.name, text: `Thanks, got the ${named(n.title)}. I’ll take it from here.` }] }));
-      }, reduce ? 300 : 1800),
-    );
   };
 
   // an offer's conditions, answered in the form and sent to GSP together
@@ -199,12 +200,6 @@ export function AppDetail({
     }));
     setAnswering(null);
     say(`${n.title} sent to ${by}.`);
-    timers.current.push(
-      window.setTimeout(() => {
-        const at = Date.now();
-        update((x) => ({ ...x, chat: [...x.chat, { id: `m${at}`, at, from: 'gsp', name: by, text: `Thanks, got the ${named(n.title)}. I’ll check them and send them to ${c.uni.name}.` }] }));
-      }, reduce ? 300 : 1800),
-    );
   };
 
   // GSP Assist reads a file for a need; a request goes on to GSP as soon as it reads as right
@@ -281,10 +276,10 @@ export function AppDetail({
     update((x) => ({
       ...x,
       chased: now,
-      history: [...x.history, { at: now, who: 'you', text: `Asked GSP to chase ${c.uni.name}`, by: me }, { at: now, who: 'gsp', text: `Reminded ${c.uni.name} about the decision`, by: gsp.name }],
-      chat: [...x.chat, { id: `m${now}`, at: now, from: 'gsp', name: gsp.name, text: `I’ve asked ${c.uni.name} for an update and flagged it as overdue. I’ll post their reply here.` }],
+      // Q-C7 (21 Dec): the request is the agency's; GSP's reply and reminder are GSP's to make, never made up here
+      history: [...x.history, { at: now, who: 'you', text: `Asked GSP to chase ${c.uni.name}`, by: me }],
     }));
-    say(`GSP is chasing ${c.uni.name}. ${gsp.first} will post the reply in the chat.`);
+    say(`Asked GSP to chase ${c.uni.name}. ${gsp.first} will reply in the chat.`);
   };
 
   // the visa is lodged by the agency or by GSP: asking GSP hands the step over
@@ -295,7 +290,6 @@ export function AppDetail({
       visaBy: 'gsp',
       needs: x.needs.filter((n) => n.id !== 'visa'),
       history: [...x.history, { at: now, who: 'you', text: 'Asked GSP to lodge the visa', by: me }],
-      chat: [...x.chat, { id: `m${now}`, at: now, from: 'gsp', name: gsp.name, text: `Happy to. I’ll lodge ${s.first}’s visa and upload the lodgement proof here.` }],
     }));
     say(`GSP will lodge ${s.first}’s visa.`);
   };
@@ -478,7 +472,7 @@ export function AppDetail({
           >
             {shownTab === 'commission' && <AppCommissionTab a={a} s={s} rpOnly />}
             {shownTab === 'chat' && (
-              <Assist a={a} s={s} me={me} update={update} onNeedFile={(n, file) => takeFile(n, file)} onForm={setAnswering} say={say} closed={a.deferredTo ? <DeferredFoot a={a} onOpenApp={onOpenApp} /> : undefined} />
+              <Assist a={a} s={s} me={me} writer={writer} agency={agency} update={update} onNeedFile={(n, file) => takeFile(n, file)} onForm={setAnswering} say={say} closed={a.deferredTo ? <DeferredFoot a={a} onOpenApp={onOpenApp} /> : undefined} />
             )}
             {shownTab === 'documents' && (
               <DocsTab

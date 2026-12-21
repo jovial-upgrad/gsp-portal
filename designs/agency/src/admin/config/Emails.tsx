@@ -11,6 +11,7 @@ import type { EmailGroup, EmailPerm } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
 import { EditActions, History, Panel, useAsk } from './parts';
 import { MailCategories } from './MailCategories';
+import { SystemEmails } from './SystemEmails';
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 const dateText = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -191,6 +192,8 @@ export function Emails({ cfg, change, say }: ConfigProps) {
       </div>
       {/* Jovial, 3 Dec: the mail categories every role's Inbox offers, kept here */}
       <MailCategories change={change} say={say} />
+      {/* Q-C9 (Jovial, 21 Dec): the emails the portal sends on its own, N3 first */}
+      <SystemEmails cfg={cfg} change={change} say={say} />
       <History log={cfg.log} area="Emails" />
       {asking}
 
