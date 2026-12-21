@@ -213,11 +213,11 @@ const BRANCHES: Record<string, Omit<Branch, 'id' | 'contact'>[]> = {
 const TEAM: Record<string, [string, TeamRole, number, string, boolean?][]> = {
   'rp-brightpath': [
     ['Karthik Nair', 'Counsellor', 0, '98450 22113'],
-    ['Divya Shetty', 'Branch Admin', 1, '98201 76420'],
+    ['Divya Shetty', 'Branch Manager', 1, '98201 76420'],
     ['Rahul Hegde', 'Counsellor', 1, '99001 34512', true],
   ],
   'rp-horizon': [
-    ['Vikram Desai', 'Branch Admin', 1, '98221 40087'],
+    ['Vikram Desai', 'Branch Manager', 1, '98221 40087'],
     ['Priya Nair', 'Counsellor', 0, '98190 55231'],
     ['Rohit Kulkarni', 'Counsellor', 1, '97300 12984'],
     ['Sneha Patil', 'Counsellor', 2, '98600 77412'],
@@ -225,7 +225,7 @@ const TEAM: Record<string, [string, TeamRole, number, string, boolean?][]> = {
   'rp-delhi': [['Neha Sharma', 'Counsellor', 0, '98111 20456']],
   'rp-kathmandu': [['Sita Karki', 'Counsellor', 1, '980 114 5521']],
   'rp-saigon': [
-    ['Minh Nguyen', 'Branch Admin', 1, '90 822 3141'],
+    ['Minh Nguyen', 'Branch Manager', 1, '90 822 3141'],
     ['Thu Le', 'Counsellor', 0, '90 711 5620'],
   ],
   'rp-hanoi': [['Quang Do', 'Counsellor', 0, '90 845 1102']],

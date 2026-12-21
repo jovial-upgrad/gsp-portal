@@ -156,6 +156,17 @@ export function setCfg(fn: (c: Cfg) => Cfg) {
   cfg = next;
   subs.forEach((f) => f());
 }
+/**
+ * A CSV export, for Admin › Logs (Jovial, 21 Dec: every export is logged, the Institution partners list's too). The
+ * user's email, role and region come from Admin's Users, by name.
+ */
+export function logCsvExport(d: { who: string; area: string; text: string; records: number; filters: string }) {
+  setCfg((c) => {
+    const u = c.users.find((x) => x.name === d.who);
+    const entry = { id: `dl-${Date.now()}-${c.log.length}`, at: Date.now(), kind: 'download' as const, format: 'CSV', email: u?.email, role: u?.role, region: u?.regions.join(', '), ...d };
+    return { ...c, log: [entry, ...c.log] };
+  });
+}
 /** Back to the seeded configuration (tests). */
 export const resetCfg = () => setCfg(() => sampleCfg());
 const subscribe = (f: () => void) => {

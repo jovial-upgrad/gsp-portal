@@ -2,10 +2,10 @@ import { partnerManagerFor, type Contact } from './partners';
 import type { Member, TeamRole } from './students';
 
 /**
- * The roles (RP Admin only, Nesil 29 Oct). An RP Admin sees and manages everything; a Branch Admin, their branch;
+ * The roles (RP Admin only, Nesil 29 Oct). An RP Admin sees and manages everything; a Branch Manager, their branch;
  * a Counsellor, only their own students and applications.
  */
-export const TEAM_ROLES: TeamRole[] = ['RP Admin', 'Branch Admin', 'Counsellor'];
+export const TEAM_ROLES: TeamRole[] = ['RP Admin', 'Branch Manager', 'Counsellor'];
 
 /** One of the agency's offices. The head office is the one it registered with; it can't be removed. */
 export type Branch = { id: string; name: string; country: string; state: string; city: string; main?: boolean };
@@ -28,10 +28,10 @@ export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.tri
 export const lastAdmin = (team: Member[], m: Member) => m.role === 'RP Admin' && team.filter((x) => x.role === 'RP Admin').length === 1;
 
 /**
- * Which of the agency's roles may see commissions (the access sheet, 6 Nov: Branch Admin and Counsellor have
+ * Which of the agency's roles may see commissions (the access sheet, 6 Nov: Branch Manager and Counsellor have
  * commission –).
  */
-export const ROLE_SEES_COMMISSION: Record<TeamRole, boolean> = { 'RP Admin': true, 'Branch Admin': false, Counsellor: false };
+export const ROLE_SEES_COMMISSION: Record<TeamRole, boolean> = { 'RP Admin': true, 'Branch Manager': false, Counsellor: false };
 export const seesCommission = (role: TeamRole) => ROLE_SEES_COMMISSION[role];
 
 /** The admin role (Demo 1): the agency's admins, at least one always. */
@@ -51,6 +51,6 @@ export function setAdmins<M extends { id: string; name: string; role: TeamRole }
   const next = team.map((m) => (ids.includes(m.id) ? { ...m, role: ADMIN_ROLE } : was.has(m.id) ? { ...m, role: stepDown } : m));
   return { team: next, added, removed };
 }
-/** "Admins changed: Divya Shetty added; Asha Menon now Branch Admin", for the log. */
+/** "Admins changed: Divya Shetty added; Asha Menon now Branch Manager", for the log. */
 export const adminLogLine = (added: { name: string }[], removed: { name: string }[], stepDown: TeamRole) =>
   `Admins changed: ${[added.length ? `${added.map((m) => m.name).join(', ')} made ${ADMIN_ROLE}` : '', removed.length ? `${removed.map((m) => m.name).join(', ')} now ${stepDown}` : ''].filter(Boolean).join('; ')}`;

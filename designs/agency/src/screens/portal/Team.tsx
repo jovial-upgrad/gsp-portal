@@ -36,7 +36,7 @@ const location = (b: Pick<Branch, 'city' | 'state' | 'country'>) => [b.city, b.s
  * it is and its branch BDM, set by the system (GSP's partner manager for its city, or the agency's own; just the
  * name, Nesil 30 Oct), and how many of the team work there; Add branch, Edit, Remove (not the head office; its
  * people move to the head office).
- * **Team**: each member's name and email, phone, role (RP Admin, Branch Admin or Counsellor) and branch; Invite team
+ * **Team**: each member's name and email, phone, role (RP Admin, Branch Manager or Counsellor) and branch; Invite team
  * member, Edit (role and branch included, so a member moves branch here), Remove (not yourself, not the last RP
  * Admin; their students move to you). The team is the one Students picks counsellors from.
  */

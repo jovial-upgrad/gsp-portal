@@ -1,7 +1,7 @@
 // Jovial, 21 Dec (R740–R745): Students after the three-way comparison. GSP's list by recruitment partner (column,
 // filter, 20 a page, no counsellor pencil, no Counsellor or Consent filter); the counsellor is whoever added the student
 // (no "No counsellor"); only GSP · Admissions changes students; no other-agency passport check (Phase 2); no Counsellor
-// filter for a Counsellor; "Branch Admin"; the Master Partner's subtitle and Counsellor filter.
+// filter for a Counsellor; "Branch Manager"; the Master Partner's subtitle and Counsellor filter.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,11 +83,11 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await ctx.close();
   }
 
-  // the role list says Branch Admin
+  // the role list says Branch Manager
   {
     const { p, ctx } = await open('rp-branch');
     const html = await p.content();
-    ok(!/Branch Manager/.test(html) && /Branch Admin/.test(html), 'the branch seat reads Branch Admin');
+    ok(!/Branch Manager/.test(html) && /Branch Manager/.test(html), 'the branch seat reads Branch Manager');
     await ctx.close();
   }
 

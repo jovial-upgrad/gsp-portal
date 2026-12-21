@@ -20,7 +20,7 @@ export type Account = { name: string; first: string; email: string; agency: stri
 const ACCOUNTS: Account[] = [
   { name: 'Nesil Noble', first: 'Nesil', email: 'nesil@upgard.com', aliases: ['nesil@upgrad.com'], agency: HOME_RP, role: 'RP Admin' },
   { name: 'Ananya Rao', first: 'Ananya', email: 'ananya@horizonoverseas.in', agency: HOME_RP, role: 'RP Admin' },
-  { name: 'Vikram Desai', first: 'Vikram', email: 'vikram@horizonoverseas.in', agency: `${HOME_RP} · Pune`, role: 'Branch admin' },
+  { name: 'Vikram Desai', first: 'Vikram', email: 'vikram@horizonoverseas.in', agency: `${HOME_RP} · Pune`, role: 'Branch manager' },
   { name: 'Rahul Verma', first: 'Rahul', email: 'rahul@horizonoverseas.in', agency: `${HOME_RP} · Lucknow`, role: 'Counsellor' },
   { name: 'Lan Tran', first: 'Lan', email: 'lan@saigonbridge.vn', agency: 'Saigon Bridge Education', role: 'RP Admin' },
 ];

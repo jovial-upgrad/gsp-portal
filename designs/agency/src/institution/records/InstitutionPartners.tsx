@@ -1,3 +1,4 @@
+import { logCsvExport } from '../../admin/data/cfg';
 import { useEffect, useState } from 'react';
 import { EditOnly } from '../../proto/viewOnly';
 import { Sheet } from '../../components/Sheet';
@@ -68,15 +69,19 @@ export function InstitutionPartners(props: PageProps & { appsByUni: Record<strin
         <Button
           variant="secondary"
           iconLeft={<Icon name="download" size={18} />}
-          onClick={() =>
+          onClick={() => {
+            // Jovial, 21 Dec: the list's own columns, as it's filtered (no Country or extra columns); a toast; Admin's Logs
             downloadCsv('institution-partners.csv', [
-              ['Partner', 'Type', 'Country', 'Universities', 'Relationship manager', 'Status', 'Agreement starts', 'Agreement ends', 'Agreement'],
+              ['Partner', 'Type', 'Universities', 'Relationship manager', 'Agreement starts', 'Agreement ends', 'Agreement', 'Status'],
               ...rows.map((p) => {
                 const a = agreementOf(p);
-                return [p.name, p.type, p.country, unisOf(p).map((u) => uniName(u.id)).join('; '), p.rm, p.status, a?.start ?? '', a?.perpetual ? 'Perpetual' : a?.end ?? '', agreementState(p)];
+                return [p.name, p.type, unisOf(p).length, p.rm, a?.start ?? '', a ? agreementEndText(a) : 'No agreement yet', agreementState(p), p.status];
               }),
-            ])
-          }
+            ]);
+            const filters = [q.trim() && `Search: ${q.trim()}`, type.length && `Type: ${type.join(', ')}`, status.length && `Status: ${status.join(', ')}`, rm.length && `Relationship manager: ${rm.join(', ')}`, country.length && `Country: ${country.join(', ')}`, stage && `Tile: ${TILES.find((t) => t.key === stage)?.label ?? stage}`].filter(Boolean).join('; ');
+            logCsvExport({ who: me, area: 'Institution partners', text: 'institution-partners.csv', records: rows.length, filters: filters || 'None' });
+            say(`${rows.length} institution ${rows.length === 1 ? 'partner' : 'partners'} exported.`);
+          }}
         >
           Export as CSV
         </Button>

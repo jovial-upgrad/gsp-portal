@@ -121,7 +121,7 @@ export function AppDetail({
   /** The agency the portal is for, for N3's line in Logs. */
   agency?: string;
 }) {
-  // 6 Nov (access sheet): RP Branch Admin and RP Counsellor see no commission
+  // 6 Nov (access sheet): RP Branch Manager and RP Counsellor see no commission
   const noBaseCommission = useHides('app.base-commission');
   const reduce = useReducedMotion();
   const c = courseOf(a);

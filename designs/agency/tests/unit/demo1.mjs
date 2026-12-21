@@ -48,8 +48,8 @@ try {
   // admins
   const team = [{ id: 'a', name: 'A', role: 'RP Admin' }, { id: 'b', name: 'B', role: 'Counsellor' }];
   ok('admins: at least one, always', T.setAdmins(team, [], 'Counsellor') === null);
-  const tr = T.setAdmins(team, ['b'], 'Branch Admin');
-  ok('admins: transfer makes B the admin and A the role picked', tr.team.find((m) => m.id === 'b').role === 'RP Admin' && tr.team.find((m) => m.id === 'a').role === 'Branch Admin' && T.adminLogLine(tr.added, tr.removed, 'Branch Admin') === 'Admins changed: B made RP Admin; A now Branch Admin');
+  const tr = T.setAdmins(team, ['b'], 'Branch Manager');
+  ok('admins: transfer makes B the admin and A the role picked', tr.team.find((m) => m.id === 'b').role === 'RP Admin' && tr.team.find((m) => m.id === 'a').role === 'Branch Manager' && T.adminLogLine(tr.added, tr.removed, 'Branch Manager') === 'Admins changed: B made RP Admin; A now Branch Manager');
   // 8 Dec (Jovial): no commission statements recipient anywhere
   ok('no commission statements recipient', !('cemail' in Su.SAMPLE) && !('commissionUser' in R) && !('commissionUsers' in T));
 
