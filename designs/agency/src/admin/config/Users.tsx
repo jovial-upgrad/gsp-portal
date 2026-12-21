@@ -70,7 +70,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
     setStatus('');
   };
   const send = (u: User) => {
-    change('Create roles', `Sent a login mail to ${u.name} (${u.email})`, (c) => ({ ...c, users: c.users.map((x) => (x.id === u.id ? { ...x, status: x.status === 'Active' ? 'Active' : 'Invitation sent', sentAt: Date.now() } : x)) }));
+    change('Users', `Sent a login mail to ${u.name} (${u.email})`, (c) => ({ ...c, users: c.users.map((x) => (x.id === u.id ? { ...x, status: x.status === 'Active' ? 'Active' : 'Invitation sent', sentAt: Date.now() } : x)) }));
     say(`Login mail sent to ${u.email}. Its link works for 7 days.`);
   };
   return (
@@ -81,7 +81,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
           iconLeft={<Icon name="download" size={18} />}
           onClick={() => {
             downloadCsv('gsp-users.csv', [['Name', 'Email', 'Phone', 'Role', 'Title', 'Sales region', 'Login'], ...rows.map((u) => [u.name, u.email, `${u.dial} ${u.phone}`, u.role, u.title, regionsText(u), u.status])]);
-            change('Create roles', `Exported ${rows.length} users as CSV`, (c) => c);
+            change('Users', `Exported ${rows.length} users as CSV`, (c) => c);
             say(`${rows.length} users exported as CSV.`);
           }}
         >
@@ -179,7 +179,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
         )}
         <Pager pg={pg} what="users" />
       </section>
-      <History log={cfg.log} area="Create roles" />
+      <History log={cfg.log} area="Users" />
 
       <UserDialog
         open={!!edit}
@@ -192,7 +192,7 @@ export function Users({ cfg, change, say }: ConfigProps) {
           const was = cfg.users.find((x) => x.id === u.id);
           const next: User = andSend ? { ...u, status: 'Invitation sent', sentAt: Date.now() } : u;
           if (!was) {
-            change('Create roles', `Created ${u.name}: ${u.role}, ${regionsText(u)}${andSend ? ', and sent a login mail' : ''}`, (c) => ({ ...c, users: [next, ...c.users] }));
+            change('Users', `Created ${u.name}: ${u.role}, ${regionsText(u)}${andSend ? ', and sent a login mail' : ''}`, (c) => ({ ...c, users: [next, ...c.users] }));
             say(andSend ? `${u.name} added. Login mail sent to ${u.email}; its link works for 7 days.` : `${u.name} added.`);
           } else {
             // an edit is asked first, with what changes (Nesil, 3 Nov)
@@ -221,17 +221,17 @@ export function Users({ cfg, change, say }: ConfigProps) {
           const u = x.user;
           const set = (fn: (y: User) => User) => (c: Cfg) => ({ ...c, users: c.users.map((y) => (y.id === u.id ? fn(y) : y)) });
           if (x.kind === 'edit') {
-            change('Create roles', `Edited ${x.next.name}: ${x.changes.join('; ') || 'no field changes'}${x.andSend ? ', and sent a login mail' : ''}`, set(() => x.next));
+            change('Users', `Edited ${x.next.name}: ${x.changes.join('; ') || 'no field changes'}${x.andSend ? ', and sent a login mail' : ''}`, set(() => x.next));
             say(x.andSend ? `${x.next.name} saved. Login mail sent to ${x.next.email}.` : `${x.next.name} saved.`);
           } else if (x.kind === 'mail') send(u);
           else if (x.kind === 'deactivate') {
-            change('Create roles', `Deactivated ${u.name}`, set((y) => ({ ...y, status: 'Deactivated' })));
+            change('Users', `Deactivated ${u.name}`, set((y) => ({ ...y, status: 'Deactivated' })));
             say(`${u.name} deactivated. They can’t sign in until you reactivate them.`);
           } else if (x.kind === 'reactivate') {
-            change('Create roles', `Reactivated ${u.name}`, set((y) => ({ ...y, status: 'Active' })));
+            change('Users', `Reactivated ${u.name}`, set((y) => ({ ...y, status: 'Active' })));
             say(`${u.name} reactivated. They can sign in again.`);
           } else {
-            change('Create roles', `Deleted ${u.name} (${u.role})`, (c) => ({
+            change('Users', `Deleted ${u.name} (${u.role})`, (c) => ({
               ...c,
               users: c.users.filter((y) => y.id !== u.id),
               queues: c.queues.map((q) => ({ ...q, lead: q.lead === u.id ? '' : q.lead, members: q.members.filter((m) => m !== u.id) })),
