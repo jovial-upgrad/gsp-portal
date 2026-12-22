@@ -13,7 +13,7 @@ import { FeeRows } from './AppFees';
 import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
 import { creditFollows } from './engine';
-import { addLines, changeAmounts, commState, recordClawback, studentWithdrew } from './store';
+import { addLines, changeAmounts, commState, ctxRps, ctxUnis, recordClawback, studentWithdrew, uniCurrency } from './store';
 import type { Enrolment } from './model';
 import { ACTION_FROM, MINUS_TYPES, addableOf, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
@@ -800,29 +800,44 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
   const [tried, setTried] = useState(false);
   const [chosen, setChosen] = useState('');
   const [q, setQ] = useState('');
+  // Jovial, 22 Dec (R862): with no application, whose line it is (the university or the RP) and its currency
+  const [ownUni, setOwnUni] = useState('');
+  const [ownRp, setOwnRp] = useState('');
+  const [ownCur, setOwnCur] = useState('');
   useEffect(() => {
     setRows([blank()]);
     setReason('');
     setTried(false);
     setChosen('');
     setQ('');
+    setOwnUni('');
+    setOwnRp('');
+    setOwnCur('');
   }, [given, side]); // eslint-disable-line react-hooks/exhaustive-deps
   if (given === null) return null;
   const picking = given === '';
   const app = given || chosen;
   const a = app ? res.byApp.get(app) : undefined;
-  const cur = a?.summary.currency ?? (picking ? pick?.find((x) => x.id === app)?.currency : currency) ?? '';
+  // R862: the Application is optional on Commission lines; without one, the line names its university or RP
+  const loose = picking && !app;
+  const needUni = loose && rows.some((r) => r.side === 'uni');
+  const needRp = loose && rows.some((r) => r.side === 'rp');
+  const cur = loose ? ownCur : a?.summary.currency ?? (picking ? pick?.find((x) => x.id === app)?.currency : currency) ?? '';
+  // the currencies there are lines in, and the university's own first (data, not a list here)
+  const curOptions = [...new Set([ownUni ? uniCurrency(ownUni) : '', ...res.txs.map((t) => t.currency)].filter(Boolean))];
+  const uniOptions = [...ctxUnis()].sort((x, y) => x.name.localeCompare(y.name));
+  const rpOptions = [...ctxRps()].sort((x, y) => x.name.localeCompare(y.name));
   const qn = q.trim().toLowerCase();
   const hits = picking && qn && !chosen ? (pick ?? []).filter((x) => x.id.toLowerCase().includes(qn) || x.label.toLowerCase().includes(qn)).slice(0, 6) : [];
   const rowErr = (r: Draft) => (!r.side ? 'Choose the side.' : r.amount == null || Number.isNaN(r.amount) || r.amount === 0 ? 'Enter the amount (a minus for a credit).' : !r.date ? 'Choose the date it’s due from.' : null);
-  const err = { app: app ? null : 'Choose the application.', rows: rows.some(rowErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why the rules don’t make this line.' };
+  const err = { app: picking ? null : app ? null : 'Choose the application.', uni: needUni && !ownUni ? 'Choose the university, or an application.' : null, rp: needRp && !ownRp ? 'Choose the RP, or an application.' : null, cur: loose && !ownCur ? 'Choose the currency.' : null, rows: rows.some(rowErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why the rules don’t make this line.' };
   const set = (i: number, p: Partial<Draft>) => setRows((x) => x.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const go = () => {
     setTried(true);
-    if (err.app || err.rows || err.reason) return;
-    ask(`Add ${rows.length} ${rows.length === 1 ? 'line' : 'lines'} to ${a?.student ?? app}?`, 'Add', <p>{rows.map((r) => `${r.side ? SIDES[r.side] : ''}: ${r.type === 'Clawback' && r.side === 'rp' ? 'Clawback (a recovery)' : r.type}, ${money(MINUS_TYPES.includes(r.type) ? -Math.abs(r.amount!) : r.amount!, cur)}`).join('; ')}. They’re worked like any other line, and logged with why.{rows.some((r) => r.type === 'Clawback' && r.side === 'rp') ? ' A clawback from the RP is taken off its next invoice request.' : ''}</p>, () => {
-      addLines(app, rows.map((r) => ({ side: r.side as 'uni' | 'rp', type: r.type, amount: r.amount!, period: r.period ?? undefined, date: r.date })), reason.trim(), by);
-      onDone(`${rows.length} ${rows.length === 1 ? 'line' : 'lines'} added to ${app}.`);
+    if (err.app || err.uni || err.rp || err.cur || err.rows || err.reason) return;
+    ask(`Add ${rows.length} ${rows.length === 1 ? 'line' : 'lines'} ${app ? `to ${a?.student ?? app}` : 'about no one application'}?`, 'Add', <p>{rows.map((r) => `${r.side ? SIDES[r.side] : ''}: ${r.type === 'Clawback' && r.side === 'rp' ? 'Clawback (a recovery)' : r.type}, ${money(MINUS_TYPES.includes(r.type) ? -Math.abs(r.amount!) : r.amount!, cur)}`).join('; ')}. They’re worked like any other line, and logged with why.{rows.some((r) => r.type === 'Clawback' && r.side === 'rp') ? ' A clawback from the RP is taken off its next invoice request.' : ''}</p>, () => {
+      addLines(app, rows.map((r) => ({ side: r.side as 'uni' | 'rp', type: r.type, amount: r.amount!, period: r.period ?? undefined, date: r.date })), reason.trim(), by, loose ? { uni: needUni ? ownUni : undefined, rp: needRp ? ownRp : undefined, currency: ownCur } : {});
+      onDone(`${rows.length} ${rows.length === 1 ? 'line' : 'lines'} added${app ? ` to ${app}` : ''}.`);
     });
   };
   return (
@@ -833,7 +848,7 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
       expandable
       className="iform"
       title={picking ? 'Add line' : 'Add lines'}
-      sub={a ? `${a.student} · ${a.uniName}, in ${cur}` : app || 'A line the rules don’t make, on any application'}
+      sub={a ? `${a.student} · ${a.uniName}, in ${cur}` : app || 'A line the rules don’t make: on an application, or on none'}
       footer={
         <div className="asf">
           <div className="asf__acts">
@@ -847,7 +862,7 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
     >
       <div className="iform__grid">
         {picking && (
-          <Field id="cadd-app" label="Application" required className="iform__wide" error={tried ? err.app : null} hint={chosen ? undefined : 'Search by application ID or student.'}>
+          <Field id="cadd-app" label="Application" optional className="iform__wide" error={tried ? err.app : null} hint={chosen ? 'The line shows on this application’s Commission tab.' : 'Search by application ID or student. Leave it empty for a line about no one application.'}>
             <TextInput
               id="cadd-app"
               value={chosen ? pick?.find((x) => x.id === chosen)?.label ?? chosen : q}
@@ -870,10 +885,43 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
             {qn && !chosen && !hits.length && <p className="cmuted">No application matches.</p>}
           </Field>
         )}
+        {needUni && (
+          <Field id="cadd-uni" label="University" required error={tried ? err.uni : null}>
+            <SelectInput id="cadd-uni" value={ownUni} placeholder="Choose the university" invalid={tried && !!err.uni} onChange={(e) => (setOwnUni(e.target.value), !ownCur && setOwnCur(uniCurrency(e.target.value)))}>
+              {uniOptions.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        )}
+        {needRp && (
+          <Field id="cadd-rp" label="RP" required error={tried ? err.rp : null}>
+            <SelectInput id="cadd-rp" value={ownRp} placeholder="Choose the RP" invalid={tried && !!err.rp} onChange={(e) => setOwnRp(e.target.value)}>
+              {rpOptions.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        )}
+        {loose && (
+          <Field id="cadd-cur" label="Currency" required error={tried ? err.cur : null}>
+            <SelectInput id="cadd-cur" value={ownCur} placeholder="Choose the currency" invalid={tried && !!err.cur} onChange={(e) => setOwnCur(e.target.value)}>
+              {curOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        )}
         {rows.map((r, i) => (
           <div key={i} className="iform__wide cadd__row">
             <Field id={`cadd-side-${i}`} label="Side" required>
-              {/* Jovial, 21 Dec: Add line on Commission lines makes GSP-side lines only (no RP or MP line) */}
+              {/* Jovial, 22 Dec (R862, replaces R807): either side; an RP line added here follows no university line */}
               <SelectInput id={`cadd-side-${i}`} value={r.side} placeholder="Choose the side" disabled={!!side} invalid={tried && !r.side} onChange={(e) => set(i, { side: e.target.value as Draft['side'] })}>
                 {(side ? [side] : SIDE_KEYS).map((k) => (
                   <option key={k} value={k}>
@@ -892,7 +940,7 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
                 ))}
               </SelectInput>
             </Field>
-            <Field id={`cadd-amt-${i}`} label={`Amount (${cur})`} required error={tried ? rowErr(r) : null} hint={MINUS_TYPES.includes(r.type) ? (r.side === 'rp' ? 'Always a minus: taken off the RP’s next invoice.' : 'Always a minus.') : undefined}>
+            <Field id={`cadd-amt-${i}`} label={cur ? `Amount (${cur})` : 'Amount'} required error={tried ? rowErr(r) : null} hint={MINUS_TYPES.includes(r.type) ? (r.side === 'rp' ? 'Always a minus: taken off the RP’s next invoice.' : 'Always a minus.') : undefined}>
               <TextInput id={`cadd-amt-${i}`} inputMode="decimal" value={numText(r.amount)} invalid={tried && !!rowErr(r)} onChange={(e) => set(i, { amount: numOf(e.target.value) })} />
             </Field>
             <Field id={`cadd-per-${i}`} label="Study period" optional>

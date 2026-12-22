@@ -726,7 +726,7 @@ export const sampleComm = (): CommState => {
   clawbacks: [{ id: 'cb-1', tx: u('GSP-22950', 'p1'), amount: 400, reason: 'Partial refund to the student after a module was dropped', date: '2026-11-20', by: LAV, at: at('2026-11-20') }],
   exports: sampleExports(invoices, rpInvoices),
   // R156 (Lav, 18 Nov): Finance chased Waikato's overdue invoice and escalated it (T95 to the lead of Commissions: IP lines)
-  reviews: [],
+  verified: [],
   followUps: [{ invoice: 'GSP-WAIK-2026-001', expected: '2026-12-15', comment: 'Waikato finance says the payment run is on 15 Dec; escalating as it is past 60 days.', escalate: true, by: JOANA, at: at('2026-11-25') }],
   overrides,
   notPayable: [],

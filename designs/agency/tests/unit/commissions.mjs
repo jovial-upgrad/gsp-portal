@@ -207,8 +207,9 @@ try {
         const inv = rB.byId.get(u.id);
         const share0 = rB.txs.find((x) => x.side === 'rp' && x.matches === u.id && x.amount > 0);
         const top0 = rB.txs.filter((x) => x.side === 'rp' && x.app === u.app && /\|rp\|(nt|tp|ab):/.test(x.key) && x.amount > 0);
-        // Jovial, 3 Dec: Verify (Review) isn't a gate: the line is invoiced with its application not verified
-        ok('3 Dec Verify isn’t a gate: invoiced without the application being verified', !(store.commState().reviews ?? []).some((x) => x.app === u.app) && inv.invoice === no && inv.status !== 'Ready to invoice');
+        // Jovial, 22 Dec (R860): the gate is on the page's actions (per line); the store raises it, and a line invoiced
+        // counts as verified from then on
+        ok('R860 an invoiced line counts as verified without a mark of its own', !(store.commState().verified ?? []).some((x) => x.tx === u.id) && inv.invoice === no && model.verifiedOf(store.commState(), inv)?.kept === true);
         ok('R281 edit path: a fresh invoice isn’t exported, so it takes the edit path', legacy.shortPathOf(store, u.id) === 'edit' && inv.invoice === no);
         const paidNow = Math.round(inv.amount * 80) / 100;
         const cns = (store.commState().credits ?? []).length;

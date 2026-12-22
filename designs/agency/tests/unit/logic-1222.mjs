@@ -65,7 +65,68 @@ try {
     ok('R861 a clawback credit note does make the RP’s recovery line', res.txs.some((r) => r.side === 'rp' && r.app === P.app && r.type === 'Recovery'));
   }
 
-  // __MORE__
+  /* ---------- R860: Mark verified per line ---------- */
+  res = run();
+  const st0 = store.commState();
+  ok('R860 the state keeps verified lines (no per-application reviews)', Array.isArray(st0.verified) && !('reviews' in st0));
+  const kept = res.txs.filter((t) => t.side === 'uni' && t.invoice && !t.adjusts);
+  ok('R860 every line already invoiced counts as verified (kept)', kept.length > 0 && kept.every((t) => model.verifiedOf(st0, t)?.kept === true));
+  const paidRp = res.txs.filter((t) => t.side === 'rp' && model.groupOf('rp', t.status) === 'paid');
+  ok('R860 every RP line already paid counts as verified', paidRp.length > 0 && paidRp.every((t) => !!model.verifiedOf(st0, t)));
+  const ready = res.txs.filter((t) => t.side === 'uni' && t.status === 'Ready to invoice' && t.amount > 0 && !t.adjusts);
+  const [a1, a2] = ready.filter((t) => ready.filter((x) => x.app === t.app).length > 1 && t.app === ready.find((x) => ready.filter((y) => y.app === x.app).length > 1)?.app);
+  ok('R860 a line Ready to invoice isn’t verified yet', !!a1 && !model.verifiedOf(st0, a1));
+  const logs0 = st0.logs.length;
+  store.markVerified([a1.id], 'Tester');
+  const st1 = store.commState();
+  ok('R860 Mark verified verifies that line only, not the rest of its application', !!model.verifiedOf(st1, a1) && !!a2 && !model.verifiedOf(st1, a2), a2?.id);
+  ok('R860 verifying is logged on the line', st1.logs.length === logs0 + 1 && st1.logs[0].txs?.join() === a1.id && st1.logs[0].text.includes(a1.id));
+  store.markVerified([a1.id], 'Tester');
+  ok('R860 verifying again changes nothing', store.commState().logs.length === logs0 + 1 && store.commState().verified.filter((x) => x.tx === a1.id).length === 1);
+  const rpReady = res.txs.filter((t) => t.side === 'rp' && !model.verifiedOf(st1, t) && model.groupOf('rp', t.status) !== 'none').slice(0, 2).map((t) => t.id);
+  store.markVerified(rpReady, 'Tester');
+  ok('R860 bulk: each ticked line is verified and logged on its own', rpReady.every((id) => store.commState().verified.some((x) => x.tx === id)) && rpReady.every((id) => store.commState().logs.some((l) => l.txs?.length === 1 && l.txs[0] === id)));
+  store.unmarkVerified(a1.id, 'Tester');
+  ok('R860 Back to To review un-verifies the line, logged', !model.verifiedOf(store.commState(), a1) && store.commState().logs[0].txs?.join() === a1.id);
+  const src = readFileSync(join(root, 'src/finance/commission/Lines.tsx'), 'utf8');
+  ok('R860 the page gates Raise invoice and Mark paid on the ticked lines themselves', /const unverified = sel\.filter\(\(t\) => !isVer\(t\)\)/.test(src) && /const first: Partial<MenuItem> = ver \?/.test(src) && !/verifiedApps/.test(src));
+
+  /* ---------- R862, R866: Add line on both sides; an application is optional; an RP line follows nothing ---------- */
+  res = run();
+  const waitApp = res.txs.find((t) => t.side === 'rp' && t.status === 'Waiting for university' && !t.mp)?.app;
+  ok('R866 an application whose RP lines wait for the university', !!waitApp);
+  store.addLines(waitApp, [{ side: 'rp', type: 'Course commission', amount: 123, date: '2026-12-01' }], 'Agreed bonus', 'Tester');
+  res = run();
+  const hand = res.txs.find((t) => t.app === waitApp && t.side === 'rp' && t.amount === 123);
+  ok('R862 an RP-side line added to an application shows with its lines', !!hand);
+  ok('R866 it follows no university line (no match, its own date)', !!hand && !hand.matches && hand.trigger === '2026-12-01', hand && `${hand.matches} ${hand.trigger}`);
+  ok('R866 it doesn’t wait for the university: Ready to request from its date', hand?.status === 'Ready to request', hand?.status);
+  ok('R866 its due date is its own date plus the agreement’s Pay within', !!hand?.due && hand.due >= hand.trigger, hand?.due);
+  store.addLines(waitApp, [{ side: 'rp', type: 'Course commission', amount: 124, date: '2099-01-01' }], 'Later', 'Tester');
+  res = run();
+  ok('R866 one dated later is Expected until then', res.txs.find((t) => t.app === waitApp && t.amount === 124)?.status === 'Expected');
+  // no application: its own university or RP, and currency
+  const uni0 = store.ctxUnis()[0];
+  const rp0 = store.ctxRps()[0];
+  const cur0 = store.uniCurrency(uni0.id);
+  store.addLines('', [{ side: 'uni', type: 'Course commission', amount: 500, date: '2026-12-01' }, { side: 'rp', type: 'Course commission', amount: 200, date: '2026-12-01' }], 'Marketing fund', 'Tester', { uni: uni0.id, rp: rp0.id, currency: cur0 });
+  const ml = store.commState().manual.filter((m) => !m.app);
+  ok('R862 lines with no application keep their university or RP and currency', ml.length === 2 && ml.find((m) => m.side === 'uni')?.uni === uni0.id && ml.find((m) => m.side === 'rp')?.rp === rp0.id && ml.every((m) => m.currency === cur0));
+  res = run();
+  const lu = res.txs.find((t) => !t.app && t.side === 'uni' && t.amount === 500);
+  const lr = res.txs.find((t) => !t.app && t.side === 'rp' && t.amount === 200);
+  ok('R862 the University line is made for that university, Ready to invoice from its date', lu?.uni === uni0.id && lu.uniName === uni0.name && lu.currency === cur0 && lu.status === 'Ready to invoice', lu && `${lu.uniName} ${lu.status}`);
+  ok('R862 the RP line is made for that RP, Ready to request, shown to the RP', lr?.rp === rp0.id && lr.status === 'Ready to request' && lr.rpSees === true, lr && `${lr.rpName} ${lr.status} ${lr.rpSees}`);
+  ok('R862 both get transaction IDs like any line', [lu, lr].every((t) => /^T\d{8}$/.test(t?.id ?? '')));
+  store.markVerified([lu.id], 'Tester');
+  const no2 = store.raiseInvoice(lu.uni, [lu.id], 'Tester', 'INV-L1', '2026-12-02', 30);
+  res = run();
+  ok('R862 a line with no application is invoiced like any other', res.byId.get(lu.id)?.status === 'Invoiced' && res.byId.get(lu.id)?.invoice === no2, res.byId.get(lu.id)?.status);
+  const lsrc = readFileSync(join(root, 'src/finance/commission/Lines.tsx'), 'utf8');
+  ok('R862 Add line on Commission lines and the application’s Commission tab leaves the side to choose', !/setAddSide\('uni'\)/.test(lsrc) && /setAddTo\(onlyApp\)/.test(lsrc));
+  const csrc = readFileSync(join(root, 'src/finance/commission/credit.tsx'), 'utf8');
+  ok('R862 the Application field is optional', /id="cadd-app" label="Application" optional/.test(csrc));
+
 } catch (e) {
   fail++;
   console.log('FAIL threw', e?.stack ?? e);

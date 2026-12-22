@@ -27,13 +27,13 @@ import { todayIso } from '../../institution/data/records';
 import { mpVersions } from './MpTerms';
 import { lineFees, termsApplied } from './applied';
 import { FrameRowsCtx, StatusPill, reducedWords, shortWords } from './parts';
-import { ctxRps, markReviewed, mpName, rpName, uniName, unmarkReviewed, useComm } from './store';
+import { ctxRps, markVerified, mpName, rpName, uniName, unmarkVerified, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, VERIFY_ACTIONS, verifiedOf, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -157,10 +157,11 @@ export function LineRecord({
   if (!t) return asPage ? null : <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const a = apps.find((x) => x.id === t.app);
   const en = s.enrolments.find((e) => e.app === t.app);
-  const review = (s.reviews ?? []).find((r) => r.app === t.app);
+  // Jovial, 22 Dec (R860): this line's own verification (Finance's mark, or already invoiced or paid)
+  const ver = verifiedOf(s, t);
+  const review = ver && !ver.kept ? ver : undefined;
   const docs = a ? gspDocsOf(a, apps, students.find((x) => x.id === a.studentId), mails, s) : [];
   const logs = s.logs.filter((l) => l.txs?.includes(t.id));
-  const appLines = res.txs.filter((x) => x.app === t.app);
   const openApp = onOpenApp ?? onPeekApp;
   const copy = async () => {
     try {
@@ -174,11 +175,11 @@ export function LineRecord({
   const verify = () => {
     if (!who) return;
     if (review) {
-      unmarkReviewed(t.app, who.name, appLines.map((x) => x.id));
-      say?.(`${t.app} is back to To review.`);
+      unmarkVerified(t.id, who.name);
+      say?.(`${t.id} is back to To review.`);
     } else {
-      markReviewed(t.app, who.name, '', appLines.map((x) => x.id));
-      say?.(`${t.app} marked verified: all ${appLines.length} of its lines.`);
+      markVerified([t.id], who.name);
+      say?.(`${t.id} marked verified.`);
     }
   };
   const rpInvs = t.side === 'rp' ? s.rpInvoices.filter((i) => i.txs.includes(t.id)) : [];
@@ -193,10 +194,10 @@ export function LineRecord({
     <p className="clr-head__kicker">
       <span className="clr-id">{t.id}</span>
       <span>{sideWord(t)}</span>
-      {review ? (
+      {ver ? (
         <span className="clr-verified">
           <Icon name="checkCircle" size={16} />
-          {`Verified by ${review.by}, ${at(review.at)}`}
+          {review ? `Verified by ${review.by}, ${at(review.at)}` : `Verified: already ${groupOf(t.side, t.status) === 'paid' ? 'paid' : 'invoiced'}`}
         </span>
       ) : (
         <span className="clr-review">To review</span>
@@ -205,7 +206,8 @@ export function LineRecord({
   );
   const rpOfApp = rpName(res.byApp.get(t.app)?.rp ?? t.rp);
   // our route words (SIDES), then the student and who it goes through
-  const route = t.side === 'uni' ? `${SIDES.uni} · ${t.student}${rpOfApp ? ` · through ${rpOfApp}` : ''}` : `${SIDES.rp} · ${t.student} · ${t.rpName}${t.viaRpName ? ` via ${t.viaRpName}` : ''}`;
+  // Jovial, 22 Dec (R862): a line about no one application has no student or RP to name on the University side
+  const route = (t.side === 'uni' ? [SIDES.uni, t.student, rpOfApp ? `through ${rpOfApp}` : ''] : [SIDES.rp, t.student, `${t.rpName}${t.viaRpName ? ` via ${t.viaRpName}` : ''}`]).filter(Boolean).join(' · ');
   const body = (
     <>
       <Hero t={t} />
@@ -258,15 +260,15 @@ export function LineRecord({
             <p className="clr-head__sub">{route}</p>
             {!pane && buttons.some((x) => x.disabled && x.note === VERIFY_FIRST) && (
               <p className="clr-head__hint" role="note">
-                {VERIFY_FIRST}: {t.app} isn’t verified, so its lines can’t be invoiced or marked paid yet.
+                {VERIFY_FIRST}: {t.id} isn’t verified, so it can’t be invoiced or marked paid yet.
               </p>
             )}
           </div>
           {!pane && (
             <div className="clr-head__acts lw-top" role="group" aria-label={`${t.id}: actions`}>
-              {who && !looking && (
+              {who && !looking && !ver?.kept && (
                 <Button variant="secondary" iconLeft={<Icon name={review ? 'refresh' : 'check'} size={18} />} onClick={verify} id="clr-verify">
-                  {review ? 'Back to To review' : 'Mark verified'}
+                  {review ? VERIFY_ACTIONS.off : VERIFY_ACTIONS.on}
                 </Button>
               )}
               {buttons.map((x) => (
@@ -292,9 +294,9 @@ export function LineRecord({
       className={`iform crec lw ${pane ? 'is-editing' : ''}`}
       actions={
         <div className="lw-top" role="group" aria-label={`${t.id}: verify and invoice`}>
-          {who && !looking && (
+          {who && !looking && !ver?.kept && (
             <Button size="sm" variant="secondary" iconLeft={review ? undefined : <Icon name="check" size={16} />} onClick={verify}>
-              {review ? 'Back to To review' : 'Mark verified'}
+              {review ? VERIFY_ACTIONS.off : VERIFY_ACTIONS.on}
             </Button>
           )}
           {(top?.(t) ?? []).map((x) => (

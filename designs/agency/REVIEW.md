@@ -1005,9 +1005,9 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 
 ## Commission lines (22 Dec, Jovial's decisions)
 
-- [ ] **Mark verified per line**, not per application: on each line (line menu, record, bulk bar); Raise invoice and Mark paid (both sides) wait for that line. Replaces the 21 Dec item (R802). R860
+- [x] **Mark verified per line**, not per application: on each line (line menu, record, bulk bar); Raise invoice and Mark paid (both sides) wait for that line. Replaces the 21 Dec item (R802). (22 Dec 2026, branch logic-1222, R860)
 - [x] **Only a clawback credit note affects RP and MP lines**: a plain Less note never changes them, even down to nothing; no task. (22 Dec 2026, branch logic-1222, R861)
-- [ ] **Add line on both sides** (Commission lines and the application's Commission tab), with an optional, searchable Application field; a linked line shows on that application's Commission tab; an RP-side line follows nothing. Replaces the 21 Dec item (R807). R862, R866
+- [x] **Add line on both sides** (Commission lines and the application's Commission tab), with an optional, searchable Application field; a linked line shows on that application's Commission tab; an RP-side line follows nothing. Replaces the 21 Dec item (R807). (22 Dec 2026, branch logic-1222, R862, R866)
 - [x] **No T102** (check lines at Student enrolled); T114 replaces it. (22 Dec 2026, branch logic-1222, R863)
 - [x] **Bill prefix BIL- for RP and MP lines** (no MP prefix); bill numbers never shown to the RP or MP. (22 Dec 2026, branch logic-1222, R864, R865)
 

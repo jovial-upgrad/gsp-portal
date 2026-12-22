@@ -1,5 +1,6 @@
 // Jovial, 21 Dec (commissions walkthrough with engineering): line types from data, an amount change logged with its
-// reason, the invoice number editable after Raise invoice, each line's own due date, and Add line on the GSP side only.
+// reason, the invoice number editable after Raise invoice, each line's own due date, and a GSP-side line added by hand makes no RP line (22 Dec, R862: Add line has both
+// sides; an RP line is added on its own).
 //   cd designs/agency && node tests/unit/lines-1221.mjs
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';

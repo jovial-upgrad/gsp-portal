@@ -811,9 +811,14 @@ export function studentWithdrew(app: string, date: string, reason: string, by: s
   setComm((s) => withLog({ ...s, withdrawals: [...(s.withdrawals ?? []).filter((w) => w.app !== app), { id: id('wd'), app, date, reason, by, at: Date.now(), ...(file ? { file } : {}) }] }, lineLog(by, `${by} recorded that the student on ${app} withdrew on ${date}: ${reason}`, [])));
 }
 /** Finance adds lines to an application by hand (17 Nov), one or several at once, with why. */
-export function addLines(app: string, lines: { side: 'uni' | 'rp'; type: (typeof TX_TYPES)[number]; amount: number; period?: number; date: string }[], reason: string, by: string) {
-  const made = lines.map((l) => ({ ...l, id: id('ml'), app, reason, by, at: Date.now() }));
-  setComm((s) => withLog({ ...s, manual: [...(s.manual ?? []), ...made] }, lineLog(by, `${by} added ${made.length} ${made.length === 1 ? 'line' : 'lines'} to ${app} by hand: ${reason}`, [])));
+/**
+ * Add line (17 Nov). Jovial, 22 Dec (R862): on either side, linked to an application or not (`app` empty): then `own`
+ * says whose line it is (the university or the RP) and its currency.
+ */
+export function addLines(app: string, lines: { side: 'uni' | 'rp'; type: (typeof TX_TYPES)[number]; amount: number; period?: number; date: string }[], reason: string, by: string, own: { uni?: string; rp?: string; currency?: string } = {}) {
+  const made = lines.map((l) => ({ ...l, id: id('ml'), app, reason, by, at: Date.now(), ...(app ? {} : { currency: own.currency, ...(l.side === 'uni' ? { uni: own.uni } : { rp: own.rp }) }) }));
+  const to = app || [own.uni && lines.some((l) => l.side === 'uni') ? uniName(own.uni) : '', own.rp && lines.some((l) => l.side === 'rp') ? rpName(own.rp) : ''].filter(Boolean).join(' and ');
+  setComm((s) => withLog({ ...s, manual: [...(s.manual ?? []), ...made] }, lineLog(by, `${by} added ${made.length} ${made.length === 1 ? 'line' : 'lines'} ${app ? 'to' : 'for'} ${to} by hand: ${reason}`, [])));
 }
 /**
  * Suman, 18 Nov (Jovial: aligned): delete a line Finance added by hand, while it isn't kept (not invoiced, requested or
@@ -963,13 +968,23 @@ export function logDownload(d: { who: string; email: string; role: string; regio
   setComm((s) => ({ ...s, downloads: [{ id: id('dl'), at: Date.now(), area: 'Commission lines', text: 'commission-lines.csv', format: 'CSV', ...d }, ...s.downloads] }));
 }
 
-/** Commission review (Jovial with Finance, 1 Dec): anyone in Finance marks an application verified, with an optional note, logged. */
-export function markReviewed(app: string, by: string, note: string, txs: string[]) {
-  setComm((s) => withLog({ ...s, reviews: [...(s.reviews ?? []).filter((r) => r.app !== app), { app, note, by, at: Date.now() }] }, lineLog(by, `${by} reviewed ${app} and marked it verified${note ? `: ${note}` : ''}`, txs)));
+/**
+ * Mark verified (Jovial, 22 Dec, R860, replaces R802's per application): anyone in Finance marks lines verified, each on
+ * its own, with an optional note; logged on each line.
+ */
+export function markVerified(txs: string[], by: string, note = '') {
+  if (!txs.length) return;
+  const at = Date.now();
+  setComm((s) => {
+    const had = new Set((s.verified ?? []).map((r) => r.tx));
+    const fresh = txs.filter((t) => !had.has(t));
+    if (!fresh.length) return s;
+    return withLog({ ...s, verified: [...(s.verified ?? []), ...fresh.map((tx) => ({ tx, note, by, at }))] }, ...fresh.map((tx) => lineLog(by, `${by} marked ${tx} verified${note ? `: ${note}` : ''}`, [tx])));
+  });
 }
-/** Undo a review: the application goes back to To review, logged. */
-export function unmarkReviewed(app: string, by: string, txs: string[]) {
-  setComm((s) => withLog({ ...s, reviews: (s.reviews ?? []).filter((r) => r.app !== app) }, lineLog(by, `${by} sent ${app} back to To review`, txs)));
+/** Undo Mark verified on one line: back to To review, logged on the line. */
+export function unmarkVerified(tx: string, by: string) {
+  setComm((s) => withLog({ ...s, verified: (s.verified ?? []).filter((r) => r.tx !== tx) }, lineLog(by, `${by} sent ${tx} back to To review`, [tx])));
 }
 /**
  * Stage + Status (Jovial, 17 Dec, prototype only): puts a line at a stage and status by writing the records the engine

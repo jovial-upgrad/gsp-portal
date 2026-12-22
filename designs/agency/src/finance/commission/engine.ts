@@ -1700,7 +1700,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         t.matches = fol.uni;
         t.followsWhy = `${fol.by}: ${fol.reason}`;
       }
-      const anchor = (t.matches ? uniTxs.find((x) => x.id === t.matches) : undefined) ?? first();
+      // Jovial, 22 Dec (R866): a line added by hand on the RP side follows no university line (unless Finance moved it to
+      // follow one): it's due on its own date, payable from then
+      const own = isHand(t) && !t.matches;
+      const anchor = (t.matches ? uniTxs.find((x) => x.id === t.matches) : undefined) ?? (own ? undefined : first());
       // R282: a line kept since a short payment still says it was reduced (its working was frozen with it)
       if (!t.reduced && t.type !== 'Recovery' && !t.adjusts && (t.matches || /\|rp\|(nt|tp|ab|mpnt|mptp):/.test(t.key))) {
         const L = t.matches ? uniTxs.find((x) => x.id === t.matches) : first();
@@ -1710,7 +1713,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // the bill number: the university invoice it follows, under the bill prefix (a notice bonus has none)
       if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S);
       // Jovial, 21 Dec (R823): an approved invoice carries the payment due date Finance confirmed on Approve
-      if (!fr?.final) t.due = inv?.state === 'Approved' && inv.due ? inv.due : inv?.state === 'Approved' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
+      if (!fr?.final) t.due = inv?.state === 'Approved' && inv.due ? inv.due : inv?.state === 'Approved' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : own && t.trigger ? addDays(t.trigger, payDaysRp) : '';
       t.base.due = t.due;
       if (!fr) t.trigger = anchor?.trigger ?? t.trigger;
       t.invoice = inv?.file.name;
@@ -1727,7 +1730,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       const moreDue = !fr && anchor && t.matches === anchor.id && !anchor.adjusts ? uniTxs.find((x) => x.adjusts === anchor.id && x.amount > 0 && !x.credited && !x.cnMore && groupOf0('uni', x.status) !== 'paid' && groupOf0('uni', x.status) !== 'none') : undefined;
       // Jovial, 22 Dec (R861): a plain Less credit note never changes an RP or MP line, even one that takes the university
       // line to nothing (settled by it): only a line reversed and invoiced again (credited) leaves its RP line Not payable
-      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled && anchor.credited ? 'Not payable' : anchor && groupOf0('uni', anchor.status) === 'paid' && moreDue ? moreDue.status : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: own ? ownUni(t.trigger, today) : anchor?.creditSettled && anchor.credited ? 'Not payable' : anchor && groupOf0('uni', anchor.status) === 'paid' && moreDue ? moreDue.status : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       // Jovial, 17 Dec (U29, rule 16): the student withdrew before the university line's date; while that line is invoiced
       // and not credited yet, the RP's unpaid matching line is Not payable (once credited, the credit note rules apply)
       if (anchor?.withdrewWhy && t.type !== 'Recovery' && !paidRp.has(t.id) && t.status !== 'Not payable') {
@@ -1840,6 +1843,48 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       rpUsed,
     });
   }
+  // Jovial, 22 Dec (R862): a line added by hand that isn't about one application: its university (University → GSP) or
+  // RP (GSP → RP) and its currency are its own; it follows nothing, and is worked like any other line from its date
+  (state.manual ?? []).filter((m) => !m.app).forEach((m) => {
+    const u = m.uni ? uniOf.get(m.uni) : undefined;
+    const r = m.rp ? rpOf.get(m.rp) : undefined;
+    const cur = m.currency ?? '';
+    if ((m.side === 'uni' ? !u : !r) || !cur) return;
+    const minus = m.type === 'Clawback' || m.type === 'Recovery';
+    const type = minus && m.side === 'rp' ? ('Recovery' as const) : m.type;
+    const amount = round2(minus ? -Math.abs(m.amount) : m.amount, cur);
+    const key = lineKey('', m.side, `man:${m.id}`);
+    const t: Tx = { id: idOf(key), key, side: m.side, type, app: '', student: '', rp: r?.id ?? '', rpName: r?.name ?? '', region: r?.region ?? '', uni: u?.id ?? '', uniName: u?.name ?? '', course: '', level: '' as Level, intake: '', currency: cur, what: `${type}, added by ${m.by}: ${m.reason}`, rpWhat: m.period ? `Study period ${m.period}: ${type.toLowerCase()}` : type, amount, due: '', status: 'Expected', base: { amount, due: '' }, trigger: m.date, period: m.period, trace: [step('Added by hand', `${m.by} added this line on ${dayText(iso(m.at))}, about no one application: ${m.reason}.`)] };
+    const o = over.get(t.id);
+    if (o) Object.assign(t, { override: o, amount: o.amount ?? t.amount, due: o.due ?? t.due });
+    if (m.side === 'uni') {
+      const inv = invoiceOf.get(t.id) as ({ number: string; date: string; due?: string; dueDays?: number } | undefined);
+      t.invoice = inv?.number;
+      t.due = o?.due ?? (inv ? inv.due || addDays(inv.date, inv.dueDays ?? 0) : t.trigger);
+      const got = fullyPaid.has(t.id) ? t.amount : received.get(t.id) ?? 0;
+      t.received = round2(got, cur);
+      t.status = uniStatus(t, { paid: fullyPaid.has(t.id) || (got > 0 && got >= t.amount - 0.005), part: got > 0, invoiced: !!t.invoice, hold: !!o?.hold, today });
+    } else {
+      const inv = rpInv.get(t.id);
+      t.invoice = inv?.file.name;
+      t.rpInvoice = inv?.id ?? sentBack.get(t.id)?.id;
+      t.requested = requestedOn.get(t.id);
+      t.due = o?.due ?? (inv?.state === 'Approved' && inv.due ? inv.due : t.trigger);
+      t.status = rpStatus({ uni: ownUni(t.trigger, today), paid: paidRp.has(t.id), hold: !!o?.hold, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      if (t.type === 'Recovery') {
+        const got = Math.min(-t.amount, recoveredOf.get(t.id) ?? 0);
+        if (got > 0) t.recovered = round2(got, cur);
+        t.debitNote = debitOf.get(t.id);
+        t.status = got >= -t.amount - 0.005 ? 'Recovered' : 'To recover';
+      }
+      const view = state.records.find((x) => x.rp === t.rp)?.view ?? S.rpView;
+      t.rpKind = rpKindShown(view, t, [t]);
+      t.rpSees = rpSees(view, t, [t]);
+    }
+    t.base.due = t.due;
+    byHand(t);
+    out.push(t);
+  });
   // R492, R494 (Suman, 7 Dec): what Finance set by hand on any line: the transaction date, the fee, the AUD from Xero
   const lastOver = new Map<string, Override>();
   [...state.overrides].sort((a, b) => a.at - b.at).forEach((o) => lastOver.set(o.tx, o));
@@ -2110,6 +2155,8 @@ export function uniStatus(t: Pick<Tx, 'trigger' | 'due' | 'invoiceFrom' | 'estim
  * A GSP → RP line's status (Q50): it can't be Ready to invoice until GSP has its money for the matching University →
  * GSP line (all of it, or part of it: then the line is the RP's share of what came in).
  */
+/** Jovial, 22 Dec (R862, R866): a line added by hand that follows no university line stands on its own date. */
+const ownUni = (trigger: string, today: string): TxStatus => (trigger && trigger <= today ? 'Paid' : 'Expected');
 export function rpStatus(o: { uni?: TxStatus; paid: boolean; hold: boolean; invoice?: RpInvoice['state']; sentBack?: boolean; requested?: boolean; due?: string; today?: string }): RpStatus {
   if (o.paid) return 'Paid';
   // an exception holds the RP's lines even when there's no university line yet (Rate missing, No terms)

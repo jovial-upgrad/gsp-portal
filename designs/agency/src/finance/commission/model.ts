@@ -809,6 +809,8 @@ export const LINE_TABS: { key: QuickKey | 'all'; label: string; rpLabel: string 
 export const REVIEW_STATES = ['To review', 'Verified'] as const;
 /** Jovial, 21 Dec (engineering walkthrough): why Raise invoice and Mark paid wait (either side). */
 export const VERIFY_FIRST = 'Mark verified first';
+/** Jovial, 22 Dec (R860): the line action that verifies it, and the one that sends it back. */
+export const VERIFY_ACTIONS = { on: 'Mark verified', off: 'Back to To review' } as const;
 /** QA round 3 (S3): the Review filter's choice that leaves it off. */
 export const REVIEW_ALL = 'Review: all';
 
@@ -959,7 +961,11 @@ export type ShortPay = { id: string; tx: string; invoice: string; uni: string; i
  */
 export type Withdrawal = { id: string; app: string; date: string; reason: string; by: string; at: number; file?: FileRef };
 /** A line Finance adds to an application by hand (17 Nov): what the rules don't make. A University → GSP line gives the RP its usual share. */
-export type ManualLine = { id: string; app: string; side: Side; type: TxType; amount: number; period?: number; date: string; reason: string; by: string; at: number };
+/**
+ * A line Finance added by hand (17 Nov). Jovial, 22 Dec (R862): on either side, linked to an application or not (`app`
+ * empty): then its university (University → GSP) or RP (GSP → RP) and its currency are its own.
+ */
+export type ManualLine = { id: string; app: string; side: Side; type: TxType; amount: number; period?: number; date: string; reason: string; by: string; at: number; uni?: string; rp?: string; currency?: string };
 /** Commissions asked an RP for its invoice. */
 export type InvoiceRequest = { id: string; rp: string; txs: string[]; date: string; by: string; at: number };
 export const RP_INVOICE_STATES = ['To check', 'Approved', 'Sent back'] as const;
@@ -999,8 +1005,24 @@ export type AmountChange = { tx: string; at: number; from: number; to: number };
 /** The Logs at each Setup tab's foot, and each line's history: who did what, when. */
 export const LOG_AREAS = ['rps', 'agreements', 'notices', 'terms', 'groups', 'settings', 'lines', 'mps'] as const;
 export type LogArea = (typeof LOG_AREAS)[number];
-/** Commission review (1 Dec): Finance checked an application's COI, lines, terms and promotions, and marked it verified. */
-export type Review = { app: string; note: string; by: string; at: number };
+/**
+ * Mark verified (Jovial, 22 Dec, R860, replaces R802's per application): Finance checked one line and marked it
+ * verified, with who, when and an optional note. `tx`: the line's transaction ID.
+ */
+export type Review = { tx: string; note: string; by: string; at: number };
+/** A line's verification: Finance's mark, or `kept` (already invoiced or paid, so it counts as verified, R860). */
+export type Verified = { by: string; at: number; note: string; kept?: false } | { kept: true };
+/**
+ * Whether a line is verified (R860): Finance marked it, or it's already invoiced (University → GSP; the RP's invoice in,
+ * GSP → RP) or paid, which counts as verified (lines acted on before verifying was per line).
+ */
+export function verifiedOf(s: Pick<CommState, 'verified'>, t: { id: string; side: Side; status: TxStatus; invoice?: string; rpInvoice?: string }): Verified | undefined {
+  const r = (s.verified ?? []).find((x) => x.tx === t.id);
+  if (r) return { by: r.by, at: r.at, note: r.note };
+  const g = groupOf(t.side, t.status);
+  if (g === 'paid' || (t.side === 'uni' ? !!t.invoice : !!t.rpInvoice && t.status !== 'Re-upload invoice')) return { kept: true };
+  return undefined;
+}
 export type Log = { id: string; at: number; by: string; area: LogArea; text: string; txs?: string[]; rp?: string; uni?: string };
 /** A download, for Admin › Logs. */
 export type Download = { id: string; at: number; who: string; email: string; role: string; region: string; area: string; text: string; filters: string; records: number; format: string };
@@ -1038,8 +1060,8 @@ export type CommState = {
   writeOffs: WriteOff[];
   /** R202: the Exports for Xero done so far (any time, as often as Finance likes). */
   exports?: XeroExport[];
-  /** Commission review (Jovial with Finance, 1 Dec): applications past the visa stage that someone in Finance checked, with who, when and a note. */
-  reviews?: Review[];
+  /** Mark verified (Jovial, 22 Dec, R860): the lines Finance checked, one by one, with who, when and a note. */
+  verified?: Review[];
   /** 18 Nov (Jovial, AR ageing): the team's notes while chasing an unpaid invoice: when the university says it'll pay, a comment, and whether to escalate. */
   followUps?: FollowUp[];
   clawbacks?: Clawback[];

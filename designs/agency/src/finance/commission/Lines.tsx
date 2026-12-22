@@ -24,10 +24,10 @@ import { uniInvoice, type InvoiceDoc } from './invoice';
 import { appliedOptions, termsApplied } from './applied';
 import { NotPayableSheet } from './NotPayableSheet';
 import { pastFeeGate } from './AppFees';
-import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim } from './store';
+import { commState, enrolmentsOf, correctLine, deleteManualLine, editInvoicedLine, markRefunded, exportedTx, isHandEntered, liftNotPayable, manualNotPayable, markNotPayable, reopenClaim, markVerified, unmarkVerified } from './store';
 import { VersionSheet, versionsOf } from './lifecycle';
 import { enterAudFromXero, renumberInvoice, setLineStatus, ctxRps, ctxUnis, ipName, logDownload, markPaid, overrideLine, raiseInvoice, recordPayment, requestInvoice, rpName, sendBackRpInvoice, uniName, useComm, useLines, acceptRpInvoice, pickNotices } from './store';
-import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, VERIFY_FIRST, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
+import { benefitLabel, CLAIM_ENDED, REVIEW_ALL, REVIEW_STATES, VERIFY_FIRST, VERIFY_ACTIONS, verifiedOf, recordClass, PAY_EARLY_FROM, RAISE_FROM, ACTION_FROM, LINE_TABS, READY_UNI, SIDES, STATUSES_OF, statusChoices, dayText, groupOf, money, roundMoney, type Side, type TxStatus, TO_RECOVER, OWED_UNI, ASKED_RP, LATE, type RpPayment } from './model';
 import { lineInHash, setLineLink, useLineLink } from './lineLink';
 import { XeroExportSheet } from './XeroExport';
 import { AddLinesSheet, BulkWithdrawSheet, CreditNoteSheet, InvoiceNoSheet, KeyDetailsSheet, RaiseSheet, WithdrawSheet, canCreditNote, withPrefix, invLead } from './credit';
@@ -160,17 +160,18 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // 17 Nov (Jovial): show the working: the terms that priced each line, its fee, and each student's fee invoiced so far
   const applied = useMemo(() => new Map(res.txs.map((t) => [t.id, termsApplied(t, s, res)])), [res, s]);
   const appliedOf = (t: Tx) => applied.get(t.id) ?? '';
-  // Jovial, 2 Dec: the Review tab became the line's window; whether an application is verified is a filter here
-  const verifiedApps = useMemo(() => new Set((s.reviews ?? []).map((r) => r.app)), [s.reviews]);
+  // Jovial, 2 Dec: the Review tab became the line's window; whether a line is verified is a filter here
+  // Jovial, 22 Dec (R860): verified per line (Finance's mark, or already invoiced or paid)
+  const isVer = (t: Tx) => !!verifiedOf(s, t);
   // QA round 3 (S3): To review is an application past the visa stage (Settings' fee gate) not verified yet; a line
   // entered as a commission record only is enrolled, so it's reviewable
   const appStatus = useMemo(() => new Map(apps.map((a) => [a.id, a.status])), [apps]);
   // QA r3b (S3): a line still To review is also not settled. Jovial, 21 Dec: and it's Ready to invoice (or Ready to
   // request), so the list is what Finance should check now (no Expected window, R746)
   const today = todayIso();
-  const reviewOf = (t: Tx) => (verifiedApps.has(t.app) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
+  const reviewOf = (t: Tx) => (isVer(t) ? REVIEW_STATES[1] : isSettled(t) || !reviewable(t) ? '' : !appStatus.has(t.app) || pastFeeGate(appStatus.get(t.app)!) ? REVIEW_STATES[0] : '');
   const txs = useMemo(() => (only ? res.txs.filter((t) => only.ids.has(t.id)) : res.txs), [res, only]);
-  const shown = useMemo(() => filterLines(txs, v, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni), [txs, v, applied, verifiedApps, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => filterLines(txs, v, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni), [txs, v, applied, s.verified, appStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabCount = (k: LineView['tab']) => filterLines(txs, { ...v, tab: k }, undefined, appliedOf, reviewOf, bdmOfRp, ipOfUni).length;
   const pg = usePaged(shown, [JSON.stringify(v)]);
   useEffect(() => setTicked([]), [JSON.stringify(v)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -210,9 +211,9 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   // Jovial, 13 Nov: a credit (a negative line) is never invoiced on its own: it goes on GSP's next invoice to that
   // university as a minus line, so an invoice needs at least one line that isn't a credit
   // E33 (Jovial, 2 Dec): an invoice can be raised before a line's earned date too, an estimate included
-  // Jovial, 21 Dec (engineering walkthrough): Mark verified is a real check: no Raise invoice or Mark paid until the
-  // line's application is verified (logged when it is)
-  const unverified = sel.filter((t) => !verifiedApps.has(t.app));
+  // Jovial, 21 Dec (engineering walkthrough): Mark verified is a real check: no Raise invoice or Mark paid until it's
+  // verified (logged when it is). Jovial, 22 Dec (R860): per line: every ticked line must be
+  const unverified = sel.filter((t) => !isVer(t));
   const checked = unverified.length === 0;
   const raise = checked && all(RAISE_FROM) && sel.every((t) => t.side === 'uni' && !t.invoice) && onePayer() && sel.some((t) => t.amount > 0);
   const creditsOf = (uni: string, cur = sel[0]?.currency) => res.txs.filter((t) => t.side === 'uni' && payerOf(t.uni) === payerOf(uni) && t.currency === cur && t.status === READY_UNI && t.amount < 0);
@@ -457,8 +458,17 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             ? () => (setOverMonth(''), setOver(t))
             : null;
     const rpInv = rpInvoiceOf(t)[0];
-    // Jovial, 21 Dec: Raise invoice and Mark paid wait for Mark verified (shown, with why)
-    const first: Partial<MenuItem> = verifiedApps.has(t.app) ? {} : { disabled: true, note: VERIFY_FIRST };
+    // Jovial, 21 Dec: Raise invoice and Mark paid wait for Mark verified (shown, with why); 22 Dec (R860): this line's
+    const ver = verifiedOf(s, t);
+    const first: Partial<MenuItem> = ver ? {} : { disabled: true, note: VERIFY_FIRST };
+    // Jovial, 22 Dec (R860): each line's own Mark verified (and back, while it isn't invoiced or paid)
+    const verify: MenuItem[] = viewOnly || !canTick(t)
+      ? []
+      : !ver
+        ? [{ id: 'verify', label: VERIFY_ACTIONS.on, icon: 'check', onPick: () => (markVerified([t.id], who.name), say(`${t.id} marked verified.`)) }]
+        : !ver.kept
+          ? [{ id: 'unverify', label: VERIFY_ACTIONS.off, icon: 'refresh', onPick: () => (unmarkVerified(t.id, who.name), say(`${t.id} is back to To review.`)) }]
+          : [];
     const invoice: MenuItem | null = uni
       ? !t.invoice && t.amount > 0 && !t.adjusts && (RAISE_FROM as readonly string[]).includes(t.status)
         ? { id: 'raise1', label: beforeEarned(t) ? 'Raise invoice early' : 'Raise invoice', ...(beforeEarned(t) ? { note: 'Before its earned date' } : {}), icon: 'send', onPick: apart(() => doRaise([t])), ...first }
@@ -521,7 +531,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
     // Jovial, 18 Dec (Q6): Add line moved to the list's header
     const top: MenuItem[] = [...(invoice ? [invoice] : [])];
     const foot = main.filter((x) => x.id !== invoice?.id);
-    return { main, more, app, top, foot, hands: live && !kept && !t.received ? hands : [] };
+    return { main, more, app, top, foot, verify, hands: live && !kept && !t.received ? hands : [] };
   };
   /** Jovial, 8 Dec: the three dots: Open, then the line's few actions (five at most, the same for every line). */
   // 15 Dec (Nesil's order): Open, Edit, its invoice, Mark paid, Credit note; then ours that a line's state allows
@@ -529,7 +539,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
   const DOTS_MORE = ['reopen', 'lift-np'];
   const dotsOf = (t: Tx): MenuItem[] => {
     const m = menuOf(t);
-    return [{ id: 'open', label: 'Open', icon: 'eye', onPick: () => setOpenTx(t.id) }, ...m.main, ...m.more.filter((x) => DOTS_MORE.includes(x.id))];
+    return [{ id: 'open', label: 'Open', icon: 'eye', onPick: () => setOpenTx(t.id) }, ...m.verify, ...m.main, ...m.more.filter((x) => DOTS_MORE.includes(x.id))];
   };
 
   /** What the Status cell says under the pill, most important first (the table shows the first; all are its title). */
@@ -747,7 +757,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
         </Button>
         )}
         {!viewOnly && (
-          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => (setAddSide('uni'), setAddTo(''))}>
+          <Button variant="secondary" iconLeft={<Icon name="plus" size={18} />} onClick={() => (setAddSide(undefined), setAddTo(''))}>
             Add line
           </Button>
         )}
@@ -817,6 +827,12 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           </div>
         )}
         <div className="stools cln-tools">
+          {/* Jovial, 22 Dec (R862): Add line on the application's Commission tab too, either side, linked to it */}
+          {onlyApp && !viewOnly && (
+            <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={16} />} id="clines-app-add" onClick={() => (setAddSide(undefined), setAddTo(onlyApp))}>
+              Add line
+            </Button>
+          )}
           {!onlyApp && (
           // Jovial, 8 Dec: the four used most, then More filters for the rest; 15 Dec: on one row, as Nesil's
           <div className="cln-filters">
@@ -954,9 +970,15 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
                   </Button>
                 </>
               )}
+              {/* Jovial, 22 Dec (R860): Mark verified for the ticked lines not verified yet */}
+              {!checked && (
+                <Button size="sm" variant="secondary" id="cln-bulk-verify" onClick={() => (markVerified(unverified.map((t) => t.id), who.name), say(`${unverified.length} ${unverified.length === 1 ? 'line' : 'lines'} marked verified.`))}>
+                  {VERIFY_ACTIONS.on}
+                </Button>
+              )}
               {!checked && (
                 <span className="cln-bulk__why" role="note">
-                  {VERIFY_FIRST}: {unverified.length === 1 ? unverified[0].app : `${new Set(unverified.map((t) => t.app)).size} applications`}
+                  {VERIFY_FIRST}: {unverified.length === 1 ? unverified[0].id : `${unverified.length} of the ticked lines`}
                 </span>
               )}
               <button type="button" className="cln-linkbtn" onClick={() => setTicked([])}>
@@ -1011,7 +1033,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
             }}
             lineExtra={(t) => (
               <>
-                {verifiedApps.has(t.app) && (
+                {isVer(t) && (
                   <span className="cln-ver">
                     <Icon name="checkCircle" size={14} />
                     {REVIEW_STATES[1]}
