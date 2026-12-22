@@ -43,7 +43,7 @@ try {
   const t93 = cfg.tasks.filter((t) => t.rule === 'T93'), t94 = cfg.tasks.filter((t) => t.rule === 'T94'), t95 = cfg.tasks.filter((t) => t.rule === 'T95');
   // 2 Dec (Jovial with the commissions team): emails make no tasks: T93 and T94 are off
   ok('14 Dec: commission mail makes no tasks (no T93 or T94 rule)', !t93.length && !t94.length && !cfg.taskRules.some((r) => ['T93', 'T94'].includes(r.code)), `${t93.length} ${t94.length}`);
-  ok('T95: an escalated invoice goes to the lead of Commissions: IP lines', t95.length === 1 && t95[0].assignee === 'Suman Verma' && t95[0].title.includes('GSP-WAIK-2026-001'), t95.map((t) => `${t.title} ${t.assignee}`).join('; '));
+  ok('T95 is off (22 Dec, R886): no escalated-invoice task', t95.length === 0);
   const titles = cfg.tasks.filter((t) => /\{\w+\}/.test(t.title));
   ok('every title is its rule’s task, filled in', titles.length === 0, titles.map((t) => t.title).join('; '));
   for (const role of ['gsp', 'globalops', 'institution', 'instops', 'recruitment', 'rpops', 'finance']) {
@@ -65,7 +65,7 @@ try {
   const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T103', 'T104', 'T105', 'T106'].includes(t.rule));
   ok('2 Dec: commission tasks land unassigned in their queue', pooled.length > 0 && pooled.every((t) => t.assignee === ''), pooled.filter((t) => t.assignee).map((t) => `${t.id} ${t.assignee}`).join('; '));
   const t95f = fts.filter((t) => t.rule === 'T95');
-  ok('2 Dec: an escalated invoice still goes to the queue’s lead', t95f.length === 1 && t95f[0].assignee === 'Suman Verma');
+  ok('T95 off: no escalation task for the queue lead (R886)', t95f.length === 0);
   // 2 Dec: a setup problem is one task per university and problem, saying what (T88); a university's message about commission (T104)
   // Jovial, 3 Dec: Windsor's 4-month invoice window (seed) makes T105 for its lines closing soon and T106 for one past it
   const t105 = fts.filter((t) => t.rule === 'T105'), t106 = fts.filter((t) => t.rule === 'T106');
@@ -270,7 +270,7 @@ try {
     const f = rec.comm.followUps.find((x) => x.escalate);
     const cleared = { ...rec, comm: { ...rec.comm, followUps: [...rec.comm.followUps, { ...f, escalate: false, at: f.at + 1000 }] } };
     const t95 = (r) => mw.runRules(cfg.taskRules, r, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T95');
-    ok('T95: an escalated invoice makes the task, a later follow-up that clears it closes it', t95(rec).length === 1 && t95(cleared).length === 0);
+    ok('T95 off: an escalated follow-up makes no task (R886)', t95(rec).length === 0 && t95(cleared).length === 0);
   }
 } finally {
   await vite.close();
