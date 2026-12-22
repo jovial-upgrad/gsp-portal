@@ -81,13 +81,13 @@
 /* ---------- the table ---------- */
 /* never cut a column off: at in-between widths the table can scroll sideways inside its card */
 .stab-wrap { overflow-x: auto; }
-/* A grid under the table roles. Five content columns, each as wide as its widest cell, with an equal
+/* A grid under the table roles. Four content columns (Jovial, 22 Dec: no Profile column), each as wide as its widest cell, with an equal
    flexible gap between each pair: the space left over is shared evenly, so every gap matches.
    Rows are subgrids, so they line up with the header and can still carry a hover and a rule. */
 .stab {
   --gap: minmax(24px, 1fr);
   display: grid;
-  grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto;
+  grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto;
   width: 100%;
   font-size: var(--t-label);
   line-height: var(--lh-label);
@@ -164,18 +164,6 @@
 .scopy.is-done { color: var(--ok); }
 
 .srow__counsellor .cpick__name { max-width: 150px; }
-
-.sprof { display: inline-flex; align-items: center; gap: var(--sp-10); white-space: nowrap; }
-.ring { flex: none; }
-.sprof__t { display: grid; }
-.sprof__main { font-weight: var(--fw-medium); color: var(--text); }
-.sprof__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
-.ring__track,
-.ring__fill { fill: none; stroke-width: 3; }
-.ring__track { stroke: var(--line); }
-.ring__fill { stroke: var(--link); stroke-linecap: round; transition: stroke-dasharray var(--dur-3, 0.4s) var(--ease-out); }
-.ring.is-done .ring__fill { stroke: var(--ok-dot); }
-.ring__tick { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .srow__apps { white-space: nowrap; }
 .sapps-n { display: block; font-size: var(--t-subtitle); line-height: var(--lh-subtitle); font-weight: var(--fw-semi); color: var(--text); }
@@ -365,11 +353,10 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
 
 /* ---------- narrower ---------- */
 @container app (max-width: 1420px) {
-  /* five columns in less room: narrower gaps, the profile as a ring and percentage */
+  /* the columns in less room: narrower gaps */
   .stab { --gap: minmax(16px, 1fr); }
   .stab tr { padding: 0 var(--sp-16); }
   .srow__val { width: 132px; }
-  .sprof__sub { display: none; }
 }
 @container app (max-width: 760px) {
   .sempty { padding: var(--sp-32) var(--sp-20) var(--sp-24); }
@@ -382,7 +369,7 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
   .stools__row .btn { display: none; }
   .sseg { justify-self: stretch; }
   .sseg__btn { flex: 1; padding: 0 var(--sp-8); }
-  /* the table turns into one card per student: who and how many applications, contact, then profile and counsellor */
+  /* the table turns into one card per student: who and how many applications, contact, then the counsellor */
   .stab thead { display: none; }
   .stab,
   .stab tbody { display: block; }
@@ -390,7 +377,7 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-column: auto;
-    grid-template-areas: 'who apps' 'contact contact' 'profile counsellor';
+    grid-template-areas: 'who apps' 'contact contact' 'counsellor counsellor';
     gap: var(--sp-12) var(--sp-12);
     padding: var(--sp-16);
     border-bottom: 1px solid var(--line);
@@ -401,8 +388,7 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
   .stab td.srow__apps { grid-area: apps; align-self: start; text-align: right; }
   .stab td.srow__contact { grid-area: contact; padding-left: 48px !important; }
   .srow__val { width: auto; flex: 0 1 auto; }
-  .stab td.srow__profile { grid-area: profile; align-self: center; padding-left: 48px !important; }
-  .stab td.srow__counsellor { grid-area: counsellor; display: flex; justify-content: flex-end; align-items: center; }
+  .stab td.srow__counsellor { grid-area: counsellor; display: flex; align-items: center; padding-left: 48px !important; }
   .sapps-n { font-size: var(--t-label); line-height: var(--lh-label); }
   .sapps-l { display: inline; font-weight: var(--fw-book); color: var(--text-3); }
   .sready__item { grid-template-columns: 22px minmax(0, 1fr); }
@@ -428,25 +414,22 @@ button.sapp:not(:disabled):hover { border-color: var(--line-strong); box-shadow:
 
 @media (prefers-reduced-motion: reduce) {
   .auto__bar span { animation: none; width: 100%; opacity: 0.5; }
-  .ring__fill { transition: none; }
 }
-.sprof__ic { flex: none; color: var(--you); } .sprof__ic.is-ok { color: var(--ok); }
 .asheet__for > :first-child { grid-column: 1 / -1; }
 
 /* Jovial, 21 Dec: a Master Partner's list has two more columns after the student, its Recruitment partner and Branch */
-.stab.stab--mp { grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto; }
+.stab.stab--mp { grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto; }
 .stab th:nth-child(6), .stab td:nth-child(6) { grid-column: 11; }
-.stab th:nth-child(7), .stab td:nth-child(7) { grid-column: 13; }
 .srow__rp,
 .srow__branch { color: var(--text); }
 @container app (max-width: 760px) {
-  .stab.stab--mp tr { grid-template-areas: 'who apps' 'rp branch' 'contact contact' 'profile counsellor'; }
+  .stab.stab--mp tr { grid-template-areas: 'who apps' 'rp branch' 'contact contact' 'counsellor counsellor'; }
   .stab td.srow__rp { grid-area: rp; padding-left: 48px !important; }
   .stab td.srow__branch { grid-area: branch; text-align: right; color: var(--text-3); }
 }
 
 /* Jovial, 21 Dec: GSP's list has the student's Recruitment partner after the student */
-.stab.stab--gsp { grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto; }
+.stab.stab--gsp { grid-template-columns: auto var(--gap) auto var(--gap) auto var(--gap) auto var(--gap) auto; }
 @container app (max-width: 760px) {
-  .stab.stab--gsp tr { grid-template-areas: 'who apps' 'rp rp' 'contact contact' 'profile counsellor'; }
+  .stab.stab--gsp tr { grid-template-areas: 'who apps' 'rp rp' 'contact contact' 'counsellor counsellor'; }
 }

@@ -24,19 +24,6 @@ export function Avatar({ s, big = false }: { s: Pick<Student, 'first' | 'last'>;
   );
 }
 
-/** How much of the profile is filled, as a ring: green once complete. */
-export function Ring({ pct, size = 28 }: { pct: number; size?: number }) {
-  const r = (size - 4) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg className={`ring ${pct >= 100 ? 'is-done' : ''}`} width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <circle className="ring__track" cx={size / 2} cy={size / 2} r={r} />
-      <circle className="ring__fill" cx={size / 2} cy={size / 2} r={r} strokeDasharray={`${(c * pct) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      {pct >= 100 && <path className="ring__tick" d={`M${size * 0.32} ${size * 0.52}l${size * 0.12} ${size * 0.12} ${size * 0.24}-${size * 0.26}`} />}
-    </svg>
-  );
-}
-
 export const OWNER: Record<Owner | 'done' | 'end', [string, string]> = {
   you: ['Pending on you', 'who--you'],
   gsp: ['With GSP', 'who--gsp'],

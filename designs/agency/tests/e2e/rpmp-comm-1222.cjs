@@ -35,7 +35,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   await p.locator('main .irow__open', { hasText: 'Horizon Overseas' }).first().click(); await wait(900);
   await commTab();
   const rp = await p.locator('main').innerText();
-  ok(/Agreement/.test(rp) && /Version \d+ of \d+/.test(rp) && /Pay within/.test(rp) && /Share of GSP’s commission/.test(rp), 'RP › Commission: the agreement’s terms, with its version');
+  ok(/Agreement/.test(rp) && !/Version \d+ of \d+/.test(rp) && /Pay within/.test(rp) && /Share of GSP’s commission/.test(rp), 'RP › Commission: the agreement’s terms, no version (R753)');
   ok(/Notices/.test(rp), 'RP › Commission: the notices');
   const rpDocs = await p.locator('section[aria-labelledby=crp-docs]').innerText().catch(() => '');
   ok(/Signed agreement/.test(rpDocs) && /Standard agreement 2026, version \d/.test(rpDocs), `RP › Commission › Documents: the signed agreement and the agreement document`);

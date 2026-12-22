@@ -7,7 +7,6 @@ import { counsellorNameOf, rpOf } from './rpTeams';
 import { Toast } from '../../components/Toast';
 import { MoreMenu } from '../../components/MoreMenu';
 import { LEVELS, LEVEL_NAME, TESTS, TEST_ORDER, eduDocKey, eduDocName, fullName, levelsFor, readiness, type Member, type Student } from '../../data/students';
-import { readyWords } from '../../data/students';
 import { COURSES, FLAG, UNIVERSITIES, money } from '../../data/courses';
 import { UniMark, campusLabel } from '../courses/parts';
 import { Avatar, CopyButton, OWNER, addedLabel } from './parts';
@@ -96,7 +95,7 @@ const INTRO: Partial<Record<RecordTab, string>> = {
 
 /**
  * A student's record: everything an application needs. Above it, back to Students (no Share with student, since
- * 4 Nov). The header says who the student is, their contact and counsellor, Find courses and Start application, and how ready the profile is. A just-added student's profile says
+ * 4 Nov). The header says who the student is, their contact and counsellor, Find courses and Start application. A just-added student's profile says
  * so in a notification, bottom left ("Nesil Noble added · Complete the student's profile"), for a few seconds. Documents uploaded all at once in Add a
  * student are already filed and read into their parts.
  * The menu has three things (Nesil, 29 Oct): **Personal details**, in tabs (Personal, Academics, English test, Work
@@ -354,6 +353,12 @@ export function StudentRecord({
           </span>
         </p>
         <div className="rhead__acts">
+          {saved && (
+            <p className="rsaved is-on" aria-live="off">
+              <Icon name="check" size={14} />
+              Saved
+            </p>
+          )}
           <Button variant="secondary" size="sm" iconRight={<Icon name="arrowRight" size={16} />} onClick={() => onFindCourses(s)}>
             Find courses for {s.first}
           </Button>
@@ -364,21 +369,6 @@ export function StudentRecord({
             </Button>
           )}
           </EditOnly>
-        </div>
-
-        <div className="rprog">
-          <span className={`rprog__ic ${r.complete ? 'is-ok' : ''}`} aria-hidden="true">
-            <Icon name={r.complete ? 'checkCircle' : 'info'} size={20} />
-          </span>
-          <div className="rprog__t">
-            <p className="rprog__title">{readyWords(r)}</p>
-          </div>
-          {saved && (
-            <p className="rsaved is-on" aria-live="off">
-              <Icon name="check" size={14} />
-              Saved
-            </p>
-          )}
         </div>
       </header>
 

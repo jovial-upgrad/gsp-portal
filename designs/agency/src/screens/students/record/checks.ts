@@ -49,7 +49,7 @@ export function tidyBackground(s: Student): Student {
 
 /**
  * The profile's readiness in RP Admin: the shared one, with Background's required answers counted as well (4 Nov),
- * so the Background tab, Personal details and the profile's percentage agree.
+ * so the Background tab and Personal details agree.
  */
 export function rpReadiness(s: Student) {
   const r = readiness(s);

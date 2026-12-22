@@ -91,6 +91,28 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     await ctx.close();
   }
 
+  // Jovial, 22 Dec (R920): no profile readiness summary on the list, its export, filters, sort or the record header
+  for (const role of ['rp-admin', 'gsp-team', 'master-partner']) {
+    const { p, ctx } = await open(role);
+    const th = await p.locator('table.stab thead th').allInnerTexts();
+    ok(th.length > 0 && !th.includes('Profile'), `${role}: no Profile column (${th.join('|')})`);
+    const tbl = await p.locator('table.stab').innerText();
+    ok(!/\d+ to add|\bComplete\b/.test(tbl) && (await p.locator('.sprof').count()) === 0, `${role}: no "{n} to add" / "Complete" in the list`);
+    ok((await p.locator('.stools [aria-label="Profile"]').count()) === 0 && !/Incomplete/.test(await p.locator('.stools').innerText()), `${role}: no All / Incomplete / Complete views`);
+    const sortBtn = p.locator('[aria-label^="Sort:"], button:has-text("Sort:")').first();
+    if (await sortBtn.count()) { await sortBtn.click(); await wait(300); ok(!/Least complete/.test(await p.locator('body').innerText()), `${role}: no Least complete first sort`); await p.keyboard.press('Escape'); }
+    {
+      const exp = p.getByRole('button', { name: 'Export' });
+      if (await exp.count()) {
+        const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), exp.click()]);
+        if (dl) { const head = require('fs').readFileSync(await dl.path(), 'utf8').split('\n')[0]; ok(!/"Profile"/.test(head), `${role}: the export has no Profile column (${head})`); }
+      }
+    }
+    await p.locator('table.stab tbody tr').first().click(); await wait(900);
+    ok((await p.locator('.rprog').count()) === 0 && !/to add:|Profile complete|ready to apply/.test(await p.locator('.rhead').innerText()), `${role}: the record header has no readiness summary`);
+    await ctx.close();
+  }
+
   ok(errs.length === 0, `no page errors ${errs.slice(0, 3).join(' / ')}`);
   console.log(`${pass} passed, ${fail} failed`);
   await b.close();
