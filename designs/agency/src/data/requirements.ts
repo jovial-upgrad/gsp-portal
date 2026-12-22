@@ -6,7 +6,7 @@
  * as they're seeded (`seedEntry`, `seedEnglish`).
  */
 import type { Course } from './courses';
-import { TEST_MIN, seedEnglish, seedEntry, type AcademicEntry, type AcademicRule, type EnglishRule, type Scale } from '../institution/data/catalogue';
+import { TEST_MIN, qualsText, seedEnglish, seedEntry, type AcademicEntry, type AcademicRule, type EnglishRule, type Scale } from '../institution/data/catalogue';
 
 type WithRecord = Course & { entry?: AcademicEntry; academicRules?: AcademicRule[]; englishRules?: EnglishRule[] };
 
@@ -33,7 +33,7 @@ export function academicFor(c: Course, country: string): AcademicRow[] {
   const { entry, rules } = recordOf(c);
   const own = rules.filter((r) => r.countries.includes(country));
   const every = rules.filter((r) => !r.countries.length);
-  const rows: AcademicRow[] = [...own, ...every].map((r) => ({ key: r.id, countries: r.countries, qual: r.qual, board: r.board || 'Any board', scale: r.scale, min: minText(r.min, r.scale), notes: [r.note, backlogText(r.backlogs)].filter(Boolean).join(' ') || undefined }));
+  const rows: AcademicRow[] = [...own, ...every].map((r) => ({ key: r.id, countries: r.countries, qual: qualsText(r.quals), board: r.board || 'Any board', scale: r.scale, min: minText(r.min, r.scale), notes: [r.note, backlogText(r.backlogs)].filter(Boolean).join(' ') || undefined }));
   if (!own.length && entry.edu && entry.min > 0) rows.unshift({ key: 'entry', countries: [], qual: entry.edu, board: 'Any board', scale: entry.scale || 'Percentage', min: minText(entry.min, entry.scale), notes: backlogText(entry.backlogs) });
   return rows;
 }

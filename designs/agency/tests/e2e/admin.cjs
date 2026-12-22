@@ -199,7 +199,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Program Level Configuration
   await go('Course Configuration', 'Program Level Configuration');
-  ok((await p.locator('.cfg__panel .cfg__title').allInnerTexts()).join('|') === 'Program Levels|Study Areas', 'two sections');
+  ok((await p.locator('.cfg__panel .cfg__title').allInnerTexts()).join('|') === 'Program Levels|Study Areas|Qualifications', 'three sections');
   ok(!(await p.locator('.cfg__tab thead').first().innerText()).includes('Application form level') && !(await p.locator('main').innerText()).includes('application form'), '6 Nov: no application form level');
   const mastersBefore = (await p.locator('.cfg__tab').first().locator('tr', { hasText: 'Postgraduate' }).locator('td.num').innerText()).trim();
   await p.getByRole('button', { name: 'More for Postgraduate' }).click(); await wait(200); await p.getByRole('menuitem', { name: 'Edit' }).click(); await wait(400);
