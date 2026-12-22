@@ -3,7 +3,9 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { Field, TextInput } from '../../components/forms';
+import { Field, SelectInput, TextInput } from '../../components/forms';
+import { LEVELS as EDU_GROUPS, LEVEL_NAME } from '../../data/students';
+import type { QualGroup, Qualification } from '../../data/qualifications';
 import { NoMatch, PageHead } from '../../institution/records/parts';
 import type { ProgramLevel, StudyArea, Tag } from '../data/config';
 import type { ConfigProps } from './ConfigPage';
@@ -215,7 +217,7 @@ export function CourseTags({ cfg, change, say, courses }: ConfigProps) {
 }
 
 /**
- * Program Level Configuration (Nesil, 3 Nov): two lists the courses are filed under, **program levels** and **study
+ * Program Level Configuration (Nesil, 3 Nov; Jovial, 22 Dec: and Qualifications): lists the courses are filed under, **program levels** and **study
  * areas**; each shows its courses and status, can be deactivated (asked first) and reactivated, and new ones are added
  * in a pop-up, as Course Tags does. 4 Nov (Nesil): the Add pop-up asks for the name only. 6 Nov (Nesil): no Application
  * form level column, and each row has **Edit**, a pop-up with its name; a renamed one keeps its courses.
@@ -224,6 +226,11 @@ export function ProgramLevels({ cfg, change, say, courses }: ConfigProps) {
   const [adding, setAdding] = useState<'level' | 'area' | null>(null);
   const [asking, setAsking] = useState<{ kind: 'level' | 'area'; name: string; on: boolean } | null>(null);
   const [editing, setEditing] = useState<{ kind: 'level' | 'area'; name: string } | null>(null);
+  /** Jovial, 22 Dec: Qualifications, added or edited with their education group. */
+  const [qual, setQual] = useState<{ name: string; group: QualGroup | '' } | null>(null);
+  const [qualAsk, setQualAsk] = useState<Qualification | null>(null);
+  const [qualTried, setQualTried] = useState(false);
+  const qualCount = (q: Qualification) => courses.filter((c) => [q.name, ...(q.was ?? [])].some((n) => c.entry?.edu === n || c.academicRules?.some((r) => r.quals.includes(n)))).length;
   const levelCount = (l: ProgramLevel) => courses.filter((c) => c.level === l.name || l.was?.includes(c.level)).length;
   const areaCount = (a: StudyArea) => courses.filter((c) => c.area === a.name || a.was?.includes(c.area)).length;
   const flip = (kind: 'level' | 'area', name: string) =>
@@ -308,6 +315,45 @@ export function ProgramLevels({ cfg, change, say, courses }: ConfigProps) {
           </table>
         </div>
       </Panel>
+      <Panel
+        flush
+        title="Qualifications"
+        note={`${cfg.qualifications.filter((q) => q.on).length} of ${cfg.qualifications.length} in use`}
+        action={
+          <Button variant="secondary" iconLeft={<Icon name="plus" size={16} />} onClick={() => (setQualTried(false), setQual({ name: '', group: '' }))}>
+            Add Qualification
+          </Button>
+        }
+      >
+        <div className="stab-wrap">
+          <table className="itab cfg__tab">
+            <thead>
+              <tr>
+                <th scope="col">Qualification</th>
+                <th scope="col">Student’s education card</th>
+                <th scope="col">Courses</th>
+                <th scope="col">Status</th>
+                <th scope="col">
+                  <span className="vh">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {cfg.qualifications.map((q) => (
+                <tr key={q.name} className={q.on ? '' : 'is-off'}>
+                  <td className="cfg__strong">{q.name}</td>
+                  <td>{LEVEL_NAME[q.group]}</td>
+                  <td className="num">{qualCount(q).toLocaleString('en-GB')}</td>
+                  <td>
+                    <Status on={q.on} />
+                  </td>
+                  <LinkActs name={q.name} items={[{ id: 'edit', label: 'Edit', onPick: () => (setQualTried(false), setQual({ name: q.name, group: q.group })) }, { id: 'state', label: q.on ? 'Deactivate' : 'Reactivate', danger: q.on, onPick: () => setQualAsk(q) }]} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
       <History log={cfg.log} area="Program level configuration" />
       <NameDialog
         open={adding === 'level'}
@@ -359,6 +405,62 @@ export function ProgramLevels({ cfg, change, say, courses }: ConfigProps) {
           setEditing(null);
         }}
       />
+      <NameDialog
+        open={!!qual}
+        title={qual?.name ? 'Edit Qualification' : 'Add Qualification'}
+        label="Qualification name"
+        cta={qual?.name ? 'Save Changes' : 'Add Qualification'}
+        start={qual?.name ?? ''}
+        taken={cfg.qualifications.map((q) => q.name)}
+        placeholder="Like: Graduate certificate"
+        extra={
+          <Field id="cfg-qual-group" label="Student’s education card" required error={qualTried && !qual?.group ? 'Select the card it’s picked on.' : null}>
+            <SelectInput id="cfg-qual-group" value={qual?.group ?? ''} placeholder="Select one" invalid={qualTried && !qual?.group} onChange={(x) => setQual((v) => v && { ...v, group: x.target.value as QualGroup })}>
+              {EDU_GROUPS.map((g) => (
+                <option key={g} value={g}>
+                  {LEVEL_NAME[g]}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        }
+        onClose={() => setQual(null)}
+        onSave={(name) => {
+          const e = qual!;
+          setQualTried(true);
+          if (!e.group) return;
+          const group = e.group;
+          if (!e.name) {
+            change('Program level configuration', `Added qualification ${name} (${LEVEL_NAME[group]})`, (c) => ({ ...c, qualifications: [...c.qualifications, { name, group, on: true }] }));
+            say(`${name} added.`);
+          } else {
+            const old = cfg.qualifications.find((q) => q.name === e.name)!;
+            if (name === old.name && group === old.group) return setQual(null);
+            const what = [name !== old.name && `renamed to ${name}`, group !== old.group && `moved to ${LEVEL_NAME[group]}`].filter(Boolean).join(', ');
+            change('Program level configuration', `Qualification ${old.name} ${what}`, (c) => ({ ...c, qualifications: c.qualifications.map((q) => (q.name === old.name ? { ...q, name, group, ...(name !== old.name ? { was: [...(q.was ?? []), old.name] } : {}) } : q)) }));
+            say(name !== old.name ? `Renamed to ${name}. Its students and courses keep it.` : 'Saved.');
+          }
+          setQual(null);
+        }}
+      />
+      <ConfirmDialog
+        open={!!qualAsk}
+        title={qualAsk ? `${qualAsk.on ? 'Deactivate' : 'Reactivate'} ${qualAsk.name}?` : ''}
+        confirm={qualAsk ? `${qualAsk.on ? 'Deactivate' : 'Reactivate'} Qualification` : ''}
+        onCancel={() => setQualAsk(null)}
+        onConfirm={() => {
+          const q = qualAsk!;
+          change('Program level configuration', `${q.on ? 'Deactivated' : 'Reactivated'} qualification ${q.name}`, (c) => ({ ...c, qualifications: c.qualifications.map((x) => (x.name === q.name ? { ...x, on: !x.on } : x)) }));
+          say(`${q.name} ${q.on ? 'deactivated' : 'reactivated'}.`);
+          setQualAsk(null);
+        }}
+      >
+        <p>
+          {qualAsk?.on
+            ? 'Students and courses that have it keep it, but it can’t be picked on a student’s education card, for a course’s minimum education or in its rules. You can reactivate it.'
+            : 'It can be picked on a student’s education card and for a course again.'}
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={!!asking}
         title={asking ? `${asking.on ? 'Deactivate' : 'Reactivate'} ${asking.name}?` : ''}

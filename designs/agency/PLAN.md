@@ -399,6 +399,16 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 - **Decision (Jovial, 22 Dec): no T102** (Check lines at Student enrolled); T114 replaces it (R863).
 - **Decision (Jovial, 22 Dec): one bill prefix, BIL-, for RP and MP lines** (replaces R822's MP prefix MBL-). Bill numbers are GSP's own: never shown to the RP or the Master Partner (R864, R865).
 
+### One list of qualifications (22 Dec; R880–R882)
+
+- **Decision (Jovial, 22 Dec): one Admin list of qualifications** (Admin › Course Configuration › Program Level Configuration › Qualifications): Grade 10, Grade 12, Diploma, Advanced diploma, Bachelor (3 years), Bachelor (4 years), Postgraduate diploma, Master's degree, PhD. Each belongs to one of the student's four education cards (Postgraduate, Undergraduate, Grade 12, Grade 10), which offer their group's qualifications in place of the fixed sub-types (A levels, IB Diploma, IGCSE, O levels and the rest are gone; board and grade fields stay). A course's minimum education and its per-country academic rules pick from the same list; a rule picks one or more, none being "Applicable to all", so "Bachelor (3 or 4 years)" is both bachelors. Seeded values were mapped (bachelors by their years; the school sub-types to Grade 12 and Grade 10). Students' Highest education stays on program levels.
+
+### Promotion lines, hand-added RP lines, a line in every status (22 Dec; R883–R885)
+
+- **Decision (Jovial, 22 Dec): a promotion line shows the Extra commission tag and the promotion's name** ("Extra commission · High achiever award") in Finance's Commission lines and the line record (R883).
+- **Decision (Jovial, 22 Dec): an RP line added by hand with no application is due on its date plus the RP's current agreement's Pay within days**, as a linked line is (R884).
+- **Decision (Jovial, 22 Dec): the seed shows a line in every status** on the university and RP sides (the Master Partner's lines use the RP's statuses), each made by the rules from seeded records, never a status written on a line (R885).
+
 ### Still open
 
 - Tier thresholds (item 4 below).

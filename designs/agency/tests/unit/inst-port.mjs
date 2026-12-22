@@ -125,7 +125,7 @@ try {
   ok('“scholarship” in the box ticks Admin’s scholarship tag', Search.runSearch({ ...Search.newSearch(), text: 'mba with scholarship in australia' }).filters.tags.includes(Search.tagFor('schol')));
 
   /* ---------- the course dialog's requirements read the record ---------- */
-  const rec = { ...recs[0], academicRules: [{ id: 'r1', countries: ['Nepal'], qual: 'Grade 12', board: 'NEB', scale: 'GPA 4', min: 2.8, backlogs: '', note: 'Science stream' }], englishRules: [...recs[0].englishRules, { id: 'e9', countries: ['Nepal'], test: 'IELTS Academic', overall: 7, min: 6.5, note: '' }] };
+  const rec = { ...recs[0], academicRules: [{ id: 'r1', countries: ['Nepal'], quals: ['Grade 12'], board: 'NEB', scale: 'GPA 4', min: 2.8, backlogs: '', note: 'Science stream' }], englishRules: [...recs[0].englishRules, { id: 'e9', countries: ['Nepal'], test: 'IELTS Academic', overall: 7, min: 6.5, note: '' }] };
   const nep = Req.academicFor(rec, 'Nepal');
   ok('a country’s own academic rule replaces the course’s entry for it', nep.length === 1 && nep[0].board === 'NEB' && nep[0].min === '2.8 out of 4' && nep[0].notes === 'Science stream');
   ok('…other countries read the academic entry', Req.academicFor(rec, 'India')[0].key === 'entry' && Req.academicFor(rec, 'India')[0].min === `${rec.entry.min}%`);

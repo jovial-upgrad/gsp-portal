@@ -6,6 +6,7 @@
  */
 import { countryByName } from './partners';
 import { parseDate, parseMonth } from './dates';
+import { qualificationsIn } from './qualifications';
 
 /* ---------- education ---------- */
 
@@ -32,12 +33,11 @@ export const highestName = (s: { highest: Level | ''; highestName?: string }) =>
 export const levelsFor = (h: Level) => LEVELS.slice(LEVELS.indexOf(h));
 export const isSchool = (l: Level) => l === 'g12' || l === 'g10';
 
-export const STUDY_LEVELS: Record<Level, string[]> = {
-  pg: ['Master’s degree', 'Postgraduate diploma', 'PhD'],
-  ug: ['Bachelor’s degree', 'Advanced diploma', 'Diploma'],
-  g12: ['Grade 12 (higher secondary)', 'A levels', 'IB Diploma', 'Diploma after Grade 10'],
-  g10: ['Grade 10 (secondary)', 'O levels', 'IGCSE'],
-};
+/**
+ * Jovial, 22 Dec: a card's qualifications are Admin's Qualifications in its group (data/qualifications.ts), the same
+ * list the course data uses; the value already on the record stays offered.
+ */
+export const studyLevels = (l: Level, current = ''): string[] => qualificationsIn(l, current);
 export const GRADING: [Grading, string][] = [
   ['100', 'Percentage (out of 100)'],
   ['10', 'CGPA out of 10'],
@@ -418,9 +418,9 @@ export function readResume(): Omit<Work, 'id'>[] {
 export function readEducation(l: Level, country: string, state: string): Edu {
   const base = { ...emptyEdu(country), state: country === 'India' ? state || 'Karnataka' : state, language: 'English' };
   if (l === 'pg') return { ...base, level: 'Master’s degree', institution: 'Bangalore University', qualification: 'M.Com, Finance', grading: '100', score: '68', backlogs: '0', start: '08/2022', end: '06/2024' };
-  if (l === 'ug') return { ...base, level: 'Bachelor’s degree', institution: 'Visvesvaraya Technological University', qualification: 'B.E., Computer Science', grading: '10', score: '7.8', backlogs: '0', start: '08/2019', end: '06/2023' };
-  if (l === 'g12') return { ...base, level: 'Grade 12 (higher secondary)', institution: 'Karnataka School Examination and Assessment Board', qualification: 'PUC, Science (PCMB)', grading: '100', score: '84', start: '06/2017', end: '03/2019' };
-  return { ...base, level: 'Grade 10 (secondary)', institution: 'CBSE', qualification: 'Secondary School Certificate', grading: '10', score: '9.2', start: '06/2016', end: '03/2017' };
+  if (l === 'ug') return { ...base, level: 'Bachelor (4 years)', institution: 'Visvesvaraya Technological University', qualification: 'B.E., Computer Science', grading: '10', score: '7.8', backlogs: '0', start: '08/2019', end: '06/2023' };
+  if (l === 'g12') return { ...base, level: 'Grade 12', institution: 'Karnataka School Examination and Assessment Board', qualification: 'PUC, Science (PCMB)', grading: '100', score: '84', start: '06/2017', end: '03/2019' };
+  return { ...base, level: 'Grade 10', institution: 'CBSE', qualification: 'Secondary School Certificate', grading: '10', score: '9.2', start: '06/2016', end: '03/2017' };
 }
 
 /** What a score report reads as, for each test. */
@@ -530,8 +530,8 @@ export function sampleStudents(me: string): Student[] {
       state: 'Karnataka',
       city: 'Bengaluru',
       edu: {
-        ug: edu({ state: 'Karnataka', level: 'Bachelor’s degree', institution: 'Visvesvaraya Technological University', qualification: 'B.E., Computer Science', grading: '10', score: '7.6', backlogs: '0', start: '08/2018', end: '06/2022' }),
-        g12: edu({ state: 'Karnataka', level: 'Grade 12 (higher secondary)', institution: 'Karnataka School Examination and Assessment Board', qualification: 'PUC, Science (PCMB)', grading: '100', score: '84', start: '06/2016', end: '03/2018' }),
+        ug: edu({ state: 'Karnataka', level: 'Bachelor (4 years)', institution: 'Visvesvaraya Technological University', qualification: 'B.E., Computer Science', grading: '10', score: '7.6', backlogs: '0', start: '08/2018', end: '06/2022' }),
+        g12: edu({ state: 'Karnataka', level: 'Grade 12', institution: 'Karnataka School Examination and Assessment Board', qualification: 'PUC, Science (PCMB)', grading: '100', score: '84', start: '06/2016', end: '03/2018' }),
       },
       work: [{ id: 'w1', org: 'Infosys, Bengaluru', role: 'Systems engineer', from: '08/2022', to: '', current: true }],
       englishTest: 'yes',
@@ -566,7 +566,7 @@ export function sampleStudents(me: string): Student[] {
       state: 'Karnataka',
       city: 'Hubballi',
       edu: {
-        ug: edu({ state: 'Karnataka', level: 'Bachelor’s degree', institution: 'Karnatak University', qualification: 'B.Com', grading: '100', score: '68', backlogs: '1', start: '07/2019', end: '05/2022' }),
+        ug: edu({ state: 'Karnataka', level: 'Bachelor (3 years)', institution: 'Karnatak University', qualification: 'B.Com', grading: '100', score: '68', backlogs: '1', start: '07/2019', end: '05/2022' }),
       },
       englishTest: 'yes',
       tests: [
@@ -594,7 +594,7 @@ export function sampleStudents(me: string): Student[] {
       passportExpiry: '12/12/2030',
       state: 'Punjab',
       city: 'Ludhiana',
-      edu: { ug: edu({ state: 'Punjab', level: 'Bachelor’s degree', institution: 'Punjab Technical University', qualification: 'BCA', grading: '10', score: '6.8', backlogs: '2', start: '07/2019', end: '06/2022' }) },
+      edu: { ug: edu({ state: 'Punjab', level: 'Bachelor (3 years)', institution: 'Punjab Technical University', qualification: 'BCA', grading: '10', score: '6.8', backlogs: '2', start: '07/2019', end: '06/2022' }) },
       englishTest: 'yes',
       tests: [{ id: 't1', type: 'IELTS', cert: '25IN009934GUPR004A', date: '30/11/2025', overall: '6.0', parts: { l: '6.5', r: '6.0', w: '5.5', s: '6.0' } }],
       marital: 'Single',
@@ -620,7 +620,7 @@ export function sampleStudents(me: string): Student[] {
       city: 'Hyderabad',
       edu: {
         pg: edu({ state: 'Telangana', level: 'Master’s degree', institution: 'Osmania University', qualification: 'M.Tech, Structural Engineering', grading: '10', score: '8.1', backlogs: '0', start: '08/2020', end: '07/2022' }),
-        ug: edu({ state: 'Telangana', level: 'Bachelor’s degree', institution: 'JNTU Hyderabad', qualification: 'B.Tech, Civil Engineering', grading: '100', score: '70', backlogs: '0', start: '08/2016', end: '06/2020' }),
+        ug: edu({ state: 'Telangana', level: 'Bachelor (4 years)', institution: 'JNTU Hyderabad', qualification: 'B.Tech, Civil Engineering', grading: '100', score: '70', backlogs: '0', start: '08/2016', end: '06/2020' }),
       },
       work: [{ id: 'w1', org: 'L&T Construction', role: 'Site engineer', from: '09/2022', to: '08/2025', current: false }],
       englishTest: 'yes',

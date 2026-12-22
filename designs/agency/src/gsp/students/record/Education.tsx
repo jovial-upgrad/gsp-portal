@@ -12,7 +12,7 @@ import {
   highestName,
   LANGUAGES,
   LEVEL_NAME,
-  STUDY_LEVELS,
+  studyLevels,
   eduDocKey,
   eduDocName,
   eduFields,
@@ -165,7 +165,7 @@ function LevelCard({
           <CountryCombobox id={id('country')} value={e.country} onChange={(v) => v !== e.country && setLevel(l, { country: v, state: '' })} />
         </Field>
         {states.length > 0 ? <Sel id={id('state')} label="State or province" value={e.state} read={read('state')} options={states} onChange={(v) => setLevel(l, { state: v })} /> : <span />}
-        <Sel id={id('level')} label="Program Level" required={required} value={e.level} read={read('level')} options={STUDY_LEVELS[l]} onChange={(v) => setLevel(l, { level: v })} />
+        <Sel id={id('level')} label="Program Level" required={required} value={e.level} read={read('level')} options={studyLevels(l, e.level)} onChange={(v) => setLevel(l, { level: v })} />
         <Txt id={id('institution')} label={isSchool(l) ? 'School board' : 'University'} required={required} value={e.institution} read={read('institution')} onChange={(v) => setLevel(l, { institution: v })} hint={isSchool(l) ? 'Like CBSE, ICSE or a state board.' : undefined} />
         <Txt
           id={id('qualification')}

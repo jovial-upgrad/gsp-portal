@@ -54,6 +54,7 @@ import { REJECT_REASONS } from '../../institution/applications/review';
 import { GSP_USER } from '../user';
 import { setCourseTagSource } from '../../data/courseTags';
 import { setProgramLevelSource } from '../../data/programLevels';
+import { sampleQualifications, setQualificationSource, type Qualification } from '../../data/qualifications';
 import { setDormantMonthsSource } from '../../data/rpStanding';
 import { sampleSystemEmails, setSystemEmailSource, type SystemEmail } from '../../data/systemEmails';
 import { sampleDashAccess, type DashAccess } from '../../insights/access';
@@ -82,6 +83,8 @@ export type Cfg = {
   living: Living[];
   tags: Tag[];
   levels: ProgramLevel[];
+  /** Jovial, 22 Dec: one list of qualifications for the student record and the course data, each in an education group. */
+  qualifications: Qualification[];
   areas: StudyArea[];
   rules: RouteRule[];
   lists: Record<string, string[]>;
@@ -126,6 +129,7 @@ export const sampleCfg = (): Cfg => {
     living: sampleLiving(),
     tags: sampleTags(TAGS),
     levels: sampleLevels(),
+    qualifications: sampleQualifications(),
     areas: sampleAreas(),
     rules: sampleRules(),
     lists: sampleLists(),
@@ -181,5 +185,7 @@ setSystemEmailSource(() => cfg?.systemEmails ?? sampleSystemEmails());
 setCourseTagSource(() => cfgState().tags.filter((t) => t.on).map((t) => t.name));
 // Add an application's Program Level reads Admin's program levels in use through data/programLevels.ts (21 Dec)
 setProgramLevelSource(() => cfgState().levels.filter((l) => l.on).map((l) => l.name));
+// the student cards and the course data read Admin's Qualifications through data/qualifications.ts (22 Dec; the seeded setting until Admin's store is built)
+setQualificationSource(() => cfg?.qualifications ?? sampleQualifications());
 /** The configuration, for any role's page: it redraws when Admin saves a change. */
 export const useCfg = (): [Cfg, (fn: (c: Cfg) => Cfg) => void] => [useSyncExternalStore(subscribe, cfgState, cfgState), setCfg];

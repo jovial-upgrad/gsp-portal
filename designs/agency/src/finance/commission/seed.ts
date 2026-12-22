@@ -579,6 +579,12 @@ const GIVEN: Record<string, number> = {
   'GSP-23660|uni|p1': 492154, 'GSP-23660|rp|m:p1': 492148,
   'GSP-23661|uni|p1': 492161, 'GSP-23661|rp|m:p1': 492157,
   'GSP-23402|rp|m:p1': 492035, 'GSP-23402|rp|m:ad:ad-flinders-mkt': 492034,
+  // Jovial, 22 Dec (R885): lines acted on so every status has a line, with the IDs they already had
+  'GSP-23120|uni|p2': 492026, 'GSP-23318|rp|m:p1': 492020,
+  // a recovery Finance added by hand with no application (below the sequence, so no later line takes its ID)
+  '|rp|man:ml-seed-1': 491999,
+  // the difference line a Less credit note posts on a paid line (Credit note: the amount Finance set, then CN-…)
+  'GSP-23510|uni|ad:ad-coventry-fee~1': 491998,
 };
 const given = (app: string, side: 'uni' | 'rp', slot: string) => {
   const k = lineKey(app, side, side === 'rp' ? `m:${slot}` : slot);
@@ -606,6 +612,10 @@ export const sampleInvoices = (): UniInvoice[] => [
   { number: 'GSP-FEDU-2026-002', uni: 'feduni', date: '2026-11-25', txs: [u7('GSP-23664', 'p2')], by: JOANA, at: at('2026-11-25') },
   { number: 'GSP-CQU-2026-001', uni: 'cqu', date: '2026-08-12', txs: [u7('GSP-23660', 'p1')], by: JOANA, at: at('2026-08-12') },
   { number: 'GSP-WAIK-2026-002', uni: 'waikato', date: '2026-10-02', txs: [u7('GSP-23661', 'p1')], by: JOANA, at: at('2026-10-02') },
+  // Jovial, 22 Dec (R885): the Less credit note on GSP-23510's additional commission line (sampleOverrides)
+  { number: 'CN-GSP-COVE-2026-001', uni: 'coventry', date: '2026-12-09', txs: [idText(GIVEN['GSP-23510|uni|ad:ad-coventry-fee~1'])], by: JOANA, at: at('2026-12-09'), credit: true },
+  // Jovial, 22 Dec (R885): a line invoiced and not yet due, so Invoiced has a line
+  { number: 'GSP-UOW-2026-002', uni: 'uow', date: '2026-12-14', txs: [u7('GSP-23120', 'p2')], by: JOANA, at: at('2026-12-14'), dueDays: 45, due: '2027-01-28' },
 ];
 
 /** A payment received; its amount null: the lines' total, as the remittance said. */
@@ -652,6 +662,8 @@ export const sampleRpInvoices = (): RpInvoice[] => [
   { id: 'ri-10', rp: 'rp-saigon', file: file('SBE-invoice-May-2026-AUD.pdf', 204), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-08'), state: 'Approved', decided: by(JOANA, '2026-05-11') },
   // Jovial, 16 Dec: an invoice sent back and not yet replaced, so Needs a look shows Sent back to RPs
   { id: 'ri-11', rp: 'rp-delhi', file: file('CCA-Invoice-Dec-2026.pdf', 176), txs: [r('GSP-23510', 'p1')], by: 'Manish Gupta', at: at('2026-12-02'), state: 'Sent back', reason: 'The invoice has no GST number. Add it and upload again.', decided: by(RHYTHM, '2026-12-03') },
+  // Jovial, 22 Dec (R885): an invoice Finance approved and hasn't paid yet, due next month, so Approved has a line
+  { id: 'ri-12', rp: 'rp-horizon', file: file('HO-INV-2026-083.pdf', 172), txs: [r7('GSP-23318', 'p1')], by: 'Ananya Rao', at: at('2026-12-15'), state: 'Approved', decided: by(RHYTHM, '2026-12-17'), due: '2027-01-16' },
   { id: 'ri-4', rp: 'rp-saigon', file: file('SBE-invoice-May-2026.jpg', 960), txs: [r('GSP-23120', 'p1')], by: 'Lan Tran', at: at('2026-05-05'), state: 'Sent back', reason: 'The total doesn’t match the line: it’s in USD. Invoice in AUD, as the line is.', decided: by(JOANA, '2026-05-06') },
 ];
 
@@ -661,10 +673,17 @@ export const sampleRpPayments = (): RpPayment[] => [
   { id: 'rpp-3', rp: 'rp-horizon', txs: [r7('GSP-23664', 'p1')], date: '2026-07-15', by: JOANA, at: at('2026-07-15'), ref: 'AWX-20260715-1186' },
   { id: 'rpp-4', rp: 'rp-horizon', txs: [r7('GSP-23660', 'p1')], date: '2026-09-30', by: JOANA, at: at('2026-09-30'), ref: 'AWX-20260930-2254' },
   { id: 'rpp-5', rp: 'rp-saigon', txs: [r('GSP-23120', 'p1')], date: '2026-05-26', by: JOANA, at: at('2026-05-26'), ref: 'AWX-20260526-0918' },
+  // Jovial, 22 Dec (R885): the hand-added recovery, set off in full, so Recovered has a line
+  { id: 'rpp-6', rp: 'rp-delhi', txs: [idText(GIVEN['|rp|man:ml-seed-1'])], date: '2026-12-08', by: RHYTHM, at: at('2026-12-08'), ref: 'AWX-20261208-3317' },
 ];
 
 // Jovial, 17 Dec (B25, C60, rule 17): no hold set by hand (ov-1, on GSP-23490's RP line, is gone): holds come from the rules only
-export const sampleOverrides = (): Override[] => [];
+export const sampleOverrides = (): Override[] => [
+  // Jovial, 22 Dec (R885): a Less credit note on an additional commission line Coventry had paid in full (GSP's alone, so
+  // no RP line moves; the amount Finance set; the note is CN-GSP-COVE-2026-001 in the invoices), so Owed to the
+  // university has a line
+  { id: 'ov-seed-1', tx: u('GSP-23510', 'ad:ad-coventry-fee'), amount: 400, due: null, hold: false, reason: 'Credit note: Coventry’s fee share was cut for the January intake', by: JOANA, at: at('2026-12-09'), via: 'Credit note' },
+];
 
 /**
  * QA round 3: the monthly Exports for Xero Finance has already done, as records. Each month up to November 2026 went
@@ -723,6 +742,8 @@ export const sampleComm = (): CommState => {
   rpPayments,
   writeOffs: [],
   // Jovial, 16 Dec: a university clawback on a line the RP was paid its share of, so Needs a look shows To recover
+  // Jovial, 22 Dec (R885): a recovery Finance added by hand (an overpayment), with no application; rpp-6 sets it off
+  manual: [{ id: 'ml-seed-1', app: '', side: 'rp', type: 'Recovery', amount: -150, date: '2026-11-30', reason: 'Overpaid on the November statement', by: RHYTHM, at: at('2026-11-30'), rp: 'rp-delhi', currency: 'GBP' }],
   clawbacks: [{ id: 'cb-1', tx: u('GSP-22950', 'p1'), amount: 400, reason: 'Partial refund to the student after a module was dropped', date: '2026-11-20', by: LAV, at: at('2026-11-20') }],
   exports: sampleExports(invoices, rpInvoices),
   // R156 (Lav, 18 Nov): Finance chased Waikato's overdue invoice and escalated it (T95 to the lead of Commissions: IP lines)

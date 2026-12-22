@@ -110,7 +110,7 @@ try {
   const rp0 = store.ctxRps()[0];
   const cur0 = store.uniCurrency(uni0.id);
   store.addLines('', [{ side: 'uni', type: 'Course commission', amount: 500, date: '2026-12-01' }, { side: 'rp', type: 'Course commission', amount: 200, date: '2026-12-01' }], 'Marketing fund', 'Tester', { uni: uni0.id, rp: rp0.id, currency: cur0 });
-  const ml = store.commState().manual.filter((m) => !m.app);
+  const ml = store.commState().manual.filter((m) => !m.app && m.reason === 'Marketing fund');
   ok('R862 lines with no application keep their university or RP and currency', ml.length === 2 && ml.find((m) => m.side === 'uni')?.uni === uni0.id && ml.find((m) => m.side === 'rp')?.rp === rp0.id && ml.every((m) => m.currency === cur0));
   res = run();
   const lu = res.txs.find((t) => !t.app && t.side === 'uni' && t.amount === 500);

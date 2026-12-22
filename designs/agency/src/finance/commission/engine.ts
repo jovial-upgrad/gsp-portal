@@ -1869,7 +1869,10 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       t.invoice = inv?.file.name;
       t.rpInvoice = inv?.id ?? sentBack.get(t.id)?.id;
       t.requested = requestedOn.get(t.id);
-      t.due = o?.due ?? (inv?.state === 'Approved' && inv.due ? inv.due : t.trigger);
+      // Jovial, 22 Dec (R884): due as a linked RP line is: its date plus the Pay within days of the RP's current agreement
+      const agNow = agreementOn(state, t.rp, today);
+      const payDaysNow = agNow ? termsAt<AgreementTerms>(agNow, today).payDays : 0;
+      t.due = o?.due ?? (inv?.state === 'Approved' && inv.due ? inv.due : t.trigger ? addDays(t.trigger, payDaysNow) : '');
       t.status = rpStatus({ uni: ownUni(t.trigger, today), paid: paidRp.has(t.id), hold: !!o?.hold, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       if (t.type === 'Recovery') {
         const got = Math.min(-t.amount, recoveredOf.get(t.id) ?? 0);

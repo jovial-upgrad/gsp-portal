@@ -324,8 +324,8 @@ export const TAGS = [
 export const DURATION_UNITS = ['Months', 'Years', 'Weeks', 'Credits'] as const;
 export type DurationUnit = (typeof DURATION_UNITS)[number];
 export const CURRENCIES = ['AUD', 'GBP', 'NZD', 'CAD', 'EUR', 'USD'] as const;
-export const QUALIFICATIONS = ['Applicable to all', 'Bachelor (3 years)', 'Bachelor (4 years)', 'Bachelor (3 or 4 years)', 'Grade 12', 'Diploma'] as const;
-export type Qualification = (typeof QUALIFICATIONS)[number];
+/** A rule with no qualifications picked is for every qualification (Jovial, 22 Dec: the rule-wide option). */
+export const ALL_QUALIFICATIONS = 'Applicable to all';
 export const SCALES = ['Percentage', 'GPA 4', 'GPA 10', 'UK class'] as const;
 export type Scale = (typeof SCALES)[number];
 export const TESTS = ['IELTS Academic', 'TOEFL iBT', 'PTE Academic', 'Duolingo'] as const;
@@ -335,11 +335,16 @@ export const TEST_MIN: Record<Test, string> = { 'IELTS Academic': 'No band below
 
 /** An intake's other dates, beside its application deadline (the shared intake's `deadline`). */
 export type IntakeDates = { deposit: string; accept: string; start: string; census: string };
-/** One row per country and qualification; no countries is every country. Backlogs: '' for no limit. */
-export type AcademicRule = { id: string; countries: string[]; qual: Qualification; board: string; scale: Scale; min: number; backlogs: string; note: string };
-/** 4 Nov (Nesil's reference): the least a student needs to have finished, for the whole course. */
-export const MIN_EDUCATION = ['Grade 12', 'Diploma', 'Advanced diploma', 'Bachelor (3 years)', 'Bachelor (4 years)', 'Postgraduate diploma', 'Master’s degree'] as const;
-export type MinEducation = (typeof MIN_EDUCATION)[number];
+/**
+ * One row per country and qualifications; no countries is every country. Jovial, 22 Dec: `quals` picks from Admin's
+ * Qualifications (data/qualifications.ts), none is every qualification ("Applicable to all"), and what was
+ * the old three-or-four-year bachelor is both bachelors picked. Backlogs: '' for no limit.
+ */
+export type AcademicRule = { id: string; countries: string[]; quals: string[]; board: string; scale: Scale; min: number; backlogs: string; note: string };
+/** 4 Nov (Nesil's reference): the least a student needs to have finished, for the whole course. Jovial, 22 Dec: one of Admin's Qualifications (data/qualifications.ts). */
+export type MinEducation = string;
+/** The qualifications a rule is for, as read. */
+export const qualsText = (quals: string[]) => (quals.length ? quals.join(', ') : ALL_QUALIFICATIONS);
 /** The course's academic entry (4 Nov), above its rules: the education, its grading scale, the minimum in it, and backlogs ('' for no limit). */
 export type AcademicEntry = { edu: MinEducation | ''; scale: Scale | ''; min: number; backlogs: string };
 export const blankEntry: AcademicEntry = { edu: '', scale: '', min: 0, backlogs: '' };

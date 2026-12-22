@@ -9,7 +9,7 @@ import { Field, SelectInput, TextInput } from '../../components/forms';
 import { AREAS, LEVELS, STUDY_MODES, type Area, type IntakeStatus, type Level, type StudyMode } from '../../data/courses';
 import { COUNTRIES, TOP_MARKETS } from '../../data/partners';
 import { UniMark, campusLabel } from '../courses/parts';
-import { CURRENCIES, DURATION_UNITS, MIN_EDUCATION, QUALIFICATIONS, SCALES, SOURCES, TESTS, TEST_MIN, courseUpdated, newRuleId, withSearchFields, type AcademicRule, type CourseRec, type DurationUnit, type EnglishRule, type IntakeDates, type MinEducation, type RegionFee, type Qualification, type Scale, type Source, type Test, type UniRec } from '../data/catalogue';
+import { CURRENCIES, DURATION_UNITS, SCALES, SOURCES, TESTS, TEST_MIN, courseUpdated, newRuleId, qualsText, ALL_QUALIFICATIONS, withSearchFields, type AcademicRule, type CourseRec, type DurationUnit, type EnglishRule, type IntakeDates, type MinEducation, type RegionFee, type Scale, type Source, type Test, type UniRec } from '../data/catalogue';
 import { checkedAt, dateText, isoOf, logLine, stampBy } from '../data/records';
 import { patch } from '../data/store';
 import { Facts, Logs, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, toggle, useAsk } from './parts';
@@ -20,6 +20,7 @@ import { useCfg } from '../../admin/data/cfg';
 import { missingOf } from './CourseForm';
 import type { PageProps } from '../portal/model';
 import { DateInput } from '../../components/DateInput';
+import { qualificationOptions } from '../../data/qualifications';
 
 type Tab = 'basics' | 'intakes' | 'fees' | 'academic' | 'english' | 'threads' | 'logs';
 const TABS: Tab[] = ['basics', 'intakes', 'fees', 'academic', 'english', 'threads', 'logs'];
@@ -823,7 +824,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
   const removeRow = (r: AcademicRule, n: number) => {
     const go = () => setRows((l) => l.filter((x) => x.id !== r.id));
     if (!c.academicRules.some((x) => x.id === r.id)) return go();
-    ask(`Remove rule ${n + 1}?`, 'Remove', <p>{countriesText(r.countries)}, {r.qual}: it goes when you save.</p>, go);
+    ask(`Remove rule ${n + 1}?`, 'Remove', <p>{countriesText(r.countries)}, {qualsText(r.quals)}: it goes when you save.</p>, go);
   };
   return (
     <Section title="Academic" id="ic-academic" updated={c.stamps.academic} action={!ed.editing ? <EditButton onClick={ed.open} what="academic" /> : undefined}>
@@ -857,7 +858,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                     {c.academicRules.map((r) => (
                       <tr key={r.id}>
                         <td>{countriesText(r.countries)}</td>
-                        <td>{r.qual}</td>
+                        <td>{qualsText(r.quals)}</td>
                         <td>{r.board || <Dash />}</td>
                         <td>{r.scale}</td>
                         <td className="num">{r.min}</td>
@@ -877,7 +878,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
           <div className="iaddform__grid iacentry">
             <Field id="ica-edu" label="Minimum highest education required" required error={tried ? err.edu : null}>
               <SelectInput id="ica-edu" value={e.edu} placeholder="Select one" invalid={tried && !!err.edu} onChange={(x) => setEntry({ edu: x.target.value as MinEducation })}>
-                {MIN_EDUCATION.map((q) => (
+                {qualificationOptions(e.edu).map((q) => (
                   <option key={q} value={q}>
                     {q}
                   </option>
@@ -936,12 +937,9 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
                         <td className="icell-wide">
                           <MultiPick id={`ica-${r.id}-c`} label={`Countries, rule ${n + 1}`} value={r.countries} options={COUNTRY_LIST} onChange={(countries) => upd(r.id, { countries })} empty="All countries" all="All countries" search />
                         </td>
-                        <td>
-                          <CellSelect aria-label={`Qualification, rule ${n + 1}`} value={r.qual} onChange={(x) => upd(r.id, { qual: x.target.value as Qualification })}>
-                            {QUALIFICATIONS.map((q) => (
-                              <option key={q}>{q}</option>
-                            ))}
-                          </CellSelect>
+                        {/* Jovial, 22 Dec: one or more of Admin's Qualifications; none is Applicable to all */}
+                        <td className="icell-wide">
+                          <MultiPick id={`ica-${r.id}-q`} label={`Qualification, rule ${n + 1}`} value={r.quals} options={qualificationOptions(...r.quals)} onChange={(quals) => upd(r.id, { quals })} empty={ALL_QUALIFICATIONS} all={ALL_QUALIFICATIONS} />
                         </td>
                         {/* Jovial, 14 Dec: Board is free text, optional, for any qualification */}
                         <td>
@@ -975,7 +973,7 @@ function Academic({ c, save }: { c: CourseRec; save: Save }) {
             ) : (
               <p className="iempty">No rules yet.</p>
             )}
-            <AddRow onClick={() => setRows((l) => [...l, { id: newRuleId(), countries: [], qual: 'Applicable to all', board: '', scale: 'Percentage', min: 0, backlogs: '', note: '' }])}>Add a row</AddRow>
+            <AddRow onClick={() => setRows((l) => [...l, { id: newRuleId(), countries: [], quals: [], board: '', scale: 'Percentage', min: 0, backlogs: '', note: '' }])}>Add a row</AddRow>
           </div>
           <SaveBar
             show
