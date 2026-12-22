@@ -157,6 +157,15 @@ export const sampleRecords = (): RpRecord[] => [
  * when the signed copy is accepted. The seeded partners accepted before this rule get the same: a record on the agreement
  * in force for new RPs (Standard 2026) from the day their agreement took effect.
  */
+/**
+ * Jovial, 22 Dec (R912): a record keeps the RP's signed copy of the agreement RP Ops accepted (its current one), as RP Ops'
+ * record holds it; none: the tab says "No document yet."
+ */
+const signedOf = (rp: string) => {
+  const r = sampleOps().find((x) => x.id === rp);
+  return (r && agreementsOf(r).active?.signed?.file) ?? null;
+};
+const withSigned = (k: RpRecord[]) => k.map((x) => ({ ...x, signed: x.signed ?? signedOf(x.rp) }));
 const onboardedRecords = (kept: RpRecord[]): RpRecord[] =>
   sampleOps()
     .filter((r) => !kept.some((x) => x.rp === r.id))
@@ -715,7 +724,7 @@ export const sampleExports = (invoices: UniInvoice[], rpInvoices: RpInvoice[], u
  */
 export function sampleMpTerms(): MpTerms[] {
   return [
-    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: '', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-18'), updated: by(LAV, '2025-12-18') },
+    { id: 'mpt-1001', mp: 'mp-1001', model: 'All through the MP', share: 85, addl: null, fromRp: false, currency: '', gst: false, payDays: 30, doc: file('Himalaya-Partner-Network-MP-terms-Jan-2026.pdf', 412), from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-18'), updated: by(LAV, '2025-12-18') },
     { id: 'mpt-1002', mp: 'mp-1002', model: 'MP on top', share: 10, addl: null, fromRp: false, currency: '', gst: false, payDays: 30, from: '2026-01-01', earlier: [], created: by(LAV, '2025-12-22'), updated: by(LAV, '2025-12-22') },
   ];
 }
@@ -729,7 +738,7 @@ export const sampleComm = (): CommState => {
   return {
   settings: sampleSettings(),
   agreements: sampleAgreements(),
-  records: ((k) => [...k, ...onboardedRecords(k)])(sampleRecords()),
+  records: withSigned(((k) => [...k, ...onboardedRecords(k)])(sampleRecords())),
   notices: sampleNotices(),
   terms: sampleTerms(),
   mpTerms: sampleMpTerms(),

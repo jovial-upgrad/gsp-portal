@@ -231,7 +231,7 @@ export type Agreement = AgreementTerms & { id: string; name: string; status: Agr
 // Jovial, 18 Dec: no material fee field
 export const FEE_GATE_FIELDS = ['tuition fee', 'scholarship'] as const;
 export type FeeGateField = (typeof FEE_GATE_FIELDS)[number];
-export type RpRecord = { rp: string; agreement: string; from: string; /** Jovial, 13 Nov: the last day the agreement applies (empty: open-ended). */ to?: string; /** R158 (Lav, 18 Nov): an Australian-registered RP's ABN, when it's registered for GST (its filled-in invoice adds GST). */ abn?: string; ownFlat?: number | null; annuityPct?: number | null; view?: RpView | null; moves: { agreement: string; from: string }[]; created: Stamp; updated: Stamp };
+export type RpRecord = { rp: string; agreement: string; from: string; /** Jovial, 13 Nov: the last day the agreement applies (empty: open-ended). */ to?: string; /** R158 (Lav, 18 Nov): an Australian-registered RP's ABN, when it's registered for GST (its filled-in invoice adds GST). */ abn?: string; ownFlat?: number | null; annuityPct?: number | null; view?: RpView | null; /** Jovial, 22 Dec (R912): the RP's signed copy of its current agreement, kept when RP Ops accepts it; none: "No document yet." */ signed?: FileRef | null; moves: { agreement: string; from: string }[]; created: Stamp; updated: Stamp };
 
 /* ---------- notices ---------- */
 
@@ -348,6 +348,8 @@ export type MpTermsBody = {
   gst: boolean;
   /** Days to pay the MP once its invoice is approved. */
   payDays: number;
+  /** Jovial, 22 Dec (R913): the MP terms document (the signed terms), to preview on the MP's Commission tab; none: "No document yet." */
+  doc?: FileRef | null;
 };
 /** An MP's terms (Setup › Master partner terms): they change from a day (no back-dating) and never end. */
 export type MpTerms = MpTermsBody & {

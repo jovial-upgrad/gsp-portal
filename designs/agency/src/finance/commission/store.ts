@@ -20,7 +20,7 @@ import { cfgIfBuilt } from '../../admin/data/cfg';
 import { sampleFx, sampleLevels } from '../../admin/data/config';
 import { sampleRules } from '../../admin/data/work';
 import { addDays as addDaysIso, compute, feesMissing, nextInvoiceNumber, periodCount, settleAll, termsAt, type Ctx, type CtxCourse, type CtxUni, type Result, type Tx } from './engine';
-import { COMM_RULES, RECORD_STATUSES, RULE_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
+import { COMM_RULES, RECORD_STATUSES, RULE_STATUSES, TX_TYPES, benefitText, dayText, money, ratesText, rpViewText, shareText, type RpView, type Agreement, type AgreementStatus, type AgreementTerms, type Stamp, type TermsBody, type Level, type CommState, type FollowUp, type Enrolment, type FileRef, type Log, type LogArea, type Notice, type RpRecord, type RpPayment, type MpTerms, type MpTermsBody, type Settings, type UniGroup, type GroupTerms, type UniTerms, type TxStatus, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
 import { periodsOf } from './pricing';
 import { sameBody } from './words';
@@ -440,7 +440,7 @@ export function saveMpTerms(t: Omit<MpTerms, 'id' | 'created' | 'updated' | 'ear
   setComm((s) => {
     const list = s.mpTerms ?? [];
     const was = list.find((x) => x.mp === t.mp);
-    const body = (x: MpTerms) => ({ model: x.model, share: x.share, addl: x.addl, fromRp: x.fromRp, currency: x.currency, gst: x.gst, payDays: x.payDays, from: x.from });
+    const body = (x: MpTerms): MpTermsBody & { from: string } => ({ model: x.model, share: x.share, addl: x.addl, fromRp: x.fromRp, currency: x.currency, gst: x.gst, payDays: x.payDays, doc: x.doc, from: x.from });
     if (!was) return withLog({ ...s, mpTerms: [...list, { ...t, id: id('mpt'), earlier: [], created: stamp(by), updated: stamp(by) }] }, log('mps', by, `${by} saved ${mpName(t.mp)}’s master partner terms: ${t.model}, ${t.share}% from ${t.from}`));
     // QA r3 (B2): terms that start on the same day, today or later, are replaced; back to the version before, they're withdrawn
     const v = nextEarlier(was.earlier, was.from, body(was), was.updated, body(t as MpTerms), t.from, withdraw);
@@ -454,7 +454,7 @@ export const newAgreementId = () => id('ag');
 export function saveRpView(rp: string, view: RpView, by: string) {
   setComm((s) => withLog({ ...s, records: s.records.map((x) => (x.rp === rp ? { ...x, view, updated: stamp(by) } : x)) }, log('rps', by, `${by} set what ${rpName(rp)} sees: ${rpViewText(view)}`, { rp })));
 }
-export function saveRecord(r: Pick<RpRecord, 'rp' | 'agreement' | 'from' | 'to' | 'abn'>, by: string) {
+export function saveRecord(r: Pick<RpRecord, 'rp' | 'agreement' | 'from' | 'to' | 'abn'> & Partial<Pick<RpRecord, 'signed'>>, by: string) {
   setComm((s) => {
     const was = s.records.find((x) => x.rp === r.rp);
     const ag = s.agreements.find((a) => a.id === r.agreement)!;

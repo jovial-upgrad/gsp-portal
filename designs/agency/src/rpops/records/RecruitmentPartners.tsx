@@ -354,7 +354,8 @@ function RpPage({
     });
     // Jovial, 9 Dec (audit answers): its commission record is made from the agreement Finance's list it was sent on
     // Jovial, 15 Dec 10:45: a later agreement moves the record to it, with its From and To (the earlier one kept in its moves)
-    if (a.commAgreement) saveRecord({ rp: r.id, agreement: a.commAgreement, from: effective, to: a.until }, me);
+    // Jovial, 22 Dec (R912): with the RP's signed copy, for its Commission tab
+    if (a.commAgreement) saveRecord({ rp: r.id, agreement: a.commAgreement, from: effective, to: a.until, signed: a.signed?.file ?? null }, me);
     say(effective > todayIso() ? `Accepted: active from ${dayOf(effective)}.` : 'Accepted: the agreement is active.');
   };
   // prototype only: the RP Admin signs it and uploads the signed copy

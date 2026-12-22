@@ -14,17 +14,12 @@ import { MultiPick } from '../../components/MultiPick';
 import { COUNTRIES, TOP_MARKETS, countryByName } from '../../data/partners';
 import { CITIES } from '../../data/students';
 import { CopyButton } from '../../institution/students/parts';
-import { dateText, dateTimeText, nowIso, rpStatusLabel, todayIso, type LogLine, type RpStatus } from '../../institution/data/records';
+import { dateText, dateTimeText, nowIso, rpStatusLabel, type LogLine, type RpStatus } from '../../institution/data/records';
 import { PreviewSheet } from '../../components/DocView';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, type Tone } from '../../institution/records/parts';
 import { BDMS, bdmFor, type OpsRp } from './data';
 import { MP_STATUSES, cantDeactivate, mpInvite, nextCode, regionsOf, setUserOn, type MasterPartner, type MpStatus, type MpUser } from './masters';
-import { useComm } from '../../finance/commission/store';
-import { mpTermsOn } from '../../finance/commission/engine';
-import { mpVersions } from '../../finance/commission/MpTerms';
-import { versionNow } from '../../finance/commission/words';
-import { MP_MODELS, MP_MODEL_LABEL } from '../../finance/commission/model';
-import { SetupButton } from '../../finance/commission/parts';
+import { MpCommissionTab } from '../../finance/commission/tabs';
 import { Confirm } from './Confirm';
 import { MpCommEmail, mpCommKey, mpCommSeed } from './MpCommEmail';
 import { useCommEmail } from '../../data/rpCommEmail';
@@ -249,9 +244,6 @@ function MpPage({
   const editDocs = useShows('partner.documents.edit');
   const close = () => setPop(null);
   const mine = rps.filter((r) => r.mp === m.id);
-  // Jovial, 2 Dec: the terms Finance sets in Setup › Master partner terms, as they stand today
-  const comm = useComm();
-  const terms = mpTermsOn(comm, { mp: m.id }, todayIso());
   /** A change: the record's last-modified stamp and a line in its Logs. */
   const change = (part: string, what: string, fn: (x: MasterPartner) => MasterPartner = (x) => x) =>
     update((x) => {
@@ -532,22 +524,8 @@ function MpPage({
         )}
 
         {tab === 'commission' && !noCommission && (
-            <Section title="Commission terms" id="omp-terms" note={terms ? `Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${terms.rec.updated.by} on ${dateText(new Date(terms.rec.updated.at).toISOString().slice(0, 10))}.` : undefined} action={terms ? <SetupButton tab="mps" open={m.id} /> : undefined}>
-              {/* Jovial, 2 Dec: one source, Finance's Setup › Master partner terms; read only here */}
-              <Facts
-                items={[
-                  ['How GSP pays it', terms ? MP_MODEL_LABEL[terms.T.model] : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
-                  ...(terms
-                    ? ([
-                        ['Share of what GSP earns', <span key="s" className="num">{terms.T.share}%{terms.T.model === MP_MODELS[1] && terms.T.fromRp ? ' (taken from the RP’s share)' : ''}</span>],
-                        // QA r3 (B3): the day the version in force today started, not the newest version's
-                        ['From', <span key="f" className="num">{(() => { const v = versionNow(mpVersions(terms.rec), todayIso()); return v?.from ? dateText(v.from) : '—'; })()}</span>],
-                      ] as [string, React.ReactNode][])
-                    : []),
-                  ['RPs under it', <span key="n" className="num">{mine.length}</span>],
-                ]}
-              />
-            </Section>
+          // Jovial, 22 Dec (R913): the MP terms and their document, read only (finance/commission/tabs.tsx)
+          <MpCommissionTab mp={m} rps={mine.length} />
         )}
 
         {tab === 'log' && (
