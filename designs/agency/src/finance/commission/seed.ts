@@ -112,7 +112,7 @@ export const sampleAgreements = (): Agreement[] => [
     id: 'ag-std-2026',
     name: 'Standard agreement 2026',
     status: 'Active',
-    ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, doc: file('GSP-Standard-Agreement-2026-v2-Jun-2026.pdf', 1025) }),
+    ...terms({ shareType: 'Tier', bands: [band(1, 10, 75), band(11, 25, 80), band(26, null, 85)], retro: true, doc: file('GSP-Standard-Agreement-2026.pdf', 1025) }),
     created: by(LAV, '2026-06-02'),
     updated: by(RHYTHM, '2026-06-20'),
     // edited on 20 Jun: the top band was 82% before

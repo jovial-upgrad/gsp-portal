@@ -94,7 +94,7 @@
 button.cln-id { cursor: pointer; }
 button.cln-id:hover { border-color: var(--line-strong); color: var(--link); text-decoration: underline; }
 button.cln-id:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.cln-tag { display: inline-block; white-space: nowrap; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--uni-bg); color: var(--uni); font-size: var(--t-caption); line-height: 20px; }
+.cln-tag { display: inline-block; white-space: normal; max-width: 100%; overflow-wrap: anywhere; padding: 0 var(--sp-8); border-radius: var(--r-pill); background: var(--uni-bg); color: var(--uni); font-size: var(--t-caption); line-height: 20px; }
 .cln-strong { display: block; font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
 .cln-sub { display: block; margin-top: 2px; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); overflow-wrap: anywhere; }
 .cln-link { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: var(--fw-medium); cursor: pointer; }

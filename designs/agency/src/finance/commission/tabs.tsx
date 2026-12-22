@@ -169,7 +169,7 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
           label={`${rp.name}’s commission documents`}
           items={[
             { key: 'signed', label: 'Signed agreement', file: rec.signed, title: `${rp.name}: signed ${ag.name}` },
-            { key: 'ag', label: `${ag.name}, version ${agV.n}`, file: A.doc ?? ag.doc, title: ag.name },
+            { key: 'ag', label: ag.name, file: A.doc ?? ag.doc, title: ag.name },
             ...listed.map((n): DocItem => ({ key: n.id, label: `Notice: ${n.name}`, file: n.doc, sub: noticeStatus(n, today) })),
           ]}
         />
