@@ -14,8 +14,8 @@ import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
 import { creditFollows } from './engine';
 import { addLines, changeAmounts, commState, ctxRps, ctxUnis, recordClawback, studentWithdrew, uniCurrency } from './store';
-import type { Enrolment } from './model';
-import { ACTION_FROM, MINUS_TYPES, addableOf, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
+import type { CreditNoteType, Enrolment } from './model';
+import { ACTION_FROM, CREDIT_NOTE_TYPES, MINUS_TYPES, addableOf, SIDES, SIDE_KEYS, TX_TYPES, dayText, groupOf, money, roundMoney } from './model';
 
 type AskFn = ReturnType<typeof useAsk>['ask'];
 
@@ -244,7 +244,7 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
   // an optional why, and the RP's line that follows. Only the difference is posted (our model: an Adjustment line).
   // Jovial, 21 Dec (engineering walkthrough): one action with three types, Record clawback folded in. More and Less are
   // between GSP and the university only; Less (clawback), on a paid line, also recovers the RP's and MP's share.
-  const [way, setWay] = useState<'less' | 'more' | 'claw'>('less');
+  const [way, setWay] = useState<CreditNoteType>('less');
   const [amt, setAmt] = useState<Record<string, number | null>>({});
   const [no, setNo] = useState('');
   const [why, setWhy] = useState('');
@@ -318,17 +318,11 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
     >
       <div className="iform__grid">
         <div className="iform__wide">
-          <Seg
-            label="Type"
-            id="ccn2-way"
-            opts={[
-              ['less', 'Less: GSP gives money back'],
-              ['more', 'More: the university owes more'],
-              ...(canClaw ? [['claw', 'Less (clawback): the university took it back'] as ['claw', string]] : []),
-            ]}
-            value={way}
-            onChange={setWay}
-          />
+          {/* Jovial, 22 Dec (R870): one short word per type, on one line; the chosen type's one line under the switch */}
+          <Seg label="Credit note type" id="ccn2-way" opts={CREDIT_NOTE_TYPES.filter((x) => x.key !== 'claw' || canClaw).map((x) => [x.key, x.label] as [CreditNoteType, string])} value={way} onChange={setWay} />
+          <p className="ccn2__says" id="ccn2-way-says" aria-live="polite">
+            {CREDIT_NOTE_TYPES.find((x) => x.key === way)?.says}
+          </p>
         </div>
         {txs.map((t) => (
           <Field key={t.id} id={`ccn2-${t.id}`} label={one ? `Amount to credit (${t.currency})` : `${t.id} · ${t.student}: amount to credit (${t.currency})`} required error={tried ? lineErr(t) : null} hint={one ? undefined : `The line is ${money(nowOf(t), t.currency)}.`}>
@@ -341,12 +335,6 @@ export function CreditNoteSheet({ txs, res, by, taken, onClose, onDone, extra = 
         <Field id="ccn2-why" label="Why" optional className="iform__wide">
           <TextInput id="ccn2-why" value={why} placeholder="Like: the university applied a late scholarship" onChange={(e) => setWhy(e.target.value)} />
         </Field>
-        {way !== 'claw' && (
-          <p className="clr-follow iform__wide">
-            <Icon name="partner" size={16} />
-            <span>RP and MP lines don’t change: only a clawback recovers their share.</span>
-          </p>
-        )}
         {follows.map(({ r, n, kept }) => (
           <p key={r.id} className="clr-follow iform__wide">
             <Icon name="partner" size={16} />

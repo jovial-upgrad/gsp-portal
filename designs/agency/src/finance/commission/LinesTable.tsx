@@ -10,7 +10,7 @@ import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { StatusPill } from './parts';
 import { kindOf, periodOf, recoveryLeft, typeOf } from './lines';
 import type { Tx } from './engine';
-import { TX_TYPES, money, recordClass, roundMoney } from './model';
+import { LINE_TYPES, money, recordClass, roundMoney } from './model';
 
 export type LinesTableProps = {
   side: 'uni' | 'rp';
@@ -91,6 +91,7 @@ export function LinesTable({ side, rows, idPrefix, caption, rpView, tick, onOpen
         <tbody>
           {rows.map((t) => {
             const kind = typeOf(t);
+            const base = LINE_TYPES[side][0];
             const w = who(t);
             const ns = notes?.(t) ?? [];
             return (
@@ -110,10 +111,13 @@ export function LinesTable({ side, rows, idPrefix, caption, rpView, tick, onOpen
                   ) : (
                     <span className="cln-id iw-strong num">{t.id}</span>
                   )}
-                  {/* QA r3b (N3): the line's type, then its study period ("Year 1, S2"); the RP reads its own words for it */}
-                  <span className="cln-sub clines__kind" title={rpView ? t.rpWhat : `${kindOf(t)}: ${t.what}`}>
-                    {rpView ? t.rpWhat : kind === TX_TYPES[0] ? kind : <span className="cln-tag">{kind}</span>}
-                    {periodOf(t) && <span className="clines__period"> · {periodOf(t)}</span>}
+                  {/* QA r3b (N3): the line's type, then its study period ("Year 1, Sem 2"). Jovial, 22 Dec (R871): one short
+                      line under the ID: the period for course commission (the usual type), the type's tag before it for
+                      any other; the RP's own words and the full type in its tip */}
+                  <span className="cln-sub clines__kind" title={rpView ? `${t.rpWhat} · ${kindOf(t)}` : `${kindOf(t)}: ${t.what}`}>
+                    {kind !== base ? <span className="cln-tag">{kind}</span> : periodOf(t) ? null : kind}
+                    {kind !== base && periodOf(t) ? ' ' : null}
+                    {periodOf(t) && <span className="clines__period">{periodOf(t)}</span>}
                   </span>
                   {lineExtra?.(t)}
                 </td>

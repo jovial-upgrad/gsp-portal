@@ -14,7 +14,7 @@ import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { DocButtons, Paper } from '../../components/DocView';
-import { RecordTabs } from '../../institution/records/parts';
+import { Pill, RecordTabs } from '../../institution/records/parts';
 import { MAIL_GROUPS, messagesOf, type BoxMail } from '../../data/mailbox';
 import { useLinkedMails } from '../../mailbox/LinkedMail';
 import { STATUS, courseOf, statusText, type Application } from '../../data/applications';
@@ -33,7 +33,7 @@ import { useLineStage } from '../../proto/lineStage';
 import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
-import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, VERIFY_ACTIONS, verifiedOf, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE } from './model';
+import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, VERIFY_ACTIONS, verifiedOf, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE, RP_INVOICE_TONE } from './model';
 import './linepage.css';
 
 // Nesil's record: Overview first (UI review, 8 Dec, C11: the university's and the RP's terms under one tab)
@@ -558,7 +558,15 @@ function RpInvoiceTab({ t, s, invs, rpInvoice }: { t: Tx; s: CommState; invs: Rp
     setApproving(false);
     rpInvoice.accept(now, due);
   };
-  const sent = (i: RpInvoice) => `Sent ${at(i.at)} by ${i.by}`;
+  // Jovial, 22 Dec (R873): one line under the file: its state as a pill, then what happened, each part apart with a dot
+  const facts = (i: RpInvoice) =>
+    [`Sent ${at(i.at)} by ${i.by}`, i.decided ? `${i.state} ${at(i.decided.at)} by ${i.decided.by}${i.state === 'Sent back' && i.reason ? `: ${i.reason}` : ''}` : '', i.state === 'Approved' && i.due ? `To pay by ${dayText(i.due)}` : ''].filter(Boolean).join(' · ');
+  const meta = (i: RpInvoice) => (
+    <span className="lw-rpinv__meta">
+      <Pill tone={RP_INVOICE_TONE[i.state]}>{i.state}</Pill>
+      <span className="lw-rpinv__facts">{facts(i)}</span>
+    </span>
+  );
   return (
     <>
       <Card title="RP invoice">
@@ -569,12 +577,8 @@ function RpInvoiceTab({ t, s, invs, rpInvoice }: { t: Tx; s: CommState; invs: Rp
             <div className="clr-row lw-rpinv" id={`lw-rpinv-${t.id}`}>
               <dt>Invoice</dt>
               <dd>
-                <span className="lw-rpinv__name">
-                  <span className="iw-strong">{now.file.name}</span>
-                  <span className="lw-quiet"> · {now.state} · {sent(now)}</span>
-                </span>
-                {now.state === 'Approved' && now.decided && <span className="lw-quiet">{`Approved ${at(now.decided.at)} by ${now.decided.by}${now.due ? `, to pay by ${dayText(now.due)}` : ''}`}</span>}
-                {now.state === 'Sent back' && now.decided && <span className="lw-quiet">{`Sent back ${at(now.decided.at)} by ${now.decided.by}: ${now.reason ?? ''}`}</span>}
+                <span className="lw-rpinv__name iw-strong">{now.file.name}</span>
+                {meta(now)}
                 {rpInvoice && approving && now.state === 'To check' && (
                   <span className="lw-rpinv__confirm" role="group" aria-label="Approve the RP’s invoice?">
                     <span>{`Approve ${now.file.name}? Its ${now.txs.length === 1 ? 'line becomes' : `${now.txs.length} lines become`} Approved, to pay by the date below, and the RP is told.`}</span>
@@ -620,11 +624,8 @@ function RpInvoiceTab({ t, s, invs, rpInvoice }: { t: Tx; s: CommState; invs: Rp
               <div key={i.id} className="clr-row lw-rpinv">
                 <dt>{at(i.at)}</dt>
                 <dd>
-                  <span className="lw-rpinv__name">
-                    <span className="iw-strong">{i.file.name}</span>
-                    <span className="lw-quiet"> · {i.state} · {sent(i)}</span>
-                  </span>
-                  {i.decided && <span className="lw-quiet">{`${i.state} ${at(i.decided.at)} by ${i.decided.by}${i.reason ? `: ${i.reason}` : ''}`}</span>}
+                  <span className="lw-rpinv__name iw-strong">{i.file.name}</span>
+                  {meta(i)}
                   {rpInvoice && (
                     <span className="lw-rpinv__acts">
                       <Button size="sm" variant="secondary" iconLeft={<Icon name="eye" size={16} />} onClick={() => rpInvoice.preview(i)}>

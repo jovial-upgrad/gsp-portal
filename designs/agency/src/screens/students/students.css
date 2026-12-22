@@ -50,13 +50,15 @@
 .stools__count .num { color: var(--text); font-weight: var(--fw-semi); }
 .stools__clear { font-size: var(--t-label); font-weight: var(--fw-medium); }
 
-.sseg { justify-self: start; display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+.sseg { justify-self: start; display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
 .sseg__btn { position: relative; height: 34px; padding: 0 var(--sp-14, 14px); border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--t-label); font-weight: var(--fw-medium); }
 .sseg__btn[aria-pressed='true'] { color: var(--text); }
 .sseg__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .sseg__lens { position: absolute; inset: 0; border-radius: inherit; background: var(--surface); box-shadow: 0 1px 2px rgba(9, 30, 66, 0.1), 0 2px 8px rgba(9, 30, 66, 0.06); }
 :root[data-theme='dark'] .sseg__lens { background: var(--line-strong); box-shadow: none; }
-.sseg__label { position: relative; }
+/* Jovial, 22 Dec (R870): an option's label never wraps inside its 34 px pill (it ran out of the lens); a group too wide
+   for its place wraps whole options instead. Keep options to a word or two. */
+.sseg__label { position: relative; white-space: nowrap; }
 .sseg__n { margin-left: 2px; color: var(--text-3); font-weight: var(--fw-book); }
 
 .ssearch {

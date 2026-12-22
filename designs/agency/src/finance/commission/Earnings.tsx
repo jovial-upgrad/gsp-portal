@@ -518,9 +518,11 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
                 inv={(t) => {
                   const inv = invOf(t);
                   return inv ? (
-                    <Button variant="secondary" size="sm" iconLeft={<Icon name="eye" size={16} />} className="ern-invlink" onClick={() => setViewing({ number: inv.file.name, file: inv.file.name })}>
+                    // Jovial, 22 Dec (R871): a link in its cell, so it never runs into Amount
+                    <button type="button" className="cln-linkbtn ern-invlink" title={inv.file.name} onClick={() => setViewing({ number: inv.file.name, file: inv.file.name })}>
+                      <Icon name="eye" size={16} />
                       Preview<span className="vh"> {inv.file.name}</span>
-                    </Button>
+                    </button>
                   ) : (
                     <span className="cl-muted">{canTick(t) ? 'To send' : '—'}</span>
                   );
@@ -535,29 +537,27 @@ export function Earnings({ agency, me, apps, students, mp: mpId, openApp: openAp
                     </>
                   ) : (
                     <>
-                      <span className="cln-date">{w.main}</span>
+                      <span className={/\d{4}$/.test(w.main) ? 'cln-date' : 'cln-when'}>{w.main}</span>
                       {w.sub && <span className="cln-sub">{w.sub}</span>}
                     </>
                   );
                 }}
+                // Jovial, 22 Dec (R871): the amount and the fee it's on; what can change, and why, in the status's (i)
                 amountExtra={(t) => (
                   <>
                     {/* Jovial, 3 Dec (decision): the RP sees an amount, never a % of the fee */}
-                    {t.fee && t.fee > 0 ? <span className="cln-sub num">On a fee of {money(t.fee, t.currency)}</span> : null}
+                    {t.fee && t.fee > 0 ? <span className="cln-sub num">on a fee of {money(t.fee, t.currency)}</span> : null}
                     {t.type === 'Recovery' && canTick(t) && <span className="cln-sub num">{`${money(shownAmount(t), t.currency)} on this invoice`}</span>}
-                    {isEstimate(t) && <span className="cln-sub">{ESTIMATE}</span>}
-                    {/* S15: shown as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next */}
-                    {t.status === READY_RP && <span className="cln-sub">GSP has been paid: this amount stands.</span>}
-                    {t.reduced && <span className="cln-sub">{reducedWords(t, true)}</span>}
-                    {(s.history ?? [])
-                      .filter((h) => h.tx === t.id)
-                      .map((h) => (
-                        <span key={h.at} className="cln-sub">
-                          Was {money(h.from, t.currency)} until {dayText(new Date(h.at).toISOString())}
-                        </span>
-                      ))}
                   </>
                 )}
+                notes={(t) => [
+                  ...(isEstimate(t) ? [ESTIMATE] : []),
+                  // S15: shown as an estimate, but GSP has been paid: the amount stands, and an invoice request comes next
+                  ...(t.status === READY_RP ? ['GSP has been paid: this amount stands'] : []),
+                  ...(groupOf('rp', t.status) === 'paid' ? [] : [rpWhen(t, paidOn.get(t.id)).tip ?? '']),
+                  ...(t.reduced ? [reducedWords(t, true)] : []),
+                  ...(s.history ?? []).filter((h) => h.tx === t.id).map((h) => `Was ${money(h.from, t.currency)} until ${dayText(new Date(h.at).toISOString())}`),
+                ].filter(Boolean)}
                 menu={rowMenu}
               />
             ) : (
