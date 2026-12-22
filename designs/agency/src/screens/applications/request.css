@@ -1,0 +1,36 @@
+/* ---------- the chat's Request document: several documents, a numbered row each (22 Dec: every GSP role) ---------- */
+/* 11 Nov (Nesil): one structure. Each document row is number (28) · field · remove (32); everything under the rows
+   lines up with the fields: 36 in from the left (28 + 8) and 40 in from the right (32 + 8) */
+.greq.greqs { grid-template-columns: minmax(0, 1fr) 224px; column-gap: var(--sp-12); }
+.greqs__docs { grid-column: 1 / -1; display: grid; gap: var(--sp-8); }
+.greqs__docs > .greq__label, .greqs__docs > .greqs__add { margin-left: 36px; }
+.greqs__add { justify-self: start; }
+.greqs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }
+.greqs__row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 32px; align-items: center; column-gap: var(--sp-8); row-gap: var(--sp-8); }
+.greqs__row > .gcond__n { grid-column: 1; justify-self: center; }
+.greqs__row > .smenu { grid-column: 2; min-width: 0; }
+.greqs__row > .greqs__x { grid-column: 3; grid-row: 1; justify-self: center; }
+.greqs__row > .greqs__name { grid-column: 2; min-width: 0; }
+span.greqs__x { width: 32px; height: 32px; }
+/* 11 Nov (Nesil): a light line between the documents and What's needed, as wide as the fields */
+.greqs__docs::after { content: ''; height: 1px; margin: var(--sp-8) 40px 0 36px; background: var(--line); }
+.greq.greqs .greqs__what { grid-column: 1; grid-row: auto; margin-left: 36px; }
+.greq.greqs .greqs__due { grid-column: 2; grid-row: auto; align-self: start; margin-right: 40px; }
+.greq.greqs .gmail__err { margin-left: 36px; }
+.greq.greqs .greqs__acts { justify-content: flex-end; margin-right: 40px; padding-top: var(--sp-4); }
+@media (max-width: 560px) {
+  .greq.greqs { grid-template-columns: minmax(0, 1fr); }
+  .greq.greqs .greqs__what,
+  .greq.greqs .greqs__due { grid-column: 1; margin-right: 40px; }
+}
+
+/* ---------- a request's card in the chat: every document asked for, each with where it stands ---------- */
+.areq__docs { grid-column: 1 / -1; list-style: none; margin: 0; padding: var(--sp-8) 0 0; display: grid; gap: var(--sp-8); border-top: 1px solid var(--line); }
+.areq__doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-12); row-gap: var(--sp-4); }
+.areq__docname { display: inline-flex; align-items: center; gap: var(--sp-6); min-width: 0; font-weight: var(--fw-semi); color: var(--text); }
+.areq__docname > svg { flex: none; color: var(--text-3); }
+.areq__doc--review .areq__docname > svg, .areq__doc--verified .areq__docname > svg { color: var(--ok); }
+.areq__docwhy, .areq__docfile { grid-column: 1 / -1; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-2); }
+.areq__docfile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.areq__doc > .btn, .areq__doc > .nrow__pick { grid-column: 2; grid-row: 1; }
+.areq__doc .nrow__tpl, .areq__doc .areq__flag, .areq__doc .athink { grid-column: 1 / -1; }

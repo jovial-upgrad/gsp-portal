@@ -2,17 +2,15 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '../../components/Button';
-import { SelectInput } from '../../components/forms';
-import { currentDocRules, currentRequestDocs, docTemplateFor } from '../../admin/data/config';
-
-const OTHER_CATEGORY = 'Other';
+import { docTemplateFor } from '../../admin/data/config';
 import { Icon } from '../../components/Icon';
 import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
-import { courseOf, type Application, type Cond, type Msg, type Need } from '../../data/applications';
+import { askDocs, courseOf, type Application, type Cond, type Msg, type Need } from '../../data/applications';
 import { DocButtons } from '../../components/DocView';
 import { GSP_USER } from '../user';
 import { AssistLabel } from './parts';
+import { GspDocsCard, RequestDocsForm, type AskSeed, type DocsRequest } from '../../screens/applications/RequestDocs';
 import { CondDialog, condViews } from '../../screens/applications/Conditions';
 import { DateInput } from '../../components/DateInput';
 
@@ -33,11 +31,12 @@ const initials = (name: string) =>
 /**
  * The chat, from GSP's side: free text between GSP's admissions team and the RP, with GSP's messages on the
  * right and the RP's on the left, and the university's emails where they fell. GSP Assist's replies to the RP
- * aren't shown here, though its mark heads the chat. Two templates: **Request document**, a title and a line on
- * what's needed, sent to the RP, which becomes a request card here and a "With RP" item in Documents; and
- * **Request conditions**, an offer's conditions as a form. A conditions card opens the form to view.
+ * aren't shown here, though its mark heads the chat. Two templates: **Request document**, one or more
+ * documents in one request (22 Dec, Nesil's way: a numbered row each, a type from Admin's lists or Other with its name),
+ * with one note and an optional due date: one message listing them, each document a "With RP" item in Documents,
+ * tracked on its own (RequestDocs.tsx, shared by every GSP role); and **Request conditions**, an offer's conditions as a form. A conditions card opens the form to view.
  */
-export type AskSeed = { key: number; title: string; text: string };
+export type { AskSeed };
 
 export function Chat({
   a,
@@ -124,46 +123,21 @@ export function Chat({
     onShare(f.name);
     say(`${f.name} shared with the RP.`);
   };
-  const request = (r: { title: string; text: string; due?: number }) => {
+  // 22 Dec (Nesil's way): one request, one or more documents; a need for each, one message listing them all
+  const request = (r: DocsRequest) => {
     const now = Date.now();
-    const need: Need = {
-      id: `req-${now}`,
-      title: r.title,
+    const needs = r.titles.map((title, i) => ({
+      id: r.titles.length === 1 ? `req-${now}` : `req-${now}-${i + 1}`,
+      title,
       why: r.text,
-      request: { by: g.name, at: now },
       due: r.due,
       // R346: the document rule's template goes with the request, for the RP to fill in
-      template: docTemplateFor(r.title),
-    };
-    update((x) => ({
-      ...x,
-      unread: (x.unread ?? 0) + 1,
-      needs: [...x.needs, need],
-      chat: [
-        ...x.chat,
-        {
-          id: `m${now}`,
-          at: now,
-          from: 'gsp',
-          name: g.name,
-          text: '',
-          request: need.id,
-          requestName: need.title,
-        },
-      ],
-      history: [
-        ...x.history,
-        {
-          at: now,
-          who: 'gsp',
-          text: `Asked the RP for the ${r.title.toLowerCase()}`,
-          by: g.name,
-        },
-      ],
+      template: docTemplateFor(title),
     }));
+    update((x) => askDocs(x, needs, g.name, now));
     setAsking(false);
     setSeed(undefined);
-    say(`${r.title} requested from the RP.`);
+    say(needs.length === 1 ? `${needs[0].title} requested from the RP.` : `${needs.length} documents requested from the RP.`);
   };
   const requestConds = (r: { title: string; items: Pick<Cond, 'text'>[]; due?: number }) => {
     const now = Date.now();
@@ -240,7 +214,8 @@ export function Chat({
                         <DocButtons d={{ name: f, file: f }} s={s} />
                       </span>
                     ))}
-                    {m.request && <RequestCard a={a} s={s} id={m.request} name={m.requestName} onView={setViewing} />}
+                    {m.docs && m.docs.length > 0 && <GspDocsCard a={a} s={s} docs={m.docs} />}
+                    {m.request && <RequestCard a={a} id={m.request} onView={setViewing} />}
                     {m.cites && m.cites.length > 0 && (
                       <p className="msg__cites">
                         <span className="vh">Sources: </span>
@@ -265,7 +240,7 @@ export function Chat({
         <AnimatePresence initial={false}>
           {conding && <CondRequestForm key="conds" onSend={requestConds} onCancel={() => setConding(false)} />}
           {asking && (
-            <RequestForm
+            <RequestDocsForm
               key={`req-${seed?.key ?? 0}`}
               init={seed}
               onSend={request}
@@ -347,149 +322,31 @@ export function Chat({
   );
 }
 
-/** The Request document template: what the document is, what's needed, and when by (optional). */
-function RequestForm({ init, onSend, onCancel }: { init?: AskSeed; onSend: (r: { title: string; text: string; due?: number }) => void; onCancel: () => void }) {
-  const reduce = useReducedMotion();
-  // What GSP can ask for comes from Admin's request categories (GSP · Admin › Document configuration); Other lets the officer type a name (Jovial, 11 Nov: restore the dropdown)
-  const asked = currentRequestDocs().filter((c) => c !== OTHER_CATEGORY);
-  // then the documents Admin's document rules name (R230, as the other roles' copy; R346: a rule's template goes with the request)
-  const taken = new Set(asked.map((c) => c.toLowerCase()));
-  const cats = [...asked, ...[...new Set(currentDocRules().filter((r) => r.on).map((r) => r.doc))].filter((d) => !taken.has(d.toLowerCase()))];
-  const seedCat = init?.title ? (cats.find((c) => c.toLowerCase() === init.title!.trim().toLowerCase()) ?? OTHER_CATEGORY) : '';
-  const [cat, setCat] = useState(seedCat);
-  const [other, setOther] = useState(seedCat === OTHER_CATEGORY ? (init?.title ?? '') : '');
-  const title = cat === OTHER_CATEGORY ? other : cat;
-  const [text, setText] = useState(init?.text ?? '');
-  const [due, setDue] = useState('');
-  const [tried, setTried] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (cat === OTHER_CATEGORY) window.setTimeout(() => ref.current?.focus(), 60);
-  }, [cat]);
-  const ok = title.trim().length > 1 && text.trim().length > 4;
-  return (
-    <motion.form
-      className="greq"
-      aria-label="Request a document"
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2, ease }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        setTried(true);
-        if (ok)
-          onSend({
-            title: title.trim(),
-            text: text.trim(),
-            due: due ? new Date(`${due}T23:59:00`).getTime() : undefined,
-          });
-      }}
-      onKeyDown={(e) => e.key === 'Escape' && onCancel()}
-    >
-      <div className="greq__head">
-        <p className="greq__k">
-          <Icon name="doc" size={16} /> Request a document from the RP
-        </p>
-        <button type="button" className="proto__close" aria-label="Close the request" onClick={onCancel}>
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-      <div className="greq__field greq__field--doc">
-        <label className="greq__label" htmlFor="greq-cat">Document</label>
-        <SelectInput id="greq-cat" value={cat} placeholder="Select a document" invalid={tried && !cat} onChange={(e) => setCat(e.target.value)}>
-          <option value="">Select a document</option>
-          {cats.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-          <option value={OTHER_CATEGORY}>{OTHER_CATEGORY} (type its name)</option>
-        </SelectInput>
-        {cat === OTHER_CATEGORY && (
-          <span className={`control ${tried && title.trim().length < 2 ? 'is-invalid' : ''}`}>
-            <input ref={ref} id="greq-title" className="control__input" aria-label="The document’s name" value={other} placeholder="Like: Gap explanation document" onChange={(e) => setOther(e.target.value)} />
-          </span>
-        )}
-      </div>
-      <label className="greq__field greq__field--text" htmlFor="greq-text">
-        <span className="greq__label">What’s needed</span>
-        <span className={`control gstat__area ${tried && text.trim().length < 5 ? 'is-invalid' : ''}`}>
-          <textarea id="greq-text" className="control__input" rows={3} value={text} placeholder="What it should show, and why the university needs it" onChange={(e) => setText(e.target.value)} />
-        </span>
-      </label>
-      <label className="greq__field greq__field--due" htmlFor="greq-due">
-        <span className="greq__label">
-          Due <span className="muted">(optional)</span>
-        </span>
-        <DateInput id="greq-due" value={due} onChange={(e) => setDue(e.target.value)} />
-      </label>
-      {tried && !ok && (
-        <p className="gmail__err" role="alert">
-          <Icon name="alert" size={14} />
-          {!cat ? 'Select a document.' : title.trim().length < 2 ? 'Type the document’s name.' : 'Say what’s needed.'}
-        </p>
-      )}
-      <div className="greq__acts">
-        <Button type="submit" size="sm" iconRight={<Icon name="arrowRight" size={16} />}>
-          Send request
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </motion.form>
-  );
-}
-
-/** A document request as GSP sees it: with the RP until they upload it, then in Documents. Conditions come as a form: the card opens it, with the RP's answers once sent. */
-function RequestCard({ a, s, id, name, onView }: { a: Application; s: Student; id: string; name?: string; onView: (id: string) => void }) {
+/** A conditions form as GSP sees it: the card opens it, with the RP's answers once sent. (Documents: GspDocsCard.) */
+function RequestCard({ a, id, onView }: { a: Application; id: string; onView: (id: string) => void }) {
   const n = a.needs.find((x) => x.id === id);
-  const done = !n ? a.files.find((f) => f.req === id) : undefined;
   const answered = !n ? a.conds?.find((x) => x.id === id) : undefined;
-  if (n?.form || answered) {
-    const count = (n?.form ?? answered!.items).length;
-    return (
-      <button type="button" className={`areq areq--form areq--open ${n ? '' : 'is-done'}`} onClick={() => onView(id)} aria-label={`View ${n?.title ?? answered?.title}`}>
-        <span className="areq__ic" aria-hidden="true">
-          <Icon name={n ? 'edit' : 'check'} size={16} strokeWidth={n ? 1.6 : 2.4} />
-        </span>
-        <span className="areq__t">
-          <span className="areq__k">{n ? 'Conditions to answer' : 'Conditions answered'}</span>
-          <span className="areq__title">{n?.title ?? answered?.title}</span>
-          <span className="areq__why">
-            {count === 1 ? '1 condition' : `${count} conditions`}
-            {n ? ` for the RP to answer.${n.due ? ` Due ${shortDate(new Date(n.due))}.` : ''}` : `, answered by the RP ${shortDate(new Date(answered!.sent))}.`}
-          </span>
-          <span className="areq__view">
-            View {n ? 'the conditions' : 'the answers'}
-            <Icon name="arrowRight" size={14} />
-          </span>
-        </span>
-        {n && <span className="who who--you">With RP</span>}
-      </button>
-    );
-  }
+  if (!n?.form && !answered) return null;
+  const count = (n?.form ?? answered!.items).length;
   return (
-    <div className={`areq ${n ? '' : 'is-done'}`}>
+    <button type="button" className={`areq areq--form areq--open ${n ? '' : 'is-done'}`} onClick={() => onView(id)} aria-label={`View ${n?.title ?? answered?.title}`}>
       <span className="areq__ic" aria-hidden="true">
-        <Icon name={n ? 'doc' : 'check'} size={16} strokeWidth={n ? 1.6 : 2.4} />
+        <Icon name={n ? 'edit' : 'check'} size={16} strokeWidth={n ? 1.6 : 2.4} />
       </span>
-      <div className="areq__t">
-        <p className="areq__k">Document request</p>
-        <p className="areq__title">{n?.title ?? done?.name ?? name ?? 'Document'}</p>
-        {n ? (
-          <p className="areq__why">
-            {n.why}
-            {n.due ? ` Due ${shortDate(new Date(n.due))}.` : ''}
-          </p>
-        ) : (
-          <p className="areq__why">{done ? `Uploaded: ${done.file}. In Documents.` : 'No longer needed.'}</p>
-        )}
-        {done && <DocButtons d={{ name: done.name, file: done.file }} s={s} />}
-      </div>
-      {n && <span className="who who--you">{n.file ? 'Uploaded, to check' : 'With RP'}</span>}
-    </div>
+      <span className="areq__t">
+        <span className="areq__k">{n ? 'Conditions to answer' : 'Conditions answered'}</span>
+        <span className="areq__title">{n?.title ?? answered?.title}</span>
+        <span className="areq__why">
+          {count === 1 ? '1 condition' : `${count} conditions`}
+          {n ? ` for the RP to answer.${n.due ? ` Due ${shortDate(new Date(n.due))}.` : ''}` : `, answered by the RP ${shortDate(new Date(answered!.sent))}.`}
+        </span>
+        <span className="areq__view">
+          View {n ? 'the conditions' : 'the answers'}
+          <Icon name="arrowRight" size={14} />
+        </span>
+      </span>
+      {n && <span className="who who--you">With RP</span>}
+    </button>
   );
 }
 

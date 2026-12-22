@@ -5,7 +5,8 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
 import { shortDate } from '../../data/dates';
 import type { Student } from '../../data/students';
-import { courseOf, gspContact, type Application, type Msg, type Need } from '../../data/applications';
+import { courseOf, docAskState, docsDone, gspContact, type Application, type DocAsk, type Msg, type Need } from '../../data/applications';
+import { ASK_PILL, dueText, shared } from './RequestDocs';
 import { DocButtons } from '../../components/DocView';
 import { withN3 } from '../../data/systemEmails';
 import { Thinking } from './parts';
@@ -137,6 +138,8 @@ export function Assist({
                       <DocButtons d={{ name: f, file: f }} s={s} />
                     </span>
                   ))}
+                  {m.docs?.length === 1 && <RequestCard a={a} s={s} id={m.docs[0].need} name={m.docs[0].name} onFile={onNeedFile} onForm={onForm} />}
+                  {m.docs && m.docs.length > 1 && <RpDocsCard a={a} s={s} docs={m.docs} onFile={onNeedFile} />}
                   {m.request && <RequestCard a={a} s={s} id={m.request} name={m.requestName} onFile={onNeedFile} onForm={onForm} />}
                 </div>
               </div>
@@ -261,6 +264,86 @@ function RequestCard({ a, s, id, name, onFile, onForm }: { a: Application; s: St
           />
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * A request for several documents (22 Dec, Nesil's way), as the RP sees it: GSP's note and due date once, then each
+ * document with its own Upload (and template); each goes to GSP as soon as it's in, and the card is done when all are.
+ */
+function RpDocsCard({ a, s, docs, onFile }: { a: Application; s: Student; docs: DocAsk[]; onFile: (n: Need, file: string) => void }) {
+  const done = docsDone(a, docs);
+  const common = shared(a, docs);
+  const rows = docs.map((d) => ({ d, ...docAskState(a, d) }));
+  const left = rows.filter((r) => r.need).length;
+  return (
+    <div className={`areq areq--docs ${done ? 'is-done' : ''}`}>
+      <span className="areq__ic" aria-hidden="true">
+        <Icon name={done ? 'check' : 'upload'} size={16} strokeWidth={done ? 2.4 : 1.6} />
+      </span>
+      <div className="areq__t">
+        <p className="areq__k">Document request · {docs.length} documents</p>
+        <p className="areq__why">
+          {done ? 'All uploaded and sent to GSP.' : `${common.why ?? `${left} of ${docs.length} still to upload.`}${dueText(common.due)}`}
+        </p>
+      </div>
+      <ol className="areq__docs">
+        {rows.map(({ d, state, need: n, file }) => {
+          const inputId = `req-${d.need}`;
+          return (
+            <li key={d.need} className={`areq__doc areq__doc--${state}`}>
+              <span className="areq__docname">
+                <Icon name={file ? 'check' : 'file'} size={14} />
+                {d.name}
+              </span>
+              {n && n.check !== 'reading' ? (
+                <>
+                  <label className="btn btn--primary btn--sm nrow__pick" htmlFor={inputId}>
+                    <Icon name="upload" size={16} /> {n.file ? 'Replace' : 'Upload'}
+                  </label>
+                  <input
+                    id={inputId}
+                    className="vh"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                    aria-label={`Upload ${n.title}`}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) onFile(n, f.name);
+                      e.target.value = '';
+                    }}
+                  />
+                </>
+              ) : (
+                !n && <span className={ASK_PILL[state][1]}>{state === 'review' ? 'Sent to GSP' : ASK_PILL[state][0]}</span>
+              )}
+              {n && !common.why && <span className="areq__docwhy">{n.why}{common.due ? '' : dueText(n.due)}</span>}
+              {n?.template && (
+                // R346: the document rule's template, to fill in and upload
+                <p className="nrow__tpl">
+                  <span className="nrow__tplk">Template</span>
+                  <span className="nrow__fname">
+                    <Icon name="file" size={16} />
+                    <span className="nrow__tplname" title={n.template}>
+                      {n.template}
+                    </span>
+                    <DocButtons d={{ name: `${n.title}: template`, file: n.template }} s={s} />
+                  </span>
+                </p>
+              )}
+              {file && (
+                <span className="areq__docfile">
+                  Uploaded: {file.file}
+                  <DocButtons d={{ name: file.name, file: file.file }} s={s} />
+                </span>
+              )}
+              {n?.check === 'reading' && <Thinking text="GSP Assist is reading it…" />}
+              {n?.check === 'flag' && <p className="areq__flag">{n.note} Replace it, or keep it from Documents.</p>}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

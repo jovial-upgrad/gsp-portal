@@ -436,6 +436,9 @@ export type CondSet = { id: string; title: string; by: string; at: number; sent:
 /** `via: 'profile'`: a copy of the student's profile document, added to the application for GSP to verify for this application. */
 export type AppFile = { name: string; file: string; from: 'you' | 'gsp' | 'uni'; at: number; status: 'uploaded' | 'checking' | 'verified'; via?: 'chat' | 'request' | 'profile'; /** The request it answered. */ req?: string };
 
+/** One document of a request in the chat: the need it created, and the document's name. */
+export type DocAsk = { need: string; name: string };
+
 export type Who = 'you' | 'gsp' | 'uni' | 'ai' | 'system';
 export type Event = { at: number; who: Who; text: string; by?: string };
 export type Msg = {
@@ -450,9 +453,15 @@ export type Msg = {
   mp?: string;
   /** Files attached to the message. */
   files?: string[];
-  /** A document request from GSP: the need it created, and the document's name (for the card once it's answered). */
+  /** A conditions form GSP sent: the need it created, and the form's name (for the card once it's answered). */
   request?: string;
   requestName?: string;
+  /**
+   * A document request from GSP (22 Dec, Nesil's way: several documents in one request): each document asked for,
+   * the need it created and its name (for the card once it's uploaded). Each is tracked on its own; the request is
+   * done when every one is in.
+   */
+  docs?: DocAsk[];
   /** What an assistant answer was drawn from. */
   cites?: string[];
   /** An assistant answer that offers to hand over to a person. */
@@ -1077,18 +1086,39 @@ export function needsAt(k: StatusKey, a: Application): Need[] {
 }
 
 /**
- * A document GSP asks the agency for, in the chat: a need to upload (it goes to GSP as soon as it's in), and the
- * request card that carries it.
+ * Documents GSP asks the agency for, in the chat (22 Dec: one request, one or more documents): a need to upload for
+ * each (it goes to GSP as soon as it's in), and one message that lists them all, with GSP's note above.
  */
-export function askRp(x: Application, n: Omit<Need, 'request'>, by: string, at: number): Application {
+export function askDocs(x: Application, ns: Omit<Need, 'request'>[], by: string, at: number, text = '', line = 'Asked the RP for the'): Application {
+  const said = andList(ns.map((n) => named(n.title)));
   return {
     ...x,
-    needs: [...x.needs, { ...n, request: { by, at } }],
-    chat: [...x.chat, { id: `m${at}-${n.id}`, at, from: 'gsp', name: by, text: '', request: n.id, requestName: n.title }],
+    needs: [...x.needs, ...ns.map((n) => ({ ...n, request: { by, at } }))],
+    chat: [...x.chat, { id: `m${at}-${ns[0].id}`, at, from: 'gsp', name: by, text, docs: ns.map((n) => ({ need: n.id, name: n.title })) }],
     unread: (x.unread ?? 0) + 1,
-    history: [...x.history, { at, who: 'gsp', text: `Asked for the ${named(n.title)}`, by }],
+    history: [...x.history, { at, who: 'gsp', text: `${line} ${said}`, by }],
   };
 }
+/** One document GSP asks for (a status's own document): a request of one. */
+export const askRp = (x: Application, n: Omit<Need, 'request'>, by: string, at: number): Application => askDocs(x, [n], by, at, '', 'Asked for the');
+
+/** "a", "a and b", "a, b and c". */
+export const andList = (l: string[]) => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+
+/**
+ * Where one document of a request stands: with the RP; uploaded and being read; with GSP to review; verified; or no
+ * longer needed (the application moved on). From the application's needs and files, never stored.
+ */
+export type DocAskState = 'rp' | 'reading' | 'review' | 'verified' | 'gone';
+export function docAskState(a: Application, d: DocAsk): { state: DocAskState; need?: Need; file?: AppFile } {
+  const need = a.needs.find((n) => n.id === d.need);
+  if (need) return { state: need.file ? 'reading' : 'rp', need };
+  const file = a.files.find((f) => f.req === d.need);
+  if (!file) return { state: 'gone' };
+  return { state: file.status === 'verified' ? 'verified' : 'review', file };
+}
+/** A request is done when none of its documents is still with the RP. */
+export const docsDone = (a: Application, docs: DocAsk[]) => docs.every((d) => !a.needs.some((n) => n.id === d.need));
 
 /**
  * Arriving at a status: the old status's needs are done, and so are GSP's requests made for it (GSP's other
@@ -1263,7 +1293,7 @@ export function sampleApplications(): Application[] {
           id: 'req-consent',
           title: 'Consent form',
           why: 'Flinders needs Sneha’s consent to check her records with her previous university. Download the template, have her fill it in and sign it, then upload it.',
-          request: { by: 'Meera Pillai', at: ago(0, 0.25) },
+          request: { by: 'Meera Pillai', at: ago(0, 0.3) },
           due: now + 5 * DAY,
           template: docTemplateFor('Consent form'),
         },
@@ -1281,12 +1311,11 @@ export function sampleApplications(): Application[] {
         { at: ago(0, 1), who: 'you', text: 'Application started for Sneha Patil', by: 'You' },
         { at: ago(0, 1), who: 'ai', text: 'GSP Assist reused 3 documents from Sneha’s profile and read 2 new ones' },
         { at: ago(0, 0.6), who: 'system', text: 'Sent to GSP: checking documents' },
-        { at: ago(0, 0.3), who: 'gsp', text: 'GSP asked for a gap explanation', by: 'Meera Pillai' },
-        { at: ago(0, 0.25), who: 'gsp', text: 'Asked the RP for the consent form', by: 'Meera Pillai' },
+        { at: ago(0, 0.3), who: 'gsp', text: 'Asked the RP for the gap explanation document and consent form', by: 'Meera Pillai' },
       ],
       chat: [
-        m('m1', ago(0, 0.3), 'gsp', 'Meera Pillai', 'Before I submit to Flinders, could you upload a short gap explanation from Sneha? Everything else looks good.', { request: 'req-gap', requestName: 'Gap explanation document' }),
-        m('m2', ago(0, 0.25), 'gsp', 'Meera Pillai', '', { request: 'req-consent', requestName: 'Consent form' }),
+        // 22 Dec: one request, two documents
+        m('m1', ago(0, 0.3), 'gsp', 'Meera Pillai', 'Before I submit to Flinders, could you upload these from Sneha? Everything else looks good.', { docs: [{ need: 'req-gap', name: 'Gap explanation document' }, { need: 'req-consent', name: 'Consent form' }] }),
       ],
     },
     {
@@ -1313,7 +1342,7 @@ export function sampleApplications(): Application[] {
         { at: ago(5), who: 'ai', text: 'GSP Assist reused 3 documents from Sneha’s profile and read 2 new ones' },
         { at: ago(1, 5), who: 'gsp', text: 'Sent back the undergraduate transcript: pages 3 and 4 missing', by: 'Meera Pillai' },
       ],
-      chat: [m('m1', ago(1, 5), 'gsp', 'Meera Pillai', 'The transcript only has pages 1 and 2. Could you upload all four pages in one file? Everything else is fine.', { request: 'edu-ug', requestName: 'Undergraduate transcript and degree certificate' })],
+      chat: [m('m1', ago(1, 5), 'gsp', 'Meera Pillai', 'The transcript only has pages 1 and 2. Could you upload all four pages in one file? Everything else is fine.', { docs: [{ need: 'edu-ug', name: 'Undergraduate transcript and degree certificate' }] })],
     },
     {
       id: 'GSP-24063',
@@ -1417,7 +1446,7 @@ export function sampleApplications(): Application[] {
         { at: ago(2, 5), who: 'gsp', text: 'Asked for the visa lodgement proof', by: 'Meera Pillai' },
       ],
       chat: [m('m1', ago(2, 6), 'gsp', 'Meera Pillai', 'Fatima’s CoE is here (in Documents). She can lodge the visa now; lodging in the next 2 weeks keeps her well ahead of February. I can lodge it with you if you’d like.', { files: ['CoE_Fatima_Sheikh.pdf'] }),
-        m('m2', ago(2, 5), 'gsp', 'Meera Pillai', '', { request: 'visa', requestName: 'Visa lodgement proof' }),
+        m('m2', ago(2, 5), 'gsp', 'Meera Pillai', '', { docs: [{ need: 'visa', name: 'Visa lodgement proof' }] }),
       ],
     },
     {
