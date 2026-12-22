@@ -177,8 +177,10 @@ try {
     const M = await vite.ssrLoadModule('/src/finance/commission/model.ts');
     // the seeded invoices went out in the monthly Exports for Xero, so they change only by Change amount or Credit note
     const s0 = store.commState();
+    // 22 Dec (R885): up to the seed's last Export for Xero (an invoice raised in December isn't exported yet)
+    const seededOut = (await vite.ssrLoadModule('/src/finance/commission/seed.ts')).sampleComm().exports.map((e) => e.month).sort();
     // 10 Dec: E33 above now finds an estimate to invoice early (none lapse any more), so only the seed's invoices are checked
-    ok('QA r3: every seeded invoice line is exported', s0.invoices.filter((i) => i.by !== 'Tester').every((i) => i.txs.every((x) => store.exportedTx(s0, x))) && (s0.exports ?? []).length > 0);
+    ok('QA r3: every seeded invoice line is exported', seededOut.length > 0 && s0.invoices.filter((i) => i.by !== 'Tester' && i.date.slice(0, 7) <= seededOut.at(-1)).every((i) => i.txs.every((x) => store.exportedTx(s0, x))) && (s0.exports ?? []).length > 0);
     // AUD lines with GST, invoiced and nothing in yet: raise invoices on ready ones if the seed hasn't enough
     const gstLines = () => { const r = run().res; return r.txs.filter((x) => x.side === 'uni' && x.currency === 'AUD' && x.gst > 0 && x.invoice && ['Invoiced', 'Overdue'].includes(x.status) && !x.received && !x.adjusts && !x.reverses && !x.credited && x.amount > 100 && !r.txs.some((y) => y.adjusts === x.id)); };
     let pool = gstLines();

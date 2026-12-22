@@ -71,7 +71,7 @@ try {
   const twice = [...byStudent.entries()].filter(([, v]) => v.length > 1);
   ok('B8 no student’s lines come from two applications', !twice.length, twice.map(([k, v]) => `${k}: ${v.join()}`).join('; '));
   const enrolKeys = new Set([...extra.map((e) => e.app), ...seed.sampleEnrolments().map((e) => e.app)]);
-  ok('B8 no enrolment is made twice', after.txs.every((t) => enrolKeys.has(t.app)) && new Set(extra.map((e) => e.app)).size === extra.length);
+  ok('B8 no enrolment is made twice', after.txs.every((t) => !t.app || enrolKeys.has(t.app)) && new Set(extra.map((e) => e.app)).size === extra.length);
 
   // the counts on Recruitment partners: every RP the QA saw at 0 has a spread
   const groups = config.sampleAppCountGroups();
@@ -81,7 +81,7 @@ try {
     ok(`B8 ${rp}: applications in every group (${Object.entries(by).map(([k, v]) => `${k} ${v}`).join(', ')})`, groups.every((g) => by[g.label] > 0));
     const rpId = ctx.rps.find((r) => r.name === rp)?.id;
     const commenced = new Set(mine.filter((a) => a.status === 'enrolled' || (a.end && a.end.stage >= appsMod.STATUS.enrolled.stage)).map((a) => a.id));
-    const earning = new Set(after.txs.filter((t) => t.rp === rpId).map((t) => t.app));
+    const earning = new Set(after.txs.filter((t) => t.rp === rpId && t.app).map((t) => t.app));
     ok(`B8 ${rp}: every application with lines is one it holds, enrolled`, [...earning].every((x) => commenced.has(x)), [...earning].filter((x) => !commenced.has(x)).join());
   }
   ok('B8 the agency’s own seed has none of the other partners’', home.every((a) => !a.rp) && homeStudents.every((s) => !s.rp));

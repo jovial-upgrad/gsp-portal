@@ -33,8 +33,8 @@ try {
   const fc = extra.filter((e) => e.estimate);
   ok('17 Nov applications past Confirmation letter received are forecast, never ready to invoice', fc.every((e) => res.txs.filter((t) => t.app === e.app && t.side === 'uni').every((t) => t.forecast && !['Ready to invoice', 'Invoiced'].includes(t.status))), fc.map((e) => e.app).join());
 
-  // every RP line has a matching university line, or comes from a notice
-  const orphan = rp.filter((t) => (t.matches ? !res.byId.has(t.matches) : !t.notice && !t.key.includes('|rp|ab:')));
+  // every RP line has a matching university line, or comes from a notice (R862: a line added by hand with no application follows nothing)
+  const orphan = rp.filter((t) => t.app && (t.matches ? !res.byId.has(t.matches) : !t.notice && !t.key.includes('|rp|ab:')));
   ok('every RP line has a matching university line, or is a notice’s or its agreement’s bonus', orphan.length === 0, orphan.map((t) => t.id).join());
   const wrongApp = rp.filter((t) => t.matches && res.byId.get(t.matches).app !== t.app);
   ok('a matching university line is on the same application', wrongApp.length === 0, wrongApp.map((t) => t.id).join());
@@ -78,7 +78,7 @@ try {
   ok('the South Asia notice reaches its listed RPs', noticed.some((t) => t.notice === 'nt-south-asia-bonus'));
 
   // amounts stay in the university's currency (an RP's own bonuses, from a notice or its agreement, in theirs)
-  const cur = res.txs.filter((t) => !(t.side === 'rp' && t.type === 'Bonus') && t.currency !== store.uniCurrency(t.uni));
+  const cur = res.txs.filter((t) => t.app && !(t.side === 'rp' && t.type === 'Bonus') && t.currency !== store.uniCurrency(t.uni));
   ok('every line is in its university’s currency', cur.length === 0, cur.map((t) => t.id).join());
 
   // a withdrawn student's later study periods are Not payable on both sides

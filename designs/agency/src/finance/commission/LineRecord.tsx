@@ -30,7 +30,7 @@ import { FrameRowsCtx, StatusPill, reducedWords, shortWords } from './parts';
 import { ctxRps, markVerified, mpName, rpName, uniName, unmarkVerified, useComm } from './store';
 import { lineHref } from './lineLink';
 import { useLineStage } from '../../proto/lineStage';
-import { kindOf, periodOf, typeOf, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
+import { extraName, periodOf, typeLabel, workingOf, txDateOf, invoiceDateOf, recoveryLeft } from './lines';
 import { chargeText, spanText, termsVersionFor, termsVersions, versionsOf } from './words';
 import { rowLabel } from './pricing';
 import { ACTION_FROM, OWED_UNI, VERIFY_FIRST, VERIFY_ACTIONS, verifiedOf, invoiceOnText, invoiceOnOf, FEE_BASIS_LABEL, countedText, MP_MODEL_LABEL, STATUS_PATH, SIDES, groupOf, bandsText, benefitText, dayText, money, pct, ratesText, shareText, type AgreementTerms, type CommState, type Enrolment, type RpInvoice, type UniTerms, LATE, RP_INVOICE_TONE } from './model';
@@ -256,7 +256,7 @@ export function LineRecord({
         <header className="clr-head">
           <div className="clr-head__titles">
             {kicker}
-            <h1 className="page__title clr-head__title">{kindOf(t)}</h1>
+            <h1 className="page__title clr-head__title">{[typeLabel(t), periodOf(t)].filter(Boolean).join(' · ')}</h1>
             <p className="clr-head__sub">{route}</p>
             {!pane && buttons.some((x) => x.disabled && x.note === VERIFY_FIRST) && (
               <p className="clr-head__hint" role="note">
@@ -306,7 +306,7 @@ export function LineRecord({
           ))}
         </div>
       }
-      title={`${t.id} · ${kindOf(t)}`}
+      title={`${t.id} · ${[typeLabel(t), periodOf(t)].filter(Boolean).join(" · ")}`}
       sub={`${sideWord(t)} · ${route}`}
       footer={
         pane ? undefined : <div className="lw-foot">
@@ -357,7 +357,7 @@ function Hero({ t }: { t: Tx }) {
         <span className="clr-hero__pill">
           <StatusPill s={t.status} />
           {t.forecast && <span className="lw-tag">Estimate</span>}
-          {t.promo && <span className="lw-tag">{t.promo}</span>}
+          {t.promo && !extraName(t) && <span className="lw-tag">{t.promo}</span>}
           {t.claimSoon && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ends ${dayText(t.claimEnds)}`}</span>}
           {t.side === 'uni' && t.claimLapsed && t.claimEnds && <span className="lw-tag lw-tag--warn">{`Invoice window ended ${dayText(t.claimEnds)}`}</span>}
         </span>
@@ -407,7 +407,7 @@ function OverviewTab({ t, s, res, apps, pane, onEdit, rpInvoice, focus, who, onO
   // Jovial, 18 Dec (edit in the same rows): the rows Edit doesn't change, shown the same way read and editing
   const fixedRows = (
     <>
-      <Row k="Type">{typeOf(t)}</Row>
+      <Row k="Type">{typeLabel(t)}</Row>
       <Row k="What it’s for">{t.what}</Row>
       {t.period != null && <Row k="Study period">{periodOf(t)}{t.year && t.term ? ` (period ${t.period} of the course)` : ''}</Row>}
       {t.notice && <Row k="Notice">{s.notices.find((n) => n.id === t.notice)?.name ?? t.notice}</Row>}

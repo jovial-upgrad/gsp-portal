@@ -63,6 +63,10 @@ export const typeOptions = (side: Side): string[] => [...LINE_TYPES[side], ...DI
 // Jovial, 18 Dec: the period's word from how the university pays (PAY_UNITS): Sem, Tri or Term; a semester when unknown
 const termLetter = (u?: string) => `${(PAY_UNITS.find((p) => p.label === u) ?? PAY_UNITS[1]).short} `;
 export const periodOf = (t: Pick<Tx, 'period' | 'year' | 'term' | 'payUnit'>): string => (t.period == null ? '' : t.year && t.payUnit === 'Year' ? `Year ${t.year}` : t.year && t.term ? `Year ${t.year}, ${termLetter(t.payUnit)}${t.term}` : `Study period ${t.period}`);
+/** Jovial, 22 Dec (R883): a university Extra commission line made by a promotion (or additional commission) names it: its stamped `promo`. */
+export const extraName = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'promo'> & { side?: Tx['side'] }): string | undefined => (t.side === 'uni' && t.promo && typeOf(t) === LINE_TYPES.uni[2] ? t.promo : undefined);
+/** The type as Finance reads it: "Extra commission · High achiever award" for a promotion line, else the type. */
+export const typeLabel = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'promo'> & { side?: Tx['side'] }): string => [typeOf(t), extraName(t)].filter(Boolean).join(' · ');
 /** "Course commission · Year 1, Sem 2". */
 export const kindOf = (t: Pick<Tx, 'type' | 'reverses' | 'onCreditNote' | 'period' | 'year' | 'term'> & { side?: Tx['side'] }) => [typeOf(t), periodOf(t)].filter(Boolean).join(' · ');
 /**

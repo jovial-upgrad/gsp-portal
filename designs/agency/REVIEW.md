@@ -1000,6 +1000,7 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 - [x] **Invoice number editable after Raise invoice** (the field only; the status never goes back from Invoiced; corrections go through credit notes). (21 Dec 2026, branch lines-1221, R804)
 - [x] **Due date per line:** Raise invoice defaults its days from the university's terms, editable; Overdue reads the line's own due date, not the terms (no job re-reading terms). (21 Dec 2026, branch lines-1221, R805)
 - [ ] **Statuses: which move by date, rule or hand**, written in the PRD with each status's colour and one example line per status in the prototype. Expected → Ready to invoice (date), → Invoiced (Raise invoice), → Overdue (date), Held (rules), → Paid (Mark paid), → Not payable (Mark not payable or withdrawal). Nothing moves back from Invoiced.
+  - [x] The prototype's part: one example line per status, university and RP sides, from seeded records (22 Dec 2026, branch q-1222, R885). The PRD part stays open.
 - [ ] A paid university line's AUD (from Xero) never changes its RP or MP lines.
 - [x] Add line stays a page action for GSP-side lines only: it makes no RP or MP line. (21 Dec 2026, branch lines-1221, R807; replaced 22 Dec: both sides, R862)
 

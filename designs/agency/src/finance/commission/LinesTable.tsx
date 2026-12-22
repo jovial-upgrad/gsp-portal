@@ -8,7 +8,7 @@ import { Checkbox } from '../../components/forms';
 import { Icon } from '../../components/Icon';
 import { MoreMenu, type MenuItem } from '../../components/MoreMenu';
 import { StatusPill } from './parts';
-import { kindOf, periodOf, recoveryLeft, typeOf } from './lines';
+import { kindOf, periodOf, recoveryLeft, typeLabel, typeOf } from './lines';
 import type { Tx } from './engine';
 import { LINE_TYPES, money, recordClass, roundMoney } from './model';
 
@@ -115,7 +115,7 @@ export function LinesTable({ side, rows, idPrefix, caption, rpView, tick, onOpen
                       line under the ID: the period for course commission (the usual type), the type's tag before it for
                       any other; the RP's own words and the full type in its tip */}
                   <span className="cln-sub clines__kind" title={rpView ? `${t.rpWhat} · ${kindOf(t)}` : `${kindOf(t)}: ${t.what}`}>
-                    {kind !== base ? <span className="cln-tag">{kind}</span> : periodOf(t) ? null : kind}
+                    {kind !== base ? <span className="cln-tag">{rpView ? kind : typeLabel(t)}</span> : periodOf(t) ? null : kind}
                     {kind !== base && periodOf(t) ? ' ' : null}
                     {periodOf(t) && <span className="clines__period">{periodOf(t)}</span>}
                   </span>
