@@ -777,7 +777,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
   const [gstRows, setGstRows] = useState<{ dest: string; pct: number | null }[]>([]);
   // Jovial, 10 Dec: GST on RP invoices by the RP's country, as GST on university invoices is by destination
   const [rpGstRows, setRpGstRows] = useState<{ country: string; pct: number | null }[]>([]);
-  const [t, setT] = useState({ invPrefix: '', cnPrefix: '', billPrefix: '', mpBillPrefix: '' });
+  const [t, setT] = useState({ invPrefix: '', cnPrefix: '', billPrefix: '' });
   const [tried, setTried] = useState(false);
   const dirty = useDirty(open, { v, gstRows, rpGstRows, t });
   useEffect(() => {
@@ -786,7 +786,7 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
     setV(x);
     setGstRows(Object.entries(x.gst).map(([dest, pct]) => ({ dest, pct: pct ?? null })));
     setRpGstRows(Object.entries(x.rpGst ?? {}).map(([country, pct]) => ({ country, pct: pct ?? null })));
-    setT({ invPrefix: x.invPrefix ?? '', cnPrefix: x.cnPrefix ?? '', billPrefix: x.billPrefix ?? '', mpBillPrefix: x.mpBillPrefix ?? '' });
+    setT({ invPrefix: x.invPrefix ?? '', cnPrefix: x.cnPrefix ?? '', billPrefix: x.billPrefix ?? '' });
     setTried(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Settings>) => setV((x) => ({ ...x, ...p }));
@@ -809,7 +809,6 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
         invPrefix: t.invPrefix.trim() || undefined,
         cnPrefix: t.cnPrefix.trim() || undefined,
         billPrefix: t.billPrefix.trim() || undefined,
-        mpBillPrefix: t.mpBillPrefix.trim() || undefined,
       },
       me,
       'Commission settings',
@@ -902,11 +901,9 @@ export function SettingsForm({ open, me, onClose, onSaved }: { open: boolean; me
       <Field id="cst-cnpre" label="Credit note number prefix" optional>
         <TextInput id="cst-cnpre" value={t.cnPrefix} onChange={up('cnPrefix')} />
       </Field>
-      <Field id="cst-billpre" label="Bill number prefix (RP lines)" optional>
+      {/* Jovial, 22 Dec (R864): one bill prefix for RP and MP lines; GSP's own, never shown to an RP or MP */}
+      <Field id="cst-billpre" label="Bill number prefix (RP and MP lines)" optional hint="GSP’s own: never shown to an RP or a master partner.">
         <TextInput id="cst-billpre" value={t.billPrefix} onChange={up('billPrefix')} />
-      </Field>
-      <Field id="cst-mpbillpre" label="Bill number prefix (MP lines)" optional>
-        <TextInput id="cst-mpbillpre" value={t.mpBillPrefix} onChange={up('mpBillPrefix')} />
       </Field>
       {/* Jovial, 10 Dec: no Reminders to Finance and no university chat message notification */}
       </NPart>

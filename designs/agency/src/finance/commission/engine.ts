@@ -1708,7 +1708,7 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
         if (r && (!fr || fr.at >= L!.shortPaid!.at)) t.reduced = { ...r, full: r.paid > 0 ? round2((t.amount * r.invoiced) / r.paid, t.currency) : t.amount };
       }
       // the bill number: the university invoice it follows, under the bill prefix (a notice bonus has none)
-      if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S, !!t.mp);
+      if (t.matches && anchor?.invoice) t.bill = billOf(anchor.invoice, S);
       // Jovial, 21 Dec (R823): an approved invoice carries the payment due date Finance confirmed on Approve
       if (!fr?.final) t.due = inv?.state === 'Approved' && inv.due ? inv.due : inv?.state === 'Approved' && inv.decided ? addDays(iso(inv.decided.at), payDaysRp) : anchor?.due ? addDays(anchor.due, payDaysRp) : '';
       t.base.due = t.due;
@@ -1725,7 +1725,9 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
       // Jovial, 17 Dec (demo): an RP line is Ready to request only once GSP has its money (rule 10.2): a More credit note's
       // share waits for its own plus line (no "at once"); an RP line not kept that followed a More note waits for it too
       const moreDue = !fr && anchor && t.matches === anchor.id && !anchor.adjusts ? uniTxs.find((x) => x.adjusts === anchor.id && x.amount > 0 && !x.credited && !x.cnMore && groupOf0('uni', x.status) !== 'paid' && groupOf0('uni', x.status) !== 'none') : undefined;
-      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled ? 'Not payable' : anchor && groupOf0('uni', anchor.status) === 'paid' && moreDue ? moreDue.status : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
+      // Jovial, 22 Dec (R861): a plain Less credit note never changes an RP or MP line, even one that takes the university
+      // line to nothing (settled by it): only a line reversed and invoiced again (credited) leaves its RP line Not payable
+      t.status = noBonus && !paidRp.has(t.id) ? 'Not payable' : rpStatus({ uni: anchor?.creditSettled && anchor.credited ? 'Not payable' : anchor && groupOf0('uni', anchor.status) === 'paid' && moreDue ? moreDue.status : anchor?.status, paid: paidRp.has(t.id), hold: !!o?.hold || !!rpHeld, invoice: inv?.state, sentBack: sentBack.has(t.id), requested: !!t.requested, due: t.due, today });
       // Jovial, 17 Dec (U29, rule 16): the student withdrew before the university line's date; while that line is invoiced
       // and not credited yet, the RP's unpaid matching line is Not payable (once credited, the credit note rules apply)
       if (anchor?.withdrewWhy && t.type !== 'Recovery' && !paidRp.has(t.id) && t.status !== 'Not payable') {
@@ -2350,10 +2352,10 @@ export function rpPayWithin(state: CommState, t: Pick<Tx, 'app' | 'rp' | 'mp' | 
 }
 
 /** Suman, 18 Nov: an RP line's bill number from the university invoice it follows: the invoice prefix swapped for the bill prefix. */
-export function billOf(invoice: string, S: Pick<CommState['settings'], 'invPrefix' | 'billPrefix' | 'mpBillPrefix'>, mp?: boolean) {
+export function billOf(invoice: string, S: Pick<CommState['settings'], 'invPrefix' | 'billPrefix'>) {
   const ip = S.invPrefix ?? '';
-  // Jovial, 21 Dec (engineering walkthrough, R822): an MP's line carries the same number under the MP's own prefix
-  const bp = (mp ? S.mpBillPrefix : S.billPrefix) ?? '';
+  // Jovial, 22 Dec (R864, replaces R822's MP prefix): RP and MP lines carry the same bill prefix
+  const bp = S.billPrefix ?? '';
   return `${bp}${ip && invoice.startsWith(ip) ? invoice.slice(ip.length) : invoice}`;
 }
 

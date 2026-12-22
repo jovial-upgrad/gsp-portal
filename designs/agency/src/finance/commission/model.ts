@@ -92,9 +92,8 @@ export type Settings = {
   rpGst?: Partial<Record<string, number>>;
   /** Suman, 18 Nov: the prefix of GSP's invoice numbers to universities (from Xero) and of the matching bill number on the RP's lines. */
   invPrefix?: string;
+  /** Jovial, 22 Dec (R864, replaces R822's MP prefix): one bill prefix for RP and MP lines alike; GSP's own (never shown to an RP or MP). */
   billPrefix?: string;
-  /** Jovial, 21 Dec (engineering walkthrough, R822): the bill prefix on a master partner's lines (the RP's is billPrefix). */
-  mpBillPrefix?: string;
   /** Suman, 7 Dec (R491): the prefix of GSP's credit note numbers (CN-), a sequence of its own beside invoices'. */
   cnPrefix?: string;
   /**

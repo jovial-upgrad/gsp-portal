@@ -15,7 +15,7 @@ try {
   const config = await vite.ssrLoadModule('/src/admin/data/config.ts');
   // 17 Nov (Jovial, after the Finance demo): commission work in two queues, T86–T92 (R134)
   // 30 Nov: T93 and T94 (commission mail, R157) and T95 (an escalated invoice, R160)
-  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T95', 'T96', 'T97', 'T102', 'T103', 'T104', 'T105', 'T106', 'T111', 'T113', 'T114', 'T98'] // R841 (21 Dec): T114, Finance triggers an application's commission lines; // R756 (21 Dec): T113, a withdrawal's invoiced lines to review;
+  const COMM = ['T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T95', 'T96', 'T97', 'T103', 'T104', 'T105', 'T106', 'T111', 'T113', 'T114', 'T98'] // R841 (21 Dec): T114, Finance triggers an application's commission lines; // R756 (21 Dec): T113, a withdrawal's invoiced lines to review;
   // 1 Dec (Finance): a new university also makes T99 (GST and invoicing) and T100 (the IP agreement)
   // 3 Dec (stages v2): T107, the post-deposit interview, beside T54's pre-deposit one
   const KEPT = ['T5', 'T54', 'T107', 'T16', 'T57', 'T20', 'T32', 'T112', 'T110', 'T69', 'T37', 'T108', 'T38', 'T40', 'T41', 'T109', 'T42', 'T27', 'T80', 'T81', 'T99', 'T100', ...COMM];
@@ -62,7 +62,7 @@ try {
   const rpQ = fts.filter((t) => ['T89', 'T90', 'T91', 'T92'].includes(t.rule));
   ok('17 Nov IP work lands in Commissions: IP lines, RP work in Commissions: RP lines', ipQ.length > 0 && rpQ.length > 0 && ipQ.every((t) => t.queue === 'Commissions: IP lines') && rpQ.every((t) => t.queue === 'Commissions: RP lines'), fts.map((t) => `${t.rule} ${t.queue}`).join('; '));
   // 2 Dec (Jovial with the commissions team): commission work lands in its queue unassigned; anyone in it picks it up
-  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T102', 'T103', 'T104', 'T105', 'T106'].includes(t.rule));
+  const pooled = fts.filter((t) => ['T80', 'T81', 'T99', 'T100', 'T86', 'T87', 'T88', 'T89', 'T90', 'T91', 'T92', 'T96', 'T97', 'T103', 'T104', 'T105', 'T106'].includes(t.rule));
   ok('2 Dec: commission tasks land unassigned in their queue', pooled.length > 0 && pooled.every((t) => t.assignee === ''), pooled.filter((t) => t.assignee).map((t) => `${t.id} ${t.assignee}`).join('; '));
   const t95f = fts.filter((t) => t.rule === 'T95');
   ok('2 Dec: an escalated invoice still goes to the queue’s lead', t95f.length === 1 && t95f[0].assignee === 'Suman Verma');
@@ -86,13 +86,11 @@ try {
   // 3 Dec (Jovial): a university writing about commission is a notification, not a task: T104 is off
   const t104 = fts.filter((t) => t.rule === 'T104');
   ok('3 Dec: T104 is off, so a university’s chat message about commission makes no task', t104.length === 0 && cfg.taskRules.find((r) => r.code === 'T104').on === false, t104.map((t) => t.title).join('; '));
-  // 2 Dec (F46/Q19): an application reaching Student enrolled makes one Check all lines task, linked to it (T102)
+  // Jovial, 22 Dec (R863): no T102: Student enrolled makes no Check lines task (T114 replaces it)
   const rec102 = mw.sampleRecords();
-  const before102 = mw.runRules(cfg.taskRules, rec102, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102').length;
   const pick = rec102.apps.find((a) => a.status !== 'enrolled');
   const enrolled = { ...rec102, apps: rec102.apps.map((a) => (a === pick ? { ...a, status: 'enrolled', since: Date.now() } : a)) };
-  const t102 = mw.runRules(cfg.taskRules, enrolled, cfg.queues, cfg.regions, cfg.users, cfg.calendars).filter((t) => t.rule === 'T102');
-  ok('2 Dec: Student enrolled makes one Check all lines task for the application (T102)', t102.length === before102 + 1 && t102.some((t) => t.link?.id === pick.id && t.title.startsWith('Check all lines created for') && t.queue === 'q-comm-ip' && !t.assignee), t102.map((t) => `${t.title} ${t.queue} ${t.assignee}`).join('; '));
+  ok('22 Dec: T102 is gone from the work rules and makes no task', !cfg.taskRules.some((r) => r.code === 'T102') && !mw.runRules(cfg.taskRules, enrolled, cfg.queues, cfg.regions, cfg.users, cfg.calendars).some((t) => t.rule === 'T102'));
   // 2 Dec (F49, Q14): emails make no tasks
   ok('14 Dec: T93 and T94 are gone', !cfg.taskRules.some((r) => ['T93', 'T94'].includes(r.code)));
   // 9 Dec (Jovial, audit answers): T27 is on, so an unlinked mail has an owner in Global Admissions

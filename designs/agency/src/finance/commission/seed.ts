@@ -58,9 +58,8 @@ export const sampleSettings = (): Settings => ({
   rpGst: {},
   invPrefix: 'INV-',
   cnPrefix: 'CN-',
+  // Jovial, 22 Dec (R864): BIL- for RP and MP lines alike (no MP prefix of its own)
   billPrefix: 'BIL-',
-  // Jovial, 21 Dec (R822): a master partner's lines carry the university invoice number under their own prefix
-  mpBillPrefix: 'MBL-',
   // Jovial, 10 Nov (Q47): days after a line's due date (university) and after Pay within (RP payments); no escalation.
   // Jovial, 3 Dec (R280): no reminders to the RP about its invoice
   // Jovial, 10 Dec: no reminders to Finance

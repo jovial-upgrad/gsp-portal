@@ -46,7 +46,9 @@ try {
   ok('R491 the original is settled: Paid, nothing owed, out of receivables', o?.status === 'Paid' && o.creditSettled && o.owed === 0 && /Settled by credit note CN-777/.test(o.nopayWhy ?? ''), `${o?.status} ${o?.owed}`);
   ok('R491 the credit note line nets it to nothing', Math.abs(o.amount + cn[0].amount) < 0.005 && cn[0].status === 'Paid');
   const rp = r.txs.filter((x) => x.side === 'rp' && (x.matches === a.id || cn.some((k) => k.id === x.matches)));
-  ok('R491 the RP’s share isn’t payable', rp.length === 0 || rp.every((x) => x.status === 'Not payable'), rp.map((x) => `${x.id} ${x.status}`).join());
+  // Jovial, 22 Dec (R861, replaces this check's Not payable): a plain Less credit note never changes the RP's lines,
+  // even when it takes the university line to nothing
+  ok('R861 the RP’s share stays as it was (no Not payable, no recovery)', rp.every((x) => x.status !== 'Not payable' && x.type !== 'Recovery'), rp.map((x) => `${x.id} ${x.status}`).join());
   ok('R491 the dashboards count it toward nothing', !money.invoicedOrPaid(o));
 
   /* ---------- R493: invoiced this month: edited in place, amount and status ---------- */

@@ -354,15 +354,6 @@ function hitsFor(rule: TaskRule, rec: WorkRecords, regionOf: (country: string) =
     case 'T113':
       // 17 Nov: commission work, from the lines as the engine works them out (finance/commission/work.ts)
       return commRuleOf(rule.code) ? commHits(rule.code, rec.comm, rec.apps, rec.students, undefined, rule.param?.n).map((h) => ({ ...h, region: 'Global' })) : [];
-    case 'T102':
-      // Jovial with the commissions team, 2 Dec: at Student enrolled, one task per application to check its lines (from
-      // the day commissions went live)
-      return rec.apps
-        .filter((a) => a.status === 'enrolled' && a.since >= liveOf(rec))
-        .map((a) => {
-          const uni = courseOf(a).uni.name;
-          return { key: a.id, since: a.since, region: 'Global', ref: a.id, about: uni, vars: { student: student(a), app: a.id, university: uni }, link: { kind: 'application' as const, id: a.id, label: `${a.id} · ${student(a)}` } };
-        });
     case 'T114': {
       // Jovial with engineering, 21 Dec (R841): an application at or past the status Settings makes lines from (Confirmation
       // letter received), open, whose lines Finance hasn't triggered: one task each, from the day it got there. It closes

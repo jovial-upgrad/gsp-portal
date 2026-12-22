@@ -221,7 +221,8 @@ try {
       const inv = r.txs.filter((x) => x.side === 'uni' && M.ACTION_FROM.record.filter((st) => !M.CHASE.includes(st)).includes(x.status));
       ok('B5 neither is in Invoiced, not paid yet any more', !inv.some((x) => x.id === g3.id || x.adjusts === g3.id));
       const rpOf = r.txs.filter((x) => x.side === 'rp' && (x.matches === g3.id || cn.some((c) => c.id === x.matches)));
-      ok('B5 the RP’s share of it isn’t owed either', rpOf.length > 0 && rpOf.every((x) => x.status === 'Not payable'), rpOf.map((x) => `${x.id} ${x.status}`).join());
+      // Jovial, 22 Dec (R861, replaces B5's RP part): a plain Less credit note never changes the RP's lines
+      ok('R861 the RP’s share stays owed: a plain Less credit note doesn’t touch it', rpOf.length > 0 && rpOf.every((x) => x.status !== 'Not payable' && x.type !== 'Recovery'), rpOf.map((x) => `${x.id} ${x.status}`).join());
       ok('B5 the credit is its own line, not a change by hand', store.commState().overrides.filter((x) => x.tx === g3.id).every((x) => x.via === 'Credit note'));
     }
     if (g4) {

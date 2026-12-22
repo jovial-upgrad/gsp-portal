@@ -144,15 +144,6 @@ export function panelFor(t: IwTask, c: PanelCtx): TaskPanel | null {
     }
   }
   const appId = (rest: string) => c.apps.find((a) => rest === a.id || rest.startsWith(`${a.id}-`))?.id;
-  if (t.rule === 'T102') {
-    const app = appId(t.id.slice(t.rule.length + 1));
-    if (!app) return null;
-    const txs = c.res.txs.filter((x) => x.app === app);
-    return {
-      body: sec('Lines created', 'Check each line against the offer letter and the university’s terms: the fee, the scholarship, the rate and when each is earned. Both sides are listed.', <>{summary(txs, 'for this enrolment')}<LineList txs={txs} empty="No lines yet: check the application’s Key details and the university’s terms." /></>),
-      open: { label: 'Open the application’s commission', go: () => c.openApp(app, 'commission') },
-    };
-  }
   if (t.rule === 'T114') {
     // 21 Dec (R841): Finance enters Contract details and triggers the application's lines on its Commission tab
     const app = appId(t.id.slice(t.rule.length + 1));

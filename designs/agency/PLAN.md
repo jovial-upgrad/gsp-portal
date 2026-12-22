@@ -391,6 +391,14 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 
 - **Decision (Jovial with Prince and Abhay, 21 Dec; Jovial 21:04 "replace all 3"):** no commission lines exist until Finance triggers them on the application's Commission tab, once, after entering Contract details (Finance's task T114 from Confirmation letter received). This replaces the forecast lines at Confirmation letter received, the lines made at Student enrolled and the Admissions fee gate (R138). After the trigger Contract details are read-only and status changes never remake or re-price the lines; a withdrawal or close still makes them Not payable.
 
+### Commission lines: verify per line, credit notes, Add line, bill numbers (22 Dec; R860–R866)
+
+- **Decision (Jovial, 22 Dec): Mark verified is per line**, not per application (replaces R802). Each line has its own Mark verified (line menu, line record, bulk bar for ticked lines); Raise invoice and Mark paid (GSP and RP sides) are disabled with "Mark verified first" until that line is verified (in bulk, until every ticked line is). Verifying is logged on the line. A line already invoiced or paid counts as verified.
+- **Decision (Jovial, 22 Dec): only a clawback credit note affects RP and MP lines** (R861). A plain Less credit note never changes them, even when it takes the university line to nothing, and raises no task.
+- **Decision (Jovial, 22 Dec): Add line on both sides** (replaces R807), on Commission lines and on the application's Commission tab, with an optional, searchable Application field; a linked line shows on that application's Commission tab. A line added on the RP side follows no university line (R866).
+- **Decision (Jovial, 22 Dec): no T102** (Check lines at Student enrolled); T114 replaces it (R863).
+- **Decision (Jovial, 22 Dec): one bill prefix, BIL-, for RP and MP lines** (replaces R822's MP prefix MBL-). Bill numbers are GSP's own: never shown to the RP or the Master Partner (R864, R865).
+
 ### Still open
 
 - Tier thresholds (item 4 below).
