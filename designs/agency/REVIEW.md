@@ -889,7 +889,7 @@ Deepesh (CPTO), Rishi, Prince and Abhay (engineering), Nesil (design) and Jovial
 - [x] Course Tags, Program Levels, Grade Conversion: row actions as words, as Nesil's. (21 Dec 2026, branch admin-1221, R709)
 - [x] Document Configuration and Closing Reasons as Nesil's. (21 Dec 2026, branch admin-1221, R710, R711)
 - [x] Logs: Every CSV export; platform role names. (21 Dec 2026, branch admin-1221, R712)
-- [ ] For Nesil: Users, Not invited / Invitation sent, GSP roles only; Australia; no Recruitment queue; Working Days and our queue list; Task Rules' More menu and no Frequency; BDM Assignment's dormant months; Certificate / Diploma as one level. (22 Dec, R900: Working Days and the queue list are no longer asked of Nesil; no Queues and Working Days page in Phase 1.)
+- [ ] For Nesil: Users, Not invited / Invitation sent, GSP roles only; Australia; no Recruitment queue; Working Days and our queue list; Task Rules' More menu and no Frequency; BDM Assignment's dormant months; Certificate / Diploma as one level. (22 Dec, R900 and R936: Working Days is no longer asked of Nesil, no page in Phase 1; the queue list stays.)
 
 ## Everywhere (Demo 2)
 

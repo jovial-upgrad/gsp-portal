@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Icon, type IconName } from '../../components/Icon';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Sheet } from '../../components/Sheet';
 import { MoreMenu } from '../../components/MoreMenu';
 import { Field, SelectInput, Switch, TextInput } from '../../components/forms';
-import { PageHead, RecordTabs, TabPanel } from '../../institution/records/parts';
-import type { Queue } from '../data/config';
+import { MultiPick } from '../../components/MultiPick';
+import { NoMatch, PageHead, RecordTabs, TabPanel } from '../../institution/records/parts';
+import { BACKUP_QUEUE, recruitmentQueueOf, QUEUE_TYPES, queueTree, type Queue, type QueueType, type User } from '../data/config';
 import {
   AFTER_UNITS,
   REGIONAL,
@@ -14,6 +17,7 @@ import {
   RULE_SHARING,
   RULE_SHARINGS,
   SHARING,
+  SHARINGS,
   SLA_MAX,
   SLA_UNITS,
   SPAN_UNITS,
@@ -25,6 +29,7 @@ import {
   type Destination,
   type RuleCat,
   type RuleSharing,
+  type Sharing,
   type Span,
   type SpanUnit,
   type TaskRule,
@@ -34,6 +39,351 @@ import { History, Panel } from './parts';
 
 /** "Each region’s Admissions queue", or a queue's name. */
 const destName = (to: Destination, queues: Queue[]) => REGIONAL[to]?.label ?? queues.find((q) => q.id === to)?.name ?? '—';
+
+/** What sends work to a queue: the task rules that name it, and the sales regions whose own queue it is (for the rules that go to each region's queue). */
+const usersOf = (q: Queue, cfg: ConfigProps['cfg']) => {
+  const rules = cfg.taskRules.filter((r) => r.to === q.id).map((r) => r.code);
+  const used = (to: string) => cfg.taskRules.some((r) => r.to === to);
+  const regions = cfg.regions
+    .filter((r) => (r.queue === q.id && used(REGION_ADMISSIONS)) || (recruitmentQueueOf(r.name, cfg.queues)?.id === q.id && used(REGION_RECRUITMENT)))
+    .map((r) => r.name);
+  // 18 Nov: a queue with queues under it can't go until they're moved
+  const kids = cfg.queues.filter((x) => x.parent === q.id).map((x) => x.name);
+  return [...rules, ...regions, ...kids];
+};
+
+/**
+ * Queues (Jovial, 9 Nov; Work, in GSP · Admin): who leads each queue, who's in it, and how a new task is shared. No kinds
+ * of work, reminders or escalation: each task rule says where its task goes and its SLA. Each change is logged.
+ * Jovial, 22 Dec (R936): Queues stays in Phase 1; Working Days (the calendars) is not configurable in Phase 1 (R900):
+ * the calendars stay seeded settings that SLAs count on.
+ */
+export function QueuesSla(props: ConfigProps) {
+  const { cfg } = props;
+  const [edit, setEdit] = useState<Queue | 'new' | null>(null);
+  return (
+    <>
+      <PageHead title="Queues" lead="Who works each queue, and how a new task is shared.">
+        <Button iconLeft={<Icon name="plus" size={18} />} onClick={() => setEdit('new')}>
+          Create Queue
+        </Button>
+      </PageHead>
+      <QueuesTab {...props} onEdit={setEdit} />
+      <QueueSheet
+        open={!!edit}
+        queue={edit === 'new' ? null : edit}
+        queues={cfg.queues}
+        regions={cfg.regions.map((r) => r.name)}
+        users={cfg.users}
+        onClose={() => setEdit(null)}
+        onSave={(q) => {
+          const isNew = !cfg.queues.some((x) => x.id === q.id);
+          const lead = cfg.users.find((u) => u.id === q.lead)?.name ?? '';
+          const n = q.members.length + 1;
+          props.change('Queues', `${isNew ? 'Created' : 'Edited'} queue ${q.name}: leader ${lead}, ${n} ${n === 1 ? 'member' : 'members'}, ${SHARING[q.sharing].label}`, (c) => ({ ...c, queues: isNew ? [...c.queues, q] : c.queues.map((x) => (x.id === q.id ? q : x)) }));
+          props.say(`${q.name} ${isNew ? 'created' : 'saved'}.`);
+          setEdit(null);
+        }}
+      />
+    </>
+  );
+}
+
+/** The queues: one table, searched by queue or person. */
+function QueuesTab({ cfg, change, say, onEdit }: ConfigProps & { onEdit: (q: Queue) => void }) {
+  const [q, setQ] = useState('');
+  const [removing, setRemoving] = useState<Queue | null>(null);
+  const who = (id: string) => cfg.users.find((u) => u.id === id);
+  const s = q.trim().toLowerCase();
+  const match = (x: Queue) => !s || [x.name, x.region, x.type, who(x.lead)?.name ?? '', ...x.members.map((m) => who(m)?.name ?? '')].some((t) => t.toLowerCase().includes(s));
+  const shown = cfg.queues.filter(match);
+  const admin = cfg.queues.find((x) => x.id === 'q-admin');
+  const moving = removing ? cfg.tasks.filter((t) => t.queue === removing.id && !t.done).length : 0;
+  const tryDelete = (x: Queue) => {
+    const used = usersOf(x, cfg);
+    if (used.length) say(`${x.name} can’t be deleted: ${used.join(', ')} ${used.length === 1 ? 'goes' : 'go'} to it.`);
+    else setRemoving(x);
+  };
+  return (
+    <>
+      <div className="card stable wk-tools">
+        <div className="stools">
+          <div className="stools__row">
+            <label className="ssearch">
+              <Icon name="search" size={18} />
+              <span className="vh">Search queues</span>
+              <input id="wk-q" type="search" placeholder="Search queues" value={q} onChange={(e) => setQ(e.target.value)} />
+            </label>
+          </div>
+          <p className="stools__count" role="status">
+            <span>
+              <span className="num">{shown.length === cfg.queues.length ? cfg.queues.length : `${shown.length} of ${cfg.queues.length}`}</span> queues
+            </span>
+          </p>
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <div className="card">
+          <NoMatch what="queues" onClear={() => setQ('')} />
+        </div>
+      ) : (
+        <Panel flush>
+          <div className="stab-wrap">
+            <table className="itab cfg__tab wk-queues">
+              <colgroup>
+                <col className="wk-c-name" />
+                <col className="wk-c-type" />
+                <col className="wk-c-lead" />
+                <col className="wk-c-members" />
+                <col className="wk-c-share" />
+                <col className="cfg__actcol" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Queue</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Leader</th>
+                  <th scope="col">Members</th>
+                  <th scope="col">New work goes to</th>
+                  <th scope="col">
+                    <span className="vh">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((x) => {
+                  const lead = who(x.lead);
+                  const members = x.members.map(who).filter((u): u is User => !!u);
+                  return (
+                    <tr key={x.id}>
+                      <td>
+                        <span className="cfg__strong">{x.name}</span>
+                        {x.parent && <span className="cfg__muted wk-sub">Part of {cfg.queues.find((y) => y.id === x.parent)?.name ?? 'a deleted queue'}</span>}
+                      </td>
+                      <td>{x.type}</td>
+                      <td>{lead ? <span className="cfg__strong">{lead.name}</span> : <span className="cfg__warn">No leader</span>}</td>
+                      <td>
+                        {/* Jovial, 22 Dec (AD-2 note): the members' count is enough; the names show on hover and in Edit Queue */}
+                        {members.length ? (
+                          <span className="wk-people num" title={members.map((m) => m.name).join(', ')}>
+                            {members.length} {members.length === 1 ? 'member' : 'members'}
+                          </span>
+                        ) : (
+                          <span className="cfg__muted">Just the leader</span>
+                        )}
+                      </td>
+                      <td>{SHARING[x.sharing].label}</td>
+                      <td className="cfg__acts">
+                        <MoreMenu
+                          id={`wq-${x.id}`}
+                          label={`More for ${x.name}`}
+                          items={[
+                            { id: 'edit', label: 'Edit Queue', icon: 'edit', onPick: () => onEdit(x) },
+                            ...(x.id !== admin?.id ? [{ id: 'remove', label: 'Delete Queue', icon: 'close' as IconName, danger: true, onPick: () => tryDelete(x) }] : []),
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+      <History log={cfg.log} area="Queues" />
+      <ConfirmDialog
+        open={!!removing}
+        title={`Delete ${removing?.name}?`}
+        confirm="Delete Queue"
+        cancel="Keep"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          const x = removing!;
+          change('Queues', `Deleted queue ${x.name}${moving && admin ? `; its ${moving} open ${moving === 1 ? 'task' : 'tasks'} moved to ${admin.name}` : ''}`, (c) => ({
+            ...c,
+            queues: c.queues.filter((y) => y.id !== x.id),
+            tasks: admin ? c.tasks.map((t) => (t.queue === x.id && !t.done ? { ...t, queue: admin.id, assignee: c.users.find((u) => u.id === admin.lead)?.name ?? t.assignee } : t)) : c.tasks,
+          }));
+          say(`${x.name} deleted.`);
+          setRemoving(null);
+        }}
+      >
+        <p>{moving && admin ? `Its ${moving} open ${moving === 1 ? 'task moves' : 'tasks move'} to the ${admin.name} queue.` : 'It has no open tasks.'}</p>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/**
+ * Create or edit a queue (cleaned up 18 Nov): what it is (name, type, sales region, part of), who's in it (leader,
+ * members), how work reaches them (shared by) and its backup queue, then everyone in it, listed under the form.
+ */
+function QueueSheet({ open, queue, queues, regions, users, onClose, onSave }: { open: boolean; queue: Queue | null; queues: Queue[]; regions: string[]; users: User[]; onClose: () => void; onSave: (q: Queue) => void }) {
+  const [name, setName] = useState('');
+  // Jovial, 18 Nov: every queue names its sales region and its type, both required
+  const [region, setRegion] = useState('');
+  const [type, setType] = useState<QueueType | ''>('');
+  const [lead, setLead] = useState('');
+  const [sharing, setSharing] = useState<Sharing>('fewest');
+  const [members, setMembers] = useState<string[]>([]);
+  const [parent, setParent] = useState('');
+  const [backup, setBackup] = useState(BACKUP_QUEUE);
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setParent(queue?.parent ?? '');
+    setBackup(queue?.backup ?? (queue?.id === BACKUP_QUEUE ? '' : BACKUP_QUEUE));
+    setRegion(queue?.region ?? '');
+    setType(queue?.type ?? '');
+    setName(queue?.name ?? '');
+    setLead(queue?.lead ?? '');
+    setSharing(queue?.sharing ?? 'fewest');
+    setMembers((queue?.members ?? []).map((id) => users.find((u) => u.id === id)?.name ?? '').filter(Boolean));
+    setTried(false);
+  }, [open, queue?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = name.trim();
+  const leadName = users.find((u) => u.id === lead)?.name;
+  const err = {
+    name: !v ? 'Name the queue.' : v.length > 60 ? 'Keep it to 60 characters.' : queues.some((x) => x.id !== queue?.id && x.name.toLowerCase() === v.toLowerCase()) ? 'There’s already a queue with this name.' : null,
+    lead: !lead ? 'Choose a leader.' : null,
+    region: !region ? 'Choose its sales region.' : null,
+    type: !type ? 'Choose its type.' : null,
+    backup: !backup ? 'Choose its backup queue.' : null,
+  };
+  const show = (k: keyof typeof err) => (tried ? err[k] : null);
+  const picked = members.filter((n) => n !== leadName);
+  const save = () => {
+    setTried(true);
+    if (Object.values(err).some(Boolean)) return;
+    const ids = members.filter((n) => n !== leadName).map((n) => users.find((u) => u.name === n)?.id).filter((x): x is string => !!x);
+    onSave({ id: queue?.id ?? `q-${Date.now()}`, name: v, lead, sharing, members: ids, region, type: type as QueueType, backup, ...(parent ? { parent } : {}) });
+  };
+  const active = users.filter((u) => u.status !== 'Deactivated');
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      center
+      className="iform cfg__sheet wk-sheet"
+      title={queue ? `Edit ${queue.name}` : 'Create Queue'}
+      footer={
+        <div className="asf">
+          <div className="asf__acts">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={save}>{queue ? 'Save Changes' : 'Create Queue'}</Button>
+          </div>
+        </div>
+      }
+    >
+      <p className="ireq">
+        <span className="field__req" aria-hidden="true">
+          *
+        </span>{' '}
+        Required
+      </p>
+      <div className="wk-form">
+        <h3 className="wk-form__h">The queue</h3>
+        <Field id="wq-name" label="Queue name" required error={show('name')} className="wk-wide">
+          <TextInput id="wq-name" value={name} maxLength={60} invalid={!!show('name')} placeholder="Like: India Admissions" onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field id="wq-type" label="Type" required error={show('type')} hint="Sales regions offer Admissions queues as their admission queue and Recruitment queues as their recruitment queue.">
+          <SelectInput id="wq-type" value={type} placeholder="Choose one type" invalid={!!show('type')} aria-describedby="wq-type-hint" onChange={(e) => setType(e.target.value as QueueType)}>
+            {QUEUE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <Field id="wq-region" label="Sales region" required error={show('region')} hint="The region whose work it takes; Global for a team that covers every region.">
+          <SelectInput id="wq-region" value={region} placeholder="Choose one region" invalid={!!show('region')} aria-describedby="wq-region-hint" onChange={(e) => setRegion(e.target.value)}>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <Field id="wq-parent" label="Part of" hint="Its leader sees this queue’s work too, as a country manager sees each regional manager’s.">
+          <SelectInput id="wq-parent" value={parent} aria-describedby="wq-parent-hint" onChange={(e) => setParent(e.target.value)}>
+            <option value="">No queue: it stands on its own</option>
+            {queues
+              .filter((x) => !queue || !queueTree(queue, queues).some((y) => y.id === x.id))
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+          </SelectInput>
+        </Field>
+        <h3 className="wk-form__h">Who’s in it</h3>
+        <Field id="wq-lead" label="Leader" required error={show('lead')} hint="Sees the queue’s tasks and can assign them.">
+          <SelectInput id="wq-lead" value={lead} placeholder="Choose one person" invalid={!!show('lead')} aria-describedby="wq-lead-hint" onChange={(e) => setLead(e.target.value)}>
+            {active.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <Field id="wq-members" label="Members" className="wk-wide" hint="The leader is always in it.">
+          <MultiPick id="wq-members" label="Members" value={members} options={active.filter((u) => u.id !== lead).map((u) => u.name)} onChange={setMembers} empty="Just the leader" search />
+        </Field>
+        <h3 className="wk-form__h">How work reaches them</h3>
+        <Field id="wq-share" label="Shared by" required hint={SHARING[sharing].hint}>
+          <SelectInput id="wq-share" value={sharing} aria-describedby="wq-share-hint" onChange={(e) => setSharing(e.target.value as Sharing)}>
+            {SHARINGS.map((k) => (
+              <option key={k} value={k}>
+                {SHARING[k].label}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <Field id="wq-backup" label="Backup queue" required error={show('backup')} hint="Its tasks go here when no one in it can take them (no active leader or member).">
+          <SelectInput id="wq-backup" value={backup} placeholder="Choose one queue" invalid={!!show('backup')} aria-describedby="wq-backup-hint" onChange={(e) => setBackup(e.target.value)}>
+            {queues
+              .filter((x) => x.id !== queue?.id)
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+          </SelectInput>
+        </Field>
+      </div>
+      <section className="wk-picked" aria-labelledby="wq-picked">
+        <h3 id="wq-picked" className="wk-picked__t">
+          In this queue <span className="num">{(leadName ? 1 : 0) + picked.length}</span>
+        </h3>
+        {leadName || picked.length ? (
+          <ul className="wk-picked__list">
+            {leadName && (
+              <li>
+                <span className="cfg__strong">{leadName}</span>
+                <span className="cfg__muted">Leader</span>
+              </li>
+            )}
+            {picked.map((n) => (
+              <li key={n}>
+                <span>{n}</span>
+                <button type="button" className="wk-picked__x" aria-label={`Take ${n} out`} onClick={() => setMembers((m) => m.filter((x) => x !== n))}>
+                  <Icon name="close" size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="cfg__muted">No one yet. Choose a leader and members.</p>
+        )}
+      </section>
+    </Sheet>
+  );
+}
+
+
 
 /** "Fewest open", or for the queue's own way, the queue's ("Fewest open, the queue’s way"). */
 const sharedText = (r: Pick<TaskRule, 'sharing' | 'to'>, queues: Queue[]) => {

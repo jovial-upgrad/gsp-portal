@@ -1173,7 +1173,7 @@ The group holding the current page wears the lens.
 | User Modules, Partners | GSP · Institution's own pages (sentence case); Recruitment and Master Partners are RP Ops' |
 | Every configuration page (`src/admin/config/*`) | Page head, `Panel`, table, `EditActions` (Edit → Cancel and Save Changes), Logs fold, Pager, confirmations |
 | Sales Regions | Tabs Sales Regions and Nationality Map |
-| Queues and Working Days | No page in Phase 1 (R900): the queues and working calendars are seeded settings that task rules and SLAs use. A page to edit them is Phase 2 |
+| Queues | One table (no type groups; Create and Edit Queue pop-ups listing members; Shared by: Fewest open, Record owner, To the leader). Working Days has no page in Phase 1 (R900): the calendars are seeded settings that SLAs use |
 | Task Rules | 11 Nov: 15 rules in five areas (Applications, RPs, IPs, Unis, Courses, Email, Commission), with the reference's codes; area chips (filters); a table per area (#, when and task, goes to, starts after, SLA, RP reminded, On switch, Edit); short Edit pop-up with time fields (working hours, working days or calendar days); Requests People Can Raise |
 | Logs | Table with Source, Role and Sales region filters; CSV |
 

@@ -1,6 +1,6 @@
-// GSP · Admin › Work (Jovial, 9 Nov, the PRD's "Queues and My work"; REVIEW.md › Admin): Task Rules. Queues and
-// Working Days have no page in Phase 1 (Jovial, 22 Dec, R900): seeded settings the rules and SLAs still use. Then
-// Admin's My Work, whose every task comes from a task rule at run time.
+// GSP · Admin › Work (Jovial, 9 Nov, the PRD's "Queues and My work"; REVIEW.md › Admin): Queues (22 Dec: no Working Days
+// in Phase 1) and Task Rules; there are no kinds of work, reminders or escalation. Then Admin's My Work,
+// whose every task comes from a task rule at run time.
 const { chromium } = require('playwright');
 const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/index.html')).href;
 let pass = 0, fail = 0;
@@ -18,6 +18,7 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   const sheet = () => p.locator('.sheet').last();
   const tab = (n) => p.getByRole('tab', { name: new RegExp(n) });
   const natives = () => p.$$eval('select', (l) => l.filter((s) => !s.classList.contains('dd__native') && !s.closest('.proto, .split') && s.getBoundingClientRect().width > 2).length);
+  const qrow = (name) => p.locator('main tbody tr', { has: p.locator('td:first-child', { hasText: new RegExp(`^${name}$`) }) });
 
   // the menu
   const groups = (await p.locator('.pnav__group .pnav__label').allInnerTexts()).map((x) => x.trim());
@@ -25,10 +26,45 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   const roles = await group('User Roles'); await p.keyboard.press('Escape'); await wait(p, 200);
   ok('…User Roles has no Queues', !roles.includes('Queues'), roles.join('|'));
   const work = await group('Work'); await p.keyboard.press('Escape'); await wait(p, 200);
-  ok('…Work: Task Rules only (R900: no Queues and Working Days page in Phase 1)', work.join('|') === 'Task Rules', work.join('|'));
-  ok('…no Queues and Working Days page anywhere in the menu', !(await p.locator('.pnav, .pfly').allInnerTexts()).join(' ').includes('Working Days'));
-  await p.goto(URL + '#queues'); await wait(p, 1200);
-  ok('…its old address opens no Queues page', !(await main()).includes('Create Queue') && !(await main()).includes('Add Calendar'));
+  ok('…Work: Queues; Task Rules (no Working Days in Phase 1, R900, R936)', work.join('|') === 'Queues|Task Rules', work.join('|'));
+  await go('Work', 'Queues', 'Queues');
+
+  // Queues
+  ok('title and a one-line lead', (await p.locator('h1').first().innerText()) === 'Queues' && (await p.locator('.stu__lead').first().boundingBox()).height < 34);
+  ok('no tabs: no Working Days (R900, R936)', (await p.getByRole('tab').count()) === 0 && !(await main()).includes('Working Days'));
+  ok('…one table: Queue, Type, Leader, Members, New work goes to (no Sales region, 22 Dec)', (await p.locator('main table').count()) === 1 && (await p.locator('main thead th').allInnerTexts()).slice(0, 5).join('|') === 'Queue|Type|Leader|Members|New work goes to');
+  const india = (await qrow('India Admissions').innerText()).replace(/\s+/g, ' ');
+  ok('India Admissions: Ramish leads, the members as a count (22 Dec), To the leader (18 Nov)', india.includes('Ramish') && /\d+ members/.test(india) && india.includes('To the leader'), india);
+  const admin = (await qrow('Admin').innerText()).replace(/\s+/g, ' ');
+  ok('Admin: Jovial Lejo, just the leader', admin.includes('Jovial Lejo') && admin.includes('Just the leader'), admin);
+  await p.fill('#wk-q', 'kamrun'); await wait(p, 400);
+  const kam = await p.locator('main tbody tr').allInnerTexts();
+  ok('search by person: Kamrun’s queues', kam.length >= 2 && kam.every((r) => r.includes('Kamrun')), String(kam.length));
+  await p.fill('#wk-q', ''); await wait(p, 300);
+  // Create Queue
+  await p.getByRole('button', { name: 'Create Queue' }).click(); await wait(p, 600);
+  const st = await sheet().innerText();
+  ok('Create Queue: name, type, region, part of, leader, members, shared by, backup queue; the leader’s hint', ['Queue name', 'Type', 'Sales region', 'Part of', 'Leader', 'Members', 'Shared by', 'Backup queue', 'Sees the queue’s tasks and can assign them.', 'The leader is always in it.'].every((x) => st.includes(x)));
+  await sheet().getByRole('button', { name: 'Create Queue' }).click(); await wait(p, 300);
+  ok('…name, type, sales region and leader are required', (await sheet().locator('.field__msg--error').allInnerTexts()).join('|') === 'Name the queue.|Choose its type.|Choose its sales region.|Choose a leader.');
+  await p.fill('#wq-name', 'Compliance'); await p.selectOption('#wq-type', { label: 'Other' }); await p.selectOption('#wq-region', 'Global'); await p.selectOption('#wq-lead', { label: 'Ishaan Verma' }); await wait(p, 200);
+  await p.selectOption('#wq-share', { label: 'To the leader' }); await wait(p, 200);
+  ok('…the hint follows how work is shared', !(await sheet().innerText()).includes('fewest open tasks in this queue'));
+  await sheet().getByRole('button', { name: 'Create Queue' }).click(); await wait(p, 600);
+  ok('…created: Queues 42, Compliance led by Ishaan Verma', (await p.locator('.wk-queues tbody tr').count()) === 42 && (await qrow('Compliance').innerText()).includes('Ishaan Verma'));
+  // Delete: blocked while a sales region or a task rule sends work to it, else asked first
+  await p.getByRole('button', { name: 'More for India Admissions' }).click(); await wait(p, 300);
+  ok('…each queue’s three dots: Edit Queue, Delete Queue', (await p.getByRole('menuitem').allInnerTexts()).join('|') === 'Edit Queue|Delete Queue');
+  await p.getByRole('menuitem', { name: 'Delete Queue' }).evaluate((e) => e.click()); await wait(p, 600);
+  ok('…India Admissions can’t be deleted: India goes to it', (await p.locator('.toast').last().innerText()).includes('India Admissions can’t be deleted: India goes to it.'));
+  await p.getByRole('button', { name: 'More for Compliance' }).click(); await wait(p, 300);
+  await p.getByRole('menuitem', { name: 'Delete Queue' }).evaluate((e) => e.click()); await wait(p, 500);
+  ok('…a queue nothing uses is deleted, asked first', (await p.locator('.confirm').count()) === 1);
+  await p.locator('.confirm').getByRole('button', { name: 'Delete Queue' }).click(); await wait(p, 600);
+  ok('…deleted', (await qrow('Compliance').count()) === 0);
+
+  ok('…Logs at the foot of the page', /Logs\s*\d+/.test(await main()));
+  ok('no native dropdowns', (await natives()) === 0);
 
   // Task Rules: the only rules that make tasks, in tabs a group
   await go('Work', 'Task Rules', 'Task Rules');
@@ -53,8 +89,6 @@ const wait = (p, ms = 400) => p.waitForTimeout(ms);
   await p.locator('#wt-on-T37').click(); await wait(p, 400);
   ok('…T37 switched off greys its row', ((await p.locator('main table tbody tr', { hasText: 'T37' }).first().getAttribute('class')) || '').includes('is-off'));
   ok('…every change in Logs', /Logs\s*[1-9]\d*/.test(await main()), (await main()).match(/Logs\s*\d+/)?.[0]);
-
-  ok('no native dropdowns', (await natives()) === 0);
 
   // My Work: every task from a rule, at run time
   await p.locator('.pnav__item', { hasText: 'My work' }).click(); await p.waitForFunction(() => document.querySelector('main h1')?.textContent.trim() === 'My work'); await wait(p, 800);

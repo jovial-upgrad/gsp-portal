@@ -88,7 +88,7 @@ export type PortalStart = {
   app?: Omit<AppsStart, 'key'>;
 };
 const lensSpring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.9 } as const;
-const CONFIG: ConfigSection[] = ['mywork', 'users', 'regions', 'permissions', 'tasks', 'emails', 'bdm', 'currency', 'living', 'tags', 'levels', 'grades', 'english', 'routing', 'documents', 'closing', 'logs'];
+const CONFIG: ConfigSection[] = ['mywork', 'users', 'regions', 'permissions', 'queues', 'tasks', 'emails', 'bdm', 'currency', 'living', 'tags', 'levels', 'grades', 'english', 'routing', 'documents', 'closing', 'logs'];
 const sectionOf = (s?: PortalStart['section']): Section => (!s || s === 'earnings' ? 'home' : s);
 
 export type { Focus };

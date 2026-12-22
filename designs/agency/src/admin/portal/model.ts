@@ -7,12 +7,12 @@ import type { Section as InstitutionSection } from '../../institution/portal/mod
  * **Institution** (Recruitment partners, Institution partners, Universities, Courses, Announcements) are the very
  * pages GSP · Institution has, from its folder: a change there shows here too, unless a page gets its own setting
  * here later. The rest are GSP Admin's own configuration: **User roles** (Create roles, Sales regions, Permission
- * roles, Emails), **Work** (Task rules; Queues and Working Days are seeded settings with no page in Phase 1, R900),
+ * roles, Emails), **Work** (Queues; Task rules. Working Days has no page in Phase 1, R900, R936),
  * **Recruitment** (BDM assignment), **Course configuration** (Currency exchange, Living costs), **Application
  * configuration** (Application routing, Document configuration) and **Other configurations** (Filters, Logs).
  * Home (the queue) stays first; `profile` is the account page, opened from the initials on phones.
  */
-export type ConfigSection = 'mywork' | 'users' | 'regions' | 'permissions' | 'tasks' | 'emails' | 'bdm' | 'currency' | 'living' | 'tags' | 'levels' | 'grades' | 'english' | 'routing' | 'documents' | 'closing' | 'logs';
+export type ConfigSection = 'mywork' | 'users' | 'regions' | 'permissions' | 'queues' | 'tasks' | 'emails' | 'bdm' | 'currency' | 'living' | 'tags' | 'levels' | 'grades' | 'english' | 'routing' | 'documents' | 'closing' | 'logs';
 /** 9 Nov (Jovial): Commission lines, where Admin can override a line and export (the PRD's Commissions tab). */
 /** 18 Nov (Jovial): Dashboards, round 1: the Overview and Targets. */
 export type Section = InstitutionSection | ConfigSection | 'commlines' | 'commsetup' | 'commoverview' | 'dash' | 'targets' | 'dadm' | 'dsales' | 'dfin' | 'dlead' | 'dset';
@@ -97,6 +97,7 @@ export const GROUPS: NavGroup[] = [
     label: 'Work',
     icon: 'briefcase',
     items: [
+      { key: 'queues', label: 'Queues', short: 'Queues', icon: 'inbox' },
       { key: 'tasks', label: 'Task Rules', short: 'Tasks', icon: 'check' },
     ],
   },

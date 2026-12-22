@@ -14,7 +14,7 @@ They need Playwright with Chromium: `npm i -D playwright && npx playwright insta
 | Suite | What it checks | Status, 5 Nov 2026 |
 | --- | --- | --- |
 | `consistency.cjs` | In all five roles, pop-ups have the close icon at the top right and their buttons at the bottom right, and no browser-native dropdown is visible | 55/55 |
-| `work.cjs` | GSP · Admin › Work since 9 Nov: Queues and Working Days (Queues, Working Days), Task Rules, Admin's My Work | 49/49 (3 Dec: rewritten) |
+| `work.cjs` | GSP · Admin › Work since 9 Nov: Queues (no Working Days in Phase 1), Task Rules, Admin's My Work | 49/49 (3 Dec: rewritten) |
 | `mail-thread.cjs` | Inbox, every GSP role: the sample thread in the list, folded and expanded, search inside it, a reply joining it | 20/20 |
 | `primary.cjs` | A student's primary application (6 Nov): Primary or Additional (Secondary until 3 Dec) on every row in RP Admin, GSP · Admissions, GSP · Admin and GSP · Institution (one Primary per student); Mark as Primary only for Admissions and Admin, asked first, and the list follows | 30/30 |
 | `apps-port.cjs` | Nesil's applications work, ported 3 Dec: Key details' three tabs in GSP · Admissions and GSP · Finance, two (no Contract details) in RP Admin, RP Branch Manager and RP Counsellor; Acceptance ID edited in place; the chat dot (and it going once the chat opens); bulk reassign under R201 (queue members only, why, confirm, Allocated to and Logs); RP Admin's CSV column picker; Additional, never Secondary; 1440 and 390 | 68/68 |
