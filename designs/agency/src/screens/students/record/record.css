@@ -32,9 +32,9 @@
 .rhead {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'av names acts' 'av contact contact' 'prog prog prog';
+  grid-template-areas: 'av names acts' 'av contact contact';
   gap: var(--sp-6) var(--sp-16);
-  padding: var(--sp-20) var(--sp-24) 0;
+  padding: var(--sp-20) var(--sp-24);
   overflow: hidden;
 }
 /* the same brand light as the Find courses search card: upGrad red from the top right, GSP blue from the bottom left.
@@ -74,25 +74,7 @@
 .rhead__k { margin-right: var(--sp-6); color: var(--text-3); }
 .rhead__c .cpick__name { color: var(--text); }
 .rhead__acts { grid-area: acts; margin-left: var(--sp-8); display: flex; align-items: flex-start; justify-content: flex-end; gap: var(--sp-8); }
-.rprog {
-  grid-area: prog;
-  margin-top: var(--sp-10);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-12);
-  margin: 0 calc(var(--sp-24) * -1);
-  padding: var(--sp-14, 14px) var(--sp-24);
-  border-top: 1px solid color-mix(in srgb, var(--surface) 60%, transparent);
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
-}
-:root[data-theme='dark'] .rprog { background: color-mix(in srgb, var(--bg) 55%, transparent); border-top-color: color-mix(in srgb, var(--line) 70%, transparent); }
-.rprog__t { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.rprog__title { font-weight: var(--fw-semi); color: var(--text); }
-.rprog__ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--you-bg); color: var(--you); }
-.rprog__ic.is-ok { background: var(--ok-bg); color: var(--ok); }
-/* Demo 1: plain words, not a percentage */
-.rprog__title { font-weight: var(--fw-medium); }
-.rsaved { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-caption); color: var(--text-3); transition: color var(--dur-2) var(--ease-out); }
+.rsaved { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-caption); color: var(--text-3); transition: color var(--dur-2) var(--ease-out); }
 .rsaved.is-on { color: var(--ok); font-weight: var(--fw-medium); }
 
 /* ---------- after documents were uploaded all at once in Add a student: where they went; closes with × ---------- */
@@ -373,17 +355,16 @@
   .rnav__item { flex: none; height: 40px; }
   .rscores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* the buttons get a line of their own */
-  .rhead { grid-template-areas: 'av names names' 'av contact contact' 'acts acts acts' 'prog prog prog'; }
+  .rhead { grid-template-areas: 'av names names' 'av contact contact' 'acts acts acts'; }
   .rhead__acts { margin: var(--sp-10) 0 0; }
 }
 @container app (max-width: 760px) {
   /* one column: the counsellor goes under the phone number, on the left */
-  .rhead { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'av names' 'av contact' 'acts acts' 'prog prog'; padding: var(--sp-16) var(--sp-16) 0; }
+  .rhead { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'av names' 'av contact' 'acts acts'; padding: var(--sp-16); }
   .rhead__c { margin-left: 0; }
   .rhead__acts { justify-content: stretch; flex-wrap: wrap; }
   .rhead__acts .btn { flex: 1; }
-  .rprog { margin: 0 calc(var(--sp-16) * -1); padding: var(--sp-12) var(--sp-16); flex-wrap: wrap; }
-  .rsaved { width: 100%; padding-left: 52px; }
+  .rsaved { width: 100%; }
   .rgroup,
   .rlevel,
   .rq { padding: var(--sp-16); }

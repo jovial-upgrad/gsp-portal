@@ -682,15 +682,3 @@ export function sampleStudents(me: string): Student[] {
  */
 export const replaceDoc = (p: Student, key: string, file: string): Student => (p.docs[key] ? { ...p, docs: { ...p.docs, [key]: { ...p.docs[key]!, file, status: 'uploaded' } } } : p);
 export const REPLACED_NOTE = 'Document replaced. Details weren’t changed; check them.';
-
-/**
- * The profile's readiness in plain words (Demo 1: no "50% ready" circle): what's done, and what's still to add, by
- * name. "Personal details, Education done · 2 to add: date of birth, city".
- */
-export function readyWords(r: { sections: { label: string; optional?: boolean; missing: string[] }[]; toAdd: number; complete: boolean }) {
-  const done = r.sections.filter((x) => !x.optional && !x.missing.length).map((x) => x.label);
-  const missing = r.sections.flatMap((x) => x.missing);
-  const shown = missing.slice(0, 3).join(', ') + (missing.length > 3 ? ` and ${missing.length - 3} more` : '');
-  if (r.complete) return 'Profile complete: ready to apply';
-  return [done.length ? `${done.join(', ')} done` : '', `${missing.length} to add: ${shown}`].filter(Boolean).join(' · ');
-}

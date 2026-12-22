@@ -65,9 +65,8 @@ try {
   const st = S.sampleStudents('Asha Menon').find((x) => x.docs.passport);
   const re = S.replaceDoc(st, 'passport', 'new_scan.pdf');
   ok('replacing a document changes no details', re.docs.passport.file === 'new_scan.pdf' && re.first === st.first && re.dob === st.dob && re.passport === st.passport);
-  // readiness in words
-  const words = S.readyWords(S.readiness(S.sampleStudents('Asha Menon')[0]));
-  ok('readiness in plain words, no percentage', !/%/.test(words) && (/to add:/.test(words) || /complete/.test(words)), words);
+  // R920 (22 Dec): no profile readiness summary ("{n} to add" / "Complete") anywhere
+  ok('no profile readiness summary', !('readyWords' in S));
 
   // the next step and the one notification come from the registration
   const back = M.PORTAL_PRESETS['portal-sent-back-2'].make(null);

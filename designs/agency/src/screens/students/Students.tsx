@@ -8,7 +8,6 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CounsellorPicker } from '../../components/CounsellorPicker';
 import { MoreMenu } from '../../components/MoreMenu';
 import { fullName, type Member, type Student } from '../../data/students';
-import { rpReadiness } from './record/checks';
 import { AddStudentSheet } from './AddStudentSheet';
 import { StudentRecord, type RecordTab } from './StudentRecord';
 import { Avatar, CopyButton } from './parts';
@@ -19,19 +18,17 @@ import './students.css';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
-type Status = '' | 'inc' | 'com';
 type Apps = '' | 'none' | 'some' | 'you';
-type Sort = 'recent' | 'name' | 'ready';
+type Sort = 'recent' | 'name';
 const SORTS: [Sort, string][] = [
   ['recent', 'Recently added'],
   ['name', 'Name, A to Z'],
-  ['ready', 'Least complete first'],
 ];
 
 export type StudentsStart = { key: string; add?: AddState | true; open?: string; tab?: RecordTab };
 
 /**
- * Students: everyone the agency has added, how ready each profile is, who looks after them and their
+ * Students: everyone the agency has added, who looks after them and their
  * applications. With no students yet, the page explains what a student record is for and how to add one.
  * "Add student" opens a short form; the rest of the profile is filled later.
  */
@@ -73,7 +70,6 @@ export function Students({
 }) {
   const reduce = useReducedMotion();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState<Status>('');
   const [who, setWho] = useState('');
   const [apps, setApps] = useState<Apps>('');
   const [sort, setSort] = useState<Sort>('recent');
@@ -113,20 +109,14 @@ export function Students({
   // Jovial, 14 Dec: a Master Partner's students are its RPs': whose each is, and an RP filter
   const scope = usePartnerScope();
   const memberName = (id: string) => (scope ? scope.rps.flatMap((r) => r.team) : team).find((m) => m.id === id)?.name ?? '';
-  // 4 Nov: Background's required answers count too, as on the profile
-  const ready = useMemo(() => new Map(list.map((s) => [s.id, rpReadiness(s)])), [list]);
   // how many students each counsellor has, shown when picking a new one
   const load = useMemo(() => list.reduce<Record<string, number>>((m, s) => ({ ...m, [s.counsellor]: (m[s.counsellor] ?? 0) + 1 }), {}), [list]);
-  const counts = { '': list.length, inc: list.filter((s) => !ready.get(s.id)!.complete).length, com: list.filter((s) => ready.get(s.id)!.complete).length };
 
   const [rpPick, setRpPick] = useState('');
   const teamOf = (s: Student) => (scope ? scope.rps.find((r) => r.name === rpOfRec(s))?.team ?? [] : team);
   const ql = q.trim().toLowerCase().replace(/\s+/g, '');
   const rows = list
     .filter((s) => {
-      const r = ready.get(s.id)!;
-      if (status === 'inc' && r.complete) return false;
-      if (status === 'com' && !r.complete) return false;
       if (who && s.counsellor !== who) return false;
       if (rpPick && rpOfRec(s) !== rpPick) return false;
       if (apps === 'none' && s.apps.length) return false;
@@ -135,10 +125,8 @@ export function Students({
       if (ql && !`${fullName(s)}${s.email}${s.dial}${s.phone}${s.passport}${s.id}`.toLowerCase().replace(/\s+/g, '').includes(ql)) return false;
       return true;
     })
-    .sort((a, b) => (sort === 'name' ? fullName(a).localeCompare(fullName(b)) : sort === 'ready' ? ready.get(a.id)!.pct - ready.get(b.id)!.pct : b.added - a.added));
-  // the Incomplete and Complete tabs are views, not filters: "Clear filters" leaves them as they are
+    .sort((a, b) => (sort === 'name' ? fullName(a).localeCompare(fullName(b)) : b.added - a.added));
   const filtered = !!(ql || who || apps || rpPick);
-  const narrowed = filtered || !!status;
   const clear = () => {
     setQ('');
     setWho('');
@@ -163,7 +151,6 @@ export function Students({
     set((l) => [s, ...l]);
     setAdd(null);
     clear();
-    setStatus('');
     setSort('recent');
     setAdded(s.id);
     setFresh(s.id);
@@ -171,10 +158,10 @@ export function Students({
     say(`${fullName(s)} added. Complete the profile next.`);
   };
   const exportCsv = () => {
-    const head = ['Student ID', 'Name', ...(scope ? ['Recruitment partner', 'Branch'] : []), 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Profile', 'Applications'];
+    const head = ['Student ID', 'Name', ...(scope ? ['Recruitment partner', 'Branch'] : []), 'Email', 'Phone', 'Nationality', 'Lives in', 'Counsellor', 'Applications'];
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const lines = rows.map((s) =>
-      [s.id, fullName(s), ...(scope ? [rpOfRec(s), branchNameOf(scope, s)] : []), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), ready.get(s.id)!.complete ? 'Complete' : `${ready.get(s.id)!.toAdd} to add`, s.apps.length].map(cell).join(','),
+      [s.id, fullName(s), ...(scope ? [rpOfRec(s), branchNameOf(scope, s)] : []), s.email, s.phone ? `${s.dial} ${s.phone}` : '', s.nationality, [s.state, s.country].filter(Boolean).join(', '), memberName(s.counsellor), s.apps.length].map(cell).join(','),
     );
     try {
       const url = URL.createObjectURL(new Blob([[head.map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' }));
@@ -264,22 +251,6 @@ export function Students({
       ) : (
         <section className="card stable" aria-labelledby="stable-count">
           <div className="stools">
-            <div className="sseg" role="group" aria-label="Profile">
-              {(
-                [
-                  ['', 'All'],
-                  ['inc', 'Incomplete'],
-                  ['com', 'Complete'],
-                ] as const
-              ).map(([k, label]) => (
-                <button key={k} type="button" className="sseg__btn" aria-pressed={status === k} onClick={() => setStatus(k)}>
-                  {status === k && <motion.span layoutId="sseg-lens" className="sseg__lens" transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }} />}
-                  <span className="sseg__label">
-                    {label} <span className="sseg__n num">{counts[k]}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
             <div className="stools__row">
               <label className="ssearch">
                 <Icon name="search" size={18} />
@@ -327,7 +298,7 @@ export function Students({
             </div>
             <p className="stools__count" id="stable-count" role="status">
               <span>
-                <span className="num">{narrowed ? `${rows.length} of ${list.length}` : list.length}</span> {list.length === 1 ? 'student' : 'students'}
+                <span className="num">{filtered ? `${rows.length} of ${list.length}` : list.length}</span> {list.length === 1 ? 'student' : 'students'}
               </span>
               {filtered && (
                 <button type="button" className="btn btn--link stools__clear" onClick={clear}>
@@ -339,20 +310,11 @@ export function Students({
 
           {rows.length === 0 ? (
             <div className="snone">
-              {filtered ? (
-                <>
-                  <p className="snone__title">No students match</p>
-                  <p className="snone__text">Try another name, or clear the filters.</p>
-                  <Button variant="secondary" size="sm" onClick={clear}>
-                    Clear filters
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className="snone__title">{status === 'inc' ? 'Every profile is complete' : 'No complete profiles yet'}</p>
-                  <p className="snone__text">{status === 'inc' ? 'These students are ready to apply with.' : 'Add academics, an English test and documents to complete a profile.'}</p>
-                </>
-              )}
+                <p className="snone__title">No students match</p>
+                <p className="snone__text">Try another name, or clear the filters.</p>
+                <Button variant="secondary" size="sm" onClick={clear}>
+                  Clear filters
+                </Button>
             </div>
           ) : (
             <div className="stab-wrap">
@@ -367,13 +329,11 @@ export function Students({
                   {scope && <th role="columnheader" scope="col">Branch</th>}
                   <th role="columnheader" scope="col">Contact</th>
                   <th role="columnheader" scope="col">Counsellor</th>
-                  <th role="columnheader" scope="col">Profile</th>
                   <th role="columnheader" scope="col">Applications</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
                 {rows.map((s, i) => {
-                  const r = ready.get(s.id)!;
                   return (
                     <motion.tr
                       key={s.id}
@@ -419,15 +379,6 @@ export function Students({
                       </td>
                       <td role="cell" className="srow__counsellor" data-label="Counsellor">
                         <CounsellorPicker id={`st-c-${s.id}`} value={s.counsellor} team={teamOf(s)} counts={load} label={`Change counsellor for ${fullName(s)}`} onPick={(id) => requestAssign(s, id)} />
-                      </td>
-                      <td role="cell" className="srow__profile" data-label="Profile">
-                        <span className="sprof" title={r.complete ? 'Complete' : `To add: ${r.sections.flatMap((x) => x.missing).join(', ')}`}>
-                          {/* Demo 1: plain words, no percentage circle */}
-                          <Icon name={r.complete ? 'checkCircle' : 'info'} size={18} className={`sprof__ic ${r.complete ? 'is-ok' : ''}`} />
-                          <span className="sprof__t">
-                            <span className="sprof__main">{r.complete ? 'Complete' : `${r.toAdd} to add`}</span>
-                          </span>
-                        </span>
                       </td>
                       <td role="cell" className="srow__apps" data-label="Applications">
                         <span className={`sapps-n num ${s.apps.length ? '' : 'is-zero'}`}>
