@@ -18,23 +18,7 @@
 .gstat__more .radios { display: flex; }
 .gstat__file { background: var(--surface-2); }
 
-/* ---------- the chat's Request document: several documents, a numbered row each ---------- */
-.greqs__docs { grid-column: 1 / -1; display: grid; gap: var(--sp-8); }
-.greqs__docs > .btn--ghost { justify-self: start; }
-.greqs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }
-.greqs__row { display: flex; align-items: center; gap: var(--sp-8); }
-.greqs__row > .gcond__n,
-.greqs__row > .greqs__x { flex: none; }
-.greqs__row > .smenu,
-.greqs__row > .greqs__name { flex: 1 1 0; min-width: 0; }
-.greq.greqs .greqs__what { grid-column: 1; grid-row: auto; }
-.greq.greqs .greqs__due { grid-column: 2; grid-row: auto; align-self: start; }
-@media (max-width: 560px) {
-  .greqs__row { flex-wrap: wrap; }
-  .greqs__row > .greqs__name { order: 3; flex-basis: 100%; margin-left: 30px; }
-  .greq.greqs .greqs__what,
-  .greq.greqs .greqs__due { grid-column: 1; }
-}
+/* the chat's Request document: screens/applications/request.css (22 Dec, every GSP role) */
 
 /* Jovial, 18 Nov: more columns for Commissions */
 .apps__cols { min-width: 220px; }

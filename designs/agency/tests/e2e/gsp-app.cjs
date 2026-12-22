@@ -92,9 +92,11 @@ const ok = (c, m, x = '') => { c ? pass++ : fails.push(m); console.log((c ? 'PAS
     ok(!(await p.locator('#achat-input').isVisible()), 'message box hides while requesting');
     // 4 Nov (Nesil): the document is picked from what GSP can ask the RP for; Other takes its name
     await p.getByRole('button', { name: 'Send request' }).click(); await p.waitForTimeout(300);
-    ok((await p.locator('.greq').innerText()).includes('Select a document.'), 'document required');
-    await p.selectOption('#greq-cat', 'Other'); await p.waitForTimeout(300);
-    await p.locator('#greq-title').fill('Passport copy, all pages');
+    ok((await p.locator('.greq').innerText()).includes('Select a document for each row.'), 'document required');
+    // 22 Dec (Nesil's way): a numbered row per document; Other takes its name
+    await p.locator('#greq-type-0').click(); await p.waitForTimeout(300);
+    await p.locator('[role=listbox] [role=option]', { hasText: 'Other' }).last().click(); await p.waitForTimeout(300);
+    await p.locator('#greq-name-0').fill('Passport copy, all pages');
     await p.getByRole('button', { name: 'Send request' }).click();
     ok((await p.locator('.greq .gmail__err').innerText()).includes('Say what'), 'text required');
     await p.locator('#greq-text').fill('Deakin needs every page, including the blank ones.');

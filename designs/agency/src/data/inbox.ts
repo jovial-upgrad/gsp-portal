@@ -1,5 +1,5 @@
 import { UNIVERSITIES } from './courses';
-import { STATUS, type Application } from './applications';
+import { STATUS, andList, type Application } from './applications';
 import { statusOf, type Announcement } from '../institution/data/announcements';
 
 const HOUR = 3_600_000;
@@ -118,7 +118,7 @@ export function notesFromChange(role: 'rp' | 'gsp', before: Application | undefi
       (m, i): Note =>
         m.via === 'email'
           ? { id: `live-${after.id}-${m.id}`, kind: 'mail', title: `Email from ${m.name}`, text: `${about}: “${clip(m.text)}”`, at: m.at + i, to }
-          : { id: `live-${after.id}-${m.id}`, kind: 'chat', title: m.request && !m.text ? `${m.name} asked for a document` : `${m.name} sent a message`, text: m.text ? `${about}: “${clip(m.text)}”` : m.requestName ? `${about}: ${m.requestName}` : about, at: m.at + i, to },
+          : { id: `live-${after.id}-${m.id}`, kind: 'chat', title: m.docs?.length ? `${m.name} asked for ${m.docs.length === 1 ? 'a document' : `${m.docs.length} documents`}` : m.request && !m.text ? `${m.name} asked for a document` : `${m.name} sent a message`, text: m.text ? `${about}: “${clip(m.text)}”` : m.docs?.length ? `${about}: ${andList(m.docs.map((d) => d.name))}` : m.requestName ? `${about}: ${m.requestName}` : about, at: m.at + i, to },
     ),
     ...acts.map((e, i): Note => ({ id: `live-${after.id}-${e.at}-${i}`, kind: 'system', title: actTitle(actor(e.by, e.who), e.text), text: about, at: e.at + i, to })),
     ...(deferred && theirs.includes('gsp') ? [deferNote(after.id, after.deferredTo!, deferred.intake ?? after.intake, deferred.at)] : []),

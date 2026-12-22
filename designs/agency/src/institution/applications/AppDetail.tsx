@@ -356,7 +356,7 @@ export function AppDetail({
       ...(back && back !== x.status ? { status: back, since: now, moves: movedTo(x, back, now) } : {}),
       unread: (x.unread ?? 0) + 1,
       needs: [...x.needs, need],
-      chat: [...x.chat, { id: `m${now}`, at: now, from: 'gsp', name: gsp.name, text: `I’ve sent back the ${r.name.toLowerCase()}: ${/[.!?]$/.test(reason) ? reason : `${reason}.`} Could you upload it again?`, request: need.id, requestName: need.title }],
+      chat: [...x.chat, { id: `m${now}`, at: now, from: 'gsp', name: gsp.name, text: `I’ve sent back the ${r.name.toLowerCase()}: ${/[.!?]$/.test(reason) ? reason : `${reason}.`} Could you upload it again?`, docs: [{ need: need.id, name: need.title }] }],
       history: [
         ...x.history,
         { at: now, who: 'gsp', text: `Sent back the ${r.name.toLowerCase()}: ${reason}`, by: gsp.name },

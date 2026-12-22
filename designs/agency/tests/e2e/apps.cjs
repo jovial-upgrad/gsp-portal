@@ -142,14 +142,15 @@ const file = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from
   // a document request from GSP: in the chat, in Documents, as Pending on you
   await go('application-request');
   ok('request on a GSP status: whose move stays With GSP (9 Dec, audit); one tag only; the request is listed', (await txt('.ahead__st')) === 'Pending verification' && (await p.$$('.ahead__status .who')).length === 1 && (await txt('.ahead__status .who')) === 'GSP' && (await txt('.aneed__text')).startsWith('Gap explanation document'));
-  ok('…as a card in the chat, to upload there', (await txt('.areq .areq__title')) === 'Gap explanation document' && (await p.$('.areq label:has-text("Upload")')) !== null);
+  // 22 Dec (Nesil's way): one request, two documents, an Upload each
+  ok('…as a card in the chat, to upload there', (await txt('.areq--docs .areq__doc .areq__docname')) === 'Gap explanation document' && (await p.$$('.areq--docs label:has-text("Upload")')).length === 2);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   ok('…and in Documents, pending on you first; what it was sent with, in review', (await txt('.adocs__todo .nrow__title')) === 'Gap explanation document' && (await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent))).join('|') === 'Passport|10th marksheet|12th marksheet|UG marksheet' && (await txt('.adoc:has-text("Passport") .adoc__file')).includes('from Sneha’s profile') && (await txt('#adtab-pending')) === 'Pending2', JSON.stringify([await txt('.adocs__todo .nrow__title'), await p.$$eval('.adoc.is-review .adoc__name', (e) => e.map((x) => x.textContent)), await txt('.adoc:has-text("Passport") .adoc__file'), await txt('#adtab-pending')]));
   await p.click('#atab-chat'); await p.waitForTimeout(400);
   await p.setInputFiles('#req-req-gap', file('sneha_gap_explanation.pdf')); await p.waitForTimeout(2200);
-  await p.waitForSelector('.areq.is-done', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
+  await p.waitForSelector('.areq__doc--review', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
   // 3 Dec (R346, Nesil's 23 Nov example): the Consent form request, with its rule's template, is still to do
-  ok('uploaded from the chat: sent to GSP; the Consent form still asked (R346); whose move stays With GSP', (await p.$('.areq.is-done')) !== null && (await txt('.ahead__status .who')) === 'GSP' && (await txt('.aneed__text')) === 'Consent form');
+  ok('uploaded from the chat: sent to GSP; the Consent form still asked (R346); whose move stays With GSP', (await txt('.areq--docs .areq__doc--review')).includes('Sent to GSP') && (await p.$('.areq--docs .areq__doc--rp .nrow__tpl')) !== null && (await txt('.ahead__status .who')) === 'GSP' && (await txt('.aneed__text')) === 'Consent form');
   await p.waitForTimeout(400);
   await p.click('#atab-documents'); await p.waitForTimeout(400);
   ok('…it shows in Documents, pending review', (await txt('.adoc:has-text("Gap explanation")')).includes('uploaded for GSP’s request') && (await txt('.adoc:has-text("Gap explanation") .dpill')) === 'Pending review' && (await p.$$eval('.adocs__todo .nrow__title', (e) => e.map((x) => x.textContent))).join('|') === 'Consent form');
