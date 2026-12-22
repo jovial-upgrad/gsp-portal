@@ -37,7 +37,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
   ok(/Payment due date/.test(hint) && days >= 0 && /\d/.test(due), `${id}: Approve asks the payment due date, prefilled (${due}; today + ${days} days = ${want})`);
   await p.locator('.clr-panelwrap').getByRole('button', { name: 'Confirm approve' }).click(); await wait(1000);
   const after = await p.locator('.clr-panelwrap').innerText();
-  ok(/Approved/.test(after) && /to pay by/.test(after), `${id}: approved, to pay by the date set`);
+  ok(/Approved/.test(after) && /to pay by/i.test(after), `${id}: approved, to pay by the date set`);
   // R802: Mark paid waits for Mark verified
   { const mv = p.locator('.clr-panelwrap, .lw').getByRole('button', { name: 'Mark verified' }); if (await mv.count()) { await mv.first().click(); await wait(800); } }
   // Mark paid: the reference is mandatory

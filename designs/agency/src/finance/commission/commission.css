@@ -960,3 +960,13 @@
 .cadd__hits { list-style: none; margin: var(--sp-8) 0 0; padding: 0; display: grid; gap: var(--sp-4); }
 .cadd__hit { width: 100%; text-align: left; padding: var(--sp-8) var(--sp-12); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
 .cadd__hit:hover, .cadd__hit:focus-visible { border-color: var(--focus); }
+
+/* Jovial, 22 Dec (R870): Credit note's type switch, one short word each, and the chosen type's one line under it */
+.ccn2 .sseg { margin: 0; }
+.ccn2__says { margin: var(--sp-8) 0 0; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
+
+/* Jovial, 22 Dec (R873): an RP invoice in the record: the file, then its state pill and what happened on one line */
+.lw-rpinv__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+.lw-rpinv__facts { font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
+.lw-rpinv dd > * + * { margin-top: var(--sp-6); }
+.lw-rpinv__name { display: block; }

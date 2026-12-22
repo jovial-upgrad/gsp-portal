@@ -13,7 +13,7 @@ import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
 import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
 import { bandStanding, compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
-import { ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, triggerBlock, useComm } from './store';
+import { contractMissing, ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, pastTriggerFrom, triggerBlock, useComm } from './store';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useCanEdit } from '../../proto/commAccess';
 import { countsToTier, MP_MODEL_LABEL, TX_TYPES, groupOf, intakeText, bandsText, benefitText, shareText, bonusText, dayText, money, pct, sizeText, type CommState, type FileRef, type GroupTerms, type Notice } from './model';
@@ -24,7 +24,7 @@ import { agreementOn } from './engine';
 import type { AgreementTerms } from './model';
 import { todayIso } from '../../institution/data/records';
 import { estimateFor } from './estimate';
-import { courseOf } from '../../data/applications';
+import { courseOf, statusText } from '../../data/applications';
 import { HOME_RP } from '../../institution/rps';
 
 /** Where a notice applies: its destinations, universities and program levels, or every course. */
@@ -474,21 +474,7 @@ export function AppCommissionTab({ a, s, rpOnly, apps, students, update, me = FI
   const [msg, setMsg] = useState('');
   // Suman, 18 Nov (Jovial: ok): Finance works an application's lines here with the same menus as Commission lines
   const work = !rpOnly && !viewOnly;
-  if (!lines)
-    return (
-      <section className="card apc apc--empty" aria-labelledby="capp-none">
-        <span className="apc__icon" aria-hidden="true">
-          <Icon name="wallet" size={22} />
-        </span>
-        <h2 className="apc__h" id="capp-none">
-          No commission yet
-        </h2>
-        <p className="apc__lead">{a.linesBy ? `Commission lines were triggered, but none apply to ${fullName(s)}’s course yet.` : `Finance triggers the commission lines from ${forecastName()}, with the Contract details.`}</p>
-        <EarlyEstimate a={a} rpOnly={rpOnly} />
-        {!rpOnly && <TriggerLines a={a} update={update} me={me} />}
-        {/* Jovial, 15 Dec 10:12: no Add lines or Student withdrew on the application (Commission lines has them) */}
-      </section>
-    );
+  if (!lines) return <NoLinesYet a={a} s={s} rpOnly={rpOnly} update={update} me={me} />;
   return (
     <div className="capp apc-wrap">
       {!rpOnly && !a.linesBy && <TriggerLines a={a} update={update} me={me} />}
@@ -546,19 +532,116 @@ function sumsOf(txs: Item['txs'], side: 'uni' | 'rp') {
  * courses uses (R523: the RP's base % × GSP's rate for the level × the first-year fee), and which terms it comes
  * from. Nothing when the university has no terms or the RP isn't shown course commission.
  */
-function EarlyEstimate({ a, rpOnly }: { a: Application; rpOnly?: boolean }) {
-  const st = useComm();
+function earlyEstimate(st: CommState, a: Application, rpOnly?: boolean) {
   const c = courseOf(a);
   const rp = ctxRps().find((r) => r.name === (a.rp ?? HOME_RP));
   const today = todayIso();
   const gsp = rpOnly ? null : estimateFor(st, c, null, today);
   const mine = rp ? estimateFor(st, c, rp.id, today) : null;
-  if (!gsp && !mine) return <p className="cmuted">No estimate yet: {c.uni.name} has no commission terms in force.</p>;
-  const rows: [string, React.ReactNode][] = [];
-  if (gsp) rows.push([`What GSP expects from ${c.uni.name}`, `≈ ${money(gsp.amount, gsp.currency)} on the first-year fee`]);
-  if (mine) rows.push([rpOnly ? 'What you can expect' : `What ${rp!.name} can expect`, `≈ ${money(mine.amount, mine.currency)}`]);
-  rows.push(['Worked out from', `${c.uni.name}’s terms in force today; firm once Finance triggers the commission lines from ${forecastName()}`]);
-  return <Facts items={rows} />;
+  return { uni: c.uni.name, rp: rp?.name, gsp, mine };
+}
+
+/**
+ * Jovial, 22 Dec (R874): an application with no commission lines yet, as one card: a header that says where the lines
+ * stand, the two expected figures as tiles (GSP from the university, the RP's share), what they're worked out from as a
+ * small note, then for GSP's roles a short checklist (the trigger status reached, Contract details complete) and a
+ * footer with Trigger commission lines and its line. The button is Finance's (Contract details' edit right): disabled,
+ * the footer says what's missing; a role that can't trigger reads who does. The RP sees its own figure only.
+ */
+function NoLinesYet({ a, s, rpOnly, update, me }: { a: Application; s: Student; rpOnly?: boolean; update?: (fn: (x: Application) => Application) => void; me: string }) {
+  const st = useComm();
+  const can = useCanEdit('contract');
+  const viewOnly = useViewOnly();
+  const [ask, setAsk] = useState(false);
+  const est = earlyEstimate(st, a, rpOnly);
+  const done = !!a.linesBy;
+  const reached = pastTriggerFrom(a.status);
+  const miss = contractMissing(a);
+  const why = triggerBlock(a);
+  const ready = !done && !why;
+  const mayTrigger = !rpOnly && !done && !!update && can && !viewOnly;
+  const go = () => {
+    setAsk(false);
+    const at = Date.now();
+    update?.((x) => (x.linesBy ? x : { ...x, linesBy: { by: me, at }, history: [...x.history, { at, who: 'gsp', text: 'Triggered the commission lines', by: me }] }));
+  };
+  const tiles: { k: string; v: string; sub: string }[] = [];
+  if (est.gsp) tiles.push({ k: `GSP expects from ${est.uni}`, v: `≈ ${money(est.gsp.amount, est.gsp.currency)}`, sub: 'On the first-year fee' });
+  if (est.mine) tiles.push({ k: rpOnly ? 'You can expect' : `${est.rp} can expect`, v: `≈ ${money(est.mine.amount, est.mine.currency)}`, sub: rpOnly ? 'Your share, on the first-year fee' : 'Its share, on the first-year fee' });
+  const checks: { ok: boolean; text: string }[] = [
+    { ok: reached, text: reached ? forecastName() : `${forecastName()} (now ${statusText(a)})` },
+    { ok: !miss.length, text: miss.length ? `Contract details: add the ${miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`}` : 'Contract details complete' },
+  ];
+  const lead = done
+    ? `Commission lines were triggered, but none apply to ${fullName(s)}’s course yet.`
+    : rpOnly
+      ? `Your commission lines show here once GSP makes them, from ${forecastName()}.`
+      : `Finance makes this application’s lines once, from ${forecastName()} with the Contract details.`;
+  const state = done ? { tone: 'grey' as const, text: 'Triggered' } : rpOnly ? { tone: 'grey' as const, text: 'Not made yet' } : ready ? { tone: 'you' as const, text: 'Ready to trigger' } : { tone: 'grey' as const, text: 'Not ready yet' };
+  return (
+    <section className="card apc-none" aria-labelledby="capp-none">
+      <header className="apc-none__head">
+        <span className="apc__icon" aria-hidden="true">
+          <Icon name="wallet" size={20} />
+        </span>
+        <span className="apc-none__t">
+          <h2 className="apc__h" id="capp-none">
+            No commission lines yet
+          </h2>
+          <span className="apc__lead">{lead}</span>
+        </span>
+        <Pill tone={state.tone}>{state.text}</Pill>
+      </header>
+      {tiles.length ? (
+        <div className="apc-none__body">
+          <div className="apc-none__tiles">
+            {tiles.map((t) => (
+              <div key={t.k} className="apc-none__tile">
+                <span className="apc-none__k">{t.k}</span>
+                <span className="apc-none__v num">{t.v}</span>
+                <span className="apc-none__sub">{t.sub}</span>
+              </div>
+            ))}
+          </div>
+          <p className="apc-none__note">
+            <Icon name="info" size={14} />
+            <span>{`Worked out from ${est.uni}’s terms in force today. ${done ? 'Each line is worked out when it applies.' : 'Firm once the lines are made.'}`}</span>
+          </p>
+        </div>
+      ) : (
+        <p className="apc-none__body apc-none__empty">No estimate yet: {est.uni} has no commission terms in force.</p>
+      )}
+      {!rpOnly && !done && (
+        <div className="apc-none__check">
+          <h3 className="apc-none__h3">Before the lines are made</h3>
+          <ul className="apc-none__list">
+            {checks.map((c) => (
+              <li key={c.text} className={c.ok ? 'is-ok' : undefined}>
+                <span className="apc-none__mark" aria-hidden="true">
+                  {c.ok ? <Icon name="check" size={14} /> : null}
+                </span>
+                <span>{c.text}</span>
+                <span className="vh">{c.ok ? ': done' : ': not yet'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!rpOnly && !done && (
+        <footer className="apc-none__foot apc-trigger">
+          <p className="apc-none__say">{mayTrigger ? why || 'Makes this application’s lines once. After that, Contract details are read-only.' : ready ? 'Ready: Finance triggers the lines.' : `Finance triggers the lines once both are ticked.`}</p>
+          {mayTrigger && (
+            <Button variant="primary" size="sm" disabled={!!why} onClick={() => setAsk(true)}>
+              Trigger commission lines
+            </Button>
+          )}
+        </footer>
+      )}
+      <ConfirmDialog open={ask} title="Trigger commission lines?" confirm="Trigger lines" onConfirm={go} onCancel={() => setAsk(false)}>
+        <p>The lines are made once, from the Contract details as they are now. After this, Contract details are read-only for everyone and the application’s status no longer changes its lines.</p>
+      </ConfirmDialog>
+    </section>
+  );
 }
 
 export function CommissionSummary({ uni, rp, rpOnly }: { uni?: Item; rp: Item; rpOnly?: boolean }) {

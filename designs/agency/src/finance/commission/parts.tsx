@@ -285,8 +285,9 @@ export const ESTIMATE = 'Expected, can change until GSP is paid';
  * card, the Due column and the status pill. A date that has passed is never shown as one to wait for: it says what
  * happens next instead, with the old date as a note.
  * - `main`: the Due cell; `sub`: a note under it; `card`: the same in a line of text ("Next: GBP 918.75, send your invoice").
+ * - `tip` (Jovial, 22 Dec, R872): the whole story where the sub is cut short, for the status's (i).
  */
-export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, paidOn?: string): { main: string; sub?: string; card: string } {
+export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, paidOn?: string): { main: string; sub?: string; card: string; tip?: string } {
   const today = todayIso();
   const was = t.due ? dayText(t.due) : '';
   switch (t.status) {
@@ -313,9 +314,10 @@ export function rpWhen(t: Pick<Tx, 'due' | 'uniName' | 'status' | 'requested'>, 
       return { main: 'Soon', sub: 'GSP asks you to invoice it next', card: 'GSP asks you to invoice it soon' };
     default:
       // Jovial, 21 Dec (R758, Q-TXN12): no estimated date: the university line's due date, else Not set yet; it's paid once the university pays GSP
-      if (!t.due) return { main: 'Not set yet', sub: `Once ${t.uniName} pays GSP`, card: `once ${t.uniName} pays GSP` };
-      if (t.due >= today) return { main: was, sub: `Due from ${t.uniName}; paid once it pays GSP`, card: `once ${t.uniName} pays GSP` };
-      return { main: `Once ${t.uniName} pays GSP`, sub: `Was due from ${t.uniName} ${was}`, card: `once ${t.uniName} pays GSP` };
+      // Jovial, 22 Dec (R872): a short sub ("From the university": its name is in the row); the sentence goes to the status's (i)
+      if (!t.due) return { main: 'Not set yet', sub: 'From the university', card: `once ${t.uniName} pays GSP`, tip: `Paid once ${t.uniName} pays GSP` };
+      if (t.due >= today) return { main: was, sub: 'From the university', card: `once ${t.uniName} pays GSP`, tip: `Due from ${t.uniName}; paid once it pays GSP` };
+      return { main: 'Once the university pays', sub: `Was due ${was}`, card: `once ${t.uniName} pays GSP`, tip: `Was due from ${t.uniName} ${was}; paid once it pays GSP` };
   }
 }
 /** The Due cell on the RP's own lines (N1): what happens next, never a past date to wait for. */
@@ -324,7 +326,12 @@ export function RpDue({ t, paidOn, paidRef }: { t: Pick<Tx, 'due' | 'uniName' | 
   return (
     <>
       {w.main === '—' ? <span className="muted">—</span> : w.main}
-      {w.sub && <span className="iw-sub">{w.sub}{paidOn && paidRef ? ` · Ref ${paidRef}` : ''}</span>}
+      {w.sub && (
+        <span className="iw-sub" title={w.tip}>
+          {w.sub}
+          {paidOn && paidRef ? ` · Ref ${paidRef}` : ''}
+        </span>
+      )}
     </>
   );
 }

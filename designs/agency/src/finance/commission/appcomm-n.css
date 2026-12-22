@@ -23,9 +23,6 @@
 .apc .ctab th:last-child, .apc .ctab td:last-child { padding-right: var(--sp-20); }
 
 /* no lines yet: her empty card, with our estimate and Add lines under it */
-.apc--empty { display: grid; justify-items: center; gap: var(--sp-8); padding: var(--sp-40) var(--sp-24); text-align: center; }
-.apc--empty .ifacts { justify-self: stretch; margin-top: var(--sp-8); text-align: left; }
-.apc--empty .capp-acts { justify-content: center; margin-top: var(--sp-8); }
 .apc__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
 
 /* Terms, folded to one line; Show all opens what every line is worked out from */
@@ -88,3 +85,38 @@
 /* 21 Dec (R840): Finance's Trigger commission lines, on an application's Commission tab */
 .apc-trigger { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12); justify-content: space-between; }
 .capp > .apc-trigger { padding: var(--sp-16) var(--sp-20); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+
+/* Jovial, 22 Dec (R874): no commission lines yet, as one card: header, two figure tiles, a note, the checklist, a footer */
+.apc-none { display: grid; padding: 0; overflow: hidden; min-width: 0; }
+.apc-none__head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-20) var(--sp-24) var(--sp-16); }
+.apc-none__head .apc__icon { flex: none; width: 40px; height: 40px; }
+.apc-none__t { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.apc-none__head > .dpill { flex: none; margin-top: 2px; }
+.apc-none__body { display: grid; gap: var(--sp-10, 10px); margin: 0; padding: 0 var(--sp-24) var(--sp-20); }
+.apc-none__empty { font-size: var(--t-label); color: var(--text-2); }
+.apc-none__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-12); }
+.apc-none__tile { display: grid; gap: var(--sp-4); align-content: start; min-width: 0; padding: var(--sp-16) var(--sp-20); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-2); }
+.apc-none__k { font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); overflow-wrap: anywhere; }
+.apc-none__v { font-size: 28px; line-height: 1.2; font-weight: var(--fw-semi); color: var(--text); overflow-wrap: anywhere; }
+.apc-none__sub { font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.apc-none__note { display: flex; align-items: flex-start; gap: var(--sp-6); margin: 0; font-size: var(--t-caption); line-height: var(--lh-caption); color: var(--text-3); }
+.apc-none__note svg { flex: none; margin-top: 2px; }
+.apc-none__check { display: grid; gap: var(--sp-8); padding: var(--sp-16) var(--sp-24); border-top: 1px solid var(--line); }
+.apc-none__h3 { margin: 0; font-size: var(--t-label); line-height: var(--lh-label); font-weight: var(--fw-semi); color: var(--text); }
+.apc-none__list { display: grid; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.apc-none__list li { display: flex; align-items: flex-start; gap: var(--sp-10, 10px); font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
+.apc-none__list li.is-ok { color: var(--text); }
+.apc-none__mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--line-strong); border-radius: 50%; color: transparent; }
+.apc-none__list li.is-ok .apc-none__mark { border-color: var(--ok-dot); background: var(--ok-dot); color: var(--surface); }
+.apc-none__foot.apc-trigger { padding: var(--sp-14, 14px) var(--sp-24); border-top: 1px solid var(--line); background: var(--surface-2); }
+.apc-none__say { flex: 1 1 260px; min-width: 0; margin: 0; font-size: var(--t-label); line-height: var(--lh-label); color: var(--text-2); }
+@media (max-width: 760px) {
+  .apc-none__head { flex-wrap: wrap; padding: var(--sp-16) var(--sp-16) var(--sp-12); }
+  .apc-none__t { flex-basis: calc(100% - 52px); }
+  .apc-none__head > .dpill { margin-left: 52px; margin-top: 0; }
+  .apc-none__body { padding: 0 var(--sp-16) var(--sp-16); }
+  .apc-none__check { padding: var(--sp-14, 14px) var(--sp-16); }
+  .apc-none__foot.apc-trigger { padding: var(--sp-12) var(--sp-16); }
+  .apc-none__foot .btn { width: 100%; }
+  .apc-none__v { font-size: 24px; }
+}

@@ -963,8 +963,20 @@ export type Withdrawal = { id: string; app: string; date: string; reason: string
 export type ManualLine = { id: string; app: string; side: Side; type: TxType; amount: number; period?: number; date: string; reason: string; by: string; at: number };
 /** Commissions asked an RP for its invoice. */
 export type InvoiceRequest = { id: string; rp: string; txs: string[]; date: string; by: string; at: number };
+/**
+ * Jovial, 21 Dec (R801): a credit note's three types. Jovial, 22 Dec (R870): the switch reads one short word each; the
+ * chosen type's one line shows under it.
+ */
+export const CREDIT_NOTE_TYPES = [
+  { key: 'less', label: 'Less', says: 'GSP gives the university money back. RP and MP lines don’t change.' },
+  { key: 'more', label: 'More', says: 'The university owes GSP more. RP and MP lines don’t change.' },
+  { key: 'claw', label: 'Clawback', says: 'The university took back commission it had paid; the RP’s and MP’s share is recovered.' },
+] as const;
+export type CreditNoteType = (typeof CREDIT_NOTE_TYPES)[number]['key'];
 export const RP_INVOICE_STATES = ['To check', 'Approved', 'Sent back'] as const;
 export type RpInvoiceState = (typeof RP_INVOICE_STATES)[number];
+/** Jovial, 22 Dec (R873): an RP invoice's state as a pill: GSP checks it, it's approved, or it went back to the RP. */
+export const RP_INVOICE_TONE: Record<RpInvoiceState, 'ok' | 'gsp' | 'bad'> = { 'To check': 'gsp', Approved: 'ok', 'Sent back': 'bad' };
 /** The RP's invoice: one file, covering the requested lines it ticked. */
 export type RpInvoice = { id: string; rp: string; file: FileRef; txs: string[]; by: string; at: number; state: RpInvoiceState; reason?: string; decided?: Stamp; /** 9 Dec (audit): what the RP typed when uploading: its invoice number, date and GST. */ number?: string; date?: string; gst?: number; /** Jovial, 21 Dec (R823): the payment due date Finance set on Approve (approval date + Pay within, editable). */ due?: string };
 /** GSP paid an RP for some lines. */

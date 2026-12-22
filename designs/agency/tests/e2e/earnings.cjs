@@ -46,11 +46,12 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
     const mainTxt = await p.locator('main').innerText();
     ok(!/Calculation/i.test(mainTxt) && !/\bC-[0-9A-Z]{7}\b/.test(mainTxt), `${width}px 3 Dec: no calculation ID on the RP's Commission page`);
     ok(/^Commission$/.test((await p.locator('main h1').first().innerText()).trim()) && !/Earnings/.test(acct), `${width}px 3 Dec: the page is Commission, and nothing reads Earnings`);
-    const all = await p.locator('main table tbody tr').allInnerTexts();
+    // Jovial, 22 Dec (R871): what's behind a status (an estimate, when it's paid) is in the status's (i), read with the row
+    const all = await p.locator('main table tbody tr').evaluateAll((rs) => rs.map((r) => r.innerText + '\t' + [...r.querySelectorAll('.cln-info')].map((x) => x.getAttribute('data-tip') || '').join(' ')));
     const today = new Date(new Date().toDateString()).getTime();
     // Jovial, 21 Dec (R758): no estimated date on an RP line: no "About …" anywhere
     ok(!all.some((r) => /\bAbout \d/.test(r)), `${width}px R758: no "About" date on an RP line`);
-    const waiting = all.filter((r) => /Was due from /.test(r));
+    const waiting = all.filter((r) => /Was due \d/.test(r) && /Once the university pays/.test(r));
     ok(waiting.every((r) => !/About/.test(r)), `${width}px R758: a line past the university's due date says it's paid once the university pays GSP (${waiting.length})`);
     const est = all.filter((r) => /\tExpected\b/.test(r));
     ok(est.every((r) => /Expected, can change until GSP is paid/.test(r) !== /this amount stands/.test(r)), `${width}px S15: every estimate says what kind it is: it can change, or (GSP paid) it stands (${est.length})`);

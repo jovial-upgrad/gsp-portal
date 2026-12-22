@@ -41,7 +41,8 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
       }
       await p.locator('main button', { hasText: /^Universities/ }).first().click(); await wait(800);
       const kinds = await p.locator('main tbody .clines__kind').allInnerTexts();
-      ok(kinds.some((k) => /Course commission[\s·]+Year \d, S\d/.test(k)), `1440px: a line says its study period (${kinds[0]?.replace(/\s+/g, ' ')})`);
+      // Jovial, 22 Dec (R871): course commission (the usual type) reads its period alone; another type has its tag first
+      ok(kinds.some((k) => /^Year \d, S\w* ?\d$/.test(k.trim())), `1440px: a line says its study period (${kinds[0]?.replace(/\s+/g, ' ')})`);
       const tots = (await p.locator('main tbody .td-amt .cln-sub').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
       ok(tots.length > 0 && tots.every((x) => /^incl\. GST ([A-Z]{3} )?−?[\d,.]+$/.test(x)), `1440px: the total incl. GST shows under the amount (${tots[0]})`);
       const dated = await p.locator('main tbody .td-due').allInnerTexts();
