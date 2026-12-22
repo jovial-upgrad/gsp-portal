@@ -13,6 +13,8 @@ import { CITIES, type Member, type Student, type TeamRole } from '../../data/stu
 import { ADMIN_ROLE, TEAM_ROLES, adminLogLine, adminsOf, branchBdm, isEmail, lastAdmin, setAdmins, type Branch } from '../../data/team';
 import { EMAIL_TAKEN, emailInUse } from '../../data/directory';
 import { AdminsDialog } from '../../components/AdminsDialog';
+import { inviteNow, inviteSettings, inviteState, inviteWhen } from '../../data/invites';
+import { rpInviteEmail } from '../../data/systemEmails';
 
 type Props = {
   agency: string;
@@ -27,6 +29,8 @@ type Props = {
   /** Changes to the team, newest first (Demo 1: admin changes are logged). */
   log?: { at: number; what: string }[];
   addLog?: (what: string) => void;
+  /** Who's signed in: the RP Admin who sends invites. */
+  me?: string;
 };
 
 const location = (b: Pick<Branch, 'city' | 'state' | 'country'>) => [b.city, b.state, b.country].filter(Boolean).join(', ');
@@ -40,12 +44,29 @@ const location = (b: Pick<Branch, 'city' | 'state' | 'country'>) => [b.city, b.s
  * member, Edit (role and branch included, so a member moves branch here), Remove (not yourself, not the last RP
  * Admin; their students move to you). The team is the one Students picks counsellors from.
  */
-export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches, students, setStudents, log = [], addLog }: Props) {
+export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches, students, setStudents, log = [], addLog, me = '' }: Props) {
   const [adminsOpen, setAdminsOpen] = useState(false);
   const admins = adminsOf(team);
   const [branchDlg, setBranchDlg] = useState<{ edit?: Branch } | null>(null);
   const [memberDlg, setMemberDlg] = useState<{ edit?: Member } | null>(null);
   const [removing, setRemoving] = useState<{ m: Member } | { b: Branch } | null>(null);
+  // Jovial, 22 Dec (R893): an invite not taken up (still working or expired) can be seen, sent again or cancelled
+  const [inviteOf, setInviteOf] = useState<Member | null>(null);
+  const [cancelling, setCancelling] = useState<Member | null>(null);
+  const emailOf = (m: Member) => rpInviteEmail({ agency, by: m.by || me, name: m.name, email: m.email ?? '', role: m.role, branch: branchName(m.branch), sent: m.sent ?? inviteNow() });
+  const resend = (m: Member) => {
+    setTeam((l) => l.map((x) => (x.id === m.id ? { ...x, sent: inviteNow(), by: me || x.by } : x)));
+    addLog?.(`Invite to ${m.name} sent again (${m.role})`);
+    tell(`Invite sent to ${m.name} again`, `To ${m.email}. Its link works for ${inviteSettings().validDays} days.`);
+  };
+  const cancelNow = () => {
+    if (!cancelling) return;
+    const m = cancelling;
+    setTeam((l) => l.filter((x) => x.id !== m.id));
+    addLog?.(`Invite to ${m.name} cancelled`);
+    tell(`Invite to ${m.name} cancelled`, 'Its link no longer works.');
+    setCancelling(null);
+  };
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const tell = (title: string, text?: string) => setToast({ key: Date.now(), title, text, icon: 'checkCircle', tone: 'ok' });
   const branchName = (id?: string) => branches.find((b) => b.id === id)?.name ?? 'No branch';
@@ -170,7 +191,12 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
                       {m.id === 'me' && <span className="ttable__you"> (you)</span>}
                     </span>
                     <span className="ttable__sub ttable__email">{m.email ?? '–'}</span>
-                    {m.invited && <span className="tpill tpill--wait">Invited</span>}
+                    {m.invited && (
+                      <>
+                        <span className={`tpill ${inviteState(m.sent) === 'Expired' ? 'tpill--bad' : 'tpill--wait'}`}>{inviteState(m.sent)}</span>
+                        <span className="ttable__sub">{inviteWhen(m.sent)}</span>
+                      </>
+                    )}
                   </td>
                   <td data-k="Phone" className="num ttable__phone">
                     {m.phone ? `${m.dial ?? ''} ${m.phone}` : '–'}
@@ -183,7 +209,15 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
                       label={`More for ${m.name}`}
                       items={[
                         { id: 'edit', label: 'Edit details, role or branch', icon: 'edit', onPick: () => setMemberDlg({ edit: m }) },
-                        ...(m.id === 'me' || lastAdmin(team, m) ? [] : [{ id: 'remove', label: 'Remove from team', icon: 'close' as const, danger: true, onPick: () => setRemoving({ m }) }]),
+                        ...(m.invited
+                          ? [
+                              { id: 'view', label: 'View invite', icon: 'eye' as const, onPick: () => setInviteOf(m) },
+                              { id: 'resend', label: 'Resend invite', icon: 'send' as const, onPick: () => resend(m) },
+                              { id: 'cancel', label: 'Cancel invite', icon: 'close' as const, danger: true, onPick: () => setCancelling(m) },
+                            ]
+                          : m.id === 'me' || lastAdmin(team, m)
+                            ? []
+                            : [{ id: 'remove', label: 'Remove from team', icon: 'close' as const, danger: true, onPick: () => setRemoving({ m }) }]),
                       ]}
                     />
                   </td>
@@ -214,10 +248,11 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
         onClose={() => setMemberDlg(null)}
         onSave={(m) => {
           const isNew = !team.some((x) => x.id === m.id);
-          setTeam((l) => (isNew ? [...l, m] : l.map((x) => (x.id === m.id ? m : x))));
+          const next = isNew ? { ...m, sent: inviteNow(), by: me } : m;
+          setTeam((l) => (isNew ? [...l, next] : l.map((x) => (x.id === m.id ? m : x))));
           addLog?.(isNew ? `${m.name} invited (${m.role})` : `${m.name}’s details edited`);
           setMemberDlg(null);
-          tell(isNew ? `Invitation sent to ${m.name}` : `${m.name} updated`, isNew ? `To ${m.email}, with a link that works for 7 days.` : `${m.role} · ${branchName(m.branch)}`);
+          tell(isNew ? `Invitation sent to ${m.name}` : `${m.name} updated`, isNew ? `To ${m.email}, with a link that works for ${inviteSettings().validDays} days.` : `${m.role} · ${branchName(m.branch)}`);
         }}
       />
       <ConfirmDialog
@@ -242,6 +277,35 @@ export function TeamSection({ agency, bdm, team, setTeam, branches, setBranches,
             </p>
           ))}
       </ConfirmDialog>
+      <ConfirmDialog open={!!cancelling} title={cancelling ? `Cancel the invite to ${cancelling.name}?` : ''} confirm="Cancel invite" cancel="Keep invite" onCancel={() => setCancelling(null)} onConfirm={cancelNow}>
+        {cancelling && <p>Their link stops working and they’re taken off the team list. You can invite them again later.</p>}
+      </ConfirmDialog>
+      <Sheet open={!!inviteOf} onClose={() => setInviteOf(null)} center className="tsheet" title="The invite">
+        {inviteOf &&
+          (() => {
+            const e = emailOf(inviteOf);
+            return (
+              <div className="tinvite">
+                <dl className="tinvite__facts">
+                  {(
+                    [
+                      ['From', e.from],
+                      ['To', e.to],
+                      ['Subject', e.subject],
+                      ['Status', `${inviteState(inviteOf.sent)} · ${inviteWhen(inviteOf.sent)}`],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k} className="tinvite__row">
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="tinvite__body">{e.body}</p>
+              </div>
+            );
+          })()}
+      </Sheet>
       {log.length > 0 && (
         <section className="card pcard tcard" aria-labelledby="tlog-title">
           <h2 id="tlog-title" className="pcard__title">

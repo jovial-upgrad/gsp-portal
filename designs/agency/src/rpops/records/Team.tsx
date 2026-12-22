@@ -15,6 +15,7 @@ import { AdminsDialog } from '../../components/AdminsDialog';
 import { Pill, Section } from '../../institution/records/parts';
 import { bdmFor, regionOf, type Branch, type OpsMember, type OpsRp } from './data';
 import { Confirm } from './Confirm';
+import { inviteNow, inviteSettings, inviteState, inviteWhen } from '../../data/invites';
 import { Foot } from './parts';
 
 const where = (b: Pick<Branch, 'city' | 'state' | 'country'>) => [b.city, b.state, b.country].filter(Boolean).join(', ');
@@ -33,6 +34,8 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
   const [branchDlg, setBranchDlg] = useState<{ edit?: Branch } | null>(null);
   const [memberDlg, setMemberDlg] = useState<{ edit?: OpsMember } | null>(null);
   const [removing, setRemoving] = useState<{ m: OpsMember } | { b: Branch } | null>(null);
+  // Jovial, 22 Dec (R893): an invite not taken up shows Invited or Expired; it can be sent again or cancelled (asked first)
+  const [cancelling, setCancelling] = useState<OpsMember | null>(null);
   // Demo 1: GSP (RP Ops, and the RP's BDM) changes the RP's admins here, whoever signed up
   const [adminsOpen, setAdminsOpen] = useState(false);
   // GSP · Global Ops (6 Nov): no Branches or Team
@@ -159,12 +162,13 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
                     <td>
                       <span className="ops-strong">{m.name}</span>
                       <span className="irow__sub">{m.email}</span>
+                      {m.invited && <span className="irow__sub">{inviteWhen(m.sent)}</span>}
                     </td>
                     <td className="num ops-nowrap">{m.phone ? `${m.dial} ${m.phone}` : <span className="muted">—</span>}</td>
                     <td>
                       <span className="ops-stack">
                         {m.role}
-                        {m.invited && <Pill tone="gsp">Invited</Pill>}
+                        {m.invited && <Pill tone={inviteState(m.sent) === 'Expired' ? 'bad' : 'gsp'}>{inviteState(m.sent)}</Pill>}
                       </span>
                     </td>
                     <td>{branchName(m.branch) ?? <span className="muted">—</span>}</td>
@@ -175,7 +179,22 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
                           label={`More for ${m.name}`}
                           items={[
                             { id: 'edit', label: 'Edit details, role or branch', icon: 'edit', onPick: () => setMemberDlg({ edit: m }) },
-                            ...(lastAdmin(r.team, m) ? [] : [{ id: 'remove', label: 'Remove from team', icon: 'close' as const, danger: true, onPick: () => setRemoving({ m }) }]),
+                            ...(m.invited
+                              ? [
+                                  {
+                                    id: 'resend',
+                                    label: 'Resend invite',
+                                    icon: 'send' as const,
+                                    onPick: () => {
+                                      update((x) => log({ ...x, team: x.team.map((y) => (y.id === m.id ? { ...y, sent: inviteNow() } : y)) }, `Invite to ${m.name} sent again (${m.role})`));
+                                      say(`Invite sent to ${m.email} again. It works for ${inviteSettings().validDays} days.`);
+                                    },
+                                  },
+                                  { id: 'cancel', label: 'Cancel invite', icon: 'close' as const, danger: true, onPick: () => setCancelling(m) },
+                                ]
+                              : lastAdmin(r.team, m)
+                                ? []
+                                : [{ id: 'remove', label: 'Remove from team', icon: 'close' as const, danger: true, onPick: () => setRemoving({ m }) }]),
                           ]}
                         />
                       </EditOnly>
@@ -209,7 +228,7 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
         onClose={() => setMemberDlg(null)}
         onSave={(m) => {
           const isNew = !r.team.some((x) => x.id === m.id);
-          update((x) => log({ ...x, team: isNew ? [...x.team, m] : x.team.map((y) => (y.id === m.id ? m : y)) }, isNew ? `${m.name} added to the team (${m.role}), invitation sent` : `${m.name}’s details edited`));
+          update((x) => log({ ...x, team: isNew ? [...x.team, { ...m, sent: inviteNow() }] : x.team.map((y) => (y.id === m.id ? m : y)) }, isNew ? `${m.name} added to the team (${m.role}), invitation sent` : `${m.name}’s details edited`));
           say(isNew ? `${m.name} added. Invitation sent to ${m.email}.` : `${m.name} saved.`);
           setMemberDlg(null);
         }}
@@ -235,6 +254,21 @@ export function TeamSections({ r, update, log, say, part }: { r: OpsRp; update: 
       >
         {removing && 'm' in removing && <p>They can no longer sign in to the RP portal.</p>}
         {removing && 'b' in removing && <p>{at(removing.b) ? `${plural(at(removing.b), 'team member')} move to ${head?.name}.` : 'Nobody on the team works there.'}</p>}
+      </Confirm>
+      <Confirm
+        open={!!cancelling}
+        title={cancelling ? `Cancel the invite to ${cancelling.name}?` : ''}
+        confirm="Cancel invite"
+        cancel="Keep invite"
+        onCancel={() => setCancelling(null)}
+        onConfirm={() => {
+          const m = cancelling!;
+          update((x) => log({ ...x, team: x.team.filter((y) => y.id !== m.id) }, `Invite to ${m.name} cancelled`));
+          say(`Invite to ${m.email} cancelled.`);
+          setCancelling(null);
+        }}
+      >
+        {cancelling && <p>Their link stops working and they’re taken off {r.name}’s team list.</p>}
       </Confirm>
     </>
   );

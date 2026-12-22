@@ -11,6 +11,8 @@ import type { Thread } from '../../data/threads';
 import { sampleMpDocs, type RecordDoc } from '../../data/recordDocs';
 import type { LogLine, Stamp } from '../../institution/data/records';
 import { regionOf } from './data';
+import { inviteExpires, inviteSettings, inviteState, sentDaysAgo } from '../../data/invites';
+import { dateText } from '../../institution/data/records';
 
 export type MpStatus = 'Active' | 'Inactive';
 export const MP_STATUSES: MpStatus[] = ['Active', 'Inactive'];
@@ -89,7 +91,12 @@ export function sampleMps(): MasterPartner[] {
       recruitment: 'Sujan Shrestha',
       status: 'Active',
       docs: sampleMpDocs('mp-1001'),
-      users: [{ id: 'mpu-1', name: 'Ramesh KC', email: 'ramesh@himalayapartners.com.np', phone: '+977 98460 55210', status: 'Active', added: { by: 'Garima Bhardwaj', at: '2026-01-10T15:10' }, sent: '2026-01-10T15:10' }],
+      // Jovial, 22 Dec (R895): two invites not taken up yet, one still working and one expired (their sent dates are records)
+      users: [
+        { id: 'mpu-1', name: 'Ramesh KC', email: 'ramesh@himalayapartners.com.np', phone: '+977 98460 55210', status: 'Active', added: { by: 'Garima Bhardwaj', at: '2026-01-10T15:10' }, sent: '2026-01-10T15:10' },
+        { id: 'mpu-3', name: 'Anil Shrestha', email: 'anil@himalayapartners.com.np', phone: '+977 98460 61822', status: 'Invitation sent', added: { by: 'Garima Bhardwaj', at: sentDaysAgo(2) }, sent: sentDaysAgo(2) },
+        { id: 'mpu-4', name: 'Puja Gurung', email: 'puja@himalayapartners.com.np', phone: '+977 98460 70391', status: 'Invitation sent', added: { by: 'Garima Bhardwaj', at: sentDaysAgo(12) }, sent: sentDaysAgo(12) },
+      ],
       created: { by: 'Garima Bhardwaj', at: '2026-01-08T11:30' },
       last: { by: 'Garima Bhardwaj', at: '2026-01-10T15:05' },
       log: [
@@ -108,12 +115,33 @@ export const regionsOf = (m: Pick<MasterPartner, 'countries'>) => [...new Set(m.
 /** The next code: MP- and one more than the highest. */
 export const nextCode = (l: MasterPartner[]) => `MP-${Math.max(1000, ...l.map((m) => Number(m.code.slice(3)) || 0)) + 1}`;
 
-/** The invite a new Master Partner user gets (Jovial, 2 Dec): from the user and the record, nothing typed in. */
-export const mpInvite = (m: Pick<MasterPartner, 'name' | 'recruitment'>, u: Pick<MpUser, 'name' | 'email'>, from: string, ownTeam = false) => ({
-  to: u.email,
-  subject: `Your upGrad GSP login for ${m.name}`,
-  body: `Hi ${u.name.split(' ')[0]},\n\n${from} at ${ownTeam ? m.name : 'upGrad GSP'} has added you to ${m.name}'s Master Partner portal. Sign in with the link below (your email, then the code we send you) to see your RPs and follow your commission.\n\nSign in: (link, valid for 7 days)\n\nYour BDM at GSP is ${m.recruitment}.\n\nupGrad GSP`,
-});
+/**
+ * The invite a new Master Partner user gets (Jovial, 2 Dec): from the user and the record, nothing typed in. Jovial,
+ * 22 Dec (R894): it works as an RP's invite: from GSP's no-reply address, the code's digits and the days its link works
+ * from the invite settings (data/invites.ts), counted from when it was (last) sent.
+ */
+export const mpInvite = (m: Pick<MasterPartner, 'name' | 'recruitment'>, u: Pick<MpUser, 'name' | 'email' | 'sent'>, from: string, ownTeam = false) => {
+  const S = inviteSettings();
+  return {
+    from: S.from,
+    to: u.email,
+    subject: `Your upGrad GSP login for ${m.name}`,
+    body: `Hi ${u.name.split(' ')[0]},\n\n${from} at ${ownTeam ? m.name : 'upGrad GSP'} has added you to ${m.name}'s Master Partner portal. Sign in with the link below (your email, then the ${S.codeDigits}-digit code we send to it) to see your RPs and follow your commission.\n\nSign in: (link, works for ${S.validDays} days, until ${dateText(inviteExpires(u.sent))})\n\nYour BDM at GSP is ${m.recruitment}.\n\nupGrad GSP`,
+  };
+};
+/** Jovial, 22 Dec (R894): an invited user's status as read: Invitation sent until its link stops working, then Expired. */
+export const userStatusText = (u: Pick<MpUser, 'status' | 'sent'>): string => (u.status === 'Invitation sent' && inviteState(u.sent) === 'Expired' ? 'Expired' : u.status);
+/** Jovial, 22 Dec (R894): send an invite again (its days start again) or cancel it (the user goes), each logged. */
+export function resendInvite(m: MasterPartner, id: string, by: string, at: string): MasterPartner {
+  const u = m.users.find((x) => x.id === id);
+  if (!u || u.status !== 'Invitation sent') return m;
+  return { ...m, users: m.users.map((x) => (x.id === id ? { ...x, sent: at } : x)), last: { by, at }, log: [...m.log, { id: `mpl-${Date.now()}`, at, by, part: 'users', what: `Sent the invite to ${u.name} (${u.email}) again` }] };
+}
+export function cancelInvite(m: MasterPartner, id: string, by: string, at: string): MasterPartner {
+  const u = m.users.find((x) => x.id === id);
+  if (!u || u.status !== 'Invitation sent') return m;
+  return { ...m, users: m.users.filter((x) => x.id !== id), last: { by, at }, log: [...m.log, { id: `mpl-${Date.now()}`, at, by, part: 'users', what: `Cancelled the invite to ${u.name} (${u.email})` }] };
+}
 /**
  * Jovial, 2 Dec: an MP user (from its own portal) or GSP (RP Ops, GSP · Admin) can deactivate another MP user, and
  * reactivate them. Why not, or null when it's allowed: not yourself, and never the last user who can sign in.
@@ -134,8 +162,8 @@ export function setUserOn(m: MasterPartner, id: string, on: boolean, by: string,
 
 /** The Master Partner a portal user belongs to, and the user (the first active one signs in to the prototype). */
 export const mpOfUser = (l: MasterPartner[], email?: string) => {
-  // a deactivated user can't sign in (Jovial, 2 Dec)
-  const m = l.find((x) => x.users.some((u) => (email ? u.email === email && u.status !== 'Deactivated' : u.status === 'Active')));
+  // a deactivated user can't sign in (Jovial, 2 Dec), nor one whose invite has expired (R894)
+  const m = l.find((x) => x.users.some((u) => (email ? u.email === email && u.status !== 'Deactivated' && userStatusText(u) !== 'Expired' : u.status === 'Active')));
   return m ? { mp: m, user: m.users.find((u) => (email ? u.email === email : u.status === 'Active'))! } : null;
 };
 

@@ -784,6 +784,7 @@ A toggle button (`aria-pressed`) for views and filters, such as "Assigned to me 
 | `.cfg__tag` | 22 high, `--t-caption` medium | Labels; `--soft` is navy-soft; `--dl` is violet |
 | SLA pill (`.mw-pill`, `.gw-pill`…) | 26 high, `--t-caption` semibold, 7 px dot | On track (green), Due soon (grey with a red dot), Breached (red), Paused and Completed (grey) |
 | `RankTag` / `.arank` (`components/RankTag.tsx`, 6 Nov) | 22 high, `--t-caption` medium | An application's rank for its student: **Primary** (`--primary-soft`, `--link`, a 12 px filled star) or **Additional** (11 Nov, was Secondary; `.arank--additional`: `--surface-2`, `--text-2`, a 1 px `--line` ring). Under the student's name in applications lists (`.arow__rank`) and on the application page (`AppRank`, `.ahead__rank`), where GSP · Admin and GSP · Admissions get a **Mark as Primary** link (`--t-caption` medium, `--link`), asked first |
+| `.tpill` (`screens/portal/portal.css`) | `--t-caption`, a capsule | The RP Admin's team table: **Invited** (`--wait`, `--you-bg`/`--you`) and **Expired** (`--bad`, `--bad-bg`/`--bad`; 22 Dec, R893), with "Sent … · expires …" as a `.ttable__sub` line under it. RP Ops and Master Partner users use `Pill` tones gsp (Invited, Invitation sent) and bad (Expired) |
 | `.astat` + `.smeter` | | Application status in tables: the owner word with a dot, the status, and a 9 × 6 segment stage meter |
 
 Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word only.

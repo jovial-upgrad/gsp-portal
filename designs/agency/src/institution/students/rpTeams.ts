@@ -10,7 +10,7 @@ import { HOME_RP, HOME_RP_ID, rpOf } from '../rps';
 let made: Map<string, Member[]> | null = null;
 const teams = () => {
   if (made) return made;
-  made = new Map(sampleOps().map((r) => [r.name, r.team.map((m): Member => ({ id: m.id, name: m.name, role: m.role, email: m.email, dial: m.dial, phone: m.phone, branch: m.branch, invited: m.invited }))]));
+  made = new Map(sampleOps().map((r) => [r.name, r.team.map((m): Member => ({ id: m.id, name: m.name, role: m.role, email: m.email, dial: m.dial, phone: m.phone, branch: m.branch, invited: m.invited, sent: m.sent }))]));
   return made;
 };
 const homeAdmin = () => sampleOps().find((r) => r.id === HOME_RP_ID)?.contact.name ?? '';

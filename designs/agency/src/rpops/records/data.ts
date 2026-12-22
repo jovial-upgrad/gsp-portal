@@ -11,6 +11,7 @@ import { partnerManagerFor } from '../../data/partners';
 import { bulkRps } from '../../data/seedRps';
 import { sampleQueues, sampleRegions, sampleUsers } from '../../admin/data/config';
 import type { TeamRole } from '../../data/students';
+import { sentDaysAgo } from '../../data/invites';
 import { sampleRps, todayIso, type RecruitmentPartner, type RpDoc } from '../../institution/data/records';
 import { withStanding, type Held, type Rejection, type StandingEvent } from '../../data/rpStanding';
 import type { DocAction, DocVersion } from '../../data/rpDocs';
@@ -65,7 +66,7 @@ export const agreementName = (a: Pick<OpsAgreement, 'effective' | 'sent'>) =>
 /** One of the RP's offices, with its BDM (set by the system from BDM assignment). The head office comes from the business details. */
 export type Branch = { id: string; name: string; country: string; state: string; city: string; contact: string; head?: boolean };
 /** Someone on the RP's team, as its Profile lists them: their contact, role and branch; `invited` until they accept. */
-export type OpsMember = { id: string; name: string; email: string; dial: string; phone: string; role: TeamRole; branch?: string; invited?: boolean };
+export type OpsMember = { id: string; name: string; email: string; dial: string; phone: string; role: TeamRole; branch?: string; invited?: boolean; /** When the invite went (again), R893. */ sent?: string };
 /** How GSP pays a recruitment partner (GSP · Finance, 6 Nov). */
 export type RpCommission = { plan: (typeof RP_PLANS)[number]; share: number; cycle: (typeof RP_CYCLES)[number]; tax?: string; bank?: string; hold: boolean; holdWhy?: string; by?: string; at?: number };
 export const RP_PLANS = ['Standard', 'Tiered', 'Custom'] as const;
@@ -167,7 +168,7 @@ export function sampleOps(): OpsRp[] {
     const domain = r.contact.email.split('@')[1];
     const team: OpsMember[] = [
       { id: `${r.id}-m0`, name: r.contact.name, email: r.contact.email, dial, phone: rest.join(' '), role: 'RP Admin', branch: live ? head.id : undefined },
-      ...(live ? (TEAM[r.id] ?? []) : []).map(([name, role, branch, phone, invited], i) => ({
+      ...(live ? (TEAM[r.id] ?? []) : []).map(([name, role, branch, phone, invited, sentAgo], i) => ({
         id: `${r.id}-m${i + 1}`,
         name,
         email: `${name.split(' ')[0].toLowerCase()}@${domain}`,
@@ -176,6 +177,7 @@ export function sampleOps(): OpsRp[] {
         role,
         branch: branch ? branches[branch]?.id ?? head.id : head.id,
         invited: invited || undefined,
+        sent: invited ? sentDaysAgo(sentAgo ?? 0) : undefined,
       })),
     ];
     // a few partners removed someone from their team (sample records)
@@ -209,12 +211,15 @@ const BRANCHES: Record<string, Omit<Branch, 'id' | 'contact'>[]> = {
   'rp-kathmandu': [{ name: 'Lalitpur', country: 'Nepal', state: 'Bagmati Zone', city: 'Lalitpur' }],
   'rp-saigon': [{ name: 'Da Nang', country: 'Vietnam', state: 'Đà Nẵng', city: 'Da Nang' }],
 };
-/** Their teams after the RP Admin: name, role, which branch (its place in the list; the head office when 0), phone, still invited. */
-const TEAM: Record<string, [string, TeamRole, number, string, boolean?][]> = {
+/**
+ * Their teams after the RP Admin: name, role, which branch (its place in the list; the head office when 0), phone, still
+ * invited, and how many days ago the invite went (R895: Brightpath's still works, Manila's has expired).
+ */
+const TEAM: Record<string, [string, TeamRole, number, string, boolean?, number?][]> = {
   'rp-brightpath': [
     ['Karthik Nair', 'Counsellor', 0, '98450 22113'],
     ['Divya Shetty', 'Branch Manager', 1, '98201 76420'],
-    ['Rahul Hegde', 'Counsellor', 1, '99001 34512', true],
+    ['Rahul Hegde', 'Counsellor', 1, '99001 34512', true, 3],
   ],
   'rp-horizon': [
     ['Vikram Desai', 'Branch Manager', 1, '98221 40087'],
@@ -229,7 +234,7 @@ const TEAM: Record<string, [string, TeamRole, number, string, boolean?][]> = {
     ['Thu Le', 'Counsellor', 0, '90 711 5620'],
   ],
   'rp-hanoi': [['Quang Do', 'Counsellor', 0, '90 845 1102']],
-  'rp-manila': [['Bea Santos', 'Counsellor', 0, '917 555 0187', true]],
+  'rp-manila': [['Bea Santos', 'Counsellor', 0, '917 555 0187', true, 10]],
 };
 
 /** The agreement in force today, the next one (accepted, starting later), and the one still moving. */

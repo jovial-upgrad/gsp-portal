@@ -29,7 +29,8 @@ import type { NoteTarget } from '../../data/inbox';
 import { sampleAnnouncements } from '../../institution/data/announcements';
 import { useInbox } from './Inbox';
 import { Students } from '../students/Students';
-import { fullName, sampleStudents, teamFor, type Member, type Student } from '../../data/students';
+import { inviteState } from '../../data/invites';
+import { fullName, sampleStudents, invitesFor, teamFor, type Member, type Student } from '../../data/students';
 import { sampleBranches, type Branch } from '../../data/team';
 import type { AddState } from '../students/form';
 import type { RecordTab } from '../students/StudentRecord';
@@ -192,7 +193,9 @@ export function Portal({
   useLinkedData(apps, setApps, students, setStudents, inbox.onIncoming, { app: (a) => !a.rp || a.rp === HOME_RP, student: (s) => !s.rp || s.rp === HOME_RP });
   const studentsView = useMemo(() => students.map((s) => ({ ...s, apps: studentApps(apps, s.id) })), [students, apps]);
   // the agency's team and branches: managed on Profile, and the team Students picks counsellors from
-  const [team, setTeam] = useState<Member[]>(() => (seat ? seatTeam() : teamFor(acc.name, acc.email)));
+  const [team, setTeam] = useState<Member[]>(() => (seat ? seatTeam() : [...teamFor(acc.name, acc.email), ...(join ? [] : invitesFor(acc.name, acc.email))]));
+  // Jovial, 22 Dec (R893): an expired invite can't be given students (Profile's Team still lists it, to send again)
+  const workTeam = useMemo(() => team.filter((m) => !m.invited || inviteState(m.sent) !== 'Expired'), [team]);
   const [branches, setBranches] = useState<Branch[]>(sampleBranches);
   // Demo 1: changes to the team (admins above all), shown on Profile › Branches and team
   const [teamLog, setTeamLog] = useState<{ at: number; what: string }[]>([]);
@@ -473,13 +476,13 @@ export function Portal({
         set={set}
         start={profileStart}
         onSignOut={onSignOut}
-        team={{ agency: acc.agency, bdm: manager, team, setTeam, branches, setBranches, students, setStudents, log: teamLog, addLog: addTeamLog }}
+        team={{ agency: acc.agency, bdm: manager, team, setTeam, branches, setBranches, students, setStudents, log: teamLog, addLog: addTeamLog, me: acc.name }}
       />
     ) : section === 'students' ? (
       <Students
         list={studentsView}
         set={setStudents}
-        team={team}
+        team={workTeam}
         me={acc.name}
         ownOnly={seat?.kind === 'counsellor'}
         nationality={join?.form.country || 'India'}
@@ -502,7 +505,7 @@ export function Portal({
         setApps={setApps}
         students={studentsView}
         setStudents={setStudents}
-        team={team}
+        team={workTeam}
         me={acc.name}
         agency={acc.agency}
         start={begin?.section === 'applications' && begin.app ? { key: begin.key, ...begin.app } : undefined}
