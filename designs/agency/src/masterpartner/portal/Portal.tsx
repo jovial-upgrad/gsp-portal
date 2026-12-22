@@ -9,8 +9,9 @@ import { Button } from '../../components/Button';
 import type { Account } from '../../screens/signin/model';
 import type { SignupState } from '../../screens/signup/model';
 import { sampleOps, type OpsRp } from '../../rpops/records/data';
-import { mpInvite, mpOfUser, mpSignIn, setUserOn, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
-import { USER_TONE, UserOnOff, UserSheet } from '../../rpops/records/MasterPartners';
+import { cancelInvite, mpInvite, mpOfUser, mpSignIn, resendInvite, setUserOn, regionsOf, sampleMps, type MasterPartner, type MpUser } from '../../rpops/records/masters';
+import { CancelInvite, UserOnOff, UserSheet, UserStatus } from '../../rpops/records/MasterPartners';
+import { inviteNow, inviteSettings } from '../../data/invites';
 import { Sheet } from '../../components/Sheet';
 import { RecordTabs, Toast } from '../../institution/records/parts';
 import { dateTimeText, nowIso, rpStatusLabel } from '../../institution/data/records';
@@ -71,7 +72,7 @@ export function Portal(props: PortalProps) {
 function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: string }) {
   const reduce = useReducedMotion();
   const [mps, setMps] = useState<MasterPartner[]>(sampleMps);
-  const [pop, setPop] = useState<{ kind: 'add' } | { kind: 'invite'; u: MpUser } | { kind: 'user-off' | 'user-on'; u: MpUser } | null>(null);
+  const [pop, setPop] = useState<{ kind: 'add' } | { kind: 'invite'; u: MpUser } | { kind: 'cancel-invite'; u: MpUser } | { kind: 'user-off' | 'user-on'; u: MpUser } | null>(null);
   // Jovial, 2 Dec: Home's commission tiles open Earnings on that tile
   const [earnStart, setEarnStart] = useState<{ tile: MpTileKey; key: number } | null>(null);
   const [msg, setMsg] = useState<{ text: string; key: number } | null>(null);
@@ -399,8 +400,7 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
                   </td>
                   <td className="num">{u.phone}</td>
                   <td>
-                    <Pill tone={USER_TONE[u.status]}>{u.status}</Pill>
-                    {u.off && <span className="irow__sub">Can’t sign in · {u.off.by}, {dateText(u.off.at.slice(0, 10))}</span>}
+                    <UserStatus u={u} />
                   </td>
                   <td>
                     <span className="num">{dateText(u.added.at.slice(0, 10))}</span>
@@ -410,6 +410,26 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
                     <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'invite', u })}>
                       View invite<span className="vh"> to {u.name}</span>
                     </button>
+                    {/* Jovial, 22 Dec (R894): an invite not taken up, still working or expired, can be sent again or cancelled */}
+                    {u.status === 'Invitation sent' && (
+                      <>
+                        {' · '}
+                        <button
+                          type="button"
+                          className="btn btn--link"
+                          onClick={() => {
+                            setMps((l) => l.map((x) => (x.id === mp.id ? resendInvite(x, u.id, user.name, inviteNow()) : x)));
+                            say(`Invite sent to ${u.email} again. It works for ${inviteSettings().validDays} days.`);
+                          }}
+                        >
+                          Resend invite<span className="vh"> to {u.name}</span>
+                        </button>
+                        {' · '}
+                        <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'cancel-invite', u })}>
+                          Cancel invite<span className="vh"> to {u.name}</span>
+                        </button>
+                      </>
+                    )}
                     {u.email !== user.email && (
                       <>
                         {' · '}
@@ -470,7 +490,7 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
         onClose={() => setPop(null)}
         onSave={(v) => {
           const at = nowIso();
-          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invitation sent', added: { by: user.name, at }, sent: at };
+          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invitation sent', added: { by: user.name, at }, sent: inviteNow() };
           setMps((l) => l.map((x) => (x.id === mp.id ? { ...x, users: [...x.users, u], last: { by: user.name, at }, log: [...x.log, { id: `mpl-${Date.now()}`, at, by: user.name, part: 'users', what: `Added user ${u.name} (${u.email}); invite sent` }] } : x)));
           say(`${u.name} added. The invite went to ${u.email}.`);
           setPop(null);
@@ -492,12 +512,22 @@ function MpPortal({ onSignOut, scrollTop, start, as }: PortalProps & { as: strin
           const e = mpInvite(mp, pop.u, pop.u.added.by, mp.users.some((x) => x.name === pop.u.added.by));
           return (
             <div className="ops-invite">
-              <Facts items={[['To', e.to], ['Subject', e.subject], ['Sent', <span key="s" className="num">{dateTimeText(pop.u.sent)}</span>]]} />
+              <Facts items={[['From', e.from], ['To', e.to], ['Subject', e.subject], ['Sent', <span key="s" className="num">{dateTimeText(pop.u.sent)}</span>]]} />
               <p className="ops-invite__body">{e.body}</p>
             </div>
           );
         })()}
       </Sheet>
+      <CancelInvite
+        u={pop?.kind === 'cancel-invite' ? pop.u : null}
+        mp={mp.name}
+        onCancel={() => setPop(null)}
+        onDone={(u) => {
+          setMps((l) => l.map((x) => (x.id === mp.id ? cancelInvite(x, u.id, user.name, inviteNow()) : x)));
+          say(`Invite to ${u.email} cancelled.`);
+          setPop(null);
+        }}
+      />
       <Toast msg={msg} />
     </AppShell>
   );

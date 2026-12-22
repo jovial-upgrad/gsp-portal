@@ -7,6 +7,7 @@
 import { countryByName } from './partners';
 import { parseDate, parseMonth } from './dates';
 import { qualificationsIn } from './qualifications';
+import { sentDaysAgo } from './invites';
 
 /* ---------- education ---------- */
 
@@ -78,15 +79,16 @@ export function pctOf(e: Pick<Edu, 'grading' | 'score'>) {
 
 /**
  * The fields an education level needs, in order, with how each is named when it's missing. State or province, the
- * grading system and the score are optional (Nesil, 4 Nov), so they're not here.
+ * grading system and the score are optional (Nesil, 4 Nov), so they're not here. Jovial, 22 Dec: `level` is named
+ * Qualification (one of Admin's Qualifications) and `qualification` is the free-text Degree or course name.
  */
 export function eduFields(l: Level, e: Edu) {
   return (
     [
       ['country', 'country', !!e.country],
-      ['level', 'program level', !!e.level],
+      ['level', 'qualification', !!e.level],
       ['institution', isSchool(l) ? 'school board' : 'university', !!e.institution.trim()],
-      ['qualification', isSchool(l) ? 'qualification' : 'degree', !!e.qualification.trim()],
+      ['qualification', 'degree or course name', !!e.qualification.trim()],
       ['language', 'language of instruction', !!e.language],
       ...(isSchool(l) ? [] : [['backlogs', 'backlogs', e.backlogs.trim() !== '' && Number(e.backlogs) >= 0]]),
       ['start', 'start date', !!parseMonth(e.start)],
@@ -290,7 +292,7 @@ export type Student = {
 /** What a team member can do: an RP Admin runs the whole agency, a Branch Manager one branch, a Counsellor their own students. */
 export type TeamRole = 'RP Admin' | 'Branch Manager' | 'Counsellor';
 /** Someone on the agency's team: their contact, role and branch; `invited` until they accept the invitation. */
-export type Member = { id: string; name: string; role: TeamRole; email?: string; dial?: string; phone?: string; branch?: string; invited?: boolean };
+export type Member = { id: string; name: string; role: TeamRole; email?: string; dial?: string; phone?: string; branch?: string; invited?: boolean; /** When the invite went (again): it expires from this (R893, data/invites.ts). */ sent?: string; /** Who sent it. */ by?: string };
 
 /** The agency's team (sample): the person signed in, its RP Admin, and two counsellors, at the head office and a branch. */
 export const teamFor = (me: string, email = 'asha@brightpathoverseas.in'): Member[] => {
@@ -299,6 +301,18 @@ export const teamFor = (me: string, email = 'asha@brightpathoverseas.in'): Membe
     { id: 'me', name: me, role: 'RP Admin', email, dial: '+91', phone: '98450 12345', branch: 'hq' },
     { id: 'karthik', name: 'Karthik Nair', role: 'Counsellor', email: `karthik.nair@${domain}`, dial: '+91', phone: '98450 22113', branch: 'hq' },
     { id: 'divya', name: 'Divya Shetty', role: 'Counsellor', email: `divya.shetty@${domain}`, dial: '+91', phone: '98201 76420', branch: 'mumbai' },
+  ];
+};
+
+/**
+ * Jovial, 22 Dec (R895): two invites the RP Admin sent that nobody has taken up yet (sample records), one still working
+ * and one expired. Whether it has expired is worked out from `sent` when it's read (data/invites.ts).
+ */
+export const invitesFor = (me: string, email = 'asha@brightpathoverseas.in'): Member[] => {
+  const domain = email.split('@')[1] ?? 'brightpathoverseas.in';
+  return [
+    { id: 'inv-rahul', name: 'Rahul Hegde', role: 'Counsellor', email: `rahul.hegde@${domain}`, dial: '+91', phone: '99001 34512', branch: 'mumbai', invited: true, sent: sentDaysAgo(3), by: me },
+    { id: 'inv-meera', name: 'Meera Rao', role: 'Branch Manager', email: `meera.rao@${domain}`, dial: '+91', phone: '98450 61209', branch: 'hq', invited: true, sent: sentDaysAgo(11), by: me },
   ];
 };
 

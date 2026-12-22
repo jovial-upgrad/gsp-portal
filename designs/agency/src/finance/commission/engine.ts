@@ -16,7 +16,7 @@
 import type { PromoCombine, Agreement, AgreementTerms, Band, CommState, CreditNote, Destination, Enrolment, Exc, ExceptionType, Frozen, FxSnap, Level, MpTerms, MpTermsBody, Notice, Override, RpInvoice, RpStatus, RpView, ShortPay, Side, Step, TermsBody, TxStatus, TxType, UniCountedPer, UniGroup, UniStatus, UniTerms } from './model';
 import { addlPaidOf, bonusAmountIn, invoiceOnText, tuitionNoticeFor, byYear, CLAIM_ENDED, netOff, netOffWords, countsToTier, levelRateText, yearRateAt, EXCEPTIONS, groupOf as groupOf0, OWED_UNI, PAY_UNITS, RECOVERED, RP_ESTIMATE, SIDES, TO_INVOICE, TRIGGERS, dayText, money, pct, roundMoney, tuitionPctAt, payFor } from './model';
 import { CURRENCY } from '../../data/courses';
-import { rpCanEarn, rpEarning, rpTakesNotices } from '../../institution/data/records';
+import { rpCanEarn, rpEarning, rpTakesNotices, todayIso } from '../../institution/data/records';
 import { bandIndex, bandValue, bonusAmount, invoiceDay, keepMonth, bonusWindow, condTest, periodsOf, pickRate, regionCovers, rowCovers, rowLabel, step, tierOfGroup, tierOfTerms, windowEnd, windowKey, windowWords, type TierSpec, type Who } from './pricing';
 import { termsVersions, versionLabel } from './words';
 
@@ -1690,7 +1690,11 @@ export function compute(state: CommState, ctx: Ctx, extra: Enrolment[] = []): Re
     });
     rpTxs.push(...leftovers('rp', rpDone));
     const rpHeld = rpHold ?? holdWhy;
-    rpTxs.forEach((t) => statusRp(t, t.mp && mpOn ? mpOn.T.payDays : ag ? termsAt<AgreementTerms>(ag, startOf(e)).payDays : 0));
+    // Jovial, 22 Dec (R891): a GSP → RP line added by hand takes its Pay within days from the RP's current agreement
+    // (today's), linked to an application or not; every other RP line keeps the agreement at the course start
+    const agNow = agreementOn(state, e.rp, today);
+    const payDaysNow = agNow ? termsAt<AgreementTerms>(agNow, today).payDays : 0;
+    rpTxs.forEach((t) => statusRp(t, t.mp && mpOn ? mpOn.T.payDays : isHand(t) ? payDaysNow : ag ? termsAt<AgreementTerms>(ag, startOf(e)).payDays : 0));
     function statusRp(t: Tx, payDaysRp: number) {
       const fr = state.frozen[t.id];
       const inv = rpInv.get(t.id);
@@ -2390,9 +2394,15 @@ const roundMoneyOf = (t: Pick<Tx, 'amount' | 'received' | 'currency'>) => round2
 
 /**
  * Jovial, 21 Dec (R823): the days an RP or MP line's agreement (or the MP's terms) gives GSP to pay, on its intake start,
- * as the line's status reads them: Approve's payment due date starts from today plus these.
+ * as the line's status reads them: Approve's payment due date starts from today plus these. A line added by hand
+ * (R891, 22 Dec) reads the RP's current agreement instead.
  */
-export function rpPayWithin(state: CommState, t: Pick<Tx, 'app' | 'rp' | 'mp' | 'viaRp'>): number {
+export function rpPayWithin(state: CommState, t: Pick<Tx, 'app' | 'rp' | 'mp' | 'viaRp' | 'key'>, today = todayIso()): number {
+  // Jovial, 22 Dec (R891): a line added by hand (linked to an application or not) uses the RP's current agreement
+  if (t.key.includes('|man:') && !t.mp) {
+    const now = agreementOn(state, t.viaRp ?? t.rp, today);
+    return now ? termsAt<AgreementTerms>(now, today).payDays : 0;
+  }
   const e = state.enrolments.find((x) => x.app === t.app);
   if (!e) return 0;
   const day = startOf(e);

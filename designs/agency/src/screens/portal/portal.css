@@ -464,6 +464,13 @@
 .ttable td.ttable__acts { width: 1%; padding: var(--sp-4) 0 0; text-align: right; }
 .tpill { display: inline-block; margin-top: var(--sp-4); padding: 1px var(--sp-8); border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: var(--t-caption); line-height: var(--lh-caption); }
 .tpill--wait { background: var(--you-bg); color: var(--you); }
+/* Jovial, 22 Dec (R893): an invite whose link stopped working */
+.tpill--bad { background: var(--bad-bg); color: var(--bad); }
+.tinvite__facts { display: grid; gap: var(--sp-8); margin: 0; }
+.tinvite__row { display: grid; grid-template-columns: 7rem 1fr; gap: var(--sp-12); }
+.tinvite__row dt { color: var(--text-3); }
+.tinvite__row dd { margin: 0; overflow-wrap: anywhere; }
+.tinvite__body { white-space: pre-wrap; margin: var(--sp-16) 0 0; padding: var(--sp-16); border-radius: var(--r-sm); background: var(--surface-2); }
 
 .sheet.sheet--center.tsheet { width: min(520px, 100%); }
 .tform { display: grid; gap: var(--sp-20); }

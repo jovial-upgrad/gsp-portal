@@ -409,6 +409,13 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 - **Decision (Jovial, 22 Dec): an RP line added by hand with no application is due on its date plus the RP's current agreement's Pay within days**, as a linked line is (R884).
 - **Decision (Jovial, 22 Dec): the seed shows a line in every status** on the university and RP sides (the Master Partner's lines use the RP's statuses), each made by the rules from seeded records, never a status written on a line (R885).
 
+### Education card names, hand-added RP lines, invites (22 Dec; R890–R895)
+
+- **Decision (Jovial, 22 Dec): on a student's education cards, "Program Level" is "Qualification"** (one of Admin's Qualifications) **and the free-text field is "Degree or course name"**, in every role's record (R890).
+- **Decision (Jovial, 22 Dec): a GSP → RP line added by hand takes its Pay within days from the RP's current agreement**, linked to an application or not (R891; extends R884). Other RP lines keep the agreement at the course start.
+- **Decision (Jovial, 22 Dec): one RP invitation email for every RP role**, with a line naming the role and branch; from GSP's no-reply address, sign in by email and a 6-digit code, valid 7 days; built from the invite settings (`src/data/invites.ts`), not listed in Admin › Emails (R892).
+- **Decision (Jovial, 22 Dec): invites expire 7 days after they're sent** and show Expired; the RP Admin resends (the days restart, logged) or cancels (asked first, logged) any pending or expired invite; RP Ops has the same on an RP's Team; Master Partner user invites work the same way (R893, R894). Expiry is worked out from the sent date when read; the seed has one pending and one expired invite on each (R895).
+
 ### Still open
 
 - Tier thresholds (item 4 below).

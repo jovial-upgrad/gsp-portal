@@ -1,4 +1,6 @@
 import { courseOf, gspContact, type Application } from './applications';
+import { inviteExpires, inviteSettings } from './invites';
+import { dateText } from '../institution/data/records';
 
 /**
  * The emails GSP's portal sends on its own (Q-C9, Jovial 21 Dec): GSP · Admin › Emails › Emails GSP Sends lists them,
@@ -62,4 +64,21 @@ export function withN3(a: Application, c: { agency: string; student: string; at:
   const last = a.history.reduce((m, x) => (x.who === 'system' && x.text.startsWith('Emailed ') && N3_LINE.test(x.text) ? Math.max(m, x.at) : m), 0);
   if (e.everyHours && last && c.at - last < e.everyHours * 3_600_000) return a;
   return { ...a, history: [...a.history, { at: c.at, who: 'system', text: `Emailed ${officerOf(a)}: ${c.agency} wrote about ${c.student}` }] };
+}
+
+/**
+ * The invite to an RP's team (Jovial, 22 Dec, R892): one email for every RP role (RP Admin, Branch Manager,
+ * Counsellor), with a line naming the person's role and branch. GSP sends it from its no-reply address; they sign in
+ * with their email and the code we send to it. Built from the member, the RP and the invite settings (data/invites.ts),
+ * nothing typed in. It's not one of Admin › Emails' switchable emails (Jovial, 22 Dec: no change there now).
+ */
+export function rpInviteEmail(x: { agency: string; by: string; name: string; email: string; role: string; branch?: string; sent: string }) {
+  const S = inviteSettings();
+  const where = x.branch ? `, at ${x.branch}` : '';
+  return {
+    from: S.from,
+    to: x.email,
+    subject: `You’re invited to ${x.agency} on upGrad GSP`,
+    body: `Hi ${x.name.split(' ')[0]},\n\n${x.by} has invited you to ${x.agency}’s team on upGrad GSP, where ${x.agency} works with GSP on its students’ applications.\n\nYour role: ${x.role}${where}.\n\nSign in with the link below: enter this email address, then the ${S.codeDigits}-digit code we send to it. No password needed.\n\nSign in: (link, works for ${S.validDays} days, until ${dateText(inviteExpires(x.sent))})\n\nIf you weren’t expecting this, you can ignore it.\n\nupGrad GSP`,
+  };
 }

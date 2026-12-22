@@ -18,7 +18,8 @@ import { dateText, dateTimeText, nowIso, rpStatusLabel, todayIso, type LogLine, 
 import { PreviewSheet } from '../../components/DocView';
 import { Facts, NoMatch, Pill, RecordHead, RecordTabs, Section, SystemInfo, TabPanel, type Tone } from '../../institution/records/parts';
 import { BDMS, bdmFor, type OpsRp } from './data';
-import { MP_STATUSES, cantDeactivate, mpInvite, nextCode, regionsOf, setUserOn, type MasterPartner, type MpStatus, type MpUser } from './masters';
+import { MP_STATUSES, cancelInvite, cantDeactivate, mpInvite, nextCode, regionsOf, resendInvite, setUserOn, userStatusText, type MasterPartner, type MpStatus, type MpUser } from './masters';
+import { inviteNow, inviteSettings, inviteWhen } from '../../data/invites';
 import { useComm } from '../../finance/commission/store';
 import { mpTermsOn } from '../../finance/commission/engine';
 import { mpVersions } from '../../finance/commission/MpTerms';
@@ -207,10 +208,29 @@ export function MasterPartners({
 }
 
 type Tab = 'overview' | 'rps' | 'users' | 'documents' | 'commission' | 'threads' | 'log';
-type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
+type Pop = { kind: 'add-user' } | { kind: 'invite'; u: MpUser } | { kind: 'cancel-invite'; u: MpUser } | { kind: 'edit' } | { kind: 'link' } | { kind: 'unlink'; r: OpsRp } | { kind: 'status' } | { kind: 'user-off'; u: MpUser } | { kind: 'user-on'; u: MpUser } | { kind: 'preview'; name: string; file: string };
 const PART: Record<string, string> = { threads: 'Threads', details: 'Details', rps: 'RPs', documents: 'Documents', commission: 'Commission', status: 'Status', users: 'Users' };
 const PART_ICON: Record<string, 'edit' | 'partner' | 'file' | 'wallet' | 'checkCircle' | 'user' | 'chat'> = { threads: 'chat', details: 'edit', rps: 'partner', documents: 'file', commission: 'wallet', status: 'checkCircle', users: 'user' };
 export const USER_TONE: Record<MpUser['status'], Tone> = { 'Invitation sent': 'gsp', Active: 'ok', Deactivated: 'grey' };
+/** A user's status pill, with Expired for an invite whose link stopped working (R894), and when it was sent. */
+export function UserStatus({ u }: { u: MpUser }) {
+  const text = userStatusText(u);
+  return (
+    <>
+      <Pill tone={text === 'Expired' ? 'bad' : USER_TONE[u.status]}>{text}</Pill>
+      {u.status === 'Invitation sent' && <span className="irow__sub">{inviteWhen(u.sent)}</span>}
+      {u.off && <span className="irow__sub">Can’t sign in · {u.off.by}, {dateText(u.off.at.slice(0, 10))}</span>}
+    </>
+  );
+}
+/** Cancel an invite, asked first (R894): the user goes and their link stops working. */
+export function CancelInvite({ u, mp, onCancel, onDone }: { u: MpUser | null; mp: string; onCancel: () => void; onDone: (u: MpUser) => void }) {
+  return (
+    <Confirm open={!!u} title={u ? `Cancel the invite to ${u.name}?` : ''} confirm="Cancel invite" cancel="Keep invite" onCancel={onCancel} onConfirm={() => u && onDone(u)}>
+      {u && <p>Their link stops working and they’re taken off {mp}’s users. You can add them again later.</p>}
+    </Confirm>
+  );
+}
 
 /** A Master Partner, as RP Ops keeps it. */
 function MpPage({
@@ -458,8 +478,7 @@ function MpPage({
                         </td>
                         <td className="num">{u.phone}</td>
                         <td>
-                          <Pill tone={USER_TONE[u.status]}>{u.status}</Pill>
-                          {u.off && <span className="irow__sub">Can’t sign in · {u.off.by}, {dateText(u.off.at.slice(0, 10))}</span>}
+                          <UserStatus u={u} />
                         </td>
                         <td>
                           <span className="num">{dateText(u.added.at.slice(0, 10))}</span>
@@ -476,12 +495,15 @@ function MpPage({
                                 type="button"
                                 className="btn btn--link"
                                 onClick={() => {
-                                  const at = nowIso();
-                                  change('users', `Sent the invite to ${u.name} again`, (x) => ({ ...x, users: x.users.map((y) => (y.id === u.id ? { ...y, sent: at } : y)) }));
-                                  say(`Invite sent to ${u.email} again.`);
+                                  update((x) => resendInvite(x, u.id, me, inviteNow()));
+                                  say(`Invite sent to ${u.email} again. It works for ${inviteSettings().validDays} days.`);
                                 }}
                               >
-                                Send again<span className="vh"> to {u.name}</span>
+                                Resend invite<span className="vh"> to {u.name}</span>
+                              </button>
+                              {' · '}
+                              <button type="button" className="btn btn--link" onClick={() => setPop({ kind: 'cancel-invite', u })}>
+                                Cancel invite<span className="vh"> to {u.name}</span>
                               </button>
                             </EditOnly>
                           )}
@@ -596,7 +618,7 @@ function MpPage({
         onClose={close}
         onSave={(v) => {
           const at = nowIso();
-          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invitation sent', added: { by: me, at }, sent: at };
+          const u: MpUser = { id: `mpu-${Date.now()}`, ...v, status: 'Invitation sent', added: { by: me, at }, sent: inviteNow() };
           change('users', `Added user ${u.name} (${u.email}); invite sent`, (x) => ({ ...x, users: [...x.users, u] }));
           say(`${u.name} added. The invite went to ${u.email}.`);
           close();
@@ -607,12 +629,22 @@ function MpPage({
           const e = mpInvite(m, pop.u, pop.u.added.by, m.users.some((x) => x.name === pop.u.added.by));
           return (
             <div className="ops-invite">
-              <Facts items={[['To', e.to], ['Subject', e.subject], ['Sent', <span key="s" className="num">{dateTimeText(pop.u.sent)}</span>]]} />
+              <Facts items={[['From', e.from], ['To', e.to], ['Subject', e.subject], ['Sent', <span key="s" className="num">{dateTimeText(pop.u.sent)}</span>]]} />
               <p className="ops-invite__body">{e.body}</p>
             </div>
           );
         })()}
       </Sheet>
+      <CancelInvite
+        u={pop?.kind === 'cancel-invite' ? pop.u : null}
+        mp={m.name}
+        onCancel={close}
+        onDone={(u) => {
+          update((x) => cancelInvite(x, u.id, me, inviteNow()));
+          say(`Invite to ${u.email} cancelled.`);
+          close();
+        }}
+      />
       <LinkSheet
         open={pop?.kind === 'link'}
         m={m}
