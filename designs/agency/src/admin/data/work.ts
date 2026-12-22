@@ -239,7 +239,8 @@ export const sampleRules = (): TaskRule[] => [
   r('T92', 'Commission', 'RP', 'To recover', 'A recovery from the RP is To recover', 'Recover from {RP} ({lines})', 'q-comm-rp', d(10), 'pool', 'No recovery from the RP is left'),
   // R160, R157 (Jovial, 18 Nov; built 30 Nov after the Finance checklist found them missing): commission mail and escalations
   // Jovial, 14 Dec: commission mail makes no tasks: T93 and T94 are gone (were off since 2 Dec)
-  r('T95', 'Commission', 'Institution partner', 'Escalated invoice', 'Finance marks an invoice Escalate (Receivables ageing › Follow up)', 'Escalated: {IP} invoice {invoice}', 'q-comm-ip', d(2), 'leader', 'The lead clears the escalation, or the invoice is paid'),
+  // 22 Dec: off; the Receivables ageing page with Escalate was removed, so nothing makes this task (PRD: switched off)
+  r('T95', 'Commission', 'Institution partner', 'Escalated invoice', 'Finance marks an invoice Escalate (Receivables ageing › Follow up)', 'Escalated: {IP} invoice {invoice}', 'q-comm-ip', d(2), 'leader', 'The lead clears the escalation, or the invoice is paid', { on: false }),
   // 1 Dec (Jovial with the commissions team): everything commission-related comes to My work, renewals and notices too
   r('T96', 'Commission', 'Institution partner', 'Contract ends', '{days} days before the agreement of an IP whose universities have commission terms ends', 'Renew commission terms for {IP} (agreement ends {date})', 'q-comm-ip', d(5), 'pool', 'A new agreement is uploaded for the IP', { param: { label: 'Days before the agreement ends', n: 60 } }),
   r('T97', 'Commission', 'RP', 'Agreement changed or ends', 'RP Ops accepted a new agreement after the RP’s commission record was saved, or the record’s last day is within {days} days', 'Update {RP}’s commission record ({why})', 'q-comm-rp', d(3), 'pool', 'The RP’s commission record is saved again', { param: { label: 'Days before the record’s last day', n: 30 } }),
