@@ -3,7 +3,7 @@ import type { ConfigSection } from '../portal/model';
 import { ROLES } from '../data/config';
 import type { Cfg } from '../data/cfg';
 import { Regions, Permissions } from './Roles';
-import { QueuesSla, TaskRules } from './Work';
+import { TaskRules } from './Work';
 import { MyWork } from './MyWork';
 import { Users } from './Users';
 import { Emails } from './Emails';
@@ -52,7 +52,6 @@ export function ConfigPage({ section, cfg, setCfg, me, say, courses }: { section
     users: <Users {...p} />,
     regions: <Regions {...p} />,
     permissions: <Permissions {...p} />,
-    queues: <QueuesSla {...p} />,
     tasks: <TaskRules {...p} />,
     mywork: <MyWork {...p} />,
     emails: <Emails {...p} />,

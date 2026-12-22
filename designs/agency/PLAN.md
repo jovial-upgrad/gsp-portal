@@ -454,3 +454,5 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 ### Phase 2
 
 - **Same passport at two agencies** (Jovial, 21 Dec, R740): when two students with the same passport number are at different agencies, a task goes to the **Global Admissions** queue (a global queue) to settle whose student it is. Until then nothing is flagged: the RP is never told and nothing blocks starting an application. The rule, its task and its SLA come from Admin › Task Rules when it's built.
+- **Queues and Working Days configuration** (Jovial, 22 Dec, R900): not needed in Phase 1. GSP · Admin's Queues and Working Days page (Work menu) is removed, with its editors (Create Queue, Edit/Delete Queue, Add/Edit/Delete Calendar, Add/Remove Holiday). The queues and working calendars stay as seeded settings that the task rules, task routing and every SLA still use; My work, its queue filter, assignment and SLA pills are unchanged. Phase 2 brings back a page to edit them.
+- Admin Qualifications list (AD-6): on hold (Jovial, 22 Dec). Course minimum education and country rules from the Admin list (IP-4): on hold.

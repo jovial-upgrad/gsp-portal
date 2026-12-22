@@ -147,9 +147,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.getByRole('button', { name: 'Save Changes' }).click(); await wait(300);
   ok((await p.locator('.cfg__perm select').count()) === 0 && (await p.locator('.cfg__perm tbody').first().innerText()).includes('No Access'), 'saved, back to read only');
 
-  // Queues (9 Nov: Work › Queues and Working Days, one table)
-  await go('Work', 'Queues and Working Days');
-  ok((await oneLine()) && (await p.locator('.wk-queues').count()) === 1, 'Queues: one-line lead, one table');
+  // Queues and Working Days: no page in Phase 1 (Jovial, 22 Dec, R900); Work has Task Rules only
+  await p.locator('.pnav__group', { hasText: 'Work' }).click(); await wait(300);
+  ok((await p.locator('.pfly__item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Task Rules', 'Work: Task Rules only, no Queues and Working Days (R900)');
+  await p.keyboard.press('Escape'); await wait(200);
 
   // Emails
   await go('User Roles', 'Emails');

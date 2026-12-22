@@ -59,7 +59,7 @@ export const sampleRegions = (queues: Queue[]): Region[] =>
     queue: FIXED_REGIONS.includes(name) ? '' : ((queues.find((q) => q.name === `${name} Admissions`) ?? queues.find((q) => q.name === 'Global Admissions'))?.id ?? ''),
   }));
 /** A region's Recruitment queue (Jovial, 21 Dec: no longer picked on Sales Regions): the top-level Recruitment queue whose
- *  sales region it is (Work › Queues), else Rest of world Recruitment; Direct and Global have none. */
+ *  sales region it is (the seeded queues), else Rest of world Recruitment; Direct and Global have none. */
 export const recruitmentQueueOf = (region: string, queues: Queue[]): Queue | undefined =>
   ['Direct', 'Global'].includes(region)
     ? undefined

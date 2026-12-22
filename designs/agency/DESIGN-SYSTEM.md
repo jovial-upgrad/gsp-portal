@@ -925,7 +925,7 @@ Every pill has a dot **and** a word. Labels (`.cfg__tag`, `.arank`) are a word o
 | Paused (GSP · Admissions) | grey | "Paused while the RP answers: {what was asked}" |
 | Completed | grey | "Done in time", or "Done N late" |
 
-- **Times count working time** on the record's calendar (GSP · Admin › Work › Working Days), always in IST.
+- **Times count working time** on the record's calendar (the seeded working calendars; no page edits them in Phase 1, R900), always in IST.
 - **Short forms in tables:** `wh` (working hours), `wd` (working days), `days` (calendar days).
 - **Escalated tasks** add "· Escalated to {queue}" under the task.
 
@@ -1170,7 +1170,7 @@ The group holding the current page wears the lens.
 | User Modules, Partners | GSP · Institution's own pages (sentence case); Recruitment and Master Partners are RP Ops' |
 | Every configuration page (`src/admin/config/*`) | Page head, `Panel`, table, `EditActions` (Edit → Cancel and Save Changes), Logs fold, Pager, confirmations |
 | Sales Regions | Tabs Sales Regions and Nationality Map |
-| Queues, SLA and Escalation | 11 Nov: tabs **Queues** (one table, no type groups; Create and Edit Queue pop-ups listing members; Shared by: Fewest open, Record owner, To the leader) and **Working Days** (one full-width card per calendar: days, regions, holidays). Kinds of Work and Reminders and Escalation are gone |
+| Queues and Working Days | No page in Phase 1 (R900): the queues and working calendars are seeded settings that task rules and SLAs use. A page to edit them is Phase 2 |
 | Task Rules | 11 Nov: 15 rules in five areas (Applications, RPs, IPs, Unis, Courses, Email, Commission), with the reference's codes; area chips (filters); a table per area (#, when and task, goes to, starts after, SLA, RP reminded, On switch, Edit); short Edit pop-up with time fields (working hours, working days or calendar days); Requests People Can Raise |
 | Logs | Table with Source, Role and Sales region filters; CSV |
 

@@ -385,7 +385,7 @@ function NationalityDialog({ open, rows, regions, onClose, onSave }: { open: boo
 
 /** Add or edit a sales region: its name, countries, Admission contact, BDM contact, admission queue (one, since
  *  4 Nov) all needed. 21 Dec (Jovial): no recruitment queue here; RP tasks go to the
- *  Recruitment queue set to the region in Work › Queues. */
+ *  Recruitment queue set to the region (a seeded setting; no Queues page in Phase 1, R900). */
 function RegionDialog({ open, region, regions, users, queues, onClose, onSave }: { open: boolean; region: Region | null; regions: Region[]; users: User[]; queues: Queue[]; onClose: () => void; onSave: (r: Region) => void }) {
   const [name, setName] = useState('');
   const [countries, setCountries] = useState<string[]>([]);
