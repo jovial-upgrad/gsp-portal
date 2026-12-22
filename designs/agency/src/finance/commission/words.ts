@@ -75,6 +75,8 @@ export function mpWords(m: MpTermsBody): Words {
     ['How GSP pays it', MP_MODEL_LABEL[m.model] ?? m.model],
     ['Its share', `${pct(m.share)} of what GSP earns${m.model === 'MP on top' && m.fromRp ? ', taken from the RP’s share' : ''}`],
     ['Pay within', `${m.payDays} days`],
+    // Jovial, 22 Dec (R913): the MP terms document
+    ['Document', m.doc ? m.doc.name : 'None'],
   ];
 }
 

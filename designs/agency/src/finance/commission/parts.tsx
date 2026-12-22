@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, type Reac
 import { Button } from '../../components/Button';
 import { recoveryLeft, typeOf } from './lines';
 import { Icon } from '../../components/Icon';
-import { PreviewSheet } from '../../components/DocView';
+import { PreviewSheet, downloadDoc } from '../../components/DocView';
 import { Sheet } from '../../components/Sheet';
 import { downloadInvoice, invoiceHtml, type InvoiceDoc } from './invoice';
 import { TextInput } from '../../components/forms';
@@ -432,6 +432,54 @@ export function TxTable({ txs, rp, rpView, amountNote, caption, app, paidOn, pai
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** One document in a DocList: what it is (`label`), its file (none: "No document yet."), and a line under it. */
+export type DocItem = { key: string; label: string; file: FileRef | null | undefined; sub?: ReactNode; /** The preview's title; default the label. */ title?: string };
+/**
+ * A list of documents, each row with its file name (opens the preview), what it is, and Preview and Download (Jovial,
+ * 16 Dec: the IP agreement's rows on University terms; 22 Dec, R912: the RP's and the MP's Commission tabs). A row with
+ * no file reads "No document yet." and has no buttons.
+ */
+export function DocList({ items, label }: { items: DocItem[]; label: string }) {
+  const [open, setOpen] = useState<DocItem | null>(null);
+  const ref = (d: DocItem) => ({ name: d.title ?? d.label, file: d.file!.name });
+  return (
+    <>
+      <ul className="cdocs" aria-label={label}>
+        {items.map((d) => (
+          <li key={d.key} className="ced__agrdoc">
+            <Icon name="file" size={16} />
+            <span className="ced__agrdoct">
+              {d.file ? (
+                <button type="button" className="btn btn--link ced__agrdocn" onClick={() => setOpen(d)}>
+                  {d.file.name}
+                </button>
+              ) : (
+                <span className="ced__agrdocn cdocs__none">No document yet.</span>
+              )}
+              <span className="ced__docs">
+                {d.label}
+                {d.file ? <> · <span className="num">{sizeText(d.file.size)}</span></> : null}
+                {d.sub ? <> · {d.sub}</> : null}
+              </span>
+            </span>
+            {d.file && (
+              <span className="ced__agrdoca">
+                <button type="button" className="icon-btn" aria-label={`Preview ${d.file.name}`} title="Preview" onClick={() => setOpen(d)}>
+                  <Icon name="eye" size={18} />
+                </button>
+                <button type="button" className="icon-btn" aria-label={`Download ${d.file.name}`} title="Download" onClick={() => downloadDoc(ref(d))}>
+                  <Icon name="download" size={18} />
+                </button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {open?.file && <PreviewSheet d={ref(open)} open onClose={() => setOpen(null)} closeButton={false} />}
+    </>
   );
 }
 

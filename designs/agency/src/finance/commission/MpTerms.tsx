@@ -14,12 +14,12 @@ import { NoMatch, useAsk } from '../../institution/records/parts';
 import { todayIso } from '../../institution/data/records';
 import { FormSheet } from './forms';
 import { mpOver, mpTermsOn, rpShareOn } from './engine';
-import { MP_MODELS, MP_MODEL_LABEL, dayText, pct, type AgreementTerms, type Band, type MpModel, type MpTerms, type MpTermsBody } from './model';
+import { MP_MODELS, MP_MODEL_LABEL, dayText, pct, type AgreementTerms, type Band, type FileRef, type MpModel, type MpTerms, type MpTermsBody } from './model';
 import { UpcomingNote } from './Versions';
 import './setup-n.css';
 import { VersionConfirm, VersionLead, sinceText, versionAskOk, versionAskTitle, type SaveKind } from './layout';
 import { diffWords, mpWords, nextVersion, versionNow, versionState, versionsOf, versionsUpcoming } from './words';
-import { numOf, numText } from './parts';
+import { FilePick, numOf, numText } from './parts';
 import { ctxMps, ctxOf, mpName, rpName, rpsOfMp, saveMpTerms, useComm } from './store';
 
 /** `seed`: an earlier version's terms, opened to restore as a new version (2 Dec). */
@@ -206,7 +206,7 @@ export function MpTermsTab({ q, setForm, onClear, onVersions, onRps }: { q: stri
   );
 }
 
-type Draft = { mp: string; model: MpModel | ''; share: number | null; addl: number | null; fromRp: boolean; currency: string; gst: boolean; payDays: number | null; from: string };
+type Draft = { mp: string; model: MpModel | ''; share: number | null; addl: number | null; fromRp: boolean; currency: string; gst: boolean; payDays: number | null; from: string; doc: FileRef | null };
 
 /** A part of the form (Nesil's MpSheet): a number, a title and a short line on what it's for. */
 function Part({ n, title, text, children, id }: { n: number; title: string; text?: string; children: ReactNode; id: string }) {
@@ -233,9 +233,10 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   const s = useComm();
   const today = todayIso();
   const was = form?.mp ? (s.mpTerms ?? []).find((x) => x.mp === form.mp) : undefined;
-  const blank = (): Draft => ({ mp: form?.mp ?? '', model: '', share: null, addl: null, fromRp: false, currency: '', gst: false, payDays: null, from: today });
+  const blank = (): Draft => ({ mp: form?.mp ?? '', model: '', share: null, addl: null, fromRp: false, currency: '', gst: false, payDays: null, from: today, doc: null });
   const [v, setV] = useState<Draft>(blank);
   const [tried, setTried] = useState(false);
+  const [big, setBig] = useState(false);
   const { ask, dialog } = useAsk();
   const dirty = useDirty(!!form, v);
   const vs = was ? mpVersions(was) : [];
@@ -244,7 +245,7 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
   useEffect(() => {
     if (!form) return;
     const b = form.seed?.body ?? was;
-    setV(was && b ? { mp: was.mp, model: b.model, share: b.share, addl: b.addl, fromRp: b.fromRp, currency: b.currency, gst: b.gst, payDays: b.payDays, from: nv.initial } : blank());
+    setV(was && b ? { mp: was.mp, model: b.model, share: b.share, addl: b.addl, fromRp: b.fromRp, currency: b.currency, gst: b.gst, payDays: b.payDays, from: nv.initial, doc: b.doc ?? null } : blank());
     setTried(false);
   }, [form?.mp, form?.seed, !!form]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
@@ -258,13 +259,14 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
     share: v.share === null || !(v.share > 0 && v.share <= 100) ? 'A number from 0 to 100.' : null,
     payDays: v.payDays === null || !Number.isInteger(v.payDays) || v.payDays < 0 || v.payDays > 365 ? 'Whole days, 0 to 365.' : null,
     from: !v.from ? 'Choose the day.' : was ? nv.error(v.from) : null,
+    doc: big ? `The file is over ${s.settings.maxFileMb} MB.` : null,
   };
   const show = (k: keyof typeof err) => (tried ? err[k] : null);
   const n = was ? nv.number(v.from) : 1;
   const save = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
-    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: null, fromRp: v.model === 'MP on top' && v.fromRp, currency: '', gst: false, payDays: v.payDays!, from: v.from };
+    const next = { mp: v.mp, model: v.model as MpModel, share: v.share!, addl: null, fromRp: v.model === 'MP on top' && v.fromRp, currency: '', gst: false, payDays: v.payDays!, from: v.from, doc: v.doc };
     let withdraw = false;
     const commit = () => {
       saveMpTerms(next, me, withdraw);
@@ -368,6 +370,10 @@ export function MpTermsForm({ form, me, onClose, onSaved, onVersions }: { form: 
         <div className="cset-grid">
           <Field id="cmp-days" label="Pay within (days)" required error={show('payDays')} hint="Once its invoice is approved.">
             <TextInput id="cmp-days" inputMode="numeric" value={numText(v.payDays)} invalid={!!show('payDays')} onChange={(e) => set({ payDays: numOf(e.target.value) })} />
+          </Field>
+          {/* Jovial, 22 Dec (R913): the MP terms document, shown to preview on the Master Partner's Commission tab */}
+          <Field id="cmp-doc" label="MP terms document" optional error={show('doc')} hint={`PDF, up to ${s.settings.maxFileMb} MB. Shown to preview on the Master Partner’s Commission tab.`} className="cset-grid__wide">
+            <FilePick id="cmp-doc" value={v.doc} accept=".pdf,application/pdf" maxMb={s.settings.maxFileMb} invalid={!!show('doc')} onTooBig={setBig} onChange={(doc) => set({ doc })} />
           </Field>
         </div>
       </Part>

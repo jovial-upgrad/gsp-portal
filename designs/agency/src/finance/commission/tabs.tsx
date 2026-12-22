@@ -11,7 +11,7 @@ import { mpName, rpName, uniName } from './store';
 import { CURRENCY } from '../../data/courses';
 import { fullName, type Student } from '../../data/students';
 import type { Application } from '../../data/applications';
-import { ContractButton, SetupButton, StatusPill, TxTable } from './parts';
+import { ContractButton, DocList, SetupButton, StatusPill, TxTable, type DocItem } from './parts';
 import { bandStanding, compute, mpTermsOn, noticeHasRp, settleAll, noticeStatus, sumBy, totalsText, type AppLines, type Item } from './engine';
 import { contractMissing, ctxOf, ctxRps, ctxUnis, enrolmentsOf, forecastName, pastTriggerFrom, triggerBlock, useComm } from './store';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -160,7 +160,17 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
             ['Registered for tax', rec.abn ? `Yes: GST on GSP’s filled-in invoice` : 'No'],
             // R753 (Q-REC11): the ABN, when it's registered
             ...(rec.abn ? ([['ABN', <span key="abn" className="num">{rec.abn}</span>]] as [string, React.ReactNode][]) : []),
-            ['Document', fileText(A.doc ?? ag.doc), 'wide'],
+          ]}
+        />
+      </Section>
+      {/* Jovial, 22 Dec (R912): the signed agreement, the agreement document and each notice's document, with Preview and Download */}
+      <Section title="Documents" id="crp-docs" note="From Commission Setup and the RP’s accepted agreement.">
+        <DocList
+          label={`${rp.name}’s commission documents`}
+          items={[
+            { key: 'signed', label: 'Signed agreement', file: rec.signed, title: `${rp.name}: signed ${ag.name}` },
+            { key: 'ag', label: `${ag.name}, version ${agV.n}`, file: A.doc ?? ag.doc, title: ag.name },
+            ...listed.map((n): DocItem => ({ key: n.id, label: `Notice: ${n.name}`, file: n.doc, sub: noticeStatus(n, today) })),
           ]}
         />
       </Section>
@@ -191,6 +201,48 @@ export function RpCommissionTab({ rp }: { rp: { id: string; name: string }; me?:
         )}
       </Section>
       {mpSec}
+    </>
+  );
+}
+
+/**
+ * A Master Partner's Commission tab (Jovial, 2 Dec; 22 Dec, R913): its MP terms from Finance › Setup › Master partner
+ * terms (the version in force today), read only, with Edit in Setup; then the MP terms document to preview and download.
+ */
+export function MpCommissionTab({ mp, rps }: { mp: { id: string; name: string }; rps: number }) {
+  const s = useComm();
+  const today = todayIso();
+  const rec = (s.mpTerms ?? []).find((x) => x.mp === mp.id);
+  const vs = rec ? mpVersions(rec) : [];
+  const cv = versionNow(vs, today) ?? vs[0];
+  const up = versionsUpcoming(vs, today).filter((x) => x !== cv);
+  const T = cv?.body;
+  return (
+    <>
+      <Section title="Commission terms" id="omp-terms" note={rec ? `Set by GSP · Finance in Commission Setup. Changes are made there. Last saved by ${rec.updated.by} on ${dayText(new Date(rec.updated.at).toISOString())}.` : undefined} action={rec ? <SetupButton tab="mps" open={mp.id} /> : undefined}>
+        {/* Jovial, 2 Dec: one source, Finance's Setup › Master partner terms; read only here */}
+        <Facts
+          items={[
+            ['How GSP pays it', T ? MP_MODEL_LABEL[T.model] : <span key="m" className="muted">No terms yet: Finance sets them in Setup › Master partner terms</span>],
+            ...(T && cv
+              ? ([
+                  ['Share of what GSP earns', <span key="s" className="num">{`${pct(T.share)}${T.model === 'MP on top' ? (T.fromRp ? ' (taken from the RP’s share)' : ' (on top of the RP’s share)') : ''}`}</span>],
+                  // Jovial, 22 Dec (R911): the version in force today, and one still to start under it
+                  ['Version', <span key="v" className="num">{`Version ${cv.n} of ${vs.length}`}{up.map((x) => <UpcomingNote key={x.n} v={x} detail={`${MP_MODEL_LABEL[x.body.model]}, ${pct(x.body.share)}`} />)}</span>],
+                  // QA r3 (B3): the day the version in force today started, not the newest version's
+                  ['From', <span key="f" className="num">{cv.from ? dayText(cv.from) : 'The start'}</span>],
+                  ['Pay within', `${T.payDays} days of its invoice being approved`],
+                ] as [string, React.ReactNode][])
+              : []),
+            ['RPs under it', <span key="n" className="num">{rps}</span>],
+          ]}
+        />
+      </Section>
+      {rec && T && (
+        <Section title="Documents" id="omp-docs" note="From Commission Setup › Master partner terms.">
+          <DocList label={`${mp.name}’s commission documents`} items={[{ key: 'mpt', label: `MP terms, version ${cv!.n}`, file: T.doc, title: `${mp.name}: MP terms` }]} />
+        </Section>
+      )}
     </>
   );
 }

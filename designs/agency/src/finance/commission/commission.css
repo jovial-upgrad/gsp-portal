@@ -337,6 +337,10 @@
 .ced__agrdoct { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
 .ced__agrdocn { justify-content: flex-start; min-width: 0; overflow-wrap: anywhere; text-align: left; font-size: var(--t-label); }
 .ced__agrdoca { flex: none; display: flex; gap: var(--sp-4); }
+/* R912 (22 Dec): the documents on an RP's and an MP's Commission tab, the same rows */
+.cdocs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); min-width: 0; }
+.cdocs .ced__agrdoc { background: var(--surface-2); }
+.cdocs__none { color: var(--text-3); font-size: var(--t-label); }
 
 
 @container app (max-width: 900px) {
