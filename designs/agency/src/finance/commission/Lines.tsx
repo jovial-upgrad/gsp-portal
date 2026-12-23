@@ -827,12 +827,7 @@ export function Lines({ apps, students, who, say, onOpenApp, setApps, onlyApp, s
           </div>
         )}
         <div className="stools cln-tools">
-          {/* Jovial, 22 Dec (R862): Add line on the application's Commission tab too, either side, linked to it */}
-          {onlyApp && !viewOnly && (
-            <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={16} />} id="clines-app-add" onClick={() => (setAddSide(undefined), setAddTo(onlyApp))}>
-              Add line
-            </Button>
-          )}
+          {/* Jovial, 23 Dec (R937): no Add line on the application's Commission tab; Add line is on Commission lines only, where its Application field links a line to an application */}
           {!onlyApp && (
           // Jovial, 8 Dec: the four used most, then More filters for the rest; 15 Dec: on one row, as Nesil's
           <div className="cln-filters">

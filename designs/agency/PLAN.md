@@ -395,7 +395,7 @@ Apple's rule is that glass is the functional layer of controls and navigation fl
 
 - **Decision (Jovial, 22 Dec): Mark verified is per line**, not per application (replaces R802). Each line has its own Mark verified (line menu, line record, bulk bar for ticked lines); Raise invoice and Mark paid (GSP and RP sides) are disabled with "Mark verified first" until that line is verified (in bulk, until every ticked line is). Verifying is logged on the line. A line already invoiced or paid counts as verified.
 - **Decision (Jovial, 22 Dec): only a clawback credit note affects RP and MP lines** (R861). A plain Less credit note never changes them, even when it takes the university line to nothing, and raises no task.
-- **Decision (Jovial, 22 Dec): Add line on both sides** (replaces R807), on Commission lines and on the application's Commission tab, with an optional, searchable Application field; a linked line shows on that application's Commission tab. A line added on the RP side follows no university line (R866).
+- **Decision (Jovial, 22 Dec): Add line on both sides** (replaces R807), on Commission lines (23 Dec, R937: not on the application's Commission tab), with an optional, searchable Application field; a linked line shows on that application's Commission tab. A line added on the RP side follows no university line (R866).
 - **Decision (Jovial, 22 Dec): no T102** (Check lines at Student enrolled); T114 replaces it (R863).
 - **Decision (Jovial, 22 Dec): one bill prefix, BIL-, for RP and MP lines** (replaces R822's MP prefix MBL-). Bill numbers are GSP's own: never shown to the RP or the Master Partner (R864, R865).
 

@@ -86,19 +86,14 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   ok(!!found && /Ready to request/.test(await found.innerText()), 'R866 it follows no university line: Ready to request from its date');
   if (found) { await found.locator('.cln-id').click(); await wait(1000); ok((await p.locator('.clr-head').count()) === 1, 'R862 its record opens'); await p.locator('.clr-back').click(); await wait(600); }
 
-  // R862: Add line on an application's Commission tab (the lines' application link opens it)
+  // R937 (23 Dec): no Add line on an application's Commission tab (Add line stays on Commission lines)
   await lines('uni');
   const appBtn = p.locator('main table.cln-tab tbody .cln-app').first();
   const appId = (await appBtn.innerText()).trim();
   await appBtn.click(); await wait(1500);
   await p.getByRole('tab', { name: /^Commission/ }).first().click().catch(() => {}); await wait(1000);
-  const addApp = p.locator('#clines-app-add');
-  ok(await addApp.count() > 0, `R862 ${appId}'s Commission tab has Add line`);
-  if (await addApp.count()) {
-    await addApp.click(); await wait(500);
-    ok((await p.locator('#cadd-side-0 option').allInnerTexts()).filter((x) => x.trim() && !/^Choose/.test(x)).length === 2 && !(await p.locator('#cadd-app').count()), `R862 on ${appId}: both sides, the application is this one`);
-    await p.keyboard.press('Escape'); await wait(300);
-  }
+  await p.mouse.wheel(0, 900); await wait(800);
+  ok(/Commission by kind/.test(await p.locator('main').innerText()) && (await p.locator('#clines-app-add').count()) === 0 && (await p.locator('main button', { hasText: /^\s*Add lines?\s*$/ }).count()) === 0, `R937 ${appId}'s Commission tab shows its lines and no Add line`);
 
   // R865: the Master Partner's Commission page shows no bill number (BIL-)
   {
