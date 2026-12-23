@@ -1459,12 +1459,13 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
     due: !due && !!t.due ? 'Choose the date.' : null,
     fee: fee !== null && fee < 0 ? 'Enter the fee, or leave it empty.' : null,
     // Jovial, 8 Dec (with Suman): optional for a change this month; still asked for otherwise
-    // Jovial, 10 Dec: the reason is optional
-    reason: null,
+    // Jovial, 10 Dec: the reason is optional; 23 Dec (R938): required when the line's amount (its value) changes
+    reason: null as string | null,
   };
   const desc = (a: number, g: number, d: string, h: boolean, td: string, f: number | null, st: string) =>
     `${money(a, t.currency)}${gstOn && g ? ` + GST ${money(g, t.currency)}` : ''}, due ${dayText(d)}${h ? ', held' : ''}${td ? `, dated ${dayText(td)}` : ''}${f != null ? `, fee ${money(f, t.currency)}` : ''}${st ? `, ${st}` : ''}`;
   const amountChanged = !locked && amount != null && Math.abs(amount - t.amount) >= 0.005;
+  if (amountChanged && !reason.trim()) err.reason = 'Say why the amount changes.';
   const go = () => {
     setTried(true);
     if (Object.values(err).some(Boolean)) return;
@@ -1533,7 +1534,7 @@ export function OverrideSheet({ t, month = '', onClose, onSave, inline = false, 
             </SelectInput>
           </Field>
         )}
-        <Field id="cov-reason" label="Reason" optional error={tried ? err.reason : null} className="iform__wide">
+        <Field id="cov-reason" label="Reason" required={amountChanged} optional={!amountChanged} error={tried ? err.reason : null} hint={amountChanged ? 'Required when the amount changes: it goes in the Logs.' : undefined} className="iform__wide">
           <TextInput id="cov-reason" value={reason} invalid={tried && !!err.reason} placeholder="Like: the university paid a lower rate for this intake" onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>

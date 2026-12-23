@@ -19,7 +19,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   // Jovial, 18 Dec (Q6): Add line is on the list's header; pick the application there
   await p.locator('main').getByRole('button', { name: 'Add line', exact: true }).click(); await wait(600);
   await p.locator('#cadd-app').fill('GSP-23610'); await wait(300);
-  await p.locator('.cadd__hit').first().click(); await wait(200);
+  await p.locator('#layer [role=option]').first().click(); await wait(200);
   await p.locator('#cadd-side-0').selectOption('uni').catch(() => {});
   await p.locator('#cadd-type-0').selectOption('Adjustment');
   await p.locator('#cadd-amt-0').fill('-2073.75'); await p.locator('#cadd-why').fill('A credit for the test');

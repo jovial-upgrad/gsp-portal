@@ -1007,6 +1007,7 @@ Jovial with Prince Patel and Abhay Baghel (engineering), one application end to 
 
 ## Commission lines (22 Dec, Jovial's decisions)
 
+- [x] **Add line › Application is a searchable single-select dropdown; a changed amount needs a reason** (Jovial, 23 Dec): the Edit form's Reason turns required as soon as the amount differs. (23 Dec 2026, R938)
 - [x] **No Add line on the application's Commission tab** (Jovial, 23 Dec): Add line is on Commission lines only; its Application field links a line to an application, and the line shows on that application's Commission tab. Changes the R862 item below. (23 Dec 2026, R937)
 
 - [x] **Mark verified per line**, not per application: on each line (line menu, record, bulk bar); Raise invoice and Mark paid (both sides) wait for that line. Replaces the 21 Dec item (R802). (22 Dec 2026, 42bde12, branch logic-1222, R860)

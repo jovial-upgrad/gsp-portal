@@ -119,7 +119,11 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await p.fill('#clines-q', 'T00492003'); await wait(600);
   items = await menu('T00492003'); ok(items.includes('Edit (paid)'), 'a paid line offers Edit (paid): ' + items.join(' · '));
   await p.getByRole('menuitem', { name: 'Edit (paid)' }).click(); await wait(600);
-  await dlg().locator('#cov-amount').fill('1600'); await dlg().getByRole('button', { name: 'Save' }).click(); await wait(800);
+  await dlg().locator('#cov-amount').fill('1600'); await dlg().getByRole('button', { name: 'Save' }).click(); await wait(500);
+  // Jovial, 23 Dec (R938): a changed amount needs a reason
+  ok(/Say why the amount changes/.test(await dlg().first().innerText()), 'R938 a changed amount with no reason is refused: Say why the amount changes');
+  await dlg().locator('#cov-reason').fill('Paid amount per the university statement'); await dlg().getByRole('button', { name: 'Save' }).click(); await wait(600);
+  { const ch = p.getByRole('button', { name: 'Change amount' }); if (await ch.count()) { await ch.first().click(); await wait(800); } }
   ok(/1,600/.test(await p.locator('main tbody tr').filter({ hasText: 'T00492003' }).first().innerText()), 'its amount changes in place');
   await p.fill('#clines-q', '');
   // Suman, 8 Dec: RP lines edit like university lines (amount, GST, total, dates, fee; status before it's asked for)

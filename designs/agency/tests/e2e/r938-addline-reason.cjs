@@ -1,0 +1,28 @@
+const { chromium } = require('playwright');
+const URL = process.env.GSP_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist-artifact/gsp-partner-portal.html')).href;
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms)); let pass=0,fail=0; const ok=(c,m)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+m)};
+(async()=>{ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:1440,height:1000}}); await ctx.addInitScript(()=>{ if(!sessionStorage.getItem('i')){localStorage.clear();localStorage.setItem('gsp-proto-role','gsp-finance');localStorage.setItem('gsp-theme','light');localStorage.setItem('gsp-proto-link',JSON.stringify({mode:'off',app:''}));sessionStorage.setItem('i','1');}}); const p=await ctx.newPage(); p.setDefaultTimeout(20000);
+ await p.goto(URL+'#home'); await p.waitForSelector('.pnav',{timeout:240000,state:'attached'}); await wait(1500);
+ await p.locator('.shell__side .pnav__group',{hasText:'Commissions'}).first().click(); await wait(300); await p.locator('.pfly__item',{hasText:/^\s*Commission lines\s*$/}).first().click(); await wait(1500);
+ await p.locator('main').getByRole('button',{name:'Add line',exact:true}).click(); await wait(600);
+ const inp=p.locator('#cadd-app'); ok(await inp.getAttribute('role')==='combobox','Application is a combobox (searchable single select)');
+ await inp.click(); await wait(300); const all=await p.locator('#layer [role=option]').count(); ok(all>1,'click opens the full list: '+all);
+ await inp.fill('GSP-2361'); await wait(300); const some=await p.locator('#layer [role=option]').count(); ok(some>0 && some<all,'typing filters: '+some);
+ const first=(await p.locator('#layer [role=option]').first().innerText()).trim(); await p.locator('#layer [role=option]').first().click(); await wait(300);
+ ok((await inp.inputValue()).trim()===first && await p.locator('.cadd__clear').count()===1,'one pick shows in the field, with No application: '+first);
+ await p.locator('.cadd__clear').click(); await wait(200); ok((await inp.inputValue())==='','No application clears it');
+ await p.keyboard.press('Escape'); await wait(400); await p.keyboard.press('Escape'); await wait(400);
+ const dlg=()=>p.locator('#layer, main').filter({has:p.locator('#cov-amount')}).last();
+ await p.fill('#clines-q','T00492003'); await wait(700);
+ await p.locator('main tbody tr').first().locator('button[aria-label^="More for"]').click(); await wait(300);
+ const items=await p.getByRole('menuitem').allInnerTexts(); console.log('menu',items.join('|'));
+ await p.getByRole('menuitem',{name:/^Edit/}).first().click(); await wait(600);
+ ok(/optional/i.test(await p.locator('label[for="cov-reason"]').innerText()),'Reason optional while the amount is unchanged');
+ await dlg().locator('#cov-amount').fill('1601'); await wait(200);
+ ok(!/optional/i.test(await p.locator('label[for="cov-reason"]').innerText()),'Reason required once the amount changes');
+ await dlg().getByRole('button',{name:'Save'}).click(); await wait(500);
+ ok(/Say why the amount changes/.test(await dlg().first().innerText()),'Save with no reason is refused');
+ await dlg().locator('#cov-reason').fill('University statement, 20 Dec'); await dlg().getByRole('button',{name:'Save'}).click(); await wait(600);
+ const ch=p.getByRole('button',{name:'Change amount'}); if(await ch.count()){ await ch.first().click(); await wait(800);}
+ ok(/1,601/.test(await p.locator('main tbody tr').first().innerText()),'with a reason it saves');
+ await b.close(); console.log(pass,'passed',fail,'failed'); })();

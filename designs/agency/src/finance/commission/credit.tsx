@@ -10,6 +10,7 @@ import '../../components/filepick.css';
 import { FilePick, numOf, numText } from './parts';
 import { DateInput } from '../../components/DateInput';
 import { FeeRows } from './AppFees';
+import { Pick } from '../../rpops/records/Pick';
 import type { Application } from '../../data/applications';
 import type { Result, Tx } from './engine';
 import { creditFollows } from './engine';
@@ -787,7 +788,6 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const [chosen, setChosen] = useState('');
-  const [q, setQ] = useState('');
   // Jovial, 22 Dec (R862): with no application, whose line it is (the university or the RP) and its currency
   const [ownUni, setOwnUni] = useState('');
   const [ownRp, setOwnRp] = useState('');
@@ -797,7 +797,6 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
     setReason('');
     setTried(false);
     setChosen('');
-    setQ('');
     setOwnUni('');
     setOwnRp('');
     setOwnCur('');
@@ -815,8 +814,6 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
   const curOptions = [...new Set([ownUni ? uniCurrency(ownUni) : '', ...res.txs.map((t) => t.currency)].filter(Boolean))];
   const uniOptions = [...ctxUnis()].sort((x, y) => x.name.localeCompare(y.name));
   const rpOptions = [...ctxRps()].sort((x, y) => x.name.localeCompare(y.name));
-  const qn = q.trim().toLowerCase();
-  const hits = picking && qn && !chosen ? (pick ?? []).filter((x) => x.id.toLowerCase().includes(qn) || x.label.toLowerCase().includes(qn)).slice(0, 6) : [];
   const rowErr = (r: Draft) => (!r.side ? 'Choose the side.' : r.amount == null || Number.isNaN(r.amount) || r.amount === 0 ? 'Enter the amount (a minus for a credit).' : !r.date ? 'Choose the date it’s due from.' : null);
   const err = { app: picking ? null : app ? null : 'Choose the application.', uni: needUni && !ownUni ? 'Choose the university, or an application.' : null, rp: needRp && !ownRp ? 'Choose the RP, or an application.' : null, cur: loose && !ownCur ? 'Choose the currency.' : null, rows: rows.some(rowErr) ? 'Check each line.' : null, reason: reason.trim() ? null : 'Say why the rules don’t make this line.' };
   const set = (i: number, p: Partial<Draft>) => setRows((x) => x.map((r, k) => (k === i ? { ...r, ...p } : r)));
@@ -850,27 +847,23 @@ export function AddLinesSheet({ app: given, res, by, onClose, onDone, ask, side,
     >
       <div className="iform__grid">
         {picking && (
-          <Field id="cadd-app" label="Application" optional className="iform__wide" error={tried ? err.app : null} hint={chosen ? 'The line shows on this application’s Commission tab.' : 'Search by application ID or student. Leave it empty for a line about no one application.'}>
-            <TextInput
+          <Field id="cadd-app" label="Application" optional className="iform__wide" error={tried ? err.app : null} hint={chosen ? 'The line shows on this application’s Commission tab.' : 'Type to search by application ID or student. Leave it empty for a line about no one application.'}>
+            {/* Jovial, 23 Dec (R938): a searchable single-select dropdown, its list from the applications with lines */}
+            <Pick
+              key={chosen ? 'picked' : 'none'}
               id="cadd-app"
-              value={chosen ? pick?.find((x) => x.id === chosen)?.label ?? chosen : q}
+              label="Application"
+              value={chosen}
+              options={(pick ?? []).map((x) => ({ value: x.id, label: x.label }))}
+              placeholder="Application ID or student"
               invalid={tried && !!err.app}
-              trailing={chosen ? <button type="button" className="btn btn--link" onClick={() => (setChosen(''), setQ(''))}>Change</button> : undefined}
-              readOnly={!!chosen}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={setChosen}
             />
-            {hits.length > 0 && (
-              <ul className="cadd__hits" role="listbox" aria-label="Applications">
-                {hits.map((x) => (
-                  <li key={x.id} role="option" aria-selected={false}>
-                    <button type="button" className="cadd__hit" onClick={() => (setChosen(x.id), setQ(''))}>
-                      {x.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            {chosen && (
+              <button type="button" className="btn btn--link cadd__clear" onClick={() => setChosen('')}>
+                No application
+              </button>
             )}
-            {qn && !chosen && !hits.length && <p className="cmuted">No application matches.</p>}
           </Field>
         )}
         {needUni && (

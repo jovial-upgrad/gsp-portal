@@ -16,7 +16,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') 
   const search = p.locator('main input[type=search]').first(); await search.fill('GSP-23305'); await w(p, 800);
   // Jovial, 18 Dec (Q6): Add line is on the list's header: pick the application, then the side
   await p.locator('main').getByRole('button', { name: 'Add line', exact: true }).click(); await w(p, 700);
-  await p.fill('#cadd-app', 'GSP-23305'); await w(p, 300); await p.locator('.cadd__hit').first().click(); await w(p, 200);
+  await p.fill('#cadd-app', 'GSP-23305'); await w(p, 300); await p.locator('#layer [role=option]').first().click(); await w(p, 200);
   await p.locator('#cadd-side-0').selectOption('rp');
   ok((await p.locator('#cadd-side-0').inputValue()) === 'rp', 'Add line on the list: GSP → RP chosen');
   await p.selectOption('#cadd-type-0', 'Clawback'); await p.fill('#cadd-amt-0', '500'); await p.fill('#cadd-why', 'Overpaid on the first payment');
